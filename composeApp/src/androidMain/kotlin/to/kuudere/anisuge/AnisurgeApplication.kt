@@ -6,6 +6,7 @@ import android.content.ComponentCallbacks2
 import coil3.ImageLoader
 import coil3.memory.MemoryCache
 import coil3.SingletonImageLoader
+import coil3.request.allowRgb565
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob

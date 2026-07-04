@@ -19,6 +19,7 @@ import to.kuudere.anisuge.data.repository.ServerRepository
 import to.kuudere.anisuge.data.services.AuthService
 import to.kuudere.anisuge.data.services.SessionStore
 import to.kuudere.anisuge.platform.createDataStore
+import to.kuudere.anisuge.platform.createHttpClient
 
 import to.kuudere.anisuge.data.services.HomeService
 import to.kuudere.anisuge.data.services.SearchService
@@ -38,7 +39,7 @@ object AppComponent {
     const val STREAMING_URL = "https://fec.anisurge.lol/api"
 
     val httpClient: HttpClient by lazy {
-        HttpClient {
+        createHttpClient {
             install(ContentNegotiation) {
                 json(Json {
                     ignoreUnknownKeys = true

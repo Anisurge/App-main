@@ -126,6 +126,7 @@ kotlin {
             implementation(libs.kotlinx.serialization.json)
             // Ktor HTTP client
             implementation(libs.ktor.client.core)
+            implementation(libs.ktor.client.okhttp)
             implementation(libs.ktor.client.content.negotiation)
             implementation(libs.ktor.serialization.kotlinx.json)
             implementation(libs.ktor.client.logging)
@@ -152,7 +153,6 @@ kotlin {
             implementation("androidx.fragment:fragment:1.8.9")
             implementation(libs.backdrop)
             implementation(libs.kyant.shapes)
-            implementation(libs.ktor.client.okhttp)
             implementation(libs.okhttp.core)
             implementation(libs.okhttp.sse)
             implementation(libs.kotlinx.coroutines.android)
@@ -181,11 +181,7 @@ kotlin {
             implementation(libs.apng.core)
             implementation(compose.desktop.currentOs)
             implementation(libs.kotlinx.coroutines.swing)
-            // OkHttp engine for desktop HTTP — CIO's pure-Kotlin TLS stack fails
-            // handshakes against Cloudflare-fronted hosts (e.g. the Anisurge BFF),
-            // which surfaced as "Something went wrong" on signup/login. OkHttp uses
-            // the JDK TLS stack and matches the Android engine that already works.
-            implementation(libs.ktor.client.okhttp)
+            // JNA for getting AWT canvas WID for MPV playback
             // JNA for getting AWT canvas WID for MPV playback
             implementation(libs.jna)
 
