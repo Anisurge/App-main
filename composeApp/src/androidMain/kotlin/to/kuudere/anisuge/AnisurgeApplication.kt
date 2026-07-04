@@ -32,6 +32,7 @@ class AnisurgeApplication : Application() {
             .build()
         val coilImageLoader = ImageLoader.Builder(this)
             .memoryCache(memoryCache)
+            .allowRgb565(true)
             .build()
         SingletonImageLoader.setUnsafe(coilImageLoader)
 
