@@ -906,6 +906,10 @@ fun WatchVideoPlayer(
 ) {
     var showWatchlistSheet by remember { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }
+    var compositionReady by remember { mutableStateOf(false) }
+    SideEffect {
+        compositionReady = true
+    }
 
     if (uiState.isLoadingVideo) {
         Box(modifier = modifier.background(Color.Black)) {
@@ -1210,8 +1214,13 @@ fun WatchVideoPlayer(
             Box(
                 modifier = modifier
                     .background(Color.Black)
-                    .focusRequester(focusRequester)
-                    .focusable()
+                    .then(
+                        if (compositionReady) {
+                            Modifier.focusRequester(focusRequester).focusable()
+                        } else {
+                            Modifier
+                        }
+                    )
                     .onKeyEvent { event ->
                         if (event.type == KeyEventType.KeyDown) {
                             val now = Clock.System.now().toEpochMilliseconds()
