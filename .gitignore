@@ -1,0 +1,58 @@
+# Gradle
+
+
+.gradle
+/build
+/composeApp/build/
+/iosApp/build/
+/iosApp/iosApp.xcodeproj/
+/iosApp/*.xcworkspace/
+#/Anisurge-V2-site/
+# Kotlin / KMP
+.kotlin
+**/build/
+*.iml
+*.ipr
+*.iws
+.idea/
+/bin/
+**/bin/
+.claude/
+#api.md
+AniSurge/
+services/anisurge-api/
+/diff-app/
+# Signing & Secrets
+key.properties
+local.properties
+.env.local
+signing/*.jks
+signing/*.pfx
+**/*.jks
+**/*.pfx
+.cursor/
+# Firebase
+google-services.json
+
+# Desktop Distributions
+/composeApp/build/compose/binaries/
+/arch_build/
+*.pkg.tar.zst
+*.deb
+*.rpm
+*.apk
+*.zip
+
+# Large Binaries
+**/*.dll
+**/*.so
+**/*.dylib
+**/*.exe
+
+# Android specifics
+.externalNativeBuild
+.cxx
+/captures/
+
+/ref/
+/App-fl/
