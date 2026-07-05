@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.screens.w2g
+package com.r3ap3redit.anisurgex.screens.w2g
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -14,30 +14,30 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import to.kuudere.anisuge.AppComponent
-import to.kuudere.anisuge.data.models.AnimeItem
-import to.kuudere.anisuge.data.models.FALLBACK_SERVERS
-import to.kuudere.anisuge.data.models.ServerInfo
-import to.kuudere.anisuge.data.models.Sticker
-import to.kuudere.anisuge.data.models.StickerMessage
-import to.kuudere.anisuge.data.models.StreamHeaders
-import to.kuudere.anisuge.data.models.W2gRoomCreateRequest
-import to.kuudere.anisuge.data.models.W2gPlayerState
-import to.kuudere.anisuge.data.models.W2gRoomDetail
-import to.kuudere.anisuge.data.models.W2gRoomMember
-import to.kuudere.anisuge.data.models.W2gRoomSummary
-import to.kuudere.anisuge.data.models.SubtitleData
-import to.kuudere.anisuge.data.models.W2gRoomUpdateRequest
-import to.kuudere.anisuge.data.models.asHttpHeaderMap
-import to.kuudere.anisuge.utils.BatchSubtitleExtract
-import to.kuudere.anisuge.data.repository.ServerRepository
-import to.kuudere.anisuge.data.services.InfoService
-import to.kuudere.anisuge.data.services.SearchService
-import to.kuudere.anisuge.data.services.SessionStore
-import to.kuudere.anisuge.data.services.StickerService
-import to.kuudere.anisuge.data.services.W2gRoomService
-import to.kuudere.anisuge.data.services.W2gWsClient
-import to.kuudere.anisuge.data.services.toSticker
+import com.r3ap3redit.anisurgex.AppComponent
+import com.r3ap3redit.anisurgex.data.models.AnimeItem
+import com.r3ap3redit.anisurgex.data.models.FALLBACK_SERVERS
+import com.r3ap3redit.anisurgex.data.models.ServerInfo
+import com.r3ap3redit.anisurgex.data.models.Sticker
+import com.r3ap3redit.anisurgex.data.models.StickerMessage
+import com.r3ap3redit.anisurgex.data.models.StreamHeaders
+import com.r3ap3redit.anisurgex.data.models.W2gRoomCreateRequest
+import com.r3ap3redit.anisurgex.data.models.W2gPlayerState
+import com.r3ap3redit.anisurgex.data.models.W2gRoomDetail
+import com.r3ap3redit.anisurgex.data.models.W2gRoomMember
+import com.r3ap3redit.anisurgex.data.models.W2gRoomSummary
+import com.r3ap3redit.anisurgex.data.models.SubtitleData
+import com.r3ap3redit.anisurgex.data.models.W2gRoomUpdateRequest
+import com.r3ap3redit.anisurgex.data.models.asHttpHeaderMap
+import com.r3ap3redit.anisurgex.utils.BatchSubtitleExtract
+import com.r3ap3redit.anisurgex.data.repository.ServerRepository
+import com.r3ap3redit.anisurgex.data.services.InfoService
+import com.r3ap3redit.anisurgex.data.services.SearchService
+import com.r3ap3redit.anisurgex.data.services.SessionStore
+import com.r3ap3redit.anisurgex.data.services.StickerService
+import com.r3ap3redit.anisurgex.data.services.W2gRoomService
+import com.r3ap3redit.anisurgex.data.services.W2gWsClient
+import com.r3ap3redit.anisurgex.data.services.toSticker
 
 data class W2gChatMessage(
     val id: String,
@@ -280,7 +280,7 @@ class W2gViewModel(
                 if (fresh.isNotEmpty()) {
                     val referer = embedUrl.substringBeforeLast("/", "https://senshi.live")
                     val mapped = fresh.map {
-                        to.kuudere.anisuge.data.models.StreamInfo(
+                        com.r3ap3redit.anisurgex.data.models.StreamInfo(
                             url = it.url,
                             quality = it.status ?: "Auto",
                             headers = StreamHeaders(Referer = referer),
@@ -289,9 +289,9 @@ class W2gViewModel(
                     val dubFresh = mapped.filter { it.quality.equals("Dub", ignoreCase = true) }
                     val subFresh = mapped.filter { !it.quality.equals("Dub", ignoreCase = true) }
                     if (subFresh.isNotEmpty()) subStreams =
-                        (subStreams ?: to.kuudere.anisuge.data.models.BatchScrapeStreamData()).copy(streams = subFresh)
+                        (subStreams ?: com.r3ap3redit.anisurgex.data.models.BatchScrapeStreamData()).copy(streams = subFresh)
                     if (dubFresh.isNotEmpty()) dubStreams =
-                        (dubStreams ?: to.kuudere.anisuge.data.models.BatchScrapeStreamData()).copy(streams = dubFresh)
+                        (dubStreams ?: com.r3ap3redit.anisurgex.data.models.BatchScrapeStreamData()).copy(streams = dubFresh)
                 }
             }
         }

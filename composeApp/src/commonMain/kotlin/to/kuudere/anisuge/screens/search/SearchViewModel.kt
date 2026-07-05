@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.screens.search
+package com.r3ap3redit.anisurgex.screens.search
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -8,10 +8,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import to.kuudere.anisuge.data.models.AnimeItem
-import to.kuudere.anisuge.data.services.SearchFiltersMapper
-import to.kuudere.anisuge.data.services.SearchService
-import to.kuudere.anisuge.utils.isNetworkError
+import com.r3ap3redit.anisurgex.data.models.AnimeItem
+import com.r3ap3redit.anisurgex.data.services.SearchFiltersMapper
+import com.r3ap3redit.anisurgex.data.services.SearchService
+import com.r3ap3redit.anisurgex.utils.isNetworkError
 
 data class SearchUiState(
     val results: List<AnimeItem> = emptyList(),

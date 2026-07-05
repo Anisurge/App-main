@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.ui
+package com.r3ap3redit.anisurgex.ui
 
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -42,11 +42,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
-import to.kuudere.anisuge.data.models.AnimeItem
-import to.kuudere.anisuge.data.models.LatestEpisodeLang
-import to.kuudere.anisuge.theme.AppColors
-import to.kuudere.anisuge.data.models.latestEpisodeLang
-import to.kuudere.anisuge.i18n.resolveDisplayTitle
+import com.r3ap3redit.anisurgex.data.models.AnimeItem
+import com.r3ap3redit.anisurgex.data.models.LatestEpisodeLang
+import com.r3ap3redit.anisurgex.theme.AppColors
+import com.r3ap3redit.anisurgex.data.models.latestEpisodeLang
+import com.r3ap3redit.anisurgex.i18n.resolveDisplayTitle
 
 /**
  * Reusable anime card — 1:1 replica of the SvelteKit AnimeCard.svelte.

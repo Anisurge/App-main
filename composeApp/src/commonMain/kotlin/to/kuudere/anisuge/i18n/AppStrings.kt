@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.i18n
+package com.r3ap3redit.anisurgex.i18n
 
 import androidx.compose.runtime.staticCompositionLocalOf
 

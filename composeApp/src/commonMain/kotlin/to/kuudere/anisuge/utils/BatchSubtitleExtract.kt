@@ -1,10 +1,10 @@
-package to.kuudere.anisuge.utils
+package com.r3ap3redit.anisurgex.utils
 
 import io.ktor.http.decodeURLQueryComponent
-import to.kuudere.anisuge.data.models.BatchScrapeStreamData
-import to.kuudere.anisuge.data.models.StreamInfo
-import to.kuudere.anisuge.data.models.StreamSubtitle
-import to.kuudere.anisuge.data.models.SubtitleData
+import com.r3ap3redit.anisurgex.data.models.BatchScrapeStreamData
+import com.r3ap3redit.anisurgex.data.models.StreamInfo
+import com.r3ap3redit.anisurgex.data.models.StreamSubtitle
+import com.r3ap3redit.anisurgex.data.models.SubtitleData
 
 /**
  * batch_scrape subtitles: prefer per-stream `subtitles[]` from the scraper API (Anitaku),

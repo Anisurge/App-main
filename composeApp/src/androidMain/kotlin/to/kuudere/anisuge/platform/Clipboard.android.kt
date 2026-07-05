@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.platform
+package com.r3ap3redit.anisurgex.platform
 
 import android.content.ClipData
 import android.content.ClipboardManager

@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.data.models
+package com.r3ap3redit.anisurgex.data.models
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable

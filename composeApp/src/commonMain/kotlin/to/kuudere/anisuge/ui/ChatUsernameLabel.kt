@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.ui
+package com.r3ap3redit.anisurgex.ui
 
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -17,8 +17,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
-import to.kuudere.anisuge.data.models.ChatMessage
-import to.kuudere.anisuge.data.models.SURGE_BOT_USER_ID
+import com.r3ap3redit.anisurgex.data.models.ChatMessage
+import com.r3ap3redit.anisurgex.data.models.SURGE_BOT_USER_ID
 
 /** Multi-color shifting gradient for premium/bot usernames. */
 private val premiumGradientColors = listOf(

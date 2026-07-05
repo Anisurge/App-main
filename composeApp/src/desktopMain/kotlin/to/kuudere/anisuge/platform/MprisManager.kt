@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.platform
+package com.r3ap3redit.anisurgex.platform
 
 import org.freedesktop.dbus.connections.impl.DBusConnection
 import org.freedesktop.dbus.connections.impl.DBusConnectionBuilder
@@ -62,7 +62,7 @@ object MprisManager {
         onPrevious: () -> Unit,
         onStop: () -> Unit
     ) {
-        if (!to.kuudere.anisuge.platform.isDesktopPlatform) return
+        if (!com.r3ap3redit.anisurgex.platform.isDesktopPlatform) return
         if (!System.getProperty("os.name").lowercase().contains("linux")) return
 
         try {
@@ -90,7 +90,7 @@ object MprisManager {
     }
 
     fun unregister() {
-        if (!to.kuudere.anisuge.platform.isDesktopPlatform) return
+        if (!com.r3ap3redit.anisurgex.platform.isDesktopPlatform) return
         if (!System.getProperty("os.name").lowercase().contains("linux")) return
 
         try {

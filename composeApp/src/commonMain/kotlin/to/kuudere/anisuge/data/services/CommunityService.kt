@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.data.services
+package com.r3ap3redit.anisurgex.data.services
 
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
@@ -12,22 +12,22 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
-import to.kuudere.anisuge.AppComponent
-import to.kuudere.anisuge.data.models.CommunityCategoriesResponse
-import to.kuudere.anisuge.data.models.CommunityFlatCommentRequest
-import to.kuudere.anisuge.data.models.CommunityNestedCommentRequest
-import to.kuudere.anisuge.data.models.CommunityCreatePostRequest
-import to.kuudere.anisuge.data.models.CommunityCreatePostResponse
-import to.kuudere.anisuge.data.models.CommunityLeaderboardResponse
-import to.kuudere.anisuge.data.models.CommunityPostsResponse
-import to.kuudere.anisuge.data.models.CommunitySinglePostResponse
-import to.kuudere.anisuge.data.models.CommunityStatsResponse
-import to.kuudere.anisuge.data.models.CommunityUnreadCountResponse
-import to.kuudere.anisuge.data.models.CommunityVoteRequest
-import to.kuudere.anisuge.data.models.CommunityVoteResponse
-import to.kuudere.anisuge.data.models.CommentsResponse
-import to.kuudere.anisuge.data.models.CommunityCommentCreateRequest
-import to.kuudere.anisuge.data.models.PostCommentResponse
+import com.r3ap3redit.anisurgex.AppComponent
+import com.r3ap3redit.anisurgex.data.models.CommunityCategoriesResponse
+import com.r3ap3redit.anisurgex.data.models.CommunityFlatCommentRequest
+import com.r3ap3redit.anisurgex.data.models.CommunityNestedCommentRequest
+import com.r3ap3redit.anisurgex.data.models.CommunityCreatePostRequest
+import com.r3ap3redit.anisurgex.data.models.CommunityCreatePostResponse
+import com.r3ap3redit.anisurgex.data.models.CommunityLeaderboardResponse
+import com.r3ap3redit.anisurgex.data.models.CommunityPostsResponse
+import com.r3ap3redit.anisurgex.data.models.CommunitySinglePostResponse
+import com.r3ap3redit.anisurgex.data.models.CommunityStatsResponse
+import com.r3ap3redit.anisurgex.data.models.CommunityUnreadCountResponse
+import com.r3ap3redit.anisurgex.data.models.CommunityVoteRequest
+import com.r3ap3redit.anisurgex.data.models.CommunityVoteResponse
+import com.r3ap3redit.anisurgex.data.models.CommentsResponse
+import com.r3ap3redit.anisurgex.data.models.CommunityCommentCreateRequest
+import com.r3ap3redit.anisurgex.data.models.PostCommentResponse
 
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.contentOrNull

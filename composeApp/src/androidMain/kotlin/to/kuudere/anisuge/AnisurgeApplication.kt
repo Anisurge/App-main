@@ -1,4 +1,4 @@
-package to.kuudere.anisuge
+package com.r3ap3redit.anisurgex
 
 import android.app.ActivityManager
 import android.app.Application
@@ -11,8 +11,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
-import to.kuudere.anisuge.data.services.AnimatedFrameBytesCache
-import to.kuudere.anisuge.platform.androidAppContext
+import com.r3ap3redit.anisurgex.data.services.AnimatedFrameBytesCache
+import com.r3ap3redit.anisurgex.platform.androidAppContext
 
 class AnisurgeApplication : Application() {
 

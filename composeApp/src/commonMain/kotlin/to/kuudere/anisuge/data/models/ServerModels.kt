@@ -1,8 +1,8 @@
-package to.kuudere.anisuge.data.models
+package com.r3ap3redit.anisurgex.data.models
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import to.kuudere.anisuge.platform.isDesktopPlatform
+import com.r3ap3redit.anisurgex.platform.isDesktopPlatform
 
 @Serializable
 enum class PlayerType {

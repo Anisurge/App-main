@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.ui
+package com.r3ap3redit.anisurgex.ui
 
 import android.graphics.ImageDecoder
 import android.graphics.drawable.AnimatedImageDrawable
@@ -20,7 +20,7 @@ import coil3.request.ImageRequest
 import coil3.request.allowHardware
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import to.kuudere.anisuge.data.services.AnimatedFrameBytesCache
+import com.r3ap3redit.anisurgex.data.services.AnimatedFrameBytesCache
 
 @Composable
 actual fun PlatformAnimatedProfileOverlay(

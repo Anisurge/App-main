@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.screens.settings
+package com.r3ap3redit.anisurgex.screens.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -29,10 +29,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import to.kuudere.anisuge.platform.isDesktopPlatform
-import to.kuudere.anisuge.utils.RequestNotificationPermission
-import to.kuudere.anisuge.utils.hasNotificationPermission
-import to.kuudere.anisuge.i18n.LocalAppStrings
+import com.r3ap3redit.anisurgex.platform.isDesktopPlatform
+import com.r3ap3redit.anisurgex.utils.RequestNotificationPermission
+import com.r3ap3redit.anisurgex.utils.hasNotificationPermission
+import com.r3ap3redit.anisurgex.i18n.LocalAppStrings
 
 @Composable
 fun NotificationsTab(

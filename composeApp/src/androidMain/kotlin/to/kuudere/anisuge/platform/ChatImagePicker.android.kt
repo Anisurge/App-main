@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.platform
+package com.r3ap3redit.anisurgex.platform
 
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -10,7 +10,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import io.microshow.rxffmpeg.RxFFmpegInvoke
-import to.kuudere.anisuge.platform.androidAppContext
+import com.r3ap3redit.anisurgex.platform.androidAppContext
 import java.io.File
 
 @Composable

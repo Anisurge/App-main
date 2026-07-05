@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.extensions
+package com.r3ap3redit.anisurgex.extensions
 
 import android.annotation.SuppressLint
 import android.util.Log
@@ -31,7 +31,7 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import to.kuudere.anisuge.platform.androidAppContext
+import com.r3ap3redit.anisurgex.platform.androidAppContext
 import java.io.File
 import java.lang.reflect.Method
 import java.util.UUID

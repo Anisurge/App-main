@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.data.models
+package com.r3ap3redit.anisurgex.data.models
 
 /**
  * A single configurable Home Screen row entry.

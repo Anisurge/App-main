@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.data.services
+package com.r3ap3redit.anisurgex.data.services
 
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
@@ -15,17 +15,17 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-import to.kuudere.anisuge.AppComponent
-import to.kuudere.anisuge.data.services.AnisurgeApi.applyAnisurgeAuth
-import to.kuudere.anisuge.data.models.AnimeDetails
-import to.kuudere.anisuge.data.models.BatchScrapeResponse
-import to.kuudere.anisuge.data.models.EpisodeListResponse
-import to.kuudere.anisuge.data.models.RecommendationsResponse
-import to.kuudere.anisuge.data.models.SuzuEmbedStream
-import to.kuudere.anisuge.data.models.BffWatchProgressResponse
-import to.kuudere.anisuge.data.models.AnimeThemesResponse
-import to.kuudere.anisuge.data.models.WatchInfoResponse
-import to.kuudere.anisuge.utils.currentTimeMillis
+import com.r3ap3redit.anisurgex.AppComponent
+import com.r3ap3redit.anisurgex.data.services.AnisurgeApi.applyAnisurgeAuth
+import com.r3ap3redit.anisurgex.data.models.AnimeDetails
+import com.r3ap3redit.anisurgex.data.models.BatchScrapeResponse
+import com.r3ap3redit.anisurgex.data.models.EpisodeListResponse
+import com.r3ap3redit.anisurgex.data.models.RecommendationsResponse
+import com.r3ap3redit.anisurgex.data.models.SuzuEmbedStream
+import com.r3ap3redit.anisurgex.data.models.BffWatchProgressResponse
+import com.r3ap3redit.anisurgex.data.models.AnimeThemesResponse
+import com.r3ap3redit.anisurgex.data.models.WatchInfoResponse
+import com.r3ap3redit.anisurgex.utils.currentTimeMillis
 
 class InfoService(
     private val sessionStore: SessionStore,

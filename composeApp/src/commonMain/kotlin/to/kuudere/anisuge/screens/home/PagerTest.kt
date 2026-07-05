@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.screens.home
+package com.r3ap3redit.anisurgex.screens.home
 
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState

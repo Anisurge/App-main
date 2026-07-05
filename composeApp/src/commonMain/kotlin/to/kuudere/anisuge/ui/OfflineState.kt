@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.ui
+package com.r3ap3redit.anisurgex.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -29,8 +29,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import to.kuudere.anisuge.i18n.LocalAppStrings
-import to.kuudere.anisuge.theme.AppColors
+import com.r3ap3redit.anisurgex.i18n.LocalAppStrings
+import com.r3ap3redit.anisurgex.theme.AppColors
 
 @Composable
 fun OfflineState(

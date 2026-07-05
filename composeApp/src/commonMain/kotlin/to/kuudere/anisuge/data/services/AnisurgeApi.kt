@@ -1,10 +1,10 @@
-package to.kuudere.anisuge.data.services
+package com.r3ap3redit.anisurgex.data.services
 
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.header
 import io.ktor.http.HttpHeaders
-import to.kuudere.anisuge.AppComponent
-import to.kuudere.anisuge.data.models.SessionInfo
+import com.r3ap3redit.anisurgex.AppComponent
+import com.r3ap3redit.anisurgex.data.models.SessionInfo
 
 internal object AnisurgeApi {
     private var _customBaseUrl: String? = null

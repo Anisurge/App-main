@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.screens.watch
+package com.r3ap3redit.anisurgex.screens.watch
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -10,37 +10,37 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.isActive
-import to.kuudere.anisuge.data.models.BatchScrapeResponse
-import to.kuudere.anisuge.data.models.BatchScrapeStreamData
-import to.kuudere.anisuge.data.models.asHttpHeaderMap
-import to.kuudere.anisuge.data.models.EpisodeItem
-import to.kuudere.anisuge.data.models.ServerInfo
-import to.kuudere.anisuge.data.models.StreamingData
-import to.kuudere.anisuge.data.models.WatchInfoResponse
-import to.kuudere.anisuge.data.models.expandForSelection
-import to.kuudere.anisuge.data.models.excludingUnsupportedPlatformServers
-import to.kuudere.anisuge.data.models.hidesServer
-import to.kuudere.anisuge.data.models.orderSelectableServerIds
-import to.kuudere.anisuge.data.models.SubtitleData
-import to.kuudere.anisuge.data.models.SourceData
-import to.kuudere.anisuge.data.repository.ServerRepository
-import to.kuudere.anisuge.extensions.ExtensionStreamResult
-import to.kuudere.anisuge.extensions.ExtensionVideo
-import to.kuudere.anisuge.extensions.parseExtensionServerId
-import to.kuudere.anisuge.data.services.InfoService
-import to.kuudere.anisuge.data.services.HomeService
-import to.kuudere.anisuge.data.services.SyncManager
-import to.kuudere.anisuge.data.services.TrackingService
-import to.kuudere.anisuge.data.services.WatchlistService
+import com.r3ap3redit.anisurgex.data.models.BatchScrapeResponse
+import com.r3ap3redit.anisurgex.data.models.BatchScrapeStreamData
+import com.r3ap3redit.anisurgex.data.models.asHttpHeaderMap
+import com.r3ap3redit.anisurgex.data.models.EpisodeItem
+import com.r3ap3redit.anisurgex.data.models.ServerInfo
+import com.r3ap3redit.anisurgex.data.models.StreamingData
+import com.r3ap3redit.anisurgex.data.models.WatchInfoResponse
+import com.r3ap3redit.anisurgex.data.models.expandForSelection
+import com.r3ap3redit.anisurgex.data.models.excludingUnsupportedPlatformServers
+import com.r3ap3redit.anisurgex.data.models.hidesServer
+import com.r3ap3redit.anisurgex.data.models.orderSelectableServerIds
+import com.r3ap3redit.anisurgex.data.models.SubtitleData
+import com.r3ap3redit.anisurgex.data.models.SourceData
+import com.r3ap3redit.anisurgex.data.repository.ServerRepository
+import com.r3ap3redit.anisurgex.extensions.ExtensionStreamResult
+import com.r3ap3redit.anisurgex.extensions.ExtensionVideo
+import com.r3ap3redit.anisurgex.extensions.parseExtensionServerId
+import com.r3ap3redit.anisurgex.data.services.InfoService
+import com.r3ap3redit.anisurgex.data.services.HomeService
+import com.r3ap3redit.anisurgex.data.services.SyncManager
+import com.r3ap3redit.anisurgex.data.services.TrackingService
+import com.r3ap3redit.anisurgex.data.services.WatchlistService
 import okio.Path.Companion.toPath
-import to.kuudere.anisuge.platform.KmpFileSystem
-import to.kuudere.anisuge.utils.DownloadManager
-import to.kuudere.anisuge.player.VideoPlayerConfig
-import to.kuudere.anisuge.player.VideoPlayerState
-import to.kuudere.anisuge.player.PlayerEnhancementSettings
-import to.kuudere.anisuge.player.PlayerUtilitySettings
+import com.r3ap3redit.anisurgex.platform.KmpFileSystem
+import com.r3ap3redit.anisurgex.utils.DownloadManager
+import com.r3ap3redit.anisurgex.player.VideoPlayerConfig
+import com.r3ap3redit.anisurgex.player.VideoPlayerState
+import com.r3ap3redit.anisurgex.player.PlayerEnhancementSettings
+import com.r3ap3redit.anisurgex.player.PlayerUtilitySettings
 
-import to.kuudere.anisuge.screens.watch.SettingsMenuPage
+import com.r3ap3redit.anisurgex.screens.watch.SettingsMenuPage
 
 data class WatchUiState(
     val animeId: String = "",
@@ -54,11 +54,11 @@ data class WatchUiState(
     val currentServer: String = "",
     val streamingData: StreamingData? = null,
     /** Aniskip intro/outro — kept when [streamingData] is cleared during quality/server reload. */
-    val introSkip: to.kuudere.anisuge.data.models.SkipData? = null,
-    val outroSkip: to.kuudere.anisuge.data.models.SkipData? = null,
+    val introSkip: com.r3ap3redit.anisurgex.data.models.SkipData? = null,
+    val outroSkip: com.r3ap3redit.anisurgex.data.models.SkipData? = null,
     val availableQualities: List<Pair<String, String>> = emptyList(), // Pair(Quality, URL)
     val currentQuality: String = "Auto",
-    val availableSubtitles: List<to.kuudere.anisuge.data.models.SubtitleData> = emptyList(), // Store the full data object
+    val availableSubtitles: List<com.r3ap3redit.anisurgex.data.models.SubtitleData> = emptyList(), // Store the full data object
     val currentSubtitleUrl: String? = null,
     /** User picked "Off" in settings; avoids forcing sid=0 while embed subs are still loading. */
     val subtitlesDisabled: Boolean = false,
@@ -122,12 +122,12 @@ class WatchViewModel(
     private val infoService: InfoService,
     private val homeService: HomeService,
     private val watchlistService: WatchlistService,
-    private val settingsStore: to.kuudere.anisuge.data.services.SettingsStore,
-    private val settingsService: to.kuudere.anisuge.data.services.SettingsService,
+    private val settingsStore: com.r3ap3redit.anisurgex.data.services.SettingsStore,
+    private val settingsService: com.r3ap3redit.anisurgex.data.services.SettingsService,
     private val serverRepository: ServerRepository,
-    private val extensionManager: to.kuudere.anisuge.extensions.ExtensionManager,
-    private val aniskipService: to.kuudere.anisuge.data.services.AniskipService,
-    private val anizipService: to.kuudere.anisuge.data.services.AniZipService,
+    private val extensionManager: com.r3ap3redit.anisurgex.extensions.ExtensionManager,
+    private val aniskipService: com.r3ap3redit.anisurgex.data.services.AniskipService,
+    private val anizipService: com.r3ap3redit.anisurgex.data.services.AniZipService,
     private val syncManager: SyncManager? = null,
     private val trackingService: TrackingService? = null,
 ) : ViewModel() {
@@ -190,8 +190,8 @@ class WatchViewModel(
                 serverRepository.userPriority,
                 serverRepository.hiddenServerIds,
             ) { list, priority, hidden ->
-                val localWebViewServers = to.kuudere.anisuge.data.models.FALLBACK_SERVERS.filter {
-                    it.active && it.playerType == to.kuudere.anisuge.data.models.PlayerType.WEBVIEW
+                val localWebViewServers = com.r3ap3redit.anisurgex.data.models.FALLBACK_SERVERS.filter {
+                    it.active && it.playerType == com.r3ap3redit.anisurgex.data.models.PlayerType.WEBVIEW
                 }
                 val mergedList = (localWebViewServers + list)
                     .distinctBy { it.id.lowercase() }
@@ -307,15 +307,15 @@ class WatchViewModel(
             return
         }
 
-        val normalizedPath = to.kuudere.anisuge.utils.MediaPaths.normalizeSeparators(path)
+        val normalizedPath = com.r3ap3redit.anisurgex.utils.MediaPaths.normalizeSeparators(path)
 
         // Check for local subs/fonts in same dir
         val dir = normalizedPath.substringBeforeLast('/', "")
-        val subs = mutableListOf<to.kuudere.anisuge.data.models.SubtitleData>()
+        val subs = mutableListOf<com.r3ap3redit.anisurgex.data.models.SubtitleData>()
         val seenSubtitleUrls = mutableSetOf<String>()
 
         fun addSidecar(path: String) {
-            val normalized = to.kuudere.anisuge.utils.MediaPaths.normalizeSeparators(path)
+            val normalized = com.r3ap3redit.anisurgex.utils.MediaPaths.normalizeSeparators(path)
             val ext = normalized.substringAfterLast(".", "").substringBefore("?")
             if (ext !in setOf("ass", "vtt", "srt")) return
             val url = offlineSubtitleUrl(normalized)
@@ -323,7 +323,7 @@ class WatchViewModel(
             val name = normalized.substringAfterLast("/")
             val label = name.substringAfter("subtitle_", name).substringBeforeLast(".").ifEmpty { "Default" }
             subs.add(
-                to.kuudere.anisuge.data.models.SubtitleData(
+                com.r3ap3redit.anisurgex.data.models.SubtitleData(
                     languageName = label,
                     url = url,
                     format = ext,
@@ -348,7 +348,7 @@ class WatchViewModel(
                         val fileUrl = offlineSubtitleUrl("$dir/$name")
                         if (seenSubtitleUrls.add(fileUrl)) {
                             subs.add(
-                                to.kuudere.anisuge.data.models.SubtitleData(
+                                com.r3ap3redit.anisurgex.data.models.SubtitleData(
                                     languageName = label,
                                     url = fileUrl,
                                     format = name.substringAfterLast(".")
@@ -384,7 +384,7 @@ class WatchViewModel(
     private fun offlineSubtitleUrl(path: String): String {
         return when {
             path.startsWith("content://") || path.startsWith("file://") -> path
-            else -> to.kuudere.anisuge.utils.MediaPaths.toFileUri(path)
+            else -> com.r3ap3redit.anisurgex.utils.MediaPaths.toFileUri(path)
         }
     }
 
@@ -657,7 +657,7 @@ class WatchViewModel(
         }
 
         // ── WebView / iframe server path ─────────────────────────────────────
-        if (isMegaplay || meta?.playerType == to.kuudere.anisuge.data.models.PlayerType.WEBVIEW) {
+        if (isMegaplay || meta?.playerType == com.r3ap3redit.anisurgex.data.models.PlayerType.WEBVIEW) {
             _uiState.update {
                 it.copy(
                     isLoadingVideo = true,
@@ -706,7 +706,7 @@ class WatchViewModel(
                             isLoadingVideo = false,
                             loadingMessage = null,
                             embedUrl = iframeUrl,
-                            streamingData = to.kuudere.anisuge.data.models.StreamingData(
+                            streamingData = com.r3ap3redit.anisurgex.data.models.StreamingData(
                                 embedUrl = iframeUrl,
                             ),
                             availableQualities = emptyList(),
@@ -775,10 +775,10 @@ class WatchViewModel(
                         }
 
                         val freshStreams = embedStreams.map { embedStream ->
-                            to.kuudere.anisuge.data.models.StreamInfo(
+                            com.r3ap3redit.anisurgex.data.models.StreamInfo(
                                 url = embedStream.url,
                                 quality = embedStream.status ?: "Auto",
-                                headers = to.kuudere.anisuge.data.models.StreamHeaders(
+                                headers = com.r3ap3redit.anisurgex.data.models.StreamHeaders(
                                     Referer = referer
                                 )
                             )
@@ -788,12 +788,12 @@ class WatchViewModel(
                         val subEmbedStreams = freshStreams.filter { !it.quality.equals("Dub", ignoreCase = true) }
 
                         if (subEmbedStreams.isNotEmpty()) {
-                            subStreams = (subStreams ?: to.kuudere.anisuge.data.models.BatchScrapeStreamData()).copy(
+                            subStreams = (subStreams ?: com.r3ap3redit.anisurgex.data.models.BatchScrapeStreamData()).copy(
                                 streams = subEmbedStreams
                             )
                         }
                         if (dubEmbedStreams.isNotEmpty()) {
-                            dubStreams = (dubStreams ?: to.kuudere.anisuge.data.models.BatchScrapeStreamData()).copy(
+                            dubStreams = (dubStreams ?: com.r3ap3redit.anisurgex.data.models.BatchScrapeStreamData()).copy(
                                 streams = dubEmbedStreams
                             )
                         }
@@ -846,17 +846,17 @@ class WatchViewModel(
                 }
                 pendingQualitySelection = null
 
-                val subtitles = to.kuudere.anisuge.utils.BatchSubtitleExtract.forPlayback(
+                val subtitles = com.r3ap3redit.anisurgex.utils.BatchSubtitleExtract.forPlayback(
                     streamSection,
                     defaultQuality,
                 )
-                val selectedSubUrl = to.kuudere.anisuge.utils.BatchSubtitleExtract.defaultUrl(subtitles)
+                val selectedSubUrl = com.r3ap3redit.anisurgex.utils.BatchSubtitleExtract.defaultUrl(subtitles)
 
                 val skipIntro = currState.introSkip
                 val skipOutro = currState.outroSkip
                 val finalStreamData = StreamingData(
                     sources = streamSection.streams.map {
-                        to.kuudere.anisuge.data.models.SourceData(
+                        com.r3ap3redit.anisurgex.data.models.SourceData(
                             quality = it.quality,
                             url = it.url,
                             headers = it.headers.asHttpHeaderMap(),
@@ -1119,11 +1119,11 @@ class WatchViewModel(
                 server.equals("animepahe-dub", ignoreCase = true)
 
         if (!shouldRefreshStream) {
-            val subtitles = to.kuudere.anisuge.utils.BatchSubtitleExtract.forPlayback(
+            val subtitles = com.r3ap3redit.anisurgex.utils.BatchSubtitleExtract.forPlayback(
                 cachedStreamSection,
                 quality,
             )
-            val defaultUrl = to.kuudere.anisuge.utils.BatchSubtitleExtract.defaultUrl(subtitles)
+            val defaultUrl = com.r3ap3redit.anisurgex.utils.BatchSubtitleExtract.defaultUrl(subtitles)
             _uiState.update {
                 it.copy(
                     currentQuality = quality,
@@ -1250,8 +1250,8 @@ class WatchViewModel(
         if (normalized == currentLang) return
 
         fun inLangBucket(serverId: String, bucket: String): Boolean = when (bucket) {
-            "dub" -> to.kuudere.anisuge.extensions.isDubSelectableServerId(serverId)
-            else -> !to.kuudere.anisuge.extensions.isDubSelectableServerId(serverId)
+            "dub" -> com.r3ap3redit.anisurgex.extensions.isDubSelectableServerId(serverId)
+            else -> !com.r3ap3redit.anisurgex.extensions.isDubSelectableServerId(serverId)
         }
 
         val langServers = state.servers.filter { inLangBucket(it.id, normalized) }
@@ -1277,7 +1277,7 @@ class WatchViewModel(
     fun switchServer(serverId: String) {
         val state = _uiState.value
         val targetAudioLang = state.targetLang
-            ?: if (to.kuudere.anisuge.extensions.isDubSelectableServerId(serverId)) "dub" else if (state.defaultLang) "dub" else "sub"
+            ?: if (com.r3ap3redit.anisurgex.extensions.isDubSelectableServerId(serverId)) "dub" else if (state.defaultLang) "dub" else "sub"
         val resumePosition = lastPlaybackPositionSec.coerceAtLeast(state.savedWatchPosition)
         changeServerWithState(
             newServer = serverId,
@@ -1305,7 +1305,7 @@ class WatchViewModel(
         val preferenceIfUnset = if (state.defaultLang) "dub" else "sub"
         val resolvedTargetAudioLang = normalizeWatchLang(
             targetAudioLang ?: state.targetLang
-            ?: if (to.kuudere.anisuge.extensions.isDubSelectableServerId(newServer)) "dub" else null,
+            ?: if (com.r3ap3redit.anisurgex.extensions.isDubSelectableServerId(newServer)) "dub" else null,
             preferenceIfUnset,
         )
         userPinnedStreamServer = newServer.lowercase()
@@ -1788,7 +1788,7 @@ class WatchViewModel(
         viewModelScope.launch {
             try {
                 val current = settingsService.getSettings()
-                val baseSettings = current ?: to.kuudere.anisuge.data.models.UserSettings()
+                val baseSettings = current ?: com.r3ap3redit.anisurgex.data.models.UserSettings()
 
                 val updated = baseSettings.copy(
                     autoPlay = state.autoPlay,

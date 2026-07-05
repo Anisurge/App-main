@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.platform
+package com.r3ap3redit.anisurgex.platform
 
 import android.app.Activity
 import android.content.Intent
@@ -57,10 +57,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import to.kuudere.anisuge.AppComponent
-import to.kuudere.anisuge.data.models.SessionInfo
-import to.kuudere.anisuge.data.models.TvPairingRequest
-import to.kuudere.anisuge.data.models.TvPairingResponse
+import com.r3ap3redit.anisurgex.AppComponent
+import com.r3ap3redit.anisurgex.data.models.SessionInfo
+import com.r3ap3redit.anisurgex.data.models.TvPairingRequest
+import com.r3ap3redit.anisurgex.data.models.TvPairingResponse
 
 private val pairingJson = Json {
     ignoreUnknownKeys = true

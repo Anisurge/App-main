@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.data.services
+package com.r3ap3redit.anisurgex.data.services
 
 import io.ktor.client.HttpClient
 import io.ktor.client.request.post
@@ -9,7 +9,7 @@ import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import to.kuudere.anisuge.AppComponent
+import com.r3ap3redit.anisurgex.AppComponent
 
 class BffCrashReportService(
     private val httpClient: HttpClient,

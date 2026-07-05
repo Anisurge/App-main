@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.platform
+package com.r3ap3redit.anisurgex.platform
 
 actual object DiscordRichPresenceManager {
     actual val availability = DiscordPresenceAvailability(false, "Discord Rich Presence is unavailable on iOS")

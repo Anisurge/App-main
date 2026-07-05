@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.data.services
+package com.r3ap3redit.anisurgex.data.services
 
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
@@ -14,9 +14,9 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
-import to.kuudere.anisuge.data.models.AniskipRelationRulesResponse
-import to.kuudere.anisuge.data.models.AniskipSkipTimesResponse
-import to.kuudere.anisuge.data.models.SkipData
+import com.r3ap3redit.anisurgex.data.models.AniskipRelationRulesResponse
+import com.r3ap3redit.anisurgex.data.models.AniskipSkipTimesResponse
+import com.r3ap3redit.anisurgex.data.models.SkipData
 
 /**
  * Community intro/outro timestamps via [Aniskip](https://api.aniskip.com) (MAL-keyed).
@@ -134,7 +134,7 @@ class AniskipService(
         return mappedMal to episode.coerceAtLeast(1)
     }
 
-    private suspend fun fetchRelationRules(malId: Int): List<to.kuudere.anisuge.data.models.AniskipRelationRule> {
+    private suspend fun fetchRelationRules(malId: Int): List<com.r3ap3redit.anisurgex.data.models.AniskipRelationRule> {
         val response = httpClient.get("$ANISKIP_BASE/v2/relation-rules/$malId")
         if (!response.status.isSuccess()) return emptyList()
         val body = response.body<AniskipRelationRulesResponse>()
@@ -182,7 +182,7 @@ class AniskipService(
         }
     }
 
-    private fun List<to.kuudere.anisuge.data.models.AniskipSkipResult>.toIntroOutro(): IntroOutroSkip {
+    private fun List<com.r3ap3redit.anisurgex.data.models.AniskipSkipResult>.toIntroOutro(): IntroOutroSkip {
         var intro: SkipData? = null
         var outro: SkipData? = null
         for (result in this) {

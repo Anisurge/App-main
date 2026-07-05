@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.screens.auth
+package com.r3ap3redit.anisurgex.screens.auth
 
 import android.media.MediaPlayer
 import android.net.Uri
@@ -10,8 +10,8 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
-import to.kuudere.anisuge.R
-import to.kuudere.anisuge.platform.androidAppContext
+import com.r3ap3redit.anisurgex.R
+import com.r3ap3redit.anisurgex.platform.androidAppContext
 
 @Composable
 actual fun VideoBackground(

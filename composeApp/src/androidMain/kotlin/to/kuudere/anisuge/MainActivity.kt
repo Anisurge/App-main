@@ -1,4 +1,4 @@
-package to.kuudere.anisuge
+package com.r3ap3redit.anisurgex
 
 import android.Manifest
 import android.app.AlertDialog
@@ -21,12 +21,12 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import to.kuudere.anisuge.notifications.NotificationChannels
-import to.kuudere.anisuge.notifications.NotificationIntentParser
-import to.kuudere.anisuge.notifications.NotificationTopicManager
-import to.kuudere.anisuge.navigation.NotificationLaunch
-import to.kuudere.anisuge.platform.androidAppContext
-import to.kuudere.anisuge.platform.isAndroidTvPlatform
+import com.r3ap3redit.anisurgex.notifications.NotificationChannels
+import com.r3ap3redit.anisurgex.notifications.NotificationIntentParser
+import com.r3ap3redit.anisurgex.notifications.NotificationTopicManager
+import com.r3ap3redit.anisurgex.navigation.NotificationLaunch
+import com.r3ap3redit.anisurgex.platform.androidAppContext
+import com.r3ap3redit.anisurgex.platform.isAndroidTvPlatform
 
 class MainActivity : ComponentActivity() {
     private var notificationLaunch by mutableStateOf<NotificationLaunch?>(null)

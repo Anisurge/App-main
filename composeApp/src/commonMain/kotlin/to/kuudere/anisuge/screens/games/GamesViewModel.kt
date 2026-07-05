@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.screens.games
+package com.r3ap3redit.anisurgex.screens.games
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -7,19 +7,19 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import to.kuudere.anisuge.AppComponent
-import to.kuudere.anisuge.data.models.BffAnimeGameItem
-import to.kuudere.anisuge.data.models.BffAnimeGuessAnswerResponse
-import to.kuudere.anisuge.data.models.BffAnimeGuessChoice
-import to.kuudere.anisuge.data.models.BffCoinFlipResponse
-import to.kuudere.anisuge.data.models.BffCrashCashoutResponse
-import to.kuudere.anisuge.data.models.BffGameStatusResponse
-import to.kuudere.anisuge.data.models.BffHigherLowerAnswerResponse
-import to.kuudere.anisuge.data.models.BffMinesCashoutResponse
-import to.kuudere.anisuge.data.models.BffMinesRevealResponse
-import to.kuudere.anisuge.data.models.BffTriviaAnswerResponse
-import to.kuudere.anisuge.data.models.BffWheelSpinResponse
-import to.kuudere.anisuge.data.services.BffGamesService
+import com.r3ap3redit.anisurgex.AppComponent
+import com.r3ap3redit.anisurgex.data.models.BffAnimeGameItem
+import com.r3ap3redit.anisurgex.data.models.BffAnimeGuessAnswerResponse
+import com.r3ap3redit.anisurgex.data.models.BffAnimeGuessChoice
+import com.r3ap3redit.anisurgex.data.models.BffCoinFlipResponse
+import com.r3ap3redit.anisurgex.data.models.BffCrashCashoutResponse
+import com.r3ap3redit.anisurgex.data.models.BffGameStatusResponse
+import com.r3ap3redit.anisurgex.data.models.BffHigherLowerAnswerResponse
+import com.r3ap3redit.anisurgex.data.models.BffMinesCashoutResponse
+import com.r3ap3redit.anisurgex.data.models.BffMinesRevealResponse
+import com.r3ap3redit.anisurgex.data.models.BffTriviaAnswerResponse
+import com.r3ap3redit.anisurgex.data.models.BffWheelSpinResponse
+import com.r3ap3redit.anisurgex.data.services.BffGamesService
 
 class GamesViewModel(
     private val bffGamesService: BffGamesService = AppComponent.bffGamesService,

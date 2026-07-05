@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.notifications
+package com.r3ap3redit.anisurgex.notifications
 
 import android.util.Log
 import com.google.firebase.messaging.FirebaseMessagingService
@@ -7,7 +7,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import to.kuudere.anisuge.AppComponent
+import com.r3ap3redit.anisurgex.AppComponent
 
 class AnisurgeMessagingService : FirebaseMessagingService() {
 

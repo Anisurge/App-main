@@ -1,22 +1,22 @@
-package to.kuudere.anisuge.data.services
+package com.r3ap3redit.anisurgex.data.services
 
 import kotlinx.coroutines.flow.first
 import kotlinx.datetime.Clock
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import to.kuudere.anisuge.data.models.AnisurgeBackup
-import to.kuudere.anisuge.data.models.BackupRestoreResult
-import to.kuudere.anisuge.data.models.BackupSettings
-import to.kuudere.anisuge.data.models.ContinueWatchingItem
-import to.kuudere.anisuge.data.models.WatchlistEntry
-import to.kuudere.anisuge.platform.AppVersion
+import com.r3ap3redit.anisurgex.data.models.AnisurgeBackup
+import com.r3ap3redit.anisurgex.data.models.BackupRestoreResult
+import com.r3ap3redit.anisurgex.data.models.BackupSettings
+import com.r3ap3redit.anisurgex.data.models.ContinueWatchingItem
+import com.r3ap3redit.anisurgex.data.models.WatchlistEntry
+import com.r3ap3redit.anisurgex.platform.AppVersion
 
 class BackupService(
     private val settingsStore: SettingsStore,
     private val watchlistService: WatchlistService,
     private val homeService: HomeService,
     private val infoService: InfoService,
-    private val extensionManager: to.kuudere.anisuge.extensions.ExtensionManager,
+    private val extensionManager: com.r3ap3redit.anisurgex.extensions.ExtensionManager,
 ) {
     private val json = Json {
         ignoreUnknownKeys = true
@@ -183,7 +183,7 @@ class BackupService(
         settingsStore.setLegacyScheduleUi(value.legacyScheduleUi)
         val layout = when (val decoded = LayoutConfigCodec.decode(value.homeLayoutJson)) {
             is DecodeResult.Success -> decoded.config
-            else -> to.kuudere.anisuge.data.models.LayoutConfig.DEFAULT
+            else -> com.r3ap3redit.anisurgex.data.models.LayoutConfig.DEFAULT
         }
         settingsStore.setHomeLayout(layout)
         settingsStore.setPlayerEnhancements(value.playerEnhancements)

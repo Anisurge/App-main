@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.platform
+package com.r3ap3redit.anisurgex.platform
 
 /** Picked chat image within the 2.5 MB limit enforced before upload. */
 data class ChatImagePick(

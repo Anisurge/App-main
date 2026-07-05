@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.platform
+package com.r3ap3redit.anisurgex.platform
 
 import okio.Sink
 import okio.Source
@@ -25,11 +25,11 @@ import android.app.NotificationManager
 import android.os.Build
 import android.net.Uri
 import androidx.core.app.NotificationCompat
-import to.kuudere.anisuge.MainActivity
-import to.kuudere.anisuge.R
-import to.kuudere.anisuge.services.DownloadService
-import to.kuudere.anisuge.services.SyncService
-import to.kuudere.anisuge.utils.hasNotificationPermission
+import com.r3ap3redit.anisurgex.MainActivity
+import com.r3ap3redit.anisurgex.R
+import com.r3ap3redit.anisurgex.services.DownloadService
+import com.r3ap3redit.anisurgex.services.SyncService
+import com.r3ap3redit.anisurgex.utils.hasNotificationPermission
 import android.provider.DocumentsContract
 import java.util.UUID
 import androidx.core.content.ContextCompat
@@ -52,7 +52,7 @@ actual val isAndroidTvPlatform: Boolean
                 @Suppress("DEPRECATION")
                 packageManager.getApplicationInfo(androidAppContext.packageName, PackageManager.GET_META_DATA)
             }
-            appInfo.metaData?.getBoolean("to.kuudere.anisuge.FORCE_TV_UI") == true
+            appInfo.metaData?.getBoolean("com.r3ap3redit.anisurgex.FORCE_TV_UI") == true
         }.getOrDefault(false)
         return uiModeManager?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION ||
                 forcedTvUi ||
@@ -436,7 +436,7 @@ actual fun updateDownloadNotification(
         )
 
         val notificationBuilder = NotificationCompat.Builder(androidAppContext, DOWNLOAD_CHANNEL_ID)
-            .setSmallIcon(to.kuudere.anisuge.R.mipmap.ic_launcher_foreground)
+            .setSmallIcon(com.r3ap3redit.anisurgex.R.mipmap.ic_launcher_foreground)
             .setContentTitle(contentTitle)
             .setContentText(contentText)
             .setProgress(100, progressInt, progressInt <= 0)
@@ -554,11 +554,11 @@ actual fun clearSyncProgressNotification() {
 }
 
 actual fun startNotificationListenerService() {
-    to.kuudere.anisuge.notifications.NotificationTopicManager.subscribeToDefaultTopics()
+    com.r3ap3redit.anisurgex.notifications.NotificationTopicManager.subscribeToDefaultTopics()
 }
 
 actual fun stopNotificationListenerService() {
-    to.kuudere.anisuge.notifications.NotificationTopicManager.unsubscribeFromAllTopics()
+    com.r3ap3redit.anisurgex.notifications.NotificationTopicManager.unsubscribeFromAllTopics()
 }
 
 actual suspend fun getPushNotificationToken(): String? =

@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.ui
+package com.r3ap3redit.anisurgex.ui
 
 import androidx.compose.animation.*
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -31,8 +31,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import to.kuudere.anisuge.i18n.LocalAppStrings
-import to.kuudere.anisuge.theme.AppColors
+import com.r3ap3redit.anisurgex.i18n.LocalAppStrings
+import com.r3ap3redit.anisurgex.theme.AppColors
 
 @Composable
 fun ConfirmDialog(

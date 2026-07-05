@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.utils
+package com.r3ap3redit.anisurgex.utils
 
 /**
  * Heuristics for the local playback proxy to decide when a progressive (non-HLS) MP4 stream

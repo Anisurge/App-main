@@ -1,6 +1,6 @@
-package to.kuudere.anisuge.ui
+package com.r3ap3redit.anisurgex.ui
 
-import to.kuudere.anisuge.AppComponent
+import com.r3ap3redit.anisurgex.AppComponent
 
 /** Resolve profile / custom pfp URLs from the Anisurge BFF or absolute CDN links. */
 fun resolveProfileMediaUrl(raw: String?): String? {

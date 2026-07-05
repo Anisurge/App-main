@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.theme
+package com.r3ap3redit.anisurgex.theme
 
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable

@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.screens.auth
+package com.r3ap3redit.anisurgex.screens.auth
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -8,9 +8,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.datetime.Clock
-import to.kuudere.anisuge.data.services.AuthService
-import to.kuudere.anisuge.platform.TvQrPairingReceiver
-import to.kuudere.anisuge.platform.generatePairingNonce
+import com.r3ap3redit.anisurgex.data.services.AuthService
+import com.r3ap3redit.anisurgex.platform.TvQrPairingReceiver
+import com.r3ap3redit.anisurgex.platform.generatePairingNonce
 
 enum class AuthMode { LOGIN, REGISTER, FORGOT_PASSWORD, RESET_PASSWORD }
 
@@ -35,7 +35,7 @@ data class AuthUiState(
 
 class AuthViewModel(
     private val authService: AuthService,
-    private val settingsStore: to.kuudere.anisuge.data.services.SettingsStore,
+    private val settingsStore: com.r3ap3redit.anisurgex.data.services.SettingsStore,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(AuthUiState())
     val uiState: StateFlow<AuthUiState> = _uiState.asStateFlow()
@@ -66,24 +66,24 @@ class AuthViewModel(
     init {
         viewModelScope.launch {
             val saved = settingsStore.getBffApiUrl()
-            if (!saved.isNullOrBlank() && saved != to.kuudere.anisuge.AppComponent.ANISURGE_API_URL) {
-                to.kuudere.anisuge.data.services.AnisurgeApi.setBaseUrl(saved)
+            if (!saved.isNullOrBlank() && saved != com.r3ap3redit.anisurgex.AppComponent.ANISURGE_API_URL) {
+                com.r3ap3redit.anisurgex.data.services.AnisurgeApi.setBaseUrl(saved)
                 _uiState.value = _uiState.value.copy(isCustomDomain = true, customDomainLabel = saved)
             }
         }
     }
 
     fun switchDomain() {
-        val currentUrl = to.kuudere.anisuge.AppComponent.ANISURGE_API_URL
+        val currentUrl = com.r3ap3redit.anisurgex.AppComponent.ANISURGE_API_URL
         val isUsingCustom = _uiState.value.isCustomDomain
         viewModelScope.launch {
             if (isUsingCustom) {
-                to.kuudere.anisuge.data.services.AnisurgeApi.setBaseUrl("")
+                com.r3ap3redit.anisurgex.data.services.AnisurgeApi.setBaseUrl("")
                 settingsStore.setBffApiUrl(null)
                 _uiState.value = _uiState.value.copy(isCustomDomain = false, customDomainLabel = "")
             } else {
                 val fallback = "https://db.anisurge.lol"
-                to.kuudere.anisuge.data.services.AnisurgeApi.setBaseUrl(fallback)
+                com.r3ap3redit.anisurgex.data.services.AnisurgeApi.setBaseUrl(fallback)
                 settingsStore.setBffApiUrl(fallback)
                 _uiState.value = _uiState.value.copy(isCustomDomain = true, customDomainLabel = fallback)
             }

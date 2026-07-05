@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.screens.search
+package com.r3ap3redit.anisurgex.screens.search
 
 import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
@@ -43,10 +43,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.style.TextAlign
 import coil3.compose.AsyncImage
-import to.kuudere.anisuge.data.models.AnimeItem
-import to.kuudere.anisuge.theme.AppColors
-import to.kuudere.anisuge.ui.OfflineState
-import to.kuudere.anisuge.i18n.LocalAppStrings
+import com.r3ap3redit.anisurgex.data.models.AnimeItem
+import com.r3ap3redit.anisurgex.theme.AppColors
+import com.r3ap3redit.anisurgex.ui.OfflineState
+import com.r3ap3redit.anisurgex.i18n.LocalAppStrings
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -98,7 +98,7 @@ fun SearchScreen(
                 ) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         Box(Modifier.fillMaxWidth()) {
-                            to.kuudere.anisuge.platform.WindowManagementButtons(
+                            com.r3ap3redit.anisurgex.platform.WindowManagementButtons(
                                 onClose = onExit,
                                 modifier = Modifier.align(Alignment.TopEnd).padding(top = 8.dp)
                             )
@@ -160,7 +160,7 @@ fun SearchScreen(
                         }
                     } else {
                         items(state.results) { anime ->
-                            to.kuudere.anisuge.ui.AnimeCard(
+                            com.r3ap3redit.anisurgex.ui.AnimeCard(
                                 item = anime,
                                 modifier = Modifier.fillMaxWidth(),
                                 onClick = { onAnimeClick(anime.activeSlug) }
@@ -306,7 +306,7 @@ private fun SmallScreenFilterSection(state: SearchUiState, viewModel: SearchView
     val strings = LocalAppStrings.current
     var isExpanded by remember { mutableStateOf(false) }
 
-    to.kuudere.anisuge.platform.PlatformBackHandler(enabled = isExpanded || state.keyword.isNotEmpty()) {
+    com.r3ap3redit.anisurgex.platform.PlatformBackHandler(enabled = isExpanded || state.keyword.isNotEmpty()) {
         if (isExpanded) {
             isExpanded = false
         } else if (state.keyword.isNotEmpty()) {

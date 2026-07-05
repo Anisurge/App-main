@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.extensions
+package com.r3ap3redit.anisurgex.extensions
 
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
@@ -25,7 +25,7 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import to.kuudere.anisuge.data.models.ServerInfo
+import com.r3ap3redit.anisurgex.data.models.ServerInfo
 import kotlin.math.max
 
 class ExtensionManager(
@@ -390,7 +390,7 @@ class ExtensionManager(
                 (source.engine == ExtensionEngine.ANIYOMI || source.engine == ExtensionEngine.SORA) &&
                 !source.hasNumericBridgeId()
         }
-        val stale = to.kuudere.anisuge.utils.currentTimeMillis() - bridgeIdsSyncedAt > 30_000L
+        val stale = com.r3ap3redit.anisurgex.utils.currentTimeMillis() - bridgeIdsSyncedAt > 30_000L
         if (!needsBridgeIds && !stale && _installed.value.isNotEmpty()) return
         val loaded = runtime.loadInstalledSources(installedLocalPaths(_available.value, installedById))
         if (_installed.value.isEmpty()) {
@@ -398,7 +398,7 @@ class ExtensionManager(
         } else {
             applyLoadedRuntimeIds(loaded)
         }
-        bridgeIdsSyncedAt = to.kuudere.anisuge.utils.currentTimeMillis()
+        bridgeIdsSyncedAt = com.r3ap3redit.anisurgex.utils.currentTimeMillis()
     }
 
     private fun applyLoadedRuntimeIds(loaded: List<ExtensionSource>) {

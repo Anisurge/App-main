@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.screens.latest
+package com.r3ap3redit.anisurgex.screens.latest
 
 import androidx.compose.animation.*
 import androidx.compose.foundation.background
@@ -16,9 +16,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import to.kuudere.anisuge.theme.AppColors
-import to.kuudere.anisuge.ui.OfflineState
-import to.kuudere.anisuge.ui.AnimeCard
+import com.r3ap3redit.anisurgex.theme.AppColors
+import com.r3ap3redit.anisurgex.ui.OfflineState
+import com.r3ap3redit.anisurgex.ui.AnimeCard
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

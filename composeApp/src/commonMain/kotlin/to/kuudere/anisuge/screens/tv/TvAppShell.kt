@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.screens.tv
+package com.r3ap3redit.anisurgex.screens.tv
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -56,16 +56,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
-import to.kuudere.anisuge.data.models.AnimeItem
-import to.kuudere.anisuge.data.models.RowId
-import to.kuudere.anisuge.i18n.resolveDisplayTitle
-import to.kuudere.anisuge.screens.home.HomeUiState
-import to.kuudere.anisuge.screens.home.HomeViewModel
-import to.kuudere.anisuge.screens.search.SearchViewModel
-import to.kuudere.anisuge.screens.watchlist.WatchlistViewModel
-import to.kuudere.anisuge.theme.AppColors
-import to.kuudere.anisuge.ui.AnimeCard
-import to.kuudere.anisuge.ui.tvFocusableClick
+import com.r3ap3redit.anisurgex.data.models.AnimeItem
+import com.r3ap3redit.anisurgex.data.models.RowId
+import com.r3ap3redit.anisurgex.i18n.resolveDisplayTitle
+import com.r3ap3redit.anisurgex.screens.home.HomeUiState
+import com.r3ap3redit.anisurgex.screens.home.HomeViewModel
+import com.r3ap3redit.anisurgex.screens.search.SearchViewModel
+import com.r3ap3redit.anisurgex.screens.watchlist.WatchlistViewModel
+import com.r3ap3redit.anisurgex.theme.AppColors
+import com.r3ap3redit.anisurgex.ui.AnimeCard
+import com.r3ap3redit.anisurgex.ui.tvFocusableClick
 
 private enum class TvTab {
     Home,
@@ -466,7 +466,7 @@ private fun TvHero(
 
 @Composable
 private fun TvContinueWatchingCard(
-    item: to.kuudere.anisuge.data.models.ContinueWatchingItem,
+    item: com.r3ap3redit.anisurgex.data.models.ContinueWatchingItem,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
@@ -575,7 +575,7 @@ private fun TvSearchTab(
     query: String,
     onQueryChange: (String) -> Unit,
     onSearch: () -> Unit,
-    state: to.kuudere.anisuge.screens.search.SearchUiState,
+    state: com.r3ap3redit.anisurgex.screens.search.SearchUiState,
     contentFocus: FocusRequester,
     railFocus: FocusRequester,
     onAnimeClick: (String) -> Unit,
@@ -640,7 +640,7 @@ private fun TvSearchTab(
 
 @Composable
 private fun TvWatchlistTab(
-    state: to.kuudere.anisuge.screens.watchlist.WatchlistState,
+    state: com.r3ap3redit.anisurgex.screens.watchlist.WatchlistState,
     contentFocus: FocusRequester,
     railFocus: FocusRequester,
     onFolderSelected: (String) -> Unit,

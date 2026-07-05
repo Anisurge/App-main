@@ -217,7 +217,7 @@ afterEvaluate {
 }
 
 buildConfig {
-    packageName("to.kuudere.anisuge")
+    packageName("com.r3ap3redit.anisurgex")
     buildConfigField("APP_VERSION", appVersionName)
     buildConfigField("APP_BUILD_NUMBER", appBuildNum)
     buildConfigField("CRASH_REPORTER_URL", crashReporterUrl)
@@ -229,8 +229,8 @@ buildConfig {
 }
 
 android {
-    namespace = "to.kuudere.anisuge"
-    base.archivesName.set("anisurge")
+    namespace = "com.r3ap3redit.anisurgex"
+    base.archivesName.set("anisurgex")
     compileSdk = libs.versions.android.compileSdk.get().toInt()
 
     // Configure JVM target for Android
@@ -243,12 +243,12 @@ android {
     // but we'll stick to the androidTarget() registration above.
 
     defaultConfig {
-        applicationId = "to.kuudere.anisuge"
+        applicationId = "com.r3ap3redit.anisurgex"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = appBuildNum
         versionName = appVersionName
-        manifestPlaceholders["appLabel"] = "Anisurge"
+        manifestPlaceholders["appLabel"] = "AniSurgeX"
         manifestPlaceholders["forceTvUi"] = "false"
         manifestPlaceholders["activityOrientation"] = "unspecified"
     }
@@ -262,7 +262,7 @@ android {
             dimension = "device"
             applicationIdSuffix = ".tv"
             versionNameSuffix = "-tv"
-            manifestPlaceholders["appLabel"] = "Anisurge TV"
+            manifestPlaceholders["appLabel"] = "AniSurgeX TV"
             manifestPlaceholders["forceTvUi"] = "true"
             manifestPlaceholders["activityOrientation"] = "landscape"
         }
@@ -312,7 +312,7 @@ android {
     applicationVariants.all {
         outputs.all {
             val output = this as com.android.build.gradle.internal.api.ApkVariantOutputImpl
-            output.outputFileName = output.outputFileName.replace("composeApp-", "anisurge-")
+            output.outputFileName = output.outputFileName.replace("composeApp-", "anisurgex-")
         }
     }
 }
@@ -408,7 +408,7 @@ compose {
 
 compose.desktop {
     application {
-        mainClass = "to.kuudere.anisuge.MainKt"
+        mainClass = "com.r3ap3redit.anisurgex.MainKt"
 
         // Use Java 21 toolchain for running the application
         javaHome = javaToolchains.launcherFor {
@@ -435,11 +435,11 @@ compose.desktop {
                 onWindows -> targetFormats(TargetFormat.Msi, TargetFormat.Exe)
             }
 
-            packageName = "Anisurge"
+            packageName = "AniSurgeX"
             packageVersion = appVersionName
-            description = "Anisurge — Multi-Platform Edition"
-            copyright = "© 2026 Anisurge"
-            vendor = "Anisurge"
+            description = "AniSurgeX — Multi-Platform Edition"
+            copyright = "© 2026 AniSurge"
+            vendor = "AniSurge"
 
             modules("jdk.security.auth", "jdk.crypto.ec", "java.desktop", "jdk.unsupported")
 
@@ -463,7 +463,7 @@ compose.desktop {
                     upgradeUuid = "d7e9b1a0-3f2d-4e9b-8a1c-5d6e7f8a9b0c"
                     shortcut = true
                     menu = true
-                    menuGroup = "Anisurge"
+                    menuGroup = "AniSurgeX"
                 }
             }
 
@@ -471,7 +471,7 @@ compose.desktop {
                 macOS {
                     iconFile.set(project.file("src/desktopMain/resources/logo.icns"))
                     packageVersion = macosVersion
-                    bundleID = "to.kuudere.anisuge"
+                    bundleID = "com.r3ap3redit.anisurgex"
                 }
             }
         }
@@ -490,7 +490,7 @@ tasks.register<Zip>("createPortableZip") {
     group = "compose desktop"
     description = "Creates a portable zip of the application"
     from("build/compose/binaries/main/app")
-    archiveFileName.set("Anisurge-${appVersionName}.${appBuildNum}-${platform}-portable.zip")
+    archiveFileName.set("AniSurgeX-${appVersionName}.${appBuildNum}-${platform}-portable.zip")
     destinationDirectory.set(layout.buildDirectory.dir("distributions"))
     dependsOn("createDistributable")
     // Ensure this runs after other packaging tasks if they are in the graph to avoid implicit dependency warnings
@@ -507,14 +507,14 @@ if (linux) {
         dependsOn("createDistributable")
 
         doLast {
-            val outputDir = layout.buildDirectory.dir("compose/binaries/main/app/Anisurge").get().asFile
+            val outputDir = layout.buildDirectory.dir("compose/binaries/main/app/AniSurgeX").get().asFile
 
             copy {
                 from(projectDir.resolve("linux-appimage")) {
-                    include("AppRun", "Anisurge.desktop")
+                    include("AppRun", "AniSurgeX.desktop")
                 }
                 from(project.file("src/desktopMain/resources/logo.png")) {
-                    rename { "Anisurge.png" }
+                    rename { "AniSurgeX.png" }
                 }
                 into(outputDir)
             }
@@ -530,14 +530,14 @@ if (linux) {
 
         dependsOn("prepareAppImageDir")
 
-        val appDir = layout.buildDirectory.dir("compose/binaries/main/app/Anisurge").get().asFile
+        val appDir = layout.buildDirectory.dir("compose/binaries/main/app/AniSurgeX").get().asFile
         val outDir = layout.buildDirectory.dir("compose/binaries/main/appimage").get().asFile
         val versionName = appVersionName
         val buildNum = appBuildNum
 
         inputs.dir(appDir)
 
-        val outputFile = outDir.resolve("Anisurge-${versionName}.${buildNum}-linux-x86_64.AppImage")
+        val outputFile = outDir.resolve("AniSurgeX-${versionName}.${buildNum}-linux-x86_64.AppImage")
 
         outputs.file(outputFile)
 
@@ -545,16 +545,16 @@ if (linux) {
             outDir.mkdirs()
             copy {
                 from(appDir)
-                into(outDir.resolve("Anisurge"))
+                into(outDir.resolve("AniSurgeX"))
             }
         }
 
         doLast {
             exec {
-                workingDir = outDir.resolve("Anisurge")
+                workingDir = outDir.resolve("AniSurgeX")
                 commandLine("appimagetool", ".", outputFile.absolutePath)
             }
-            delete(outDir.resolve("Anisurge"))
+            delete(outDir.resolve("AniSurgeX"))
         }
     }
 

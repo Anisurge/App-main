@@ -1,7 +1,7 @@
-package to.kuudere.anisuge.data.services
+package com.r3ap3redit.anisurgex.data.services
 
-import to.kuudere.anisuge.platform.KmpFileSystem
-import to.kuudere.anisuge.utils.getCacheDirectory
+import com.r3ap3redit.anisurgex.platform.KmpFileSystem
+import com.r3ap3redit.anisurgex.utils.getCacheDirectory
 
 object ShopFrameCache {
     private fun dir(): String = "${getCacheDirectory()}/shop-frames"

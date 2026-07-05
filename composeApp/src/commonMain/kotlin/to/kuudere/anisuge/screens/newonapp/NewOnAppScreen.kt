@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.screens.newonapp
+package com.r3ap3redit.anisurgex.screens.newonapp
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -19,10 +19,10 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-import to.kuudere.anisuge.screens.search.SearchViewModel
-import to.kuudere.anisuge.theme.AppColors
-import to.kuudere.anisuge.ui.AnimeCard
-import to.kuudere.anisuge.ui.OfflineState
+import com.r3ap3redit.anisurgex.screens.search.SearchViewModel
+import com.r3ap3redit.anisurgex.theme.AppColors
+import com.r3ap3redit.anisurgex.ui.AnimeCard
+import com.r3ap3redit.anisurgex.ui.OfflineState
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

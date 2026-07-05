@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.utils
+package com.r3ap3redit.anisurgex.utils
 
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.timeout
@@ -24,13 +24,13 @@ import kotlinx.coroutines.withTimeoutOrNull
 import okio.buffer
 import okio.FileSystem
 import okio.Path.Companion.toPath
-import to.kuudere.anisuge.AppComponent
-import to.kuudere.anisuge.extensions.pickExtensionDownloadVideo
-import to.kuudere.anisuge.extensions.resolveBridgeProxyStreamUrl
-import to.kuudere.anisuge.extensions.resolvedForDownload
-import to.kuudere.anisuge.platform.KmpFileSystem
-import to.kuudere.anisuge.platform.isAndroidPlatform
-import to.kuudere.anisuge.data.models.BatchScrapeResponse
+import com.r3ap3redit.anisurgex.AppComponent
+import com.r3ap3redit.anisurgex.extensions.pickExtensionDownloadVideo
+import com.r3ap3redit.anisurgex.extensions.resolveBridgeProxyStreamUrl
+import com.r3ap3redit.anisurgex.extensions.resolvedForDownload
+import com.r3ap3redit.anisurgex.platform.KmpFileSystem
+import com.r3ap3redit.anisurgex.platform.isAndroidPlatform
+import com.r3ap3redit.anisurgex.data.models.BatchScrapeResponse
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -108,11 +108,11 @@ object DownloadManager {
                 }
 
                 if (active.isEmpty()) {
-                    to.kuudere.anisuge.platform.clearDownloadNotification()
+                    com.r3ap3redit.anisurgex.platform.clearDownloadNotification()
                 } else {
                     val count = active.size
                     val totalProgress = if (count > 0) active.sumOf { it.progress.toDouble() }.toFloat() / count else 0f
-                    to.kuudere.anisuge.platform.updateDownloadNotification(count, totalProgress)
+                    com.r3ap3redit.anisurgex.platform.updateDownloadNotification(count, totalProgress)
                 }
             }
         }
@@ -473,7 +473,7 @@ object DownloadManager {
                 var apiSubtitleTracks = emptyList<Pair<String, String>>()
 
                 if (!preResolvedM3u8.isNullOrBlank()) {
-                    val extensionServer = to.kuudere.anisuge.extensions.parseExtensionServerId(server) != null
+                    val extensionServer = com.r3ap3redit.anisurgex.extensions.parseExtensionServerId(server) != null
                     if (extensionServer) {
                         val resolved = resolveExtensionDownloadStream(
                             task = task,
@@ -485,7 +485,7 @@ object DownloadManager {
                         currentHeaders = resolved.headers
                         apiSubtitleTracks = resolved.subtitleTracks
                     } else {
-                        val unwrapped = to.kuudere.anisuge.extensions.resolveBridgeProxyStreamUrl(
+                        val unwrapped = com.r3ap3redit.anisurgex.extensions.resolveBridgeProxyStreamUrl(
                             preResolvedM3u8,
                             taskHeaders ?: emptyMap(),
                         )
@@ -512,7 +512,7 @@ object DownloadManager {
                         }
                     }
                 } else {
-                    if (to.kuudere.anisuge.extensions.parseExtensionServerId(server) != null) {
+                    if (com.r3ap3redit.anisurgex.extensions.parseExtensionServerId(server) != null) {
                         val resolved = resolveExtensionDownloadStream(
                             task = task,
                             server = server,
@@ -556,10 +556,10 @@ object DownloadManager {
                                     "https://senshi.live"
                                 }
                                 val freshStreams = embedStreams.map { embedStream ->
-                                    to.kuudere.anisuge.data.models.StreamInfo(
+                                    com.r3ap3redit.anisurgex.data.models.StreamInfo(
                                         url = embedStream.url,
                                         quality = embedStream.status ?: "Auto",
-                                        headers = to.kuudere.anisuge.data.models.StreamHeaders(
+                                        headers = com.r3ap3redit.anisurgex.data.models.StreamHeaders(
                                             Referer = referer
                                         )
                                     )

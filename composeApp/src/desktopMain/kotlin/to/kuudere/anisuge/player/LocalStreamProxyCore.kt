@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.player
+package com.r3ap3redit.anisurgex.player
 
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
@@ -18,8 +18,8 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
 import kotlin.concurrent.thread
-import to.kuudere.anisuge.utils.HlsPngTsStrip
-import to.kuudere.anisuge.utils.ProgressiveStreamAccel
+import com.r3ap3redit.anisurgex.utils.HlsPngTsStrip
+import com.r3ap3redit.anisurgex.utils.ProgressiveStreamAccel
 
 internal class LocalStreamProxy {
     private companion object {

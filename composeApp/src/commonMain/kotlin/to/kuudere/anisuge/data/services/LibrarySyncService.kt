@@ -1,12 +1,12 @@
-package to.kuudere.anisuge.data.services
+package com.r3ap3redit.anisurgex.data.services
 
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.post
 import io.ktor.client.request.parameter
 import kotlinx.datetime.Clock
-import to.kuudere.anisuge.data.models.BffLibrarySyncResponse
-import to.kuudere.anisuge.data.services.AnisurgeApi.applyAnisurgeAuth
+import com.r3ap3redit.anisurgex.data.models.BffLibrarySyncResponse
+import com.r3ap3redit.anisurgex.data.services.AnisurgeApi.applyAnisurgeAuth
 
 enum class LibrarySyncDirection(val wireValue: String) {
     Merge("merge"),

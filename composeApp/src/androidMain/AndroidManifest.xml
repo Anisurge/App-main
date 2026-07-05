@@ -46,7 +46,7 @@
     >
 
         <meta-data
-            android:name="to.kuudere.anisuge.FORCE_TV_UI"
+            android:name="com.r3ap3redit.anisurgex.FORCE_TV_UI"
             android:value="${forceTvUi}"
         />
 

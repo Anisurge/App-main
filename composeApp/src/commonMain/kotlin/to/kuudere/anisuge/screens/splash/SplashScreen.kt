@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.screens.splash
+package com.r3ap3redit.anisurgex.screens.splash
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -16,9 +16,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import kotlinx.coroutines.delay
-import to.kuudere.anisuge.player.VideoPlayerSurface
-import to.kuudere.anisuge.player.rememberVideoPlayerState
-import to.kuudere.anisuge.platform.DraggableWindowArea
+import com.r3ap3redit.anisurgex.player.VideoPlayerSurface
+import com.r3ap3redit.anisurgex.player.rememberVideoPlayerState
+import com.r3ap3redit.anisurgex.platform.DraggableWindowArea
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding

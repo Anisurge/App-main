@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.screens.info
+package com.r3ap3redit.anisurgex.screens.info
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -11,22 +11,22 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
-import to.kuudere.anisuge.data.models.AnimeDetails
-import to.kuudere.anisuge.data.services.SettingsStore
-import to.kuudere.anisuge.extensions.ExtensionManager
-import to.kuudere.anisuge.extensions.ExtensionPrefetchResult
-import to.kuudere.anisuge.extensions.isBridgeCapableOnPlatform
-import to.kuudere.anisuge.extensions.selectableServerId
-import to.kuudere.anisuge.extensions.serverId
-import to.kuudere.anisuge.data.models.RecommendationItem
-import to.kuudere.anisuge.data.models.EpisodeItem
-import to.kuudere.anisuge.data.models.AnimeThemeItem
-import to.kuudere.anisuge.data.models.FranchiseEntry
-import to.kuudere.anisuge.data.models.franchiseRelationRefs
-import to.kuudere.anisuge.data.models.toFranchiseEntry
-import to.kuudere.anisuge.data.services.InfoService
-import to.kuudere.anisuge.data.services.WatchlistService
-import to.kuudere.anisuge.data.services.HomeService
+import com.r3ap3redit.anisurgex.data.models.AnimeDetails
+import com.r3ap3redit.anisurgex.data.services.SettingsStore
+import com.r3ap3redit.anisurgex.extensions.ExtensionManager
+import com.r3ap3redit.anisurgex.extensions.ExtensionPrefetchResult
+import com.r3ap3redit.anisurgex.extensions.isBridgeCapableOnPlatform
+import com.r3ap3redit.anisurgex.extensions.selectableServerId
+import com.r3ap3redit.anisurgex.extensions.serverId
+import com.r3ap3redit.anisurgex.data.models.RecommendationItem
+import com.r3ap3redit.anisurgex.data.models.EpisodeItem
+import com.r3ap3redit.anisurgex.data.models.AnimeThemeItem
+import com.r3ap3redit.anisurgex.data.models.FranchiseEntry
+import com.r3ap3redit.anisurgex.data.models.franchiseRelationRefs
+import com.r3ap3redit.anisurgex.data.models.toFranchiseEntry
+import com.r3ap3redit.anisurgex.data.services.InfoService
+import com.r3ap3redit.anisurgex.data.services.WatchlistService
+import com.r3ap3redit.anisurgex.data.services.HomeService
 
 data class EpisodeProgress(
     val currentTime: Double,

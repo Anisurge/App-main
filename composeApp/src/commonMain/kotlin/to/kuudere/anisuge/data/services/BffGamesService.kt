@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.data.services
+package com.r3ap3redit.anisurgex.data.services
 
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
@@ -10,36 +10,36 @@ import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import kotlinx.serialization.json.Json
-import to.kuudere.anisuge.data.models.BffAnimeGuessAnswerRequest
-import to.kuudere.anisuge.data.models.BffAnimeGuessAnswerResponse
-import to.kuudere.anisuge.data.models.BffAnimeGuessHintResponse
-import to.kuudere.anisuge.data.models.BffAnimeGuessStartRequest
-import to.kuudere.anisuge.data.models.BffAnimeGuessStartResponse
-import to.kuudere.anisuge.data.models.BffCoinFlipRequest
-import to.kuudere.anisuge.data.models.BffCoinFlipResponse
-import to.kuudere.anisuge.data.models.BffCrashCashoutResponse
-import to.kuudere.anisuge.data.models.BffCrashStartRequest
-import to.kuudere.anisuge.data.models.BffCrashStartResponse
-import to.kuudere.anisuge.data.models.BffEmptyGameRequest
-import to.kuudere.anisuge.data.models.BffErrorResponse
-import to.kuudere.anisuge.data.models.BffGameIdRequest
-import to.kuudere.anisuge.data.models.BffGameStatusResponse
-import to.kuudere.anisuge.data.models.BffHigherLowerAnswerRequest
-import to.kuudere.anisuge.data.models.BffHigherLowerAnswerResponse
-import to.kuudere.anisuge.data.models.BffHigherLowerStartResponse
-import to.kuudere.anisuge.data.models.BffMinesCashoutResponse
-import to.kuudere.anisuge.data.models.BffMinesCreateRequest
-import to.kuudere.anisuge.data.models.BffMinesCreateResponse
-import to.kuudere.anisuge.data.models.BffMinesRevealRequest
-import to.kuudere.anisuge.data.models.BffMinesRevealResponse
-import to.kuudere.anisuge.data.models.BffTriviaAnswerRequest
-import to.kuudere.anisuge.data.models.BffTriviaAnswerResponse
-import to.kuudere.anisuge.data.models.BffTriviaStartResponse
-import to.kuudere.anisuge.data.models.BffWheelSpinRequest
-import to.kuudere.anisuge.data.models.BffWheelSpinResponse
-import to.kuudere.anisuge.data.models.BffRetroAiRequest
-import to.kuudere.anisuge.data.models.BffRetroAiResponse
-import to.kuudere.anisuge.data.services.AnisurgeApi.applyAnisurgeAuth
+import com.r3ap3redit.anisurgex.data.models.BffAnimeGuessAnswerRequest
+import com.r3ap3redit.anisurgex.data.models.BffAnimeGuessAnswerResponse
+import com.r3ap3redit.anisurgex.data.models.BffAnimeGuessHintResponse
+import com.r3ap3redit.anisurgex.data.models.BffAnimeGuessStartRequest
+import com.r3ap3redit.anisurgex.data.models.BffAnimeGuessStartResponse
+import com.r3ap3redit.anisurgex.data.models.BffCoinFlipRequest
+import com.r3ap3redit.anisurgex.data.models.BffCoinFlipResponse
+import com.r3ap3redit.anisurgex.data.models.BffCrashCashoutResponse
+import com.r3ap3redit.anisurgex.data.models.BffCrashStartRequest
+import com.r3ap3redit.anisurgex.data.models.BffCrashStartResponse
+import com.r3ap3redit.anisurgex.data.models.BffEmptyGameRequest
+import com.r3ap3redit.anisurgex.data.models.BffErrorResponse
+import com.r3ap3redit.anisurgex.data.models.BffGameIdRequest
+import com.r3ap3redit.anisurgex.data.models.BffGameStatusResponse
+import com.r3ap3redit.anisurgex.data.models.BffHigherLowerAnswerRequest
+import com.r3ap3redit.anisurgex.data.models.BffHigherLowerAnswerResponse
+import com.r3ap3redit.anisurgex.data.models.BffHigherLowerStartResponse
+import com.r3ap3redit.anisurgex.data.models.BffMinesCashoutResponse
+import com.r3ap3redit.anisurgex.data.models.BffMinesCreateRequest
+import com.r3ap3redit.anisurgex.data.models.BffMinesCreateResponse
+import com.r3ap3redit.anisurgex.data.models.BffMinesRevealRequest
+import com.r3ap3redit.anisurgex.data.models.BffMinesRevealResponse
+import com.r3ap3redit.anisurgex.data.models.BffTriviaAnswerRequest
+import com.r3ap3redit.anisurgex.data.models.BffTriviaAnswerResponse
+import com.r3ap3redit.anisurgex.data.models.BffTriviaStartResponse
+import com.r3ap3redit.anisurgex.data.models.BffWheelSpinRequest
+import com.r3ap3redit.anisurgex.data.models.BffWheelSpinResponse
+import com.r3ap3redit.anisurgex.data.models.BffRetroAiRequest
+import com.r3ap3redit.anisurgex.data.models.BffRetroAiResponse
+import com.r3ap3redit.anisurgex.data.services.AnisurgeApi.applyAnisurgeAuth
 
 class BffGamesService(
     private val sessionStore: SessionStore,
@@ -106,7 +106,7 @@ class BffGamesService(
         postJson("/games/trivia/answer", BffTriviaAnswerRequest(gameId = gameId, choiceIndex = choiceIndex))
 
     suspend fun queryRetroAi(message: String): Result<BffRetroAiResponse> =
-        postJson("/games/retro-ai", to.kuudere.anisuge.data.models.BffRetroAiRequest(message = message))
+        postJson("/games/retro-ai", com.r3ap3redit.anisurgex.data.models.BffRetroAiRequest(message = message))
 
     private suspend inline fun <reified Request : Any, reified Response : Any> postJson(
         path: String,

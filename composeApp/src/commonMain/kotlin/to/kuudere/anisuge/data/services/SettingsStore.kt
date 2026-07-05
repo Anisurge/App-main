@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.data.services
+package com.r3ap3redit.anisurgex.data.services
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
@@ -15,11 +15,11 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import to.kuudere.anisuge.data.models.LayoutConfig
-import to.kuudere.anisuge.data.models.AiChatUiMessage
-import to.kuudere.anisuge.platform.randomInstallUuid
-import to.kuudere.anisuge.player.PlayerEnhancementSettings
-import to.kuudere.anisuge.player.PlayerUtilitySettings
+import com.r3ap3redit.anisurgex.data.models.LayoutConfig
+import com.r3ap3redit.anisurgex.data.models.AiChatUiMessage
+import com.r3ap3redit.anisurgex.platform.randomInstallUuid
+import com.r3ap3redit.anisurgex.player.PlayerEnhancementSettings
+import com.r3ap3redit.anisurgex.player.PlayerUtilitySettings
 
 class SettingsStore(private val dataStore: DataStore<Preferences>) {
     companion object {
@@ -133,12 +133,12 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
             ?: PlayerUtilitySettings.DEFAULT
     }.distinctUntilChanged()
     val trackerAutoSyncFlow: Flow<Boolean> = dataStore.data.map { it[TRACKER_AUTO_SYNC_KEY] ?: false }
-    val trackerSyncQueueFlow: Flow<List<to.kuudere.anisuge.data.models.TrackerSyncJob>> =
+    val trackerSyncQueueFlow: Flow<List<com.r3ap3redit.anisurgex.data.models.TrackerSyncJob>> =
         dataStore.data.map { preferences ->
             preferences[TRACKER_SYNC_QUEUE_KEY]
                 ?.let { raw ->
                     runCatching {
-                        json.decodeFromString<List<to.kuudere.anisuge.data.models.TrackerSyncJob>>(raw)
+                        json.decodeFromString<List<com.r3ap3redit.anisurgex.data.models.TrackerSyncJob>>(raw)
                     }.getOrNull()
                 }
                 ?: emptyList()
@@ -310,7 +310,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         dataStore.edit { it[TRACKER_AUTO_SYNC_KEY] = enabled }
     }
 
-    suspend fun setTrackerSyncQueue(jobs: List<to.kuudere.anisuge.data.models.TrackerSyncJob>) {
+    suspend fun setTrackerSyncQueue(jobs: List<com.r3ap3redit.anisurgex.data.models.TrackerSyncJob>) {
         dataStore.edit { it[TRACKER_SYNC_QUEUE_KEY] = json.encodeToString(jobs) }
     }
 
@@ -483,14 +483,14 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
     suspend fun getMalUsername(): String? = dataStore.data.first()[MAL_USERNAME_KEY]
     suspend fun getMalIsExpired(): Boolean {
         val expiresAt = getMalExpiresAt()
-        return expiresAt > 0 && to.kuudere.anisuge.utils.currentTimeMillis() > expiresAt - 60000
+        return expiresAt > 0 && com.r3ap3redit.anisurgex.utils.currentTimeMillis() > expiresAt - 60000
     }
 
     suspend fun saveMalTokens(accessToken: String, refreshToken: String, expiresIn: Long) {
         dataStore.edit {
             it[MAL_ACCESS_TOKEN_KEY] = accessToken
             it[MAL_REFRESH_TOKEN_KEY] = refreshToken
-            it[MAL_EXPIRES_AT_KEY] = to.kuudere.anisuge.utils.currentTimeMillis() + (expiresIn * 1000)
+            it[MAL_EXPIRES_AT_KEY] = com.r3ap3redit.anisurgex.utils.currentTimeMillis() + (expiresIn * 1000)
         }
     }
 
@@ -521,13 +521,13 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
     suspend fun getAnilistUsername(): String? = dataStore.data.first()[ANILIST_USERNAME_KEY]
     suspend fun getAnilistIsExpired(): Boolean {
         val expiresAt = getAnilistExpiresAt()
-        return expiresAt > 0 && to.kuudere.anisuge.utils.currentTimeMillis() > expiresAt
+        return expiresAt > 0 && com.r3ap3redit.anisurgex.utils.currentTimeMillis() > expiresAt
     }
 
     suspend fun saveAnilistTokens(accessToken: String, expiresIn: Long) {
         dataStore.edit {
             it[ANILIST_ACCESS_TOKEN_KEY] = accessToken
-            it[ANILIST_EXPIRES_AT_KEY] = to.kuudere.anisuge.utils.currentTimeMillis() + (expiresIn * 1000)
+            it[ANILIST_EXPIRES_AT_KEY] = com.r3ap3redit.anisurgex.utils.currentTimeMillis() + (expiresIn * 1000)
         }
     }
 
@@ -551,14 +551,14 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
     suspend fun getLunarUserId(): String? = dataStore.data.first()[LUNAR_USER_ID_KEY]
     suspend fun getLunarIsExpired(): Boolean {
         val expiresAt = getLunarExpiresAt()
-        return expiresAt > 0 && to.kuudere.anisuge.utils.currentTimeMillis() > expiresAt - 60000
+        return expiresAt > 0 && com.r3ap3redit.anisurgex.utils.currentTimeMillis() > expiresAt - 60000
     }
 
     suspend fun saveLunarTokens(accessToken: String, refreshToken: String, expiresIn: Long) {
         dataStore.edit {
             it[LUNAR_ACCESS_TOKEN_KEY] = accessToken
             it[LUNAR_REFRESH_TOKEN_KEY] = refreshToken
-            it[LUNAR_EXPIRES_AT_KEY] = to.kuudere.anisuge.utils.currentTimeMillis() + (expiresIn * 1000)
+            it[LUNAR_EXPIRES_AT_KEY] = com.r3ap3redit.anisurgex.utils.currentTimeMillis() + (expiresIn * 1000)
         }
     }
 

@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.ui
+package com.r3ap3redit.anisurgex.ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,7 +16,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
-import to.kuudere.anisuge.data.services.AnimatedFrameBytesCache
+import com.r3ap3redit.anisurgex.data.services.AnimatedFrameBytesCache
 
 /** Frame-only preview (shop catalog) — APNG bytes when cached, Coil fallback otherwise. */
 @Composable

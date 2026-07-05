@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.screens.chat
+package com.r3ap3redit.anisurgex.screens.chat
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -10,24 +10,24 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.datetime.Clock
-import to.kuudere.anisuge.data.models.ChatLiveEvent
-import to.kuudere.anisuge.data.models.ChatAnimeCard
-import to.kuudere.anisuge.data.models.ChatImageAttachment
-import to.kuudere.anisuge.data.models.ChatMemberProfile
-import to.kuudere.anisuge.data.models.ChatMessage
-import to.kuudere.anisuge.data.models.ChatMessageMetadata
-import to.kuudere.anisuge.data.models.AnimeItem
-import to.kuudere.anisuge.data.models.SessionCheckResult
-import to.kuudere.anisuge.data.models.Sticker
-import to.kuudere.anisuge.data.services.AuthService
-import to.kuudere.anisuge.data.services.ChatService
-import to.kuudere.anisuge.data.services.SearchService
-import to.kuudere.anisuge.data.services.StickerService
-import to.kuudere.anisuge.data.services.toSticker
-import to.kuudere.anisuge.navigation.Screen
-import to.kuudere.anisuge.platform.CHAT_IMAGE_MAX_BYTES
-import to.kuudere.anisuge.platform.ChatImagePick
-import to.kuudere.anisuge.ui.ChatFramePrefetch
+import com.r3ap3redit.anisurgex.data.models.ChatLiveEvent
+import com.r3ap3redit.anisurgex.data.models.ChatAnimeCard
+import com.r3ap3redit.anisurgex.data.models.ChatImageAttachment
+import com.r3ap3redit.anisurgex.data.models.ChatMemberProfile
+import com.r3ap3redit.anisurgex.data.models.ChatMessage
+import com.r3ap3redit.anisurgex.data.models.ChatMessageMetadata
+import com.r3ap3redit.anisurgex.data.models.AnimeItem
+import com.r3ap3redit.anisurgex.data.models.SessionCheckResult
+import com.r3ap3redit.anisurgex.data.models.Sticker
+import com.r3ap3redit.anisurgex.data.services.AuthService
+import com.r3ap3redit.anisurgex.data.services.ChatService
+import com.r3ap3redit.anisurgex.data.services.SearchService
+import com.r3ap3redit.anisurgex.data.services.StickerService
+import com.r3ap3redit.anisurgex.data.services.toSticker
+import com.r3ap3redit.anisurgex.navigation.Screen
+import com.r3ap3redit.anisurgex.platform.CHAT_IMAGE_MAX_BYTES
+import com.r3ap3redit.anisurgex.platform.ChatImagePick
+import com.r3ap3redit.anisurgex.ui.ChatFramePrefetch
 
 enum class LiveChatConnectionState {
     Connecting,
@@ -92,7 +92,7 @@ class LiveChatViewModel(
         }
     }
 
-    private fun applyCurrentUserProfile(profile: to.kuudere.anisuge.data.models.UserProfile?) {
+    private fun applyCurrentUserProfile(profile: com.r3ap3redit.anisurgex.data.models.UserProfile?) {
         isCurrentUserPremium = profile?.isPremium == true
         prefetchChatFrameEntries(
             ChatFramePrefetch.entriesFromProfile(

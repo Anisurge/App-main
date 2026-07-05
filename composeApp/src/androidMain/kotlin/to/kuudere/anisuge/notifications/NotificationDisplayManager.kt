@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.notifications
+package com.r3ap3redit.anisurgex.notifications
 
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -11,9 +11,9 @@ import android.os.Build
 import java.net.HttpURLConnection
 import java.net.URL
 import androidx.core.app.NotificationCompat
-import to.kuudere.anisuge.MainActivity
-import to.kuudere.anisuge.R
-import to.kuudere.anisuge.utils.hasNotificationPermission
+import com.r3ap3redit.anisurgex.MainActivity
+import com.r3ap3redit.anisurgex.R
+import com.r3ap3redit.anisurgex.utils.hasNotificationPermission
 
 object NotificationDisplayManager {
 

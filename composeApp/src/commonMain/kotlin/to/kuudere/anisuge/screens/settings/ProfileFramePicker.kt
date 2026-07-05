@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.screens.settings
+package com.r3ap3redit.anisurgex.screens.settings
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -23,10 +23,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import to.kuudere.anisuge.data.models.BffShopItem
-import to.kuudere.anisuge.data.models.UserProfile
-import to.kuudere.anisuge.theme.AppColors
-import to.kuudere.anisuge.ui.ProfileAvatar
+import com.r3ap3redit.anisurgex.data.models.BffShopItem
+import com.r3ap3redit.anisurgex.data.models.UserProfile
+import com.r3ap3redit.anisurgex.theme.AppColors
+import com.r3ap3redit.anisurgex.ui.ProfileAvatar
 
 @Composable
 fun ProfileFramePickerSection(

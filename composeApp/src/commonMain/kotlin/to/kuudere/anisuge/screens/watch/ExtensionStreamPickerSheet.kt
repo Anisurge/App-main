@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.screens.watch
+package com.r3ap3redit.anisurgex.screens.watch
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -23,8 +23,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import to.kuudere.anisuge.extensions.ExtensionVideo
-import to.kuudere.anisuge.theme.AppColors
+import com.r3ap3redit.anisurgex.extensions.ExtensionVideo
+import com.r3ap3redit.anisurgex.theme.AppColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.data.services
+package com.r3ap3redit.anisurgex.data.services
 
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
@@ -13,16 +13,16 @@ import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import kotlinx.serialization.json.Json
-import to.kuudere.anisuge.data.models.AnnouncementCreateRequest
-import to.kuudere.anisuge.data.models.AnnouncementCreateResponse
-import to.kuudere.anisuge.data.models.AnnouncementPollVoteRequest
-import to.kuudere.anisuge.data.models.AnnouncementPollVoteResponse
-import to.kuudere.anisuge.data.models.AnnouncementReadResponse
-import to.kuudere.anisuge.data.models.AnnouncementStatusResponse
-import to.kuudere.anisuge.data.models.AnnouncementVoteResponse
-import to.kuudere.anisuge.data.models.AnnouncementsResponse
-import to.kuudere.anisuge.data.models.BffErrorResponse
-import to.kuudere.anisuge.data.services.AnisurgeApi.applyAnisurgeAuth
+import com.r3ap3redit.anisurgex.data.models.AnnouncementCreateRequest
+import com.r3ap3redit.anisurgex.data.models.AnnouncementCreateResponse
+import com.r3ap3redit.anisurgex.data.models.AnnouncementPollVoteRequest
+import com.r3ap3redit.anisurgex.data.models.AnnouncementPollVoteResponse
+import com.r3ap3redit.anisurgex.data.models.AnnouncementReadResponse
+import com.r3ap3redit.anisurgex.data.models.AnnouncementStatusResponse
+import com.r3ap3redit.anisurgex.data.models.AnnouncementVoteResponse
+import com.r3ap3redit.anisurgex.data.models.AnnouncementsResponse
+import com.r3ap3redit.anisurgex.data.models.BffErrorResponse
+import com.r3ap3redit.anisurgex.data.services.AnisurgeApi.applyAnisurgeAuth
 
 class AnnouncementService(
     private val sessionStore: SessionStore,

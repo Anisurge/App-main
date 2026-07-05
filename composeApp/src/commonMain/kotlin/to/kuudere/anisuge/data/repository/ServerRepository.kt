@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.data.repository
+package com.r3ap3redit.anisurgex.data.repository
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
@@ -21,18 +21,18 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import to.kuudere.anisuge.AppComponent
-import to.kuudere.anisuge.data.models.FALLBACK_SERVERS
-import to.kuudere.anisuge.data.models.ServerInfo
-import to.kuudere.anisuge.data.models.collapseToBaseServerPriority
-import to.kuudere.anisuge.data.models.expandForSelection
-import to.kuudere.anisuge.data.models.excludingHidden
-import to.kuudere.anisuge.data.models.excludingUnsupportedPlatformServers
-import to.kuudere.anisuge.data.models.hidesServer
-import to.kuudere.anisuge.data.models.orderSelectableServerIds
-import to.kuudere.anisuge.data.services.SettingsStore
-import to.kuudere.anisuge.extensions.ExtensionManager
-import to.kuudere.anisuge.extensions.isDubSelectableServerId
+import com.r3ap3redit.anisurgex.AppComponent
+import com.r3ap3redit.anisurgex.data.models.FALLBACK_SERVERS
+import com.r3ap3redit.anisurgex.data.models.ServerInfo
+import com.r3ap3redit.anisurgex.data.models.collapseToBaseServerPriority
+import com.r3ap3redit.anisurgex.data.models.expandForSelection
+import com.r3ap3redit.anisurgex.data.models.excludingHidden
+import com.r3ap3redit.anisurgex.data.models.excludingUnsupportedPlatformServers
+import com.r3ap3redit.anisurgex.data.models.hidesServer
+import com.r3ap3redit.anisurgex.data.models.orderSelectableServerIds
+import com.r3ap3redit.anisurgex.data.services.SettingsStore
+import com.r3ap3redit.anisurgex.extensions.ExtensionManager
+import com.r3ap3redit.anisurgex.extensions.isDubSelectableServerId
 
 class ServerRepository(
     private val httpClient: HttpClient,
@@ -241,7 +241,7 @@ class ServerRepository(
             val preferences = dataStore.data.first()
             val cachedJson = preferences[stringPreferencesKey(CACHE_KEY_SERVERS)]
             val cacheTimestamp = preferences[longPreferencesKey(CACHE_KEY_TIMESTAMP)] ?: 0L
-            val now = to.kuudere.anisuge.utils.currentTimeMillis()
+            val now = com.r3ap3redit.anisurgex.utils.currentTimeMillis()
 
             if (cachedJson != null && (now - cacheTimestamp) < CACHE_VALIDITY_MS) {
                 val cachedServers = json.decodeFromString<List<ServerInfo>>(cachedJson)
@@ -264,7 +264,7 @@ class ServerRepository(
             dataStore.edit { preferences ->
                 preferences[stringPreferencesKey(CACHE_KEY_SERVERS)] =
                     json.encodeToString(servers.filterNot { it.id.startsWith("ext:") })
-                preferences[longPreferencesKey(CACHE_KEY_TIMESTAMP)] = to.kuudere.anisuge.utils.currentTimeMillis()
+                preferences[longPreferencesKey(CACHE_KEY_TIMESTAMP)] = com.r3ap3redit.anisurgex.utils.currentTimeMillis()
             }
         } catch (e: Exception) {
             // Silently fail caching

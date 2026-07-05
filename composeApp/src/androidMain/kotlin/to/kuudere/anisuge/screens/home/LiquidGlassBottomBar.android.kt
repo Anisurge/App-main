@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.screens.home
+package com.r3ap3redit.anisurgex.screens.home
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -49,7 +49,7 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeEffect
-import to.kuudere.anisuge.ui.tvFocusableClick
+import com.r3ap3redit.anisurgex.ui.tvFocusableClick
 
 @Composable
 actual fun LiquidGlassBottomBar(

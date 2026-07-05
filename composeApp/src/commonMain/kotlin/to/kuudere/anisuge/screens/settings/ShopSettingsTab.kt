@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.screens.settings
+package com.r3ap3redit.anisurgex.screens.settings
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -30,7 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import to.kuudere.anisuge.theme.AppColors
+import com.r3ap3redit.anisurgex.theme.AppColors
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextAlign
@@ -38,10 +38,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.flow.distinctUntilChanged
-import to.kuudere.anisuge.data.models.BffShopItem
-import to.kuudere.anisuge.data.models.StickerMessage
-import to.kuudere.anisuge.ui.ProfileAvatar
-import to.kuudere.anisuge.ui.StickerMedia
+import com.r3ap3redit.anisurgex.data.models.BffShopItem
+import com.r3ap3redit.anisurgex.data.models.StickerMessage
+import com.r3ap3redit.anisurgex.ui.ProfileAvatar
+import com.r3ap3redit.anisurgex.ui.StickerMedia
 
 private val BG_CARD: Color get() = AppColors.surfaceVariant
 private val TEXT: Color get() = AppColors.text

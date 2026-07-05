@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.ui
+package com.r3ap3redit.anisurgex.ui
 
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -16,7 +16,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import to.kuudere.anisuge.platform.isAndroidTvPlatform
+import com.r3ap3redit.anisurgex.platform.isAndroidTvPlatform
 
 fun Modifier.tvFocusableClick(
     enabled: Boolean = true,

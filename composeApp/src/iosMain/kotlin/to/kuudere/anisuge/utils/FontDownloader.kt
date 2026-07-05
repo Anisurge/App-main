@@ -1,6 +1,6 @@
-package to.kuudere.anisuge.utils
+package com.r3ap3redit.anisurgex.utils
 
-import to.kuudere.anisuge.data.models.FontData
+import com.r3ap3redit.anisurgex.data.models.FontData
 
 actual suspend fun downloadFontsAndGetDir(fonts: List<FontData>, onProgress: ((String) -> Unit)?): String? {
     // TODO: Download fonts to iOS documents directory

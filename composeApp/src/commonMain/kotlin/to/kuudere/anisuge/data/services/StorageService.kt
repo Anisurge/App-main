@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.data.services
+package com.r3ap3redit.anisurgex.data.services
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -8,18 +8,18 @@ import okio.FileSystem
 import okio.Path
 import okio.Path.Companion.toPath
 import okio.buffer
-import to.kuudere.anisuge.AppComponent
-import to.kuudere.anisuge.data.models.AnimeFolderInfo
-import to.kuudere.anisuge.data.models.DownloadStorageInfo
-import to.kuudere.anisuge.data.models.StorageCategory
-import to.kuudere.anisuge.data.models.StorageInfo
-import to.kuudere.anisuge.platform.KmpFileSystem
-import to.kuudere.anisuge.utils.DownloadManager
-import to.kuudere.anisuge.utils.DownloadTask
-import to.kuudere.anisuge.utils.getCacheDirectory
-import to.kuudere.anisuge.utils.getDownloadsDirectory
-import to.kuudere.anisuge.utils.formatFloat
-import to.kuudere.anisuge.utils.fileSize
+import com.r3ap3redit.anisurgex.AppComponent
+import com.r3ap3redit.anisurgex.data.models.AnimeFolderInfo
+import com.r3ap3redit.anisurgex.data.models.DownloadStorageInfo
+import com.r3ap3redit.anisurgex.data.models.StorageCategory
+import com.r3ap3redit.anisurgex.data.models.StorageInfo
+import com.r3ap3redit.anisurgex.platform.KmpFileSystem
+import com.r3ap3redit.anisurgex.utils.DownloadManager
+import com.r3ap3redit.anisurgex.utils.DownloadTask
+import com.r3ap3redit.anisurgex.utils.getCacheDirectory
+import com.r3ap3redit.anisurgex.utils.getDownloadsDirectory
+import com.r3ap3redit.anisurgex.utils.formatFloat
+import com.r3ap3redit.anisurgex.utils.fileSize
 
 expect fun getFontCacheDirectory(): String
 expect fun getSettingsDirectory(): String

@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.screens.settings
+package com.r3ap3redit.anisurgex.screens.settings
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
@@ -42,9 +42,9 @@ import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.foundation.layout.heightIn
-import to.kuudere.anisuge.extensions.ExtensionMedia
-import to.kuudere.anisuge.extensions.ExtensionEpisode
-import to.kuudere.anisuge.extensions.selectableServerId
+import com.r3ap3redit.anisurgex.extensions.ExtensionMedia
+import com.r3ap3redit.anisurgex.extensions.ExtensionEpisode
+import com.r3ap3redit.anisurgex.extensions.selectableServerId
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Update
@@ -96,18 +96,18 @@ import androidx.compose.ui.window.Dialog
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import to.kuudere.anisuge.AppComponent
-import to.kuudere.anisuge.data.models.ChatExtensionShare
-import to.kuudere.anisuge.data.models.ChatMessageMetadata
-import to.kuudere.anisuge.extensions.CloudflareBypassDialog
+import com.r3ap3redit.anisurgex.AppComponent
+import com.r3ap3redit.anisurgex.data.models.ChatExtensionShare
+import com.r3ap3redit.anisurgex.data.models.ChatMessageMetadata
+import com.r3ap3redit.anisurgex.extensions.CloudflareBypassDialog
 import androidx.compose.runtime.collectAsState
-import to.kuudere.anisuge.extensions.CloudflareBypassButton
-import to.kuudere.anisuge.extensions.ExtensionEngine
-import to.kuudere.anisuge.extensions.ExtensionManager
-import to.kuudere.anisuge.extensions.ExtensionRepository
-import to.kuudere.anisuge.extensions.ExtensionSource
-import to.kuudere.anisuge.extensions.ExtensionRuntimeState
-import to.kuudere.anisuge.theme.AppColors
+import com.r3ap3redit.anisurgex.extensions.CloudflareBypassButton
+import com.r3ap3redit.anisurgex.extensions.ExtensionEngine
+import com.r3ap3redit.anisurgex.extensions.ExtensionManager
+import com.r3ap3redit.anisurgex.extensions.ExtensionRepository
+import com.r3ap3redit.anisurgex.extensions.ExtensionSource
+import com.r3ap3redit.anisurgex.extensions.ExtensionRuntimeState
+import com.r3ap3redit.anisurgex.theme.AppColors
 
 private const val DeleteAnimDurationMs = 280L
 

@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.screens.schedule
+package com.r3ap3redit.anisurgex.screens.schedule
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -7,10 +7,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import to.kuudere.anisuge.data.models.ScheduleAnime
-import to.kuudere.anisuge.data.services.ScheduleService
-import to.kuudere.anisuge.data.services.WatchlistService
-import to.kuudere.anisuge.utils.isNetworkError
+import com.r3ap3redit.anisurgex.data.models.ScheduleAnime
+import com.r3ap3redit.anisurgex.data.services.ScheduleService
+import com.r3ap3redit.anisurgex.data.services.WatchlistService
+import com.r3ap3redit.anisurgex.utils.isNetworkError
 
 data class ScheduleUiState(
     val isLoading: Boolean = true,

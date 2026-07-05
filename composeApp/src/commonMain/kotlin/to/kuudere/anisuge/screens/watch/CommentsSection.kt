@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.screens.watch
+package com.r3ap3redit.anisurgex.screens.watch
 
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
@@ -34,7 +34,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.graphics.Color
-import to.kuudere.anisuge.theme.AppColors
+import com.r3ap3redit.anisurgex.theme.AppColors
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -49,15 +49,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.launch
-import to.kuudere.anisuge.AppComponent
-import to.kuudere.anisuge.ui.ProfileAvatar
-import to.kuudere.anisuge.ui.resolveProfileMediaUrl
-import to.kuudere.anisuge.ui.StickerInline
-import to.kuudere.anisuge.ui.StickerPickerDialog
-import to.kuudere.anisuge.data.services.AnimatedFrameBytesCache
-import to.kuudere.anisuge.data.services.toSticker
-import to.kuudere.anisuge.data.models.Comment
-import to.kuudere.anisuge.data.models.Sticker
+import com.r3ap3redit.anisurgex.AppComponent
+import com.r3ap3redit.anisurgex.ui.ProfileAvatar
+import com.r3ap3redit.anisurgex.ui.resolveProfileMediaUrl
+import com.r3ap3redit.anisurgex.ui.StickerInline
+import com.r3ap3redit.anisurgex.ui.StickerPickerDialog
+import com.r3ap3redit.anisurgex.data.services.AnimatedFrameBytesCache
+import com.r3ap3redit.anisurgex.data.services.toSticker
+import com.r3ap3redit.anisurgex.data.models.Comment
+import com.r3ap3redit.anisurgex.data.models.Sticker
 
 // ── Colour palette — theme-driven (see theme/AppColors.kt) ───────────────────
 private val BgBlack: Color get() = AppColors.background
@@ -306,7 +306,7 @@ fun CommentsSection(
             )
             println("[CommentsSection] postRoot response: $res")
             if (res?.success == true) {
-                val id = res.data?.commentId ?: res.data?.id ?: to.kuudere.anisuge.utils.currentTimeMillis().toString()
+                val id = res.data?.commentId ?: res.data?.id ?: com.r3ap3redit.anisurgex.utils.currentTimeMillis().toString()
                 println("[CommentsSection] postRoot success! Assigning ID: $id")
                 comments = listOf(
                     CommentUiModel(
@@ -361,7 +361,7 @@ fun CommentsSection(
                 stickerId = sticker?.id,
             )
             if (res?.success == true) {
-                val id = res.data?.commentId ?: res.data?.id ?: to.kuudere.anisuge.utils.currentTimeMillis().toString()
+                val id = res.data?.commentId ?: res.data?.id ?: com.r3ap3redit.anisurgex.utils.currentTimeMillis().toString()
                 updateComment(parent.data.id) { c ->
                     c.copy(
                         replies = c.replies + CommentUiModel(

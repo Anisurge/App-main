@@ -1,12 +1,12 @@
-package to.kuudere.anisuge.utils
+package com.r3ap3redit.anisurgex.utils
 
 import android.content.ContentValues
 import android.os.Environment
 import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
-import to.kuudere.anisuge.platform.androidAppContext
-import to.kuudere.anisuge.player.StreamProxy
+import com.r3ap3redit.anisurgex.platform.androidAppContext
+import com.r3ap3redit.anisurgex.player.StreamProxy
 import java.io.File
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
@@ -21,7 +21,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.core.content.ContextCompat
 import okio.buffer
 import okio.source
-import to.kuudere.anisuge.platform.KmpFileSystem
+import com.r3ap3redit.anisurgex.platform.KmpFileSystem
 import android.provider.MediaStore
 
 actual fun getDownloadsDirectory(): String {
@@ -506,7 +506,7 @@ actual fun notifyThemeDownloadProgress(percentage: Int) {
         val manager = androidAppContext.getSystemService(android.app.NotificationManager::class.java) ?: return
         ensureThemeDlChannel(manager)
         val notification = androidx.core.app.NotificationCompat.Builder(androidAppContext, THEME_DL_CHANNEL)
-            .setSmallIcon(to.kuudere.anisuge.R.mipmap.ic_launcher_foreground)
+            .setSmallIcon(com.r3ap3redit.anisurgex.R.mipmap.ic_launcher_foreground)
             .setContentTitle("Downloading theme...")
             .setContentText("$percentage%")
             .setProgress(100, percentage, false)
@@ -541,7 +541,7 @@ actual fun notifyThemeDownloadComplete(title: String, filePath: String) {
                 android.app.PendingIntent.FLAG_IMMUTABLE else 0
         )
         val notification = androidx.core.app.NotificationCompat.Builder(androidAppContext, THEME_DL_CHANNEL)
-            .setSmallIcon(to.kuudere.anisuge.R.mipmap.ic_launcher_foreground)
+            .setSmallIcon(com.r3ap3redit.anisurgex.R.mipmap.ic_launcher_foreground)
             .setContentTitle("Downloaded: $title")
             .setContentText("Tap to open folder")
             .setProgress(0, 0, false)

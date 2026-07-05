@@ -1,4 +1,4 @@
-package to.kuudere.anisuge
+package com.r3ap3redit.anisurgex
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -20,53 +20,53 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import to.kuudere.anisuge.navigation.Screen
-import to.kuudere.anisuge.navigation.NotificationLaunch
-import to.kuudere.anisuge.data.models.SessionCheckResult
-import to.kuudere.anisuge.screens.auth.AuthScreen
-import to.kuudere.anisuge.screens.auth.AuthViewModel
-import to.kuudere.anisuge.screens.splash.SplashScreen
-import to.kuudere.anisuge.screens.splash.SplashViewModel
-import to.kuudere.anisuge.screens.splash.SplashDestination
-import to.kuudere.anisuge.screens.home.HomeScreen
-import to.kuudere.anisuge.screens.home.HomeViewModel
-import to.kuudere.anisuge.screens.home.ContinueWatchingScreen
-import to.kuudere.anisuge.screens.chat.LiveChatScreen
-import to.kuudere.anisuge.screens.chat.LiveChatViewModel
-import to.kuudere.anisuge.screens.announcements.AnnouncementsScreen
-import to.kuudere.anisuge.screens.announcements.AnnouncementsViewModel
-import to.kuudere.anisuge.screens.w2g.W2gRoomListScreen
-import to.kuudere.anisuge.screens.w2g.W2gPlayerScreen
-import to.kuudere.anisuge.screens.w2g.W2gViewModel
-import to.kuudere.anisuge.screens.games.GamesScreen
-import to.kuudere.anisuge.screens.games.GamesViewModel
-import to.kuudere.anisuge.screens.aichat.AiChatScreen
-import to.kuudere.anisuge.screens.aichat.AiChatViewModel
-import to.kuudere.anisuge.screens.search.SearchScreen
-import to.kuudere.anisuge.screens.search.SearchViewModel
-import to.kuudere.anisuge.screens.search.KUUDERE_GENRES
-import to.kuudere.anisuge.screens.info.AnimeInfoScreen
-import to.kuudere.anisuge.screens.info.AnimeInfoViewModel
-import to.kuudere.anisuge.screens.watch.WatchScreen
-import to.kuudere.anisuge.data.models.ChatExtensionShare
-import to.kuudere.anisuge.utils.Uri
+import com.r3ap3redit.anisurgex.navigation.Screen
+import com.r3ap3redit.anisurgex.navigation.NotificationLaunch
+import com.r3ap3redit.anisurgex.data.models.SessionCheckResult
+import com.r3ap3redit.anisurgex.screens.auth.AuthScreen
+import com.r3ap3redit.anisurgex.screens.auth.AuthViewModel
+import com.r3ap3redit.anisurgex.screens.splash.SplashScreen
+import com.r3ap3redit.anisurgex.screens.splash.SplashViewModel
+import com.r3ap3redit.anisurgex.screens.splash.SplashDestination
+import com.r3ap3redit.anisurgex.screens.home.HomeScreen
+import com.r3ap3redit.anisurgex.screens.home.HomeViewModel
+import com.r3ap3redit.anisurgex.screens.home.ContinueWatchingScreen
+import com.r3ap3redit.anisurgex.screens.chat.LiveChatScreen
+import com.r3ap3redit.anisurgex.screens.chat.LiveChatViewModel
+import com.r3ap3redit.anisurgex.screens.announcements.AnnouncementsScreen
+import com.r3ap3redit.anisurgex.screens.announcements.AnnouncementsViewModel
+import com.r3ap3redit.anisurgex.screens.w2g.W2gRoomListScreen
+import com.r3ap3redit.anisurgex.screens.w2g.W2gPlayerScreen
+import com.r3ap3redit.anisurgex.screens.w2g.W2gViewModel
+import com.r3ap3redit.anisurgex.screens.games.GamesScreen
+import com.r3ap3redit.anisurgex.screens.games.GamesViewModel
+import com.r3ap3redit.anisurgex.screens.aichat.AiChatScreen
+import com.r3ap3redit.anisurgex.screens.aichat.AiChatViewModel
+import com.r3ap3redit.anisurgex.screens.search.SearchScreen
+import com.r3ap3redit.anisurgex.screens.search.SearchViewModel
+import com.r3ap3redit.anisurgex.screens.search.KUUDERE_GENRES
+import com.r3ap3redit.anisurgex.screens.info.AnimeInfoScreen
+import com.r3ap3redit.anisurgex.screens.info.AnimeInfoViewModel
+import com.r3ap3redit.anisurgex.screens.watch.WatchScreen
+import com.r3ap3redit.anisurgex.data.models.ChatExtensionShare
+import com.r3ap3redit.anisurgex.utils.Uri
 import kotlinx.coroutines.launch
-import to.kuudere.anisuge.screens.watch.WatchViewModel
-import to.kuudere.anisuge.screens.watchlist.WatchlistViewModel
-import to.kuudere.anisuge.screens.schedule.ScheduleViewModel
-import to.kuudere.anisuge.screens.settings.SettingsScreen
-import to.kuudere.anisuge.screens.settings.SettingsTab
-import to.kuudere.anisuge.screens.settings.SettingsViewModel
-import to.kuudere.anisuge.screens.settings.layout.LayoutEditorScreen
-import to.kuudere.anisuge.screens.latest.LatestEpisodesScreen
-import to.kuudere.anisuge.screens.latest.LatestViewModel
-import to.kuudere.anisuge.screens.newonapp.NewOnAppScreen
-import to.kuudere.anisuge.screens.tv.TvAppShell
-import to.kuudere.anisuge.theme.AnisugTheme
-import to.kuudere.anisuge.theme.AppColors
-import to.kuudere.anisuge.theme.AppThemeId
-import to.kuudere.anisuge.theme.AppUiStyle
-import to.kuudere.anisuge.theme.applyUiStyleMetrics
+import com.r3ap3redit.anisurgex.screens.watch.WatchViewModel
+import com.r3ap3redit.anisurgex.screens.watchlist.WatchlistViewModel
+import com.r3ap3redit.anisurgex.screens.schedule.ScheduleViewModel
+import com.r3ap3redit.anisurgex.screens.settings.SettingsScreen
+import com.r3ap3redit.anisurgex.screens.settings.SettingsTab
+import com.r3ap3redit.anisurgex.screens.settings.SettingsViewModel
+import com.r3ap3redit.anisurgex.screens.settings.layout.LayoutEditorScreen
+import com.r3ap3redit.anisurgex.screens.latest.LatestEpisodesScreen
+import com.r3ap3redit.anisurgex.screens.latest.LatestViewModel
+import com.r3ap3redit.anisurgex.screens.newonapp.NewOnAppScreen
+import com.r3ap3redit.anisurgex.screens.tv.TvAppShell
+import com.r3ap3redit.anisurgex.theme.AnisugTheme
+import com.r3ap3redit.anisurgex.theme.AppColors
+import com.r3ap3redit.anisurgex.theme.AppThemeId
+import com.r3ap3redit.anisurgex.theme.AppUiStyle
+import com.r3ap3redit.anisurgex.theme.applyUiStyleMetrics
 import androidx.navigation.NamedNavArgument
 import androidx.navigation.navArgument
 import androidx.compose.runtime.getValue
@@ -75,19 +75,19 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.rememberCoroutineScope
-import to.kuudere.anisuge.screens.update.UpdateScreen
-import to.kuudere.anisuge.screens.update.UpdateViewModel
-import to.kuudere.anisuge.platform.LockScreenOrientation
-import to.kuudere.anisuge.platform.PlatformBackHandler
-import to.kuudere.anisuge.platform.isAndroidTvPlatform
-import to.kuudere.anisuge.ui.ConfirmDialog
+import com.r3ap3redit.anisurgex.screens.update.UpdateScreen
+import com.r3ap3redit.anisurgex.screens.update.UpdateViewModel
+import com.r3ap3redit.anisurgex.platform.LockScreenOrientation
+import com.r3ap3redit.anisurgex.platform.PlatformBackHandler
+import com.r3ap3redit.anisurgex.platform.isAndroidTvPlatform
+import com.r3ap3redit.anisurgex.ui.ConfirmDialog
 import androidx.savedstate.SavedState
 import androidx.savedstate.read
 import androidx.compose.ui.platform.LocalUriHandler
-import to.kuudere.anisuge.i18n.AppLocale
-import to.kuudere.anisuge.i18n.LocalAppStrings
-import to.kuudere.anisuge.i18n.LocalPreferRomajiAnimeTitles
-import to.kuudere.anisuge.i18n.appStringsFor
+import com.r3ap3redit.anisurgex.i18n.AppLocale
+import com.r3ap3redit.anisurgex.i18n.LocalAppStrings
+import com.r3ap3redit.anisurgex.i18n.LocalPreferRomajiAnimeTitles
+import com.r3ap3redit.anisurgex.i18n.appStringsFor
 
 
 /** Compat helper: reads a String from the new KMP SavedState arguments type. */
@@ -246,9 +246,9 @@ fun App(
             if (authState is SessionCheckResult.Valid) {
                 scheduleVm.refreshWatchlist()
                 if (notificationsEnabled) {
-                    to.kuudere.anisuge.platform.startNotificationListenerService()
+                    com.r3ap3redit.anisurgex.platform.startNotificationListenerService()
                 } else {
-                    to.kuudere.anisuge.platform.stopNotificationListenerService()
+                    com.r3ap3redit.anisurgex.platform.stopNotificationListenerService()
                 }
                 AppComponent.notificationService.sync(
                     enabled = notificationsEnabled,

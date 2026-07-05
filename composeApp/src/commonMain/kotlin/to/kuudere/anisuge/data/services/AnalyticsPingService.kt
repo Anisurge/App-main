@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.data.services
+package com.r3ap3redit.anisurgex.data.services
 
 import io.ktor.client.HttpClient
 import io.ktor.client.request.post
@@ -7,10 +7,10 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import kotlinx.datetime.Clock
-import to.kuudere.anisuge.data.models.AnalyticsPingRequest
-import to.kuudere.anisuge.platform.analyticsPingOs
-import to.kuudere.anisuge.platform.AppVersion
-import to.kuudere.anisuge.platform.isDesktopPlatform
+import com.r3ap3redit.anisurgex.data.models.AnalyticsPingRequest
+import com.r3ap3redit.anisurgex.platform.analyticsPingOs
+import com.r3ap3redit.anisurgex.platform.AppVersion
+import com.r3ap3redit.anisurgex.platform.isDesktopPlatform
 
 class AnalyticsPingService(
     private val httpClient: HttpClient,

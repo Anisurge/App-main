@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.screens.w2g
+package com.r3ap3redit.anisurgex.screens.w2g
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -39,8 +39,8 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
-import to.kuudere.anisuge.data.models.W2gRoomCreateRequest
-import to.kuudere.anisuge.theme.AppColors
+import com.r3ap3redit.anisurgex.data.models.W2gRoomCreateRequest
+import com.r3ap3redit.anisurgex.theme.AppColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.player
+package com.r3ap3redit.anisurgex.player
 
 import com.sun.jna.Pointer
 import kotlinx.coroutines.CoroutineScope
@@ -295,7 +295,7 @@ internal class MpvPlayer(
         subAddJob = scope.launch(Dispatchers.IO) {
             val handle = ctx ?: return@launch  // handle may have been destroyed by now
             val newFile = try {
-                to.kuudere.anisuge.utils.SubtitleUtils.prepareSubtitleFile(url)
+                com.r3ap3redit.anisurgex.utils.SubtitleUtils.prepareSubtitleFile(url)
             } catch (e: Exception) {
                 println("[MpvPlayer] setSubFile: prepareSubtitle failed: ${e.message}")
                 return@launch
@@ -479,7 +479,7 @@ internal class MpvPlayer(
                                 subAddJob = launch(Dispatchers.IO) {
                                     subsToLoad.forEach { (url, name, isDefault) ->
                                         if (ctx == null) return@forEach  // handle destroyed mid-load
-                                        val newFile = to.kuudere.anisuge.utils.SubtitleUtils.prepareSubtitleFile(url)
+                                        val newFile = com.r3ap3redit.anisurgex.utils.SubtitleUtils.prepareSubtitleFile(url)
                                         if (newFile != null) {
                                             val flag = if (isDefault) "select" else "auto"
                                             lib?.mpv_command(
@@ -658,7 +658,7 @@ internal class MpvPlayer(
                         subAddJob = launch(Dispatchers.IO) {
                             subs.forEach { (url, name, isDefault) ->
                                 if (ctx == null) return@forEach
-                                val newFile = to.kuudere.anisuge.utils.SubtitleUtils.prepareSubtitleFile(url)
+                                val newFile = com.r3ap3redit.anisurgex.utils.SubtitleUtils.prepareSubtitleFile(url)
                                 if (newFile != null) {
                                     val flag = if (isDefault) "select" else "auto"
                                     lib?.mpv_command(handle, arrayOf("sub-add", newFile.absolutePath, flag, null))

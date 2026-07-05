@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.utils
+package com.r3ap3redit.anisurgex.utils
 
 object Uri {
     fun parseQueryParam(url: String, key: String): String? {

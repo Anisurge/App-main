@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.data.services
+package com.r3ap3redit.anisurgex.data.services
 
 import io.ktor.client.HttpClient
 import io.ktor.client.request.delete
@@ -12,11 +12,11 @@ import io.ktor.http.encodeURLPathPart
 import io.ktor.http.isSuccess
 import kotlinx.datetime.TimeZone
 import kotlinx.serialization.Serializable
-import to.kuudere.anisuge.data.services.AnisurgeApi.applyAnisurgeAuth
-import to.kuudere.anisuge.platform.AppVersion
-import to.kuudere.anisuge.platform.getPushNotificationToken
-import to.kuudere.anisuge.platform.isAndroidPlatform
-import to.kuudere.anisuge.platform.isAndroidTvPlatform
+import com.r3ap3redit.anisurgex.data.services.AnisurgeApi.applyAnisurgeAuth
+import com.r3ap3redit.anisurgex.platform.AppVersion
+import com.r3ap3redit.anisurgex.platform.getPushNotificationToken
+import com.r3ap3redit.anisurgex.platform.isAndroidPlatform
+import com.r3ap3redit.anisurgex.platform.isAndroidTvPlatform
 
 class NotificationService(
     private val sessionStore: SessionStore,

@@ -1,6 +1,6 @@
-package to.kuudere.anisuge.screens.settings
+package com.r3ap3redit.anisurgex.screens.settings
 
-import to.kuudere.anisuge.AppComponent
+import com.r3ap3redit.anisurgex.AppComponent
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,51 +19,51 @@ import kotlinx.coroutines.withContext
 import kotlinx.datetime.Clock
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
-import to.kuudere.anisuge.data.models.Comment
-import to.kuudere.anisuge.data.models.CommunityCategory
-import to.kuudere.anisuge.data.models.CommunityCommentCreateRequest
-import to.kuudere.anisuge.data.models.CommunityCreatePostRequest
-import to.kuudere.anisuge.data.models.CommunityLeaderboardUser
-import to.kuudere.anisuge.data.models.CommunityPost
-import to.kuudere.anisuge.data.models.CommunityStatsResponse
-import to.kuudere.anisuge.data.models.DownloadStorageInfo
-import to.kuudere.anisuge.data.models.LayoutConfig
-import to.kuudere.anisuge.data.models.StorageInfo
-import to.kuudere.anisuge.data.models.UserSettings
-import to.kuudere.anisuge.data.models.AnimeItem
-import to.kuudere.anisuge.data.models.collapseToBaseServerPriority
-import to.kuudere.anisuge.data.repository.ServerRepository
-import to.kuudere.anisuge.data.services.CommunityService
-import to.kuudere.anisuge.data.services.SettingsService
-import to.kuudere.anisuge.data.services.SettingsStore
-import to.kuudere.anisuge.data.services.WatchlistService
-import to.kuudere.anisuge.data.services.StorageService
-import to.kuudere.anisuge.data.services.AuthService
-import to.kuudere.anisuge.data.services.LibrarySyncDirection
-import to.kuudere.anisuge.data.services.MalAnilistIdCache
-import to.kuudere.anisuge.data.services.TrackingService
-import to.kuudere.anisuge.data.services.AutoTrackingSyncService
-import to.kuudere.anisuge.data.services.WatchHistorySyncProgress
-import to.kuudere.anisuge.data.services.WatchHistorySyncService
-import to.kuudere.anisuge.data.models.SessionCheckResult
-import to.kuudere.anisuge.data.models.WatchlistEntry
-import to.kuudere.anisuge.platform.clearSyncProgressNotification
-import to.kuudere.anisuge.platform.updateSyncProgressNotification
-import to.kuudere.anisuge.utils.isNetworkError
-import to.kuudere.anisuge.data.models.BffShopItem
-import to.kuudere.anisuge.data.models.BffBerryPack
-import to.kuudere.anisuge.data.models.UserProfile
-import to.kuudere.anisuge.data.models.toUserProfile
-import to.kuudere.anisuge.data.services.AnimatedFrameBytesCache
-import to.kuudere.anisuge.ui.isAnimatedFrameAssetUrl
-import to.kuudere.anisuge.ui.resolveProfileMediaUrl
-import to.kuudere.anisuge.i18n.AppLocale
-import to.kuudere.anisuge.theme.AppThemeId
-import to.kuudere.anisuge.theme.AppUiStyle
-import to.kuudere.anisuge.theme.applyUiStyleMetrics
-import to.kuudere.anisuge.theme.bundleForStyle
-import to.kuudere.anisuge.player.PlayerEnhancementSettings
-import to.kuudere.anisuge.player.PlayerUtilitySettings
+import com.r3ap3redit.anisurgex.data.models.Comment
+import com.r3ap3redit.anisurgex.data.models.CommunityCategory
+import com.r3ap3redit.anisurgex.data.models.CommunityCommentCreateRequest
+import com.r3ap3redit.anisurgex.data.models.CommunityCreatePostRequest
+import com.r3ap3redit.anisurgex.data.models.CommunityLeaderboardUser
+import com.r3ap3redit.anisurgex.data.models.CommunityPost
+import com.r3ap3redit.anisurgex.data.models.CommunityStatsResponse
+import com.r3ap3redit.anisurgex.data.models.DownloadStorageInfo
+import com.r3ap3redit.anisurgex.data.models.LayoutConfig
+import com.r3ap3redit.anisurgex.data.models.StorageInfo
+import com.r3ap3redit.anisurgex.data.models.UserSettings
+import com.r3ap3redit.anisurgex.data.models.AnimeItem
+import com.r3ap3redit.anisurgex.data.models.collapseToBaseServerPriority
+import com.r3ap3redit.anisurgex.data.repository.ServerRepository
+import com.r3ap3redit.anisurgex.data.services.CommunityService
+import com.r3ap3redit.anisurgex.data.services.SettingsService
+import com.r3ap3redit.anisurgex.data.services.SettingsStore
+import com.r3ap3redit.anisurgex.data.services.WatchlistService
+import com.r3ap3redit.anisurgex.data.services.StorageService
+import com.r3ap3redit.anisurgex.data.services.AuthService
+import com.r3ap3redit.anisurgex.data.services.LibrarySyncDirection
+import com.r3ap3redit.anisurgex.data.services.MalAnilistIdCache
+import com.r3ap3redit.anisurgex.data.services.TrackingService
+import com.r3ap3redit.anisurgex.data.services.AutoTrackingSyncService
+import com.r3ap3redit.anisurgex.data.services.WatchHistorySyncProgress
+import com.r3ap3redit.anisurgex.data.services.WatchHistorySyncService
+import com.r3ap3redit.anisurgex.data.models.SessionCheckResult
+import com.r3ap3redit.anisurgex.data.models.WatchlistEntry
+import com.r3ap3redit.anisurgex.platform.clearSyncProgressNotification
+import com.r3ap3redit.anisurgex.platform.updateSyncProgressNotification
+import com.r3ap3redit.anisurgex.utils.isNetworkError
+import com.r3ap3redit.anisurgex.data.models.BffShopItem
+import com.r3ap3redit.anisurgex.data.models.BffBerryPack
+import com.r3ap3redit.anisurgex.data.models.UserProfile
+import com.r3ap3redit.anisurgex.data.models.toUserProfile
+import com.r3ap3redit.anisurgex.data.services.AnimatedFrameBytesCache
+import com.r3ap3redit.anisurgex.ui.isAnimatedFrameAssetUrl
+import com.r3ap3redit.anisurgex.ui.resolveProfileMediaUrl
+import com.r3ap3redit.anisurgex.i18n.AppLocale
+import com.r3ap3redit.anisurgex.theme.AppThemeId
+import com.r3ap3redit.anisurgex.theme.AppUiStyle
+import com.r3ap3redit.anisurgex.theme.applyUiStyleMetrics
+import com.r3ap3redit.anisurgex.theme.bundleForStyle
+import com.r3ap3redit.anisurgex.player.PlayerEnhancementSettings
+import com.r3ap3redit.anisurgex.player.PlayerUtilitySettings
 
 data class SettingsUiState(
     val isLoading: Boolean = false,
@@ -74,7 +74,7 @@ data class SettingsUiState(
     val settings: UserSettings = UserSettings(),
     val hasSettingsChanges: Boolean = false,
 
-    val userProfile: to.kuudere.anisuge.data.models.UserProfile? = null,
+    val userProfile: com.r3ap3redit.anisurgex.data.models.UserProfile? = null,
     /** True when Anisurge BFF session is valid (independent of profile fetch). */
     val isSignedIn: Boolean = false,
     val isLoadingProfile: Boolean = false,
@@ -92,7 +92,7 @@ data class SettingsUiState(
     val serverPriority: List<String> = emptyList(),
     val hasServerPriorityChanges: Boolean = false,
     val isLoadingServers: Boolean = false,
-    val availableServers: List<to.kuudere.anisuge.data.models.ServerInfo> = emptyList(),
+    val availableServers: List<com.r3ap3redit.anisurgex.data.models.ServerInfo> = emptyList(),
     val hiddenServerIds: Set<String> = emptySet(),
     val serverLabelOverrides: Map<String, String> = emptyMap(),
 
@@ -211,8 +211,8 @@ data class SettingsUiState(
     val communityFullscreenImageUrl: String? = null,
 
     val shopCoins: Int = 0,
-    val shopCatalog: List<to.kuudere.anisuge.data.models.BffShopItem> = emptyList(),
-    val shopOwned: List<to.kuudere.anisuge.data.models.BffShopItem> = emptyList(),
+    val shopCatalog: List<com.r3ap3redit.anisurgex.data.models.BffShopItem> = emptyList(),
+    val shopOwned: List<com.r3ap3redit.anisurgex.data.models.BffShopItem> = emptyList(),
     val shopKind: String = "avatar_frame",
     val isLoadingOwnedFrames: Boolean = false,
     val isLoadingShop: Boolean = false,
@@ -269,12 +269,12 @@ class SettingsViewModel(
     private val communityService: CommunityService,
     private val watchHistorySyncService: WatchHistorySyncService,
     private val malAnilistIdCache: MalAnilistIdCache,
-    private val integrationsSyncService: to.kuudere.anisuge.data.services.IntegrationsSyncService,
-    private val bffMeService: to.kuudere.anisuge.data.services.BffMeService,
-    private val bffShopService: to.kuudere.anisuge.data.services.BffShopService,
-    private val stickerService: to.kuudere.anisuge.data.services.StickerService,
-    private val bffRewardsService: to.kuudere.anisuge.data.services.BffRewardsService,
-    private val notificationService: to.kuudere.anisuge.data.services.NotificationService,
+    private val integrationsSyncService: com.r3ap3redit.anisurgex.data.services.IntegrationsSyncService,
+    private val bffMeService: com.r3ap3redit.anisurgex.data.services.BffMeService,
+    private val bffShopService: com.r3ap3redit.anisurgex.data.services.BffShopService,
+    private val stickerService: com.r3ap3redit.anisurgex.data.services.StickerService,
+    private val bffRewardsService: com.r3ap3redit.anisurgex.data.services.BffRewardsService,
+    private val notificationService: com.r3ap3redit.anisurgex.data.services.NotificationService,
     private val autoTrackingSyncService: AutoTrackingSyncService,
     private val storageService: StorageService = StorageService(),
 ) : ViewModel() {
@@ -338,7 +338,7 @@ class SettingsViewModel(
         refresh()
 
         viewModelScope.launch {
-            to.kuudere.anisuge.AppComponent.trackingLinkedFlow.collect {
+            com.r3ap3redit.anisurgex.AppComponent.trackingLinkedFlow.collect {
                 loadTrackingState()
             }
         }
@@ -353,16 +353,16 @@ class SettingsViewModel(
         viewModelScope.launch {
             settingsStore.discordRichPresenceFlow.collect { enabled ->
                 _uiState.update { it.copy(discordRichPresence = enabled) }
-                to.kuudere.anisuge.platform.DiscordRichPresenceManager.configure(enabled)
+                com.r3ap3redit.anisurgex.platform.DiscordRichPresenceManager.configure(enabled)
             }
         }
         viewModelScope.launch {
             settingsStore.discordTokenFlow.collect { token ->
                 _uiState.update { it.copy(discordToken = token) }
                 if (!token.isNullOrBlank()) {
-                    to.kuudere.anisuge.platform.DiscordRichPresenceManager.authenticate(token)
+                    com.r3ap3redit.anisurgex.platform.DiscordRichPresenceManager.authenticate(token)
                 } else {
-                    to.kuudere.anisuge.platform.DiscordRichPresenceManager.logout()
+                    com.r3ap3redit.anisurgex.platform.DiscordRichPresenceManager.logout()
                 }
             }
         }
@@ -685,7 +685,7 @@ class SettingsViewModel(
 
     fun setDiscordRichPresence(enabled: Boolean) {
         viewModelScope.launch {
-            val manager = to.kuudere.anisuge.platform.DiscordRichPresenceManager
+            val manager = com.r3ap3redit.anisurgex.platform.DiscordRichPresenceManager
             if (enabled && !manager.availability.supported) {
                 _uiState.update { it.copy(errorMessage = manager.availability.status) }
                 return@launch
@@ -705,7 +705,7 @@ class SettingsViewModel(
     }
 
     fun saveDiscordToken(token: String) {
-        val manager = to.kuudere.anisuge.platform.DiscordRichPresenceManager
+        val manager = com.r3ap3redit.anisurgex.platform.DiscordRichPresenceManager
         if (!manager.availability.supported) {
             _uiState.update { it.copy(errorMessage = manager.availability.status) }
             return
@@ -724,7 +724,7 @@ class SettingsViewModel(
             integrationsSyncService.clearDiscordTokenOnServer()
             settingsStore.setDiscordToken(null)
             settingsStore.setDiscordRichPresence(false)
-            to.kuudere.anisuge.platform.DiscordRichPresenceManager.logout()
+            com.r3ap3redit.anisurgex.platform.DiscordRichPresenceManager.logout()
         }
     }
 
@@ -1324,7 +1324,7 @@ class SettingsViewModel(
     }
 
     /** Store tab — warm *disk* only for catalog to avoid OOM from bulk raw frames in memory. Visible grid items load+promote on demand. */
-    private fun warmShopCatalogFramesToDisk(catalog: List<to.kuudere.anisuge.data.models.BffShopItem>) {
+    private fun warmShopCatalogFramesToDisk(catalog: List<com.r3ap3redit.anisurgex.data.models.BffShopItem>) {
         if (catalog.isEmpty()) return
         val entries = catalog.filter { it.kind == "avatar_frame" }.mapNotNull { item ->
             val url = resolveProfileMediaUrl(item.assetUrl) ?: return@mapNotNull null
@@ -1337,8 +1337,8 @@ class SettingsViewModel(
     }
 
     private suspend fun prefetchShopFrameAnimations(
-        owned: List<to.kuudere.anisuge.data.models.BffShopItem>,
-        catalog: List<to.kuudere.anisuge.data.models.BffShopItem> = emptyList(),
+        owned: List<com.r3ap3redit.anisurgex.data.models.BffShopItem>,
+        catalog: List<com.r3ap3redit.anisurgex.data.models.BffShopItem> = emptyList(),
     ) {
         val items = (owned + catalog).distinctBy { it.id }
         if (items.isEmpty()) return
@@ -1494,7 +1494,7 @@ class SettingsViewModel(
                             if (resolved != null) {
                                 AnimatedFrameBytesCache.store(resolved, bytes, itemId = entry.id)
                             } else {
-                                to.kuudere.anisuge.data.services.ShopFrameCache.save(entry.id, bytes)
+                                com.r3ap3redit.anisurgex.data.services.ShopFrameCache.save(entry.id, bytes)
                             }
                             saved++
                         }
@@ -1518,7 +1518,7 @@ class SettingsViewModel(
         }
     }
 
-    fun equipShopFrame(item: to.kuudere.anisuge.data.models.BffShopItem?) {
+    fun equipShopFrame(item: com.r3ap3redit.anisurgex.data.models.BffShopItem?) {
         viewModelScope.launch {
             val profile = _uiState.value.userProfile ?: return@launch
             _uiState.update {
@@ -2008,9 +2008,9 @@ class SettingsViewModel(
             settingsStore.setNotificationsNewEpisode(newEpisodes)
             settingsStore.setNotificationReminderMinutes(reminderMinutes)
             if (enabled) {
-                to.kuudere.anisuge.platform.startNotificationListenerService()
+                com.r3ap3redit.anisurgex.platform.startNotificationListenerService()
             } else {
-                to.kuudere.anisuge.platform.stopNotificationListenerService()
+                com.r3ap3redit.anisurgex.platform.stopNotificationListenerService()
             }
             notificationService.sync(enabled, newEpisodes, reminderMinutes)
             _uiState.update {
@@ -2631,7 +2631,7 @@ class SettingsViewModel(
         loadTrackingState()
     }
 
-    fun onCustomPfpPicked(pick: to.kuudere.anisuge.platform.ChatImagePick?) {
+    fun onCustomPfpPicked(pick: com.r3ap3redit.anisurgex.platform.ChatImagePick?) {
         if (pick == null) return
         val isVideo = pick.mimeType == "video/mp4"
         val profile = _uiState.value.userProfile

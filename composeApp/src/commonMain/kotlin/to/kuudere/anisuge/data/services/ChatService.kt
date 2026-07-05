@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.data.services
+package com.r3ap3redit.anisurgex.data.services
 
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
@@ -25,19 +25,19 @@ import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import to.kuudere.anisuge.data.models.BffErrorResponse
-import to.kuudere.anisuge.data.models.ChatImageAttachment
-import to.kuudere.anisuge.data.models.ChatLiveEvent
-import to.kuudere.anisuge.data.models.ChatMessageMetadata
-import to.kuudere.anisuge.data.models.ChatMessage
-import to.kuudere.anisuge.data.models.ChatMemberProfileResponse
-import to.kuudere.anisuge.data.models.ChatMessagesResponse
-import to.kuudere.anisuge.data.models.ChatPostMessageRequest
-import to.kuudere.anisuge.data.models.ChatRoomResponse
-import to.kuudere.anisuge.data.models.ChatWsEnvelope
-import to.kuudere.anisuge.data.services.AnisurgeApi.applyAnisurgeAuth
-import to.kuudere.anisuge.platform.CHAT_IMAGE_MAX_BYTES
-import to.kuudere.anisuge.platform.ChatImagePick
+import com.r3ap3redit.anisurgex.data.models.BffErrorResponse
+import com.r3ap3redit.anisurgex.data.models.ChatImageAttachment
+import com.r3ap3redit.anisurgex.data.models.ChatLiveEvent
+import com.r3ap3redit.anisurgex.data.models.ChatMessageMetadata
+import com.r3ap3redit.anisurgex.data.models.ChatMessage
+import com.r3ap3redit.anisurgex.data.models.ChatMemberProfileResponse
+import com.r3ap3redit.anisurgex.data.models.ChatMessagesResponse
+import com.r3ap3redit.anisurgex.data.models.ChatPostMessageRequest
+import com.r3ap3redit.anisurgex.data.models.ChatRoomResponse
+import com.r3ap3redit.anisurgex.data.models.ChatWsEnvelope
+import com.r3ap3redit.anisurgex.data.services.AnisurgeApi.applyAnisurgeAuth
+import com.r3ap3redit.anisurgex.platform.CHAT_IMAGE_MAX_BYTES
+import com.r3ap3redit.anisurgex.platform.ChatImagePick
 
 class ChatService(
     private val sessionStore: SessionStore,

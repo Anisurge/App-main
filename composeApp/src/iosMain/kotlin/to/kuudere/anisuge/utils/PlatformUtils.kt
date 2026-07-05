@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.utils
+package com.r3ap3redit.anisurgex.utils
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember

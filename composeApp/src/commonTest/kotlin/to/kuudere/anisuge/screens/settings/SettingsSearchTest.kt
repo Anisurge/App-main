@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.screens.settings
+package com.r3ap3redit.anisurgex.screens.settings
 
 import kotlin.test.Test
 import kotlin.test.assertEquals

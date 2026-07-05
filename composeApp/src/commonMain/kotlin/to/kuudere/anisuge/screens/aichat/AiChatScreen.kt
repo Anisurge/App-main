@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.screens.aichat
+package com.r3ap3redit.anisurgex.screens.aichat
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.RepeatMode
@@ -67,9 +67,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
-import to.kuudere.anisuge.theme.AppColors
-import to.kuudere.anisuge.data.models.AiChatAnimeCard
-import to.kuudere.anisuge.data.models.AiChatUiMessage
+import com.r3ap3redit.anisurgex.theme.AppColors
+import com.r3ap3redit.anisurgex.data.models.AiChatAnimeCard
+import com.r3ap3redit.anisurgex.data.models.AiChatUiMessage
 
 // ── Palette ───────────────────────────────────────────────────────────────────
 

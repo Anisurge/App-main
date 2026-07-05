@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.data.services
+package com.r3ap3redit.anisurgex.data.services
 
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
@@ -31,14 +31,14 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
-import to.kuudere.anisuge.AppComponent
-import to.kuudere.anisuge.data.models.AnimeDetails
-import to.kuudere.anisuge.data.models.ContinueWatchingResponse
-import to.kuudere.anisuge.data.models.ReanimeExportItem
-import to.kuudere.anisuge.data.models.ReanimeExportLibrary
-import to.kuudere.anisuge.data.models.SessionInfo
-import to.kuudere.anisuge.data.models.WatchlistResponse
-import to.kuudere.anisuge.data.services.AnisurgeApi.applyAnisurgeAuth
+import com.r3ap3redit.anisurgex.AppComponent
+import com.r3ap3redit.anisurgex.data.models.AnimeDetails
+import com.r3ap3redit.anisurgex.data.models.ContinueWatchingResponse
+import com.r3ap3redit.anisurgex.data.models.ReanimeExportItem
+import com.r3ap3redit.anisurgex.data.models.ReanimeExportLibrary
+import com.r3ap3redit.anisurgex.data.models.SessionInfo
+import com.r3ap3redit.anisurgex.data.models.WatchlistResponse
+import com.r3ap3redit.anisurgex.data.services.AnisurgeApi.applyAnisurgeAuth
 
 data class WatchHistorySyncProgress(
     val current: Int,
@@ -82,17 +82,17 @@ class WatchHistorySyncService(
     private var lastAnilistAt = 0L
 
     private suspend fun waitMal() {
-        val now = to.kuudere.anisuge.utils.currentTimeMillis()
+        val now = com.r3ap3redit.anisurgex.utils.currentTimeMillis()
         val wait = lastMalAt + MAL_DELAY_MS - now
         if (wait > 0) delay(wait)
-        lastMalAt = to.kuudere.anisuge.utils.currentTimeMillis()
+        lastMalAt = com.r3ap3redit.anisurgex.utils.currentTimeMillis()
     }
 
     private suspend fun waitAnilist() {
-        val now = to.kuudere.anisuge.utils.currentTimeMillis()
+        val now = com.r3ap3redit.anisurgex.utils.currentTimeMillis()
         val wait = lastAnilistAt + ANILIST_DELAY_MS - now
         if (wait > 0) delay(wait)
-        lastAnilistAt = to.kuudere.anisuge.utils.currentTimeMillis()
+        lastAnilistAt = com.r3ap3redit.anisurgex.utils.currentTimeMillis()
     }
 
     suspend fun sync(

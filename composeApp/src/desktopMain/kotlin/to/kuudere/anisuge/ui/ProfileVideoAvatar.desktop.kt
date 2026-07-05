@@ -1,10 +1,10 @@
-package to.kuudere.anisuge.ui
+package com.r3ap3redit.anisurgex.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import to.kuudere.anisuge.player.VideoPlayerConfig
-import to.kuudere.anisuge.player.VideoPlayerState
-import to.kuudere.anisuge.player.VideoPlayerSurface
+import com.r3ap3redit.anisurgex.player.VideoPlayerConfig
+import com.r3ap3redit.anisurgex.player.VideoPlayerState
+import com.r3ap3redit.anisurgex.player.VideoPlayerSurface
 
 @Composable
 actual fun ProfileVideoAvatar(

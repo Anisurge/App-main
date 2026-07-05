@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.utils
+package com.r3ap3redit.anisurgex.utils
 
 fun Throwable.isNetworkError(): Boolean {
     val causeChain = generateSequence(this) { it.cause }.toList()

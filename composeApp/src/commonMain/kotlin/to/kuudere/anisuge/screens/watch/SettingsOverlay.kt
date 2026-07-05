@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.screens.watch
+package com.r3ap3redit.anisurgex.screens.watch
 
 import androidx.compose.animation.*
 import androidx.compose.animation.animateColorAsState
@@ -6,7 +6,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.*
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
-import to.kuudere.anisuge.theme.AppUiMetrics
+import com.r3ap3redit.anisurgex.theme.AppUiMetrics
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -30,7 +30,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
-import to.kuudere.anisuge.theme.AppColors
+import com.r3ap3redit.anisurgex.theme.AppColors
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -40,14 +40,14 @@ import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import to.kuudere.anisuge.player.ColorPreset
-import to.kuudere.anisuge.player.PlayerEnhancementOptions
-import to.kuudere.anisuge.player.PlayerEnhancementSettings
-import to.kuudere.anisuge.player.ShaderCost
-import to.kuudere.anisuge.player.ShaderPreset
-import to.kuudere.anisuge.player.PlayerUtilitySettings
-import to.kuudere.anisuge.platform.isAndroidPlatform
-import to.kuudere.anisuge.platform.isDesktopPlatform
+import com.r3ap3redit.anisurgex.player.ColorPreset
+import com.r3ap3redit.anisurgex.player.PlayerEnhancementOptions
+import com.r3ap3redit.anisurgex.player.PlayerEnhancementSettings
+import com.r3ap3redit.anisurgex.player.ShaderCost
+import com.r3ap3redit.anisurgex.player.ShaderPreset
+import com.r3ap3redit.anisurgex.player.PlayerUtilitySettings
+import com.r3ap3redit.anisurgex.platform.isAndroidPlatform
+import com.r3ap3redit.anisurgex.platform.isDesktopPlatform
 
 enum class SettingsMenuPage {
     MAIN, SERVER, QUALITY, SUBTITLES, SPEED, SCALE, WATCHLIST, AUTOPLAY,
@@ -81,7 +81,7 @@ fun AnimatedWatchSettingsOverlay(
 @Composable
 fun SettingsOverlay(
     uiState: WatchUiState,
-    servers: List<to.kuudere.anisuge.data.models.ServerInfo>,
+    servers: List<com.r3ap3redit.anisurgex.data.models.ServerInfo>,
     onDismiss: () -> Unit,
     onQualitySelected: (String) -> Unit,
     onSubtitleSelected: (String?) -> Unit,

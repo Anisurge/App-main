@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.data.services
+package com.r3ap3redit.anisurgex.data.services
 
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
@@ -26,19 +26,19 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import to.kuudere.anisuge.AppComponent
-import to.kuudere.anisuge.data.models.BasicApiResponse
-import to.kuudere.anisuge.data.models.BffAuthResponse
-import to.kuudere.anisuge.data.models.BffErrorResponse
-import to.kuudere.anisuge.data.models.BffMeResponse
-import to.kuudere.anisuge.data.models.ForgotPasswordRequest
-import to.kuudere.anisuge.data.models.LoginRequest
-import to.kuudere.anisuge.data.models.RegisterRequest
-import to.kuudere.anisuge.data.models.ResetPasswordRequest
-import to.kuudere.anisuge.data.models.SessionCheckResult
-import to.kuudere.anisuge.data.models.SessionInfo
-import to.kuudere.anisuge.data.models.toUserProfile
-import to.kuudere.anisuge.data.services.AnisurgeApi.applyAnisurgeAuth
+import com.r3ap3redit.anisurgex.AppComponent
+import com.r3ap3redit.anisurgex.data.models.BasicApiResponse
+import com.r3ap3redit.anisurgex.data.models.BffAuthResponse
+import com.r3ap3redit.anisurgex.data.models.BffErrorResponse
+import com.r3ap3redit.anisurgex.data.models.BffMeResponse
+import com.r3ap3redit.anisurgex.data.models.ForgotPasswordRequest
+import com.r3ap3redit.anisurgex.data.models.LoginRequest
+import com.r3ap3redit.anisurgex.data.models.RegisterRequest
+import com.r3ap3redit.anisurgex.data.models.ResetPasswordRequest
+import com.r3ap3redit.anisurgex.data.models.SessionCheckResult
+import com.r3ap3redit.anisurgex.data.models.SessionInfo
+import com.r3ap3redit.anisurgex.data.models.toUserProfile
+import com.r3ap3redit.anisurgex.data.services.AnisurgeApi.applyAnisurgeAuth
 
 class AuthService(
     private val sessionStore: SessionStore,

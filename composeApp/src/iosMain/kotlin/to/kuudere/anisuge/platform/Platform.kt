@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.platform
+package com.r3ap3redit.anisurgex.platform
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -11,7 +11,7 @@ import platform.UIKit.UIApplication
 import platform.UIKit.UIApplicationOpenSettingsURLString
 import platform.UIKit.UIDevice
 import platform.Foundation.NSURL
-import to.kuudere.anisuge.BuildConfig
+import com.r3ap3redit.anisurgex.BuildConfig
 import platform.Foundation.NSUserDefaults
 import platform.Foundation.NSBundle
 

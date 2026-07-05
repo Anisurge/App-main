@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.screens.info
+package com.r3ap3redit.anisurgex.screens.info
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -30,8 +30,8 @@ import io.ktor.client.request.header
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import to.kuudere.anisuge.theme.AppColors
-import to.kuudere.anisuge.utils.formatFloat
+import com.r3ap3redit.anisurgex.theme.AppColors
+import com.r3ap3redit.anisurgex.utils.formatFloat
 
 internal fun formatBytesOneDecimalPreferredUnit(bytes: Long): String =
     when {

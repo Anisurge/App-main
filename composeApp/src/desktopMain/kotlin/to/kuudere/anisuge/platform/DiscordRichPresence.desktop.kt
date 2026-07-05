@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.platform
+package com.r3ap3redit.anisurgex.platform
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -9,7 +9,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
-import to.kuudere.anisuge.BuildConfig
+import com.r3ap3redit.anisurgex.BuildConfig
 import java.io.File
 import java.io.RandomAccessFile
 import java.net.StandardProtocolFamily

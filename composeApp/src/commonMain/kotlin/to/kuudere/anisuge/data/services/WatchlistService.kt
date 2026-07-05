@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.data.services
+package com.r3ap3redit.anisurgex.data.services
 
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
@@ -12,9 +12,9 @@ import io.ktor.http.ContentType
 import io.ktor.http.isSuccess
 import io.ktor.http.contentType
 import kotlinx.serialization.Serializable
-import to.kuudere.anisuge.data.services.AnisurgeApi.applyAnisurgeAuth
-import to.kuudere.anisuge.data.models.WatchlistResponse
-import to.kuudere.anisuge.data.models.WatchlistUpdateResponse
+import com.r3ap3redit.anisurgex.data.services.AnisurgeApi.applyAnisurgeAuth
+import com.r3ap3redit.anisurgex.data.models.WatchlistResponse
+import com.r3ap3redit.anisurgex.data.models.WatchlistUpdateResponse
 
 class WatchlistService(
     private val sessionStore: SessionStore,

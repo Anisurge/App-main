@@ -1,9 +1,9 @@
-package to.kuudere.anisuge.ui
+package com.r3ap3redit.anisurgex.ui
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import to.kuudere.anisuge.data.models.ChatMessage
-import to.kuudere.anisuge.data.services.AnimatedFrameBytesCache
+import com.r3ap3redit.anisurgex.data.models.ChatMessage
+import com.r3ap3redit.anisurgex.data.services.AnimatedFrameBytesCache
 
 /** Warms APNG frame bytes for chat avatars in parallel (history, live messages, profile). */
 object ChatFramePrefetch {

@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.data.services
+package com.r3ap3redit.anisurgex.data.services
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -10,10 +10,10 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import to.kuudere.anisuge.data.models.AutoSyncStatus
-import to.kuudere.anisuge.data.models.TrackerSyncAction
-import to.kuudere.anisuge.data.models.TrackerSyncJob
-import to.kuudere.anisuge.utils.currentTimeMillis
+import com.r3ap3redit.anisurgex.data.models.AutoSyncStatus
+import com.r3ap3redit.anisurgex.data.models.TrackerSyncAction
+import com.r3ap3redit.anisurgex.data.models.TrackerSyncJob
+import com.r3ap3redit.anisurgex.utils.currentTimeMillis
 
 class AutoTrackingSyncService(
     private val settingsStore: SettingsStore,

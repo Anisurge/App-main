@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.ui
+package com.r3ap3redit.anisurgex.ui
 
 import android.view.ViewGroup
 import androidx.annotation.OptIn

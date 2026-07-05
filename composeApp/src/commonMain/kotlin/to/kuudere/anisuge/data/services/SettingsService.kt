@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.data.services
+package com.r3ap3redit.anisurgex.data.services
 
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
@@ -12,20 +12,20 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
-import to.kuudere.anisuge.AppComponent
+import com.r3ap3redit.anisurgex.AppComponent
 import kotlinx.serialization.json.Json
-import to.kuudere.anisuge.data.models.BffErrorResponse
-import to.kuudere.anisuge.data.models.CurrentUserResponse
-import to.kuudere.anisuge.data.models.NotificationCountResponse
-import to.kuudere.anisuge.data.models.NotificationsResponse
-import to.kuudere.anisuge.data.models.PasswordChangeRequest
-import to.kuudere.anisuge.data.models.PasswordChangeResponse
-import to.kuudere.anisuge.data.models.ProfileUpdateRequest
-import to.kuudere.anisuge.data.models.ProfileUpdateResponse
-import to.kuudere.anisuge.data.models.UserSettings
+import com.r3ap3redit.anisurgex.data.models.BffErrorResponse
+import com.r3ap3redit.anisurgex.data.models.CurrentUserResponse
+import com.r3ap3redit.anisurgex.data.models.NotificationCountResponse
+import com.r3ap3redit.anisurgex.data.models.NotificationsResponse
+import com.r3ap3redit.anisurgex.data.models.PasswordChangeRequest
+import com.r3ap3redit.anisurgex.data.models.PasswordChangeResponse
+import com.r3ap3redit.anisurgex.data.models.ProfileUpdateRequest
+import com.r3ap3redit.anisurgex.data.models.ProfileUpdateResponse
+import com.r3ap3redit.anisurgex.data.models.UserSettings
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-import to.kuudere.anisuge.data.services.AnisurgeApi.applyAnisurgeAuth
+import com.r3ap3redit.anisurgex.data.services.AnisurgeApi.applyAnisurgeAuth
 
 class SettingsService(
     private val sessionStore: SessionStore,

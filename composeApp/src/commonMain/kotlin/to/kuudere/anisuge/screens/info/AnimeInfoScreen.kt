@@ -1,6 +1,6 @@
-package to.kuudere.anisuge.screens.info
+package com.r3ap3redit.anisurgex.screens.info
 
-import to.kuudere.anisuge.utils.formatFloat
+import com.r3ap3redit.anisurgex.utils.formatFloat
 import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -54,24 +54,24 @@ import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.isSuccess
 import io.ktor.utils.io.readAvailable
 import okio.buffer
-import to.kuudere.anisuge.AppComponent
-import to.kuudere.anisuge.platform.KmpFileSystem
-import to.kuudere.anisuge.utils.getDownloadsDirectory
+import com.r3ap3redit.anisurgex.AppComponent
+import com.r3ap3redit.anisurgex.platform.KmpFileSystem
+import com.r3ap3redit.anisurgex.utils.getDownloadsDirectory
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
-import to.kuudere.anisuge.data.models.AnimeDetails
-import to.kuudere.anisuge.data.models.AnimeThemeItem
-import to.kuudere.anisuge.data.models.FranchiseEntry
-import to.kuudere.anisuge.player.VideoPlayerSurface
-import to.kuudere.anisuge.player.rememberVideoPlayerState
-import to.kuudere.anisuge.theme.AppColors
-import to.kuudere.anisuge.i18n.resolveDisplayTitle
-import to.kuudere.anisuge.ui.WatchlistBottomSheet
-import to.kuudere.anisuge.data.models.EpisodeItem
-import to.kuudere.anisuge.data.models.PlayerType
-import to.kuudere.anisuge.platform.isAndroidTvPlatform
-import to.kuudere.anisuge.ui.tvFocusableClick
+import com.r3ap3redit.anisurgex.data.models.AnimeDetails
+import com.r3ap3redit.anisurgex.data.models.AnimeThemeItem
+import com.r3ap3redit.anisurgex.data.models.FranchiseEntry
+import com.r3ap3redit.anisurgex.player.VideoPlayerSurface
+import com.r3ap3redit.anisurgex.player.rememberVideoPlayerState
+import com.r3ap3redit.anisurgex.theme.AppColors
+import com.r3ap3redit.anisurgex.i18n.resolveDisplayTitle
+import com.r3ap3redit.anisurgex.ui.WatchlistBottomSheet
+import com.r3ap3redit.anisurgex.data.models.EpisodeItem
+import com.r3ap3redit.anisurgex.data.models.PlayerType
+import com.r3ap3redit.anisurgex.platform.isAndroidTvPlatform
+import com.r3ap3redit.anisurgex.ui.tvFocusableClick
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -148,15 +148,15 @@ fun AnimeInfoScreen(
             },
         )
     }
-    val preferRomajiAnimeTitles by to.kuudere.anisuge.AppComponent.settingsStore.preferRomajiAnimeTitlesFlow.collectAsState(
+    val preferRomajiAnimeTitles by com.r3ap3redit.anisurgex.AppComponent.settingsStore.preferRomajiAnimeTitlesFlow.collectAsState(
         initial = false
     )
-    val showFullAnimeTitles by to.kuudere.anisuge.AppComponent.settingsStore.showFullAnimeTitlesFlow.collectAsState(
+    val showFullAnimeTitles by com.r3ap3redit.anisurgex.AppComponent.settingsStore.showFullAnimeTitlesFlow.collectAsState(
         initial = false
     )
     var showEpisodes by remember { mutableStateOf(true) }
-    var selectedEpisodeForDownload by remember { mutableStateOf<to.kuudere.anisuge.data.models.EpisodeItem?>(null) }
-    var batchPickerEpisodes by remember { mutableStateOf<List<to.kuudere.anisuge.data.models.EpisodeItem>>(emptyList()) }
+    var selectedEpisodeForDownload by remember { mutableStateOf<com.r3ap3redit.anisurgex.data.models.EpisodeItem?>(null) }
+    var batchPickerEpisodes by remember { mutableStateOf<List<com.r3ap3redit.anisurgex.data.models.EpisodeItem>>(emptyList()) }
     var batchPreflightMessage by remember { mutableStateOf<String?>(null) }
     var batchPreflightError by remember { mutableStateOf<String?>(null) }
     var previewImageUrl by remember { mutableStateOf<String?>(null) }
@@ -182,12 +182,12 @@ fun AnimeInfoScreen(
             coverImage = state.details!!.image.takeIf { it.isNotBlank() }
                 ?: state.details!!.poster.takeIf { it.isNotBlank() }
                 ?: state.details!!.cover.takeIf { it.isNotBlank() },
-            infoService = to.kuudere.anisuge.AppComponent.infoService,
-            serverRepository = to.kuudere.anisuge.AppComponent.serverRepository,
+            infoService = com.r3ap3redit.anisurgex.AppComponent.infoService,
+            serverRepository = com.r3ap3redit.anisurgex.AppComponent.serverRepository,
             onDismiss = { selectedEpisodeForDownload = null },
             onStartDownload = { server, subtitleLabels, audioLang, downloadFonts, headers, m3u8Url, preferBatchDub ->
                 val title = state.details!!.title.displayTitle(preferRomajiAnimeTitles)
-                to.kuudere.anisuge.utils.DownloadManager.startDownload(
+                com.r3ap3redit.anisurgex.utils.DownloadManager.startDownload(
                     animeId = state.details!!.id,
                     anilistId = anilistId,
                     episodeNumber = ep.number,
@@ -219,7 +219,7 @@ fun AnimeInfoScreen(
                 batchScope.launch {
                     val batch = episodes
                         .sortedBy { it.number }
-                        .take(to.kuudere.anisuge.utils.DownloadManager.MAX_SEASON_BATCH_EPISODES)
+                        .take(com.r3ap3redit.anisurgex.utils.DownloadManager.MAX_SEASON_BATCH_EPISODES)
                     val audioLabel = if (preferDub) "Dub" else "Sub"
                     val server = preflightBatchDownloadServer(
                         animeId = details.animeId,
@@ -248,9 +248,9 @@ fun AnimeInfoScreen(
                         batchPreflightMessage = null
                         return@launch
                     }
-                    to.kuudere.anisuge.utils.DownloadManager.startSeasonBatchDownload(
+                    com.r3ap3redit.anisurgex.utils.DownloadManager.startSeasonBatchDownload(
                         episodes = batch.map { ep ->
-                            to.kuudere.anisuge.utils.BatchEpisodeDownload(
+                            com.r3ap3redit.anisurgex.utils.BatchEpisodeDownload(
                                 animeId = details.id,
                                 anilistId = anilistId,
                                 episodeNumber = ep.number,
@@ -319,14 +319,14 @@ fun AnimeInfoScreen(
         )
     }
 
-    fun openBatchPicker(episodes: List<to.kuudere.anisuge.data.models.EpisodeItem>) {
+    fun openBatchPicker(episodes: List<com.r3ap3redit.anisurgex.data.models.EpisodeItem>) {
         val sorted = episodes.sortedBy { it.number }
         if (sorted.isEmpty()) return
         batchPickerEpisodes = sorted
     }
 
     Box(modifier = Modifier.fillMaxSize().background(AppColors.background)) {
-        to.kuudere.anisuge.platform.DraggableWindowArea(
+        com.r3ap3redit.anisurgex.platform.DraggableWindowArea(
             modifier = Modifier.fillMaxWidth().height(84.dp).align(Alignment.TopStart)
         ) { }
 
@@ -341,7 +341,7 @@ fun AnimeInfoScreen(
         } else if (state.details != null) {
             val anime = state.details!!
             val shareAnime = {
-                to.kuudere.anisuge.platform.shareText(
+                com.r3ap3redit.anisurgex.platform.shareText(
                     text = buildAnimeShareText(anime, animeId, preferRomajiAnimeTitles),
                     title = anime.title.displayTitle(preferRomajiAnimeTitles),
                 )
@@ -673,7 +673,7 @@ private fun downloadThemeFile(url: String?, title: String, onStatus: (String) ->
     AppComponent.appScope.launch {
         try {
             onStatus("Downloading...")
-            to.kuudere.anisuge.utils.notifyThemeDownloadProgress(0)
+            com.r3ap3redit.anisurgex.utils.notifyThemeDownloadProgress(0)
             var httpOk = false
             AppComponent.httpClient.prepareGet(url) {
                 timeout { requestTimeoutMillis = Long.MAX_VALUE }
@@ -706,7 +706,7 @@ private fun downloadThemeFile(url: String?, title: String, onStatus: (String) ->
                             if (pct != lastPct) {
                                 lastPct = pct
                                 onStatus("Downloading... $pct%")
-                                to.kuudere.anisuge.utils.notifyThemeDownloadProgress(pct)
+                                com.r3ap3redit.anisurgex.utils.notifyThemeDownloadProgress(pct)
                             }
                         }
                     }
@@ -714,13 +714,13 @@ private fun downloadThemeFile(url: String?, title: String, onStatus: (String) ->
                     sink.close()
                 }
                 onStatus("Downloaded ✓")
-                to.kuudere.anisuge.utils.openDirectory(outputPath)
-                to.kuudere.anisuge.utils.notifyThemeDownloadComplete(title, outputPath)
+                com.r3ap3redit.anisurgex.utils.openDirectory(outputPath)
+                com.r3ap3redit.anisurgex.utils.notifyThemeDownloadComplete(title, outputPath)
             }
             if (!httpOk) return@launch
         } catch (e: Exception) {
             onStatus("Download error: ${e.message ?: "Unknown"}")
-            to.kuudere.anisuge.utils.notifyThemeDownloadComplete(title, "")
+            com.r3ap3redit.anisurgex.utils.notifyThemeDownloadComplete(title, "")
         }
     }
 }
@@ -955,15 +955,15 @@ private suspend fun preflightBatchDownloadServer(
     titles: List<String>,
     synonyms: List<String> = emptyList(),
     anilistId: Int,
-    episodes: List<to.kuudere.anisuge.data.models.EpisodeItem>,
+    episodes: List<com.r3ap3redit.anisurgex.data.models.EpisodeItem>,
     preferredServer: String,
     preferDub: Boolean,
     onStatus: (String) -> Unit,
-    onFailure: (server: String, failedEpisodes: List<to.kuudere.anisuge.data.models.EpisodeItem>) -> Unit,
+    onFailure: (server: String, failedEpisodes: List<com.r3ap3redit.anisurgex.data.models.EpisodeItem>) -> Unit,
 ): String? {
     // User's choice first, then the recommended fallbacks in order, de-duplicated.
     val candidates = (
-        if (to.kuudere.anisuge.extensions.parseExtensionServerId(preferredServer) != null) {
+        if (com.r3ap3redit.anisurgex.extensions.parseExtensionServerId(preferredServer) != null) {
             listOf(preferredServer)
         } else {
             listOf(preferredServer) + BATCH_RECOMMENDED_SERVERS
@@ -979,8 +979,8 @@ private suspend fun preflightBatchDownloadServer(
             episodes.map { episode ->
                 async {
                     val usable = runCatching {
-                        if (to.kuudere.anisuge.extensions.parseExtensionServerId(server) != null) {
-                            to.kuudere.anisuge.AppComponent.extensionManager.resolveStreamForEpisode(
+                        if (com.r3ap3redit.anisurgex.extensions.parseExtensionServerId(server) != null) {
+                            com.r3ap3redit.anisurgex.AppComponent.extensionManager.resolveStreamForEpisode(
                                 animeId = animeId,
                                 titles = titles.filter { it.isNotBlank() },
                                 synonyms = synonyms.filter { it.isNotBlank() },
@@ -988,7 +988,7 @@ private suspend fun preflightBatchDownloadServer(
                                 serverId = server,
                             ).videos.isNotEmpty()
                         } else {
-                            val response = to.kuudere.anisuge.AppComponent.infoService
+                            val response = com.r3ap3redit.anisurgex.AppComponent.infoService
                                 .getVideoStream(anilistId, episode.number, server)
                             val subOk = response?.sub?.streams?.any { !it.url.isNullOrBlank() } == true
                             val dubOk = response?.dub?.streams?.any { !it.url.isNullOrBlank() } == true
@@ -1311,8 +1311,8 @@ private fun MobileLayout(
     onWatchNow: () -> Unit,
     onWatchEpisode: (Int) -> Unit,
     onGenreClick: (String) -> Unit,
-    onDownloadEpisode: (to.kuudere.anisuge.data.models.EpisodeItem) -> Unit,
-    onDownloadSeason: (List<to.kuudere.anisuge.data.models.EpisodeItem>) -> Unit,
+    onDownloadEpisode: (com.r3ap3redit.anisurgex.data.models.EpisodeItem) -> Unit,
+    onDownloadSeason: (List<com.r3ap3redit.anisurgex.data.models.EpisodeItem>) -> Unit,
     isPremiumUser: Boolean,
     onShareAnime: () -> Unit,
     onDownloadsClick: () -> Unit,
@@ -1682,8 +1682,8 @@ private fun DesktopLayout(
     onWatchNow: () -> Unit,
     onWatchEpisode: (Int) -> Unit,
     onGenreClick: (String) -> Unit,
-    onDownloadEpisode: (to.kuudere.anisuge.data.models.EpisodeItem) -> Unit,
-    onDownloadSeason: (List<to.kuudere.anisuge.data.models.EpisodeItem>) -> Unit,
+    onDownloadEpisode: (com.r3ap3redit.anisurgex.data.models.EpisodeItem) -> Unit,
+    onDownloadSeason: (List<com.r3ap3redit.anisurgex.data.models.EpisodeItem>) -> Unit,
     isPremiumUser: Boolean,
     onShareAnime: () -> Unit,
     onDownloadsClick: () -> Unit,
@@ -1767,7 +1767,7 @@ private fun DesktopLayout(
                             )
                         }
 
-                        to.kuudere.anisuge.platform.WindowManagementButtons(
+                        com.r3ap3redit.anisurgex.platform.WindowManagementButtons(
                             onClose = onExit,
                             modifier = Modifier.align(Alignment.TopEnd)
                         )
@@ -2724,11 +2724,11 @@ private fun WatchlistDropdownIcon(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SeasonBatchPickerDialog(
-    episodes: List<to.kuudere.anisuge.data.models.EpisodeItem>,
+    episodes: List<com.r3ap3redit.anisurgex.data.models.EpisodeItem>,
     onDismiss: () -> Unit,
-    onConfirm: (episodes: List<to.kuudere.anisuge.data.models.EpisodeItem>, server: String, preferDub: Boolean) -> Unit,
+    onConfirm: (episodes: List<com.r3ap3redit.anisurgex.data.models.EpisodeItem>, server: String, preferDub: Boolean) -> Unit,
 ) {
-    val serverRepository = remember { to.kuudere.anisuge.AppComponent.serverRepository }
+    val serverRepository = remember { com.r3ap3redit.anisurgex.AppComponent.serverRepository }
     val catalogServers by serverRepository.servers.collectAsState()
     // Recommended batch servers (Anikage, Anitaku, AniDB, Miruro) shown first, then the rest of the catalog.
     val batchServers = remember(catalogServers) {
@@ -2739,16 +2739,16 @@ private fun SeasonBatchPickerDialog(
         val recommended = BATCH_RECOMMENDED_SERVERS.mapNotNull { id ->
             byId[id.lowercase()] ?: when (id.lowercase()) {
                 // Surface requested servers even if the live catalog hasn't loaded them yet.
-                "anidb" -> to.kuudere.anisuge.data.models.ServerInfo(id = "anidb", label = "AniDB", type = "sub_dub")
-                "miruro" -> to.kuudere.anisuge.data.models.ServerInfo(id = "miruro", label = "Miruro", type = "sub_dub")
-                "anikage" -> to.kuudere.anisuge.data.models.ServerInfo(id = "anikage", label = "Anikage", type = "sub")
-                "anitaku-1" -> to.kuudere.anisuge.data.models.ServerInfo(
+                "anidb" -> com.r3ap3redit.anisurgex.data.models.ServerInfo(id = "anidb", label = "AniDB", type = "sub_dub")
+                "miruro" -> com.r3ap3redit.anisurgex.data.models.ServerInfo(id = "miruro", label = "Miruro", type = "sub_dub")
+                "anikage" -> com.r3ap3redit.anisurgex.data.models.ServerInfo(id = "anikage", label = "Anikage", type = "sub")
+                "anitaku-1" -> com.r3ap3redit.anisurgex.data.models.ServerInfo(
                     id = "anitaku-1",
                     label = "Anitaku 1",
                     type = "sub"
                 )
 
-                "anitaku" -> to.kuudere.anisuge.data.models.ServerInfo(id = "anitaku", label = "Anitaku", type = "sub")
+                "anitaku" -> com.r3ap3redit.anisurgex.data.models.ServerInfo(id = "anitaku", label = "Anitaku", type = "sub")
                 else -> null
             }
         }
@@ -2821,7 +2821,7 @@ private fun SeasonBatchPickerDialog(
             ) {
                 item {
                     Text(
-                        "Choose up to ${to.kuudere.anisuge.utils.DownloadManager.MAX_SEASON_BATCH_EPISODES} episodes. You can use a quick range or pick episodes manually.",
+                        "Choose up to ${com.r3ap3redit.anisurgex.utils.DownloadManager.MAX_SEASON_BATCH_EPISODES} episodes. You can use a quick range or pick episodes manually.",
                         color = AppColors.textMuted,
                         fontSize = 13.sp,
                         lineHeight = 18.sp,
@@ -2848,7 +2848,7 @@ private fun SeasonBatchPickerDialog(
                             AssistChip(
                                 onClick = {
                                     selectedNumbers =
-                                        sortedEpisodes.take(to.kuudere.anisuge.utils.DownloadManager.MAX_SEASON_BATCH_EPISODES)
+                                        sortedEpisodes.take(com.r3ap3redit.anisurgex.utils.DownloadManager.MAX_SEASON_BATCH_EPISODES)
                                             .map { it.number }.toSet()
                                 },
                                 label = { Text("Select All") },
@@ -2901,7 +2901,7 @@ private fun SeasonBatchPickerDialog(
                                             .clickable {
                                                 selectedNumbers = if (checked) {
                                                     selectedNumbers - episode.number
-                                                } else if (selectedNumbers.size < to.kuudere.anisuge.utils.DownloadManager.MAX_SEASON_BATCH_EPISODES) {
+                                                } else if (selectedNumbers.size < com.r3ap3redit.anisurgex.utils.DownloadManager.MAX_SEASON_BATCH_EPISODES) {
                                                     selectedNumbers + episode.number
                                                 } else {
                                                     selectedNumbers
@@ -2915,7 +2915,7 @@ private fun SeasonBatchPickerDialog(
                                             checked = checked,
                                             onCheckedChange = { next ->
                                                 selectedNumbers = if (next) {
-                                                    if (selectedNumbers.size < to.kuudere.anisuge.utils.DownloadManager.MAX_SEASON_BATCH_EPISODES) selectedNumbers + episode.number else selectedNumbers
+                                                    if (selectedNumbers.size < com.r3ap3redit.anisurgex.utils.DownloadManager.MAX_SEASON_BATCH_EPISODES) selectedNumbers + episode.number else selectedNumbers
                                                 } else {
                                                     selectedNumbers - episode.number
                                                 }
@@ -2991,7 +2991,7 @@ private fun SeasonBatchPickerDialog(
                                         val high = maxOf(start, end)
                                         selectedNumbers = sortedEpisodes
                                             .filter { it.number in low..high }
-                                            .take(to.kuudere.anisuge.utils.DownloadManager.MAX_SEASON_BATCH_EPISODES)
+                                            .take(com.r3ap3redit.anisurgex.utils.DownloadManager.MAX_SEASON_BATCH_EPISODES)
                                             .map { it.number }
                                             .toSet()
                                     }
@@ -3144,8 +3144,8 @@ private fun ExtensionMappingChip(
 private fun EpisodeListSection(
     state: AnimeInfoUiState,
     onWatchEpisode: (Int) -> Unit,
-    onDownloadEpisode: (to.kuudere.anisuge.data.models.EpisodeItem) -> Unit,
-    onDownloadSeason: (List<to.kuudere.anisuge.data.models.EpisodeItem>) -> Unit,
+    onDownloadEpisode: (com.r3ap3redit.anisurgex.data.models.EpisodeItem) -> Unit,
+    onDownloadSeason: (List<com.r3ap3redit.anisurgex.data.models.EpisodeItem>) -> Unit,
     isPremiumUser: Boolean,
     watchedEpisode: Int? = null,
     currentProgressSeconds: Double? = null,
@@ -3689,7 +3689,7 @@ private fun FullScreenImagePreview(
                         isSaving = true
                         saveMessage = null
                         try {
-                            val response = to.kuudere.anisuge.AppComponent.httpClient.get(imageUrl)
+                            val response = com.r3ap3redit.anisurgex.AppComponent.httpClient.get(imageUrl)
                             val bytes = response.body<ByteArray>()
                             val safeName = animeTitle.take(50)
                                 .replace(Regex("[^a-zA-Z0-9 ]"), "")
@@ -3697,10 +3697,10 @@ private fun FullScreenImagePreview(
                                 .ifBlank { "anime" }
                             val fileName =
                                 "$safeName - ${kotlinx.datetime.Clock.System.now().toEpochMilliseconds()}.jpg"
-                            val dir = to.kuudere.anisuge.utils.getDownloadsDirectory()
+                            val dir = com.r3ap3redit.anisurgex.utils.getDownloadsDirectory()
                             val imagesDir = "$dir/Images"
-                            to.kuudere.anisuge.platform.KmpFileSystem.createDirectories(imagesDir)
-                            to.kuudere.anisuge.platform.KmpFileSystem.write(
+                            com.r3ap3redit.anisurgex.platform.KmpFileSystem.createDirectories(imagesDir)
+                            com.r3ap3redit.anisurgex.platform.KmpFileSystem.write(
                                 "$imagesDir/$fileName",
                                 bytes
                             )

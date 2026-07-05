@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.screens.announcements
+package com.r3ap3redit.anisurgex.screens.announcements
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -68,11 +68,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
-import to.kuudere.anisuge.data.models.Announcement
-import to.kuudere.anisuge.data.models.AnnouncementPoll
-import to.kuudere.anisuge.platform.rememberChatImagePicker
-import to.kuudere.anisuge.theme.AppColors
-import to.kuudere.anisuge.ui.ProfileAvatar
+import com.r3ap3redit.anisurgex.data.models.Announcement
+import com.r3ap3redit.anisurgex.data.models.AnnouncementPoll
+import com.r3ap3redit.anisurgex.platform.rememberChatImagePicker
+import com.r3ap3redit.anisurgex.theme.AppColors
+import com.r3ap3redit.anisurgex.ui.ProfileAvatar
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

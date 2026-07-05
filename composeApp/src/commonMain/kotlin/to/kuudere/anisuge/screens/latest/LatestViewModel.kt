@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.screens.latest
+package com.r3ap3redit.anisurgex.screens.latest
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -7,9 +7,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
-import to.kuudere.anisuge.data.models.AnimeItem
-import to.kuudere.anisuge.data.services.LatestService
-import to.kuudere.anisuge.utils.isNetworkError
+import com.r3ap3redit.anisurgex.data.models.AnimeItem
+import com.r3ap3redit.anisurgex.data.services.LatestService
+import com.r3ap3redit.anisurgex.utils.isNetworkError
 
 enum class LangFilter(val apiValue: String?) {
     ALL(null),

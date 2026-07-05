@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.data.services
+package com.r3ap3redit.anisurgex.data.services
 
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
@@ -13,15 +13,15 @@ import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import kotlinx.serialization.json.Json
-import to.kuudere.anisuge.data.models.BffErrorResponse
-import to.kuudere.anisuge.data.models.W2gRoomCreateRequest
-import to.kuudere.anisuge.data.models.W2gRoomCreateResponse
-import to.kuudere.anisuge.data.models.W2gJoinRequest
-import to.kuudere.anisuge.data.models.W2gJoinResponse
-import to.kuudere.anisuge.data.models.W2gRoomListResponse
-import to.kuudere.anisuge.data.models.W2gRoomUpdateRequest
-import to.kuudere.anisuge.data.services.AnisurgeApi.applyAnisurgeAuth
-import to.kuudere.anisuge.utils.currentTimeMillis
+import com.r3ap3redit.anisurgex.data.models.BffErrorResponse
+import com.r3ap3redit.anisurgex.data.models.W2gRoomCreateRequest
+import com.r3ap3redit.anisurgex.data.models.W2gRoomCreateResponse
+import com.r3ap3redit.anisurgex.data.models.W2gJoinRequest
+import com.r3ap3redit.anisurgex.data.models.W2gJoinResponse
+import com.r3ap3redit.anisurgex.data.models.W2gRoomListResponse
+import com.r3ap3redit.anisurgex.data.models.W2gRoomUpdateRequest
+import com.r3ap3redit.anisurgex.data.services.AnisurgeApi.applyAnisurgeAuth
+import com.r3ap3redit.anisurgex.utils.currentTimeMillis
 
 class W2gRoomService(
     private val sessionStore: SessionStore,

@@ -1,6 +1,6 @@
-package to.kuudere.anisuge.utils
+package com.r3ap3redit.anisurgex.utils
 
-import to.kuudere.anisuge.data.models.ContinueWatchingItem
+import com.r3ap3redit.anisurgex.data.models.ContinueWatchingItem
 
 /** ISO-ish timestamps from API sort newest-first when compared as strings (same as BFF `lastUpdated`). */
 private fun ContinueWatchingItem.sortKey(): String = updatedAt.orEmpty()

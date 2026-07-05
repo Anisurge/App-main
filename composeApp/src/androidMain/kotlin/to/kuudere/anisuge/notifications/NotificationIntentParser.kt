@@ -1,8 +1,8 @@
-package to.kuudere.anisuge.notifications
+package com.r3ap3redit.anisurgex.notifications
 
 import android.content.Intent
 import android.os.Bundle
-import to.kuudere.anisuge.navigation.NotificationLaunch
+import com.r3ap3redit.anisurgex.navigation.NotificationLaunch
 
 object NotificationIntentParser {
     /**

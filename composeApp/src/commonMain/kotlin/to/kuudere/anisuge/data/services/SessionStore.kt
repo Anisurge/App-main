@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.data.services
+package com.r3ap3redit.anisurgex.data.services
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
@@ -11,7 +11,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.coroutines.flow.Flow
 import androidx.datastore.preferences.core.emptyPreferences
-import to.kuudere.anisuge.data.models.SessionInfo
+import com.r3ap3redit.anisurgex.data.models.SessionInfo
 
 class SessionStore(private val dataStore: DataStore<Preferences>) {
     companion object {

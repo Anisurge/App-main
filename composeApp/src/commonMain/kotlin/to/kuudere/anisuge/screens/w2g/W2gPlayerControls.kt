@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.screens.w2g
+package com.r3ap3redit.anisurgex.screens.w2g
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -37,8 +37,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import to.kuudere.anisuge.data.models.SkipData
-import to.kuudere.anisuge.data.models.StreamingData
+import com.r3ap3redit.anisurgex.data.models.SkipData
+import com.r3ap3redit.anisurgex.data.models.StreamingData
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -46,8 +46,8 @@ import kotlinx.datetime.Clock
 import androidx.compose.animation.core.*
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
-import to.kuudere.anisuge.player.VideoPlayerState
-import to.kuudere.anisuge.platform.PipManager
+import com.r3ap3redit.anisurgex.player.VideoPlayerState
+import com.r3ap3redit.anisurgex.platform.PipManager
 
 /**
  * Shared cross-platform player controls overlay.
@@ -80,7 +80,7 @@ fun W2gPlayerControls(
     isSyncingAniList: Boolean = false,
     pipManager: PipManager? = null,
     showLibraryActions: Boolean = true,
-    showFullscreenButton: Boolean = to.kuudere.anisuge.platform.isDesktopPlatform,
+    showFullscreenButton: Boolean = com.r3ap3redit.anisurgex.platform.isDesktopPlatform,
     compactControls: Boolean = false,
     showMediaControls: Boolean = true,
     modifier: Modifier = Modifier,
@@ -186,7 +186,7 @@ fun W2gPlayerControls(
         }
     }
 
-    val deviceControls = to.kuudere.anisuge.platform.rememberDeviceControls()
+    val deviceControls = com.r3ap3redit.anisurgex.platform.rememberDeviceControls()
 
     Box(
         modifier = modifier
@@ -308,7 +308,7 @@ fun W2gPlayerControls(
 
                 detectVerticalDragGestures(
                     onDragStart = { offset ->
-                        if (to.kuudere.anisuge.platform.isDesktopPlatform) {
+                        if (com.r3ap3redit.anisurgex.platform.isDesktopPlatform) {
                             startVolume = playerState.volume
                             startBrightness = playerState.brightness
                         } else {
@@ -327,7 +327,7 @@ fun W2gPlayerControls(
                         change.consume()
                         val delta = -(dragAmount / size.height)
                         if (isVolumeDrag) {
-                            if (to.kuudere.anisuge.platform.isDesktopPlatform) {
+                            if (com.r3ap3redit.anisurgex.platform.isDesktopPlatform) {
                                 val deltaVol = delta * 150.0
                                 val newVol = (startVolume + deltaVol).coerceIn(0.0, 130.0)
                                 startVolume = newVol
@@ -341,7 +341,7 @@ fun W2gPlayerControls(
                                 playerState.indicatorText = "Volume: ${(newVol * 100).toInt()}%"
                             }
                         } else {
-                            if (to.kuudere.anisuge.platform.isDesktopPlatform) {
+                            if (com.r3ap3redit.anisurgex.platform.isDesktopPlatform) {
                                 val deltaBri = delta * 150.0
                                 val newBri = (startBrightness + deltaBri).coerceIn(-100.0, 100.0)
                                 startBrightness = newBri
@@ -360,8 +360,8 @@ fun W2gPlayerControls(
             }
     ) {
         // Desktop-only: hide the OS cursor when controls are hidden.
-        to.kuudere.anisuge.platform.SyncCursorHidden(
-            hidden = to.kuudere.anisuge.platform.isDesktopPlatform && !controlsPinned && !controlsVisible
+        com.r3ap3redit.anisurgex.platform.SyncCursorHidden(
+            hidden = com.r3ap3redit.anisurgex.platform.isDesktopPlatform && !controlsPinned && !controlsVisible
         )
 
         // Double Tap Seek Animation Overlay
@@ -411,7 +411,7 @@ fun W2gPlayerControls(
                             .align(Alignment.TopCenter)
                             .padding(bottom = 24.dp)
                     ) {
-                        to.kuudere.anisuge.platform.DraggableWindowArea(
+                        com.r3ap3redit.anisurgex.platform.DraggableWindowArea(
                             modifier = Modifier.fillMaxWidth().wrapContentHeight()
                         ) {
                             Row(
@@ -435,7 +435,7 @@ fun W2gPlayerControls(
                                     Spacer(Modifier.weight(1f))
                                 }
 
-                                to.kuudere.anisuge.platform.WindowManagementButtons(
+                                com.r3ap3redit.anisurgex.platform.WindowManagementButtons(
                                     onClose = onExit
                                 )
                             }
@@ -961,7 +961,7 @@ private fun DoubleTapSeekOverlay(
     }
 }
 
-private fun formatDuration(seconds: Double): String = to.kuudere.anisuge.utils.formatDuration(seconds)
+private fun formatDuration(seconds: Double): String = com.r3ap3redit.anisurgex.utils.formatDuration(seconds)
 
 private fun getPictureInPictureIcon(): ImageVector {
     return ImageVector.Builder(

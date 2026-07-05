@@ -1,7 +1,7 @@
-package to.kuudere.anisuge.utils
+package com.r3ap3redit.anisurgex.utils
 
 import okio.buffer
-import to.kuudere.anisuge.platform.KmpFileSystem
+import com.r3ap3redit.anisurgex.platform.KmpFileSystem
 
 /**
  * Port of Flutter's SubtitleUtils.dart.

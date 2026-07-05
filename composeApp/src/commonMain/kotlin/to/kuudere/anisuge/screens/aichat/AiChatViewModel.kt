@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.screens.aichat
+package com.r3ap3redit.anisurgex.screens.aichat
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -7,13 +7,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import to.kuudere.anisuge.AppComponent
-import to.kuudere.anisuge.data.models.AiChatAnimeCard
-import to.kuudere.anisuge.data.models.AiChatMessageRequest
-import to.kuudere.anisuge.data.models.AiChatUiMessage
-import to.kuudere.anisuge.data.services.AiChatService
-import to.kuudere.anisuge.data.services.AiChatToken
-import to.kuudere.anisuge.data.services.SettingsStore
+import com.r3ap3redit.anisurgex.AppComponent
+import com.r3ap3redit.anisurgex.data.models.AiChatAnimeCard
+import com.r3ap3redit.anisurgex.data.models.AiChatMessageRequest
+import com.r3ap3redit.anisurgex.data.models.AiChatUiMessage
+import com.r3ap3redit.anisurgex.data.services.AiChatService
+import com.r3ap3redit.anisurgex.data.services.AiChatToken
+import com.r3ap3redit.anisurgex.data.services.SettingsStore
 
 // ── UI State ──────────────────────────────────────────────────────────────────
 

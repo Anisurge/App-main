@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.screens.games
+package com.r3ap3redit.anisurgex.screens.games
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -66,11 +66,11 @@ import coil3.compose.AsyncImage
 import kotlinx.coroutines.delay
 import kotlinx.datetime.Clock
 import kotlinx.datetime.Instant
-import to.kuudere.anisuge.data.models.BffAnimeGameItem
-import to.kuudere.anisuge.data.models.BffCoinFlipResponse
-import to.kuudere.anisuge.platform.PlatformBackHandler
-import to.kuudere.anisuge.screens.settings.BELI_SYMBOL
-import to.kuudere.anisuge.theme.AppColors
+import com.r3ap3redit.anisurgex.data.models.BffAnimeGameItem
+import com.r3ap3redit.anisurgex.data.models.BffCoinFlipResponse
+import com.r3ap3redit.anisurgex.platform.PlatformBackHandler
+import com.r3ap3redit.anisurgex.screens.settings.BELI_SYMBOL
+import com.r3ap3redit.anisurgex.theme.AppColors
 import kotlin.math.min
 
 private enum class GameKind(

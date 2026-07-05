@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.screens.auth
+package com.r3ap3redit.anisurgex.screens.auth
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable

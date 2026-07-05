@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.ui
+package com.r3ap3redit.anisurgex.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -44,11 +44,11 @@ import androidx.compose.ui.window.DialogProperties
 import kotlin.math.abs
 import kotlin.math.min
 import kotlin.math.roundToInt
-import to.kuudere.anisuge.platform.ChatImagePick
-import to.kuudere.anisuge.platform.CHAT_IMAGE_MAX_BYTES
-import to.kuudere.anisuge.platform.cropSquareBitmap
-import to.kuudere.anisuge.platform.decodeImageBitmap
-import to.kuudere.anisuge.platform.encodeJpeg
+import com.r3ap3redit.anisurgex.platform.ChatImagePick
+import com.r3ap3redit.anisurgex.platform.CHAT_IMAGE_MAX_BYTES
+import com.r3ap3redit.anisurgex.platform.cropSquareBitmap
+import com.r3ap3redit.anisurgex.platform.decodeImageBitmap
+import com.r3ap3redit.anisurgex.platform.encodeJpeg
 
 private const val MIN_CROP_PX = 96f
 private const val INITIAL_CROP_FRACTION = 0.88f

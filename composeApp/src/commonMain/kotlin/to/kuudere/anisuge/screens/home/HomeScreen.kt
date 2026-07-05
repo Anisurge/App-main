@@ -1,8 +1,8 @@
-package to.kuudere.anisuge.screens.home
+package com.r3ap3redit.anisurgex.screens.home
 
-import to.kuudere.anisuge.ui.OfflineState
-import to.kuudere.anisuge.theme.AppColors
-import to.kuudere.anisuge.data.models.UserProfile
+import com.r3ap3redit.anisurgex.ui.OfflineState
+import com.r3ap3redit.anisurgex.theme.AppColors
+import com.r3ap3redit.anisurgex.data.models.UserProfile
 import androidx.compose.material.icons.outlined.Person
 
 import androidx.compose.animation.core.animateDpAsState
@@ -51,8 +51,8 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material.icons.outlined.Bookmark
-import to.kuudere.anisuge.ui.WatchlistBottomSheet
-import to.kuudere.anisuge.AppComponent
+import com.r3ap3redit.anisurgex.ui.WatchlistBottomSheet
+import com.r3ap3redit.anisurgex.AppComponent
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -67,8 +67,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
-import to.kuudere.anisuge.screens.settings.SettingsTab
-import to.kuudere.anisuge.screens.settings.SettingsScreen
+import com.r3ap3redit.anisurgex.screens.settings.SettingsTab
+import com.r3ap3redit.anisurgex.screens.settings.SettingsScreen
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
@@ -176,35 +176,35 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalWindowInfo
 import kotlin.math.absoluteValue
 import coil3.compose.AsyncImage
-import to.kuudere.anisuge.data.models.AnimeItem
-import to.kuudere.anisuge.data.models.ContinueWatchingItem
-import to.kuudere.anisuge.data.models.RowId
-import to.kuudere.anisuge.utils.DownloadManager
-import to.kuudere.anisuge.utils.DownloadTask
-import to.kuudere.anisuge.utils.formatFloat
-import to.kuudere.anisuge.utils.padTwo
-import to.kuudere.anisuge.platform.DraggableWindowArea
-import to.kuudere.anisuge.platform.WindowManagementButtons
-import to.kuudere.anisuge.screens.search.SearchScreen
-import to.kuudere.anisuge.screens.search.SearchViewModel
-import to.kuudere.anisuge.screens.watchlist.WatchlistScreen
-import to.kuudere.anisuge.screens.watchlist.WatchlistViewModel
-import to.kuudere.anisuge.screens.schedule.ScheduleScreen
-import to.kuudere.anisuge.screens.schedule.ScheduleViewModel
-import to.kuudere.anisuge.screens.chat.LiveChatScreen
-import to.kuudere.anisuge.screens.chat.LiveChatViewModel
-import to.kuudere.anisuge.screens.settings.SettingsScreen
-import to.kuudere.anisuge.screens.settings.SettingsViewModel
-import to.kuudere.anisuge.ui.AnimeCard
-import to.kuudere.anisuge.ui.ConfirmDialog
-import to.kuudere.anisuge.i18n.LocalAppStrings
-import to.kuudere.anisuge.i18n.AppStrings
-import to.kuudere.anisuge.i18n.resolveDisplayTitle
-import to.kuudere.anisuge.platform.isAndroidTvPlatform
-import to.kuudere.anisuge.platform.isDesktopPlatform
+import com.r3ap3redit.anisurgex.data.models.AnimeItem
+import com.r3ap3redit.anisurgex.data.models.ContinueWatchingItem
+import com.r3ap3redit.anisurgex.data.models.RowId
+import com.r3ap3redit.anisurgex.utils.DownloadManager
+import com.r3ap3redit.anisurgex.utils.DownloadTask
+import com.r3ap3redit.anisurgex.utils.formatFloat
+import com.r3ap3redit.anisurgex.utils.padTwo
+import com.r3ap3redit.anisurgex.platform.DraggableWindowArea
+import com.r3ap3redit.anisurgex.platform.WindowManagementButtons
+import com.r3ap3redit.anisurgex.screens.search.SearchScreen
+import com.r3ap3redit.anisurgex.screens.search.SearchViewModel
+import com.r3ap3redit.anisurgex.screens.watchlist.WatchlistScreen
+import com.r3ap3redit.anisurgex.screens.watchlist.WatchlistViewModel
+import com.r3ap3redit.anisurgex.screens.schedule.ScheduleScreen
+import com.r3ap3redit.anisurgex.screens.schedule.ScheduleViewModel
+import com.r3ap3redit.anisurgex.screens.chat.LiveChatScreen
+import com.r3ap3redit.anisurgex.screens.chat.LiveChatViewModel
+import com.r3ap3redit.anisurgex.screens.settings.SettingsScreen
+import com.r3ap3redit.anisurgex.screens.settings.SettingsViewModel
+import com.r3ap3redit.anisurgex.ui.AnimeCard
+import com.r3ap3redit.anisurgex.ui.ConfirmDialog
+import com.r3ap3redit.anisurgex.i18n.LocalAppStrings
+import com.r3ap3redit.anisurgex.i18n.AppStrings
+import com.r3ap3redit.anisurgex.i18n.resolveDisplayTitle
+import com.r3ap3redit.anisurgex.platform.isAndroidTvPlatform
+import com.r3ap3redit.anisurgex.platform.isDesktopPlatform
 import androidx.compose.runtime.SideEffect
-import to.kuudere.anisuge.ui.ProfileAvatar
-import to.kuudere.anisuge.ui.tvFocusableClick
+import com.r3ap3redit.anisurgex.ui.ProfileAvatar
+import com.r3ap3redit.anisurgex.ui.tvFocusableClick
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
@@ -589,7 +589,7 @@ private fun TabContent(
     initialSettingsTab: SettingsTab?,
 ) {
     Box(Modifier.fillMaxSize()) {
-        to.kuudere.anisuge.platform.DraggableWindowArea(
+        com.r3ap3redit.anisurgex.platform.DraggableWindowArea(
             modifier = Modifier.fillMaxWidth().height(84.dp).align(Alignment.TopStart)
         ) { }
 
@@ -607,7 +607,7 @@ private fun TabContent(
                             }
 
                         homeState.isOffline && homeState.latestAired.isEmpty() ->
-                            to.kuudere.anisuge.ui.OfflineState(
+                            com.r3ap3redit.anisurgex.ui.OfflineState(
                                 onRetry = { homeViewModel.refresh(force = true) },
                                 isLoading = homeState.isLoading
                             )
@@ -738,7 +738,7 @@ private fun HomeContent(
                         )
                     }
 
-                    to.kuudere.anisuge.platform.WindowManagementButtons(
+                    com.r3ap3redit.anisurgex.platform.WindowManagementButtons(
                         onClose = onExit,
                         modifier = Modifier.align(Alignment.TopEnd).padding(16.dp)
                     )
@@ -1848,7 +1848,7 @@ private fun AnimeSection(
                 )
             ) {
                 itemsIndexed(items) { _, item ->
-                    to.kuudere.anisuge.ui.AnimeCard(
+                    com.r3ap3redit.anisurgex.ui.AnimeCard(
                         item = item,
                         modifier = Modifier.width(cardWidth),
                         showLatestLangBadge = showLatestLangBadge,
@@ -1973,7 +1973,7 @@ private fun stripHtmlTags(htmlContent: String): String {
 
 /** Profile / CDN paths: BFF media URLs or Project-R relative paths. */
 private fun resolveProfileImageUrl(raw: String?): String? =
-    to.kuudere.anisuge.ui.resolveProfileMediaUrl(raw)
+    com.r3ap3redit.anisurgex.ui.resolveProfileMediaUrl(raw)
         ?: raw?.takeIf { it.isNotBlank() && !it.startsWith("http", ignoreCase = true) }
             ?.let { "https://api.reanime.to${if (it.startsWith("/")) it else "/$it"}" }
 
@@ -3031,7 +3031,7 @@ private fun AnisugBottomBar(
         return
     }
 
-    val navShape = RoundedCornerShape(to.kuudere.anisuge.theme.AppUiMetrics.navPillRadius)
+    val navShape = RoundedCornerShape(com.r3ap3redit.anisurgex.theme.AppUiMetrics.navPillRadius)
     val navMaterial = if (liquidGlass) {
         Modifier
             .hazeEffect(
@@ -3348,7 +3348,7 @@ fun DownloadsTab(
             modifier = Modifier.fillMaxSize().padding(top = 48.dp),
             contentAlignment = Alignment.Center,
         ) {
-            to.kuudere.anisuge.platform.WindowManagementButtons(
+            com.r3ap3redit.anisurgex.platform.WindowManagementButtons(
                 onClose = onExit,
                 modifier = Modifier.align(Alignment.TopEnd).padding(16.dp)
             )
@@ -3400,7 +3400,7 @@ fun DownloadsTab(
             ) {
                 item {
                     Box(Modifier.fillMaxWidth()) {
-                        to.kuudere.anisuge.platform.WindowManagementButtons(
+                        com.r3ap3redit.anisurgex.platform.WindowManagementButtons(
                             onClose = onExit,
                             modifier = Modifier.align(Alignment.TopEnd)
                         )
@@ -3786,7 +3786,7 @@ private fun DownloadTaskCard(
                     icon = Icons.Default.Folder,
                     label = "Folder",
                     modifier = Modifier.weight(1f),
-                    onClick = { task.localPath?.let { to.kuudere.anisuge.utils.openDirectory(it) } },
+                    onClick = { task.localPath?.let { com.r3ap3redit.anisurgex.utils.openDirectory(it) } },
                 )
                 Box(Modifier.width(1.dp).fillMaxSize().background(AppColors.border))
                 // Play button (primary)

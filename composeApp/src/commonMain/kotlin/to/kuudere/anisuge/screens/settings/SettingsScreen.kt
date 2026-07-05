@@ -1,10 +1,10 @@
-package to.kuudere.anisuge.screens.settings
+package com.r3ap3redit.anisurgex.screens.settings
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.PaddingValues
-import to.kuudere.anisuge.ui.OfflineState
+import com.r3ap3redit.anisurgex.ui.OfflineState
 import androidx.compose.material.icons.outlined.WifiOff
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -116,14 +116,14 @@ import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.AlertDialog
-import to.kuudere.anisuge.player.ColorPreset
-import to.kuudere.anisuge.player.PlayerEnhancementOptions
-import to.kuudere.anisuge.player.PlayerEnhancementSettings
-import to.kuudere.anisuge.player.ShaderCost
-import to.kuudere.anisuge.player.ShaderPreset
-import to.kuudere.anisuge.player.PlayerUtilitySettings
-import to.kuudere.anisuge.platform.isAndroidPlatform
-import to.kuudere.anisuge.platform.isDesktopPlatform
+import com.r3ap3redit.anisurgex.player.ColorPreset
+import com.r3ap3redit.anisurgex.player.PlayerEnhancementOptions
+import com.r3ap3redit.anisurgex.player.PlayerEnhancementSettings
+import com.r3ap3redit.anisurgex.player.ShaderCost
+import com.r3ap3redit.anisurgex.player.ShaderPreset
+import com.r3ap3redit.anisurgex.player.PlayerUtilitySettings
+import com.r3ap3redit.anisurgex.platform.isAndroidPlatform
+import com.r3ap3redit.anisurgex.platform.isDesktopPlatform
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -157,29 +157,29 @@ import coil3.compose.AsyncImage
 import org.jetbrains.compose.resources.painterResource
 import androidx.compose.ui.graphics.painter.Painter
 
-import to.kuudere.anisuge.data.models.Comment
-import to.kuudere.anisuge.data.models.StorageInfo
-import to.kuudere.anisuge.data.models.AnimeFolderInfo
-import to.kuudere.anisuge.data.models.catalogServers
-import to.kuudere.anisuge.data.models.extensionServers
-import to.kuudere.anisuge.data.models.isServerVisibleInSettings
-import to.kuudere.anisuge.data.models.hidesServer
-import to.kuudere.anisuge.data.repository.ServerRepository
-import to.kuudere.anisuge.platform.AppVersion
-import to.kuudere.anisuge.platform.AppBuildNumber
-import to.kuudere.anisuge.platform.PlatformName
-import to.kuudere.anisuge.platform.isDesktopPlatform
-import to.kuudere.anisuge.ui.ConfirmDialog
-import to.kuudere.anisuge.i18n.AppStrings
-import to.kuudere.anisuge.i18n.AppLocale
-import to.kuudere.anisuge.i18n.LocalAppStrings
-import to.kuudere.anisuge.screens.settings.SettingsTab
-import to.kuudere.anisuge.platform.DiscordLoginDialog
-import to.kuudere.anisuge.platform.openUrl
-import to.kuudere.anisuge.utils.rememberDownloadDirectoryPicker
-import to.kuudere.anisuge.theme.AppThemeId
-import to.kuudere.anisuge.theme.AppUiMetrics
-import to.kuudere.anisuge.theme.AppColors
+import com.r3ap3redit.anisurgex.data.models.Comment
+import com.r3ap3redit.anisurgex.data.models.StorageInfo
+import com.r3ap3redit.anisurgex.data.models.AnimeFolderInfo
+import com.r3ap3redit.anisurgex.data.models.catalogServers
+import com.r3ap3redit.anisurgex.data.models.extensionServers
+import com.r3ap3redit.anisurgex.data.models.isServerVisibleInSettings
+import com.r3ap3redit.anisurgex.data.models.hidesServer
+import com.r3ap3redit.anisurgex.data.repository.ServerRepository
+import com.r3ap3redit.anisurgex.platform.AppVersion
+import com.r3ap3redit.anisurgex.platform.AppBuildNumber
+import com.r3ap3redit.anisurgex.platform.PlatformName
+import com.r3ap3redit.anisurgex.platform.isDesktopPlatform
+import com.r3ap3redit.anisurgex.ui.ConfirmDialog
+import com.r3ap3redit.anisurgex.i18n.AppStrings
+import com.r3ap3redit.anisurgex.i18n.AppLocale
+import com.r3ap3redit.anisurgex.i18n.LocalAppStrings
+import com.r3ap3redit.anisurgex.screens.settings.SettingsTab
+import com.r3ap3redit.anisurgex.platform.DiscordLoginDialog
+import com.r3ap3redit.anisurgex.platform.openUrl
+import com.r3ap3redit.anisurgex.utils.rememberDownloadDirectoryPicker
+import com.r3ap3redit.anisurgex.theme.AppThemeId
+import com.r3ap3redit.anisurgex.theme.AppUiMetrics
+import com.r3ap3redit.anisurgex.theme.AppColors
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
@@ -428,7 +428,7 @@ fun SettingsScreen(
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             Box(Modifier.fillMaxWidth()) {
-                                to.kuudere.anisuge.platform.WindowManagementButtons(
+                                com.r3ap3redit.anisurgex.platform.WindowManagementButtons(
                                     onClose = onExit,
                                     modifier = Modifier.align(Alignment.TopEnd).padding(top = 16.dp, end = 16.dp)
                                 )
@@ -1139,7 +1139,7 @@ private fun MobileSettingsDetail(
 ) {
     val navItem = navItems.find { it.tab == tab }
     val uriHandler = LocalUriHandler.current
-    val pickPfp = to.kuudere.anisuge.platform.rememberProfileImagePicker(viewModel::onCustomPfpPicked)
+    val pickPfp = com.r3ap3redit.anisurgex.platform.rememberProfileImagePicker(viewModel::onCustomPfpPicked)
     val isShopTab = tab is SettingsTab.Shop
     val isExtensionsTab = tab is SettingsTab.Extensions
     var exSortDialog by remember { mutableStateOf(false) }
@@ -1633,7 +1633,7 @@ private fun StatusTab(onOpenStatus: () -> Unit) {
         isLoading = true
         statusError = null
         try {
-            val html = to.kuudere.anisuge.AppComponent.httpClient
+            val html = com.r3ap3redit.anisurgex.AppComponent.httpClient
                 .get("${ANISURGE_STATUS_URL}overview")
                 .body<String>()
             statusTitle = Regex("<h1[^>]*>(.*?)</h1>", RegexOption.DOT_MATCHES_ALL)
@@ -2294,7 +2294,7 @@ private fun BackupTab(
     onRestoreBackup: (String) -> Unit,
     onBackupError: (String) -> Unit,
 ) {
-    val backupFiles = to.kuudere.anisuge.platform.rememberBackupFileActions(
+    val backupFiles = com.r3ap3redit.anisurgex.platform.rememberBackupFileActions(
         onImport = onRestoreBackup,
         onError = onBackupError,
     )
@@ -3030,7 +3030,7 @@ private fun PreferencesTab(
     val strings = LocalAppStrings.current
     val launchDirectoryPicker = rememberDownloadDirectoryPicker { path ->
         path?.let {
-            to.kuudere.anisuge.platform.persistFolderPermission(path)
+            com.r3ap3redit.anisurgex.platform.persistFolderPermission(path)
             onDownloadPathChange(path)
         }
     }
@@ -3242,14 +3242,14 @@ private fun PreferencesTab(
                 val fixedAndroidDownloadPath = PlatformName == "Android"
                 val isPathValid = remember(uiState.downloadPath) {
                     if (fixedAndroidDownloadPath || uiState.downloadPath.isBlank()) true
-                    else to.kuudere.anisuge.platform.isFolderWritable(uiState.downloadPath)
+                    else com.r3ap3redit.anisurgex.platform.isFolderWritable(uiState.downloadPath)
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = if (fixedAndroidDownloadPath) {
                             "Downloads/Anisurge"
                         } else if (isPathValid) {
-                            to.kuudere.anisuge.platform.formatDisplayPath(uiState.downloadPath)
+                            com.r3ap3redit.anisurgex.platform.formatDisplayPath(uiState.downloadPath)
                         } else {
                             strings.locationUnavailable
                         },
@@ -3993,7 +3993,7 @@ private fun MobilePreferencesContent(
     val strings = LocalAppStrings.current
     val launchDirectoryPicker = rememberDownloadDirectoryPicker { path ->
         path?.let {
-            to.kuudere.anisuge.platform.persistFolderPermission(path)
+            com.r3ap3redit.anisurgex.platform.persistFolderPermission(path)
             onDownloadPathChange(path)
         }
     }
@@ -4189,14 +4189,14 @@ private fun MobilePreferencesContent(
             val fixedAndroidDownloadPath = PlatformName == "Android"
             val isPathValid = remember(uiState.downloadPath) {
                 if (fixedAndroidDownloadPath || uiState.downloadPath.isBlank()) true
-                else to.kuudere.anisuge.platform.isFolderWritable(uiState.downloadPath)
+                else com.r3ap3redit.anisurgex.platform.isFolderWritable(uiState.downloadPath)
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = if (fixedAndroidDownloadPath) {
                         "Downloads/Anisurge"
                     } else if (isPathValid) {
-                        to.kuudere.anisuge.platform.formatDisplayPath(uiState.downloadPath)
+                        com.r3ap3redit.anisurgex.platform.formatDisplayPath(uiState.downloadPath)
                     } else {
                         "Location Restricted"
                     },
@@ -4658,7 +4658,7 @@ private fun StorageLegendItem(color: Color, label: String, value: String) {
 
 @Composable
 private fun AnimeStorageCard(
-    anime: to.kuudere.anisuge.data.models.AnimeFolderInfo,
+    anime: com.r3ap3redit.anisurgex.data.models.AnimeFolderInfo,
     formatBytes: (Long) -> String,
     onDelete: () -> Unit,
 ) {
@@ -4907,7 +4907,7 @@ private fun ServersPriorityList(
     LaunchedEffect(uiState.serverPriority, uiState.availableServers) {
         localServerList = serverList
     }
-    val autoSaveReorder = { newList: List<to.kuudere.anisuge.data.models.ServerInfo> ->
+    val autoSaveReorder = { newList: List<com.r3ap3redit.anisurgex.data.models.ServerInfo> ->
         localServerList = newList
         onReorder(newList.map { it.id })
         onSave()
@@ -5055,7 +5055,7 @@ private fun ServersTab(
 
 @Composable
 private fun DraggableServerItem(
-    server: to.kuudere.anisuge.data.models.ServerInfo,
+    server: com.r3ap3redit.anisurgex.data.models.ServerInfo,
     visible: Boolean,
     serverLabelOverrides: Map<String, String>,
     isDragging: Boolean,
@@ -5315,7 +5315,7 @@ private fun ChangePfpButton(
 // ── Profile summary / account ────────────────────────────────────────────────────
 @Composable
 private fun ProfileSummaryCard(
-    user: to.kuudere.anisuge.data.models.UserProfile,
+    user: com.r3ap3redit.anisurgex.data.models.UserProfile,
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
     showChevron: Boolean = false,
@@ -5337,7 +5337,7 @@ private fun ProfileSummaryCard(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            to.kuudere.anisuge.ui.ProfileAvatar(
+            com.r3ap3redit.anisurgex.ui.ProfileAvatar(
                 url = user.effectiveAvatar,
                 avatarSize = 64.dp,
                 frameUrl = user.equippedFrameUrl,
@@ -5544,7 +5544,7 @@ private fun PremiumBenefitsList() {
 private fun ProfilePfpAndFramesSection(
     uiState: SettingsUiState,
     onPickCustomPfp: () -> Unit,
-    onEquipFrame: (to.kuudere.anisuge.data.models.BffShopItem?) -> Unit,
+    onEquipFrame: (com.r3ap3redit.anisurgex.data.models.BffShopItem?) -> Unit,
     showPfpPicker: Boolean = true,
 ) {
     val user = uiState.userProfile ?: return
@@ -5559,7 +5559,7 @@ private fun ProfilePfpAndFramesSection(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    to.kuudere.anisuge.ui.ProfileAvatar(
+                    com.r3ap3redit.anisurgex.ui.ProfileAvatar(
                         url = user.effectiveAvatar,
                         avatarSize = 96.dp,
                         frameUrl = user.equippedFrameUrl,
@@ -5626,7 +5626,7 @@ private fun ProfileAccountSection(
     onNewPasswordChange: (String) -> Unit,
     onConfirmPasswordChange: (String) -> Unit,
     onChangePassword: () -> Unit,
-    onEquipFrame: (to.kuudere.anisuge.data.models.BffShopItem?) -> Unit,
+    onEquipFrame: (com.r3ap3redit.anisurgex.data.models.BffShopItem?) -> Unit,
     onChatProfilePrivacyChange: (Boolean) -> Unit,
 ) {
     val user = uiState.userProfile ?: return
@@ -5882,7 +5882,7 @@ private fun MobileProfileAccountDetail(
     viewModel: SettingsViewModel,
     onBack: () -> Unit,
 ) {
-    val pickPfp = to.kuudere.anisuge.platform.rememberProfileImagePicker(viewModel::onCustomPfpPicked)
+    val pickPfp = com.r3ap3redit.anisurgex.platform.rememberProfileImagePicker(viewModel::onCustomPfpPicked)
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -5932,7 +5932,7 @@ private fun MobileProfileAccountDetail(
 private fun ProfileTab(
     uiState: SettingsUiState,
     onRetry: () -> Unit = {},
-    onPickCustomPfp: (to.kuudere.anisuge.platform.ChatImagePick?) -> Unit = {},
+    onPickCustomPfp: (com.r3ap3redit.anisurgex.platform.ChatImagePick?) -> Unit = {},
     onOpenAccount: () -> Unit = {},
     onCloseAccount: () -> Unit = {},
     onUsernameChange: (String) -> Unit = {},
@@ -5944,11 +5944,11 @@ private fun ProfileTab(
     onNewPasswordChange: (String) -> Unit = {},
     onConfirmPasswordChange: (String) -> Unit = {},
     onChangePassword: () -> Unit = {},
-    onEquipFrame: (to.kuudere.anisuge.data.models.BffShopItem?) -> Unit = {},
+    onEquipFrame: (com.r3ap3redit.anisurgex.data.models.BffShopItem?) -> Unit = {},
     onChatProfilePrivacyChange: (Boolean) -> Unit = {},
     onBuyPremium: () -> Unit = {},
 ) {
-    val pickPfp = to.kuudere.anisuge.platform.rememberProfileImagePicker(onPickCustomPfp)
+    val pickPfp = com.r3ap3redit.anisurgex.platform.rememberProfileImagePicker(onPickCustomPfp)
     Column(modifier = Modifier.fillMaxWidth()) {
         if (uiState.showProfileAccount) {
             Row(
@@ -6215,7 +6215,7 @@ private fun MobileProfileContent(
     uiState: SettingsUiState,
     onRetry: () -> Unit = {},
     onPickCustomPfp: () -> Unit = {},
-    onEquipFrame: (to.kuudere.anisuge.data.models.BffShopItem?) -> Unit = {},
+    onEquipFrame: (com.r3ap3redit.anisurgex.data.models.BffShopItem?) -> Unit = {},
     onEditProfile: () -> Unit = {},
     onBuyPremium: () -> Unit = {},
 ) {
@@ -6237,7 +6237,7 @@ private fun MobileProfileContent(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    to.kuudere.anisuge.ui.ProfileAvatar(
+                    com.r3ap3redit.anisurgex.ui.ProfileAvatar(
                         url = user.effectiveAvatar,
                         avatarSize = 120.dp,
                         frameUrl = user.equippedFrameUrl,
@@ -6436,7 +6436,7 @@ private fun DiscordRichPresenceTab(
     onDisconnectAccount: () -> Unit,
     onStartLogin: () -> Unit,
 ) {
-    val manager = to.kuudere.anisuge.platform.DiscordRichPresenceManager
+    val manager = com.r3ap3redit.anisurgex.platform.DiscordRichPresenceManager
     val availability = manager.availability
     val loggedIn = !uiState.discordToken.isNullOrBlank()
     val connected = loggedIn && uiState.discordRichPresence && availability.supported

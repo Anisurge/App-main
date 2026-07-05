@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.player
+package com.r3ap3redit.anisurgex.player
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -97,13 +97,13 @@ actual fun VideoPlayerSurface(
                 if (hasPrevEpisode) state.mediaPrevEpisodeCount++
             }
 
-            to.kuudere.anisuge.platform.GlobalMediaKeys.register(
+            com.r3ap3redit.anisurgex.platform.GlobalMediaKeys.register(
                 onPlayPause = onPlayPause,
                 onStop = onStop,
                 onNext = onNext,
                 onPrevious = onPrev
             )
-            to.kuudere.anisuge.platform.MprisManager.register(
+            com.r3ap3redit.anisurgex.platform.MprisManager.register(
                 onPlayPause = onPlayPause,
                 onStop = onStop,
                 onNext = onNext,
@@ -111,8 +111,8 @@ actual fun VideoPlayerSurface(
             )
         }
         onDispose {
-            to.kuudere.anisuge.platform.GlobalMediaKeys.unregister()
-            to.kuudere.anisuge.platform.MprisManager.unregister()
+            com.r3ap3redit.anisurgex.platform.GlobalMediaKeys.unregister()
+            com.r3ap3redit.anisurgex.platform.MprisManager.unregister()
         }
     }
 

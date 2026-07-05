@@ -1,5 +1,5 @@
-package to.kuudere.anisuge.screens.update
-import to.kuudere.anisuge.screens.update.UpdateState
+package com.r3ap3redit.anisurgex.screens.update
+import com.r3ap3redit.anisurgex.screens.update.UpdateState
 
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
@@ -30,12 +30,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import to.kuudere.anisuge.theme.Background
-import to.kuudere.anisuge.theme.KuudereRed
-import to.kuudere.anisuge.theme.Muted
-import to.kuudere.anisuge.theme.Surface
-import to.kuudere.anisuge.platform.openUrl
-import to.kuudere.anisuge.i18n.LocalAppStrings
+import com.r3ap3redit.anisurgex.theme.Background
+import com.r3ap3redit.anisurgex.theme.KuudereRed
+import com.r3ap3redit.anisurgex.theme.Muted
+import com.r3ap3redit.anisurgex.theme.Surface
+import com.r3ap3redit.anisurgex.platform.openUrl
+import com.r3ap3redit.anisurgex.i18n.LocalAppStrings
 
 @Composable
 fun UpdateScreen(

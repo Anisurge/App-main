@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.services
+package com.r3ap3redit.anisurgex.services
 
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -7,11 +7,11 @@ import android.content.Intent
 import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
-import to.kuudere.anisuge.MainActivity
+import com.r3ap3redit.anisurgex.MainActivity
 
 /**
  * Keeps the process eligible for background work while MAL / AniList / library import sync runs.
- * Actual progress is posted via [to.kuudere.anisuge.platform.updateSyncProgressNotification].
+ * Actual progress is posted via [com.r3ap3redit.anisurgex.platform.updateSyncProgressNotification].
  */
 class SyncService : Service() {
 
@@ -71,7 +71,7 @@ class SyncService : Service() {
         )
 
         val placeholder = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(to.kuudere.anisuge.R.mipmap.ic_launcher_foreground)
+            .setSmallIcon(com.r3ap3redit.anisurgex.R.mipmap.ic_launcher_foreground)
             .setContentTitle("Sync in progress")
             .setContentText("This may take a while…")
             .setOngoing(true)

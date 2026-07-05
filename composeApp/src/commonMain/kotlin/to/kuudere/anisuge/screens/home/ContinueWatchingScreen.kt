@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.screens.home
+package com.r3ap3redit.anisurgex.screens.home
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -45,10 +45,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
-import to.kuudere.anisuge.data.models.ContinueWatchingItem
-import to.kuudere.anisuge.i18n.resolveDisplayTitle
-import to.kuudere.anisuge.theme.AppColors
-import to.kuudere.anisuge.utils.latestPerAnime
+import com.r3ap3redit.anisurgex.data.models.ContinueWatchingItem
+import com.r3ap3redit.anisurgex.i18n.resolveDisplayTitle
+import com.r3ap3redit.anisurgex.theme.AppColors
+import com.r3ap3redit.anisurgex.utils.latestPerAnime
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

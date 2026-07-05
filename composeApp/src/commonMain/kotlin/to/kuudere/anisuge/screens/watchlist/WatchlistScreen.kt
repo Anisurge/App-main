@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.screens.watchlist
+package com.r3ap3redit.anisurgex.screens.watchlist
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
@@ -35,10 +35,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 
-import to.kuudere.anisuge.data.models.AnimeItem
-import to.kuudere.anisuge.theme.AppColors
-import to.kuudere.anisuge.ui.AnimeCard
-import to.kuudere.anisuge.ui.OfflineState
+import com.r3ap3redit.anisurgex.data.models.AnimeItem
+import com.r3ap3redit.anisurgex.theme.AppColors
+import com.r3ap3redit.anisurgex.ui.AnimeCard
+import com.r3ap3redit.anisurgex.ui.OfflineState
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -47,14 +47,14 @@ fun WatchlistScreen(
     onAnimeClick: (String) -> Unit
 ) {
     val state by viewModel.uiState.collectAsState()
-    val showFullAnimeTitles by to.kuudere.anisuge.AppComponent.settingsStore.showFullAnimeTitlesFlow.collectAsState(
+    val showFullAnimeTitles by com.r3ap3redit.anisurgex.AppComponent.settingsStore.showFullAnimeTitlesFlow.collectAsState(
         initial = false
     )
     val selectedList = normalizeLibraryFolder(state.selectedFolder)
     var searchQuery by remember { mutableStateOf(state.searchQuery) }
     var expandedFilters by remember { mutableStateOf(false) }
 
-    to.kuudere.anisuge.platform.PlatformBackHandler(enabled = expandedFilters || searchQuery.isNotEmpty() || selectedList != "ALL") {
+    com.r3ap3redit.anisurgex.platform.PlatformBackHandler(enabled = expandedFilters || searchQuery.isNotEmpty() || selectedList != "ALL") {
         if (expandedFilters) {
             expandedFilters = false
         } else if (searchQuery.isNotEmpty()) {

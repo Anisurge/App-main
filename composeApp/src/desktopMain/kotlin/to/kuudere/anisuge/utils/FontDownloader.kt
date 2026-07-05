@@ -1,10 +1,10 @@
-package to.kuudere.anisuge.utils
+package com.r3ap3redit.anisurgex.utils
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
-import to.kuudere.anisuge.data.models.FontData
+import com.r3ap3redit.anisurgex.data.models.FontData
 import java.io.File
 import java.net.URL
 

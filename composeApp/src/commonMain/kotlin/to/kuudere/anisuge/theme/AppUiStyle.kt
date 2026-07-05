@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.theme
+package com.r3ap3redit.anisurgex.theme
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf

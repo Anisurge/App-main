@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.utils
+package com.r3ap3redit.anisurgex.utils
 
 import android.content.Context
 import android.net.Uri
@@ -19,7 +19,7 @@ import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.ExoPlayerAssetLoader
 import androidx.media3.transformer.Transformer
 import io.microshow.rxffmpeg.RxFFmpegInvoke.IFFmpegListener
-import to.kuudere.anisuge.platform.androidAppContext
+import com.r3ap3redit.anisurgex.platform.androidAppContext
 import java.io.File
 import kotlin.coroutines.resume
 import kotlinx.coroutines.Dispatchers

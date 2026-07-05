@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.utils
+package com.r3ap3redit.anisurgex.utils
 
 /** Pad a number to two digits. */
 fun padTwo(n: Long): String = if (n < 10) "0$n" else "$n"

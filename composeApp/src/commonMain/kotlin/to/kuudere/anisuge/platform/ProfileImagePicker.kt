@@ -1,12 +1,12 @@
-package to.kuudere.anisuge.platform
+package com.r3ap3redit.anisurgex.platform
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import to.kuudere.anisuge.ui.ProfileImageCropSheet
-import to.kuudere.anisuge.ui.ProfileVideoCropSheet
+import com.r3ap3redit.anisurgex.ui.ProfileImageCropSheet
+import com.r3ap3redit.anisurgex.ui.ProfileVideoCropSheet
 
 /** Pick gallery media; images are manually cropped, MP4s are square-cropped and trimmed before upload. */
 @Composable

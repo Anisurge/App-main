@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.data.services
+package com.r3ap3redit.anisurgex.data.services
 
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
@@ -12,9 +12,9 @@ import io.ktor.http.isSuccess
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.coroutines.flow.first
-import to.kuudere.anisuge.data.models.BffIntegrationsPayload
-import to.kuudere.anisuge.data.models.BffIntegrationsResponse
-import to.kuudere.anisuge.data.services.AnisurgeApi.applyAnisurgeAuth
+import com.r3ap3redit.anisurgex.data.models.BffIntegrationsPayload
+import com.r3ap3redit.anisurgex.data.models.BffIntegrationsResponse
+import com.r3ap3redit.anisurgex.data.services.AnisurgeApi.applyAnisurgeAuth
 
 /**
  * Mirrors MAL / AniList tokens between local [SettingsStore] and the Anisurge BFF Postgres row
@@ -172,7 +172,7 @@ class IntegrationsSyncService(
         } else {
             val expiresAt = remote.anilistExpiresAt ?: 0L
             val expiresInSec = if (expiresAt > 0) {
-                ((expiresAt - to.kuudere.anisuge.utils.currentTimeMillis()) / 1000).coerceAtLeast(0)
+                ((expiresAt - com.r3ap3redit.anisurgex.utils.currentTimeMillis()) / 1000).coerceAtLeast(0)
             } else {
                 0L
             }
@@ -189,7 +189,7 @@ class IntegrationsSyncService(
             val refresh = remote.lunarRefreshToken?.trim().orEmpty()
             val expiresAt = remote.lunarExpiresAt ?: 0L
             val expiresInSec = if (expiresAt > 0) {
-                ((expiresAt - to.kuudere.anisuge.utils.currentTimeMillis()) / 1000).coerceAtLeast(0)
+                ((expiresAt - com.r3ap3redit.anisurgex.utils.currentTimeMillis()) / 1000).coerceAtLeast(0)
             } else {
                 0L
             }
@@ -233,7 +233,7 @@ class IntegrationsSyncService(
         )
     }
 
-    private suspend fun patch(session: to.kuudere.anisuge.data.models.SessionInfo, payload: BffIntegrationsPayload, json: Json = patchJson): Boolean {
+    private suspend fun patch(session: com.r3ap3redit.anisurgex.data.models.SessionInfo, payload: BffIntegrationsPayload, json: Json = patchJson): Boolean {
         return try {
             val response = httpClient.patch("${AnisurgeApi.v1Base}/me/integrations") {
                 applyAnisurgeAuth(session)

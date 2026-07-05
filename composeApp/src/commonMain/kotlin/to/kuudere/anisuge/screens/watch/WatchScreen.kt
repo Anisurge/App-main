@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.screens.watch
+package com.r3ap3redit.anisurgex.screens.watch
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -45,23 +45,23 @@ import androidx.compose.foundation.focusable
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.input.key.*
 import kotlinx.datetime.Clock
-import to.kuudere.anisuge.platform.DiscordPresenceActivity
-import to.kuudere.anisuge.platform.DiscordRichPresenceManager
-import to.kuudere.anisuge.platform.LockScreenOrientation
-import to.kuudere.anisuge.platform.ScreenOrientationMode
-import to.kuudere.anisuge.platform.isAndroidPlatform
-import to.kuudere.anisuge.theme.AppColors
-import to.kuudere.anisuge.platform.isDesktopPlatform
-import to.kuudere.anisuge.platform.isAndroidTvPlatform
-import to.kuudere.anisuge.platform.rememberPipManager
-import to.kuudere.anisuge.player.PlayerControls
-import to.kuudere.anisuge.player.StreamProxy
-import to.kuudere.anisuge.player.VideoPlayerState
-import to.kuudere.anisuge.player.VideoPlayerSurface
-import to.kuudere.anisuge.player.rememberVideoPlayerState
-import to.kuudere.anisuge.utils.DownloadManager
-import to.kuudere.anisuge.utils.HlsPngTsStrip
-import to.kuudere.anisuge.utils.ProgressiveStreamAccel
+import com.r3ap3redit.anisurgex.platform.DiscordPresenceActivity
+import com.r3ap3redit.anisurgex.platform.DiscordRichPresenceManager
+import com.r3ap3redit.anisurgex.platform.LockScreenOrientation
+import com.r3ap3redit.anisurgex.platform.ScreenOrientationMode
+import com.r3ap3redit.anisurgex.platform.isAndroidPlatform
+import com.r3ap3redit.anisurgex.theme.AppColors
+import com.r3ap3redit.anisurgex.platform.isDesktopPlatform
+import com.r3ap3redit.anisurgex.platform.isAndroidTvPlatform
+import com.r3ap3redit.anisurgex.platform.rememberPipManager
+import com.r3ap3redit.anisurgex.player.PlayerControls
+import com.r3ap3redit.anisurgex.player.StreamProxy
+import com.r3ap3redit.anisurgex.player.VideoPlayerState
+import com.r3ap3redit.anisurgex.player.VideoPlayerSurface
+import com.r3ap3redit.anisurgex.player.rememberVideoPlayerState
+import com.r3ap3redit.anisurgex.utils.DownloadManager
+import com.r3ap3redit.anisurgex.utils.HlsPngTsStrip
+import com.r3ap3redit.anisurgex.utils.ProgressiveStreamAccel
 import coil3.compose.AsyncImage
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
@@ -74,16 +74,16 @@ import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.ui.layout.ContentScale
-import to.kuudere.anisuge.ui.WatchlistBottomSheet
+import com.r3ap3redit.anisurgex.ui.WatchlistBottomSheet
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import to.kuudere.anisuge.AppComponent
-import to.kuudere.anisuge.data.models.ServerInfo
-import to.kuudere.anisuge.data.models.SessionCheckResult
-import to.kuudere.anisuge.extensions.resolveBridgeProxyStreamUrl
-import to.kuudere.anisuge.i18n.resolveDisplayTitle
+import com.r3ap3redit.anisurgex.AppComponent
+import com.r3ap3redit.anisurgex.data.models.ServerInfo
+import com.r3ap3redit.anisurgex.data.models.SessionCheckResult
+import com.r3ap3redit.anisurgex.extensions.resolveBridgeProxyStreamUrl
+import com.r3ap3redit.anisurgex.i18n.resolveDisplayTitle
 
 import androidx.compose.animation.core.*
 import androidx.compose.ui.graphics.graphicsLayer
@@ -216,7 +216,7 @@ fun WatchScreen(
         else -> ScreenOrientationMode.Landscape
     }
     LockScreenOrientation(orientationMode)
-    to.kuudere.anisuge.platform.SyncFullscreen(uiState.isFullscreen)
+    com.r3ap3redit.anisurgex.platform.SyncFullscreen(uiState.isFullscreen)
 
     val setFullscreenMode: (Boolean) -> Unit = { fullscreen ->
         if (isAndroidPlatform && !isAndroidTvPlatform && uiState.offlinePath == null) {
@@ -237,7 +237,7 @@ fun WatchScreen(
         }
     }
 
-    to.kuudere.anisuge.platform.PlatformBackHandler {
+    com.r3ap3redit.anisurgex.platform.PlatformBackHandler {
         handleBack()
     }
 
@@ -357,11 +357,11 @@ fun WatchScreen(
                         )
                     }
 
-                    to.kuudere.anisuge.platform.DraggableWindowArea(
+                    com.r3ap3redit.anisurgex.platform.DraggableWindowArea(
                         modifier = Modifier.fillMaxWidth().height(48.dp).align(Alignment.TopStart)
                     ) { }
 
-                    to.kuudere.anisuge.platform.WindowManagementButtons(
+                    com.r3ap3redit.anisurgex.platform.WindowManagementButtons(
                         onClose = onExit,
                         modifier = Modifier.align(Alignment.TopEnd).padding(16.dp)
                     )
@@ -463,7 +463,7 @@ fun ActionButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: S
 @Composable
 fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: String = "") {
     val activeWatchLang = uiState.targetLang ?: if (uiState.defaultLang) "dub" else "sub"
-    val dubServers = uiState.servers.filter { to.kuudere.anisuge.extensions.isDubSelectableServerId(it.id) }
+    val dubServers = uiState.servers.filter { com.r3ap3redit.anisurgex.extensions.isDubSelectableServerId(it.id) }
     val hasDubServers = dubServers.isNotEmpty()
 
     Column(
@@ -1214,7 +1214,7 @@ private fun AndroidWatchPageLayout(
     val playerKey = "$animeId-${uiState.currentEpisodeNumber}-${offlinePath ?: "online"}"
 
     val activeWatchLang = uiState.targetLang ?: if (uiState.defaultLang) "dub" else "sub"
-    val dubServers = uiState.servers.filter { to.kuudere.anisuge.extensions.isDubSelectableServerId(it.id) }
+    val dubServers = uiState.servers.filter { com.r3ap3redit.anisurgex.extensions.isDubSelectableServerId(it.id) }
     val hasDubServers = dubServers.isNotEmpty()
     val currentServerIsMegaplay = uiState.currentServer.equals("megaplay", ignoreCase = true) ||
         uiState.currentServer.equals("megaplay-dub", ignoreCase = true)
@@ -1391,8 +1391,8 @@ private fun InlineServerSelector(
     onLangChange: (String) -> Unit,
     onServerSelected: (String) -> Unit,
 ) {
-    val subServers = servers.filter { !to.kuudere.anisuge.extensions.isDubSelectableServerId(it.id) }
-    val dubServers = servers.filter { to.kuudere.anisuge.extensions.isDubSelectableServerId(it.id) }
+    val subServers = servers.filter { !com.r3ap3redit.anisurgex.extensions.isDubSelectableServerId(it.id) }
+    val dubServers = servers.filter { com.r3ap3redit.anisurgex.extensions.isDubSelectableServerId(it.id) }
     val activeLang = when (currentLang.lowercase()) {
         "dub" -> "dub"
         else -> "sub"
@@ -1537,7 +1537,7 @@ private fun WatchCommentsPanel(
         fastUserId = AppComponent.sessionStore.get()?.let { "me" }
     }
 
-    val userProfile by produceState<to.kuudere.anisuge.data.models.UserProfile?>(null) {
+    val userProfile by produceState<com.r3ap3redit.anisurgex.data.models.UserProfile?>(null) {
         val result = AppComponent.authService.checkSession()
         value = if (result is SessionCheckResult.Valid) result.user else null
     }
@@ -1667,7 +1667,7 @@ private fun WatchEpisodeDownloadSheet(
         val resolved = stream ?: return
         val animeId = uiState.animeId.ifBlank { uiState.episodeData?.animeId.orEmpty() }
         val anilistId = uiState.episodeData?.anilistId ?: uiState.episodeData?.anime?.anilistId ?: 0
-        to.kuudere.anisuge.utils.DownloadManager.startDownload(
+        com.r3ap3redit.anisurgex.utils.DownloadManager.startDownload(
             animeId = animeId,
             anilistId = anilistId,
             episodeNumber = uiState.currentEpisodeNumber,
@@ -1687,13 +1687,13 @@ private fun WatchEpisodeDownloadSheet(
     }
 
     if (shouldRequestStoragePermission) {
-        to.kuudere.anisuge.utils.RequestStoragePermission { granted ->
+        com.r3ap3redit.anisurgex.utils.RequestStoragePermission { granted ->
             shouldRequestStoragePermission = false
             if (granted) shouldRequestNotificationPermission = true
         }
     }
     if (shouldRequestNotificationPermission) {
-        to.kuudere.anisuge.utils.RequestNotificationPermission {
+        com.r3ap3redit.anisurgex.utils.RequestNotificationPermission {
             shouldRequestNotificationPermission = false
             startDownloadNow()
         }
@@ -1788,10 +1788,10 @@ private fun WatchEpisodeDownloadSheet(
                 onClick = {
                     if (stream == null) return@Button
                     when {
-                        !to.kuudere.anisuge.utils.hasStoragePermission() -> {
+                        !com.r3ap3redit.anisurgex.utils.hasStoragePermission() -> {
                             shouldRequestStoragePermission = true
                         }
-                        !to.kuudere.anisuge.utils.hasNotificationPermission() -> {
+                        !com.r3ap3redit.anisurgex.utils.hasNotificationPermission() -> {
                             shouldRequestNotificationPermission = true
                         }
                         else -> startDownloadNow()
@@ -2297,7 +2297,7 @@ private fun EpisodeListHeader(
 
 @Composable
 private fun EpisodeListRow(
-    episode: to.kuudere.anisuge.data.models.EpisodeItem,
+    episode: com.r3ap3redit.anisurgex.data.models.EpisodeItem,
     isSelected: Boolean,
     watchedEpisode: Int?,
     currentProgressSeconds: Double?,
@@ -2564,7 +2564,7 @@ fun WatchVideoPlayer(
                 )
             }
 
-            to.kuudere.anisuge.platform.DraggableWindowArea(
+            com.r3ap3redit.anisurgex.platform.DraggableWindowArea(
                 modifier = Modifier.fillMaxWidth().height(48.dp).align(Alignment.TopStart)
             ) { }
 
@@ -2583,7 +2583,7 @@ fun WatchVideoPlayer(
                 )
             }
 
-            to.kuudere.anisuge.platform.WindowManagementButtons(
+            com.r3ap3redit.anisurgex.platform.WindowManagementButtons(
                 onClose = onExit,
                 modifier = Modifier.align(Alignment.TopEnd).padding(16.dp)
             )
@@ -2754,7 +2754,7 @@ fun WatchVideoPlayer(
                 }
             }
 
-            to.kuudere.anisuge.player.WebViewVideoPlayerSurface(
+            com.r3ap3redit.anisurgex.player.WebViewVideoPlayerSurface(
                 embedUrl = embedUrl,
                 state = embedPlayerState,
                 modifier = Modifier.fillMaxSize(),
@@ -2949,7 +2949,7 @@ fun WatchVideoPlayer(
             }
 
             LaunchedEffect(Unit) {
-                if (to.kuudere.anisuge.platform.isDesktopPlatform) {
+                if (com.r3ap3redit.anisurgex.platform.isDesktopPlatform) {
                     runCatching { focusRequester.requestFocus() }
                 }
             }

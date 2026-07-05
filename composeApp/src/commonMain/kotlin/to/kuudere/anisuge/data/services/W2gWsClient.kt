@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.data.services
+package com.r3ap3redit.anisurgex.data.services
 
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.websocket.webSocket
@@ -18,10 +18,10 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
-import to.kuudere.anisuge.data.models.StickerMessage
-import to.kuudere.anisuge.data.models.W2gPlayerState
-import to.kuudere.anisuge.data.models.W2gRoomDetail
-import to.kuudere.anisuge.data.models.W2gWsEnvelope
+import com.r3ap3redit.anisurgex.data.models.StickerMessage
+import com.r3ap3redit.anisurgex.data.models.W2gPlayerState
+import com.r3ap3redit.anisurgex.data.models.W2gRoomDetail
+import com.r3ap3redit.anisurgex.data.models.W2gWsEnvelope
 
 class W2gWsClient(
     private val inviteCode: String,

@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.extensions
+package com.r3ap3redit.anisurgex.extensions
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences

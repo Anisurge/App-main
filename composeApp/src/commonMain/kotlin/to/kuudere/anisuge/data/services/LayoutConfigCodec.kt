@@ -1,12 +1,12 @@
-package to.kuudere.anisuge.data.services
+package com.r3ap3redit.anisurgex.data.services
 
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
-import to.kuudere.anisuge.data.models.LayoutConfig
-import to.kuudere.anisuge.data.models.LayoutConfigJson
-import to.kuudere.anisuge.data.models.LayoutRow
-import to.kuudere.anisuge.data.models.LayoutRowJson
-import to.kuudere.anisuge.data.models.RowId
+import com.r3ap3redit.anisurgex.data.models.LayoutConfig
+import com.r3ap3redit.anisurgex.data.models.LayoutConfigJson
+import com.r3ap3redit.anisurgex.data.models.LayoutRow
+import com.r3ap3redit.anisurgex.data.models.LayoutRowJson
+import com.r3ap3redit.anisurgex.data.models.RowId
 
 /**
  * Discriminated outcome of [LayoutConfigCodec.decode].

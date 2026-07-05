@@ -1,7 +1,7 @@
-package to.kuudere.anisuge.notifications
+package com.r3ap3redit.anisurgex.notifications
 
 import android.util.Log
-import to.kuudere.anisuge.platform.isAndroidTvPlatform
+import com.r3ap3redit.anisurgex.platform.isAndroidTvPlatform
 
 object NotificationTopicManager {
 

@@ -1,4 +1,4 @@
-package to.kuudere.anisuge
+package com.r3ap3redit.anisurgex
 
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
@@ -14,15 +14,15 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.json.Json
-import to.kuudere.anisuge.data.models.ChatExtensionShare
-import to.kuudere.anisuge.data.repository.ServerRepository
-import to.kuudere.anisuge.data.services.AuthService
-import to.kuudere.anisuge.data.services.SessionStore
-import to.kuudere.anisuge.platform.createDataStore
-import to.kuudere.anisuge.platform.createHttpClient
+import com.r3ap3redit.anisurgex.data.models.ChatExtensionShare
+import com.r3ap3redit.anisurgex.data.repository.ServerRepository
+import com.r3ap3redit.anisurgex.data.services.AuthService
+import com.r3ap3redit.anisurgex.data.services.SessionStore
+import com.r3ap3redit.anisurgex.platform.createDataStore
+import com.r3ap3redit.anisurgex.platform.createHttpClient
 
-import to.kuudere.anisuge.data.services.HomeService
-import to.kuudere.anisuge.data.services.SearchService
+import com.r3ap3redit.anisurgex.data.services.HomeService
+import com.r3ap3redit.anisurgex.data.services.SearchService
 
 object AppComponent {
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -56,12 +56,12 @@ object AppComponent {
         }
     }
 
-    val chatService: to.kuudere.anisuge.data.services.ChatService by lazy {
-        to.kuudere.anisuge.data.services.ChatService(sessionStore, httpClient)
+    val chatService: com.r3ap3redit.anisurgex.data.services.ChatService by lazy {
+        com.r3ap3redit.anisurgex.data.services.ChatService(sessionStore, httpClient)
     }
 
-    val announcementService: to.kuudere.anisuge.data.services.AnnouncementService by lazy {
-        to.kuudere.anisuge.data.services.AnnouncementService(sessionStore, httpClient)
+    val announcementService: com.r3ap3redit.anisurgex.data.services.AnnouncementService by lazy {
+        com.r3ap3redit.anisurgex.data.services.AnnouncementService(sessionStore, httpClient)
     }
 
     val dataStore: androidx.datastore.core.DataStore<androidx.datastore.preferences.core.Preferences> by lazy {
@@ -75,28 +75,28 @@ object AppComponent {
     /** Emitted after a MAL/AniList OAuth deep link is handled, so UI can refresh tracking state. */
     val trackingLinkedFlow = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
-    val integrationsSyncService: to.kuudere.anisuge.data.services.IntegrationsSyncService by lazy {
-        to.kuudere.anisuge.data.services.IntegrationsSyncService(httpClient, sessionStore, settingsStore)
+    val integrationsSyncService: com.r3ap3redit.anisurgex.data.services.IntegrationsSyncService by lazy {
+        com.r3ap3redit.anisurgex.data.services.IntegrationsSyncService(httpClient, sessionStore, settingsStore)
     }
 
-    val bffMeService: to.kuudere.anisuge.data.services.BffMeService by lazy {
-        to.kuudere.anisuge.data.services.BffMeService(sessionStore, httpClient)
+    val bffMeService: com.r3ap3redit.anisurgex.data.services.BffMeService by lazy {
+        com.r3ap3redit.anisurgex.data.services.BffMeService(sessionStore, httpClient)
     }
 
-    val bffShopService: to.kuudere.anisuge.data.services.BffShopService by lazy {
-        to.kuudere.anisuge.data.services.BffShopService(sessionStore, httpClient)
+    val bffShopService: com.r3ap3redit.anisurgex.data.services.BffShopService by lazy {
+        com.r3ap3redit.anisurgex.data.services.BffShopService(sessionStore, httpClient)
     }
 
-    val stickerService: to.kuudere.anisuge.data.services.StickerService by lazy {
-        to.kuudere.anisuge.data.services.StickerService(sessionStore, httpClient)
+    val stickerService: com.r3ap3redit.anisurgex.data.services.StickerService by lazy {
+        com.r3ap3redit.anisurgex.data.services.StickerService(sessionStore, httpClient)
     }
 
-    val bffRewardsService: to.kuudere.anisuge.data.services.BffRewardsService by lazy {
-        to.kuudere.anisuge.data.services.BffRewardsService(sessionStore, httpClient)
+    val bffRewardsService: com.r3ap3redit.anisurgex.data.services.BffRewardsService by lazy {
+        com.r3ap3redit.anisurgex.data.services.BffRewardsService(sessionStore, httpClient)
     }
 
-    val bffCrashReportService: to.kuudere.anisuge.data.services.BffCrashReportService by lazy {
-        to.kuudere.anisuge.data.services.BffCrashReportService(httpClient)
+    val bffCrashReportService: com.r3ap3redit.anisurgex.data.services.BffCrashReportService by lazy {
+        com.r3ap3redit.anisurgex.data.services.BffCrashReportService(httpClient)
     }
 
     val authService: AuthService by lazy {
@@ -109,8 +109,8 @@ object AppComponent {
         )
     }
 
-    val notificationService: to.kuudere.anisuge.data.services.NotificationService by lazy {
-        to.kuudere.anisuge.data.services.NotificationService(sessionStore, httpClient)
+    val notificationService: com.r3ap3redit.anisurgex.data.services.NotificationService by lazy {
+        com.r3ap3redit.anisurgex.data.services.NotificationService(sessionStore, httpClient)
     }
 
     val homeService: HomeService by lazy {
@@ -121,32 +121,32 @@ object AppComponent {
         SearchService(sessionStore, httpClient)
     }
 
-    val infoService: to.kuudere.anisuge.data.services.InfoService by lazy {
-        to.kuudere.anisuge.data.services.InfoService(sessionStore, httpClient)
+    val infoService: com.r3ap3redit.anisurgex.data.services.InfoService by lazy {
+        com.r3ap3redit.anisurgex.data.services.InfoService(sessionStore, httpClient)
     }
 
-    val librarySyncService: to.kuudere.anisuge.data.services.LibrarySyncService by lazy {
-        to.kuudere.anisuge.data.services.LibrarySyncService(sessionStore, httpClient)
+    val librarySyncService: com.r3ap3redit.anisurgex.data.services.LibrarySyncService by lazy {
+        com.r3ap3redit.anisurgex.data.services.LibrarySyncService(sessionStore, httpClient)
     }
 
-    val scheduleService: to.kuudere.anisuge.data.services.ScheduleService by lazy {
-        to.kuudere.anisuge.data.services.ScheduleService(sessionStore, httpClient)
+    val scheduleService: com.r3ap3redit.anisurgex.data.services.ScheduleService by lazy {
+        com.r3ap3redit.anisurgex.data.services.ScheduleService(sessionStore, httpClient)
     }
 
-    val commentService: to.kuudere.anisuge.data.services.CommentService by lazy {
-        to.kuudere.anisuge.data.services.CommentService(sessionStore, httpClient)
+    val commentService: com.r3ap3redit.anisurgex.data.services.CommentService by lazy {
+        com.r3ap3redit.anisurgex.data.services.CommentService(sessionStore, httpClient)
     }
 
-    val settingsStore: to.kuudere.anisuge.data.services.SettingsStore by lazy {
-        to.kuudere.anisuge.data.services.SettingsStore(dataStore)
+    val settingsStore: com.r3ap3redit.anisurgex.data.services.SettingsStore by lazy {
+        com.r3ap3redit.anisurgex.data.services.SettingsStore(dataStore)
     }
 
-    val settingsService: to.kuudere.anisuge.data.services.SettingsService by lazy {
-        to.kuudere.anisuge.data.services.SettingsService(sessionStore, httpClient)
+    val settingsService: com.r3ap3redit.anisurgex.data.services.SettingsService by lazy {
+        com.r3ap3redit.anisurgex.data.services.SettingsService(sessionStore, httpClient)
     }
 
-    val backupService: to.kuudere.anisuge.data.services.BackupService by lazy {
-        to.kuudere.anisuge.data.services.BackupService(
+    val backupService: com.r3ap3redit.anisurgex.data.services.BackupService by lazy {
+        com.r3ap3redit.anisurgex.data.services.BackupService(
             settingsStore,
             watchlistService,
             homeService,
@@ -159,16 +159,16 @@ object AppComponent {
         ServerRepository(httpClient, dataStore, settingsStore, extensionManager)
     }
 
-    val extensionStore: to.kuudere.anisuge.extensions.ExtensionStore by lazy {
-        to.kuudere.anisuge.extensions.ExtensionStore(dataStore)
+    val extensionStore: com.r3ap3redit.anisurgex.extensions.ExtensionStore by lazy {
+        com.r3ap3redit.anisurgex.extensions.ExtensionStore(dataStore)
     }
 
-    val extensionRuntime: to.kuudere.anisuge.extensions.ExtensionRuntime by lazy {
-        to.kuudere.anisuge.extensions.ExtensionRuntime()
+    val extensionRuntime: com.r3ap3redit.anisurgex.extensions.ExtensionRuntime by lazy {
+        com.r3ap3redit.anisurgex.extensions.ExtensionRuntime()
     }
 
-    val extensionManager: to.kuudere.anisuge.extensions.ExtensionManager by lazy {
-        to.kuudere.anisuge.extensions.ExtensionManager(httpClient, extensionStore, extensionRuntime)
+    val extensionManager: com.r3ap3redit.anisurgex.extensions.ExtensionManager by lazy {
+        com.r3ap3redit.anisurgex.extensions.ExtensionManager(httpClient, extensionStore, extensionRuntime)
     }
 
     /** Pending extension/repo share from chat to show confirm dialog on extensions page. */
@@ -202,52 +202,52 @@ object AppComponent {
         _pendingStandaloneExtensionPlay.value = null
     }
 
-    val latestService: to.kuudere.anisuge.data.services.LatestService by lazy {
-        to.kuudere.anisuge.data.services.LatestService(sessionStore, httpClient)
+    val latestService: com.r3ap3redit.anisurgex.data.services.LatestService by lazy {
+        com.r3ap3redit.anisurgex.data.services.LatestService(sessionStore, httpClient)
     }
 
-    val updateService: to.kuudere.anisuge.data.services.UpdateService by lazy {
-        to.kuudere.anisuge.data.services.UpdateService(httpClient)
+    val updateService: com.r3ap3redit.anisurgex.data.services.UpdateService by lazy {
+        com.r3ap3redit.anisurgex.data.services.UpdateService(httpClient)
     }
 
-    val analyticsPingService: to.kuudere.anisuge.data.services.AnalyticsPingService by lazy {
-        to.kuudere.anisuge.data.services.AnalyticsPingService(httpClient, settingsStore, ANALYTICS_PING_URL)
+    val analyticsPingService: com.r3ap3redit.anisurgex.data.services.AnalyticsPingService by lazy {
+        com.r3ap3redit.anisurgex.data.services.AnalyticsPingService(httpClient, settingsStore, ANALYTICS_PING_URL)
     }
 
-    val trackingService: to.kuudere.anisuge.data.services.TrackingService by lazy {
-        to.kuudere.anisuge.data.services.TrackingService(httpClient, sessionStore, settingsStore, integrationsSyncService)
+    val trackingService: com.r3ap3redit.anisurgex.data.services.TrackingService by lazy {
+        com.r3ap3redit.anisurgex.data.services.TrackingService(httpClient, sessionStore, settingsStore, integrationsSyncService)
     }
 
-    val malAnilistIdCache: to.kuudere.anisuge.data.services.MalAnilistIdCache by lazy {
-        to.kuudere.anisuge.data.services.MalAnilistIdCache(dataStore)
+    val malAnilistIdCache: com.r3ap3redit.anisurgex.data.services.MalAnilistIdCache by lazy {
+        com.r3ap3redit.anisurgex.data.services.MalAnilistIdCache(dataStore)
     }
 
-    val autoTrackingSyncService: to.kuudere.anisuge.data.services.AutoTrackingSyncService by lazy {
-        to.kuudere.anisuge.data.services.AutoTrackingSyncService(
+    val autoTrackingSyncService: com.r3ap3redit.anisurgex.data.services.AutoTrackingSyncService by lazy {
+        com.r3ap3redit.anisurgex.data.services.AutoTrackingSyncService(
             settingsStore,
             trackingService,
             malAnilistIdCache,
         )
     }
 
-    val watchlistService: to.kuudere.anisuge.data.services.WatchlistService by lazy {
-        to.kuudere.anisuge.data.services.WatchlistService(
+    val watchlistService: com.r3ap3redit.anisurgex.data.services.WatchlistService by lazy {
+        com.r3ap3redit.anisurgex.data.services.WatchlistService(
             sessionStore,
             httpClient,
             autoTrackingSyncService,
         )
     }
 
-    val aniskipService: to.kuudere.anisuge.data.services.AniskipService by lazy {
-        to.kuudere.anisuge.data.services.AniskipService(httpClient, malAnilistIdCache)
+    val aniskipService: com.r3ap3redit.anisurgex.data.services.AniskipService by lazy {
+        com.r3ap3redit.anisurgex.data.services.AniskipService(httpClient, malAnilistIdCache)
     }
 
-    val anizipService: to.kuudere.anisuge.data.services.AniZipService by lazy {
-        to.kuudere.anisuge.data.services.AniZipService(httpClient)
+    val anizipService: com.r3ap3redit.anisurgex.data.services.AniZipService by lazy {
+        com.r3ap3redit.anisurgex.data.services.AniZipService(httpClient)
     }
 
-    val watchHistorySyncService: to.kuudere.anisuge.data.services.WatchHistorySyncService by lazy {
-        to.kuudere.anisuge.data.services.WatchHistorySyncService(
+    val watchHistorySyncService: com.r3ap3redit.anisurgex.data.services.WatchHistorySyncService by lazy {
+        com.r3ap3redit.anisurgex.data.services.WatchHistorySyncService(
             httpClient,
             sessionStore,
             settingsStore,
@@ -256,23 +256,23 @@ object AppComponent {
         )
     }
 
-    val communityService: to.kuudere.anisuge.data.services.CommunityService by lazy {
-        to.kuudere.anisuge.data.services.CommunityService(sessionStore, httpClient)
+    val communityService: com.r3ap3redit.anisurgex.data.services.CommunityService by lazy {
+        com.r3ap3redit.anisurgex.data.services.CommunityService(sessionStore, httpClient)
     }
 
-    val w2gRoomService: to.kuudere.anisuge.data.services.W2gRoomService by lazy {
-        to.kuudere.anisuge.data.services.W2gRoomService(sessionStore, httpClient)
+    val w2gRoomService: com.r3ap3redit.anisurgex.data.services.W2gRoomService by lazy {
+        com.r3ap3redit.anisurgex.data.services.W2gRoomService(sessionStore, httpClient)
     }
 
-    val syncManager: to.kuudere.anisuge.data.services.SyncManager by lazy {
-        to.kuudere.anisuge.data.services.SyncManager(trackingService, autoTrackingSyncService)
+    val syncManager: com.r3ap3redit.anisurgex.data.services.SyncManager by lazy {
+        com.r3ap3redit.anisurgex.data.services.SyncManager(trackingService, autoTrackingSyncService)
     }
 
-    val bffGamesService: to.kuudere.anisuge.data.services.BffGamesService by lazy {
-        to.kuudere.anisuge.data.services.BffGamesService(sessionStore, httpClient)
+    val bffGamesService: com.r3ap3redit.anisurgex.data.services.BffGamesService by lazy {
+        com.r3ap3redit.anisurgex.data.services.BffGamesService(sessionStore, httpClient)
     }
 
-    val aiChatService: to.kuudere.anisuge.data.services.AiChatService by lazy {
-        to.kuudere.anisuge.data.services.AiChatService(sessionStore, httpClient)
+    val aiChatService: com.r3ap3redit.anisurgex.data.services.AiChatService by lazy {
+        com.r3ap3redit.anisurgex.data.services.AiChatService(sessionStore, httpClient)
     }
 }

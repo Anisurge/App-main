@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.player
+package com.r3ap3redit.anisurgex.player
 
 import android.net.Uri
 import android.os.Handler
@@ -972,7 +972,7 @@ private fun subAddExternal(url: String, flag: String, headers: Map<String, Strin
             url.contains(".ass", ignoreCase = true)
     if (url.startsWith("http://") || url.startsWith("https://")) {
         if (preferLocalText) {
-            val localPath = to.kuudere.anisuge.utils.SubtitleUtils.prepareSubtitle(url, headers)
+            val localPath = com.r3ap3redit.anisurgex.utils.SubtitleUtils.prepareSubtitle(url, headers)
             if (localPath != null) {
                 try {
                     MPVLib.command(arrayOf("sub-add", localPath, flag))
@@ -989,14 +989,14 @@ private fun subAddExternal(url: String, flag: String, headers: Map<String, Strin
             true
         } catch (e: Exception) {
             Log.w(SUB_TAG, "remote sub-add failed, downloading: ${e.message}")
-            val localPath = to.kuudere.anisuge.utils.SubtitleUtils.prepareSubtitle(url, headers)
+            val localPath = com.r3ap3redit.anisurgex.utils.SubtitleUtils.prepareSubtitle(url, headers)
                 ?: return false
             MPVLib.command(arrayOf("sub-add", localPath, flag))
             Log.i(SUB_TAG, "sub-add local [$flag] $localPath")
             true
         }
     }
-    val localPath = to.kuudere.anisuge.utils.SubtitleUtils.prepareSubtitle(url, headers) ?: return false
+    val localPath = com.r3ap3redit.anisurgex.utils.SubtitleUtils.prepareSubtitle(url, headers) ?: return false
     return try {
         MPVLib.command(arrayOf("sub-add", localPath, flag))
         Log.i(SUB_TAG, "sub-add file [$flag] $localPath")

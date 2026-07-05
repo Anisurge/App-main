@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.ui
+package com.r3ap3redit.anisurgex.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -34,9 +34,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
-import to.kuudere.anisuge.data.models.Sticker
-import to.kuudere.anisuge.data.models.StickerMessage
-import to.kuudere.anisuge.theme.AppColors
+import com.r3ap3redit.anisurgex.data.models.Sticker
+import com.r3ap3redit.anisurgex.data.models.StickerMessage
+import com.r3ap3redit.anisurgex.theme.AppColors
 
 @Composable
 fun StickerMedia(

@@ -1,9 +1,9 @@
-package to.kuudere.anisuge.screens.schedule
+package com.r3ap3redit.anisurgex.screens.schedule
 
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
-import to.kuudere.anisuge.data.models.ScheduleAnime
+import com.r3ap3redit.anisurgex.data.models.ScheduleAnime
 
 class ScheduleWatchlistMatcherTest {
     @Test

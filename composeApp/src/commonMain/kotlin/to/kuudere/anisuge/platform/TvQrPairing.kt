@@ -1,8 +1,8 @@
-package to.kuudere.anisuge.platform
+package com.r3ap3redit.anisurgex.platform
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import to.kuudere.anisuge.data.models.SessionInfo
+import com.r3ap3redit.anisurgex.data.models.SessionInfo
 
 /**
  * Phone app "Scan TV QR" flow (settings + any future callers). Keep `false` until the feature is product-ready.

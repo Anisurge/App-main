@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.data.services
+package com.r3ap3redit.anisurgex.data.services
 
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
@@ -116,7 +116,7 @@ class TrackingService(
             settingsStore.saveMalTokensWithRefresh(
                 accessToken = body.access_token,
                 refreshToken = body.refresh_token ?: refreshToken,
-                expiresAt = to.kuudere.anisuge.utils.currentTimeMillis() + (body.expires_in * 1000)
+                expiresAt = com.r3ap3redit.anisurgex.utils.currentTimeMillis() + (body.expires_in * 1000)
             )
             if (!integrationsSyncService.restoreFromServer()) {
                 integrationsSyncService.pushFromLocal()

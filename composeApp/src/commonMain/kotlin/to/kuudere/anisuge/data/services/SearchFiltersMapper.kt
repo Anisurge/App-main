@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.data.services
+package com.r3ap3redit.anisurgex.data.services
 
 /**
  * Maps search UI labels to Project-R `/search` query values (verified against live API).

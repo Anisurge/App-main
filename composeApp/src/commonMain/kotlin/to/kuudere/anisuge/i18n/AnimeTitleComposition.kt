@@ -1,14 +1,14 @@
-package to.kuudere.anisuge.i18n
+package com.r3ap3redit.anisurgex.i18n
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.compositionLocalOf
-import to.kuudere.anisuge.data.models.AnimeDetails
-import to.kuudere.anisuge.data.models.AnimeItem
-import to.kuudere.anisuge.data.models.AnimeTitle
-import to.kuudere.anisuge.data.models.ContinueWatchingItem
-import to.kuudere.anisuge.data.models.RecommendationItem
-import to.kuudere.anisuge.data.models.ScheduleAnime
+import com.r3ap3redit.anisurgex.data.models.AnimeDetails
+import com.r3ap3redit.anisurgex.data.models.AnimeItem
+import com.r3ap3redit.anisurgex.data.models.AnimeTitle
+import com.r3ap3redit.anisurgex.data.models.ContinueWatchingItem
+import com.r3ap3redit.anisurgex.data.models.RecommendationItem
+import com.r3ap3redit.anisurgex.data.models.ScheduleAnime
 
 val LocalPreferRomajiAnimeTitles = compositionLocalOf { false }
 

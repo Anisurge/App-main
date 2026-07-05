@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.screens.crash
+package com.r3ap3redit.anisurgex.screens.crash
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -33,10 +33,10 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.coroutines.launch
-import to.kuudere.anisuge.AppComponent
-import to.kuudere.anisuge.platform.copyToClipboard
-import to.kuudere.anisuge.platform.shareText
-import to.kuudere.anisuge.theme.AppColors
+import com.r3ap3redit.anisurgex.AppComponent
+import com.r3ap3redit.anisurgex.platform.copyToClipboard
+import com.r3ap3redit.anisurgex.platform.shareText
+import com.r3ap3redit.anisurgex.theme.AppColors
 
 @Serializable
 data class CrashReportData(

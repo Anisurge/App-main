@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.data.services
+package com.r3ap3redit.anisurgex.data.services
 
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
@@ -6,14 +6,14 @@ import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
-import to.kuudere.anisuge.AppComponent
-import to.kuudere.anisuge.data.services.AnisurgeApi.applyAnisurgeAuth
-import to.kuudere.anisuge.data.models.ContinueWatchingItem
-import to.kuudere.anisuge.data.models.ContinueWatchingResponse
-import to.kuudere.anisuge.data.models.HomeData
-import to.kuudere.anisuge.data.models.LatestAiredResponse
-import to.kuudere.anisuge.data.models.RecommendationsResponse
-import to.kuudere.anisuge.data.models.TopAnimeResponse
+import com.r3ap3redit.anisurgex.AppComponent
+import com.r3ap3redit.anisurgex.data.services.AnisurgeApi.applyAnisurgeAuth
+import com.r3ap3redit.anisurgex.data.models.ContinueWatchingItem
+import com.r3ap3redit.anisurgex.data.models.ContinueWatchingResponse
+import com.r3ap3redit.anisurgex.data.models.HomeData
+import com.r3ap3redit.anisurgex.data.models.LatestAiredResponse
+import com.r3ap3redit.anisurgex.data.models.RecommendationsResponse
+import com.r3ap3redit.anisurgex.data.models.TopAnimeResponse
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 

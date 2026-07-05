@@ -1,4 +1,4 @@
-package to.kuudere.anisuge
+package com.r3ap3redit.anisurgex
 
 import java.io.File
 import java.net.HttpURLConnection

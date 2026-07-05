@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.screens.chat
+package com.r3ap3redit.anisurgex.screens.chat
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -85,7 +85,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.PaddingValues
 import coil3.compose.AsyncImage
-import to.kuudere.anisuge.theme.AppColors
+import com.r3ap3redit.anisurgex.theme.AppColors
 import io.ktor.client.call.body
 import io.ktor.client.request.get
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -97,22 +97,22 @@ import kotlinx.datetime.toLocalDateTime
 import anisurge.composeapp.generated.resources.Res
 import anisurge.composeapp.generated.resources.chat_bg
 import org.jetbrains.compose.resources.painterResource
-import to.kuudere.anisuge.data.models.AnimeItem
-import to.kuudere.anisuge.data.models.ChatAction
-import to.kuudere.anisuge.data.models.ChatAnimeCard
-import to.kuudere.anisuge.data.models.ChatExtensionShare
-import to.kuudere.anisuge.data.models.ChatImageAttachment
-import to.kuudere.anisuge.data.models.ChatMessage
-import to.kuudere.anisuge.extensions.ExtensionEngine
-import to.kuudere.anisuge.platform.ChatImagePick
-import to.kuudere.anisuge.utils.Uri
-import to.kuudere.anisuge.ui.ChatUsernameLabel
-import to.kuudere.anisuge.ui.ChatDecoratedAvatar
-import to.kuudere.anisuge.ui.StickerInline
-import to.kuudere.anisuge.ui.StickerPickerDialog
-import to.kuudere.anisuge.ui.chatAccentColor
-import to.kuudere.anisuge.platform.copyToClipboard
-import to.kuudere.anisuge.platform.rememberChatImagePicker
+import com.r3ap3redit.anisurgex.data.models.AnimeItem
+import com.r3ap3redit.anisurgex.data.models.ChatAction
+import com.r3ap3redit.anisurgex.data.models.ChatAnimeCard
+import com.r3ap3redit.anisurgex.data.models.ChatExtensionShare
+import com.r3ap3redit.anisurgex.data.models.ChatImageAttachment
+import com.r3ap3redit.anisurgex.data.models.ChatMessage
+import com.r3ap3redit.anisurgex.extensions.ExtensionEngine
+import com.r3ap3redit.anisurgex.platform.ChatImagePick
+import com.r3ap3redit.anisurgex.utils.Uri
+import com.r3ap3redit.anisurgex.ui.ChatUsernameLabel
+import com.r3ap3redit.anisurgex.ui.ChatDecoratedAvatar
+import com.r3ap3redit.anisurgex.ui.StickerInline
+import com.r3ap3redit.anisurgex.ui.StickerPickerDialog
+import com.r3ap3redit.anisurgex.ui.chatAccentColor
+import com.r3ap3redit.anisurgex.platform.copyToClipboard
+import com.r3ap3redit.anisurgex.platform.rememberChatImagePicker
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -984,7 +984,7 @@ private fun FullScreenChatImagePreview(
                         isSaving = true
                         saveMessage = null
                         try {
-                            val response = to.kuudere.anisuge.AppComponent.httpClient.get(image.url)
+                            val response = com.r3ap3redit.anisurgex.AppComponent.httpClient.get(image.url)
                             val bytes = response.body<ByteArray>()
                             val safeName = image.fileName
                                 ?.substringBeforeLast('.')
@@ -999,10 +999,10 @@ private fun FullScreenChatImagePreview(
                                 ?: "jpg"
                             val fileName =
                                 "$safeName-${kotlinx.datetime.Clock.System.now().toEpochMilliseconds()}.$extension"
-                            val dir = to.kuudere.anisuge.utils.getDownloadsDirectory()
+                            val dir = com.r3ap3redit.anisurgex.utils.getDownloadsDirectory()
                             val imagesDir = "$dir/Images"
-                            to.kuudere.anisuge.platform.KmpFileSystem.createDirectories(imagesDir)
-                            to.kuudere.anisuge.platform.KmpFileSystem.write(
+                            com.r3ap3redit.anisurgex.platform.KmpFileSystem.createDirectories(imagesDir)
+                            com.r3ap3redit.anisurgex.platform.KmpFileSystem.write(
                                 "$imagesDir/$fileName",
                                 bytes,
                             )

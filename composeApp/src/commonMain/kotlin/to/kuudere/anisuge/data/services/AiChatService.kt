@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.data.services
+package com.r3ap3redit.anisurgex.data.services
 
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
@@ -16,10 +16,10 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.decodeFromJsonElement
-import to.kuudere.anisuge.data.models.AiChatAnimeCard
-import to.kuudere.anisuge.data.models.AiChatMessageRequest
-import to.kuudere.anisuge.data.models.AiChatSendRequest
-import to.kuudere.anisuge.data.services.AnisurgeApi.applyAnisurgeAuth
+import com.r3ap3redit.anisurgex.data.models.AiChatAnimeCard
+import com.r3ap3redit.anisurgex.data.models.AiChatMessageRequest
+import com.r3ap3redit.anisurgex.data.models.AiChatSendRequest
+import com.r3ap3redit.anisurgex.data.services.AnisurgeApi.applyAnisurgeAuth
 
 /**
  * AiChatService - wraps the BFF ai-chat endpoints.
@@ -104,10 +104,10 @@ sealed class AiChatToken {
     /** A partial text token streaming in */
     data class Chunk(val text: String) : AiChatToken()
     /** Anime card was resolved from the server */
-    data class AnimeCard(val card: to.kuudere.anisuge.data.models.AiChatAnimeCard) : AiChatToken()
+    data class AnimeCard(val card: com.r3ap3redit.anisurgex.data.models.AiChatAnimeCard) : AiChatToken()
     /** Stream ended; full accumulated text and optional anime card */
     data class Done(
         val fullText: String,
-        val anime: to.kuudere.anisuge.data.models.AiChatAnimeCard? = null,
+        val anime: com.r3ap3redit.anisurgex.data.models.AiChatAnimeCard? = null,
     ) : AiChatToken()
 }

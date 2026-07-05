@@ -1,9 +1,9 @@
-package to.kuudere.anisuge.screens.info
+package com.r3ap3redit.anisurgex.screens.info
 
-import to.kuudere.anisuge.utils.formatFloat
-import to.kuudere.anisuge.utils.rememberDownloadDirectoryPicker
-import to.kuudere.anisuge.utils.urlHost
-import to.kuudere.anisuge.utils.urlSchemeHost
+import com.r3ap3redit.anisurgex.utils.formatFloat
+import com.r3ap3redit.anisurgex.utils.rememberDownloadDirectoryPicker
+import com.r3ap3redit.anisurgex.utils.urlHost
+import com.r3ap3redit.anisurgex.utils.urlSchemeHost
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -33,23 +33,23 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import kotlinx.coroutines.launch
-import to.kuudere.anisuge.data.models.ServerInfo
-import to.kuudere.anisuge.data.models.PlayerType
-import to.kuudere.anisuge.data.models.BatchScrapeResponse
-import to.kuudere.anisuge.data.models.expandForSelection
-import to.kuudere.anisuge.data.models.excludingHidden
-import to.kuudere.anisuge.data.models.hidesServer
-import to.kuudere.anisuge.data.repository.ServerRepository
-import to.kuudere.anisuge.data.services.InfoService
-import to.kuudere.anisuge.data.models.asHttpHeaderMap
-import to.kuudere.anisuge.extensions.preferredDownloadQualityIndex as extensionPreferredDownloadQualityIndex
-import to.kuudere.anisuge.extensions.resolvedForDownload
+import com.r3ap3redit.anisurgex.data.models.ServerInfo
+import com.r3ap3redit.anisurgex.data.models.PlayerType
+import com.r3ap3redit.anisurgex.data.models.BatchScrapeResponse
+import com.r3ap3redit.anisurgex.data.models.expandForSelection
+import com.r3ap3redit.anisurgex.data.models.excludingHidden
+import com.r3ap3redit.anisurgex.data.models.hidesServer
+import com.r3ap3redit.anisurgex.data.repository.ServerRepository
+import com.r3ap3redit.anisurgex.data.services.InfoService
+import com.r3ap3redit.anisurgex.data.models.asHttpHeaderMap
+import com.r3ap3redit.anisurgex.extensions.preferredDownloadQualityIndex as extensionPreferredDownloadQualityIndex
+import com.r3ap3redit.anisurgex.extensions.resolvedForDownload
 import io.ktor.client.statement.bodyAsText
 import io.ktor.client.request.get
 import io.ktor.client.request.header
-import to.kuudere.anisuge.i18n.LocalAppStrings
-import to.kuudere.anisuge.platform.PlatformName
-import to.kuudere.anisuge.theme.AppColors
+import com.r3ap3redit.anisurgex.i18n.LocalAppStrings
+import com.r3ap3redit.anisurgex.platform.PlatformName
+import com.r3ap3redit.anisurgex.theme.AppColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -91,7 +91,7 @@ fun DownloadEpisodeDialog(
 
     var availableSubtitles by remember { mutableStateOf<List<String>>(emptyList()) }
     var batchStreamSection by remember {
-        mutableStateOf<to.kuudere.anisuge.data.models.BatchScrapeStreamData?>(null)
+        mutableStateOf<com.r3ap3redit.anisurgex.data.models.BatchScrapeStreamData?>(null)
     }
     var availableAudioTracks by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
     var availableQualities by remember { mutableStateOf<List<Triple<String, String, Map<String, String>>>>(emptyList()) } // Triple(label, url, headers)
@@ -109,21 +109,21 @@ fun DownloadEpisodeDialog(
     var pendingDownloadParams by remember { mutableStateOf<Pair<String, Map<String, String>?>?>(null) }
 
 
-    val settingsStore = to.kuudere.anisuge.AppComponent.settingsStore
+    val settingsStore = com.r3ap3redit.anisurgex.AppComponent.settingsStore
 
     val launchDirectoryPicker = rememberDownloadDirectoryPicker { path ->
         if (path == null) {
             pendingDownloadParams = null
             return@rememberDownloadDirectoryPicker
         }
-        to.kuudere.anisuge.platform.persistFolderPermission(path)
+        com.r3ap3redit.anisurgex.platform.persistFolderPermission(path)
         scope.launch {
             settingsStore.setDownloadPath(path)
             // After picker, continue with any pending download
             pendingDownloadParams?.let { _ ->
-                if (!to.kuudere.anisuge.utils.hasStoragePermission()) {
+                if (!com.r3ap3redit.anisurgex.utils.hasStoragePermission()) {
                     shouldRequestStoragePermission = true
-                } else if (!to.kuudere.anisuge.utils.hasNotificationPermission()) {
+                } else if (!com.r3ap3redit.anisurgex.utils.hasNotificationPermission()) {
                     shouldRequestNotificationPermission = true
                 } else {
                     onStartDownload(
@@ -145,10 +145,10 @@ fun DownloadEpisodeDialog(
     val fixedAndroidDownloadPath = PlatformName == "Android"
     val isPathValid = remember(downloadPath) {
         if (fixedAndroidDownloadPath || downloadPath.isBlank()) true
-        else to.kuudere.anisuge.platform.isFolderWritable(downloadPath)
+        else com.r3ap3redit.anisurgex.platform.isFolderWritable(downloadPath)
     }
 
-    val downloadTasks by to.kuudere.anisuge.utils.DownloadManager.tasks.collectAsState()
+    val downloadTasks by com.r3ap3redit.anisurgex.utils.DownloadManager.tasks.collectAsState()
     val currentTask = downloadTasks.find { it.animeId == animeId && it.episodeNumber == episodeNumber }
 
     val mp4QualityOptions = remember(availableQualities) {
@@ -244,7 +244,7 @@ fun DownloadEpisodeDialog(
         availableQualities = emptyList()
         selectedQualityIndex = 0
         try {
-            if (to.kuudere.anisuge.extensions.parseExtensionServerId(server) != null) {
+            if (com.r3ap3redit.anisurgex.extensions.parseExtensionServerId(server) != null) {
                 val details = infoService.getAnimeDetails(animeId)
                 val titles = buildList {
                     details?.title?.english?.takeIf { it.isNotBlank() }?.let(::add)
@@ -252,7 +252,7 @@ fun DownloadEpisodeDialog(
                     details?.title?.native?.takeIf { it.isNotBlank() }?.let(::add)
                     details?.synonyms?.filter { it.isNotBlank() }?.let(::addAll)
                 }
-                val result = to.kuudere.anisuge.AppComponent.extensionManager.resolveStreamForEpisode(
+                val result = com.r3ap3redit.anisurgex.AppComponent.extensionManager.resolveStreamForEpisode(
                     animeId = animeId,
                     titles = titles.ifEmpty { listOf(animeId) },
                     synonyms = details?.synonyms?.filter { it.isNotBlank() }.orEmpty(),
@@ -308,10 +308,10 @@ fun DownloadEpisodeDialog(
                             "https://senshi.live"
                         }
                         val freshStreams = embedStreams.map { embedStream ->
-                            to.kuudere.anisuge.data.models.StreamInfo(
+                            com.r3ap3redit.anisurgex.data.models.StreamInfo(
                                 url = embedStream.url,
                                 quality = embedStream.status ?: "Auto",
-                                headers = to.kuudere.anisuge.data.models.StreamHeaders(
+                                headers = com.r3ap3redit.anisurgex.data.models.StreamHeaders(
                                     Referer = referer
                                 )
                             )
@@ -337,7 +337,7 @@ fun DownloadEpisodeDialog(
             }
             availableQualities = qualities
             selectedQualityIndex = preferredDownloadQualityIndex(qualities)
-            val subLabels = to.kuudere.anisuge.utils.BatchSubtitleExtract.fromStreamSection(streamSection)
+            val subLabels = com.r3ap3redit.anisurgex.utils.BatchSubtitleExtract.fromStreamSection(streamSection)
                 .mapNotNull { it.title ?: it.resolvedLang }
                 .filter { isLikelyLanguageLabel(it) }
                 .distinct()
@@ -360,7 +360,7 @@ fun DownloadEpisodeDialog(
 
     LaunchedEffect(batchStreamSection, availableQualities, selectedQualityIndex) {
         val section = batchStreamSection ?: return@LaunchedEffect
-        val subLabels = to.kuudere.anisuge.utils.BatchSubtitleExtract.fromStreamSection(section)
+        val subLabels = com.r3ap3redit.anisurgex.utils.BatchSubtitleExtract.fromStreamSection(section)
             .mapNotNull { it.title ?: it.resolvedLang }
             .filter { isLikelyLanguageLabel(it) }
             .distinct()
@@ -402,7 +402,7 @@ fun DownloadEpisodeDialog(
         val streamHeaders = selectedStream.third
         currentHeaders = streamHeaders
         try {
-            val masterContent = to.kuudere.anisuge.AppComponent.httpClient.get(m3u8Url) {
+            val masterContent = com.r3ap3redit.anisurgex.AppComponent.httpClient.get(m3u8Url) {
                 streamHeaders.forEach { (k, v) -> header(k, v) }
             }.bodyAsText()
             val tracks = mutableListOf<Pair<String, String>>()
@@ -443,14 +443,14 @@ fun DownloadEpisodeDialog(
     LaunchedEffect(currentTask) {
         if (currentTask != null && !currentTask.isPaused &&
             currentTask.status != "Finished" && !currentTask.status.startsWith("Failed") &&
-            !to.kuudere.anisuge.utils.hasNotificationPermission()
+            !com.r3ap3redit.anisurgex.utils.hasNotificationPermission()
         ) {
             shouldRequestNotificationPermission = true
         }
     }
 
     if (shouldRequestStoragePermission) {
-        to.kuudere.anisuge.utils.RequestStoragePermission { storageGranted ->
+        com.r3ap3redit.anisurgex.utils.RequestStoragePermission { storageGranted ->
             shouldRequestStoragePermission = false
             println("[DownloadDialog] storage permission result: granted=$storageGranted")
             if (storageGranted) {
@@ -464,7 +464,7 @@ fun DownloadEpisodeDialog(
     }
 
     if (shouldRequestNotificationPermission) {
-        to.kuudere.anisuge.utils.RequestNotificationPermission { granted ->
+        com.r3ap3redit.anisurgex.utils.RequestNotificationPermission { granted ->
             shouldRequestNotificationPermission = false
             println("[DownloadDialog] notification permission result: granted=$granted")
             // Proceed with download regardless of notification permission
@@ -634,10 +634,10 @@ fun DownloadEpisodeDialog(
                     // Quality — progressive MP4 (e.g. AllAnime) uses HEAD sizes + per-row download; HLS uses chips + main button
                     if (showDirectMp4Picker && !isSeasonBatch) {
                         DirectMp4QualityPicker(
-                            httpClient = to.kuudere.anisuge.AppComponent.httpClient,
+                            httpClient = com.r3ap3redit.anisurgex.AppComponent.httpClient,
                             options = mp4QualityOptions,
                             onDownloadRequested = { url, hdrs, qual ->
-                                to.kuudere.anisuge.utils.DownloadManager.startMp4Download(
+                                com.r3ap3redit.anisurgex.utils.DownloadManager.startMp4Download(
                                     animeId = animeId,
                                     episodeNumber = episodeNumber,
                                     title = episodeDisplayTitle,
@@ -845,7 +845,7 @@ fun DownloadEpisodeDialog(
                             text = if (fixedAndroidDownloadPath) {
                                 "Downloads/Anisurge"
                             } else if (isPathValid) {
-                                to.kuudere.anisuge.platform.formatDisplayPath(downloadPath)
+                                com.r3ap3redit.anisurgex.platform.formatDisplayPath(downloadPath)
                             } else {
                                 strings.locationUnavailable
                             },
@@ -931,7 +931,7 @@ fun DownloadEpisodeDialog(
                         Button(
 	                            onClick = {
 	                                if (currentTask != null) {
-	                                    to.kuudere.anisuge.utils.DownloadManager.deleteTaskFiles(currentTask.id)
+	                                    com.r3ap3redit.anisurgex.utils.DownloadManager.deleteTaskFiles(currentTask.id)
 	                                }
 	                            },
                             modifier = Modifier.fillMaxWidth().height(50.dp),
@@ -955,21 +955,21 @@ fun DownloadEpisodeDialog(
                             println("[DownloadDialog] button clicked! subDub=$selectedSubDub server=$selectedServer canDownload=$canDownload")
                             if (currentTask == null) {
                                 val needsSaf = !fixedAndroidDownloadPath &&
-                                        to.kuudere.anisuge.utils.downloadPathRequiresSafPicker(downloadPath)
+                                        com.r3ap3redit.anisurgex.utils.downloadPathRequiresSafPicker(downloadPath)
                                 println("[DownloadDialog] needsSaf=$needsSaf downloadPath=$downloadPath")
                                 if (needsSaf) {
                                     println("[DownloadDialog] → launching SAF folder picker")
                                     pendingDownloadParams = selectedServer to selectedDownloadHeaders
                                     launchDirectoryPicker()
                                 } else {
-                                    val storageOk = to.kuudere.anisuge.utils.hasStoragePermission()
+                                    val storageOk = com.r3ap3redit.anisurgex.utils.hasStoragePermission()
                                     println("[DownloadDialog] storageOk=$storageOk")
                                     if (!storageOk) {
                                         println("[DownloadDialog] → requesting storage permission")
                                         pendingDownloadParams = selectedServer to selectedDownloadHeaders
                                         shouldRequestStoragePermission = true
                                     } else {
-                                        val notifOk = to.kuudere.anisuge.utils.hasNotificationPermission()
+                                        val notifOk = com.r3ap3redit.anisurgex.utils.hasNotificationPermission()
                                         println("[DownloadDialog] notifOk=$notifOk")
                                         if (!notifOk) {
                                             println("[DownloadDialog] → requesting notification permission")
@@ -990,7 +990,7 @@ fun DownloadEpisodeDialog(
                                     }
                                 }
                             } else {
-                                if (!to.kuudere.anisuge.utils.hasNotificationPermission()) {
+                                if (!com.r3ap3redit.anisurgex.utils.hasNotificationPermission()) {
                                     shouldRequestNotificationPermission = true
                                 } else {
                                     onDismiss()

@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.data.services
+package com.r3ap3redit.anisurgex.data.services
 
 import io.ktor.client.call.body
 import io.ktor.client.request.get
@@ -13,9 +13,9 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import okio.buffer
 import okio.use
-import to.kuudere.anisuge.AppComponent
-import to.kuudere.anisuge.platform.KmpFileSystem
-import to.kuudere.anisuge.utils.getCacheDirectory
+import com.r3ap3redit.anisurgex.AppComponent
+import com.r3ap3redit.anisurgex.platform.KmpFileSystem
+import com.r3ap3redit.anisurgex.utils.getCacheDirectory
 
 /** In-memory + disk cache for animated shop/chat frame bytes (APNG served as PNG). */
 object AnimatedFrameBytesCache {

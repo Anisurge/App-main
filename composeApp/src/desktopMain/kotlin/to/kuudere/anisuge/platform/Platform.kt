@@ -1,5 +1,5 @@
-package to.kuudere.anisuge.platform
-import to.kuudere.anisuge.BuildConfig
+package com.r3ap3redit.anisurgex.platform
+import com.r3ap3redit.anisurgex.BuildConfig
 import okio.Sink
 import okio.Source
 import okio.sink

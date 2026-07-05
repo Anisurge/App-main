@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.data.services
+package com.r3ap3redit.anisurgex.data.services
 
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
@@ -17,16 +17,16 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import to.kuudere.anisuge.data.models.BffErrorResponse
-import to.kuudere.anisuge.data.models.BffMeResponse
-import to.kuudere.anisuge.data.models.BffPfpUploadResponse
-import to.kuudere.anisuge.data.models.UserProfile
-import to.kuudere.anisuge.data.models.toUserProfile
-import to.kuudere.anisuge.data.models.BffConnectReanimeRequest
-import to.kuudere.anisuge.data.models.BffConnectReanimeResponse
-import to.kuudere.anisuge.data.models.toUserProfile
-import to.kuudere.anisuge.data.services.AnisurgeApi.applyAnisurgeAuth
-import to.kuudere.anisuge.platform.ChatImagePick
+import com.r3ap3redit.anisurgex.data.models.BffErrorResponse
+import com.r3ap3redit.anisurgex.data.models.BffMeResponse
+import com.r3ap3redit.anisurgex.data.models.BffPfpUploadResponse
+import com.r3ap3redit.anisurgex.data.models.UserProfile
+import com.r3ap3redit.anisurgex.data.models.toUserProfile
+import com.r3ap3redit.anisurgex.data.models.BffConnectReanimeRequest
+import com.r3ap3redit.anisurgex.data.models.BffConnectReanimeResponse
+import com.r3ap3redit.anisurgex.data.models.toUserProfile
+import com.r3ap3redit.anisurgex.data.services.AnisurgeApi.applyAnisurgeAuth
+import com.r3ap3redit.anisurgex.platform.ChatImagePick
 
 class BffMeService(
     private val sessionStore: SessionStore,

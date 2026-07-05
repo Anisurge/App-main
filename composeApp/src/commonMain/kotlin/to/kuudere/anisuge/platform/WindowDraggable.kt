@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.platform
+package com.r3ap3redit.anisurgex.platform
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier

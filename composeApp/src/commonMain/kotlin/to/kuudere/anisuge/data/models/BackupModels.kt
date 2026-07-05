@@ -1,9 +1,9 @@
-package to.kuudere.anisuge.data.models
+package com.r3ap3redit.anisurgex.data.models
 
 import kotlinx.serialization.Serializable
-import to.kuudere.anisuge.player.PlayerEnhancementSettings
-import to.kuudere.anisuge.player.PlayerUtilitySettings
-import to.kuudere.anisuge.extensions.ExtensionBackupConfig
+import com.r3ap3redit.anisurgex.player.PlayerEnhancementSettings
+import com.r3ap3redit.anisurgex.player.PlayerUtilitySettings
+import com.r3ap3redit.anisurgex.extensions.ExtensionBackupConfig
 
 @Serializable
 data class AnisurgeBackup(

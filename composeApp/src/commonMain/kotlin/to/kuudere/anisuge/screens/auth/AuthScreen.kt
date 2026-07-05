@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.screens.auth
+package com.r3ap3redit.anisurgex.screens.auth
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -99,10 +99,10 @@ import anisurge.composeapp.generated.resources.Res
 import anisurge.composeapp.generated.resources.logo_txt
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.painterResource
-import to.kuudere.anisuge.platform.isAndroidTvPlatform
-import to.kuudere.anisuge.theme.AppColors
-import to.kuudere.anisuge.theme.Border
-import to.kuudere.anisuge.theme.Muted
+import com.r3ap3redit.anisurgex.platform.isAndroidTvPlatform
+import com.r3ap3redit.anisurgex.theme.AppColors
+import com.r3ap3redit.anisurgex.theme.Border
+import com.r3ap3redit.anisurgex.theme.Muted
 import kotlin.math.PI
 import kotlin.math.max
 import kotlin.math.sin

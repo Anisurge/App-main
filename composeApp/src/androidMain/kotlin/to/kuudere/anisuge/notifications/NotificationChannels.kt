@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.notifications
+package com.r3ap3redit.anisurgex.notifications
 
 import android.app.NotificationChannel
 import android.app.NotificationManager

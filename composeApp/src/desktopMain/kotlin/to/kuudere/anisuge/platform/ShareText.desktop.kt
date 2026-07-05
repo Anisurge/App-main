@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.platform
+package com.r3ap3redit.anisurgex.platform
 
 import java.awt.Toolkit
 import java.awt.datatransfer.StringSelection

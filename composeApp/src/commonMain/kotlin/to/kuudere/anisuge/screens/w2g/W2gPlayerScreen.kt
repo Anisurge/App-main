@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.screens.w2g
+package com.r3ap3redit.anisurgex.screens.w2g
 
 
 import androidx.compose.foundation.background
@@ -83,23 +83,23 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.launch
 import kotlin.math.abs
-import to.kuudere.anisuge.data.models.AnimeItem
-import to.kuudere.anisuge.data.models.ServerInfo
-import to.kuudere.anisuge.data.models.Sticker
-import to.kuudere.anisuge.data.models.W2gRoomDetail
-import to.kuudere.anisuge.player.StreamProxy
-import to.kuudere.anisuge.player.VideoPlayerSurface
-import to.kuudere.anisuge.player.rememberVideoPlayerState
-import to.kuudere.anisuge.theme.AppColors
-import to.kuudere.anisuge.ui.ProfileAvatar
-import to.kuudere.anisuge.platform.copyToClipboard
-import to.kuudere.anisuge.ui.StickerInline
-import to.kuudere.anisuge.ui.StickerPickerDialog
-import to.kuudere.anisuge.platform.LockScreenOrientation
-import to.kuudere.anisuge.platform.PlatformBackHandler
-import to.kuudere.anisuge.platform.SyncFullscreen
-import to.kuudere.anisuge.platform.isAndroidPlatform
-import to.kuudere.anisuge.utils.currentTimeMillis
+import com.r3ap3redit.anisurgex.data.models.AnimeItem
+import com.r3ap3redit.anisurgex.data.models.ServerInfo
+import com.r3ap3redit.anisurgex.data.models.Sticker
+import com.r3ap3redit.anisurgex.data.models.W2gRoomDetail
+import com.r3ap3redit.anisurgex.player.StreamProxy
+import com.r3ap3redit.anisurgex.player.VideoPlayerSurface
+import com.r3ap3redit.anisurgex.player.rememberVideoPlayerState
+import com.r3ap3redit.anisurgex.theme.AppColors
+import com.r3ap3redit.anisurgex.ui.ProfileAvatar
+import com.r3ap3redit.anisurgex.platform.copyToClipboard
+import com.r3ap3redit.anisurgex.ui.StickerInline
+import com.r3ap3redit.anisurgex.ui.StickerPickerDialog
+import com.r3ap3redit.anisurgex.platform.LockScreenOrientation
+import com.r3ap3redit.anisurgex.platform.PlatformBackHandler
+import com.r3ap3redit.anisurgex.platform.SyncFullscreen
+import com.r3ap3redit.anisurgex.platform.isAndroidPlatform
+import com.r3ap3redit.anisurgex.utils.currentTimeMillis
 import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -166,7 +166,7 @@ fun W2gPlayerScreen(
         }
     }
 
-    LockScreenOrientation(to.kuudere.anisuge.platform.isAndroidPlatform && isFullscreen)
+    LockScreenOrientation(com.r3ap3redit.anisurgex.platform.isAndroidPlatform && isFullscreen)
     SyncFullscreen(isFullscreen)
     PlatformBackHandler {
         when {
@@ -1435,7 +1435,7 @@ private fun W2gAnimeSearchRow(anime: AnimeItem, onClick: () -> Unit) {
 }
 
 private fun estimateW2gHostPosition(
-    playerState: to.kuudere.anisuge.data.models.W2gPlayerState,
+    playerState: com.r3ap3redit.anisurgex.data.models.W2gPlayerState,
     duration: Double,
 ): Double {
     if (playerState.currentTime <= 0) return 0.0

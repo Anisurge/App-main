@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.navigation
+package com.r3ap3redit.anisurgex.navigation
 
 data class NotificationLaunch(
     val id: Long,

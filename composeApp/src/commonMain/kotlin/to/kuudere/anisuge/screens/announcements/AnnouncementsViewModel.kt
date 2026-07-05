@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.screens.announcements
+package com.r3ap3redit.anisurgex.screens.announcements
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -7,15 +7,15 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import to.kuudere.anisuge.data.models.Announcement
-import to.kuudere.anisuge.data.models.AnnouncementCreatePoll
-import to.kuudere.anisuge.data.models.AnnouncementCreatePollOption
-import to.kuudere.anisuge.data.models.AnnouncementCreateRequest
-import to.kuudere.anisuge.data.models.AnnouncementPoll
-import to.kuudere.anisuge.data.models.AnnouncementPollOption
-import to.kuudere.anisuge.data.services.AnnouncementService
-import to.kuudere.anisuge.data.services.ChatService
-import to.kuudere.anisuge.platform.ChatImagePick
+import com.r3ap3redit.anisurgex.data.models.Announcement
+import com.r3ap3redit.anisurgex.data.models.AnnouncementCreatePoll
+import com.r3ap3redit.anisurgex.data.models.AnnouncementCreatePollOption
+import com.r3ap3redit.anisurgex.data.models.AnnouncementCreateRequest
+import com.r3ap3redit.anisurgex.data.models.AnnouncementPoll
+import com.r3ap3redit.anisurgex.data.models.AnnouncementPollOption
+import com.r3ap3redit.anisurgex.data.services.AnnouncementService
+import com.r3ap3redit.anisurgex.data.services.ChatService
+import com.r3ap3redit.anisurgex.platform.ChatImagePick
 
 data class AnnouncementComposerState(
     val open: Boolean = false,

@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.screens.schedule
+package com.r3ap3redit.anisurgex.screens.schedule
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -63,7 +63,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import to.kuudere.anisuge.theme.AppColors
+import com.r3ap3redit.anisurgex.theme.AppColors
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -79,12 +79,12 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
-import to.kuudere.anisuge.data.models.ScheduleAnime
-import to.kuudere.anisuge.i18n.LocalAppStrings
-import to.kuudere.anisuge.i18n.resolveDisplayTitle
-import to.kuudere.anisuge.ui.OfflineState
-import to.kuudere.anisuge.ui.WatchlistBottomSheet
-import to.kuudere.anisuge.ui.tvFocusableClick
+import com.r3ap3redit.anisurgex.data.models.ScheduleAnime
+import com.r3ap3redit.anisurgex.i18n.LocalAppStrings
+import com.r3ap3redit.anisurgex.i18n.resolveDisplayTitle
+import com.r3ap3redit.anisurgex.ui.OfflineState
+import com.r3ap3redit.anisurgex.ui.WatchlistBottomSheet
+import com.r3ap3redit.anisurgex.ui.tvFocusableClick
 
 private val BG: Color get() = AppColors.background
 private val CARD: Color get() = AppColors.surface
@@ -393,7 +393,7 @@ private fun LegacyScheduleContent(
                         Text("Schedule", color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Bold)
                         Text("Classic release list", color = MUTED, fontSize = 13.sp)
                     }
-                    to.kuudere.anisuge.platform.WindowManagementButtons(onClose = onExit)
+                    com.r3ap3redit.anisurgex.platform.WindowManagementButtons(onClose = onExit)
                 }
             }
 
@@ -584,7 +584,7 @@ private fun ScheduleHeader(
             }
         }
 
-        to.kuudere.anisuge.platform.WindowManagementButtons(
+        com.r3ap3redit.anisurgex.platform.WindowManagementButtons(
             onClose = onExit,
             modifier = Modifier.align(Alignment.TopEnd),
         )

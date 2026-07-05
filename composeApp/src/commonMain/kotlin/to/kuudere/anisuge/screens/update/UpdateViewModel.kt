@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.screens.update
+package com.r3ap3redit.anisurgex.screens.update
 
 import androidx.lifecycle.ViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -6,8 +6,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.launch
-import to.kuudere.anisuge.data.services.UpdateService
-import to.kuudere.anisuge.platform.AppVersion
+import com.r3ap3redit.anisurgex.data.services.UpdateService
+import com.r3ap3redit.anisurgex.platform.AppVersion
 
 data class UpdateState(
     val currentVersion: String = AppVersion,

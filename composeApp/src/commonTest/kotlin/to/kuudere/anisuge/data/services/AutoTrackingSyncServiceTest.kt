@@ -1,7 +1,7 @@
-package to.kuudere.anisuge.data.services
+package com.r3ap3redit.anisurgex.data.services
 
-import to.kuudere.anisuge.data.models.TrackerSyncAction
-import to.kuudere.anisuge.data.models.TrackerSyncJob
+import com.r3ap3redit.anisurgex.data.models.TrackerSyncAction
+import com.r3ap3redit.anisurgex.data.models.TrackerSyncJob
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

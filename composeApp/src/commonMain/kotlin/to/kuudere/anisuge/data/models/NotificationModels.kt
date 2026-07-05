@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.data.models
+package com.r3ap3redit.anisurgex.data.models
 
 enum class NotificationType(val channelId: String, val label: String) {
     NEW_EPISODE("new_episode", "New Episodes"),

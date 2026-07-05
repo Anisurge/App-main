@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.player
+package com.r3ap3redit.anisurgex.player
 
 actual object StreamProxy {
     private val proxy = LocalStreamProxy()

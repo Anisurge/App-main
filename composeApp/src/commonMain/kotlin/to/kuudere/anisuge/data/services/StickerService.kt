@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.data.services
+package com.r3ap3redit.anisurgex.data.services
 
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
@@ -10,14 +10,14 @@ import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import kotlinx.serialization.json.Json
-import to.kuudere.anisuge.data.models.BffErrorResponse
-import to.kuudere.anisuge.data.models.BffShopMeResponse
-import to.kuudere.anisuge.data.models.BffShopPurchaseRequest
-import to.kuudere.anisuge.data.models.BffShopPurchaseResponse
-import to.kuudere.anisuge.data.models.BffShopItem
-import to.kuudere.anisuge.data.models.Sticker
-import to.kuudere.anisuge.data.models.StickerMeResponse
-import to.kuudere.anisuge.data.services.AnisurgeApi.applyAnisurgeAuth
+import com.r3ap3redit.anisurgex.data.models.BffErrorResponse
+import com.r3ap3redit.anisurgex.data.models.BffShopMeResponse
+import com.r3ap3redit.anisurgex.data.models.BffShopPurchaseRequest
+import com.r3ap3redit.anisurgex.data.models.BffShopPurchaseResponse
+import com.r3ap3redit.anisurgex.data.models.BffShopItem
+import com.r3ap3redit.anisurgex.data.models.Sticker
+import com.r3ap3redit.anisurgex.data.models.StickerMeResponse
+import com.r3ap3redit.anisurgex.data.services.AnisurgeApi.applyAnisurgeAuth
 
 class StickerService(
     private val sessionStore: SessionStore,

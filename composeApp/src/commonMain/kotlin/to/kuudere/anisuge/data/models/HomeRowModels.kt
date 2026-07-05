@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.data.models
+package com.r3ap3redit.anisurgex.data.models
 
 import kotlinx.serialization.Serializable
 
@@ -15,7 +15,7 @@ data class TopAnimeResponse(
 
 /**
  * Project the lean recommendation shape ([RecommendationItem], defined in InfoModels)
- * onto the shared [AnimeItem] used by Home rows and [to.kuudere.anisuge.ui.AnimeCard].
+ * onto the shared [AnimeItem] used by Home rows and [com.r3ap3redit.anisurgex.ui.AnimeCard].
  */
 fun RecommendationItem.toAnimeItem(): AnimeItem = AnimeItem(
     animeId = id,

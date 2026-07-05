@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.ui
+package com.r3ap3redit.anisurgex.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -38,8 +38,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.launch
-import to.kuudere.anisuge.platform.ChatImagePick
-import to.kuudere.anisuge.platform.normalizeProfileVideoForUpload
+import com.r3ap3redit.anisurgex.platform.ChatImagePick
+import com.r3ap3redit.anisurgex.platform.normalizeProfileVideoForUpload
 
 @Composable
 fun ProfileVideoCropSheet(

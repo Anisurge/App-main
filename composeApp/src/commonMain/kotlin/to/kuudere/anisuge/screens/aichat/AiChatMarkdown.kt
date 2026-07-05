@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.screens.aichat
+package com.r3ap3redit.anisurgex.screens.aichat
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement

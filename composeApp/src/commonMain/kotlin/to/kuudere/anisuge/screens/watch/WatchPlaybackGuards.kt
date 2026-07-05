@@ -1,6 +1,6 @@
-package to.kuudere.anisuge.screens.watch
+package com.r3ap3redit.anisurgex.screens.watch
 
-import to.kuudere.anisuge.data.models.SkipData
+import com.r3ap3redit.anisurgex.data.models.SkipData
 
 internal fun SkipData?.isPositionInRange(positionSec: Double): Boolean {
     val skip = this ?: return false

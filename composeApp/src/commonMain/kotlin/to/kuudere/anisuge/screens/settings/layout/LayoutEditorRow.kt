@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.screens.settings.layout
+package com.r3ap3redit.anisurgex.screens.settings.layout
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -33,11 +33,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import to.kuudere.anisuge.data.models.LayoutRow
-import to.kuudere.anisuge.data.models.RowId
-import to.kuudere.anisuge.i18n.AppStrings
-import to.kuudere.anisuge.i18n.LocalAppStrings
-import to.kuudere.anisuge.theme.AppColors
+import com.r3ap3redit.anisurgex.data.models.LayoutRow
+import com.r3ap3redit.anisurgex.data.models.RowId
+import com.r3ap3redit.anisurgex.i18n.AppStrings
+import com.r3ap3redit.anisurgex.i18n.LocalAppStrings
+import com.r3ap3redit.anisurgex.theme.AppColors
 
 @Composable
 fun LayoutEditorRow(

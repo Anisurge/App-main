@@ -1,4 +1,4 @@
-package to.kuudere.anisuge
+package com.r3ap3redit.anisurgex
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.unit.DpSize
@@ -6,12 +6,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
-import to.kuudere.anisuge.platform.LocalWindowScope
-import to.kuudere.anisuge.platform.LocalWindowState
+import com.r3ap3redit.anisurgex.platform.LocalWindowScope
+import com.r3ap3redit.anisurgex.platform.LocalWindowState
 import anisurge.composeapp.generated.resources.Res
 import anisurge.composeapp.generated.resources.logo
 import org.jetbrains.compose.resources.painterResource
-import to.kuudere.anisuge.platform.DiscordRichPresenceManager
+import com.r3ap3redit.anisurgex.platform.DiscordRichPresenceManager
 import com.sun.jna.Native
 import com.sun.jna.Library
 

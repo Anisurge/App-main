@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.screens.watchlist
+package com.r3ap3redit.anisurgex.screens.watchlist
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -7,10 +7,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import to.kuudere.anisuge.AppComponent
-import to.kuudere.anisuge.data.models.AnimeItem
-import to.kuudere.anisuge.data.models.SessionCheckResult
-import to.kuudere.anisuge.utils.isNetworkError
+import com.r3ap3redit.anisurgex.AppComponent
+import com.r3ap3redit.anisurgex.data.models.AnimeItem
+import com.r3ap3redit.anisurgex.data.models.SessionCheckResult
+import com.r3ap3redit.anisurgex.utils.isNetworkError
 
 data class WatchlistState(
     val selectedFolder: String = "All lists",

@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.screens.chat
+package com.r3ap3redit.anisurgex.screens.chat
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -43,12 +43,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
-import to.kuudere.anisuge.data.models.ChatMemberProfile
-import to.kuudere.anisuge.data.models.ChatMessage
-import to.kuudere.anisuge.data.models.ChatProfileLibraryItem
-import to.kuudere.anisuge.theme.AppColors
-import to.kuudere.anisuge.ui.ChatDecoratedAvatar
-import to.kuudere.anisuge.ui.ChatUsernameLabel
+import com.r3ap3redit.anisurgex.data.models.ChatMemberProfile
+import com.r3ap3redit.anisurgex.data.models.ChatMessage
+import com.r3ap3redit.anisurgex.data.models.ChatProfileLibraryItem
+import com.r3ap3redit.anisurgex.theme.AppColors
+import com.r3ap3redit.anisurgex.ui.ChatDecoratedAvatar
+import com.r3ap3redit.anisurgex.ui.ChatUsernameLabel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.extensions
+package com.r3ap3redit.anisurgex.extensions
 
 import android.annotation.SuppressLint
 import android.app.Activity

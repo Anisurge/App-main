@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.screens.home
+package com.r3ap3redit.anisurgex.screens.home
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CancellationException
@@ -11,23 +11,23 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.datetime.toLocalDateTime
-import to.kuudere.anisuge.data.models.AnimeItem
-import to.kuudere.anisuge.data.models.ContinueWatchingItem
-import to.kuudere.anisuge.data.models.LayoutConfig
-import to.kuudere.anisuge.data.models.RowId
-import to.kuudere.anisuge.data.models.toAnimeItem
-import to.kuudere.anisuge.data.services.HomeService
-import to.kuudere.anisuge.data.services.SearchService
-import to.kuudere.anisuge.data.models.SessionCheckResult
-import to.kuudere.anisuge.data.models.UserProfile
-import to.kuudere.anisuge.data.services.AuthService
+import com.r3ap3redit.anisurgex.data.models.AnimeItem
+import com.r3ap3redit.anisurgex.data.models.ContinueWatchingItem
+import com.r3ap3redit.anisurgex.data.models.LayoutConfig
+import com.r3ap3redit.anisurgex.data.models.RowId
+import com.r3ap3redit.anisurgex.data.models.toAnimeItem
+import com.r3ap3redit.anisurgex.data.services.HomeService
+import com.r3ap3redit.anisurgex.data.services.SearchService
+import com.r3ap3redit.anisurgex.data.models.SessionCheckResult
+import com.r3ap3redit.anisurgex.data.models.UserProfile
+import com.r3ap3redit.anisurgex.data.services.AuthService
 import kotlinx.coroutines.flow.update
-import to.kuudere.anisuge.data.services.LibrarySyncService
-import to.kuudere.anisuge.data.services.SettingsStore
-import to.kuudere.anisuge.data.services.SessionStore
-import to.kuudere.anisuge.data.services.WatchlistService
-import to.kuudere.anisuge.utils.latestPerAnime
-import to.kuudere.anisuge.utils.sortedByRecent
+import com.r3ap3redit.anisurgex.data.services.LibrarySyncService
+import com.r3ap3redit.anisurgex.data.services.SettingsStore
+import com.r3ap3redit.anisurgex.data.services.SessionStore
+import com.r3ap3redit.anisurgex.data.services.WatchlistService
+import com.r3ap3redit.anisurgex.utils.latestPerAnime
+import com.r3ap3redit.anisurgex.utils.sortedByRecent
 
 data class HomeUiState(
     val isLoading: Boolean = true,

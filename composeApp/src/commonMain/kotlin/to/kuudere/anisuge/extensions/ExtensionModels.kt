@@ -1,9 +1,9 @@
-package to.kuudere.anisuge.extensions
+package com.r3ap3redit.anisurgex.extensions
 
 import kotlinx.serialization.Serializable
-import to.kuudere.anisuge.data.models.SourceData
-import to.kuudere.anisuge.data.models.StreamingData
-import to.kuudere.anisuge.data.models.SubtitleData
+import com.r3ap3redit.anisurgex.data.models.SourceData
+import com.r3ap3redit.anisurgex.data.models.StreamingData
+import com.r3ap3redit.anisurgex.data.models.SubtitleData
 
 @Serializable
 enum class ExtensionEngine(val displayName: String, val nativeRuntime: Boolean) {

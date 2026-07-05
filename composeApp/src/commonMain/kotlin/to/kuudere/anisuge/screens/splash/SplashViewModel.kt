@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.screens.splash
+package com.r3ap3redit.anisurgex.screens.splash
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -7,11 +7,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
-import to.kuudere.anisuge.data.services.AnalyticsPingService
-import to.kuudere.anisuge.data.services.AuthService
-import to.kuudere.anisuge.data.models.SessionCheckResult
-import to.kuudere.anisuge.data.services.UpdateService
-import to.kuudere.anisuge.data.services.HomeService
+import com.r3ap3redit.anisurgex.data.services.AnalyticsPingService
+import com.r3ap3redit.anisurgex.data.services.AuthService
+import com.r3ap3redit.anisurgex.data.models.SessionCheckResult
+import com.r3ap3redit.anisurgex.data.services.UpdateService
+import com.r3ap3redit.anisurgex.data.services.HomeService
 
 sealed interface SplashDestination {
     data object Waiting : SplashDestination

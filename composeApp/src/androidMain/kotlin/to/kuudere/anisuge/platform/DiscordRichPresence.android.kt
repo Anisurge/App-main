@@ -1,6 +1,6 @@
 @file:OptIn(ExperimentalCoroutinesApi::class)
 
-package to.kuudere.anisuge.platform
+package com.r3ap3redit.anisurgex.platform
 
 import android.util.Log
 import io.ktor.client.plugins.websocket.webSocket
@@ -32,7 +32,7 @@ import kotlinx.serialization.json.long
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
-import to.kuudere.anisuge.AppComponent
+import com.r3ap3redit.anisurgex.AppComponent
 
 private const val TAG = "DiscordGW"
 

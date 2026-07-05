@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.screens.splash
+package com.r3ap3redit.anisurgex.screens.splash
 
 import androidx.compose.runtime.Composable
 

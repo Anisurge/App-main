@@ -1,8 +1,8 @@
-package to.kuudere.anisuge.data.services
+package com.r3ap3redit.anisurgex.data.services
 
 import android.os.StatFs
 import android.os.Environment
-import to.kuudere.anisuge.platform.androidAppContext
+import com.r3ap3redit.anisurgex.platform.androidAppContext
 import java.io.File
 
 actual fun getFontCacheDirectory(): String {

@@ -1,4 +1,4 @@
-package to.kuudere.anisuge.player
+package com.r3ap3redit.anisurgex.player
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
