@@ -6,8 +6,11 @@ import to.kuudere.anisuge.platform.isDesktopPlatform
 
 @Serializable
 enum class PlayerType {
-    @SerialName("mpv") MPV,
-    @SerialName("webview") WEBVIEW
+    @SerialName("mpv")
+    MPV,
+
+    @SerialName("webview")
+    WEBVIEW
 }
 
 @Serializable
@@ -79,6 +82,7 @@ fun ServerInfo.expandToSelectable(): List<ServerInfo> = when (type) {
         copy(label = "$label (Sub)", type = "sub"),
         copy(id = "${id}-dub", label = "$label (Dub)", type = "dub"),
     )
+
     else -> listOf(this)
 }
 
@@ -106,6 +110,7 @@ fun orderSelectableServerIds(
                     priority.add(s.id)
                     priority.add("${s.id}-dub")
                 }
+
                 else -> priority.add(s.id)
             }
         }
@@ -124,7 +129,12 @@ fun orderSelectableServerIds(
             val s = catalog.find { it.id == pid }
             if (s?.type == "sub_dub") {
                 val dubId = "${pid}-dub"
-                if (dubId in expandedSet && dubId !in seen && savedPriority.none { it.equals(dubId, ignoreCase = true) }) {
+                if (dubId in expandedSet && dubId !in seen && savedPriority.none {
+                        it.equals(
+                            dubId,
+                            ignoreCase = true
+                        )
+                    }) {
                     result.add(dubId)
                     seen.add(dubId)
                 }
@@ -155,5 +165,11 @@ val FALLBACK_SERVERS = listOf(
     // WebView / iframe servers
     ServerInfo(id = "megaplay", label = "Megaplay", type = "sub_dub", active = true, playerType = PlayerType.WEBVIEW),
     ServerInfo(id = "anikoto", label = "Aniko", type = "sub_dub", active = true, playerType = PlayerType.WEBVIEW),
-    ServerInfo(id = "flix-if", label = "Flix-IF", type = "sub_dub", active = true, playerType = PlayerType.WEBVIEW),  // embed/iframe version
+ServerInfo(
+id = "flix-if",
+label = "Flix-IF",
+type = "sub_dub",
+active = true,
+playerType = PlayerType.WEBVIEW
+),  // embed/iframe version
 )

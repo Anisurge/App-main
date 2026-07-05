@@ -94,6 +94,7 @@ data class SettingsUiState(
     val isLoadingServers: Boolean = false,
     val availableServers: List<to.kuudere.anisuge.data.models.ServerInfo> = emptyList(),
     val hiddenServerIds: Set<String> = emptySet(),
+    val serverLabelOverrides: Map<String, String> = emptyMap(),
 
     val deleteAnimeId: String? = null,
     val deleteAnimeTitle: String? = null,
@@ -428,6 +429,11 @@ class SettingsViewModel(
         viewModelScope.launch {
             serverRepository.hiddenServerIds.collect { hidden ->
                 _uiState.update { it.copy(hiddenServerIds = hidden) }
+            }
+        }
+        viewModelScope.launch {
+            serverRepository.labelOverrides.collect { overrides ->
+                _uiState.update { it.copy(serverLabelOverrides = overrides) }
             }
         }
 
@@ -833,14 +839,17 @@ class SettingsViewModel(
                     settingsStore.setExpandedHeroCarousel(true)
                     settingsStore.setSleekHome(false)
                 }
+
                 "minimalistic" -> {
                     settingsStore.setExpandedHeroCarousel(false)
                     settingsStore.setSleekHome(true)
                 }
+
                 "neo" -> {
                     settingsStore.setExpandedHeroCarousel(false)
                     settingsStore.setSleekHome(false)
                 }
+
                 else -> { // classic
                     settingsStore.setExpandedHeroCarousel(false)
                     settingsStore.setSleekHome(false)
@@ -1456,7 +1465,10 @@ class SettingsViewModel(
                             successMessage = "Purchased ${body.item.name}",
                         )
                     }
-                    AnimatedFrameBytesCache.prefetch(listOfNotNull(resolveProfileMediaUrl(body.item.assetUrl)), concurrency = 1)
+                    AnimatedFrameBytesCache.prefetch(
+                        listOfNotNull(resolveProfileMediaUrl(body.item.assetUrl)),
+                        concurrency = 1
+                    )
                 },
                 onFailure = { e ->
                     _uiState.update {
@@ -1608,6 +1620,12 @@ class SettingsViewModel(
                 if (visible) current.remove(id) else current.add(id)
             }
             settingsStore.setHiddenServerIds(current)
+        }
+    }
+
+    fun setServerLabel(serverId: String, label: String) {
+        viewModelScope.launch {
+            settingsStore.setServerLabelOverride(serverId, label)
         }
     }
 
@@ -1871,10 +1889,10 @@ class SettingsViewModel(
                 onSuccess()
             } else {
                 _uiState.update {
-                        it.copy(
-                            isChangingPassword = false,
-                            errorMessage = response.message ?: "Failed to change password"
-                        )
+                    it.copy(
+                        isChangingPassword = false,
+                        errorMessage = response.message ?: "Failed to change password"
+                    )
                 }
             }
         }
@@ -2219,7 +2237,7 @@ class SettingsViewModel(
                                             duplicateId,
                                             suppressTrackerSync = true,
                                         )
-                                }
+                                    }
                                 key?.let {
                                     existingByKey[it] = ExistingTrackerImport(
                                         animeId = resolved.animeId,
@@ -3476,7 +3494,13 @@ class SettingsViewModel(
 
     fun disconnectDiscordAccount() {
         viewModelScope.launch {
-            _uiState.update { it.copy(isDisconnectingDiscordAccount = true, errorMessage = null, successMessage = null) }
+            _uiState.update {
+                it.copy(
+                    isDisconnectingDiscordAccount = true,
+                    errorMessage = null,
+                    successMessage = null
+                )
+            }
             bffMeService.disconnectDiscordAccount().fold(
                 onSuccess = { updatedProfile ->
                     _uiState.update {
@@ -3581,8 +3605,8 @@ class SettingsViewModel(
                             isBackupBusy = false,
                             successMessage =
                                 "Restore complete: ${result.watchlistImported} list, " +
-                                    "${result.progressImported} progress, ${result.skipped} skipped, " +
-                                    "${result.failed} failed",
+                                        "${result.progressImported} progress, ${result.skipped} skipped, " +
+                                        "${result.failed} failed",
                         )
                     }
                     refresh()

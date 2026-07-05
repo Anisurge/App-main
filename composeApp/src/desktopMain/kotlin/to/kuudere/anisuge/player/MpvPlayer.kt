@@ -25,6 +25,7 @@ internal class MpvPlayer(
     private val lib: LibMpv? = LibMpv.load()
     private var ctx: Pointer? = null
     private var currentUrl: String? = null
+
     @Volatile
     private var isSeeking = false
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)

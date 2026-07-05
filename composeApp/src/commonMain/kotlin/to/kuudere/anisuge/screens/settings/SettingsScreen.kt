@@ -1174,7 +1174,10 @@ private fun MobileSettingsDetail(
             )
             if (isExtensionsTab) {
                 Spacer(Modifier.weight(1f))
-                ExtensionsSettingsButton(Icons.AutoMirrored.Filled.Sort, "Sort & Filter", onClick = { exSortDialog = true })
+                ExtensionsSettingsButton(
+                    Icons.AutoMirrored.Filled.Sort,
+                    "Sort & Filter",
+                    onClick = { exSortDialog = true })
                 Spacer(Modifier.width(8.dp))
                 ExtensionsSettingsButton(Icons.Default.Build, "Runtime", onClick = { exRuntimeDialog = true })
                 Spacer(Modifier.width(8.dp))
@@ -1192,14 +1195,17 @@ private fun MobileSettingsDetail(
                         isShopTab || isExtensionsTab -> Modifier
                             .weight(1f)
                             .fillMaxWidth()
+
                         else -> Modifier.fillMaxWidth()
                     },
                 )
                 .padding(horizontal = if (isExtensionsTab) 0.dp else 20.dp)
-                .padding(top = 8.dp, bottom = when {
-                    isShopTab || isExtensionsTab -> 24.dp
-                    else -> 156.dp
-                }),
+                .padding(
+                    top = 8.dp, bottom = when {
+                        isShopTab || isExtensionsTab -> 24.dp
+                        else -> 156.dp
+                    }
+                ),
         ) {
             when (tab) {
                 is SettingsTab.Profile -> MobileProfileContent(
@@ -1361,19 +1367,20 @@ private fun MobileSettingsDetail(
                     onSave = viewModel::saveServerPriority,
                     onReset = viewModel::resetServerPriority,
                     onServerVisibilityChange = viewModel::setServerVisible,
+                    onRename = viewModel::setServerLabel,
                 )
 
                 is SettingsTab.Status -> StatusTab(onOpenStatus = { uriHandler.openUri(ANISURGE_STATUS_URL) })
 
-        is SettingsTab.Extensions -> ExtensionsSettings(
-            modifier = Modifier.fillMaxSize(),
-            sortDialogVisible = exSortDialog,
-            onSortDialogVisibleChange = { exSortDialog = it },
-            runtimeDialogVisible = exRuntimeDialog,
-            onRuntimeDialogVisibleChange = { exRuntimeDialog = it },
-            repoDialogVisible = exRepoDialog,
-            onRepoDialogVisibleChange = { exRepoDialog = it },
-        )
+                is SettingsTab.Extensions -> ExtensionsSettings(
+                    modifier = Modifier.fillMaxSize(),
+                    sortDialogVisible = exSortDialog,
+                    onSortDialogVisibleChange = { exSortDialog = it },
+                    runtimeDialogVisible = exRuntimeDialog,
+                    onRuntimeDialogVisibleChange = { exRuntimeDialog = it },
+                    repoDialogVisible = exRepoDialog,
+                    onRepoDialogVisibleChange = { exRepoDialog = it },
+                )
 
                 is SettingsTab.Notifications -> NotificationsTab(
                     enabled = uiState.notificationsEnabled,
@@ -1586,6 +1593,7 @@ private fun SettingsContent(
                 onSave = viewModel::saveServerPriority,
                 onReset = viewModel::resetServerPriority,
                 onServerVisibilityChange = viewModel::setServerVisible,
+                onRename = viewModel::setServerLabel,
             )
 
             is SettingsTab.Status -> StatusTab(onOpenStatus = { uriHandler.openUri(ANISURGE_STATUS_URL) })
@@ -1649,7 +1657,7 @@ private fun StatusTab(onOpenStatus: () -> Unit) {
     }
 
     val isHealthy = statusTitle.contains("operational", ignoreCase = true) ||
-        statusTitle.contains("up", ignoreCase = true)
+            statusTitle.contains("up", ignoreCase = true)
     val statusColor = when {
         isLoading -> AppColors.accent
         isHealthy -> Color(0xFF4ADE80)
@@ -1672,7 +1680,10 @@ private fun StatusTab(onOpenStatus: () -> Unit) {
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                     Box(
                         modifier = Modifier
                             .size(10.dp)
@@ -2070,7 +2081,6 @@ private fun ThemeDropdown(
         }
     }
 }
-
 
 
 @Composable
@@ -3569,10 +3579,16 @@ private fun GlobalEnhancementSettings(
             SettingsChoice("Downscaling", settings.dscale, PlayerEnhancementOptions.downscalers.map { it to it }) {
                 onChange(settings.copy(dscale = it))
             }
-            SettingsChoice("Dither depth", settings.ditherDepth, PlayerEnhancementOptions.ditherDepths.map { it to it }) {
+            SettingsChoice(
+                "Dither depth",
+                settings.ditherDepth,
+                PlayerEnhancementOptions.ditherDepths.map { it to it }) {
                 onChange(settings.copy(ditherDepth = it))
             }
-            SettingsChoice("Tone mapping", settings.toneMapping, PlayerEnhancementOptions.toneMappings.map { it to it }) {
+            SettingsChoice(
+                "Tone mapping",
+                settings.toneMapping,
+                PlayerEnhancementOptions.toneMappings.map { it to it }) {
                 onChange(settings.copy(toneMapping = it))
             }
             SettingsChoice("Video sync", settings.videoSync, PlayerEnhancementOptions.videoSyncModes.map { it to it }) {
@@ -4881,6 +4897,7 @@ private fun ServersPriorityList(
     onReorder: (List<String>) -> Unit,
     onSave: () -> Unit,
     onServerVisibilityChange: (String, Boolean) -> Unit,
+    onRename: (String, String) -> Unit,
     itemHeightPx: Float,
 ) {
     val serverList = remember(uiState.availableServers, uiState.serverPriority) {
@@ -4908,6 +4925,7 @@ private fun ServersPriorityList(
             DraggableServerItem(
                 server = server,
                 visible = uiState.hiddenServerIds.isServerVisibleInSettings(server),
+                serverLabelOverrides = uiState.serverLabelOverrides,
                 isDragging = isDragging,
                 offsetY = visualOffset,
                 onVisibilityChange = { checked -> onServerVisibilityChange(server.id, checked) },
@@ -4949,6 +4967,7 @@ private fun ServersPriorityList(
                         autoSaveReorder(newList)
                     }
                 },
+                onRename = { serverId, newLabel -> onRename(serverId, newLabel) },
             )
         }
     }
@@ -4961,6 +4980,7 @@ private fun ServersTab(
     onSave: () -> Unit,
     onReset: () -> Unit,
     onServerVisibilityChange: (String, Boolean) -> Unit,
+    onRename: (String, String) -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         // Header with title and reset button
@@ -5026,6 +5046,7 @@ private fun ServersTab(
                 onReorder = onReorder,
                 onSave = onSave,
                 onServerVisibilityChange = onServerVisibilityChange,
+                onRename = onRename,
                 itemHeightPx = 58f,
             )
         }
@@ -5036,6 +5057,7 @@ private fun ServersTab(
 private fun DraggableServerItem(
     server: to.kuudere.anisuge.data.models.ServerInfo,
     visible: Boolean,
+    serverLabelOverrides: Map<String, String>,
     isDragging: Boolean,
     offsetY: androidx.compose.ui.unit.Dp,
     onVisibilityChange: (Boolean) -> Unit,
@@ -5044,6 +5066,7 @@ private fun DraggableServerItem(
     onDragEnd: () -> Unit,
     onMoveUp: () -> Unit,
     onMoveDown: () -> Unit,
+    onRename: (String, String) -> Unit,
 ) {
     val elevation by androidx.compose.animation.core.animateFloatAsState(
         targetValue = if (isDragging) 8f else 0f,
@@ -5127,6 +5150,36 @@ private fun DraggableServerItem(
                 )
             }
 
+            // Rename button (edit icon)
+            var showRenameDialog by remember { mutableStateOf(false) }
+            if (showRenameDialog) {
+                ServerRenameDialog(
+                    currentLabel = serverLabelOverrides[server.id] ?: server.label,
+                    originalLabel = server.label,
+                    hasCustomLabel = server.id in serverLabelOverrides,
+                    onConfirm = { newLabel ->
+                        onRename(server.id, newLabel)
+                        showRenameDialog = false
+                    },
+                    onReset = {
+                        onRename(server.id, "")
+                        showRenameDialog = false
+                    },
+                    onDismiss = { showRenameDialog = false },
+                )
+            }
+            IconButton(
+                onClick = { showRenameDialog = true },
+                modifier = Modifier.size(32.dp)
+            ) {
+                Icon(
+                    Icons.Default.Edit,
+                    contentDescription = "Rename server",
+                    tint = if (server.id in serverLabelOverrides) AppColors.accent else MUTED,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+
             // Reorder buttons (up/down arrows)
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 IconButton(
@@ -5164,6 +5217,7 @@ private fun MobileServersContent(
     onSave: () -> Unit,
     onReset: () -> Unit,
     onServerVisibilityChange: (String, Boolean) -> Unit,
+    onRename: (String, String) -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
@@ -5199,6 +5253,7 @@ private fun MobileServersContent(
                 onReorder = onReorder,
                 onSave = onSave,
                 onServerVisibilityChange = onServerVisibilityChange,
+                onRename = onRename,
                 itemHeightPx = 58f,
             )
         }
@@ -6443,7 +6498,10 @@ private fun DiscordRichPresenceTab(
                     }
                     Button(
                         onClick = onDisconnectAccount,
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFED4245), contentColor = Color.White),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFFED4245),
+                            contentColor = Color.White
+                        ),
                     ) {
                         Text("Disconnect from Discord")
                     }
@@ -6472,7 +6530,10 @@ private fun DiscordRichPresenceTab(
                     }
                     Button(
                         onClick = onStartLogin,
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF5865F2), contentColor = Color.White),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFF5865F2),
+                            contentColor = Color.White
+                        ),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Icon(
@@ -6939,7 +7000,10 @@ private fun ConnectTab(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    "Connected${uiState.userProfile.discordUsername?.takeIf { it.isNotBlank() }?.let { " as @$it" } ?: ""}",
+                                    "Connected${
+                                        uiState.userProfile.discordUsername?.takeIf { it.isNotBlank() }
+                                            ?.let { " as @$it" } ?: ""
+                                    }",
                                     color = MUTED,
                                     fontSize = 12.sp,
                                     maxLines = 1,
@@ -7251,4 +7315,91 @@ private fun ServiceLogo(
             Text(fallbackText, color = Color.White, fontWeight = FontWeight.Bold)
         }
     }
+}
+
+@Composable
+private fun ServerRenameDialog(
+    currentLabel: String,
+    originalLabel: String,
+    hasCustomLabel: Boolean,
+    onConfirm: (String) -> Unit,
+    onReset: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var label by remember { mutableStateOf(currentLabel) }
+    var isError by remember { mutableStateOf(false) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text("Rename Server", color = TEXT, fontWeight = FontWeight.Bold)
+        },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = label,
+                    onValueChange = {
+                        label = it
+                        isError = false
+                    },
+                    label = { Text("Server name", color = MUTED) },
+                    singleLine = true,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = TEXT,
+                        unfocusedTextColor = TEXT,
+                        focusedBorderColor = AppColors.accent,
+                        unfocusedBorderColor = MUTED.copy(alpha = 0.5f),
+                        cursorColor = AppColors.accent,
+                    ),
+                    isError = isError,
+                    supportingText = if (isError) {
+                        { Text("Name cannot be empty", color = Color(0xFFF87171)) }
+                    } else null,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (hasCustomLabel) {
+                    Spacer(Modifier.height(8.dp))
+                    TextButton(
+                        onClick = onReset,
+                        modifier = Modifier.align(Alignment.Start),
+                    ) {
+                        Icon(
+                            Icons.Default.RestartAlt,
+                            contentDescription = null,
+                            tint = MUTED,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            "Reset to default (\"${originalLabel}\")",
+                            color = MUTED,
+                            fontSize = 13.sp,
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    val trimmed = label.trim()
+                    if (trimmed.isEmpty()) {
+                        isError = true
+                    } else {
+                        onConfirm(trimmed)
+                    }
+                },
+            ) {
+                Text("Rename", color = AppColors.accent, fontWeight = FontWeight.SemiBold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel", color = MUTED)
+            }
+        },
+        containerColor = BG_CARD,
+        titleContentColor = TEXT,
+        textContentColor = TEXT,
+    )
 }

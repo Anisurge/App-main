@@ -27,6 +27,7 @@ data class BackupSettings(
     val subtitleSize: Int,
     val serverPriority: List<String>,
     val hiddenServerIds: List<String> = emptyList(),
+    val serverLabelOverrides: Map<String, String> = emptyMap(),
     val notificationsEnabled: Boolean,
     val notificationsNewEpisode: Boolean,
     val notificationsAnnouncement: Boolean,

@@ -35,6 +35,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         val SUBTITLE_SIZE_KEY = androidx.datastore.preferences.core.intPreferencesKey("subtitle_size")
         val SERVER_PRIORITY_KEY = stringPreferencesKey("server_priority")
         val HIDDEN_SERVER_IDS_KEY = stringPreferencesKey("hidden_server_ids")
+        val SERVER_LABEL_OVERRIDES_KEY = stringPreferencesKey("server_label_overrides")
         val DOWNLOAD_PATH_KEY = stringPreferencesKey("download_path")
         val NOTIFICATIONS_ENABLED_KEY = booleanPreferencesKey("notifications_enabled")
         val NOTIFICATIONS_NEW_EPISODE_KEY = booleanPreferencesKey("notifications_new_episode")
@@ -53,6 +54,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         val UI_STYLE_KEY = stringPreferencesKey("ui_style")
         val LEGACY_SCHEDULE_UI_KEY = booleanPreferencesKey("legacy_schedule_ui")
         val HOME_LAYOUT_KEY = stringPreferencesKey("home_layout_v1")
+
         // Extra Dantotsu-inspired UI design toggles
         val COMPACT_CARDS_KEY = booleanPreferencesKey("compact_cards")
         val SHOW_SCORE_BADGES_KEY = booleanPreferencesKey("show_score_badges")
@@ -118,7 +120,11 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
     }
     val playerEnhancementsFlow: Flow<PlayerEnhancementSettings> = dataStore.data.map { preferences ->
         preferences[PLAYER_ENHANCEMENTS_KEY]
-            ?.let { raw -> runCatching { json.decodeFromString<PlayerEnhancementSettings>(raw).sanitized() }.getOrNull() }
+            ?.let { raw ->
+                runCatching {
+                    json.decodeFromString<PlayerEnhancementSettings>(raw).sanitized()
+                }.getOrNull()
+            }
             ?: PlayerEnhancementSettings.DEFAULT
     }.distinctUntilChanged()
     val playerUtilitiesFlow: Flow<PlayerUtilitySettings> = dataStore.data.map { preferences ->
@@ -213,6 +219,44 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
     suspend fun setHiddenServerIds(ids: Set<String>) {
         dataStore.edit {
             it[HIDDEN_SERVER_IDS_KEY] = json.encodeToString(ids.map { id -> id.lowercase() }.distinct())
+        }
+    }
+
+    val serverLabelOverridesFlow: Flow<Map<String, String>> = dataStore.data.map { preferences ->
+        val jsonStr = preferences[SERVER_LABEL_OVERRIDES_KEY]
+        if (jsonStr.isNullOrBlank()) {
+            emptyMap()
+        } else {
+            runCatching {
+                json.decodeFromString<Map<String, String>>(jsonStr)
+            }.getOrElse { emptyMap() }
+        }
+    }.distinctUntilChanged()
+
+    suspend fun getServerLabelOverrides(): Map<String, String> {
+        return dataStore.data.map { preferences ->
+            val jsonStr = preferences[SERVER_LABEL_OVERRIDES_KEY]
+            if (jsonStr.isNullOrBlank()) {
+                emptyMap()
+            } else {
+                runCatching { json.decodeFromString<Map<String, String>>(jsonStr) }
+                    .getOrElse { emptyMap() }
+            }
+        }.first()
+    }
+
+    suspend fun setServerLabelOverride(serverId: String, label: String) {
+        dataStore.edit { preferences ->
+            val current = preferences[SERVER_LABEL_OVERRIDES_KEY]?.let { raw ->
+                runCatching { json.decodeFromString<MutableMap<String, String>>(raw) }
+                    .getOrElse { mutableMapOf() }
+            } ?: mutableMapOf()
+            if (label.isBlank()) {
+                current.remove(serverId)
+            } else {
+                current[serverId] = label
+            }
+            preferences[SERVER_LABEL_OVERRIDES_KEY] = json.encodeToString(current)
         }
     }
 

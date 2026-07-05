@@ -215,7 +215,8 @@ class W2gViewModel(
             val nonHostIds = resolveStreamingIds(animeId, initialAnilistId, initialMalId)
             val nonHostSubtitles = if (nonHostIds.anilistId != null) {
                 val apiSource = if (server.endsWith("-dub", ignoreCase = true)) server.dropLast(4) else server
-                val subResponse = runCatching { infoService.getVideoStream(nonHostIds.anilistId, episode, apiSource) }.getOrNull()
+                val subResponse =
+                    runCatching { infoService.getVideoStream(nonHostIds.anilistId, episode, apiSource) }.getOrNull()
                 val wantsDub = server.endsWith("-dub", ignoreCase = true) || language == "dub"
                 val subSection = (if (wantsDub) subResponse?.dub else subResponse?.sub)
                     ?.takeIf { it.streams.isNotEmpty() }
@@ -287,8 +288,10 @@ class W2gViewModel(
                     }
                     val dubFresh = mapped.filter { it.quality.equals("Dub", ignoreCase = true) }
                     val subFresh = mapped.filter { !it.quality.equals("Dub", ignoreCase = true) }
-                    if (subFresh.isNotEmpty()) subStreams = (subStreams ?: to.kuudere.anisuge.data.models.BatchScrapeStreamData()).copy(streams = subFresh)
-                    if (dubFresh.isNotEmpty()) dubStreams = (dubStreams ?: to.kuudere.anisuge.data.models.BatchScrapeStreamData()).copy(streams = dubFresh)
+                    if (subFresh.isNotEmpty()) subStreams =
+                        (subStreams ?: to.kuudere.anisuge.data.models.BatchScrapeStreamData()).copy(streams = subFresh)
+                    if (dubFresh.isNotEmpty()) dubStreams =
+                        (dubStreams ?: to.kuudere.anisuge.data.models.BatchScrapeStreamData()).copy(streams = dubFresh)
                 }
             }
         }
@@ -300,7 +303,8 @@ class W2gViewModel(
         val stream = section?.streams?.firstOrNull { it.url.isNotBlank() }
         val resolvedUrl = stream?.url
         val resolvedHeaders = stream?.headers.asHttpHeaderMap()
-        val resolvedSubtitles = if (section != null) BatchSubtitleExtract.forPlayback(section, room?.quality) else emptyList()
+        val resolvedSubtitles =
+            if (section != null) BatchSubtitleExtract.forPlayback(section, room?.quality) else emptyList()
         _state.value = _state.value.copy(
             isLoadingPlayback = false,
             playbackSource = resolvedUrl?.let { W2gPlaybackSource(it, resolvedHeaders, resolvedSubtitles) },
@@ -370,7 +374,14 @@ class W2gViewModel(
                 isOpen = true,
                 episode = (detail?.episodeNumber ?: 1).toString(),
                 language = initialLanguage,
-                server = detail?.server?.takeIf { id -> initialServers.any { it.id.equals(id.removeSuffix("-dub"), true) } },
+                server = detail?.server?.takeIf { id ->
+                    initialServers.any {
+                        it.id.equals(
+                            id.removeSuffix("-dub"),
+                            true
+                        )
+                    }
+                },
                 servers = initialServers,
             ),
         )
@@ -485,14 +496,17 @@ class W2gViewModel(
                 _state.value = _state.value.copy(hostPicker = picker.copy(error = "Choose an anime"))
                 return
             }
+
             episode == null || episode <= 0 -> {
                 _state.value = _state.value.copy(hostPicker = picker.copy(error = "Choose a valid episode"))
                 return
             }
+
             language == null -> {
                 _state.value = _state.value.copy(hostPicker = picker.copy(error = "Choose sub or dub"))
                 return
             }
+
             server == null -> {
                 _state.value = _state.value.copy(hostPicker = picker.copy(error = "Choose a server"))
                 return
@@ -639,8 +653,8 @@ class W2gViewModel(
         val existingRoom = _state.value.roomDetail
         val userId = currentUserId
         val alreadyInRoom = existingRoom?.inviteCode == inviteCode &&
-            userId != null &&
-            (existingRoom.hostUserId == userId || existingRoom.members.any { it.userId == userId })
+                userId != null &&
+                (existingRoom.hostUserId == userId || existingRoom.members.any { it.userId == userId })
         if (alreadyInRoom) {
             val servers = if (_state.value.availableServers.isNotEmpty()) _state.value.availableServers else serverRepository.getAvailableServers().ifEmpty { FALLBACK_SERVERS }
             _state.value = _state.value.copy(
@@ -694,7 +708,6 @@ class W2gViewModel(
     }
 
 
-
     private fun doConnect(inviteCode: String, token: String) {
         shouldReconnect = true
         reconnectInviteCode = inviteCode
@@ -728,40 +741,40 @@ class W2gViewModel(
                             _state.value = _state.value.copy(playerState = event.state)
                         }
 
-                    is W2gWsClient.Event.EpisodeChange -> {
-                        playbackLoadJob?.cancel()
-                        val current = _state.value.roomDetail
-                        _state.value = _state.value.copy(
-                            roomDetail = current?.copy(
-                                animeId = event.animeId,
-                                animeTitle = event.animeTitle,
-                                animePoster = event.animePoster,
-                                anilistId = event.anilistId,
-                                malId = event.malId,
-                                episodeNumber = event.episodeNumber,
-                                server = event.server,
-                                language = event.language,
-                                quality = event.quality,
-                                streamUrl = event.streamUrl,
-                                streamHeaders = event.streamHeaders,
-                            ),
-                            playerState = W2gPlayerState(),
-                            playbackSource = null,
-                            isLoadingPlayback = true,
-                            error = null,
-                        )
-                        playbackLoadJob = viewModelScope.launch {
-                            loadPlaybackFor(_state.value.roomDetail)
+                        is W2gWsClient.Event.EpisodeChange -> {
+                            playbackLoadJob?.cancel()
+                            val current = _state.value.roomDetail
+                            _state.value = _state.value.copy(
+                                roomDetail = current?.copy(
+                                    animeId = event.animeId,
+                                    animeTitle = event.animeTitle,
+                                    animePoster = event.animePoster,
+                                    anilistId = event.anilistId,
+                                    malId = event.malId,
+                                    episodeNumber = event.episodeNumber,
+                                    server = event.server,
+                                    language = event.language,
+                                    quality = event.quality,
+                                    streamUrl = event.streamUrl,
+                                    streamHeaders = event.streamHeaders,
+                                ),
+                                playerState = W2gPlayerState(),
+                                playbackSource = null,
+                                isLoadingPlayback = true,
+                                error = null,
+                            )
+                            playbackLoadJob = viewModelScope.launch {
+                                loadPlaybackFor(_state.value.roomDetail)
+                            }
                         }
-                    }
 
-                    is W2gWsClient.Event.RoomClosed -> {
-                        _state.value = _state.value.copy(
-                            error = "Room was closed by the host",
-                            isConnected = false,
-                        )
-                        disconnect()
-                    }
+                        is W2gWsClient.Event.RoomClosed -> {
+                            _state.value = _state.value.copy(
+                                error = "Room was closed by the host",
+                                isConnected = false,
+                            )
+                            disconnect()
+                        }
 
                         is W2gWsClient.Event.MemberJoined -> {
                             val newMember = W2gRoomMember(

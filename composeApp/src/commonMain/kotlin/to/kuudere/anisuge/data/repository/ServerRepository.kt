@@ -47,7 +47,8 @@ class ServerRepository(
         private const val CACHE_VALIDITY_MS = 7 * 24 * 60 * 60 * 1000L
 
         /** Default stream `source` order when the user has not saved a custom priority (matches api.md / site catalog). */
-        val DEFAULT_STREAM_SOURCE_ORDER = listOf("anikoto", "megaplay", "flix-if", "flix", "zen2", "zen", "allmanga", "suzu", "comti", "oush")
+        val DEFAULT_STREAM_SOURCE_ORDER =
+            listOf("anikoto", "megaplay", "flix-if", "flix", "zen2", "zen", "allmanga", "suzu", "comti", "oush")
 
         /**
          * Order for the Settings servers list — one row per provider (Sub/Dub chosen at playback).
@@ -98,6 +99,8 @@ class ServerRepository(
     val userPriority: StateFlow<List<String>> = _userPriority.asStateFlow()
     private val _hiddenServerIds = MutableStateFlow<Set<String>>(emptySet())
     val hiddenServerIds: StateFlow<Set<String>> = _hiddenServerIds.asStateFlow()
+    private val _labelOverrides = MutableStateFlow<Map<String, String>>(emptyMap())
+    val labelOverrides: StateFlow<Map<String, String>> = _labelOverrides.asStateFlow()
     private var apiServers: List<ServerInfo> = emptyList()
 
     init {
@@ -112,6 +115,11 @@ class ServerRepository(
             }
         }
         scope.launch {
+            settingsStore.serverLabelOverridesFlow.collect { overrides ->
+                _labelOverrides.value = overrides
+            }
+        }
+        scope.launch {
             loadCachedServers()
             fetchServers()
         }
@@ -122,17 +130,26 @@ class ServerRepository(
     }
 
     private fun publishServers() {
+        val overrides = _labelOverrides.value
         val localByLowerId = FALLBACK_SERVERS
             .filter { it.active }
             .associateBy { it.id.lowercase() }
         val mergedApiServers = apiServers.map { server ->
+            val label = overrides[server.id] ?: localByLowerId[server.id.lowercase()]?.label ?: server.label
             localByLowerId[server.id.lowercase()]?.let { local ->
-                server.copy(label = local.label, type = local.type, playerType = local.playerType)
-            } ?: server
+                server.copy(label = label, type = local.type, playerType = local.playerType)
+            } ?: server.copy(label = label)
         }
         val apiIds = mergedApiServers.map { it.id.lowercase() }.toSet()
-        val localOnlyServers = localByLowerId.values.filter { it.id.lowercase() !in apiIds }
-        _servers.value = mergedApiServers + localOnlyServers + extensionManager.servers()
+        val localOnlyServers = localByLowerId.values.map { server ->
+            val label = overrides[server.id] ?: server.label
+            server.copy(label = label)
+        }.filter { it.id.lowercase() !in apiIds }
+        val extServers = extensionManager.servers().map { server ->
+            val label = overrides[server.id] ?: server.label
+            server.copy(label = label)
+        }
+        _servers.value = mergedApiServers + localOnlyServers + extServers
     }
 
     val serverIds: List<String>

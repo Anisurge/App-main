@@ -424,9 +424,17 @@ fun W2gPlayerScreen(
                                     // Server info — clickable dropdown for host
                                     if (state.isHost && state.availableServers.isNotEmpty()) {
                                         var serverMenuOpen by remember { mutableStateOf(false) }
-                                        val currentSrvId = (state.roomDetail?.server ?: "suzu").let { if (it.endsWith("-dub", true)) it.dropLast(4) else it }
+                                        val currentSrvId = (state.roomDetail?.server ?: "suzu").let {
+                                            if (it.endsWith(
+                                                    "-dub",
+                                                    true
+                                                )
+                                            ) it.dropLast(4) else it
+                                        }
                                         val currentServerLabel = state.availableServers.firstOrNull {
-                                            it.id.equals(currentSrvId, true) || it.id.equals(state.roomDetail?.server ?: "suzu", true)
+                                            it.id.equals(currentSrvId, true) || it.id.equals(
+                                                state.roomDetail?.server ?: "suzu", true
+                                            )
                                         }?.label?.let { lbl -> lbl.removeSuffix(" (Sub)").removeSuffix(" (Dub)").trim().ifBlank { lbl } } 
                                             ?: currentSrvId
 
@@ -466,8 +474,12 @@ fun W2gPlayerScreen(
                                                         text = {
                                                             Text(
                                                                 srv.label,
-                                                                color = if (srv.id == (state.roomDetail?.server ?: "suzu")) AppColors.accent else Color.White,
-                                                                fontWeight = if (srv.id == (state.roomDetail?.server ?: "suzu")) FontWeight.Bold else FontWeight.Normal,
+                                                                color = if (srv.id == (state.roomDetail?.server
+                                                                        ?: "suzu")
+                                                                ) AppColors.accent else Color.White,
+                                                                fontWeight = if (srv.id == (state.roomDetail?.server
+                                                                        ?: "suzu")
+                                                                ) FontWeight.Bold else FontWeight.Normal,
                                                             )
                                                         },
                                                         onClick = {
@@ -1057,8 +1069,8 @@ private fun RoomControls(
     var serverMenuExpanded by remember { mutableStateOf(false) }
     var langMenuExpanded by remember { mutableStateOf(false) }
     val currentServerId = server.let { if (it.endsWith("-dub", ignoreCase = true)) it.dropLast(4) else it }
-    val currentServerLabel = availableServers.firstOrNull { 
-        it.id.equals(currentServerId, true) || it.id.equals(server, true) 
+    val currentServerLabel = availableServers.firstOrNull {
+        it.id.equals(currentServerId, true) || it.id.equals(server, true)
     }?.label?.let { lbl ->
         lbl.removeSuffix(" (Sub)").removeSuffix(" (Dub)").trim().ifBlank { lbl }
     } ?: currentServerId
@@ -1122,7 +1134,9 @@ private fun RoomControls(
                                 Text(
                                     lang.uppercase(),
                                     color = if (lang == (language ?: "sub")) AppColors.accent else Color.White,
-                                    fontWeight = if (lang == (language ?: "sub")) FontWeight.Bold else FontWeight.Normal,
+                                    fontWeight = if (lang == (language
+                                            ?: "sub")
+                                    ) FontWeight.Bold else FontWeight.Normal,
                                     fontSize = 13.sp,
                                 )
                             },

@@ -35,6 +35,7 @@ class BackupService(
             subtitleSize = settingsStore.subtitleSizeFlow.first(),
             serverPriority = settingsStore.serverPriorityFlow.first(),
             hiddenServerIds = settingsStore.hiddenServerIdsFlow.first().toList(),
+            serverLabelOverrides = settingsStore.serverLabelOverridesFlow.first(),
             notificationsEnabled = settingsStore.notificationsEnabledFlow.first(),
             notificationsNewEpisode = settingsStore.notificationsNewEpisodeFlow.first(),
             notificationsAnnouncement = settingsStore.notificationsAnnouncementFlow.first(),
@@ -107,8 +108,8 @@ class BackupService(
             val episodeId = item.episodeId
             val existing = existingProgress[progressKey(item)]
             val shouldImport = existing == null ||
-                item.progress > existing.progress ||
-                isNewer(item.updatedAt, existing.updatedAt)
+                    item.progress > existing.progress ||
+                    isNewer(item.updatedAt, existing.updatedAt)
             if (animeId.isBlank() || episodeId.isBlank()) {
                 failed++
             } else if (!shouldImport) {
@@ -161,6 +162,9 @@ class BackupService(
         settingsStore.setSubtitleSize(value.subtitleSize)
         settingsStore.setServerPriority(value.serverPriority)
         settingsStore.setHiddenServerIds(value.hiddenServerIds.map { it.lowercase() }.toSet())
+        value.serverLabelOverrides.forEach { (id, label) ->
+            settingsStore.setServerLabelOverride(id, label)
+        }
         settingsStore.setNotificationsEnabled(value.notificationsEnabled)
         settingsStore.setNotificationsNewEpisode(value.notificationsNewEpisode)
         settingsStore.setNotificationsAnnouncement(value.notificationsAnnouncement)

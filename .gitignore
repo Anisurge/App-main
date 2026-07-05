@@ -7,7 +7,8 @@
 /iosApp/build/
 /iosApp/iosApp.xcodeproj/
 /iosApp/*.xcworkspace/
-#/Anisurge-V2-site/
+/Anisurge-V2-site/
+/Anisurge-v2-site/
 # Kotlin / KMP
 .kotlin
 **/build/

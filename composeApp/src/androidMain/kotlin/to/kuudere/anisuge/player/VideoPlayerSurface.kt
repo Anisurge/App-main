@@ -52,7 +52,10 @@ private fun applyAndroidEnhancements(context: android.content.Context, settings:
     val safe = settings.sanitized()
     val props = safe.mpvProperties()
     println("[AnisugePlayer] applyEnhancements: mode=${safe.interpolationMode} quality=${safe.interpolationQuality} props=$props")
-    Log.w("AnisugePlayer", "applyEnhancements: mode=${safe.interpolationMode} quality=${safe.interpolationQuality} props=$props")
+    Log.w(
+        "AnisugePlayer",
+        "applyEnhancements: mode=${safe.interpolationMode} quality=${safe.interpolationQuality} props=$props"
+    )
     props.forEach { (property, value) ->
         runCatching { MPVLib.setPropertyString(property, value) }
             .onFailure { Log.w("AnisugeShaders", "mpv rejected $property=$value", it) }
@@ -155,6 +158,7 @@ actual fun VideoPlayerSurface(
             url.startsWith("http://") || url.startsWith("https://") ||
                     url.startsWith("file://") || url.startsWith("content://") ||
                     url.startsWith("/") -> url
+
             else -> {
                 // Copy composeResources to temp file
                 try {

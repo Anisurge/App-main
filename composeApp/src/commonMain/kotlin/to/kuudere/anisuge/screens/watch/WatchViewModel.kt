@@ -155,6 +155,7 @@ class WatchViewModel(
     private var lastPlaybackPositionSec = 0.0
     private var lastPlaybackLanguage = "sub"
     private var lastSavedProgressKey: String? = null
+
     /** Server explicitly chosen in player settings (not the Settings → priority list default). */
     private var userPinnedStreamServer: String? = null
     private var hasSessionEnhancementOverride = false
@@ -414,7 +415,8 @@ class WatchViewModel(
             val slug = data.anime?.animeId?.takeIf { it.isNotBlank() } ?: currentAnimeId
             // Resolve anilistId reliably like AnimeInfoViewModel (uses /anime details endpoint which includes anilist_id)
             val resolvedAnilistId = data.anilistId?.takeIf { it > 0 }
-                ?: runCatching { infoService.getAnimeDetails(slug, includeEpisodes = false)?.anilistId }.getOrNull()?.takeIf { it > 0 }
+                ?: runCatching { infoService.getAnimeDetails(slug, includeEpisodes = false)?.anilistId }.getOrNull()
+                    ?.takeIf { it > 0 }
             val initialEpisodes = data.episodes
                 ?.takeIf { it.isNotEmpty() }
                 ?: cachedEpisodeList?.takeIf { cachedEpisodeListKey == slug && it.isNotEmpty() }
@@ -676,7 +678,12 @@ class WatchViewModel(
                     // Prefer an explicit embedUrl, then stream URL for iframe sources like Anikoto,
                     // then episodeId (which many embed providers use as the iframe URL).
                     var embed = streamSection?.streams?.firstOrNull()?.embedUrl
-                        ?: streamSection?.streams?.firstOrNull()?.url?.takeIf { it.startsWith("http", ignoreCase = true) }
+                        ?: streamSection?.streams?.firstOrNull()?.url?.takeIf {
+                            it.startsWith(
+                                "http",
+                                ignoreCase = true
+                            )
+                        }
                         ?: streamSection?.episodeId?.takeIf { it.startsWith("http", ignoreCase = true) }
 
                     // Flix (and flix-if) embed supports start_at like megaplay for resume-from-time.
@@ -791,8 +798,10 @@ class WatchViewModel(
                             )
                         }
                         println(
-                            "[WatchVM] suzu embed refresh ok urlHost=${embedUrl.substringAfter("://").substringBefore("/")} " +
-                                "sub=${subEmbedStreams.size} dub=${dubEmbedStreams.size}"
+                            "[WatchVM] suzu embed refresh ok urlHost=${
+                                embedUrl.substringAfter("://").substringBefore("/")
+                            } " +
+                                    "sub=${subEmbedStreams.size} dub=${dubEmbedStreams.size}"
                         )
                     } else {
                         println("[WatchVM] suzu embed refresh empty; using batch_scrape streams embed=$embedUrl")
@@ -821,7 +830,7 @@ class WatchViewModel(
                 cachedStreamSection = streamSection
                 println(
                     "[WatchVM] stream ready server=$serverName apiSource=$apiSource lang=${if (streamSection === dubStreams) "dub" else "sub"} " +
-                        "qualities=${qualities.joinToString { it.first }}"
+                            "qualities=${qualities.joinToString { it.first }}"
                 )
                 val requestedQuality = pendingQualitySelection
                 val defaultQuality = when {
@@ -886,8 +895,10 @@ class WatchViewModel(
                     episodeLengthSec = lastSkipEpisodeLengthSec.takeIf { it >= 60.0 },
                 )
             } else {
-                val subErr = subStreams?.let { s -> if (s.error == true || !s.message.isNullOrBlank()) "sub(error=${s.error},msg=${s.message})" else null }
-                val dubErr = dubStreams?.let { s -> if (s.error == true || !s.message.isNullOrBlank()) "dub(error=${s.error},msg=${s.message})" else null }
+                val subErr =
+                    subStreams?.let { s -> if (s.error == true || !s.message.isNullOrBlank()) "sub(error=${s.error},msg=${s.message})" else null }
+                val dubErr =
+                    dubStreams?.let { s -> if (s.error == true || !s.message.isNullOrBlank()) "dub(error=${s.error},msg=${s.message})" else null }
                 val errInfo = listOfNotNull(subErr, dubErr).joinToString(" ")
                 val extra = if (errInfo.isNotBlank()) " $errInfo" else ""
                 println("[WatchVM] NO STREAMS FOUND! streamSection is null or empty.$extra server=$serverName apiSource=$apiSource")
@@ -1293,7 +1304,8 @@ class WatchViewModel(
         val state = _uiState.value
         val preferenceIfUnset = if (state.defaultLang) "dub" else "sub"
         val resolvedTargetAudioLang = normalizeWatchLang(
-            targetAudioLang ?: state.targetLang ?: if (to.kuudere.anisuge.extensions.isDubSelectableServerId(newServer)) "dub" else null,
+            targetAudioLang ?: state.targetLang
+            ?: if (to.kuudere.anisuge.extensions.isDubSelectableServerId(newServer)) "dub" else null,
             preferenceIfUnset,
         )
         userPinnedStreamServer = newServer.lowercase()
