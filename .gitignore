@@ -33,7 +33,6 @@ signing/*.pfx
 **/*.pfx
 .cursor/
 # Firebase
-google-services.json
 
 # Desktop Distributions
 /composeApp/build/compose/binaries/
