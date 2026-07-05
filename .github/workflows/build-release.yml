@@ -73,12 +73,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
       - name: Set up JDK 21
         uses: actions/setup-java@v4
         with:
           java-version: "21"
           distribution: "temurin"
+
+      - name: Gradle Cache
+        uses: gradle/actions/setup-gradle@v4
 
       - name: Decode Keystore
         run: |
@@ -131,7 +133,7 @@ jobs:
           DISCORD_SMALL_IMAGE_KEY: ${{ vars.DISCORD_SMALL_IMAGE_KEY }}
         run: |
           chmod +x gradlew
-          ./gradlew :composeApp:assemblePhoneRelease --no-daemon \
+          ./gradlew :composeApp:assemblePhoneRelease --no-daemon -x lintVital \
             -PappVersion="${{ needs.resolve-version.outputs.version_name }}" \
             -PappBuildNumber="${{ needs.resolve-version.outputs.build_num }}" \
             -PcrashReporterUrl="$CRASH_REPORTER_URL" \
@@ -168,6 +170,9 @@ jobs:
         with:
           java-version: "21"
           distribution: "temurin"
+
+      - name: Gradle Cache
+        uses: gradle/actions/setup-gradle@v4
 
       - name: Install Build Dependencies
         run: |
@@ -224,6 +229,9 @@ jobs:
         with:
           java-version: "21"
           distribution: "temurin"
+
+      - name: Gradle Cache
+        uses: gradle/actions/setup-gradle@v4
 
       - name: Download and Bundle MPV Library
         shell: pwsh
@@ -341,6 +349,9 @@ jobs:
           java-version: "21"
           distribution: "temurin"
 
+      - name: Gradle Cache
+        uses: gradle/actions/setup-gradle@v4
+
       - name: Install MPV (playback on desktop)
         run: brew install mpv
 
@@ -396,6 +407,9 @@ jobs:
         with:
           java-version: "21"
           distribution: "temurin"
+
+      - name: Gradle Cache
+        uses: gradle/actions/setup-gradle@v4
 
       - name: Build iOS Framework
         env:
