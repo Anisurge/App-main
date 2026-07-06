@@ -46,9 +46,13 @@ class ServerRepository(
         private const val REFRESH_INTERVAL_MS = 30 * 60 * 1000L
         private const val CACHE_VALIDITY_MS = 7 * 24 * 60 * 60 * 1000L
 
-        /** Default stream `source` order when the user has not saved a custom priority (matches api.md / site catalog). */
-        val DEFAULT_STREAM_SOURCE_ORDER =
-            listOf("anikoto", "megaplay", "flix-if", "flix", "zen2", "zen", "allmanga", "suzu", "comti", "oush")
+        /** Default stream `source` order when the user has not saved a custom priority (matches api.md / site catalog).
+         *  Updated to reflect the live API order from GET /api/v1/streaming/servers. */
+        val DEFAULT_STREAM_SOURCE_ORDER = listOf(
+            "anikoto-m3", "aniko-sc", "miruro", "anikage", "anitaku",
+            "anitaku-1", "anitaku-2", "anidb", "allmanga", "suzu",
+            "megaplay", "anikoto", "flix-if",
+        )
 
         /**
          * Order for the Settings servers list — one row per provider (Sub/Dub chosen at playback).
@@ -264,7 +268,8 @@ class ServerRepository(
             dataStore.edit { preferences ->
                 preferences[stringPreferencesKey(CACHE_KEY_SERVERS)] =
                     json.encodeToString(servers.filterNot { it.id.startsWith("ext:") })
-                preferences[longPreferencesKey(CACHE_KEY_TIMESTAMP)] = com.r3ap3redit.anisurgex.utils.currentTimeMillis()
+                preferences[longPreferencesKey(CACHE_KEY_TIMESTAMP)] =
+                    com.r3ap3redit.anisurgex.utils.currentTimeMillis()
             }
         } catch (e: Exception) {
             // Silently fail caching

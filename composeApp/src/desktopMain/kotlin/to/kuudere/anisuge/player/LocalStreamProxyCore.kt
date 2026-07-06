@@ -35,6 +35,7 @@ internal class LocalStreamProxy {
 
     @Volatile
     private var serverSocket: ServerSocket? = null
+
     @Volatile
     private var serverPort: Int = 0
 
@@ -167,6 +168,12 @@ internal class LocalStreamProxy {
         try {
             val status = connection.responseCode
             val contentType = connection.contentType.orEmpty()
+            // Automatic redirect-following updates connection.url to the final resolved location
+            // (e.g. aniko-sc's mt.nekostream.site/segment/* 302s to the disguised p1.ipstatp.com CDN).
+            // Check both the pre- and post-redirect URL so disguised PNG+TS payloads are still stripped.
+            val resolvedUrl = runCatching { connection.url?.toString() }.getOrNull() ?: targetUrl
+            val isDisguised = HlsPngTsStrip.isDisguisedTsCdnHost(targetUrl) ||
+                    HlsPngTsStrip.isDisguisedTsCdnHost(resolvedUrl)
             val source = if (status >= 400) connection.errorStream else connection.inputStream
             if (source == null) {
                 writeStatus(output, status, connection.responseMessage ?: "OK")
@@ -179,7 +186,7 @@ internal class LocalStreamProxy {
                 val bytes = rewritten.toByteArray(StandardCharsets.UTF_8)
                 writeHeaders(output, 200, "OK", "application/vnd.apple.mpegurl", bytes.size.toLong())
                 output.write(bytes)
-            } else if (HlsPngTsStrip.isDisguisedTsCdnHost(targetUrl)) {
+            } else if (isDisguised) {
                 if (range.isNullOrBlank() && connection.contentLengthLong > 0) {
                     val headBuffer = ByteArray(16384)
                     var headBytesRead = 0
@@ -195,7 +202,7 @@ internal class LocalStreamProxy {
                             output,
                             status,
                             connection.responseMessage ?: "OK",
-                            proxiedContentType(targetUrl, contentType),
+                            proxiedContentType(resolvedUrl, contentType),
                             adjustedLength,
                             listOfNotNull(
                                 connection.getHeaderField("Accept-Ranges")?.let { "Accept-Ranges" to it }
@@ -225,7 +232,7 @@ internal class LocalStreamProxy {
                         output,
                         responseHeaders.status,
                         responseHeaders.message,
-                        proxiedContentType(targetUrl, contentType),
+                        proxiedContentType(resolvedUrl, contentType),
                         slice.size.toLong(),
                         responseHeaders.extra,
                     )
@@ -240,7 +247,7 @@ internal class LocalStreamProxy {
                     output,
                     status,
                     connection.responseMessage ?: "OK",
-                    proxiedContentType(targetUrl, contentType),
+                    proxiedContentType(resolvedUrl, contentType),
                     connection.contentLengthLong,
                     responseHeaders,
                 )

@@ -173,7 +173,16 @@ fun WatchScreen(
         )
     }
 
-    LaunchedEffect(animeId, episodeNumber, offlinePath, server, lang, offlineTitle, resumeAtSeconds, standaloneExtensionTitle) {
+    LaunchedEffect(
+        animeId,
+        episodeNumber,
+        offlinePath,
+        server,
+        lang,
+        offlineTitle,
+        resumeAtSeconds,
+        standaloneExtensionTitle
+    ) {
         viewModel.initialize(
             animeId,
             episodeNumber,
@@ -1217,7 +1226,7 @@ private fun AndroidWatchPageLayout(
     val dubServers = uiState.servers.filter { com.r3ap3redit.anisurgex.extensions.isDubSelectableServerId(it.id) }
     val hasDubServers = dubServers.isNotEmpty()
     val currentServerIsMegaplay = uiState.currentServer.equals("megaplay", ignoreCase = true) ||
-        uiState.currentServer.equals("megaplay-dub", ignoreCase = true)
+            uiState.currentServer.equals("megaplay-dub", ignoreCase = true)
 
     if (showMegaplayReportDialog) {
         AlertDialog(
@@ -1458,7 +1467,7 @@ private fun ServerChipRow(
                         .padding(horizontal = 12.dp, vertical = 6.dp),
                 ) {
                     Text(
-                        text = server.label,
+                        text = server.displayName,
                         color = if (isSelected) Color.White else Color.White.copy(alpha = 0.8f),
                         fontSize = 12.sp,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
@@ -1626,11 +1635,12 @@ private fun WatchEpisodeDownloadSheet(
 ) {
     if (!visible) return
 
-    val stream = remember(uiState.currentServer, uiState.currentQuality, uiState.availableQualities, uiState.streamingData) {
-        resolveWatchStreamForDownload(uiState)
-    }
+    val stream =
+        remember(uiState.currentServer, uiState.currentQuality, uiState.availableQualities, uiState.streamingData) {
+            resolveWatchStreamForDownload(uiState)
+        }
     val serverLabel = remember(uiState.currentServer, uiState.servers) {
-        uiState.servers.firstOrNull { it.id.equals(uiState.currentServer, ignoreCase = true) }?.label
+        uiState.servers.firstOrNull { it.id.equals(uiState.currentServer, ignoreCase = true) }?.displayName
             ?: uiState.currentServer.ifBlank { "Current server" }
     }
     val audioMode = uiState.targetLang ?: if (uiState.defaultLang) "dub" else "sub"
@@ -1791,9 +1801,11 @@ private fun WatchEpisodeDownloadSheet(
                         !com.r3ap3redit.anisurgex.utils.hasStoragePermission() -> {
                             shouldRequestStoragePermission = true
                         }
+
                         !com.r3ap3redit.anisurgex.utils.hasNotificationPermission() -> {
                             shouldRequestNotificationPermission = true
                         }
+
                         else -> startDownloadNow()
                     }
                 },
@@ -1880,6 +1892,7 @@ private fun EpisodeListContent(
                 val pct = (currentDownloadTask.progress * 100).toInt().coerceIn(0, 100)
                 "Paused $pct%"
             }
+
             currentDownloadTask.status.startsWith("Failed") -> "Download"
             else -> {
                 val pct = (currentDownloadTask.progress * 100).toInt().coerceIn(0, 100)
@@ -1890,8 +1903,8 @@ private fun EpisodeListContent(
     val downloadButtonProgress = remember(currentDownloadTask) {
         currentDownloadTask?.takeIf {
             !it.isPaused &&
-                it.status != "Finished" &&
-                !it.status.startsWith("Failed")
+                    it.status != "Finished" &&
+                    !it.status.startsWith("Failed")
         }?.progress
     }
     var hasScrolled by remember { mutableStateOf(false) }
@@ -2761,7 +2774,7 @@ fun WatchVideoPlayer(
                 headers = null,
                 onFinished = {
                     val effectivePos = if (embedPlayerState.position >= 5.0) embedPlayerState.position
-                        else embedWallClockPosition
+                    else embedWallClockPosition
                     val effectiveDur = maxOf(embedPlayerState.duration, embedPlayerState.peakPlaybackDuration)
                         .takeIf { it > 0 } ?: (effectivePos + 120.0)
                     if (uiState.sleepAfterEpisode) {
@@ -3840,13 +3853,14 @@ private fun shouldUseLocalStreamProxy(url: String): Boolean {
     val path = lower.substringBefore('?')
     val host = lower.substringAfter("://", "").substringBefore('/')
     return host.contains("flixcloud.cc") ||
-        host.contains("fetch.flixcloud") ||
-        HlsPngTsStrip.isDisguisedTsCdnHost(url) ||
-        HlsPngTsStrip.isVibeplayerHlsHost(url) ||
-        HlsPngTsStrip.isAnikageHlsHost(url) ||
-        ProgressiveStreamAccel.shouldAccelerate(url) ||
-        path.endsWith(".jpg") ||
-        path.endsWith(".jpeg")
+            host.contains("fetch.flixcloud") ||
+            HlsPngTsStrip.isDisguisedTsCdnHost(url) ||
+            HlsPngTsStrip.isVibeplayerHlsHost(url) ||
+            HlsPngTsStrip.isAnikageHlsHost(url) ||
+            HlsPngTsStrip.isNekostreamHlsHost(url) ||
+            ProgressiveStreamAccel.shouldAccelerate(url) ||
+            path.endsWith(".jpg") ||
+            path.endsWith(".jpeg")
 }
 
 private fun formatTime(seconds: Double): String {

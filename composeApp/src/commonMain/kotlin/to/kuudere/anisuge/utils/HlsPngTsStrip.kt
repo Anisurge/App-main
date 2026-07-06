@@ -11,7 +11,16 @@ object HlsPngTsStrip {
 
     fun isDisguisedTsCdnHost(url: String): Boolean {
         val host = url.substringAfter("://", "").substringBefore('/').lowercase()
-        return host.contains("ibyteimg.com") || host.contains("byteimg.com")
+        // ipstatp.com is the same ByteDance/ImageX CDN family as ibyteimg/byteimg — it also
+        // serves HLS segments as a 1x1 PNG (with a full IEND chunk) followed by raw MPEG-TS bytes.
+        // Seen behind aniko-sc's nekostream.site playlists (segment/* URLs 302-redirect there).
+        return host.contains("ibyteimg.com") || host.contains("byteimg.com") || host.contains("ipstatp.com")
+    }
+
+    /** aniko-sc: playlists on nekostream.site whose segments redirect to the disguised ipstatp.com CDN. */
+    fun isNekostreamHlsHost(url: String): Boolean {
+        val host = url.substringAfter("://", "").substringBefore('/').lowercase()
+        return host.contains("nekostream.site")
     }
 
     fun isVibeplayerHlsHost(url: String): Boolean {
@@ -92,6 +101,43 @@ object HlsPngTsStrip {
     private fun ByteArray.hasPngSignature(): Boolean {
         if (size < PNG_SIGNATURE.size) return false
         return PNG_SIGNATURE.indices.all { this[it] == PNG_SIGNATURE[it] }
+    }
+
+    /**
+     * Parse a master HLS playlist (the top-level .m3u8 that lists variant playlists)
+     * and extract quality labels + URLs. E.g. lines like:
+     *   #EXT-X-STREAM-INF:RESOLUTION=1920x1080,NAME="1080p"
+     *   index-f1.m3u8
+     * become: ("1080p" → "https://host/path/index-f1.m3u8")
+     * If no NAME= is present, fall back to "RESOLUTION=Heightp".
+     */
+    fun parseHlsVariantQualities(masterPlaylistBody: String, playlistBaseUrl: String): List<Pair<String, String>> {
+        val lines = masterPlaylistBody.lineSequence().toList()
+        val result = mutableListOf<Pair<String, String>>()
+        var i = 0
+        while (i < lines.size) {
+            val line = lines[i].trim()
+            if (line.startsWith("#EXT-X-STREAM-INF", ignoreCase = true)) {
+                // Extract NAME="…" if present, else derive from RESOLUTION
+                val nameMatch = """NAME\s*=\s*"([^"]+)"""".toRegex(RegexOption.IGNORE_CASE).find(line)
+                val resolutionMatch =
+                    """RESOLUTION\s*=\s*(\d+)x(\d+)"""".toRegex(RegexOption.IGNORE_CASE).find(line)
+                val qualityLabel = nameMatch?.groupValues?.getOrNull(1)?.trim()
+                    ?: resolutionMatch?.let { "${it.groupValues[2]}p" }
+                    ?: "?"
+                // The URL is the next non-empty, non-comment line
+                if (i + 1 < lines.size) {
+                    val nextLine = lines[i + 1].trim()
+                    if (nextLine.isNotBlank() && !nextLine.startsWith("#")) {
+                        val variantUrl = resolvePlaylistUrl(playlistBaseUrl, nextLine)
+                        result.add(qualityLabel to variantUrl)
+                        i++ // skip the URL line too
+                    }
+                }
+            }
+            i++
+        }
+        return result
     }
 
     private fun readUInt32Be(data: ByteArray, offset: Int): Int {

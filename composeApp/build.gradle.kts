@@ -511,7 +511,7 @@ if (linux) {
 
             copy {
                 from(projectDir.resolve("linux-appimage")) {
-                    include("AppRun", "AniSurgeX.desktop")
+                    include("AppRun", "Anisurge.desktop")
                 }
                 from(project.file("src/desktopMain/resources/logo.png")) {
                     rename { "AniSurgeX.png" }

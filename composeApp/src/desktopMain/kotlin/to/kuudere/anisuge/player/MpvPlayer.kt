@@ -166,10 +166,24 @@ internal class MpvPlayer(
         // demuxer-lavf-o is safe to set globally: for local files (subtitles), probesize and
         // analyzeduration are no-ops on text files, tcp_nodelay and reconnect only apply to HTTP.
         val isRemoteStream = url.startsWith("http://") || url.startsWith("https://")
+        // .m3u8 sources seek by switching HLS segments (never a byte-range seek into the current
+        // connection); progressive/direct files (mp4 etc.) DO rely on Range for user seeking, so
+        // seekable=0 must be scoped to HLS only or scrubbing breaks on those.
+        val isHls = url.contains(".m3u8", ignoreCase = true)
         if (isRemoteStream) {
+            // rw_timeout/timeout bound a *stalled* read (some disguised-CDN HLS backends keep
+            // the TCP connection open but stop sending bytes instead of erroring out, which mpv's
+            // own network-timeout never catches since that only covers mpv's stream layer, not
+            // libavformat's HLS demuxer I/O). reconnect_* makes ffmpeg retry instead of hanging.
+            // seekable=0 (HLS only) forces a full clean re-fetch on reconnect instead of a
+            // Range-based partial resume, since several disguised-CDN hosts don't honor Range
+            // correctly (a bad partial resume corrupts the TS stream with duplicate/misaligned bytes).
+            val seekableOpt = if (isHls) "seekable=0," else ""
             mpv.mpv_set_option_string(
                 handle, "demuxer-lavf-o",
-                "probesize=32768,analyzeduration=0,tcp_nodelay=1,reconnect=1"
+                "probesize=32768,analyzeduration=0,tcp_nodelay=1,$seekableOpt" +
+                        "reconnect=1,reconnect_streamed=1,reconnect_on_network_error=1," +
+                        "reconnect_delay_max=1,rw_timeout=6000000,timeout=6000000"
             )
         }
         mpv.mpv_set_option_string(handle, "cache-pause", "no") // Don't pause on small cache gaps
@@ -479,7 +493,8 @@ internal class MpvPlayer(
                                 subAddJob = launch(Dispatchers.IO) {
                                     subsToLoad.forEach { (url, name, isDefault) ->
                                         if (ctx == null) return@forEach  // handle destroyed mid-load
-                                        val newFile = com.r3ap3redit.anisurgex.utils.SubtitleUtils.prepareSubtitleFile(url)
+                                        val newFile =
+                                            com.r3ap3redit.anisurgex.utils.SubtitleUtils.prepareSubtitleFile(url)
                                         if (newFile != null) {
                                             val flag = if (isDefault) "select" else "auto"
                                             lib?.mpv_command(

@@ -70,9 +70,9 @@ fun AnimatedWatchSettingsOverlay(
     AnimatedVisibility(
         visible = visible,
         enter = scaleIn(initialScale = 0.86f, animationSpec = settingsPopSpring) +
-            fadeIn(animationSpec = tween(70)),
+                fadeIn(animationSpec = tween(70)),
         exit = scaleOut(targetScale = 0.80f, animationSpec = settingsOverlayExitAnim) +
-            fadeOut(animationSpec = tween(55)),
+                fadeOut(animationSpec = tween(55)),
     ) {
         content()
     }
@@ -439,7 +439,7 @@ fun SettingsOverlay(
                             LazyColumn(modifier = Modifier.heightIn(max = 260.dp).fillMaxWidth()) {
                                 items(servers) { server ->
                                     SubMenuItem(
-                                        title = server.label,
+                                        title = server.displayName,
                                         isSelected = server.id == uiState.currentServer,
                                         onClick = { onServerSelected(server.id); onDismiss() }
                                     )
@@ -754,7 +754,11 @@ fun SettingsOverlay(
                                         title = preset.label,
                                         isSelected = preset.id == uiState.playerEnhancements.colorPreset,
                                         onClick = {
-                                            onPlayerEnhancementsChanged(uiState.playerEnhancements.withColorPreset(preset))
+                                            onPlayerEnhancementsChanged(
+                                                uiState.playerEnhancements.withColorPreset(
+                                                    preset
+                                                )
+                                            )
                                         },
                                     )
                                 }
@@ -772,19 +776,44 @@ fun SettingsOverlay(
                                     .padding(horizontal = 18.dp, vertical = 4.dp),
                             ) {
                                 EnhancementSlider("Brightness", value.brightness) {
-                                    onPlayerEnhancementsChanged(value.copy(brightness = it, colorPreset = ColorPreset.CUSTOM.id))
+                                    onPlayerEnhancementsChanged(
+                                        value.copy(
+                                            brightness = it,
+                                            colorPreset = ColorPreset.CUSTOM.id
+                                        )
+                                    )
                                 }
                                 EnhancementSlider("Contrast", value.contrast) {
-                                    onPlayerEnhancementsChanged(value.copy(contrast = it, colorPreset = ColorPreset.CUSTOM.id))
+                                    onPlayerEnhancementsChanged(
+                                        value.copy(
+                                            contrast = it,
+                                            colorPreset = ColorPreset.CUSTOM.id
+                                        )
+                                    )
                                 }
                                 EnhancementSlider("Saturation", value.saturation) {
-                                    onPlayerEnhancementsChanged(value.copy(saturation = it, colorPreset = ColorPreset.CUSTOM.id))
+                                    onPlayerEnhancementsChanged(
+                                        value.copy(
+                                            saturation = it,
+                                            colorPreset = ColorPreset.CUSTOM.id
+                                        )
+                                    )
                                 }
                                 EnhancementSlider("Gamma", value.gamma) {
-                                    onPlayerEnhancementsChanged(value.copy(gamma = it, colorPreset = ColorPreset.CUSTOM.id))
+                                    onPlayerEnhancementsChanged(
+                                        value.copy(
+                                            gamma = it,
+                                            colorPreset = ColorPreset.CUSTOM.id
+                                        )
+                                    )
                                 }
                                 EnhancementSlider("Hue", value.hue) {
-                                    onPlayerEnhancementsChanged(value.copy(hue = it, colorPreset = ColorPreset.CUSTOM.id))
+                                    onPlayerEnhancementsChanged(
+                                        value.copy(
+                                            hue = it,
+                                            colorPreset = ColorPreset.CUSTOM.id
+                                        )
+                                    )
                                 }
                             }
                         }
@@ -852,13 +881,25 @@ fun SettingsOverlay(
                                 EnhancementChoice("Downscaling", value.dscale, PlayerEnhancementOptions.downscalers) {
                                     onPlayerEnhancementsChanged(value.copy(dscale = it))
                                 }
-                                EnhancementChoice("Dither depth", value.ditherDepth, PlayerEnhancementOptions.ditherDepths) {
+                                EnhancementChoice(
+                                    "Dither depth",
+                                    value.ditherDepth,
+                                    PlayerEnhancementOptions.ditherDepths
+                                ) {
                                     onPlayerEnhancementsChanged(value.copy(ditherDepth = it))
                                 }
-                                EnhancementChoice("Tone mapping", value.toneMapping, PlayerEnhancementOptions.toneMappings) {
+                                EnhancementChoice(
+                                    "Tone mapping",
+                                    value.toneMapping,
+                                    PlayerEnhancementOptions.toneMappings
+                                ) {
                                     onPlayerEnhancementsChanged(value.copy(toneMapping = it))
                                 }
-                                EnhancementChoice("Video sync", value.videoSync, PlayerEnhancementOptions.videoSyncModes) {
+                                EnhancementChoice(
+                                    "Video sync",
+                                    value.videoSync,
+                                    PlayerEnhancementOptions.videoSyncModes
+                                ) {
                                     onPlayerEnhancementsChanged(value.copy(videoSync = it))
                                 }
                                 EnhancementChoice("Decoder", value.decoder, PlayerEnhancementOptions.decoders) {
@@ -943,7 +984,11 @@ fun SettingsOverlay(
                     SettingsMenuPage.AV_SYNC -> {
                         val value = uiState.playerUtilities
                         Column(modifier = Modifier.fillMaxWidth()) {
-                            SubMenuHeader("Audio & subtitle sync", { currentPage = SettingsMenuPage.UTILITIES }, onDismiss)
+                            SubMenuHeader(
+                                "Audio & subtitle sync",
+                                { currentPage = SettingsMenuPage.UTILITIES },
+                                onDismiss
+                            )
                             Column(
                                 modifier = Modifier.fillMaxWidth().heightIn(max = 330.dp)
                                     .verticalScroll(rememberScrollState())

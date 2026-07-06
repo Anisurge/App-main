@@ -788,14 +788,16 @@ class WatchViewModel(
                         val subEmbedStreams = freshStreams.filter { !it.quality.equals("Dub", ignoreCase = true) }
 
                         if (subEmbedStreams.isNotEmpty()) {
-                            subStreams = (subStreams ?: com.r3ap3redit.anisurgex.data.models.BatchScrapeStreamData()).copy(
-                                streams = subEmbedStreams
-                            )
+                            subStreams =
+                                (subStreams ?: com.r3ap3redit.anisurgex.data.models.BatchScrapeStreamData()).copy(
+                                    streams = subEmbedStreams
+                                )
                         }
                         if (dubEmbedStreams.isNotEmpty()) {
-                            dubStreams = (dubStreams ?: com.r3ap3redit.anisurgex.data.models.BatchScrapeStreamData()).copy(
-                                streams = dubEmbedStreams
-                            )
+                            dubStreams =
+                                (dubStreams ?: com.r3ap3redit.anisurgex.data.models.BatchScrapeStreamData()).copy(
+                                    streams = dubEmbedStreams
+                                )
                         }
                         println(
                             "[WatchVM] suzu embed refresh ok urlHost=${
@@ -821,10 +823,47 @@ class WatchViewModel(
 
             if (streamSection != null && streamSection.streams.isNotEmpty()) {
                 // Deduplicate qualities: if same quality name appears, append language tag
-                val qualities = streamSection.streams.mapNotNull { stream ->
+                val rawQualities = streamSection.streams.mapNotNull { stream ->
                     val quality = stream.quality ?: "Auto"
                     val url = stream.url.ifBlank { null }
                     if (url != null) quality to url else null
+                }
+
+                // If the API only returned "auto" and the URL is a master .m3u8, fetch the
+                // variant playlist to expose per-resolution choices (360p/720p/1080p etc.).
+                // This covers aniko-sc/anikoto-m3 (mewstream backend) and any other aggregator
+                // that passes through a multi-rendition HLS without per-quality stream entries.
+                var qualities = rawQualities
+                if (qualities.size == 1 && qualities.first().first.equals("auto", ignoreCase = true) &&
+                    qualities.first().second.endsWith(".m3u8", ignoreCase = true)
+                ) {
+                    val masterUrl = qualities.first().second
+                    val masterHeaders = streamSection.streams.first().headers?.asHttpHeaderMap()
+                    val variants = infoService.fetchHlsVariantQualities(masterUrl, masterHeaders)
+                    if (variants.isNotEmpty()) {
+                        qualities = variants
+                        // Also expand streamingData.sources so the player can resolve headers
+                        // for each variant URL (needed by WatchScreen: streamHeaders lookup).
+                        streamSection = com.r3ap3redit.anisurgex.data.models.BatchScrapeStreamData(
+                            providerId = streamSection.providerId,
+                            episodeId = streamSection.episodeId,
+                            error = streamSection.error,
+                            message = streamSection.message,
+                            streams = variants.map { (label, url) ->
+                                com.r3ap3redit.anisurgex.data.models.StreamInfo(
+                                    url = url,
+                                    quality = label,
+                                    headers = streamSection.streams.first().headers,
+                                    subtitles = streamSection.streams.first().subtitles,
+                                )
+                            },
+                        )
+                        println(
+                            "[WatchVM] expanded auto quality → variants: ${
+                                qualities.joinToString { it.first }
+                            }"
+                        )
+                    }
                 }
 
                 cachedStreamSection = streamSection

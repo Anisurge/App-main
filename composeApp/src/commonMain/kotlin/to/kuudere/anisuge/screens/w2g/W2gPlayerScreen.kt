@@ -435,7 +435,9 @@ fun W2gPlayerScreen(
                                             it.id.equals(currentSrvId, true) || it.id.equals(
                                                 state.roomDetail?.server ?: "suzu", true
                                             )
-                                        }?.label?.let { lbl -> lbl.removeSuffix(" (Sub)").removeSuffix(" (Dub)").trim().ifBlank { lbl } } 
+                                        }?.label?.let { lbl ->
+                                            lbl.removeSuffix(" (Sub)").removeSuffix(" (Dub)").trim().ifBlank { lbl }
+                                        }
                                             ?: currentSrvId
 
                                         Box {
@@ -1663,7 +1665,7 @@ private fun W2gServerRow(server: ServerInfo, selected: Boolean, onClick: () -> U
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            server.label,
+            server.displayName,
             color = Color.White,
             fontSize = 14.sp,
             modifier = Modifier.weight(1f),

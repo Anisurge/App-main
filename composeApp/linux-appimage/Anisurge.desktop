@@ -1,6 +1,6 @@
 [Desktop Entry]
-Name=AniSurge
-Exec=bin/AniSurge
-Icon=Anisurge
+Name=AniSurgeX
+Exec=bin/AniSurgeX
+Icon=AniSurgeX
 Type=Application
-Categories=Utility;
+Categories=AudioVideo;Video;Entertainment;

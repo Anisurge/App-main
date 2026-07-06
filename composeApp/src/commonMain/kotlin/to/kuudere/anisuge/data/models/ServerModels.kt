@@ -29,6 +29,15 @@ data class ServerInfo(
 
     val displayName: String
         get() = label
+            .replace(" (Sub)", "", ignoreCase = true)
+            .replace("(Sub)", "", ignoreCase = true)
+            .replace(" (Dub)", "", ignoreCase = true)
+            .replace("(Dub)", "", ignoreCase = true)
+            .replace(" - Sub", "", ignoreCase = true)
+            .replace("-Sub", "", ignoreCase = true)
+            .replace(" - Dub", "", ignoreCase = true)
+            .replace("-Dub", "", ignoreCase = true)
+            .trim()
 
     val isExtensionServer: Boolean
         get() = id.startsWith("ext:")
@@ -150,26 +159,34 @@ fun orderSelectableServerIds(
     return result
 }
 
-/** Default catalog matches api.md Anime Streaming: one `source` id per provider; batch_scrape returns both `sub` and `dub`. */
+/** Default catalog matches live GET /api/v1/streaming/servers order.
+ *  Legacy/deprecated servers kept at end for offline fallback.
+ *  one `source` id per provider; batch_scrape returns both `sub` and `dub`. */
 val FALLBACK_SERVERS = listOf(
-    ServerInfo(id = "zen2", label = "Zen-2", type = "sub_dub", active = false),
-    ServerInfo(id = "zen", label = "Zen", type = "sub_dub", active = true),
+    ServerInfo(id = "anikoto-m3", label = "Anikoto-M3", type = "sub_dub", active = true),
+    ServerInfo(id = "aniko-sc", label = "Aniko-stream", type = "sub_dub", active = true),
+    ServerInfo(id = "miruro", label = "Miruro", type = "sub_dub", active = true),
+    ServerInfo(id = "anikage", label = "Anikage", type = "sub_dub", active = true),
+    ServerInfo(id = "anitaku", label = "Anitaku", type = "sub", active = true),
+    ServerInfo(id = "anitaku-1", label = "Anitaku 1", type = "sub", active = true),
+    ServerInfo(id = "anitaku-2", label = "Anitaku-2 HD", type = "sub_dub", active = true),
+    ServerInfo(id = "anidb", label = "AniDB", type = "sub_dub", active = true),
     ServerInfo(id = "allmanga", label = "All anime", type = "sub_dub", active = true),
     ServerInfo(id = "suzu", label = "Suzu", type = "sub_dub", active = true),
-    ServerInfo(id = "flix", label = "Flix", type = "sub_dub", active = true),  // HLS (direct m3u8 via proxy + IP token from scraper)
-    ServerInfo(id = "anitaku-1", label = "Anitaku 1", type = "sub", active = true),
-    ServerInfo(id = "anitaku", label = "Anitaku", type = "sub", active = true),
-    ServerInfo(id = "anikage", label = "Anikage", type = "sub_dub", active = true),
-    ServerInfo(id = "comti", label = "Comti", type = "sub_dub", active = true),
-    ServerInfo(id = "oush", label = "Oush", type = "sub_dub", active = true),
     // WebView / iframe servers
     ServerInfo(id = "megaplay", label = "Megaplay", type = "sub_dub", active = true, playerType = PlayerType.WEBVIEW),
     ServerInfo(id = "anikoto", label = "Aniko", type = "sub_dub", active = true, playerType = PlayerType.WEBVIEW),
-ServerInfo(
-id = "flix-if",
-label = "Flix-IF",
-type = "sub_dub",
-active = true,
-playerType = PlayerType.WEBVIEW
-),  // embed/iframe version
+    ServerInfo(
+        id = "flix-if",
+        label = "Flix-IF",
+        type = "sub_dub",
+        active = true,
+        playerType = PlayerType.WEBVIEW
+    ),  // embed/iframe version
+    // Legacy / deprecated servers (kept for offline fallback)
+    ServerInfo(id = "zen", label = "Zen", type = "sub_dub", active = true),
+    ServerInfo(id = "flix", label = "Flix", type = "sub_dub", active = true),
+    ServerInfo(id = "comti", label = "Comti", type = "sub_dub", active = true),
+    ServerInfo(id = "oush", label = "Oush", type = "sub_dub", active = true),
+    ServerInfo(id = "zen2", label = "Zen-2", type = "sub_dub", active = false),
 )

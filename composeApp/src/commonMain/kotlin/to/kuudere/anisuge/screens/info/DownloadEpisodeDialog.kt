@@ -335,6 +335,27 @@ fun DownloadEpisodeDialog(
                     Triple(stream.quality ?: "Auto", stream.url, stream.headers.asHttpHeaderMap())
                 }
             }
+
+            // If the API only returned "auto" and the URL is a master .m3u8, fetch the
+            // variant playlist to expose per-resolution choices (360p/720p/1080p etc.).
+            // This covers aniko-sc/anikoto-m3 (mewstream backend) and any other aggregator
+            // that passes through a multi-rendition HLS without per-quality stream entries.
+            if (qualities.size == 1 && qualities.first().first.equals("auto", ignoreCase = true) &&
+                qualities.first().second.endsWith(".m3u8", ignoreCase = true)
+            ) {
+                val variants = infoService.fetchHlsVariantQualities(
+                    qualities.first().second,
+                    qualities.first().third
+                )
+                if (variants.isNotEmpty()) {
+                    // Inherit the same headers from the master playlist request
+                    val masterHeaders = qualities.first().third
+                    qualities = variants.map { (label, url) ->
+                        Triple(label, url, masterHeaders)
+                    }
+                    println("[DownloadDialog] expanded auto quality → variants: ${qualities.joinToString { it.first }}")
+                }
+            }
             availableQualities = qualities
             selectedQualityIndex = preferredDownloadQualityIndex(qualities)
             val subLabels = com.r3ap3redit.anisurgex.utils.BatchSubtitleExtract.fromStreamSection(streamSection)
@@ -929,17 +950,17 @@ fun DownloadEpisodeDialog(
                 if (deleteWeight > 0.01f) {
                     Box(Modifier.weight(deleteWeight).padding(end = buttonSpacing)) {
                         Button(
-	                            onClick = {
-	                                if (currentTask != null) {
-	                                    com.r3ap3redit.anisurgex.utils.DownloadManager.deleteTaskFiles(currentTask.id)
-	                                }
-	                            },
+                            onClick = {
+                                if (currentTask != null) {
+                                    com.r3ap3redit.anisurgex.utils.DownloadManager.deleteTaskFiles(currentTask.id)
+                                }
+                            },
                             modifier = Modifier.fillMaxWidth().height(50.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = AppColors.surface),
                             shape = RoundedCornerShape(8.dp)
                         ) {
                             Text(
-	                                "Delete files",
+                                "Delete files",
                                 color = AppColors.accent,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 15.sp,

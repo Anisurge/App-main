@@ -369,10 +369,31 @@ actual fun VideoPlayerSurface(
         // Only apply to remote streams — demuxer-lavf-format is intentionally NOT set
         // (it would force HLS mode on subtitle files loaded via sub-add → breaks them)
         val isRemoteStream = resolvedUrl.startsWith("http://") || resolvedUrl.startsWith("https://")
+        // .m3u8 sources seek by switching HLS segments (never a byte-range seek into the current
+        // connection), so it's safe to disable Range-based partial-resume for them specifically.
+        // Progressive/direct files (mp4 etc.) DO rely on Range for user seeking, so seekable=0
+        // must not apply there or scrubbing breaks.
+        val isHls = resolvedUrl.contains(".m3u8", ignoreCase = true)
         if (isRemoteStream) {
+            // rw_timeout/timeout bound a *stalled* read (CDN keeps the TCP connection open but
+            // stops sending bytes — no socket error, so mpv's own network-timeout never fires
+            // since that only covers mpv's stream layer, not libavformat's HLS demuxer I/O).
+            // Some disguised-CDN HLS backends (aniko-sc/anikoto-m3 segment hosts) do exactly this
+            // instead of returning an error, which looked like "still playing" but frozen forever.
+            // reconnect_* makes ffmpeg re-open the connection and retry after the timeout instead
+            // of giving up permanently.
+            // seekable=0 (HLS only) forces ffmpeg to treat reconnects as a full clean re-fetch from
+            // byte 0 instead of resuming via an HTTP Range request at the already-read offset —
+            // several of these disguised-CDN hosts don't honor Range correctly, and a bad partial
+            // resume silently concatenates duplicate/misaligned bytes into the TS stream
+            // (blocky/corrupted video while audio mostly keeps playing, since audio resyncs on its
+            // own frame headers).
+            val seekableOpt = if (isHls) "seekable=0," else ""
             MPVLib.setOptionString(
                 "demuxer-lavf-o",
-                "probesize=1048576,analyzeduration=1000000,tcp_nodelay=1,reconnect=1"
+                "probesize=1048576,analyzeduration=1000000,tcp_nodelay=1,$seekableOpt" +
+                        "reconnect=1,reconnect_streamed=1,reconnect_on_network_error=1," +
+                        "reconnect_delay_max=1,rw_timeout=6000000,timeout=6000000"
             )
         }
         MPVLib.setOptionString("cache-pause", "no")           // Never stall on micro-gaps

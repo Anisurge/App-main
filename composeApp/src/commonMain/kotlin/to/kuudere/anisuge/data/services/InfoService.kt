@@ -18,6 +18,7 @@ import kotlinx.serialization.json.put
 import com.r3ap3redit.anisurgex.AppComponent
 import com.r3ap3redit.anisurgex.data.services.AnisurgeApi.applyAnisurgeAuth
 import com.r3ap3redit.anisurgex.data.models.AnimeDetails
+import com.r3ap3redit.anisurgex.utils.HlsPngTsStrip
 import com.r3ap3redit.anisurgex.data.models.BatchScrapeResponse
 import com.r3ap3redit.anisurgex.data.models.EpisodeListResponse
 import com.r3ap3redit.anisurgex.data.models.RecommendationsResponse
@@ -41,6 +42,7 @@ class InfoService(
             null
         }
     }
+
     private data class CachedVideoStream(
         val storedAtMs: Long,
         val response: BatchScrapeResponse,
@@ -182,16 +184,16 @@ class InfoService(
         val raw = httpClient.get(service).bodyAsText()
         val ip = raw.trim().trim('\r', '\n', ' ', '\t')
         val isUsable = ip.isNotBlank() &&
-            ip != "127.0.0.1" && ip != "0.0.0.0" &&
-            !ip.startsWith("127.") &&
-            !ip.startsWith("192.168.") &&
-            !ip.startsWith("10.") &&
-            !ip.startsWith("172.16.") && !ip.startsWith("172.17.") && !ip.startsWith("172.18.") &&
-            !ip.startsWith("172.19.") && !ip.startsWith("172.20.") && !ip.startsWith("172.21.") &&
-            !ip.startsWith("172.22.") && !ip.startsWith("172.23.") && !ip.startsWith("172.24.") &&
-            !ip.startsWith("172.25.") && !ip.startsWith("172.26.") && !ip.startsWith("172.27.") &&
-            !ip.startsWith("172.28.") && !ip.startsWith("172.29.") && !ip.startsWith("172.30.") &&
-            !ip.startsWith("172.31.")
+                ip != "127.0.0.1" && ip != "0.0.0.0" &&
+                !ip.startsWith("127.") &&
+                !ip.startsWith("192.168.") &&
+                !ip.startsWith("10.") &&
+                !ip.startsWith("172.16.") && !ip.startsWith("172.17.") && !ip.startsWith("172.18.") &&
+                !ip.startsWith("172.19.") && !ip.startsWith("172.20.") && !ip.startsWith("172.21.") &&
+                !ip.startsWith("172.22.") && !ip.startsWith("172.23.") && !ip.startsWith("172.24.") &&
+                !ip.startsWith("172.25.") && !ip.startsWith("172.26.") && !ip.startsWith("172.27.") &&
+                !ip.startsWith("172.28.") && !ip.startsWith("172.29.") && !ip.startsWith("172.30.") &&
+                !ip.startsWith("172.31.")
         if (!isUsable && ip.isNotBlank()) {
             println("[InfoService] resolveFlixClientIp $service returned unusable: ${ip.take(32)}")
         }
@@ -240,7 +242,8 @@ class InfoService(
     suspend fun prewarmStreamUrl(url: String) {
         try {
             httpClient.head(url)
-        } catch (_: Exception) {}
+        } catch (_: Exception) {
+        }
     }
 
     suspend fun saveProgress(
@@ -276,13 +279,37 @@ class InfoService(
                 val errBody = runCatching { response.body<String>() }.getOrNull()
                 println(
                     "[InfoService] saveProgress failed HTTP ${response.status.value} " +
-                        "anime=$animeId $episodeId: $errBody",
+                            "anime=$animeId $episodeId: $errBody",
                 )
                 null
             }
         } catch (e: Exception) {
             println("[InfoService] saveProgress error anime=$animeId $episodeId: ${e.message}")
             null
+        }
+    }
+
+    /**
+     * When a batch_scrape response returns a single "auto" quality pointing to a master .m3u8,
+     * fetch that playlist and extract per-resolution variant streams as individual quality entries
+     * so the user can pick 360p/720p/1080p instead of just "auto" (and downloads inherit quality
+     * selection as well).
+     */
+    suspend fun fetchHlsVariantQualities(masterUrl: String, headers: Map<String, String>?): List<Pair<String, String>> {
+        return try {
+            val response = httpClient.get(masterUrl) {
+                headers?.forEach { (k, v) -> header(k, v) }
+                header(
+                    "User-Agent", headers?.get("User-Agent")
+                        ?: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+                )
+            }
+            val body = response.bodyAsText()
+            if (!body.trimStart().startsWith("#EXTM3U", ignoreCase = true)) return emptyList()
+            HlsPngTsStrip.parseHlsVariantQualities(body, masterUrl)
+        } catch (e: Exception) {
+            println("[InfoService] fetchHlsVariantQualities error for $masterUrl: ${e.message}")
+            emptyList()
         }
     }
 

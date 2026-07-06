@@ -39,6 +39,7 @@ internal class LocalStreamProxy {
 
     @Volatile
     private var serverSocket: ServerSocket? = null
+
     @Volatile
     private var serverPort: Int = 0
 
@@ -88,10 +89,12 @@ internal class LocalStreamProxy {
                             try {
                                 handleClient(client)
                             } catch (_: SocketException) {
-                            } catch (_: Exception) {
+                            } catch (e: Exception) {
+                                println("[LocalStreamProxy] handleClient failed: ${e.javaClass.simpleName}: ${e.message}")
                             }
                         }
-                    } catch (_: Exception) {
+                    } catch (e: Exception) {
+                        println("[LocalStreamProxy] accept loop failed closed=${socket.isClosed}: ${e.javaClass.simpleName}: ${e.message}")
                         if (!socket.isClosed) stop()
                     }
                 }
@@ -139,6 +142,7 @@ internal class LocalStreamProxy {
             val targetUrl = targets["$sessionId:$targetId"]
             val session = sessions[sessionId]
             if (session == null || targetUrl == null) {
+                println("[LocalStreamProxy] 404 unknown session/target sessionId=$sessionId targetId=$targetId knownSessions=${sessions.size}")
                 writeStatus(output, 404, "Not Found")
                 return
             }
@@ -182,6 +186,18 @@ internal class LocalStreamProxy {
         try {
             val status = connection.responseCode
             val contentType = connection.contentType.orEmpty()
+            // Automatic redirect-following updates connection.url to the final resolved location
+            // (e.g. aniko-sc's mt.nekostream.site/segment/* 302s to the disguised p1.ipstatp.com CDN).
+            // Check both the pre- and post-redirect URL so disguised PNG+TS payloads are still stripped.
+            val resolvedUrl = runCatching { connection.url?.toString() }.getOrNull() ?: targetUrl
+            val isDisguised = HlsPngTsStrip.isDisguisedTsCdnHost(targetUrl) ||
+                    HlsPngTsStrip.isDisguisedTsCdnHost(resolvedUrl)
+            println(
+                "[LocalStreamProxy] fetch status=$status disguised=$isDisguised len=${connection.contentLengthLong} " +
+                        "path=${targetUrl.substringBefore('?').takeLast(70)} resolved=${
+                            resolvedUrl.substringBefore('?').takeLast(70)
+                        }"
+            )
             val source = if (status >= 400) connection.errorStream else connection.inputStream
             if (source == null) {
                 writeStatus(output, status, connection.responseMessage ?: "OK")
@@ -192,7 +208,13 @@ internal class LocalStreamProxy {
             // instead of forcing 200 + attempting rewrite on error body.
             if (status >= 400) {
                 val body = source.use { it.readBytes() }
-                writeHeaders(output, status, connection.responseMessage ?: "Error", contentType.ifBlank { "text/plain" }, body.size.toLong())
+                writeHeaders(
+                    output,
+                    status,
+                    connection.responseMessage ?: "Error",
+                    contentType.ifBlank { "text/plain" },
+                    body.size.toLong()
+                )
                 output.write(body)
                 output.flush()
                 return
@@ -213,7 +235,7 @@ internal class LocalStreamProxy {
                 val bytes = rewritten.toByteArray(StandardCharsets.UTF_8)
                 writeHeaders(output, 200, "OK", "application/vnd.apple.mpegurl", bytes.size.toLong())
                 output.write(bytes)
-            } else if (HlsPngTsStrip.isDisguisedTsCdnHost(targetUrl)) {
+            } else if (isDisguised) {
                 if (range.isNullOrBlank() && connection.contentLengthLong > 0) {
                     val headBuffer = ByteArray(16384)
                     var headBytesRead = 0
@@ -229,7 +251,7 @@ internal class LocalStreamProxy {
                             output,
                             status,
                             connection.responseMessage ?: "OK",
-                            proxiedContentType(targetUrl, contentType),
+                            proxiedContentType(resolvedUrl, contentType),
                             adjustedLength,
                             listOfNotNull(
                                 connection.getHeaderField("Accept-Ranges")?.let { "Accept-Ranges" to it }
@@ -259,7 +281,7 @@ internal class LocalStreamProxy {
                         output,
                         responseHeaders.status,
                         responseHeaders.message,
-                        proxiedContentType(targetUrl, contentType),
+                        proxiedContentType(resolvedUrl, contentType),
                         slice.size.toLong(),
                         responseHeaders.extra,
                     )
@@ -274,7 +296,7 @@ internal class LocalStreamProxy {
                     output,
                     status,
                     connection.responseMessage ?: "OK",
-                    proxiedContentType(targetUrl, contentType),
+                    proxiedContentType(resolvedUrl, contentType),
                     connection.contentLengthLong,
                     responseHeaders,
                 )
@@ -285,7 +307,9 @@ internal class LocalStreamProxy {
         } catch (e: Exception) {
             println(
                 "[LocalStreamProxy] upstream failed host=${targetUrl.substringAfter("://").substringBefore("/")} " +
-                    "path=${targetUrl.substringBefore('?').takeLast(80)} error=${e.javaClass.simpleName}: ${e.message}"
+                        "path=${
+                            targetUrl.substringBefore('?').takeLast(80)
+                        } error=${e.javaClass.simpleName}: ${e.message}"
             )
             try {
                 writeStatus(output, 502, "Bad Gateway")
