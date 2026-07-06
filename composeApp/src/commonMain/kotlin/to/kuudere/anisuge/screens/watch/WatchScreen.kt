@@ -2875,7 +2875,7 @@ fun WatchVideoPlayer(
 
             DisposableEffect(playbackUrl, uiState.currentEpisodeNumber) {
                 onDispose {
-                    if (uiState.offlinePath == null && playerState.position >= 5.0) {
+                    if (playerState.position >= 5.0) {
                         val audioLabel = playerState.audioTracks
                             .firstOrNull { it.first == playerState.selectedAudioTrack }
                             ?.second

@@ -523,75 +523,75 @@ object DownloadManager {
                         currentHeaders = resolved.headers
                         apiSubtitleTracks = resolved.subtitleTracks
                     } else {
-                    val legacyDub = server.endsWith("-dub", ignoreCase = true)
-                    val apiServer = if (legacyDub) server.dropLast(4) else server
-                    val meta = AppComponent.serverRepository.getServerById(server)
-                        ?: AppComponent.serverRepository.getServerById(apiServer)
-                    val useDub = when {
-                        legacyDub -> true
-                        meta?.type == "dub" -> true
-                        meta?.type == "sub" -> false
-                        else -> preferBatchDub
-                    }
+                        val legacyDub = server.endsWith("-dub", ignoreCase = true)
+                        val apiServer = if (legacyDub) server.dropLast(4) else server
+                        val meta = AppComponent.serverRepository.getServerById(server)
+                            ?: AppComponent.serverRepository.getServerById(apiServer)
+                        val useDub = when {
+                            legacyDub -> true
+                            meta?.type == "dub" -> true
+                            meta?.type == "sub" -> false
+                            else -> preferBatchDub
+                        }
 
-                    val response = infoService.getVideoStream(anilistId, task.episodeNumber, apiServer)
+                        val response = infoService.getVideoStream(anilistId, task.episodeNumber, apiServer)
 
-                    val streamData = if (useDub) response?.dub else response?.sub
-                    var streamInfo = streamData?.streams?.firstOrNull()
+                        val streamData = if (useDub) response?.dub else response?.sub
+                        var streamInfo = streamData?.streams?.firstOrNull()
 
-                    // Modern Suzu returns direct ninstream HLS with required senshi.live
-                    // headers from batch_scrape. Only fall back to the old embed refresh
-                    // when the API did not provide a playable stream.
-                    if (apiServer.equals("suzu", ignoreCase = true) && streamInfo == null) {
-                        val embedUrl = streamData?.episodeId
-                        if (!embedUrl.isNullOrBlank() && embedUrl.startsWith("http", ignoreCase = true)) {
-                            val embedStreams = infoService.fetchSuzuEmbedStreams(embedUrl)
-                            if (embedStreams != null && embedStreams.isNotEmpty()) {
-                                val referer = try {
-                                    val schemeHost =
-                                        embedUrl.substringBefore("://", "") + "://" + embedUrl.substringAfter("://")
-                                            .substringBefore("/")
-                                    if (schemeHost.contains("://")) schemeHost else "https://senshi.live"
-                                } catch (_: Exception) {
-                                    "https://senshi.live"
-                                }
-                                val freshStreams = embedStreams.map { embedStream ->
-                                    com.r3ap3redit.anisurgex.data.models.StreamInfo(
-                                        url = embedStream.url,
-                                        quality = embedStream.status ?: "Auto",
-                                        headers = com.r3ap3redit.anisurgex.data.models.StreamHeaders(
-                                            Referer = referer
+                        // Modern Suzu returns direct ninstream HLS with required senshi.live
+                        // headers from batch_scrape. Only fall back to the old embed refresh
+                        // when the API did not provide a playable stream.
+                        if (apiServer.equals("suzu", ignoreCase = true) && streamInfo == null) {
+                            val embedUrl = streamData?.episodeId
+                            if (!embedUrl.isNullOrBlank() && embedUrl.startsWith("http", ignoreCase = true)) {
+                                val embedStreams = infoService.fetchSuzuEmbedStreams(embedUrl)
+                                if (embedStreams != null && embedStreams.isNotEmpty()) {
+                                    val referer = try {
+                                        val schemeHost =
+                                            embedUrl.substringBefore("://", "") + "://" + embedUrl.substringAfter("://")
+                                                .substringBefore("/")
+                                        if (schemeHost.contains("://")) schemeHost else "https://senshi.live"
+                                    } catch (_: Exception) {
+                                        "https://senshi.live"
+                                    }
+                                    val freshStreams = embedStreams.map { embedStream ->
+                                        com.r3ap3redit.anisurgex.data.models.StreamInfo(
+                                            url = embedStream.url,
+                                            quality = embedStream.status ?: "Auto",
+                                            headers = com.r3ap3redit.anisurgex.data.models.StreamHeaders(
+                                                Referer = referer
+                                            )
                                         )
-                                    )
-                                }
-                                val targetStreams = if (useDub) {
-                                    freshStreams.filter { it.quality.equals("Dub", ignoreCase = true) }
-                                } else {
-                                    freshStreams.filter { !it.quality.equals("Dub", ignoreCase = true) }
-                                }
-                                if (targetStreams.isNotEmpty()) {
-                                    streamInfo = targetStreams.firstOrNull()
+                                    }
+                                    val targetStreams = if (useDub) {
+                                        freshStreams.filter { it.quality.equals("Dub", ignoreCase = true) }
+                                    } else {
+                                        freshStreams.filter { !it.quality.equals("Dub", ignoreCase = true) }
+                                    }
+                                    if (targetStreams.isNotEmpty()) {
+                                        streamInfo = targetStreams.firstOrNull()
+                                    }
                                 }
                             }
                         }
-                    }
 
-                    if (streamInfo == null) {
-                        abortDownload(taskId, "no stream")
-                        return@launch
-                    }
+                        if (streamInfo == null) {
+                            abortDownload(taskId, "no stream")
+                            return@launch
+                        }
 
-                    m3u8Url = streamInfo.url
-                    if (m3u8Url.isBlank()) {
-                        abortDownload(taskId, "no M3U8 URL")
-                        return@launch
-                    }
+                        m3u8Url = streamInfo.url
+                        if (m3u8Url.isBlank()) {
+                            abortDownload(taskId, "no M3U8 URL")
+                            return@launch
+                        }
 
-                    currentHeaders = (taskHeaders ?: emptyMap()).toMutableMap()
-                    streamInfo.headers?.Referer?.let { currentHeaders["Referer"] = it }
-                    streamInfo.headers?.userAgent?.let { currentHeaders["User-Agent"] = it }
-                    streamInfo.headers?.Origin?.let { currentHeaders["Origin"] = it }
-                    apiSubtitleTracks = BatchSubtitleExtract.trackUrls(streamData, m3u8Url = m3u8Url)
+                        currentHeaders = (taskHeaders ?: emptyMap()).toMutableMap()
+                        streamInfo.headers?.Referer?.let { currentHeaders["Referer"] = it }
+                        streamInfo.headers?.userAgent?.let { currentHeaders["User-Agent"] = it }
+                        streamInfo.headers?.Origin?.let { currentHeaders["Origin"] = it }
+                        apiSubtitleTracks = BatchSubtitleExtract.trackUrls(streamData, m3u8Url = m3u8Url)
                     }
                 }
 
@@ -653,6 +653,10 @@ object DownloadManager {
                 val filteredSubtitleTracks = if (subtitleLabels.isNotEmpty()) {
                     apiSubtitleTracks.filter { (_, label) -> label in subtitleLabels }
                 } else apiSubtitleTracks
+                downloadLog(
+                    taskId,
+                    "subtitle sources: apiTracks=${apiSubtitleTracks.size} filtered=${filteredSubtitleTracks.size} subtitleLabels=${subtitleLabels}"
+                )
                 collectDownloadedSubtitles(
                     epDir = epDir,
                     apiSubtitleTracks = filteredSubtitleTracks,
@@ -661,6 +665,7 @@ object DownloadManager {
                     headers = currentHeaders,
                     out = subsToDownload,
                 )
+                downloadLog(taskId, "subtitle download done: downloaded ${subsToDownload.size} subtitle files")
 
                 // 3. Download Video & Audio
 
@@ -1262,6 +1267,7 @@ object DownloadManager {
                     video.url == unwrapped.url || video.url == preResolvedUrl
                 } ?: pickExtensionDownloadVideo(resolvedVideos)
             }
+
             else -> pickExtensionDownloadVideo(resolvedVideos)
         } ?: throw IllegalStateException("Extension returned no downloadable stream")
 
@@ -1324,6 +1330,10 @@ object DownloadManager {
             val rawBytes = httpClient.get(url) {
                 requestHeaders.forEach { (k, v) -> header(k, v) }
             }.readRawBytes()
+            if (rawBytes.isEmpty()) {
+                println("[Download] subtitle empty body ($label)")
+                return null
+            }
             val head = rawBytes.decodeToString(0, minOf(rawBytes.size, 64))
             if (head.contains("#EXTM3U", ignoreCase = true)) {
                 val bodyText = rawBytes.decodeToString()
@@ -1341,6 +1351,7 @@ object DownloadManager {
                 val safeLabel = label.replace("[^A-Za-z0-9_]".toRegex(), "_").ifBlank { "Default" }
                 val subFile = "$epDir/subtitle_$safeLabel.vtt"
                 KmpFileSystem.write(subFile, merged.encodeToByteArray())
+                println("[Download] subtitle saved: $subFile label=$label format=vtt (merged segments)")
                 subFile to label
             } else {
                 val ext = when {
@@ -1351,10 +1362,11 @@ object DownloadManager {
                 val safeLabel = label.replace("[^A-Za-z0-9_]".toRegex(), "_").ifBlank { "Default" }
                 val subFile = "$epDir/subtitle_$safeLabel.$ext"
                 KmpFileSystem.write(subFile, rawBytes)
+                println("[Download] subtitle saved: $subFile label=$label format=$ext size=${rawBytes.size}")
                 subFile to label
             }
         } catch (e: Exception) {
-            println("[Download] subtitle fetch failed ($label): ${e.message}")
+            println("[Download] subtitle fetch FAILED ($label): ${e.message}")
             null
         }
     }

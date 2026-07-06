@@ -321,7 +321,7 @@ class WatchViewModel(
             val url = offlineSubtitleUrl(normalized)
             if (!seenSubtitleUrls.add(url)) return
             val name = normalized.substringAfterLast("/")
-            val label = name.substringAfter("subtitle_", name).substringBeforeLast(".").ifEmpty { "Default" }
+            val label = name.substringBeforeLast(".").replace("subtitle_", "", ignoreCase = true).ifBlank { "Default" }
             subs.add(
                 com.r3ap3redit.anisurgex.data.models.SubtitleData(
                     languageName = label,
@@ -340,9 +340,9 @@ class WatchViewModel(
             try {
                 val entries = KmpFileSystem.listDir(dir)
                 entries.forEach { name ->
-                    if (name.startsWith("subtitle") && (name.endsWith(".ass") || name.endsWith(".vtt") || name.endsWith(
-                            ".srt"
-                        ))
+                    val lower = name.lowercase()
+                    if ((lower.startsWith("subtitle") || lower.startsWith("subtitle_")) &&
+                        (name.endsWith(".ass") || name.endsWith(".vtt") || name.endsWith(".srt"))
                     ) {
                         val label = name.substringAfter("subtitle_", "").substringBeforeLast(".").ifEmpty { "Default" }
                         val fileUrl = offlineSubtitleUrl("$dir/$name")
@@ -360,6 +360,12 @@ class WatchViewModel(
             } catch (e: Exception) {
                 e.printStackTrace()
             }
+        }
+
+        if (subs.isEmpty()) {
+            println("[WatchVM] loadOfflineStream: no subtitle files found in $dir (sidecar=${DownloadManager.tasks.value.firstOrNull { it.localPath == path || it.localPath == normalizedPath }?.sidecarPaths})")
+        } else {
+            println("[WatchVM] loadOfflineStream: found ${subs.size} subtitle(s) — ${subs.joinToString { "${it.languageName} (${it.format})" }}")
         }
 
         val defaultSub =
@@ -504,7 +510,7 @@ class WatchViewModel(
         val detailsAnimeId = data.anime?.animeId
         val detailsAnilistId = data.anime?.anilistId
         val detailsMalId = data.anime?.malId
-        return runCatching {
+        val serverProgress = runCatching {
             homeService.fetchAllContinueWatching()
                 .filter { item ->
                     val itemAnimeId = item.animeId
@@ -523,9 +529,26 @@ class WatchViewModel(
                 }
                 .associate { it.displayEpisode to WatchEpisodeProgress(it.progress, it.duration) }
         }.getOrElse {
-            println("[WatchVM] fetchEpisodeProgress error: ${it.message}")
+            println("[WatchVM] fetchEpisodeProgress server error: ${it.message}")
             emptyMap()
         }
+
+        // Merge local (offline) progress — local takes priority when newer/higher
+        val localProgress = com.r3ap3redit.anisurgex.data.services.LocalProgressStore
+            .getForAnime(requestedAnimeId)
+            .mapValues { (_, entry) -> WatchEpisodeProgress(entry.currentTime, entry.duration) }
+
+        if (localProgress.isEmpty()) return serverProgress
+        if (serverProgress.isEmpty()) return localProgress
+
+        val merged = serverProgress.toMutableMap()
+        for ((ep, local) in localProgress) {
+            val server = merged[ep]
+            if (server == null || local.currentTime > server.currentTime) {
+                merged[ep] = local
+            }
+        }
+        return merged
     }
 
     /**
@@ -1483,7 +1506,6 @@ class WatchViewModel(
 
     fun saveProgress(currentTime: Double, duration: Double, language: String = "sub") {
         val currState = _uiState.value
-        if (currState.offlinePath != null) return
         // Standalone extension use has no main app history (only internal extension caches)
         if (!currState.standaloneExtensionTitle.isNullOrBlank()) return
 
@@ -1506,6 +1528,22 @@ class WatchViewModel(
         val progressKey = "$animeId|$episodeId|${currentTime.toInt()}"
         if (progressKey == lastSavedProgressKey) return
         lastSavedProgressKey = progressKey
+
+        // Always persist locally so resume position is available for offline playback
+        com.r3ap3redit.anisurgex.data.services.LocalProgressStore.save(
+            animeId = animeId,
+            episodeId = episodeId,
+            currentTime = currentTime,
+            duration = effectiveDuration,
+            server = server,
+            language = language,
+        )
+
+        if (currState.offlinePath != null) {
+            println("[WatchVM] saveProgress local-only (offline) anime=$animeId ep=$episodeId time=${currentTime.toInt()} dur=${effectiveDuration.toInt()}")
+            return
+        }
+
         println("[WatchVM] saveProgress queued anime=$animeId ep=$episodeId time=${currentTime.toInt()} dur=${effectiveDuration.toInt()} server=$server lang=$language")
 
         viewModelScope.launch {
@@ -1519,7 +1557,11 @@ class WatchViewModel(
                 server = server,
                 language = language,
             )
-            println("[WatchVM] saveProgress done anime=$animeId ep=$episodeId time=${currentTime.toInt()} ok=${result != null}")
+            println("[WatchVM] saveProgress server done anime=$animeId ep=$episodeId time=${currentTime.toInt()} ok=${result != null}")
+            // Server sync succeeded — remove from local pending (keeps it clean)
+            if (result != null) {
+                com.r3ap3redit.anisurgex.data.services.LocalProgressStore.remove(animeId, episodeId)
+            }
             val reward = result?.reward
             if (reward?.granted == true && reward.amount > 0) {
                 _uiState.update {

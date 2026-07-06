@@ -16,6 +16,7 @@ import com.r3ap3redit.anisurgex.data.models.ContinueWatchingItem
 import com.r3ap3redit.anisurgex.data.models.LayoutConfig
 import com.r3ap3redit.anisurgex.data.models.RowId
 import com.r3ap3redit.anisurgex.data.models.toAnimeItem
+import com.r3ap3redit.anisurgex.AppComponent
 import com.r3ap3redit.anisurgex.data.services.HomeService
 import com.r3ap3redit.anisurgex.data.services.SearchService
 import com.r3ap3redit.anisurgex.data.models.SessionCheckResult
@@ -212,11 +213,62 @@ class HomeViewModel(
     }
 
     private fun fetchPersonalizedData() {
-        scope.launch { loadContinueWatching() }
+        scope.launch {
+            loadContinueWatching()
+            syncOfflineProgressToServer()
+        }
     }
 
     fun refreshContinueWatching() {
         fetchPersonalizedData()
+    }
+
+    /**
+     * Push any locally-stored offline watch progress to the BFF, then clear local entries.
+     * Called automatically when the app comes online and on login.
+     */
+    suspend fun syncOfflineProgressToServer() {
+        val session = sessionStore.get() ?: return
+        if (!sessionStore.isValid(session) || authService.authState.value !is SessionCheckResult.Valid) {
+            return
+        }
+        val pending = com.r3ap3redit.anisurgex.data.services.LocalProgressStore.allPending()
+        if (pending.isEmpty()) return
+
+        println("[HomeVM] Syncing ${pending.size} offline progress entries to server...")
+        var synced = 0
+        for (entry in pending) {
+            try {
+                val epNum = entry.episodeId.removePrefix("ep-").toIntOrNull() ?: continue
+                val result = AppComponent.infoService.saveProgress(
+                    animeId = entry.animeId,
+                    anilistId = null,
+                    malId = null,
+                    episodeId = entry.episodeId,
+                    currentTime = entry.currentTime,
+                    duration = entry.duration,
+                    server = entry.server,
+                    language = entry.language,
+                )
+                if (result != null) {
+                    com.r3ap3redit.anisurgex.data.services.LocalProgressStore.remove(
+                        entry.animeId, entry.episodeId
+                    )
+                    synced++
+                }
+            } catch (e: Exception) {
+                println("[HomeVM] Offline sync failed for ${entry.animeId}/${entry.episodeId}: ${e.message}")
+            }
+        }
+        if (synced > 0) {
+            println("[HomeVM] Synced $synced/${pending.size} offline progress entries")
+            // Refresh continue watching so the UI reflects the newly synced progress
+            try {
+                val latest = homeService.fetchHomeContinueWatching().sortedByRecent()
+                applyContinueWatching(latest)
+            } catch (_: Exception) {
+            }
+        }
     }
 
     fun refreshAllContinueWatching() {
@@ -247,6 +299,7 @@ class HomeViewModel(
     /** Pull ReAnime library merge then refresh continue (watchlist screen / explicit refresh). */
     fun syncLibraryAndRefreshContinue() {
         scope.launch {
+            syncOfflineProgressToServer()
             val synced = librarySyncService.syncWithReanime(force = true)
             if (synced) {
                 try {

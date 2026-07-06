@@ -233,7 +233,9 @@ fun App(
         val authState by AppComponent.authService.authState.collectAsState()
         val notificationsEnabled by AppComponent.settingsStore.notificationsEnabledFlow.collectAsState(initial = true)
         val notificationsNewEpisodes by AppComponent.settingsStore.notificationsNewEpisodeFlow.collectAsState(initial = true)
-        val notificationReminderMinutes by AppComponent.settingsStore.notificationReminderMinutesFlow.collectAsState(initial = 0)
+        val notificationReminderMinutes by AppComponent.settingsStore.notificationReminderMinutesFlow.collectAsState(
+            initial = 0
+        )
         val currentUserProfile = (authState as? SessionCheckResult.Valid)?.user
         val announcementsState by announcementsVm.uiState.collectAsState()
 
@@ -300,30 +302,38 @@ fun App(
                         Screen.Home(startTab = "Settings", startSettingsTab = "extensions").route
                     ) { launchSingleTop = true }
                 }
+
                 deeplink.startsWith("anisurge://anime/", ignoreCase = true) -> {
                     val animeId = deeplink.removePrefix("anisurge://anime/").substringBefore("/")
                     if (animeId.isNotBlank()) {
                         navController.navigate(Screen.Info(animeId).route) { launchSingleTop = true }
                     }
                 }
+
                 deeplink.equals("anisurge://home", ignoreCase = true) -> {
                     navController.navigate(Screen.Home().route) { launchSingleTop = true }
                 }
+
                 deeplink.equals("anisurge://search", ignoreCase = true) -> {
                     navController.navigate(Screen.Home(startTab = "Search").route) { launchSingleTop = true }
                 }
+
                 deeplink.equals("anisurge://watchlist", ignoreCase = true) -> {
                     navController.navigate(Screen.Home(startTab = "Bookmarks").route) { launchSingleTop = true }
                 }
+
                 deeplink.equals("anisurge://downloads", ignoreCase = true) -> {
                     navController.navigate(Screen.Home(startTab = "Downloads").route) { launchSingleTop = true }
                 }
+
                 deeplink.equals("anisurge://chat", ignoreCase = true) -> {
                     navController.navigate(Screen.LiveChat.route) { launchSingleTop = true }
                 }
+
                 deeplink.equals("anisurge://announcements", ignoreCase = true) -> {
                     navController.navigate(Screen.Announcements.route) { launchSingleTop = true }
                 }
+
                 deeplink.startsWith("anisurge://settings", ignoreCase = true) -> {
                     val key = deeplink.removePrefix("anisurge://settings").trim('/').substringBefore("/")
                     val tabKey = key.ifBlank { "profile" }
@@ -582,12 +592,15 @@ fun App(
                                     )
                                 },
                                 onWatchOffline = { id, ep, path, title ->
+                                    val resumeAt = com.r3ap3redit.anisurgex.data.services.LocalProgressStore
+                                        .get(id, "ep-$ep")?.currentTime
                                     navController.navigate(
                                         Screen.Watch(
                                             id,
                                             ep,
                                             offlinePath = path,
-                                            offlineTitle = title
+                                            offlineTitle = title,
+                                            resumeAtSeconds = resumeAt,
                                         ).route
                                     )
                                 },
