@@ -7,6 +7,7 @@ import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
+import io.ktor.client.request.patch
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
@@ -32,6 +33,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.encodeToJsonElement
+import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.encodeToString
 import com.r3ap3redit.anisurgex.data.models.BffErrorResponse
 import com.r3ap3redit.anisurgex.data.models.ChatImageAttachment
@@ -43,9 +45,11 @@ import com.r3ap3redit.anisurgex.data.models.ChatMessagesResponse
 import com.r3ap3redit.anisurgex.data.models.ChatTypingWs
 import com.r3ap3redit.anisurgex.data.models.ChatReadReceiptWs
 import com.r3ap3redit.anisurgex.data.models.ChatReadReceipt
+import com.r3ap3redit.anisurgex.data.models.ChatPinnedMessage
 import com.r3ap3redit.anisurgex.data.models.ChatPostMessageRequest
 import com.r3ap3redit.anisurgex.data.models.ChatRoomResponse
 import com.r3ap3redit.anisurgex.data.models.ChatWsEnvelope
+import com.r3ap3redit.anisurgex.data.models.ChatPinnedWs
 import com.r3ap3redit.anisurgex.data.models.BffXpSummary
 import com.r3ap3redit.anisurgex.data.services.AnisurgeApi.applyAnisurgeAuth
 import com.r3ap3redit.anisurgex.platform.CHAT_IMAGE_MAX_BYTES
@@ -143,14 +147,16 @@ class ChatService(
             }
             if (response.status.isSuccess()) {
                 val raw = response.bodyAsText()
-                // BFF returns { ...messageFields, xp||xpSummary: { didLevelUp, level, ... } }
-                // ChatMessage.xp is Int but the top-level "xp" is an object — strip it.
+                // BFF: ChatMessageDto has "xp" (number), but POST response may also have
+                // "xpSummary" (object { ok, granted, ... }) or old "xp" (object).
+                // Parse xpSummary separately, then strip both so ChatMessage deserializes cleanly.
                 val rawObj = json.parseToJsonElement(raw).jsonObject
-                val cleaned = JsonObject(rawObj.filterKeys { it != "xp" })
+                val xpSummary = rawObj["xpSummary"] ?: rawObj["xp"]
+                val xp = xpSummary?.let { json.decodeFromJsonElement<BffXpSummary>(it) }
+                val cleaned = JsonObject(rawObj.filterKeys { it != "xp" && it != "xpSummary" })
                 val msgJson = json.encodeToString(JsonObject.serializer(), cleaned)
-                val parsed = json.decodeFromString<ChatPostRawResponse>(raw)
                 val msg = json.decodeFromString<ChatMessage>(msgJson)
-                Result.success(ChatPostResult(message = msg, xp = parsed.effectiveXp))
+                Result.success(ChatPostResult(message = msg, xp = xp))
             } else {
                 Result.failure(Exception(parseError(response)))
             }
@@ -300,6 +306,12 @@ class ChatService(
                             }
 
                             "error" -> envelope.message?.let { trySend(ChatLiveEvent.Error(it)) }
+                            "pinned" -> {
+                                val pinnedWs = runCatching {
+                                    json.decodeFromString<ChatPinnedWs>(text)
+                                }.getOrNull()
+                                trySend(ChatLiveEvent.Pinned(pinnedWs?.pinned))
+                            }
                         }
                     }
                 } finally {
@@ -334,6 +346,32 @@ class ChatService(
             println("[ChatService] sendLiveRaw failed: ${e.message}")
         }
     }
+
+    /** Toggle pin on a message (staff-only). Returns the new pinned message or null. */
+    suspend fun togglePinMessage(messageId: String, pin: Boolean = true): Result<ChatPinnedMessage?> {
+        val stored = sessionStore.get()
+            ?: return Result.failure(IllegalStateException("Not signed in"))
+        return try {
+            val response =
+                httpClient.patch("${AnisurgeApi.v1Base}/chat/rooms/$GLOBAL_ROOM_SLUG/messages/$messageId/pin") {
+                    applyAnisurgeAuth(stored)
+                    contentType(ContentType.Application.Json)
+                    setBody(mapOf("pin" to pin))
+                }
+            if (response.status.isSuccess()) {
+                val raw = response.bodyAsText()
+                val pinned = runCatching {
+                    json.decodeFromString<PinResponse>(raw)
+                }.getOrNull()?.pinned
+                Result.success(pinned)
+            } else {
+                Result.failure(Exception(parseError(response)))
+            }
+        } catch (e: Exception) {
+            println("[ChatService] togglePinMessage error: ${e.message}")
+            Result.failure(e)
+        }
+    }
 }
 
 @Serializable
@@ -344,10 +382,6 @@ private data class ChatImageUploadRequest(
 )
 
 @Serializable
-private data class ChatPostRawResponse(
-    // Old BFF sends "xp", new BFF sends "xpSummary" — accept both
-    val xp: BffXpSummary? = null,
-    @SerialName("xpSummary") val xpSummary: BffXpSummary? = null,
-) {
-    val effectiveXp: BffXpSummary? get() = xpSummary ?: xp
-}
+private data class PinResponse(
+    val pinned: ChatPinnedMessage? = null,
+)

@@ -3,6 +3,16 @@ package com.r3ap3redit.anisurgex.data.models
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
+@Serializable
+data class ChatPinnedMessage(
+    @SerialName("messageId") val messageId: String = "",
+    val body: String = "",
+    val username: String = "",
+    @SerialName("avatarUrl") val avatarUrl: String? = null,
+    @SerialName("pinnedBy") val pinnedBy: String = "",
+    @SerialName("pinnedByUsername") val pinnedByUsername: String = "",
+)
+
 const val SURGE_BOT_USER_ID = "surge-ai"
 const val SURGE_BOT_AVATAR_URL = "https://files.catbox.moe/j3e1xt.mp4"
 
@@ -11,6 +21,7 @@ data class ChatRoomResponse(
     val slug: String = "",
     val name: String = "",
     @SerialName("onlineCount") val onlineCount: Int = 0,
+    val pinned: ChatPinnedMessage? = null,
 )
 
 /** Premium gradient username (Discord-style); rendered when `isPremium` and colors are set. */
@@ -261,11 +272,18 @@ data class ChatReadReceipt(
     val readByUsername: String,
 )
 
+@Serializable
+data class ChatPinnedWs(
+    val type: String = "",
+    val pinned: ChatPinnedMessage? = null,
+)
+
 sealed class ChatLiveEvent {
     data class Message(val message: ChatMessage) : ChatLiveEvent()
     data class Delete(val messageId: String) : ChatLiveEvent()
     data class Typing(val users: List<ChatTypingUser>) : ChatLiveEvent()
     data class ReadReceipt(val receipt: ChatReadReceipt) : ChatLiveEvent()
+    data class Pinned(val pinned: ChatPinnedMessage?) : ChatLiveEvent()
     data class Error(val message: String) : ChatLiveEvent()
     data object Connected : ChatLiveEvent()
     data object Disconnected : ChatLiveEvent()

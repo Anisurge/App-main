@@ -18,6 +18,7 @@ import com.r3ap3redit.anisurgex.data.models.ChatMessage
 import com.r3ap3redit.anisurgex.data.models.ChatMessageMetadata
 import com.r3ap3redit.anisurgex.data.models.ChatReadReceipt
 import com.r3ap3redit.anisurgex.data.models.ChatTypingUser
+import com.r3ap3redit.anisurgex.data.models.ChatPinnedMessage
 import com.r3ap3redit.anisurgex.data.models.AnimeItem
 import com.r3ap3redit.anisurgex.data.models.SessionCheckResult
 import com.r3ap3redit.anisurgex.data.models.Sticker
@@ -76,6 +77,7 @@ data class LiveChatUiState(
     val typingUsers: List<ChatTypingUser> = emptyList(),
     val readReceipts: List<ChatReadReceipt> = emptyList(),
     val sentReadReceipts: Set<String> = emptySet(),
+    val pinnedMessage: ChatPinnedMessage? = null,
 )
 
 class LiveChatViewModel(
@@ -289,6 +291,7 @@ class LiveChatViewModel(
                     isLoading = false,
                     roomName = room?.name ?: Screen.LiveChat.displayName,
                     onlineCount = room?.onlineCount ?: 0,
+                    pinnedMessage = room?.pinned,
                     messages = historyMessages,
                     hasMoreOlder = history?.hasMore == true,
                     error = if (history == null) {
@@ -349,6 +352,7 @@ class LiveChatViewModel(
             state.copy(
                 roomName = room?.name ?: state.roomName,
                 onlineCount = room?.onlineCount ?: state.onlineCount,
+                pinnedMessage = room?.pinned ?: state.pinnedMessage,
                 messages = enriched,
                 hasMoreOlder = history?.hasMore ?: state.hasMoreOlder,
             )
@@ -889,6 +893,14 @@ class LiveChatViewModel(
                         }
                     }
 
+                    is ChatLiveEvent.Pinned -> {
+                        _uiState.update { state ->
+                            state.copy(
+                                pinnedMessage = event.pinned,
+                            )
+                        }
+                    }
+
                     is ChatLiveEvent.Delete -> {
                         _uiState.update { state ->
                             state.copy(
@@ -917,6 +929,19 @@ class LiveChatViewModel(
             result.onFailure { e ->
                 _uiState.update { it.copy(error = e.message ?: "Failed to delete") }
             }
+        }
+    }
+
+    fun pinMessage(messageId: String, pin: Boolean = true) {
+        viewModelScope.launch {
+            chatService.togglePinMessage(messageId, pin).fold(
+                onSuccess = { pinned ->
+                    _uiState.update { it.copy(pinnedMessage = pinned) }
+                },
+                onFailure = { e ->
+                    _uiState.update { it.copy(error = e.message ?: "Failed to pin message") }
+                },
+            )
         }
     }
 

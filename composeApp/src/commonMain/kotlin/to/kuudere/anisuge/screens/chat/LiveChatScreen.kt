@@ -96,6 +96,7 @@ import io.ktor.client.request.get
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlinx.datetime.Instant
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -109,6 +110,7 @@ import com.r3ap3redit.anisurgex.data.models.ChatExtensionShare
 import com.r3ap3redit.anisurgex.data.models.ChatImageAttachment
 import com.r3ap3redit.anisurgex.data.models.ChatMessage
 import com.r3ap3redit.anisurgex.data.models.ChatTypingUser
+import com.r3ap3redit.anisurgex.data.models.ChatPinnedMessage
 import com.r3ap3redit.anisurgex.extensions.ExtensionEngine
 import com.r3ap3redit.anisurgex.platform.ChatImagePick
 import com.r3ap3redit.anisurgex.utils.Uri
@@ -145,6 +147,7 @@ fun LiveChatScreen(
     var messageCountBeforeOlder by remember { mutableIntStateOf(0) }
     var stickerPickerOpen by remember { mutableStateOf(false) }
     var previewChatImage by remember { mutableStateOf<ChatImageAttachment?>(null) }
+    var highlightMessageId by remember { mutableStateOf<String?>(null) }
     val pickChatImage = rememberChatImagePicker(
         allowVideo = false,
         onResult = viewModel::onImagePicked,
@@ -212,6 +215,34 @@ fun LiveChatScreen(
         if (didInitialScroll && visibleMessageIds.isNotEmpty()) {
             viewModel.onVisibleMessagesChanged(visibleMessageIds)
         }
+    }
+
+    // Scroll to highlighted message with flash — load older pages if needed
+    LaunchedEffect(highlightMessageId) {
+        val targetId = highlightMessageId ?: return@LaunchedEffect
+        var idx = displayMessages.indexOfFirst { it.id == targetId }
+        // If not found, load older messages until we find it or run out
+        if (idx < 0 && state.hasMoreOlder && !state.isLoadingOlder) {
+            viewModel.loadOlderMessages()
+            delay(800)
+            idx = displayMessages.indexOfFirst { it.id == targetId }
+        }
+        if (idx < 0 && state.hasMoreOlder && !state.isLoadingOlder) {
+            viewModel.loadOlderMessages()
+            delay(800)
+            idx = displayMessages.indexOfFirst { it.id == targetId }
+        }
+        if (idx < 0) {
+            highlightMessageId = null
+            return@LaunchedEffect
+        }
+        listState.animateScrollToItem(idx)
+        delay(300)
+        highlightMessageId = null
+        delay(150)
+        highlightMessageId = targetId
+        delay(150)
+        highlightMessageId = null
     }
 
     state.selectedMember?.let { member ->
@@ -398,6 +429,18 @@ fun LiveChatScreen(
 
                         CompositionLocalProvider(LocalOverscrollFactory provides null) {
                             Column(modifier = Modifier.weight(1f)) {
+                                // Pinned message banner (staff-pinned, visible to all)
+                                state.pinnedMessage?.let { pinned ->
+                                    PinnedMessageBanner(
+                                        pinned = pinned,
+                                        isStaff = state.isCurrentUserStaff,
+                                        onDismiss = { viewModel.pinMessage(pinned.messageId, pin = false) },
+                                        onClick = { highlightMessageId = pinned.messageId },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 12.dp, vertical = 4.dp),
+                                    )
+                                }
                                 // Typing indicator
                                 if (state.typingUsers.isNotEmpty()) {
                                     TypingIndicatorBar(
@@ -474,11 +517,15 @@ fun LiveChatScreen(
                                                 showAvatar = isLastInGroup,
                                                 isScrolling = isUserScrolling,
                                                 isStickerVisible = visibleMessageIds.contains(message.id),
+                                                isHighlighted = message.id == highlightMessageId,
                                                 onProfileClick = { viewModel.showMemberProfile(message) },
                                                 onImageClick = { previewChatImage = it },
                                                 onActionClick = onAction,
                                                 onDelete = if (state.isCurrentUserStaff) {
                                                     { viewModel.deleteMessage(message.id) }
+                                                } else null,
+                                                onPin = if (state.isCurrentUserStaff) {
+                                                    { viewModel.pinMessage(message.id, true) }
                                                 } else null,
                                                 readByUsername = state.readReceipts
                                                     .firstOrNull { it.messageId == message.id }
@@ -678,6 +725,80 @@ private fun TypingIndicatorBar(
     }
 }
 
+@Composable
+private fun PinnedMessageBanner(
+    pinned: ChatPinnedMessage,
+    isStaff: Boolean,
+    onDismiss: () -> Unit,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color(0xFF1A0A2E))
+            .border(1.dp, Color(0xFFBF80FF).copy(alpha = 0.4f), RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        // Pin icon
+        Text(
+            text = "📌",
+            fontSize = 14.sp,
+            modifier = Modifier.padding(top = 1.dp),
+        )
+        Spacer(Modifier.width(8.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(bottom = 2.dp),
+            ) {
+                Text(
+                    text = "Pinned by ${pinned.pinnedByUsername}",
+                    color = Color(0xFFBF80FF),
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    text = "•",
+                    color = Color.White.copy(alpha = 0.3f),
+                    fontSize = 10.sp,
+                )
+                Text(
+                    text = pinned.username,
+                    color = Color.White.copy(alpha = 0.7f),
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+            Text(
+                text = pinned.body.take(200),
+                color = Color.White.copy(alpha = 0.85f),
+                fontSize = 13.sp,
+                lineHeight = 18.sp,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (isStaff) {
+            // Staff can unpin
+            IconButton(
+                onClick = onDismiss,
+                modifier = Modifier.size(24.dp),
+            ) {
+                Icon(
+                    Icons.Default.Close,
+                    contentDescription = "Unpin",
+                    tint = Color.White.copy(alpha = 0.5f),
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ChatMessageRow(
@@ -687,15 +808,23 @@ private fun ChatMessageRow(
     showAvatar: Boolean,
     isScrolling: Boolean,
     isStickerVisible: Boolean,
+    isHighlighted: Boolean = false,
     onProfileClick: () -> Unit,
     onImageClick: (ChatImageAttachment) -> Unit,
     onActionClick: (String) -> Unit,
     onDelete: (() -> Unit)? = null,
+    onPin: (() -> Unit)? = null,
     readByUsername: String? = null,
 ) {
     val bubbleColor = if (isMine) Color(0xFF8B1520) else Color(0xFF1E1E1E)
     val accent = chatAccentColor(message.userId, isMine)
     val topPadding = if (showHeader) 8.dp else 0.dp
+
+    val highlightBorder = if (isHighlighted) {
+        Modifier.border(2.dp, Color(0xFFFFD54F), RoundedCornerShape(12.dp))
+    } else {
+        Modifier
+    }
 
     var showDeleteDialog by remember { mutableStateOf(false) }
 
@@ -704,7 +833,7 @@ private fun ChatMessageRow(
         interactionSource = rowInteraction,
         indication = null,
         onClick = {},
-        onLongClick = { if (onDelete != null) showDeleteDialog = true },
+        onLongClick = { if (onDelete != null || onPin != null) showDeleteDialog = true },
     )
 
     if (showDeleteDialog) {
@@ -722,14 +851,27 @@ private fun ChatMessageRow(
                     ) {
                         Text("Copy text", color = Color.White)
                     }
-                    TextButton(
-                        onClick = {
-                            showDeleteDialog = false
-                            onDelete?.invoke()
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text("Delete", color = Color(0xFFEF4444), fontWeight = FontWeight.Bold)
+                    onPin?.let {
+                        TextButton(
+                            onClick = {
+                                showDeleteDialog = false
+                                it()
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text("Pin message", color = Color(0xFFBF80FF), fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    onDelete?.let {
+                        TextButton(
+                            onClick = {
+                                showDeleteDialog = false
+                                it()
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text("Delete", color = Color(0xFFEF4444), fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
             },
@@ -742,7 +884,7 @@ private fun ChatMessageRow(
         )
     }
 
-    Column(modifier = Modifier.fillMaxWidth().then(rowModifier).padding(top = topPadding)) {
+    Column(modifier = Modifier.fillMaxWidth().then(rowModifier).then(highlightBorder).padding(top = topPadding)) {
         Row(
             Modifier.fillMaxWidth(),
             horizontalArrangement = if (isMine) Arrangement.End else Arrangement.Start,
