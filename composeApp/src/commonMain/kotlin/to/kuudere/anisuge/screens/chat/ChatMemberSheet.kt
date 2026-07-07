@@ -279,6 +279,27 @@ private fun ProfileHeader(member: ChatMemberProfile) {
                 fontSize = 13.sp,
             )
         }
+
+        // AniList / MAL profile links
+        val hasAnilist = member.anilistId != null
+        val hasMal = member.malId != null
+        if (!member.isBot && (hasAnilist || hasMal)) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (hasAnilist) {
+                    val anilistUrl = "https://anilist.co/user/${member.anilistId}"
+                    val label = member.anilistUsername?.let { "@$it" } ?: "AniList"
+                    ProfileBadge(label, Color(0xFF3DB4F2), Color(0xFF0A1A2A))
+                }
+                if (hasMal) {
+                    val malUrl = "https://myanimelist.net/profile/${member.malUsername ?: member.malId}"
+                    val label = member.malUsername?.let { "@$it" } ?: "MAL"
+                    ProfileBadge(label, Color(0xFF2E51A2), Color(0xFF0A1020))
+                }
+            }
+        }
         if (!member.isBot) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ProfileBadge(formatBerries(member.coins), Color(0xFFFFB300), Color(0xFF2A2000))

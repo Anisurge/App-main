@@ -132,6 +132,10 @@ data class ChatMemberProfile(
     val nameColor: String? = null,
     val isBot: Boolean = false,
     val hidden: Boolean = false,
+    val anilistId: String? = null,
+    val anilistUsername: String? = null,
+    val malId: String? = null,
+    val malUsername: String? = null,
     val watchHistory: List<ChatProfileLibraryItem> = emptyList(),
     val watchlist: List<ChatProfileLibraryItem> = emptyList(),
     val isLoadingDetails: Boolean = false,
@@ -171,6 +175,10 @@ data class ChatMemberProfileUserDto(
     val bio: String? = null,
     val website: String? = null,
     val hidden: Boolean = false,
+    @SerialName("anilistId") val anilistId: String? = null,
+    @SerialName("anilistUsername") val anilistUsername: String? = null,
+    @SerialName("malId") val malId: String? = null,
+    @SerialName("malUsername") val malUsername: String? = null,
 )
 
 @Serializable
@@ -197,6 +205,10 @@ data class ChatMemberProfileResponse(
         website = user.website,
         isBot = user.isBot || fallback?.isBot == true,
         hidden = user.hidden,
+        anilistId = user.anilistId,
+        anilistUsername = user.anilistUsername,
+        malId = user.malId,
+        malUsername = user.malUsername,
         watchHistory = watchHistory,
         watchlist = watchlist,
     )
