@@ -67,8 +67,8 @@ fun ChatMemberSheet(
             } else {
                 member.watchlist.filter {
                     it.title.contains(query, ignoreCase = true) ||
-                        it.animeId.contains(query, ignoreCase = true) ||
-                        (it.subtitle?.contains(query, ignoreCase = true) == true)
+                            it.animeId.contains(query, ignoreCase = true) ||
+                            (it.subtitle?.contains(query, ignoreCase = true) == true)
                 }
             }
         }
@@ -190,7 +190,10 @@ fun ChatMemberSheet(
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
                             placeholder = {
-                                Text("Search ${member.watchlist.size} saved titles", color = Color.White.copy(alpha = 0.38f))
+                                Text(
+                                    "Search ${member.watchlist.size} saved titles",
+                                    color = Color.White.copy(alpha = 0.38f)
+                                )
                             },
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedTextColor = AppColors.text,
@@ -280,9 +283,8 @@ private fun ProfileHeader(member: ChatMemberProfile) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ProfileBadge(formatBerries(member.coins), Color(0xFFFFB300), Color(0xFF2A2000))
                 ProfileBadge("${member.karmaPoints} karma", Color(0xFFFFD54F), Color(0xFF2A2200))
-                if (member.level > 1) {
-                    ProfileBadge("Lvl.${member.level}", Color(0xFFBF80FF), Color(0xFF1A1020))
-                }
+                ProfileBadge("Lvl.${member.level}", Color(0xFFBF80FF), Color(0xFF1A1020))
+                ProfileBadge(formatXp(member.xp), Color(0xFF4ADE80), Color(0xFF0A1A0A))
             }
         }
         if (member.isPremium) {
@@ -317,6 +319,7 @@ private fun ProfileStatsRow(member: ChatMemberProfile) {
     ) {
         ProfileMiniStat("Watchlist", member.watchlist.size.toString(), Modifier.weight(1f))
         ProfileMiniStat("Recent", member.watchHistory.size.toString(), Modifier.weight(1f))
+        ProfileMiniStat("XP", formatXpCompact(member.xp), Modifier.weight(1f))
         ProfileMiniStat("Karma", member.karmaPoints.toString(), Modifier.weight(1f))
     }
 }
@@ -610,4 +613,16 @@ private fun formatBerries(amount: Int): String {
 
 private fun formatProfileDate(iso: String): String {
     return iso.substringBefore('T').takeIf { it.isNotBlank() } ?: iso
+}
+
+private fun formatXp(xp: Int): String {
+    val n = kotlin.math.abs(xp)
+    val grouped = n.toString().reversed().chunked(3).joinToString(",").reversed()
+    return "$grouped XP"
+}
+
+private fun formatXpCompact(xp: Int): String {
+    if (xp >= 1_000_000) return "${xp / 1_000_000}.${(xp % 1_000_000) / 100_000}M"
+    if (xp >= 1_000) return "${xp / 1_000}.${(xp % 1_000) / 100}K"
+    return xp.toString()
 }

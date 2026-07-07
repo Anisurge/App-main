@@ -114,6 +114,7 @@ private fun settingsTabFromKey(key: String?): SettingsTab? = when (key?.lowercas
     "notifications" -> SettingsTab.Notifications
     "shop", "store" -> SettingsTab.Shop
     "berries" -> SettingsTab.Berries
+    "level" -> SettingsTab.Level
     else -> null
 }
 
@@ -197,6 +198,7 @@ fun App(
                 AppComponent.bffRewardsService,
                 AppComponent.notificationService,
                 AppComponent.autoTrackingSyncService,
+                AppComponent.levelService,
             )
         }
         val latestVm = remember { LatestViewModel(AppComponent.latestService) }

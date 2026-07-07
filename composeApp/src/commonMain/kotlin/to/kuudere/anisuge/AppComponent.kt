@@ -275,4 +275,8 @@ object AppComponent {
     val aiChatService: com.r3ap3redit.anisurgex.data.services.AiChatService by lazy {
         com.r3ap3redit.anisurgex.data.services.AiChatService(sessionStore, httpClient)
     }
+
+    val levelService: com.r3ap3redit.anisurgex.data.services.LevelService by lazy {
+        com.r3ap3redit.anisurgex.data.services.LevelService(sessionStore, httpClient)
+    }
 }

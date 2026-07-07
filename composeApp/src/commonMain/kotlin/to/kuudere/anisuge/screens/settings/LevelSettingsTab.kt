@@ -1,0 +1,360 @@
+package com.r3ap3redit.anisurgex.screens.settings
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.r3ap3redit.anisurgex.data.services.LevelLeaderboardEntry
+import com.r3ap3redit.anisurgex.theme.AppColors
+
+private val BG_CARD: Color get() = AppColors.surfaceVariant
+private val TEXT: Color get() = AppColors.text
+private val MUTED: Color get() = AppColors.textMuted
+
+private val XP_COLOR = Color(0xFFBF80FF)
+private val DAILY_COLOR = Color(0xFF4ADE80)
+private val GOLD_COLOR = Color(0xFFFFD54F)
+private val LOCKED_COLOR = Color(0xFF2A2A2A)
+
+private data class PerkItem(val level: Int, val title: String, val desc: String)
+
+private val XP_SOURCES = listOf(
+    Triple("💬", "Chat Message", "+10 XP  ·  once per minute"),
+    Triple("📺", "Watch Episode", "+30 XP  ·  once per episode"),
+    Triple("📆", "Daily Login", "+15 XP  ·  once per day"),
+    Triple("🎮", "Game Win", "+10 XP  ·  per win"),
+    Triple("📋", "Add Watchlist", "+5 XP  ·  once per anime"),
+)
+
+private val PERKS = listOf(
+    PerkItem(5, "50 Berries", "Bonus reward"),
+    PerkItem(10, "Pro Watcher Badge", "Shows in chat"),
+    PerkItem(15, "Chat Stickers", "Send stickers"),
+    PerkItem(20, "Custom Name Color", "Free color pick"),
+    PerkItem(30, "Chat Images", "Send pics in chat"),
+    PerkItem(35, "200 Berries + Frame", "Rare cosmetic"),
+    PerkItem(40, "Reduced Cooldown", "15s chat cooldown"),
+    PerkItem(45, "Animated Glow", "Profile effect"),
+    PerkItem(50, "Legendary Frame", "Veteran badge"),
+)
+
+@Composable
+fun LevelSettingsTab(
+    uiState: SettingsUiState,
+    onClaimReward: (Int) -> Unit,
+    onClearClaimResult: () -> Unit,
+    onRefresh: () -> Unit,
+) {
+    val user = uiState.userProfile
+    LaunchedEffect(uiState.levelClaimResult) {
+        if (uiState.levelClaimResult != null) {
+            kotlinx.coroutines.delay(2500)
+            onClearClaimResult()
+        }
+    }
+
+    Column(modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("Level", color = TEXT, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.weight(1f))
+            IconButton(onClick = onRefresh) {
+                Icon(Icons.Default.Refresh, "Refresh", tint = MUTED)
+            }
+        }
+
+        if (user == null) {
+            Box(Modifier.fillMaxWidth().padding(top = 40.dp), contentAlignment = Alignment.Center) {
+                Text("Please log in to view your level", color = MUTED, fontSize = 14.sp)
+            }
+            return
+        }
+
+        uiState.levelClaimResult?.let { msg ->
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 12.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(XP_COLOR.copy(alpha = 0.15f))
+                    .padding(14.dp),
+            ) {
+                Text(msg, color = XP_COLOR, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            LevelProgressCard(user)
+            HowToGainXpCard(user.dailyXpCap)
+            PerksCard(user.level, onClaimReward)
+            LeaderboardCard(uiState.levelLeaderboard, uiState.isLoadingLevel, user.id)
+            Spacer(Modifier.height(24.dp))
+        }
+    }
+}
+
+@Composable
+private fun LevelProgressCard(user: com.r3ap3redit.anisurgex.data.models.UserProfile) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = BG_CARD),
+        shape = RoundedCornerShape(16.dp),
+    ) {
+        Column(modifier = Modifier.padding(24.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier.size(48.dp).clip(CircleShape).background(XP_COLOR.copy(alpha = 0.15f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("${user.level}", color = XP_COLOR, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                }
+                Spacer(Modifier.width(16.dp))
+                Column {
+                    Text("Level ${user.level}", color = XP_COLOR, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text("${user.xp} XP", color = MUTED, fontSize = 13.sp)
+                }
+                Spacer(Modifier.weight(1f))
+                if (user.canSendChatImages) {
+                    Box(
+                        modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(DAILY_COLOR.copy(alpha = 0.2f))
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                    ) {
+                        Text("Chat Images", color = DAILY_COLOR, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+            Spacer(Modifier.height(20.dp))
+            val totalForThisLevel = if (user.xpToNext > 0) user.xp + user.xpToNext else user.xp.coerceAtLeast(1)
+            val progress = (user.xp.toFloat() / totalForThisLevel.toFloat()).coerceIn(0f, 1f)
+            LinearProgressIndicator(
+                progress = { progress },
+                modifier = Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp)),
+                color = XP_COLOR,
+                trackColor = LOCKED_COLOR,
+            )
+            Spacer(Modifier.height(8.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("${user.xp} XP", color = MUTED, fontSize = 13.sp)
+                Text("${user.xpToNext} XP to level ${user.level + 1}", color = MUTED, fontSize = 13.sp)
+            }
+            Spacer(Modifier.height(16.dp))
+            Text("Daily XP", color = TEXT, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(8.dp))
+            val dayProgress = (user.dailyXp.toFloat() / user.dailyXpCap.toFloat()).coerceIn(0f, 1f)
+            LinearProgressIndicator(
+                progress = { dayProgress },
+                modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
+                color = DAILY_COLOR,
+                trackColor = LOCKED_COLOR,
+            )
+            Spacer(Modifier.height(6.dp))
+            Text("${user.dailyXp} / ${user.dailyXpCap} XP today", color = MUTED, fontSize = 12.sp)
+        }
+    }
+}
+
+@Composable
+private fun HowToGainXpCard(dailyCap: Int) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = BG_CARD),
+        shape = RoundedCornerShape(16.dp),
+    ) {
+        Column(modifier = Modifier.padding(24.dp)) {
+            Text("How to Earn XP", color = TEXT, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(4.dp))
+            Text("Daily cap: $dailyCap XP", color = MUTED, fontSize = 12.sp)
+            Spacer(Modifier.height(16.dp))
+            XP_SOURCES.forEach { (icon, title, sub) -> XpSourceRow(icon, title, sub) }
+        }
+    }
+}
+
+@Composable
+private fun XpSourceRow(icon: String, title: String, subtitle: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier.size(36.dp).clip(CircleShape).background(Color(0xFF1A1020)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(icon, fontSize = 16.sp)
+        }
+        Spacer(Modifier.width(12.dp))
+        Column {
+            Text(title, color = TEXT, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            Text(subtitle, color = MUTED, fontSize = 12.sp)
+        }
+    }
+}
+
+@Composable
+private fun PerksCard(currentLevel: Int, onClaim: (Int) -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = BG_CARD),
+        shape = RoundedCornerShape(16.dp),
+    ) {
+        Column(modifier = Modifier.padding(24.dp)) {
+            Text("Unlocks & Perks", color = TEXT, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(16.dp))
+            PERKS.forEach { perk ->
+                val unlocked = currentLevel >= perk.level
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .background(if (unlocked) XP_COLOR.copy(alpha = 0.2f) else LOCKED_COLOR),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (unlocked) {
+                            Text("✓", color = XP_COLOR, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        } else {
+                            Text("${perk.level}", color = MUTED, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            "Level ${perk.level}",
+                            color = if (unlocked) DAILY_COLOR else MUTED,
+                            fontSize = 11.sp,
+                            fontWeight = if (unlocked) FontWeight.SemiBold else FontWeight.Normal,
+                        )
+                        Text(
+                            perk.title,
+                            color = if (unlocked) TEXT else MUTED.copy(alpha = 0.6f),
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                        Text(perk.desc, color = MUTED.copy(alpha = 0.5f), fontSize = 11.sp)
+                    }
+                    if (unlocked) {
+                        androidx.compose.material3.TextButton(onClick = { onClaim(perk.level) }) {
+                            Text("Claim", color = XP_COLOR, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LeaderboardCard(
+    leaderboard: List<LevelLeaderboardEntry>,
+    isLoading: Boolean,
+    currentUserId: String?,
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = BG_CARD),
+        shape = RoundedCornerShape(16.dp),
+    ) {
+        Column(modifier = Modifier.padding(24.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    Icons.Default.EmojiEvents,
+                    contentDescription = null,
+                    tint = GOLD_COLOR,
+                    modifier = Modifier.size(22.dp)
+                )
+                Spacer(Modifier.width(8.dp))
+                Text("Top Levels", color = TEXT, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            }
+            Spacer(Modifier.height(16.dp))
+            if (isLoading && leaderboard.isEmpty()) {
+                Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = XP_COLOR, modifier = Modifier.size(24.dp))
+                }
+            } else if (leaderboard.isEmpty()) {
+                Text(
+                    "No leaderboard data yet",
+                    color = MUTED,
+                    fontSize = 13.sp,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(16.dp)
+                )
+            } else {
+                leaderboard.take(20).forEach { entry ->
+                    val isMe = entry.userId == currentUserId
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 6.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(if (isMe) XP_COLOR.copy(alpha = 0.1f) else Color.Transparent)
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            "#${entry.rank}",
+                            color = if (entry.rank <= 3) GOLD_COLOR else MUTED,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.width(36.dp),
+                        )
+                        Box(
+                            modifier = Modifier.size(28.dp).clip(CircleShape).background(LOCKED_COLOR),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                "${entry.level}",
+                                color = XP_COLOR,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            entry.username ?: "User",
+                            color = if (isMe) XP_COLOR else TEXT,
+                            fontSize = 13.sp,
+                            fontWeight = if (isMe) FontWeight.SemiBold else FontWeight.Normal,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text("${entry.xp} XP", color = MUTED, fontSize = 12.sp)
+                    }
+                }
+            }
+        }
+    }
+}

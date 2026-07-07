@@ -239,6 +239,11 @@ data class SettingsUiState(
     val isImportingReanime: Boolean = false,
     val isExportingReanime: Boolean = false,
     val isStartingPremiumCheckout: Boolean = false,
+
+    // Level tab
+    val isLoadingLevel: Boolean = false,
+    val levelLeaderboard: List<com.r3ap3redit.anisurgex.data.services.LevelLeaderboardEntry> = emptyList(),
+    val levelClaimResult: String? = null,
 )
 
 sealed class SettingsTab {
@@ -257,6 +262,7 @@ sealed class SettingsTab {
     data object Notifications : SettingsTab()
     data object Shop : SettingsTab()
     data object Berries : SettingsTab()
+    data object Level : SettingsTab()
 }
 
 class SettingsViewModel(
@@ -276,6 +282,7 @@ class SettingsViewModel(
     private val bffRewardsService: com.r3ap3redit.anisurgex.data.services.BffRewardsService,
     private val notificationService: com.r3ap3redit.anisurgex.data.services.NotificationService,
     private val autoTrackingSyncService: AutoTrackingSyncService,
+    private val levelService: com.r3ap3redit.anisurgex.data.services.LevelService,
     private val storageService: StorageService = StorageService(),
 ) : ViewModel() {
 
@@ -812,10 +819,51 @@ class SettingsViewModel(
             }
 
             is SettingsTab.Servers -> loadServerPriority()
+            is SettingsTab.Level -> loadLevelTab()
             is SettingsTab.Notifications -> loadNotificationPreferences()
             // is SettingsTab.Community -> loadCommunityInitial()
             else -> {}
         }
+    }
+
+    private fun loadLevelTab() {
+        if (_uiState.value.userProfile == null) loadUserProfile()
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingLevel = true) }
+            levelService.getLeaderboard(50).fold(
+                onSuccess = { res ->
+                    _uiState.update {
+                        it.copy(
+                            isLoadingLevel = false,
+                            levelLeaderboard = res.leaderboard,
+                            levelClaimResult = null,
+                        )
+                    }
+                },
+                onFailure = {
+                    _uiState.update { it.copy(isLoadingLevel = false) }
+                },
+            )
+        }
+    }
+
+    fun claimLevelReward(level: Int) {
+        viewModelScope.launch {
+            levelService.claimLevelReward(level).fold(
+                onSuccess = { res ->
+                    val msg = if (res.ok) "Claimed: ${res.reward}" else res.error ?: "Failed"
+                    _uiState.update { it.copy(levelClaimResult = msg) }
+                    loadUserProfile()
+                },
+                onFailure = { e ->
+                    _uiState.update { it.copy(levelClaimResult = e.message ?: "Failed") }
+                },
+            )
+        }
+    }
+
+    fun clearLevelClaimResult() {
+        _uiState.update { it.copy(levelClaimResult = null) }
     }
 
     fun setFloatingBottomNav(enabled: Boolean) {
