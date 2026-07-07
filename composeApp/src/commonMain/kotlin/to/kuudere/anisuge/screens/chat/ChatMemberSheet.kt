@@ -281,22 +281,41 @@ private fun ProfileHeader(member: ChatMemberProfile) {
         }
 
         // AniList / MAL profile links
-        val hasAnilist = member.anilistId != null
-        val hasMal = member.malId != null
+        val hasAnilist = member.anilistId != null || member.anilistUsername != null
+        val hasMal = member.malId != null || member.malUsername != null
         if (!member.isBot && (hasAnilist || hasMal)) {
+            val uriHandler = LocalUriHandler.current
             Row(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (hasAnilist) {
-                    val anilistUrl = "https://anilist.co/user/${member.anilistId}"
+                    val userIdent = member.anilistId ?: member.anilistUsername
+                    val anilistUrl = "https://anilist.co/user/$userIdent"
                     val label = member.anilistUsername?.let { "@$it" } ?: "AniList"
-                    ProfileBadge(label, Color(0xFF3DB4F2), Color(0xFF0A1A2A))
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(Color(0xFF0A1A2A))
+                            .clickable { uriHandler.openUri(anilistUrl) }
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                    ) {
+                        Text(label, color = Color(0xFF3DB4F2), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    }
                 }
                 if (hasMal) {
-                    val malUrl = "https://myanimelist.net/profile/${member.malUsername ?: member.malId}"
+                    val userIdent = member.malUsername ?: member.malId
+                    val malUrl = "https://myanimelist.net/profile/$userIdent"
                     val label = member.malUsername?.let { "@$it" } ?: "MAL"
-                    ProfileBadge(label, Color(0xFF2E51A2), Color(0xFF0A1020))
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(Color(0xFF0A1020))
+                            .clickable { uriHandler.openUri(malUrl) }
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                    ) {
+                        Text(label, color = Color(0xFF2E51A2), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    }
                 }
             }
         }
