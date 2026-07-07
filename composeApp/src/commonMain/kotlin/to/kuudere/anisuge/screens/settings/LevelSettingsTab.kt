@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.Spacer
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -16,7 +18,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -24,8 +29,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -74,6 +85,8 @@ fun LevelSettingsTab(
     onClaimReward: (Int) -> Unit,
     onClearClaimResult: () -> Unit,
     onRefresh: () -> Unit,
+    onSaveNameColor: (String?) -> Unit = {},
+    onOpenNameColorPicker: () -> Unit = {},
 ) {
     val user = uiState.userProfile
 
@@ -118,6 +131,16 @@ fun LevelSettingsTab(
 
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             LevelProgressCard(user)
+            if (user.level >= 3 || user.level >= 20) {
+                NameColorCard(
+                    currentColor = user.nameColor,
+                    unlockedFree = user.level >= 20,
+                    onSelect = onSaveNameColor,
+                    onOpenPicker = onOpenNameColorPicker,
+                    isSaving = uiState.isSavingNameColor,
+                    pickerOpen = uiState.nameColorPickerOpen,
+                )
+            }
             HowToGainXpCard(user.dailyXpCap)
             PerksCard(user.level, onClaimReward)
             LeaderboardCard(uiState.levelLeaderboard, uiState.isLoadingLevel, user.id)
@@ -358,4 +381,139 @@ private fun LeaderboardCard(
             }
         }
     }
+}
+
+private val NAME_COLOR_PRESETS = listOf(
+    "#E50914", // Red
+    "#6C4AB6", // Purple
+    "#3B82F6", // Blue
+    "#10B981", // Emerald
+    "#F59E0B", // Amber
+    "#EC4899", // Pink
+    "#14B8A6", // Teal
+    "#8B5CF6", // Violet
+    "#F97316", // Orange
+    "#06B6D4", // Cyan
+)
+
+@Composable
+private fun NameColorCard(
+    currentColor: String?,
+    unlockedFree: Boolean,
+    onSelect: (String?) -> Unit,
+    onOpenPicker: () -> Unit,
+    isSaving: Boolean,
+    pickerOpen: Boolean,
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = BG_CARD),
+        shape = RoundedCornerShape(16.dp),
+    ) {
+        Column(modifier = Modifier.padding(24.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    Icons.Default.Palette,
+                    contentDescription = null,
+                    tint = DAILY_COLOR,
+                    modifier = Modifier.size(22.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text("Chat Name Color", color = TEXT, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.weight(1f))
+                if (currentColor != null) {
+                    Text(
+                        "Clear",
+                        color = MUTED,
+                        fontSize = 12.sp,
+                        modifier = Modifier.clickable { onSelect(null) },
+                    )
+                }
+            }
+            Spacer(Modifier.height(4.dp))
+            Text(
+                if (unlockedFree) "Custom color or pick a preset" else "Pick a preset color (unlock free picker at Lv.20)",
+                color = MUTED,
+                fontSize = 12.sp,
+            )
+            Spacer(Modifier.height(14.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                NAME_COLOR_PRESETS.forEach { hex ->
+                    val isSelected = currentColor?.equals(hex, ignoreCase = true) == true
+                    Box(
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .background(Color(hex.toColorInt()))
+                            .then(
+                                if (isSelected) Modifier.border(3.dp, Color.White, CircleShape)
+                                else Modifier.border(1.dp, Color.White.copy(alpha = 0.15f), CircleShape)
+                            )
+                            .clickable(enabled = !isSaving) { onSelect(hex) },
+                    )
+                }
+            }
+
+            if (unlockedFree) {
+                Spacer(Modifier.height(14.dp))
+                var hexInput by remember { mutableStateOf("") }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    TextField(
+                        value = hexInput,
+                        onValueChange = { hexInput = it.take(7) },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true,
+                        placeholder = { Text("#FF5733", color = MUTED, fontSize = 13.sp) },
+                        colors = TextFieldDefaults.colors(
+                            focusedTextColor = TEXT,
+                            unfocusedTextColor = TEXT,
+                            cursorColor = XP_COLOR,
+                            focusedContainerColor = LOCKED_COLOR,
+                            unfocusedContainerColor = LOCKED_COLOR,
+                            focusedIndicatorColor = XP_COLOR,
+                            unfocusedIndicatorColor = Color.Transparent,
+                        ),
+                        shape = RoundedCornerShape(10.dp),
+                    )
+                    Button(
+                        onClick = {
+                            val trimmed = hexInput.trim()
+                            if (Regex("^#[0-9a-fA-F]{6}$").matches(trimmed)) {
+                                onSelect(trimmed)
+                            }
+                        },
+                        enabled = !isSaving && Regex("^#[0-9a-fA-F]{6}$").matches(hexInput.trim()),
+                        colors = ButtonDefaults.buttonColors(containerColor = XP_COLOR),
+                        shape = RoundedCornerShape(10.dp),
+                    ) {
+                        if (isSaving) {
+                            CircularProgressIndicator(
+                                color = Color.White,
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp,
+                            )
+                        } else {
+                            Text("Apply", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun String.toColorInt(): Int {
+    val hex = removePrefix("#")
+    val r = hex.substring(0, 2).toInt(16)
+    val g = hex.substring(2, 4).toInt(16)
+    val b = hex.substring(4, 6).toInt(16)
+    return (0xFF shl 24) or (r shl 16) or (g shl 8) or b
 }

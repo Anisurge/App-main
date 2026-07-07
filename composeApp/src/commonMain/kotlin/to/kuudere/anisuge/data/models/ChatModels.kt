@@ -33,6 +33,7 @@ data class ChatMessage(
     @SerialName("avatarFrameUrl") val avatarFrameUrl: String? = null,
     @SerialName("avatarOuterUrl") val avatarOuterUrl: String? = null,
     @SerialName("userColor") val userColor: String? = null,
+    @SerialName("nameColor") val nameColor: String? = null,
     @SerialName("createdAt") val createdAt: String = "",
     @SerialName("joinedAt") val joinedAt: String? = null,
     @SerialName("isPremium") val isPremium: Boolean = false,
@@ -40,6 +41,7 @@ data class ChatMessage(
     @SerialName("nameStyle") val nameStyle: ChatNameStyle? = null,
     val coins: Int = 0,
     val level: Int = 1,
+    val xp: Int = 0,
     val isBot: Boolean = userId == SURGE_BOT_USER_ID,
 ) {
     /** Bots are always treated as premium for display purposes. */
@@ -58,6 +60,7 @@ data class ChatMessage(
         isPremium = effectivePremium,
         nameStyle = nameStyle,
         coins = coins,
+        nameColor = nameColor,
         isBot = isBot,
     )
 }
@@ -126,6 +129,7 @@ data class ChatMemberProfile(
     val level: Int = 1,
     val bio: String? = null,
     val website: String? = null,
+    val nameColor: String? = null,
     val isBot: Boolean = false,
     val hidden: Boolean = false,
     val watchHistory: List<ChatProfileLibraryItem> = emptyList(),
@@ -135,6 +139,9 @@ data class ChatMemberProfile(
 ) {
     val effectiveAvatarUrl: String?
         get() = avatarUrl?.takeIf { it.isNotBlank() } ?: if (isBot) SURGE_BOT_AVATAR_URL else null
+
+    /** Returns the user's custom name color if set, otherwise their hash-derived color. */
+    fun effectiveNameColor(userColor: String?): String? = nameColor ?: userColor
 }
 
 @Serializable
@@ -160,6 +167,7 @@ data class ChatMemberProfileUserDto(
     @SerialName("karmaPoints") val karmaPoints: Int = 0,
     val xp: Int = 0,
     val level: Int = 1,
+    @SerialName("nameColor") val nameColor: String? = null,
     val bio: String? = null,
     val website: String? = null,
     val hidden: Boolean = false,
@@ -184,6 +192,7 @@ data class ChatMemberProfileResponse(
         karmaPoints = user.karmaPoints,
         xp = user.xp,
         level = user.level,
+        nameColor = user.nameColor,
         bio = user.bio,
         website = user.website,
         isBot = user.isBot || fallback?.isBot == true,

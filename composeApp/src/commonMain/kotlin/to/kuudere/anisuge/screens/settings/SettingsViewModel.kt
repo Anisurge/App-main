@@ -244,6 +244,10 @@ data class SettingsUiState(
     val isLoadingLevel: Boolean = false,
     val levelLeaderboard: List<com.r3ap3redit.anisurgex.data.services.LevelLeaderboardEntry> = emptyList(),
     val levelClaimResult: String? = null,
+
+    // Name color
+    val isSavingNameColor: Boolean = false,
+    val nameColorPickerOpen: Boolean = false,
 )
 
 sealed class SettingsTab {
@@ -826,21 +830,8 @@ class SettingsViewModel(
         }
     }
 
-    private var levelTabTestFired = false // TODO: remove after testing
-
     private fun loadLevelTab() {
         if (_uiState.value.userProfile == null) loadUserProfile()
-        // TEST: trigger overlay on first visit (remove after testing)
-        if (!levelTabTestFired) {
-            levelTabTestFired = true
-            val testLevel = _uiState.value.userProfile?.level ?: 2
-            if (testLevel > 1) {
-                viewModelScope.launch {
-                    kotlinx.coroutines.delay(500)
-                    LevelUpTrigger.fire(testLevel)
-                }
-            }
-        }
         viewModelScope.launch {
             _uiState.update { it.copy(isLoadingLevel = true) }
             levelService.getLeaderboard(50).fold(
@@ -887,6 +878,36 @@ class SettingsViewModel(
 
     fun clearLevelClaimResult() {
         _uiState.update { it.copy(levelClaimResult = null) }
+    }
+
+    fun setNameColorPickerOpen(open: Boolean) {
+        _uiState.update { it.copy(nameColorPickerOpen = open) }
+    }
+
+    fun saveNameColor(nameColor: String?) {
+        if (_uiState.value.isSavingNameColor) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSavingNameColor = true) }
+            bffMeService.updateNameColor(nameColor).fold(
+                onSuccess = { profile ->
+                    _uiState.update {
+                        it.copy(
+                            userProfile = profile,
+                            isSavingNameColor = false,
+                            nameColorPickerOpen = false,
+                        )
+                    }
+                },
+                onFailure = { e ->
+                    _uiState.update {
+                        it.copy(
+                            isSavingNameColor = false,
+                            errorMessage = e.message ?: "Failed to save name color",
+                        )
+                    }
+                },
+            )
+        }
     }
 
     fun setFloatingBottomNav(enabled: Boolean) {

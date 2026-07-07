@@ -125,7 +125,7 @@ class BffMeService(
             val safeName = pick.fileName.ifBlank { "image.jpg" }
             println(
                 "[BffMeService] uploadCustomPfp json bytes=${pick.bytes.size} " +
-                    "mime=${pick.mimeType} name=$safeName",
+                        "mime=${pick.mimeType} name=$safeName",
             )
             val response = httpClient.post("${AnisurgeApi.v1Base}/me/pfp/upload") {
                 method = HttpMethod.Post
@@ -314,6 +314,28 @@ class BffMeService(
         }
     }
 
+    suspend fun updateNameColor(nameColor: String?): Result<UserProfile> {
+        val stored = sessionStore.get() ?: return Result.failure(IllegalStateException("Not signed in"))
+        return try {
+            val response = httpClient.patch("${AnisurgeApi.v1Base}/me") {
+                applyAnisurgeAuth(stored)
+                contentType(ContentType.Application.Json)
+                setBody(BffPatchNameColorRequest(nameColor = nameColor))
+            }
+            if (response.status.isSuccess()) {
+                val body: BffMeResponse = response.body()
+                Result.success(body.user.toUserProfile())
+            } else {
+                val message = runCatching {
+                    json.decodeFromString<BffErrorResponse>(response.bodyAsText()).displayMessage()
+                }.getOrElse { "Failed to update name color (${response.status.value})" }
+                Result.failure(Exception(message))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     suspend fun disconnectReanime(): Result<UserProfile> {
         val stored = sessionStore.get() ?: return Result.failure(IllegalStateException("Not signed in"))
         return try {
@@ -363,6 +385,11 @@ private data class BffPatchEquippedRequest(
 @Serializable
 private data class BffPatchProfileExtraRequest(
     val profileExtra: JsonObject,
+)
+
+@Serializable
+private data class BffPatchNameColorRequest(
+    val nameColor: String? = null,
 )
 
 @Serializable

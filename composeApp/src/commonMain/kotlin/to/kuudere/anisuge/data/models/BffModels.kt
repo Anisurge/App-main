@@ -57,6 +57,7 @@ data class BffPublicUser(
     val showOnlineStatus: Boolean? = null,
     val reanimeSettings: JsonObject? = null,
     val customPfpUrl: String? = null,
+    val nameColor: String? = null,
     val coins: Int = 0,
     val karmaPoints: Int = 0,
     val isStaff: Boolean = false,
@@ -149,6 +150,7 @@ fun BffPublicUser.toUserProfile(): UserProfile {
         dailyXpCap = dailyXpCap,
         perks = perks,
         canSendChatImages = canSendChatImages,
+        nameColor = nameColor,
     )
 }
 

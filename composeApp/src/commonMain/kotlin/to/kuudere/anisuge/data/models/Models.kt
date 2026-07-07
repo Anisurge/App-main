@@ -96,6 +96,7 @@ data class UserProfile(
     val animatedPfpUnlocked: Boolean = false,
     val mp4PfpUnlocked: Boolean = false,
     val chatProfilePrivate: Boolean = false,
+    val nameColor: String? = null,
     val xp: Int = 0,
     val level: Int = 1,
     val xpToNext: Int = 0,
@@ -154,11 +155,12 @@ data class SocialLinks(
 )
 
 sealed interface SessionCheckResult {
-    data object NoSession     : SessionCheckResult
-    data object Expired       : SessionCheckResult
-    data object NetworkError  : SessionCheckResult
+    data object NoSession : SessionCheckResult
+    data object Expired : SessionCheckResult
+    data object NetworkError : SessionCheckResult
+
     /** Initial state before session check has completed — do NOT treat as logged-out. */
-    data object Checking      : SessionCheckResult
+    data object Checking : SessionCheckResult
     data class Valid(val session: SessionInfo, val user: UserProfile? = null) : SessionCheckResult
 }
 

@@ -1241,6 +1241,8 @@ private fun MobileSettingsDetail(
                     onClaimReward = viewModel::claimLevelReward,
                     onClearClaimResult = viewModel::clearLevelClaimResult,
                     onRefresh = { viewModel.onTabSelected(SettingsTab.Level) },
+                    onSaveNameColor = viewModel::saveNameColor,
+                    onOpenNameColorPicker = { viewModel.setNameColorPickerOpen(true) },
                 )
 
                 is SettingsTab.Preferences -> MobilePreferencesContent(
@@ -1475,6 +1477,8 @@ private fun SettingsContent(
                 onClaimReward = viewModel::claimLevelReward,
                 onClearClaimResult = viewModel::clearLevelClaimResult,
                 onRefresh = { viewModel.onTabSelected(SettingsTab.Level) },
+                onSaveNameColor = viewModel::saveNameColor,
+                onOpenNameColorPicker = { viewModel.setNameColorPickerOpen(true) },
             )
 
             is SettingsTab.Preferences -> PreferencesTab(
