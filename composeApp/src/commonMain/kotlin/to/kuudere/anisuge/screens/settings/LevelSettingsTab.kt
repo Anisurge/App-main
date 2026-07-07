@@ -76,6 +76,7 @@ fun LevelSettingsTab(
     onRefresh: () -> Unit,
 ) {
     val user = uiState.userProfile
+
     LaunchedEffect(uiState.levelClaimResult) {
         if (uiState.levelClaimResult != null) {
             kotlinx.coroutines.delay(2500)

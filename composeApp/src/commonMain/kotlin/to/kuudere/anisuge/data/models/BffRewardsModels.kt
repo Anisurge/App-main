@@ -53,6 +53,17 @@ data class BffDailyClaimResponse(
     val coins: Int = 0,
     val loginStreak: Int = 0,
     val message: String? = null,
+    val xp: BffXpSummary? = null,
+)
+
+@Serializable
+data class BffXpSummary(
+    val ok: Boolean = false,
+    val granted: Int = 0,
+    val totalXp: Int = 0,
+    val level: Int = 1,
+    val xpToNext: Int = 0,
+    val didLevelUp: Boolean = false,
 )
 
 @Serializable

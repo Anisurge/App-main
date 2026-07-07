@@ -35,6 +35,7 @@ import com.r3ap3redit.anisurgex.data.models.ChatMessagesResponse
 import com.r3ap3redit.anisurgex.data.models.ChatPostMessageRequest
 import com.r3ap3redit.anisurgex.data.models.ChatRoomResponse
 import com.r3ap3redit.anisurgex.data.models.ChatWsEnvelope
+import com.r3ap3redit.anisurgex.data.models.BffXpSummary
 import com.r3ap3redit.anisurgex.data.services.AnisurgeApi.applyAnisurgeAuth
 import com.r3ap3redit.anisurgex.platform.CHAT_IMAGE_MAX_BYTES
 import com.r3ap3redit.anisurgex.platform.ChatImagePick
@@ -107,12 +108,17 @@ class ChatService(
         }
     }
 
+    data class ChatPostResult(
+        val message: ChatMessage,
+        val xp: BffXpSummary? = null,
+    )
+
     suspend fun postMessage(
         body: String,
         roomSlug: String = GLOBAL_ROOM_SLUG,
         metadata: ChatMessageMetadata? = null,
         stickerId: String? = null,
-    ): Result<ChatMessage> {
+    ): Result<ChatPostResult> {
         val stored = sessionStore.get() ?: return Result.failure(IllegalStateException("Not signed in"))
         val trimmed = body.trim()
         if (trimmed.isEmpty() && stickerId.isNullOrBlank()) {
@@ -125,7 +131,11 @@ class ChatService(
                 setBody(ChatPostMessageRequest(trimmed, metadata, stickerId))
             }
             if (response.status.isSuccess()) {
-                Result.success(response.body())
+                val raw = response.bodyAsText()
+                // BFF returns { ...messageFields, xp: { didLevelUp, level, ... } }
+                val parsed = json.decodeFromString<ChatPostRawResponse>(raw)
+                val msg = json.decodeFromString<ChatMessage>(raw)
+                Result.success(ChatPostResult(message = msg, xp = parsed.xp))
             } else {
                 Result.failure(Exception(parseError(response)))
             }
@@ -255,4 +265,9 @@ private data class ChatImageUploadRequest(
     val imageBase64: String,
     val mimeType: String,
     val fileName: String,
+)
+
+@Serializable
+private data class ChatPostRawResponse(
+    val xp: BffXpSummary? = null,
 )

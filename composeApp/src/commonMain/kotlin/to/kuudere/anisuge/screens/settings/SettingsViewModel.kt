@@ -826,8 +826,21 @@ class SettingsViewModel(
         }
     }
 
+    private var levelTabTestFired = false // TODO: remove after testing
+
     private fun loadLevelTab() {
         if (_uiState.value.userProfile == null) loadUserProfile()
+        // TEST: trigger overlay on first visit (remove after testing)
+        if (!levelTabTestFired) {
+            levelTabTestFired = true
+            val testLevel = _uiState.value.userProfile?.level ?: 2
+            if (testLevel > 1) {
+                viewModelScope.launch {
+                    kotlinx.coroutines.delay(500)
+                    LevelUpTrigger.fire(testLevel)
+                }
+            }
+        }
         viewModelScope.launch {
             _uiState.update { it.copy(isLoadingLevel = true) }
             levelService.getLeaderboard(50).fold(
@@ -848,12 +861,22 @@ class SettingsViewModel(
     }
 
     fun claimLevelReward(level: Int) {
+        val oldLevel = _uiState.value.userProfile?.level ?: 0
         viewModelScope.launch {
             levelService.claimLevelReward(level).fold(
                 onSuccess = { res ->
                     val msg = if (res.ok) "Claimed: ${res.reward}" else res.error ?: "Failed"
                     _uiState.update { it.copy(levelClaimResult = msg) }
                     loadUserProfile()
+                    // Re-check profile after reload to see if a level-up happened
+                    viewModelScope.launch {
+                        // brief delay for profile to reload
+                        kotlinx.coroutines.delay(500)
+                        val newLevel = _uiState.value.userProfile?.level ?: 0
+                        if (newLevel > oldLevel && newLevel > 0) {
+                            LevelUpTrigger.fire(newLevel)
+                        }
+                    }
                 },
                 onFailure = { e ->
                     _uiState.update { it.copy(levelClaimResult = e.message ?: "Failed") }
@@ -1270,6 +1293,11 @@ class SettingsViewModel(
                         )
                     }
                     loadRewardsStatus()
+                    // Trigger level-up overlay if daily XP caused a level-up
+                    val xp = body.xp
+                    if (xp != null && xp.didLevelUp && xp.level > 0) {
+                        LevelUpTrigger.fire(xp.level)
+                    }
                 },
                 onFailure = { e ->
                     _uiState.update {

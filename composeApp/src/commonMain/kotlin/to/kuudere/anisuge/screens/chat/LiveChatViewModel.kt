@@ -24,6 +24,7 @@ import com.r3ap3redit.anisurgex.data.services.ChatService
 import com.r3ap3redit.anisurgex.data.services.SearchService
 import com.r3ap3redit.anisurgex.data.services.StickerService
 import com.r3ap3redit.anisurgex.data.services.toSticker
+import com.r3ap3redit.anisurgex.screens.settings.LevelUpTrigger
 import com.r3ap3redit.anisurgex.navigation.Screen
 import com.r3ap3redit.anisurgex.platform.CHAT_IMAGE_MAX_BYTES
 import com.r3ap3redit.anisurgex.platform.ChatImagePick
@@ -231,6 +232,7 @@ class LiveChatViewModel(
                     _uiState.update { it.copy(needsAuth = false) }
                     startBackgroundUnreadWatch()
                 }
+
                 else -> {
                     _uiState.update { it.copy(needsAuth = true) }
                 }
@@ -255,6 +257,7 @@ class LiveChatViewModel(
                     applyCurrentUserProfile(auth.user)
                     _uiState.update { it.copy(needsAuth = false) }
                 }
+
                 else -> {
                     _uiState.update {
                         it.copy(
@@ -308,6 +311,7 @@ class LiveChatViewModel(
                     applyCurrentUserProfile(auth.user)
                     _uiState.update { it.copy(needsAuth = false) }
                 }
+
                 else -> {
                     _uiState.update {
                         it.copy(
@@ -381,7 +385,12 @@ class LiveChatViewModel(
             val elapsed = now - lastSentAtMs
             if (elapsed < COOLDOWN_MS) {
                 val remainingSec = ((COOLDOWN_MS - elapsed) / 1000).toInt() + 1
-                _uiState.update { it.copy(error = "Wait ${remainingSec}s before sending again", cooldownSecondsLeft = remainingSec) }
+                _uiState.update {
+                    it.copy(
+                        error = "Wait ${remainingSec}s before sending again",
+                        cooldownSecondsLeft = remainingSec
+                    )
+                }
                 startCooldownTimer(COOLDOWN_MS - elapsed)
                 return
             }
@@ -626,7 +635,8 @@ class LiveChatViewModel(
 
         val result = chatService.postMessage(text, metadata = sendMetadata, stickerId = stickerId)
         result.fold(
-            onSuccess = { message ->
+            onSuccess = { postResult ->
+                val message = postResult.message
                 val snapshot = _uiState.value
                 val enriched = enrichOwnMessage(
                     message.copy(
@@ -648,6 +658,11 @@ class LiveChatViewModel(
                         messages = merged,
                         error = null,
                     )
+                }
+                // Trigger level-up overlay if chat XP caused a level-up
+                val xp = postResult.xp
+                if (xp != null && xp.didLevelUp && xp.level > 0) {
+                    LevelUpTrigger.fire(xp.level)
                 }
             },
             onFailure = { e ->
@@ -798,12 +813,14 @@ class LiveChatViewModel(
                             )
                         }
                     }
+
                     is ChatLiveEvent.Disconnected -> {
                         _uiState.update {
                             it.copy(connectionState = LiveChatConnectionState.Disconnected)
                         }
                         scheduleReconnect()
                     }
+
                     is ChatLiveEvent.Error -> {
                         _uiState.update {
                             it.copy(
@@ -813,6 +830,7 @@ class LiveChatViewModel(
                         }
                         scheduleReconnect()
                     }
+
                     is ChatLiveEvent.Message -> {
                         val snapshot = _uiState.value
                         val incoming = enrichOwnMessage(event.message, snapshot)
@@ -826,6 +844,7 @@ class LiveChatViewModel(
                             )
                         }
                     }
+
                     is ChatLiveEvent.Delete -> {
                         _uiState.update { state ->
                             state.copy(

@@ -57,6 +57,8 @@ import com.r3ap3redit.anisurgex.screens.schedule.ScheduleViewModel
 import com.r3ap3redit.anisurgex.screens.settings.SettingsScreen
 import com.r3ap3redit.anisurgex.screens.settings.SettingsTab
 import com.r3ap3redit.anisurgex.screens.settings.SettingsViewModel
+import com.r3ap3redit.anisurgex.screens.settings.LevelUpOverlay
+import com.r3ap3redit.anisurgex.screens.settings.LevelUpTrigger
 import com.r3ap3redit.anisurgex.screens.settings.layout.LayoutEditorScreen
 import com.r3ap3redit.anisurgex.screens.latest.LatestEpisodesScreen
 import com.r3ap3redit.anisurgex.screens.latest.LatestViewModel
@@ -174,6 +176,7 @@ fun App(
                 AppComponent.anizipService,
                 AppComponent.syncManager,
                 AppComponent.trackingService,
+                AppComponent.levelService,
             )
         }
         val watchlistVm = remember { WatchlistViewModel() }
@@ -868,6 +871,15 @@ fun App(
                             }
                         )
                     }
+                }
+
+                // ── Global Level-Up Overlay ──────────────────────────────────
+                val levelUpEvent by LevelUpTrigger.current.collectAsState()
+                levelUpEvent?.let { level ->
+                    LevelUpOverlay(
+                        newLevel = level,
+                        onDismiss = { LevelUpTrigger.clear() },
+                    )
                 }
             }
         }
