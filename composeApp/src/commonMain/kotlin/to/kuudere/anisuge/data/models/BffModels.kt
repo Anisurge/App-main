@@ -67,6 +67,13 @@ data class BffPublicUser(
     val reanimeConnected: Boolean? = null,
     val reanimeUsername: String? = null,
     val integrations: BffUserIntegrations? = null,
+    val xp: Int = 0,
+    val level: Int = 1,
+    val xpToNext: Int = 0,
+    val dailyXp: Int = 0,
+    val dailyXpCap: Int = 800,
+    val perks: List<LevelPerkDto> = emptyList(),
+    val canSendChatImages: Boolean = false,
 )
 
 @Serializable
@@ -135,6 +142,13 @@ fun BffPublicUser.toUserProfile(): UserProfile {
         animatedPfpUnlocked = animatedPfpUnlocked,
         mp4PfpUnlocked = mp4PfpUnlocked,
         chatProfilePrivate = chatProfilePrivate,
+        xp = xp,
+        level = level,
+        xpToNext = xpToNext,
+        dailyXp = dailyXp,
+        dailyXpCap = dailyXpCap,
+        perks = perks,
+        canSendChatImages = canSendChatImages,
     )
 }
 

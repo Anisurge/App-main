@@ -719,6 +719,9 @@ private fun ChatMessageRow(
                         if (message.isStaff) {
                             StaffBadge()
                         }
+                        if (message.level > 1) {
+                            LevelBadge(message.level)
+                        }
                     }
                     Spacer(Modifier.height(4.dp))
                 }
@@ -1080,6 +1083,27 @@ private fun StaffBadge() {
             .clip(RoundedCornerShape(6.dp))
             .background(Color(0xFF1E40AF))
             .border(1.dp, Color(0xFF60A5FA).copy(alpha = 0.5f), RoundedCornerShape(6.dp))
+            .padding(horizontal = 5.dp, vertical = 2.dp),
+    )
+}
+
+@Composable
+private fun LevelBadge(level: Int) {
+    val color = when {
+        level >= 50 -> Color(0xFFFF6B35)
+        level >= 30 -> Color(0xFFFFD54F)
+        level >= 10 -> Color(0xFF4ADE80)
+        else -> Color.White.copy(alpha = 0.7f)
+    }
+    Text(
+        text = "Lvl.$level",
+        color = color,
+        fontSize = 9.sp,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier
+            .clip(RoundedCornerShape(6.dp))
+            .background(Color(0xFF1A1A1A))
+            .border(1.dp, color.copy(alpha = 0.3f), RoundedCornerShape(6.dp))
             .padding(horizontal = 5.dp, vertical = 2.dp),
     )
 }

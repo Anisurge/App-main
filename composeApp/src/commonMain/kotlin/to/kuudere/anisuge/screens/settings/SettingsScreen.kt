@@ -5421,6 +5421,13 @@ private fun ProfileSummaryCard(
                         modifier = Modifier.padding(top = 4.dp),
                     )
                 }
+                Text(
+                    "Level ${user.level} · ${user.xp} XP",
+                    color = Color(0xFFBF80FF),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
             }
 
             if (showChevron) {

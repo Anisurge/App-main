@@ -96,6 +96,13 @@ data class UserProfile(
     val animatedPfpUnlocked: Boolean = false,
     val mp4PfpUnlocked: Boolean = false,
     val chatProfilePrivate: Boolean = false,
+    val xp: Int = 0,
+    val level: Int = 1,
+    val xpToNext: Int = 0,
+    val dailyXp: Int = 0,
+    val dailyXpCap: Int = 800,
+    val perks: List<LevelPerkDto> = emptyList(),
+    val canSendChatImages: Boolean = false,
 ) {
     val effectiveId: String? get() = id ?: userId
     val effectiveAvatar: String? get() = pfp ?: avatar
@@ -154,3 +161,20 @@ sealed interface SessionCheckResult {
     data object Checking      : SessionCheckResult
     data class Valid(val session: SessionInfo, val user: UserProfile? = null) : SessionCheckResult
 }
+
+@Serializable
+data class LevelPerkDto(
+    val level: Int = 0,
+    val name: String = "",
+    val type: String = "",
+)
+
+@Serializable
+data class WatchXpResponse(
+    val ok: Boolean = false,
+    val granted: Int = 0,
+    val totalXp: Int = 0,
+    val level: Int = 1,
+    val xpToNext: Int = 0,
+    val didLevelUp: Boolean = false,
+)

@@ -280,6 +280,9 @@ private fun ProfileHeader(member: ChatMemberProfile) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ProfileBadge(formatBerries(member.coins), Color(0xFFFFB300), Color(0xFF2A2000))
                 ProfileBadge("${member.karmaPoints} karma", Color(0xFFFFD54F), Color(0xFF2A2200))
+                if (member.level > 1) {
+                    ProfileBadge("Lvl.${member.level}", Color(0xFFBF80FF), Color(0xFF1A1020))
+                }
             }
         }
         if (member.isPremium) {
