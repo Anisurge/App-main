@@ -16,15 +16,23 @@ import io.ktor.http.URLBuilder
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import io.ktor.websocket.Frame
+import io.ktor.websocket.WebSocketSession
 import io.ktor.websocket.readText
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.encodeToJsonElement
+import kotlinx.serialization.encodeToString
 import com.r3ap3redit.anisurgex.data.models.BffErrorResponse
 import com.r3ap3redit.anisurgex.data.models.ChatImageAttachment
 import com.r3ap3redit.anisurgex.data.models.ChatLiveEvent
@@ -32,6 +40,9 @@ import com.r3ap3redit.anisurgex.data.models.ChatMessageMetadata
 import com.r3ap3redit.anisurgex.data.models.ChatMessage
 import com.r3ap3redit.anisurgex.data.models.ChatMemberProfileResponse
 import com.r3ap3redit.anisurgex.data.models.ChatMessagesResponse
+import com.r3ap3redit.anisurgex.data.models.ChatTypingWs
+import com.r3ap3redit.anisurgex.data.models.ChatReadReceiptWs
+import com.r3ap3redit.anisurgex.data.models.ChatReadReceipt
 import com.r3ap3redit.anisurgex.data.models.ChatPostMessageRequest
 import com.r3ap3redit.anisurgex.data.models.ChatRoomResponse
 import com.r3ap3redit.anisurgex.data.models.ChatWsEnvelope
@@ -132,10 +143,14 @@ class ChatService(
             }
             if (response.status.isSuccess()) {
                 val raw = response.bodyAsText()
-                // BFF returns { ...messageFields, xp: { didLevelUp, level, ... } }
+                // BFF returns { ...messageFields, xp||xpSummary: { didLevelUp, level, ... } }
+                // ChatMessage.xp is Int but the top-level "xp" is an object — strip it.
+                val rawObj = json.parseToJsonElement(raw).jsonObject
+                val cleaned = JsonObject(rawObj.filterKeys { it != "xp" })
+                val msgJson = json.encodeToString(JsonObject.serializer(), cleaned)
                 val parsed = json.decodeFromString<ChatPostRawResponse>(raw)
-                val msg = json.decodeFromString<ChatMessage>(raw)
-                Result.success(ChatPostResult(message = msg, xp = parsed.xp))
+                val msg = json.decodeFromString<ChatMessage>(msgJson)
+                Result.success(ChatPostResult(message = msg, xp = parsed.effectiveXp))
             } else {
                 Result.failure(Exception(parseError(response)))
             }
@@ -223,6 +238,7 @@ class ChatService(
         }
 
         val url = wsUrl(roomSlug)
+        val sendChannel = Channel<String>(Channel.UNLIMITED)
         try {
             httpClient.webSocket(
                 urlString = url,
@@ -230,7 +246,23 @@ class ChatService(
                     header(HttpHeaders.Authorization, "Bearer $token")
                 },
             ) {
+                // Store this session so external code can send raw data
+                this@ChatService.activeWsSession = this
+
                 trySend(ChatLiveEvent.Connected)
+
+                // Launch a coroutine to read from the send channel and write to WS
+                val sendJob = launch {
+                    for (data in sendChannel) {
+                        if (!isActive) break
+                        try {
+                            send(Frame.Text(data))
+                        } catch (e: Exception) {
+                            println("[ChatService] sendLiveRaw error: ${e.message}")
+                        }
+                    }
+                }
+
                 try {
                     for (frame in incoming) {
                         if (!isActive) break
@@ -243,20 +275,64 @@ class ChatService(
                         when (envelope.type) {
                             "message" -> envelope.data?.let { trySend(ChatLiveEvent.Message(it)) }
                             "delete" -> envelope.messageId?.let { trySend(ChatLiveEvent.Delete(it)) }
+                            "typing" -> {
+                                val typingWs = runCatching {
+                                    json.decodeFromString<ChatTypingWs>(text)
+                                }.getOrNull()
+                                typingWs?.let { trySend(ChatLiveEvent.Typing(it.users)) }
+                            }
+
+                            "read_receipt" -> {
+                                val receiptWs = runCatching {
+                                    json.decodeFromString<ChatReadReceiptWs>(text)
+                                }.getOrNull()
+                                receiptWs?.let {
+                                    trySend(
+                                        ChatLiveEvent.ReadReceipt(
+                                            ChatReadReceipt(
+                                                messageId = it.messageId,
+                                                readByUserId = it.readByUserId,
+                                                readByUsername = it.readByUsername,
+                                            )
+                                        )
+                                    )
+                                }
+                            }
+
                             "error" -> envelope.message?.let { trySend(ChatLiveEvent.Error(it)) }
                         }
                     }
                 } finally {
+                    sendJob.cancel()
+                    sendChannel.close()
+                    this@ChatService.activeWsSession = null
                     trySend(ChatLiveEvent.Disconnected)
                 }
             }
         } catch (e: Exception) {
             println("[ChatService] connectLive error: ${e.message}")
+            this@ChatService.activeWsSession = null
             trySend(ChatLiveEvent.Error(e.message ?: "Connection failed"))
             trySend(ChatLiveEvent.Disconnected)
         }
 
-        awaitClose { }
+        awaitClose {
+            sendChannel.close()
+            this@ChatService.activeWsSession = null
+        }
+    }
+
+    @Volatile
+    private var activeWsSession: io.ktor.websocket.WebSocketSession? = null
+
+    /** Send a raw text frame over the active live WebSocket. No-op if not connected. */
+    suspend fun sendLiveRaw(data: String) {
+        val session = activeWsSession ?: return
+        try {
+            session.send(Frame.Text(data))
+        } catch (e: Exception) {
+            println("[ChatService] sendLiveRaw failed: ${e.message}")
+        }
     }
 }
 
@@ -269,5 +345,9 @@ private data class ChatImageUploadRequest(
 
 @Serializable
 private data class ChatPostRawResponse(
+    // Old BFF sends "xp", new BFF sends "xpSummary" — accept both
     val xp: BffXpSummary? = null,
-)
+    @SerialName("xpSummary") val xpSummary: BffXpSummary? = null,
+) {
+    val effectiveXp: BffXpSummary? get() = xpSummary ?: xp
+}

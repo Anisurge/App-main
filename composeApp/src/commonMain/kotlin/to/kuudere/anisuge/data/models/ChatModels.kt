@@ -235,9 +235,37 @@ data class ChatWsEnvelope(
     @SerialName("messageId") val messageId: String? = null,
 )
 
+@Serializable
+data class ChatTypingWs(
+    val type: String = "",
+    val users: List<ChatTypingUser> = emptyList(),
+)
+
+@Serializable
+data class ChatTypingUser(
+    @SerialName("userId") val userId: String = "",
+    val username: String = "",
+)
+
+@Serializable
+data class ChatReadReceiptWs(
+    val type: String = "",
+    @SerialName("messageId") val messageId: String = "",
+    @SerialName("readByUserId") val readByUserId: String = "",
+    @SerialName("readByUsername") val readByUsername: String = "",
+)
+
+data class ChatReadReceipt(
+    val messageId: String,
+    val readByUserId: String,
+    val readByUsername: String,
+)
+
 sealed class ChatLiveEvent {
     data class Message(val message: ChatMessage) : ChatLiveEvent()
     data class Delete(val messageId: String) : ChatLiveEvent()
+    data class Typing(val users: List<ChatTypingUser>) : ChatLiveEvent()
+    data class ReadReceipt(val receipt: ChatReadReceipt) : ChatLiveEvent()
     data class Error(val message: String) : ChatLiveEvent()
     data object Connected : ChatLiveEvent()
     data object Disconnected : ChatLiveEvent()

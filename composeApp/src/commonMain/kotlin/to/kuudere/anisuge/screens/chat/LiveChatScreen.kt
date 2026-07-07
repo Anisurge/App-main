@@ -1,5 +1,10 @@
 package com.r3ap3redit.anisurgex.screens.chat
 
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.LocalOverscrollFactory
@@ -103,6 +108,7 @@ import com.r3ap3redit.anisurgex.data.models.ChatAnimeCard
 import com.r3ap3redit.anisurgex.data.models.ChatExtensionShare
 import com.r3ap3redit.anisurgex.data.models.ChatImageAttachment
 import com.r3ap3redit.anisurgex.data.models.ChatMessage
+import com.r3ap3redit.anisurgex.data.models.ChatTypingUser
 import com.r3ap3redit.anisurgex.extensions.ExtensionEngine
 import com.r3ap3redit.anisurgex.platform.ChatImagePick
 import com.r3ap3redit.anisurgex.utils.Uri
@@ -199,6 +205,13 @@ fun LiveChatScreen(
             .collect {
                 viewModel.loadOlderMessages()
             }
+    }
+
+    // Send read receipts when visible messages change
+    LaunchedEffect(visibleMessageIds) {
+        if (didInitialScroll && visibleMessageIds.isNotEmpty()) {
+            viewModel.onVisibleMessagesChanged(visibleMessageIds)
+        }
     }
 
     state.selectedMember?.let { member ->
@@ -384,80 +397,94 @@ fun LiveChatScreen(
                         }
 
                         CompositionLocalProvider(LocalOverscrollFactory provides null) {
-                            LazyColumn(
-                                state = listState,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxWidth(),
-                                contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                                    horizontal = 12.dp,
-                                    vertical = 8.dp,
-                                ),
-                                verticalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                if (state.isLoadingOlder || state.hasMoreOlder) {
-                                    item(key = "load-older-header") {
-                                        Box(
-                                            Modifier
-                                                .fillMaxWidth()
-                                                .padding(vertical = 8.dp),
-                                            contentAlignment = Alignment.Center,
-                                        ) {
-                                            if (state.isLoadingOlder) {
-                                                CircularProgressIndicator(
-                                                    modifier = Modifier.size(22.dp),
-                                                    color = Color.White.copy(alpha = 0.6f),
-                                                    strokeWidth = 2.dp,
-                                                )
-                                            } else {
-                                                Text(
-                                                    "Scroll up for older messages",
-                                                    color = Color.White.copy(alpha = 0.4f),
-                                                    fontSize = 12.sp,
-                                                )
+                            Column(modifier = Modifier.weight(1f)) {
+                                // Typing indicator
+                                if (state.typingUsers.isNotEmpty()) {
+                                    TypingIndicatorBar(
+                                        users = state.typingUsers,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 12.dp, vertical = 4.dp),
+                                    )
+                                }
+                                LazyColumn(
+                                    state = listState,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxWidth(),
+                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                                        horizontal = 12.dp,
+                                        vertical = 8.dp,
+                                    ),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    if (state.isLoadingOlder || state.hasMoreOlder) {
+                                        item(key = "load-older-header") {
+                                            Box(
+                                                Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(vertical = 8.dp),
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                if (state.isLoadingOlder) {
+                                                    CircularProgressIndicator(
+                                                        modifier = Modifier.size(22.dp),
+                                                        color = Color.White.copy(alpha = 0.6f),
+                                                        strokeWidth = 2.dp,
+                                                    )
+                                                } else {
+                                                    Text(
+                                                        "Scroll up for older messages",
+                                                        color = Color.White.copy(alpha = 0.4f),
+                                                        fontSize = 12.sp,
+                                                    )
+                                                }
                                             }
                                         }
                                     }
-                                }
 
-                                if (displayMessages.isEmpty()) {
-                                    item {
-                                        Box(
-                                            Modifier.fillMaxWidth().padding(32.dp),
-                                            contentAlignment = Alignment.Center,
-                                        ) {
-                                            Text(
-                                                "No messages yet. Say hi!",
-                                                color = Color.White.copy(alpha = 0.55f),
-                                                fontSize = 14.sp,
+                                    if (displayMessages.isEmpty()) {
+                                        item {
+                                            Box(
+                                                Modifier.fillMaxWidth().padding(32.dp),
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                Text(
+                                                    "No messages yet. Say hi!",
+                                                    color = Color.White.copy(alpha = 0.55f),
+                                                    fontSize = 14.sp,
+                                                )
+                                            }
+                                        }
+                                    } else {
+                                        itemsIndexed(
+                                            displayMessages,
+                                            key = { _, msg -> msg.id },
+                                            contentType = { _, _ -> "chat-message" },
+                                        ) { index, message ->
+                                            val prevMessage = displayMessages.getOrNull(index - 1)
+                                            val nextMessage = displayMessages.getOrNull(index + 1)
+                                            val isFirstInGroup = prevMessage?.userId != message.userId
+                                            val isLastInGroup = nextMessage?.userId != message.userId
+
+                                            ChatMessageRow(
+                                                message = message,
+                                                isMine = message.userId == state.currentUserId,
+                                                showHeader = isFirstInGroup,
+                                                showAvatar = isLastInGroup,
+                                                isScrolling = isUserScrolling,
+                                                isStickerVisible = visibleMessageIds.contains(message.id),
+                                                onProfileClick = { viewModel.showMemberProfile(message) },
+                                                onImageClick = { previewChatImage = it },
+                                                onActionClick = onAction,
+                                                onDelete = if (state.isCurrentUserStaff) {
+                                                    { viewModel.deleteMessage(message.id) }
+                                                } else null,
+                                                readByUsername = state.readReceipts
+                                                    .firstOrNull { it.messageId == message.id }
+                                                    ?.readByUsername,
                                             )
                                         }
-                                    }
-                                } else {
-                                    itemsIndexed(
-                                        displayMessages,
-                                        key = { _, msg -> msg.id },
-                                        contentType = { _, _ -> "chat-message" },
-                                    ) { index, message ->
-                                        val prevMessage = displayMessages.getOrNull(index - 1)
-                                        val nextMessage = displayMessages.getOrNull(index + 1)
-                                        val isFirstInGroup = prevMessage?.userId != message.userId
-                                        val isLastInGroup = nextMessage?.userId != message.userId
-
-                                        ChatMessageRow(
-                                            message = message,
-                                            isMine = message.userId == state.currentUserId,
-                                            showHeader = isFirstInGroup,
-                                            showAvatar = isLastInGroup,
-                                            isScrolling = isUserScrolling,
-                                            isStickerVisible = visibleMessageIds.contains(message.id),
-                                            onProfileClick = { viewModel.showMemberProfile(message) },
-                                            onImageClick = { previewChatImage = it },
-                                            onActionClick = onAction,
-                                            onDelete = if (state.isCurrentUserStaff) {
-                                                { viewModel.deleteMessage(message.id) }
-                                            } else null,
-                                        )
                                     }
                                 }
                             }
@@ -604,6 +631,53 @@ private fun LiveChatBackground() {
     }
 }
 
+@Composable
+private fun TypingIndicatorBar(
+    users: List<ChatTypingUser>,
+    modifier: Modifier = Modifier,
+) {
+    val infiniteTransition = rememberInfiniteTransition(label = "typing-dots")
+    val dotAlpha by infiniteTransition.animateFloat(
+        initialValue = 0.3f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            tween(400),
+            RepeatMode.Reverse,
+        ),
+        label = "typing-dot-alpha",
+    )
+
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color.Black.copy(alpha = 0.35f))
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        val names = users.take(3).joinToString(", ") { it.username }
+        val suffix = if (users.size > 3) " and ${users.size - 3} more" else ""
+        Text(
+            text = "$names$suffix ${if (users.size == 1) "is" else "are"} typing",
+            color = Color.White.copy(alpha = 0.6f),
+            fontSize = 12.sp,
+        )
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            repeat(3) { i ->
+                Box(
+                    Modifier
+                        .size(5.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = dotAlpha)),
+                )
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ChatMessageRow(
@@ -617,6 +691,7 @@ private fun ChatMessageRow(
     onImageClick: (ChatImageAttachment) -> Unit,
     onActionClick: (String) -> Unit,
     onDelete: (() -> Unit)? = null,
+    readByUsername: String? = null,
 ) {
     val bubbleColor = if (isMine) Color(0xFF8B1520) else Color(0xFF1E1E1E)
     val accent = chatAccentColor(message.userId, isMine)
@@ -810,6 +885,15 @@ private fun ChatMessageRow(
                                 fontSize = 10.sp,
                                 modifier = Modifier.align(Alignment.End),
                             )
+                            // Read receipt — show "Seen by X" for own messages
+                            if (isMine && readByUsername != null) {
+                                Text(
+                                    text = "✓ Seen by $readByUsername",
+                                    color = Color.White.copy(alpha = 0.35f),
+                                    fontSize = 9.sp,
+                                    modifier = Modifier.align(Alignment.End),
+                                )
+                            }
                         }
                     }
                 }

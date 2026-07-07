@@ -16,6 +16,8 @@ import com.r3ap3redit.anisurgex.data.models.ChatImageAttachment
 import com.r3ap3redit.anisurgex.data.models.ChatMemberProfile
 import com.r3ap3redit.anisurgex.data.models.ChatMessage
 import com.r3ap3redit.anisurgex.data.models.ChatMessageMetadata
+import com.r3ap3redit.anisurgex.data.models.ChatReadReceipt
+import com.r3ap3redit.anisurgex.data.models.ChatTypingUser
 import com.r3ap3redit.anisurgex.data.models.AnimeItem
 import com.r3ap3redit.anisurgex.data.models.SessionCheckResult
 import com.r3ap3redit.anisurgex.data.models.Sticker
@@ -71,6 +73,9 @@ data class LiveChatUiState(
     val stickerError: String? = null,
     val purchasingStickerId: String? = null,
     val pendingImage: ChatImagePick? = null,
+    val typingUsers: List<ChatTypingUser> = emptyList(),
+    val readReceipts: List<ChatReadReceipt> = emptyList(),
+    val sentReadReceipts: Set<String> = emptySet(),
 )
 
 class LiveChatViewModel(
@@ -153,6 +158,8 @@ class LiveChatViewModel(
     private var lastSentAtMs: Long = 0L
     private var isCurrentUserPremium: Boolean = false
     private var isCurrentUserStaff: Boolean = false
+    private var lastTypingSentMs: Long = 0L
+    private var isTyping: Boolean = false
 
     companion object {
         private const val COOLDOWN_MS = 5_000L
@@ -349,12 +356,26 @@ class LiveChatViewModel(
     }
 
     fun onDraftChange(value: String) {
-        if (value.trim().equals("/anime", ignoreCase = true)) {
+        val trimmed = value.trim()
+        if (trimmed.equals("/anime", ignoreCase = true)) {
             _uiState.update { it.copy(draft = "", error = null) }
             openAnimePicker()
             return
         }
         _uiState.update { it.copy(draft = value.take(500), error = null) }
+
+        // Typing indicator — send typing_start when user starts typing, throttled to every 3s
+        if (value.isNotBlank()) {
+            val now = Clock.System.now().toEpochMilliseconds()
+            if (!isTyping || now - lastTypingSentMs > 3_000L) {
+                isTyping = true
+                lastTypingSentMs = now
+                sendWsEvent("{\"type\":\"typing_start\"}")
+            }
+        } else if (isTyping) {
+            isTyping = false
+            sendWsEvent("{\"type\":\"typing_stop\"}")
+        }
     }
 
     fun insertSurgeMention() {
@@ -832,16 +853,39 @@ class LiveChatViewModel(
                     }
 
                     is ChatLiveEvent.Message -> {
+                        // Clear typing for this user when they send a message
                         val snapshot = _uiState.value
+                        val senderId = event.message.userId
+                        val updatedTyping = snapshot.typingUsers.filter { it.userId != senderId }
+
                         val incoming = enrichOwnMessage(event.message, snapshot)
                         prefetchChatFrames(listOf(incoming))
                         detectStaffStatus(listOf(incoming))
                         _uiState.update { state ->
                             state.copy(
                                 messages = mergeMessages(state.messages, listOf(incoming)),
+                                typingUsers = updatedTyping,
                                 error = null,
                                 connectionState = LiveChatConnectionState.Connected,
                             )
+                        }
+                    }
+
+                    is ChatLiveEvent.Typing -> {
+                        val selfId = _uiState.value.currentUserId
+                        _uiState.update { state ->
+                            state.copy(
+                                typingUsers = event.users.filter { it.userId != selfId },
+                            )
+                        }
+                    }
+
+                    is ChatLiveEvent.ReadReceipt -> {
+                        _uiState.update { state ->
+                            val existing = state.readReceipts.toMutableList()
+                            existing.removeAll { it.messageId == event.receipt.messageId && it.readByUserId == event.receipt.readByUserId }
+                            existing.add(event.receipt)
+                            state.copy(readReceipts = existing.takeLast(200))
                         }
                     }
 
@@ -890,5 +934,49 @@ class LiveChatViewModel(
             if (m.id.isNotBlank()) byId[m.id] = enrichOwnMessage(m, snapshot)
         }
         return byId.values.sortedBy { it.createdAt }
+    }
+
+    /**
+     * Send a raw JSON message over the active WebSocket. Used for typing_start/typing_stop events.
+     */
+    private fun sendWsEvent(json: String) {
+        wsJob?.let {
+            if (it.isActive) {
+                viewModelScope.launch {
+                    chatService.sendLiveRaw(json)
+                }
+            }
+        }
+    }
+
+    /**
+     * Send read receipts for messages visible on screen. Called from the UI layer
+     * whenever visibleMessageIds changes.
+     */
+    fun onVisibleMessagesChanged(visibleIds: Set<String>) {
+        val state = _uiState.value
+        val selfId = state.currentUserId ?: return
+        if (selfId.isBlank()) return
+        val alreadySent = state.sentReadReceipts
+        val newIds = visibleIds.filter { id ->
+            id.isNotBlank() && id !in alreadySent
+        }
+        if (newIds.isEmpty()) return
+
+        // Find messages authored by others
+        val messagesById = state.messages.associateBy { it.id }
+        val toSend = newIds.mapNotNull { id ->
+            val msg = messagesById[id] ?: return@mapNotNull null
+            if (msg.userId == selfId) return@mapNotNull null // Don't send receipts for own messages
+            id to msg.userId
+        }
+
+        if (toSend.isEmpty()) return
+
+        _uiState.update { it.copy(sentReadReceipts = alreadySent + newIds) }
+
+        toSend.forEach { (messageId, authorUserId) ->
+            sendWsEvent("""{"type":"read_receipt","messageId":"$messageId","authorUserId":"$authorUserId"}""")
+        }
     }
 }
