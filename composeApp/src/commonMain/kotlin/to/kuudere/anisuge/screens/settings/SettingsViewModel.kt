@@ -851,31 +851,6 @@ class SettingsViewModel(
         }
     }
 
-    fun claimLevelReward(level: Int) {
-        val oldLevel = _uiState.value.userProfile?.level ?: 0
-        viewModelScope.launch {
-            levelService.claimLevelReward(level).fold(
-                onSuccess = { res ->
-                    val msg = if (res.ok) "Claimed: ${res.reward}" else res.error ?: "Failed"
-                    _uiState.update { it.copy(levelClaimResult = msg) }
-                    loadUserProfile()
-                    // Re-check profile after reload to see if a level-up happened
-                    viewModelScope.launch {
-                        // brief delay for profile to reload
-                        kotlinx.coroutines.delay(500)
-                        val newLevel = _uiState.value.userProfile?.level ?: 0
-                        if (newLevel > oldLevel && newLevel > 0) {
-                            LevelUpTrigger.fire(newLevel)
-                        }
-                    }
-                },
-                onFailure = { e ->
-                    _uiState.update { it.copy(levelClaimResult = e.message ?: "Failed") }
-                },
-            )
-        }
-    }
-
     fun clearLevelClaimResult() {
         _uiState.update { it.copy(levelClaimResult = null) }
     }

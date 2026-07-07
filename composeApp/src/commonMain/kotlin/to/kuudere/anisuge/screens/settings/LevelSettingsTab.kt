@@ -60,7 +60,7 @@ private val LOCKED_COLOR = Color(0xFF2A2A2A)
 private data class PerkItem(val level: Int, val title: String, val desc: String)
 
 private val XP_SOURCES = listOf(
-    Triple("💬", "Chat Message", "+10 XP  ·  once per minute"),
+    Triple("💬", "Chat Message", "+10 XP  ·  per message"),
     Triple("📺", "Watch Episode", "+30 XP  ·  once per episode"),
     Triple("📆", "Daily Login", "+15 XP  ·  once per day"),
     Triple("🎮", "Game Win", "+10 XP  ·  per win"),
@@ -74,7 +74,7 @@ private val PERKS = listOf(
     PerkItem(20, "Free Name Color", "Unlimited color picker"),
     PerkItem(30, "Chat Images", "Send pics in chat"),
     PerkItem(35, "200 Berries + Frame", "Rare cosmetic"),
-    PerkItem(40, "Reduced Cooldown", "15s chat cooldown"),
+    PerkItem(40, "Reduced Cooldown", "15s chat cooldown (legacy)"),
     PerkItem(45, "Animated Glow", "Profile effect"),
     PerkItem(50, "Legendary Frame", "Veteran badge"),
 )
