@@ -82,7 +82,6 @@ private val PERKS = listOf(
 @Composable
 fun LevelSettingsTab(
     uiState: SettingsUiState,
-    onClaimReward: (Int) -> Unit,
     onClearClaimResult: () -> Unit,
     onRefresh: () -> Unit,
     onSaveNameColor: (String?) -> Unit = {},
@@ -141,8 +140,8 @@ fun LevelSettingsTab(
                     pickerOpen = uiState.nameColorPickerOpen,
                 )
             }
-            HowToGainXpCard(user.dailyXpCap)
-            PerksCard(user.level, onClaimReward)
+            HowToGainXpCard()
+            PerksCard(user.level)
             LeaderboardCard(uiState.levelLeaderboard, uiState.isLoadingLevel, user.id)
             Spacer(Modifier.height(24.dp))
         }
@@ -193,24 +192,13 @@ private fun LevelProgressCard(user: com.r3ap3redit.anisurgex.data.models.UserPro
                 Text("${user.xp} XP", color = MUTED, fontSize = 13.sp)
                 Text("${user.xpToNext} XP to level ${user.level + 1}", color = MUTED, fontSize = 13.sp)
             }
-            Spacer(Modifier.height(16.dp))
-            Text("Daily XP", color = TEXT, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(8.dp))
-            val dayProgress = (user.dailyXp.toFloat() / user.dailyXpCap.toFloat()).coerceIn(0f, 1f)
-            LinearProgressIndicator(
-                progress = { dayProgress },
-                modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
-                color = DAILY_COLOR,
-                trackColor = LOCKED_COLOR,
-            )
-            Spacer(Modifier.height(6.dp))
-            Text("${user.dailyXp} / ${user.dailyXpCap} XP today", color = MUTED, fontSize = 12.sp)
+
         }
     }
 }
 
 @Composable
-private fun HowToGainXpCard(dailyCap: Int) {
+private fun HowToGainXpCard() {
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = BG_CARD),
@@ -218,8 +206,6 @@ private fun HowToGainXpCard(dailyCap: Int) {
     ) {
         Column(modifier = Modifier.padding(24.dp)) {
             Text("How to Earn XP", color = TEXT, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(4.dp))
-            Text("Daily cap: $dailyCap XP", color = MUTED, fontSize = 12.sp)
             Spacer(Modifier.height(16.dp))
             XP_SOURCES.forEach { (icon, title, sub) -> XpSourceRow(icon, title, sub) }
         }
@@ -247,7 +233,7 @@ private fun XpSourceRow(icon: String, title: String, subtitle: String) {
 }
 
 @Composable
-private fun PerksCard(currentLevel: Int, onClaim: (Int) -> Unit) {
+private fun PerksCard(currentLevel: Int) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = BG_CARD),
@@ -291,11 +277,7 @@ private fun PerksCard(currentLevel: Int, onClaim: (Int) -> Unit) {
                         )
                         Text(perk.desc, color = MUTED.copy(alpha = 0.5f), fontSize = 11.sp)
                     }
-                    if (unlocked) {
-                        androidx.compose.material3.TextButton(onClick = { onClaim(perk.level) }) {
-                            Text("Claim", color = XP_COLOR, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                        }
-                    }
+
                 }
             }
         }

@@ -1238,7 +1238,6 @@ private fun MobileSettingsDetail(
 
                 is SettingsTab.Level -> LevelSettingsTab(
                     uiState = uiState,
-                    onClaimReward = viewModel::claimLevelReward,
                     onClearClaimResult = viewModel::clearLevelClaimResult,
                     onRefresh = { viewModel.onTabSelected(SettingsTab.Level) },
                     onSaveNameColor = viewModel::saveNameColor,
@@ -1474,7 +1473,6 @@ private fun SettingsContent(
 
             is SettingsTab.Level -> LevelSettingsTab(
                 uiState = uiState,
-                onClaimReward = viewModel::claimLevelReward,
                 onClearClaimResult = viewModel::clearLevelClaimResult,
                 onRefresh = { viewModel.onTabSelected(SettingsTab.Level) },
                 onSaveNameColor = viewModel::saveNameColor,

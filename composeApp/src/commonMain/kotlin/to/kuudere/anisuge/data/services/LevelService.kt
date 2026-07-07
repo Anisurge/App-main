@@ -20,8 +20,6 @@ data class XpStatsResponse(
     val xp: Int = 0,
     val level: Int = 1,
     val xpToNext: Int = 0,
-    val dailyXp: Int = 0,
-    val dailyXpCap: Int = 800,
     val perks: List<com.r3ap3redit.anisurgex.data.models.LevelPerkDto> = emptyList(),
     val canSendChatImages: Boolean = false,
 )

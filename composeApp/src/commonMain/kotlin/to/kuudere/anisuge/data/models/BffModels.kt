@@ -71,8 +71,6 @@ data class BffPublicUser(
     val xp: Int = 0,
     val level: Int = 1,
     val xpToNext: Int = 0,
-    val dailyXp: Int = 0,
-    val dailyXpCap: Int = 800,
     val perks: List<LevelPerkDto> = emptyList(),
     val canSendChatImages: Boolean = false,
 )
@@ -146,8 +144,6 @@ fun BffPublicUser.toUserProfile(): UserProfile {
         xp = xp,
         level = level,
         xpToNext = xpToNext,
-        dailyXp = dailyXp,
-        dailyXpCap = dailyXpCap,
         perks = perks,
         canSendChatImages = canSendChatImages,
         nameColor = nameColor,
