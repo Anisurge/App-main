@@ -448,7 +448,7 @@ compose.desktop {
                     iconFile.set(project.file("src/desktopMain/resources/logo.png"))
                     packageVersion = "${appVersionName.replace("-", ".")}.$appBuildNum"
                     shortcut = true
-                    appCategory = "AudioVideo;Video;Entertainment;"
+                    appCategory = "AudioVideo;Video;X-Entertainment;"
                 }
             }
 
