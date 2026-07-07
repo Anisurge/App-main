@@ -5665,6 +5665,7 @@ private fun ProfileAccountSection(
 
         ProfileDetailItem("Email", user.email ?: "Not provided")
         ProfileDetailItem("Berries", user.coins.toString())
+        ProfileDetailItem("Level", "${user.level} · ${user.xp} XP")
 
         ProfilePfpAndFramesSection(
             uiState = uiState,
@@ -6073,6 +6074,80 @@ private fun ProfileTab(
                                 color = Color(0xFFBF80FF),
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                    }
+                }
+            }
+            // ── XP & Levels Card ──
+            if (!uiState.showProfileAccount) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = BG_CARD),
+                    shape = RoundedCornerShape(16.dp),
+                ) {
+                    Column(modifier = Modifier.padding(24.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("XP & Levels", color = Color(0xFFBF80FF), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.width(8.dp))
+                            Text("Lvl.${user.level}", color = MUTED, fontSize = 13.sp)
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        val progress = if (user.xpToNext > 0) user.xp.toFloat() / (user.xp + user.xpToNext).toFloat() else 1f
+                        LinearProgressIndicator(
+                            progress = { progress.coerceIn(0f, 1f) },
+                            modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)),
+                            color = Color(0xFFBF80FF),
+                            trackColor = Color(0xFF2A2A2A),
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("${user.xp} XP", color = MUTED, fontSize = 12.sp)
+                            Text("${user.xpToNext} XP to next level", color = MUTED, fontSize = 12.sp)
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        if (user.dailyXpCap > 0) {
+                            val dayProgress = (user.dailyXp.toFloat() / user.dailyXpCap.toFloat()).coerceIn(0f, 1f)
+                            Text("Daily XP: ${user.dailyXp} / ${user.dailyXpCap}", color = MUTED, fontSize = 11.sp)
+                            LinearProgressIndicator(
+                                progress = { dayProgress },
+                                modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).padding(top = 4.dp),
+                                color = Color(0xFF4ADE80),
+                                trackColor = Color(0xFF2A2A2A),
+                            )
+                        }
+                        Spacer(Modifier.height(16.dp))
+                        Text("How to earn XP", color = TEXT, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.height(8.dp))
+                        val sources = listOf(
+                            "💬 Chat message — 10 XP (1/min)",
+                            "📺 Watch episode — 30 XP each",
+                            "📆 Daily login — 15 XP",
+                            "🎮 Win a game — 10 XP",
+                            "📋 Add to watchlist — 5 XP",
+                        )
+                        sources.forEach { s ->
+                            Text("• $s", color = MUTED, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+                        }
+                        Spacer(Modifier.height(16.dp))
+                        Text("Perks & Rewards", color = TEXT, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.height(8.dp))
+                        val allPerks = listOf(
+                            "10" to "Pro Watcher badge in chat",
+                            "15" to "Chat stickers unlocked",
+                            "20" to "Custom name color",
+                            "25" to "Send images in chat",
+                            "30" to "200 Berries + exclusive frame",
+                            "50" to "Legendary frame + Veteran badge",
+                        )
+                        allPerks.forEach { (lvl, desc) ->
+                            val unlocked = user.level >= (lvl.toIntOrNull() ?: 0)
+                            Text(
+                                "• Lvl $lvl — $desc",
+                                color = if (unlocked) Color(0xFF4ADE80) else MUTED,
+                                fontSize = 12.sp,
+                                modifier = Modifier.padding(top = 3.dp),
+                                fontWeight = if (unlocked) FontWeight.SemiBold else FontWeight.Normal,
                             )
                         }
                     }
