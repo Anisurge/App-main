@@ -14,15 +14,17 @@ actual fun createHttpClient(block: HttpClientConfig<*>.() -> Unit): HttpClient =
         engine {
             config {
                 val dispatcher = Dispatcher()
-                dispatcher.maxRequests = 8
-                dispatcher.maxRequestsPerHost = 4
+                dispatcher.maxRequests = 16
+                dispatcher.maxRequestsPerHost = 12
                 dispatcher(dispatcher)
 
-                connectionPool(ConnectionPool(
-                    maxIdleConnections = 3,
-                    keepAliveDuration = 30,
-                    timeUnit = TimeUnit.SECONDS
-                ))
+                connectionPool(
+                    ConnectionPool(
+                        maxIdleConnections = 5,
+                        keepAliveDuration = 30,
+                        timeUnit = TimeUnit.SECONDS
+                    )
+                )
             }
         }
     }

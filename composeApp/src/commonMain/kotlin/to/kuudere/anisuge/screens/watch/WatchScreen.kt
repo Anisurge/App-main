@@ -1635,10 +1635,22 @@ private fun WatchEpisodeDownloadSheet(
 ) {
     if (!visible) return
 
-    val stream =
-        remember(uiState.currentServer, uiState.currentQuality, uiState.availableQualities, uiState.streamingData) {
-            resolveWatchStreamForDownload(uiState)
-        }
+    val qualityOptions = remember(uiState.availableQualities) {
+        uiState.availableQualities.map { it.first }.distinct()
+    }
+    // Default to the current streaming quality, or first available
+    var selectedQuality by remember(uiState.currentQuality, qualityOptions) {
+        mutableStateOf(
+            qualityOptions.find { it.equals(uiState.currentQuality, ignoreCase = true) }
+                ?: qualityOptions.firstOrNull()
+                ?: uiState.currentQuality
+                    .ifBlank { "Auto" }
+        )
+    }
+    // Resolve the URL+headers for the selected quality
+    val stream = remember(uiState.streamingData, uiState.availableQualities, selectedQuality) {
+        resolveWatchStreamQuality(uiState, selectedQuality)
+    }
     val serverLabel = remember(uiState.currentServer, uiState.servers) {
         uiState.servers.firstOrNull { it.id.equals(uiState.currentServer, ignoreCase = true) }?.displayName
             ?: uiState.currentServer.ifBlank { "Current server" }
@@ -1667,6 +1679,7 @@ private fun WatchEpisodeDownloadSheet(
     }
     var shouldRequestStoragePermission by remember { mutableStateOf(false) }
     var shouldRequestNotificationPermission by remember { mutableStateOf(false) }
+    var qualityDropdownExpanded by remember { mutableStateOf(false) }
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val displayTitle = uiState.episodeData?.title?.resolveDisplayTitle()
@@ -1746,7 +1759,49 @@ private fun WatchEpisodeDownloadSheet(
             ) {
                 Text("Server: $serverLabel", color = Color.White, fontSize = 13.sp)
                 Text("Audio: ${audioMode.uppercase()}", color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp)
-                Text("Quality: ${uiState.currentQuality}", color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp)
+
+                // Quality selector
+                if (qualityOptions.size > 1) {
+                    Text("Quality", color = Color.Gray, fontSize = 13.sp)
+                    Box {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(AppColors.surfaceVariant)
+                                .clickable { qualityDropdownExpanded = true }
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(selectedQuality, color = Color.White, fontSize = 14.sp)
+                            Text("▼", color = AppColors.textMuted, fontSize = 11.sp)
+                        }
+                        DropdownMenu(
+                            expanded = qualityDropdownExpanded,
+                            onDismissRequest = { qualityDropdownExpanded = false },
+                            modifier = Modifier.background(AppColors.surface),
+                        ) {
+                            qualityOptions.forEach { quality ->
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            quality,
+                                            color = if (quality == selectedQuality) AppColors.accent else Color.White,
+                                            fontSize = 14.sp,
+                                        )
+                                    },
+                                    onClick = {
+                                        selectedQuality = quality
+                                        qualityDropdownExpanded = false
+                                    },
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    Text("Quality: $selectedQuality", color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp)
+                }
             }
 
             if (subtitleOptions.isNotEmpty()) {
@@ -1830,9 +1885,9 @@ private data class WatchDownloadStream(
     val headers: Map<String, String>,
 )
 
-private fun resolveWatchStreamForDownload(uiState: WatchUiState): WatchDownloadStream? {
+private fun resolveWatchStreamQuality(uiState: WatchUiState, quality: String): WatchDownloadStream? {
     val rawUrl = uiState.availableQualities
-        .find { it.first == uiState.currentQuality }
+        .find { it.first.equals(quality, ignoreCase = true) }
         ?.second
         ?: uiState.availableQualities.firstOrNull()?.second
         ?: return null
@@ -2809,7 +2864,7 @@ fun WatchVideoPlayer(
                     .orEmpty()
             }
             val playbackUrl = remember(currentUrl, streamHeaderKey) {
-                if (shouldUseLocalStreamProxy(currentUrl)) {
+                if (shouldUseLocalStreamProxy(currentUrl, uiState.currentServer)) {
                     StreamProxy.proxyUrl(currentUrl, streamHeaders)
                 } else {
                     currentUrl
@@ -2890,7 +2945,7 @@ fun WatchVideoPlayer(
                             trackLang,
                         )
                     }
-                    if (shouldUseLocalStreamProxy(currentUrl)) {
+                    if (shouldUseLocalStreamProxy(currentUrl, uiState.currentServer)) {
                         StreamProxy.release(currentUrl)
                     }
                 }
@@ -2934,7 +2989,13 @@ fun WatchVideoPlayer(
             LaunchedEffect(playerState.error) {
                 val error = playerState.error ?: return@LaunchedEffect
                 if (error.contains("trying another server", ignoreCase = true)) {
-                    playerState.error = "Stream failed to start — choose another server"
+                    val isOffline = uiState.offlinePath != null
+                    val reason = if (isOffline) "Downloaded file may be corrupted — try re-downloading"
+                    else "Stream failed to start — choose another server"
+                    playerState.error = reason
+                    println("[WatchScreen] player error: offline=$isOffline url=$playbackUrl server=${uiState.currentServer} msg=$error")
+                } else {
+                    println("[WatchScreen] player error: ${error.take(200)}")
                 }
             }
 
@@ -3848,10 +3909,14 @@ fun WatchVideoPlayer(
     }
 }
 
-private fun shouldUseLocalStreamProxy(url: String): Boolean {
+private fun shouldUseLocalStreamProxy(url: String, apiServer: String = ""): Boolean {
     val lower = url.substringBefore('#').lowercase()
     val path = lower.substringBefore('?')
     val host = lower.substringAfter("://", "").substringBefore('/')
+    // Anitaku segments live on ibyteimg.com (disguised PNG+TS CDN), but the master
+    // playlist is on vivibebe.site / workers.dev — route the master through the proxy
+    // so segment stripping applies to every HLS fragment request.
+    val isAnitakuLike = apiServer.startsWith("anitaku", ignoreCase = true)
     return host.contains("flixcloud.cc") ||
             host.contains("fetch.flixcloud") ||
             HlsPngTsStrip.isDisguisedTsCdnHost(url) ||
@@ -3859,6 +3924,7 @@ private fun shouldUseLocalStreamProxy(url: String): Boolean {
             HlsPngTsStrip.isAnikageHlsHost(url) ||
             HlsPngTsStrip.isNekostreamHlsHost(url) ||
             ProgressiveStreamAccel.shouldAccelerate(url) ||
+            isAnitakuLike ||
             path.endsWith(".jpg") ||
             path.endsWith(".jpeg")
 }

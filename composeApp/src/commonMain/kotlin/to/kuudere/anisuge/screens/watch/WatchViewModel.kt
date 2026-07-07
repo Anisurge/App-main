@@ -309,6 +309,26 @@ class WatchViewModel(
 
         val normalizedPath = com.r3ap3redit.anisurgex.utils.MediaPaths.normalizeSeparators(path)
 
+        // Validate the file exists and is non-empty
+        val fileSize = try {
+            com.r3ap3redit.anisurgex.utils.fileSize(normalizedPath)
+        } catch (e: Exception) {
+            println("[WatchVM] loadOfflineStream: cannot stat file $normalizedPath: ${e.message}")
+            0L
+        }
+        println("[WatchVM] loadOfflineStream: path=$normalizedPath size=$fileSize")
+        if (fileSize <= 0L) {
+            println("[WatchVM] loadOfflineStream: file is empty or missing, aborting")
+            _uiState.update {
+                it.copy(
+                    isLoading = false,
+                    isLoadingVideo = false,
+                    loadingMessage = "Downloaded file is empty or corrupted"
+                )
+            }
+            return
+        }
+
         // Check for local subs/fonts in same dir
         val dir = normalizedPath.substringBeforeLast('/', "")
         val subs = mutableListOf<com.r3ap3redit.anisurgex.data.models.SubtitleData>()
@@ -770,6 +790,14 @@ class WatchViewModel(
 
             if (!coroutineContext.isActive || generation != streamLoadGeneration) return
 
+            if (response == null) {
+                println("[WatchVM] getVideoStream returned NULL server=$serverName apiSource=$scrapeSource anilistId=$anilistId ep=$episodeNum")
+                if (generation == streamLoadGeneration) {
+                    _uiState.update { it.copy(isLoadingVideo = false, loadingMessage = null) }
+                }
+                return
+            }
+
             if (apiSource.equals("flix", ignoreCase = true)) {
                 val subHas = response?.sub?.streams?.size ?: 0
                 val dubHas = response?.dub?.streams?.size ?: 0
@@ -963,7 +991,10 @@ class WatchViewModel(
                     dubStreams?.let { s -> if (s.error == true || !s.message.isNullOrBlank()) "dub(error=${s.error},msg=${s.message})" else null }
                 val errInfo = listOfNotNull(subErr, dubErr).joinToString(" ")
                 val extra = if (errInfo.isNotBlank()) " $errInfo" else ""
-                println("[WatchVM] NO STREAMS FOUND! streamSection is null or empty.$extra server=$serverName apiSource=$apiSource")
+                val subStreamCount = subStreams?.streams?.size ?: 0
+                val dubStreamCount = dubStreams?.streams?.size ?: 0
+                println("[WatchVM] NO STREAMS FOUND! subStreams=$subStreamCount dubStreams=$dubStreamCount server=$serverName apiSource=$apiSource anilistId=$anilistId ep=$episodeNum$extra")
+                println("[WatchVM] RAW response: sub=${response?.sub} dub=${response?.dub}")
                 if (generation == streamLoadGeneration) {
                     _uiState.update { it.copy(isLoadingVideo = false, loadingMessage = null, offlinePath = null) }
                 }

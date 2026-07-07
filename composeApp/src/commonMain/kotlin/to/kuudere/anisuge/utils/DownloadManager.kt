@@ -32,8 +32,6 @@ import com.r3ap3redit.anisurgex.platform.KmpFileSystem
 import com.r3ap3redit.anisurgex.platform.isAndroidPlatform
 import com.r3ap3redit.anisurgex.data.models.BatchScrapeResponse
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.encodeToString
@@ -89,6 +87,9 @@ object DownloadManager {
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
     private const val ANDROID_HLS_PARALLELISM = 2
     private const val DESKTOP_HLS_PARALLELISM = 6
+
+    /** CDNs known to serve many tiny segments (ibyteimg, ipstatp) can handle higher parallelism. */
+    private const val HIGH_SEGMENT_PARALLELISM = 8
     private const val SEASON_BATCH_DOWNLOAD_CONCURRENCY = 3
     const val MAX_SEASON_BATCH_EPISODES = 1000
 
@@ -718,6 +719,16 @@ object DownloadManager {
 
                 // Download Video — skip concat when FFmpeg will demux HLS from URLs (encrypted, fMP4/Suzu, …)
                 if (!isEncrypted && !useHlsUrlRemux) {
+                    // Auto-enable parallel for servers known to have many tiny segments
+                    // (anitaku via ibyteimg / aniko-sc via ipstatp / nekostream).
+                    // Check if segments are on a CDN that can handle high parallelism.
+                    val useParallel = task.useParallelSegments ||
+                            videoSegments.size > 50 ||
+                            videoSegments.any { HlsPngTsStrip.isDisguisedTsCdnHost(it) } ||
+                            apiServerForRemux.equals("anitaku", ignoreCase = true)
+                    if (useParallel != task.useParallelSegments) {
+                        downloadLog(taskId, "auto-parallel: segments=${videoSegments.size} force=true")
+                    }
                     downloadHlsSegmentsToFile(
                         taskId = taskId,
                         segments = videoSegments,
@@ -726,7 +737,7 @@ object DownloadManager {
                         statusPrefix = "Downloading Video",
                         progressOffset = 0,
                         totalSegments = videoSegments.size + audioSegments.size,
-                        parallel = task.useParallelSegments,
+                        parallel = useParallel,
                     ) { index, bytes, speed ->
                         totalBytesDownloaded += bytes
                         bytesSinceLastMeasure += bytes
@@ -832,7 +843,8 @@ object DownloadManager {
                 )
 
                 if (muxSuccess) {
-                    downloadLog(taskId, "finalising ok output=$finalOutputPath")
+                    val outputSize = fileSize(finalOutputPath)
+                    downloadLog(taskId, "finalising ok output=$finalOutputPath size=$outputSize")
                     completeDownloadedFile(
                         taskId = taskId,
                         videoPath = finalOutputPath,
@@ -840,7 +852,7 @@ object DownloadManager {
                         sidecarPaths = subsToDownload.map { it.first },
                     )
                 } else {
-                    downloadLog(taskId, "finalising failed output=$finalOutputPath")
+                    downloadLog(taskId, "finalising FAILED output=$finalOutputPath")
                     abortDownload(taskId, "finalizing failed")
                 }
             } catch (e: Exception) {
@@ -884,11 +896,17 @@ object DownloadManager {
         sidecarPaths: List<String>,
     ) {
         val task = tasks.value.find { it.id == taskId } ?: return
+        val sizeBytes = fileSize(videoPath)
+        // Reject empty or trivially small files — muxing produced garbage
+        if (sizeBytes <= 1024L) {
+            downloadLog(taskId, "final file too small ($sizeBytes bytes) — mux produced garbage, aborting")
+            abortDownload(taskId, "muxed output is empty")
+            return
+        }
         val downloadRoot = AppComponent.settingsStore.downloadPathFlow.first()
         val videoFileName = videoPath.substringAfterLast('/').ifBlank {
             buildCompletedFileName(task.title, task.episodeNumber, videoPath.substringAfterLast('.', "mkv"))
         }
-        val sizeBytes = fileSize(videoPath)
         val publishedVideo = publishCompletedDownloadFile(
             tempPath = videoPath,
             fileName = videoFileName,
@@ -1140,9 +1158,18 @@ object DownloadManager {
         onSegmentWritten: (index: Int, bytes: Long, speed: Double) -> Unit = { _, _, _ -> },
     ) {
         if (segments.isEmpty()) return
-        val concurrency =
-            if (!parallel) 1 else if (isAndroidPlatform) ANDROID_HLS_PARALLELISM else DESKTOP_HLS_PARALLELISM
-        val semaphore = Semaphore(concurrency)
+        // Use higher concurrency for CDNs with 80+ tiny 5-15s segments (anitaku ibyteimg, aniko-sc ipstatp).
+        // These CDNs serve static files behind Cloudflare, so many parallel connections are fine.
+        val highSegmentCount = segments.size > 80 || segments.any { HlsPngTsStrip.isDisguisedTsCdnHost(it) }
+        val concurrency = when {
+            !parallel -> 1
+            highSegmentCount -> HIGH_SEGMENT_PARALLELISM
+            isAndroidPlatform -> ANDROID_HLS_PARALLELISM
+            else -> DESKTOP_HLS_PARALLELISM
+        }
+        if (concurrency > 1 && segments.size > 50) {
+            println("[Download][$taskId] using concurrency=$concurrency for ${segments.size} segments")
+        }
         val sink = KmpFileSystem.sink(outputPath).buffer()
         var lastMeasureTime = kotlinx.datetime.Clock.System.now().toEpochMilliseconds()
         var bytesSinceLastMeasure = 0L
@@ -1155,16 +1182,14 @@ object DownloadManager {
                     bytesSinceLastMeasure = 0
                 }
 
+                // Fetch up to [concurrency] segments in parallel, then write in order.
                 val window = segments.drop(index).take(concurrency)
-                val fetched = coroutineScope {
-                    window.mapIndexed { windowIndex, segmentUrl ->
-                        async {
-                            semaphore.withPermit {
-                                index + windowIndex to fetchHlsSegmentBytes(segmentUrl, headers)
-                            }
-                        }
-                    }.awaitAll()
-                }.sortedBy { it.first }
+                val deferred = window.mapIndexed { windowIndex, segmentUrl ->
+                    scope.async {
+                        index + windowIndex to fetchHlsSegmentBytes(segmentUrl, headers)
+                    }
+                }
+                val fetched = deferred.awaitAll().sortedBy { it.first }
 
                 for ((segmentIndex, bytes) in fetched) {
                     while (tasks.value.find { it.id == taskId }?.isPaused == true) {
