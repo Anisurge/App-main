@@ -434,9 +434,10 @@ fun WatchlistScreen(
                         var hasAnyItems = false
 
                         if (showAll) {
-                            items(state.items) {
+                            items(state.items, key = { it.activeSlug }) {
                                 AnimeCard(
                                     item = it,
+                                    modifier = Modifier.animateItem(),
                                     badgeText = it.folder,
                                     showFullTitle = showFullAnimeTitles,
                                     onClick = { onAnimeClick(it.activeSlug) })
@@ -447,9 +448,10 @@ fun WatchlistScreen(
                                 item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
                                     SectionHeader("Watching", currentList.size)
                                 }
-                                items(currentList) {
+                                items(currentList, key = { it.activeSlug }) {
                                     AnimeCard(
                                         item = it,
+                                        modifier = Modifier.animateItem(),
                                         showFullTitle = showFullAnimeTitles,
                                         onClick = { onAnimeClick(it.activeSlug) },
                                     )
@@ -461,9 +463,10 @@ fun WatchlistScreen(
                                 item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
                                     SectionHeader("On Hold", onHoldList.size)
                                 }
-                                items(onHoldList) {
+                                items(onHoldList, key = { it.activeSlug }) {
                                     AnimeCard(
                                         item = it,
+                                        modifier = Modifier.animateItem(),
                                         showFullTitle = showFullAnimeTitles,
                                         onClick = { onAnimeClick(it.activeSlug) },
                                     )
@@ -475,9 +478,10 @@ fun WatchlistScreen(
                                 item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
                                     SectionHeader("Plan To Watch", planningList.size)
                                 }
-                                items(planningList) {
+                                items(planningList, key = { it.activeSlug }) {
                                     AnimeCard(
                                         item = it,
+                                        modifier = Modifier.animateItem(),
                                         showFullTitle = showFullAnimeTitles,
                                         onClick = { onAnimeClick(it.activeSlug) },
                                     )
@@ -489,9 +493,10 @@ fun WatchlistScreen(
                                 item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
                                     SectionHeader("Dropped", droppedList.size)
                                 }
-                                items(droppedList) {
+                                items(droppedList, key = { it.activeSlug }) {
                                     AnimeCard(
                                         item = it,
+                                        modifier = Modifier.animateItem(),
                                         showFullTitle = showFullAnimeTitles,
                                         onClick = { onAnimeClick(it.activeSlug) },
                                     )
@@ -503,9 +508,10 @@ fun WatchlistScreen(
                                 item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
                                     SectionHeader("Completed", completedList.size)
                                 }
-                                items(completedList) {
+                                items(completedList, key = { it.activeSlug }) {
                                     AnimeCard(
                                         item = it,
+                                        modifier = Modifier.animateItem(),
                                         showFullTitle = showFullAnimeTitles,
                                         onClick = { onAnimeClick(it.activeSlug) },
                                     )

@@ -1,7 +1,9 @@
 package com.r3ap3redit.anisurgex.screens.chat
 
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -148,6 +150,26 @@ fun LiveChatScreen(
     var stickerPickerOpen by remember { mutableStateOf(false) }
     var previewChatImage by remember { mutableStateOf<ChatImageAttachment?>(null) }
     var highlightMessageId by remember { mutableStateOf<String?>(null) }
+    var sendPulse by remember { mutableStateOf(false) }
+    val composerLift by animateDpAsState(
+        targetValue = if (state.isSending) 6.dp else 0.dp,
+        animationSpec = tween(180),
+        label = "chat-composer-lift",
+    )
+    val sendScale by animateFloatAsState(
+        targetValue = when {
+            state.isSending -> 0.88f
+            sendPulse -> 1.12f
+            else -> 1f
+        },
+        animationSpec = tween(150),
+        label = "chat-send-scale",
+    )
+    val sendRotation by animateFloatAsState(
+        targetValue = if (sendPulse) -18f else 0f,
+        animationSpec = tween(150),
+        label = "chat-send-rotation",
+    )
     val pickChatImage = rememberChatImagePicker(
         allowVideo = false,
         onResult = viewModel::onImagePicked,
@@ -192,6 +214,14 @@ fun LiveChatScreen(
                 )
             }
             messageCountBeforeOlder = 0
+        }
+    }
+
+    LaunchedEffect(state.isSending) {
+        if (state.isSending) {
+            sendPulse = true
+            delay(130)
+            sendPulse = false
         }
     }
 
@@ -510,27 +540,29 @@ fun LiveChatScreen(
                                             val isFirstInGroup = prevMessage?.userId != message.userId
                                             val isLastInGroup = nextMessage?.userId != message.userId
 
-                                            ChatMessageRow(
-                                                message = message,
-                                                isMine = message.userId == state.currentUserId,
-                                                showHeader = isFirstInGroup,
-                                                showAvatar = isLastInGroup,
-                                                isScrolling = isUserScrolling,
-                                                isStickerVisible = visibleMessageIds.contains(message.id),
-                                                isHighlighted = message.id == highlightMessageId,
-                                                onProfileClick = { viewModel.showMemberProfile(message) },
-                                                onImageClick = { previewChatImage = it },
-                                                onActionClick = onAction,
-                                                onDelete = if (state.isCurrentUserStaff) {
-                                                    { viewModel.deleteMessage(message.id) }
-                                                } else null,
-                                                onPin = if (state.isCurrentUserStaff) {
-                                                    { viewModel.pinMessage(message.id, true) }
-                                                } else null,
-                                                readByUsername = state.readReceipts
-                                                    .firstOrNull { it.messageId == message.id }
-                                                    ?.readByUsername,
-                                            )
+                                            Box(Modifier.animateItem()) {
+                                                ChatMessageRow(
+                                                    message = message,
+                                                    isMine = message.userId == state.currentUserId,
+                                                    showHeader = isFirstInGroup,
+                                                    showAvatar = isLastInGroup,
+                                                    isScrolling = isUserScrolling,
+                                                    isStickerVisible = visibleMessageIds.contains(message.id),
+                                                    isHighlighted = message.id == highlightMessageId,
+                                                    onProfileClick = { viewModel.showMemberProfile(message) },
+                                                    onImageClick = { previewChatImage = it },
+                                                    onActionClick = onAction,
+                                                    onDelete = if (state.isCurrentUserStaff) {
+                                                        { viewModel.deleteMessage(message.id) }
+                                                    } else null,
+                                                    onPin = if (state.isCurrentUserStaff) {
+                                                        { viewModel.pinMessage(message.id, true) }
+                                                    } else null,
+                                                    readByUsername = state.readReceipts
+                                                        .firstOrNull { it.messageId == message.id }
+                                                        ?.readByUsername,
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -541,6 +573,10 @@ fun LiveChatScreen(
                             Modifier
                                 .fillMaxWidth()
                                 .background(Color.Black.copy(alpha = 0.45f))
+                                .graphicsLayer {
+                                    translationY = -composerLift.toPx()
+                                    shadowElevation = composerLift.toPx()
+                                }
                                 .padding(horizontal = 12.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -625,6 +661,11 @@ fun LiveChatScreen(
                                 modifier = Modifier
                                     .size(48.dp)
                                     .clip(CircleShape)
+                                    .graphicsLayer {
+                                        scaleX = sendScale
+                                        scaleY = sendScale
+                                        rotationZ = sendRotation
+                                    }
                                     .background(
                                         when {
                                             state.cooldownSecondsLeft > 0 -> AppColors.border

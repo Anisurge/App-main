@@ -137,8 +137,9 @@ fun ContinueWatchingScreen(
                                 modifier = Modifier.padding(bottom = 2.dp)
                             )
                         }
-                        items(latestItems) { item ->
+                        items(latestItems, key = { "${it.effectiveAnimeId}:${it.displayEpisode}:${it.server.orEmpty()}" }) { item ->
                             ContinueWatchingGridCard(
+                                modifier = Modifier.animateItem(),
                                 item = item,
                                 onDelete = { viewModel.removeContinueItem(item) },
                                 onClick = {
@@ -161,12 +162,13 @@ fun ContinueWatchingScreen(
 
 @Composable
 private fun ContinueWatchingGridCard(
+    modifier: Modifier = Modifier,
     item: ContinueWatchingItem,
     onDelete: () -> Unit,
     onClick: () -> Unit,
 ) {
     Column(
-        Modifier
+        modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
     ) {

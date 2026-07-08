@@ -204,18 +204,20 @@ fun W2gRoomListScreen(
                     ) {
                         item { Spacer(Modifier.height(8.dp)) }
                         items(state.filteredRooms, key = { it.inviteCode }) { room ->
-                            RoomCard(
-                                room = room,
-                                onClick = {
-                                    if (room.hasPassword) {
-                                        protectedRoom = room
-                                        joinPassword = ""
-                                        joinError = null
-                                    } else {
-                                        joinAndNavigate(room)
-                                    }
-                                },
-                            )
+                            Box(Modifier.animateItem()) {
+                                RoomCard(
+                                    room = room,
+                                    onClick = {
+                                        if (room.hasPassword) {
+                                            protectedRoom = room
+                                            joinPassword = ""
+                                            joinError = null
+                                        } else {
+                                            joinAndNavigate(room)
+                                        }
+                                    },
+                                )
+                            }
                         }
                         item { Spacer(Modifier.height(8.dp)) }
                     }

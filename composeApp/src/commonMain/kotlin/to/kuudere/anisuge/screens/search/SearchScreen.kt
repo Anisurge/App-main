@@ -159,10 +159,10 @@ fun SearchScreen(
                             }
                         }
                     } else {
-                        items(state.results) { anime ->
+                        items(state.results, key = { it.activeSlug }) { anime ->
                             com.r3ap3redit.anisurgex.ui.AnimeCard(
                                 item = anime,
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier.fillMaxWidth().animateItem(),
                                 onClick = { onAnimeClick(anime.activeSlug) }
                             )
                         }

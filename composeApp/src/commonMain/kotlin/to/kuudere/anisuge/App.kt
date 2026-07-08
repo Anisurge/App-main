@@ -482,9 +482,6 @@ fun App(
                 NavHost(
                     navController = navController,
                     startDestination = navStartDestination,
-                    // Splash exit: keep it visible while auth fades in on top
-                    enterTransition = { fadeIn(animationSpec = tween(220)) },
-                    exitTransition = { fadeOut(animationSpec = tween(160)) },
                 ) {
                     composable(Screen.Splash.route) {
                         SplashScreen(
@@ -781,7 +778,11 @@ fun App(
                         )
                     }
 
-                    composable(Screen.LiveChat.route) {
+                    composable(
+                        route = Screen.LiveChat.route,
+                        enterTransition = { slideInVertically(initialOffsetY = { it }, animationSpec = tween(300)) },
+                        popExitTransition = { slideOutVertically(targetOffsetY = { it }, animationSpec = tween(250)) },
+                    ) {
                         LiveChatScreen(
                             viewModel = liveChatVm,
                             onBack = { navController.popBackStack() },
