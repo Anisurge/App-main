@@ -291,7 +291,7 @@ fun App(
         val handleChatAction: (String) -> Unit = { raw ->
             val deeplink = raw.trim()
             when {
-                deeplink.startsWith("anisurge://extensions/install", ignoreCase = true) -> {
+                deeplink.startsWith("anisurgex://extensions/install", ignoreCase = true) -> {
                     val params = Uri.parseQueryParams(deeplink)
                     val reconstructed = ChatExtensionShare(
                         type = params["type"] ?: "source",
@@ -308,39 +308,39 @@ fun App(
                     ) { launchSingleTop = true }
                 }
 
-                deeplink.startsWith("anisurge://anime/", ignoreCase = true) -> {
-                    val animeId = deeplink.removePrefix("anisurge://anime/").substringBefore("/")
+                deeplink.startsWith("anisurgex://anime/", ignoreCase = true) -> {
+                    val animeId = deeplink.removePrefix("anisurgex://anime/").substringBefore("/")
                     if (animeId.isNotBlank()) {
                         navController.navigate(Screen.Info(animeId).route) { launchSingleTop = true }
                     }
                 }
 
-                deeplink.equals("anisurge://home", ignoreCase = true) -> {
+                deeplink.equals("anisurgex://home", ignoreCase = true) -> {
                     navController.navigate(Screen.Home().route) { launchSingleTop = true }
                 }
 
-                deeplink.equals("anisurge://search", ignoreCase = true) -> {
+                deeplink.equals("anisurgex://search", ignoreCase = true) -> {
                     navController.navigate(Screen.Home(startTab = "Search").route) { launchSingleTop = true }
                 }
 
-                deeplink.equals("anisurge://watchlist", ignoreCase = true) -> {
+                deeplink.equals("anisurgex://watchlist", ignoreCase = true) -> {
                     navController.navigate(Screen.Home(startTab = "Bookmarks").route) { launchSingleTop = true }
                 }
 
-                deeplink.equals("anisurge://downloads", ignoreCase = true) -> {
+                deeplink.equals("anisurgex://downloads", ignoreCase = true) -> {
                     navController.navigate(Screen.Home(startTab = "Downloads").route) { launchSingleTop = true }
                 }
 
-                deeplink.equals("anisurge://chat", ignoreCase = true) -> {
+                deeplink.equals("anisurgex://chat", ignoreCase = true) -> {
                     navController.navigate(Screen.LiveChat.route) { launchSingleTop = true }
                 }
 
-                deeplink.equals("anisurge://announcements", ignoreCase = true) -> {
+                deeplink.equals("anisurgex://announcements", ignoreCase = true) -> {
                     navController.navigate(Screen.Announcements.route) { launchSingleTop = true }
                 }
 
-                deeplink.startsWith("anisurge://settings", ignoreCase = true) -> {
-                    val key = deeplink.removePrefix("anisurge://settings").trim('/').substringBefore("/")
+                deeplink.startsWith("anisurgex://settings", ignoreCase = true) -> {
+                    val key = deeplink.removePrefix("anisurgex://settings").trim('/').substringBefore("/")
                     val tabKey = key.ifBlank { "profile" }
                     navController.navigate(
                         Screen.Home(startTab = "Settings", startSettingsTab = tabKey).route

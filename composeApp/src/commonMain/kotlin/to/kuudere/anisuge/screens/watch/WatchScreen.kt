@@ -1329,7 +1329,7 @@ private fun AndroidWatchPageLayout(
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
-                                "For better performance, please download and watch",
+                                "For better performance in this server, please download and watch",
                                 color = Color(0xFF_FFB74D),
                                 fontSize = 12.sp,
                             )

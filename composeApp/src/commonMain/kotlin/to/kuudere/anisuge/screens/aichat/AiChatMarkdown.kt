@@ -239,7 +239,7 @@ private fun parseInline(text: String): List<InlineSegment> {
                 if (end > i + 1) { flush(); segments.add(InlineSegment(text.substring(i + 1, end), italic = true)); i = end + 1 }
                 else { sb.append(text[i]); i++ }
             }
-            text.regionMatches(i, "anisurge://", 0, 11, ignoreCase = true) -> {
+            text.regionMatches(i, "anisurgex://", 0, 11, ignoreCase = true) -> {
                 val end = text.indexOfAny(charArrayOf(' ', '\n', ')'), i).let { if (it == -1) text.length else it }
                 if (end > i) { flush(); segments.add(InlineSegment(text.substring(i, end), linkUrl = text.substring(i, end))); i = end }
                 else { sb.append(text[i]); i++ }
@@ -459,7 +459,7 @@ private fun ImageBlock(url: String, alt: String) {
 // ── Link Handler ──────────────────────────────────────────────────────────────
 
 private fun handleLinkClick(url: String, onAnimeClick: (String) -> Unit) {
-    val animeMatch = Regex("^anisurge://anime/(\\d+)").find(url)
+    val animeMatch = Regex("^anisurgex://anime/(\\d+)").find(url)
     if (animeMatch != null) {
         onAnimeClick(animeMatch.groupValues[1])
     }

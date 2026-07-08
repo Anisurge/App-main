@@ -5,7 +5,7 @@
 # You can edit the include path and order by changing the proguardFiles
 # directive in build.gradle.kts.
 
--keep class to.kuudere.anisuge.data.models.** { *; }
+-keep class com.r3ap3redit.anisurgex.data.models.** { *; }
 -keepattributes Signature,Annotation,InnerClasses,EnclosingMethod
 
 # RxFFmpeg rules

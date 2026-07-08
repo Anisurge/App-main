@@ -94,7 +94,7 @@ object NotificationDisplayManager {
             "NEW_EPISODE" -> {
                 builder.setPriority(NotificationCompat.PRIORITY_HIGH)
                 if (animeId != null) {
-                    val watchUri = "anisurge://anime/$animeId/episode/${episodeNumber ?: 1}"
+                    val watchUri = "anisurgex://anime/$animeId/episode/${episodeNumber ?: 1}"
                     val watchIntent = Intent(Intent.ACTION_VIEW, Uri.parse(watchUri), context, MainActivity::class.java).apply {
                         flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
                         putExtra("type", type)
@@ -153,10 +153,10 @@ object NotificationDisplayManager {
 
     private fun buildDeepLink(type: String, animeId: String?, episodeNumber: Int?, actionUrl: String?): String = when {
         !actionUrl.isNullOrBlank() -> actionUrl
-        animeId != null && episodeNumber != null -> "anisurge://anime/$animeId/episode/$episodeNumber"
-        animeId != null -> "anisurge://anime/$animeId"
-        type == "DONATION" -> "anisurge://donate"
-        type == "MAINTENANCE" -> "anisurge://maintenance"
-        else -> "anisurge://announcement"
+        animeId != null && episodeNumber != null -> "anisurgex://anime/$animeId/episode/$episodeNumber"
+        animeId != null -> "anisurgex://anime/$animeId"
+        type == "DONATION" -> "anisurgex://donate"
+        type == "MAINTENANCE" -> "anisurgex://maintenance"
+        else -> "anisurgex://announcement"
     }
 }

@@ -6,7 +6,7 @@ import com.r3ap3redit.anisurgex.navigation.NotificationLaunch
 
 object NotificationIntentParser {
     /**
-     * Skip splash when the task is already alive (rotation) or any `anisurge://` / notification
+     * Skip splash when the task is already alive (rotation) or any `anisurgex://` / notification
      * deep link opened the activity — avoids replaying the splash video on warm resume.
      */
     fun shouldSkipSplash(intent: Intent?, savedInstanceState: Bundle?): Boolean {

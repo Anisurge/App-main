@@ -122,7 +122,7 @@ class AuthViewModel(
                         )
                     }
                 )
-                val payload = "anisurge://tv-login?host=${endpoint.host}&port=${endpoint.port}&nonce=$nonce"
+                val payload = "anisurgex://tv-login?host=${endpoint.host}&port=${endpoint.port}&nonce=$nonce"
                 _uiState.value = _uiState.value.copy(
                     tvPairingPayload = payload,
                     tvPairingStatus = "Scan with Anisurge on your phone",

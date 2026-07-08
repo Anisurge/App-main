@@ -281,7 +281,7 @@ fun LiveChatScreen(
             onDismiss = viewModel::dismissMemberProfile,
             onAnimeClick = { animeId ->
                 viewModel.dismissMemberProfile()
-                onAction("anisurge://anime/$animeId")
+                onAction("anisurgex://anime/$animeId")
             },
         )
     }
@@ -597,6 +597,10 @@ fun LiveChatScreen(
                                 }
                                 if (shouldShowSurgeSuggestion(state.draft)) {
                                     SurgeMentionSuggestion(onClick = viewModel::insertSurgeMention)
+                                    Spacer(Modifier.height(6.dp))
+                                }
+                                if (shouldShowCommandSuggestion(state.draft)) {
+                                    CommandSuggestionRow(onCommand = viewModel::executeSlashCommand)
                                     Spacer(Modifier.height(6.dp))
                                 }
                                 state.pendingImage?.let { pending ->
@@ -1058,7 +1062,7 @@ private fun ChatMessageRow(
                             message.metadata.anime?.let { anime ->
                                 ChatAnimeCardView(
                                     anime = anime,
-                                    onClick = { onActionClick("anisurge://anime/${anime.animeId}") },
+                                    onClick = { onActionClick("anisurgex://anime/${anime.animeId}") },
                                 )
                             }
                             message.metadata.extension?.let { ext ->
@@ -1455,6 +1459,60 @@ private fun shouldShowSurgeSuggestion(draft: String): Boolean {
     return "@surge".startsWith(token.lowercase()) && token.lowercase() != "@surge"
 }
 
+data class SlashCommand(val trigger: String, val label: String, val description: String)
+
+private val SLASH_COMMANDS = listOf(
+    SlashCommand("/anime", "/anime", "Search and share an anime card"),
+    SlashCommand("/donate", "/donate", "Support the project"),
+)
+
+private fun shouldShowCommandSuggestion(draft: String): Boolean {
+    val trimmed = draft.trim()
+    if (!trimmed.startsWith("/") || trimmed.length < 2) return false
+    if (trimmed.contains(" ")) return false
+    val cmd = trimmed.lowercase()
+    return SLASH_COMMANDS.any { it.trigger == cmd }
+}
+
+@Composable
+private fun CommandSuggestionRow(onCommand: (String) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color(0xFF1C1C2E))
+            .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        for (cmd in SLASH_COMMANDS) {
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Color(0xFF2A2A3E))
+                    .clickable { onCommand(cmd.trigger.removePrefix("/")) }
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    cmd.label,
+                    color = Color(0xFFBF80FF),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    cmd.description,
+                    color = Color.White.copy(alpha = 0.5f),
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun ChatActionButtons(
     actions: List<ChatAction>,
@@ -1610,7 +1668,7 @@ private fun buildExtensionInstallDeeplink(ext: ChatExtensionShare): String {
         ext.version?.takeIf { it.isNotBlank() }?.let { add("version=${Uri.encodeForQuery(it)}") }
         ext.repoUrl?.takeIf { it.isNotBlank() }?.let { add("repoUrl=${Uri.encodeForQuery(it)}") }
     }.joinToString("&")
-    return "anisurge://extensions/install?$params"
+    return "anisurgex://extensions/install?$params"
 }
 
 @Composable

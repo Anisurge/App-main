@@ -28,6 +28,7 @@ import com.r3ap3redit.anisurgex.data.services.SearchService
 import com.r3ap3redit.anisurgex.data.services.StickerService
 import com.r3ap3redit.anisurgex.data.services.toSticker
 import com.r3ap3redit.anisurgex.screens.settings.LevelUpTrigger
+import com.r3ap3redit.anisurgex.platform.openUrl
 import com.r3ap3redit.anisurgex.navigation.Screen
 import com.r3ap3redit.anisurgex.platform.CHAT_IMAGE_MAX_BYTES
 import com.r3ap3redit.anisurgex.platform.ChatImagePick
@@ -571,6 +572,13 @@ class LiveChatViewModel(
                 animePickerLoading = false,
                 animePickerError = null,
             )
+        }
+    }
+
+    fun executeSlashCommand(command: String) {
+        when (command.lowercase()) {
+            "anime" -> this.openAnimePicker()
+            "donate" -> openUrl("https://ai.xibebase.in")
         }
     }
 

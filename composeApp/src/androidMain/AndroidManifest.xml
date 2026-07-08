@@ -105,7 +105,7 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data
-                    android:scheme="anisurge"
+                    android:scheme="anisurgex"
                     android:host="mal"
                     android:pathPrefix="/callback"
                 />
@@ -116,7 +116,7 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data
-                    android:scheme="anisurge"
+                    android:scheme="anisurgex"
                     android:host="anilist"
                     android:pathPrefix="/callback"
                 />
@@ -127,7 +127,7 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data
-                    android:scheme="anisurge"
+                    android:scheme="anisurgex"
                     android:host="lunar"
                     android:pathPrefix="/callback"
                 />
@@ -137,7 +137,7 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="anisurge" />
+                <data android:scheme="anisurgex" />
             </intent-filter>
             <!-- Public anime share links -->
             <intent-filter android:autoVerify="true">
