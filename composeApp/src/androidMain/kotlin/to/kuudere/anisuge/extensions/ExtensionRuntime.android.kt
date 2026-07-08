@@ -160,28 +160,34 @@ actual class ExtensionRuntime actual constructor() {
         true
     }
 
-    actual suspend fun uninstallExtension(packageName: String, isAnime: Boolean): Boolean = withContext(Dispatchers.IO) {
-        ensureReady()
-        val dirName = if (isAnime) "exts" else "exts_manga"
-        val privateDir = File(androidAppContext.filesDir, dirName)
-        var deleted = false
-        File(privateDir, "$packageName.apk").takeIf { it.exists() }?.let { file ->
-            makeWritableForReplace(file)
-            deleted = !file.exists() || deleted
-        }
-        privateDir.listFiles()
-            ?.filter { it.isFile && it.extension.equals("apk", ignoreCase = true) && it.nameWithoutExtension == packageName }
-            ?.forEach { file ->
+    actual suspend fun uninstallExtension(packageName: String, isAnime: Boolean): Boolean =
+        withContext(Dispatchers.IO) {
+            ensureReady()
+            val dirName = if (isAnime) "exts" else "exts_manga"
+            val privateDir = File(androidAppContext.filesDir, dirName)
+            var deleted = false
+            File(privateDir, "$packageName.apk").takeIf { it.exists() }?.let { file ->
                 makeWritableForReplace(file)
                 deleted = !file.exists() || deleted
             }
-        val iconFile = File(androidAppContext.cacheDir, "${packageName}_icon.png")
-        if (iconFile.exists()) iconFile.delete()
-        log("Uninstalled extension: $packageName (apkDeleted=$deleted)")
+            privateDir.listFiles()
+                ?.filter {
+                    it.isFile && it.extension.equals(
+                        "apk",
+                        ignoreCase = true
+                    ) && it.nameWithoutExtension == packageName
+                }
+                ?.forEach { file ->
+                    makeWritableForReplace(file)
+                    deleted = !file.exists() || deleted
+                }
+            val iconFile = File(androidAppContext.cacheDir, "${packageName}_icon.png")
+            if (iconFile.exists()) iconFile.delete()
+            log("Uninstalled extension: $packageName (apkDeleted=$deleted)")
 
-        reloadInstalledSources(isAnime)
-        true
-    }
+            reloadInstalledSources(isAnime)
+            true
+        }
 
     actual suspend fun invalidateInstalledSourcesCache() = withContext(Dispatchers.IO) {
         cachedLoadedSources = emptyList()
@@ -212,7 +218,6 @@ actual class ExtensionRuntime actual constructor() {
             invoke("getInstalledMangaExtensions", androidAppContext, appFilesDir())
         }
     }
-
 
 
     private fun updateBridgeRegistry(sources: List<ExtensionSource>) {
@@ -258,9 +263,12 @@ actual class ExtensionRuntime actual constructor() {
                 updateBridgeRegistry(parseSources(raw, ExtensionEngine.MANGAYOMI, emptyList()))
                 Log.i(TAG, "reloadBridge: manga APK extensions for ${source.name}")
             }
+
             ExtensionEngine.CLOUDSTREAM -> {
-                source.installedPath?.let { invoke("csLoadPlugin", androidAppContext, it) }
+                // CloudStream plugins are loaded natively via CloudStreamPluginHost,
+                // not through the bridge. No-op here — loadPlugin is called in loadInstalledSources.
             }
+
             ExtensionEngine.ANIYOMI, ExtensionEngine.SORA -> {
                 val now = System.currentTimeMillis()
                 if (!force && now - lastAnimeBridgeReloadAt < BRIDGE_RELOAD_COOLDOWN_MS) return
@@ -275,88 +283,128 @@ actual class ExtensionRuntime actual constructor() {
         }
     }
 
-    actual suspend fun loadInstalledSources(paths: List<String>): List<ExtensionSource> = withContext<List<ExtensionSource>>(Dispatchers.IO) {
-        val now = System.currentTimeMillis()
-        if (
-            cachedLoadedSources.isNotEmpty() &&
-            now - cachedLoadedSourcesAt < BRIDGE_RELOAD_COOLDOWN_MS
-        ) {
-            return@withContext cachedLoadedSources
-        }
-        val integratedScriptPaths = paths.filter { path ->
-            isIntegratedScriptPath(path)
-        }
-        val integratedScriptSources = integratedScriptPaths.mapNotNull { parseInstalledScriptSource(it) }
-        val bridgePaths = paths.filterNot { it in integratedScriptPaths }
-        val hasAnimeApks = animeExtensionsDir().listFiles()?.any { it.isFile && it.extension == "apk" } == true
-        val hasMangaApks = mangaExtensionsDir().listFiles()?.any { it.isFile && it.extension == "apk" } == true
-        if (bridgePaths.isEmpty() && !hasAnimeApks && !hasMangaApks) {
-            updateBridgeRegistry(integratedScriptSources)
-            cachedLoadedSources = integratedScriptSources
+    actual suspend fun loadInstalledSources(paths: List<String>): List<ExtensionSource> =
+        withContext<List<ExtensionSource>>(Dispatchers.IO) {
+            val now = System.currentTimeMillis()
+            if (
+                cachedLoadedSources.isNotEmpty() &&
+                now - cachedLoadedSourcesAt < BRIDGE_RELOAD_COOLDOWN_MS
+            ) {
+                return@withContext cachedLoadedSources
+            }
+            val integratedScriptPaths = paths.filter { path ->
+                isIntegratedScriptPath(path)
+            }
+            val integratedScriptSources = integratedScriptPaths.mapNotNull { parseInstalledScriptSource(it) }
+            val bridgePaths = paths.filterNot { it in integratedScriptPaths }
+            val hasAnimeApks = animeExtensionsDir().listFiles()?.any { it.isFile && it.extension == "apk" } == true
+            val hasMangaApks = mangaExtensionsDir().listFiles()?.any { it.isFile && it.extension == "apk" } == true
+            if (bridgePaths.isEmpty() && !hasAnimeApks && !hasMangaApks) {
+                updateBridgeRegistry(integratedScriptSources)
+                cachedLoadedSources = integratedScriptSources
+                cachedLoadedSourcesAt = now
+                return@withContext integratedScriptSources
+            }
+
+            ensureReady()
+            val mangaPaths = paths.filter { path ->
+                !path.endsWith(".cs3") && (path.contains("/exts_manga/") || path.contains("/mangayomi/"))
+            }
+            val animePaths = paths.filter { path ->
+                !path.endsWith(".cs3") &&
+                        !path.contains("/exts_manga/") &&
+                        !path.contains("/mangayomi/") &&
+                        !path.contains("/sora/")
+            }
+            val cloudStreamPaths = paths.filter { it.endsWith(".cs3") }
+            val loaded = buildList {
+                addAll(integratedScriptSources)
+                if (animePaths.isNotEmpty() || integratedScriptPaths.any { it.contains("/sora/") } || hasAnimeApks) {
+                    val raw = invoke("getInstalledAnimeExtensions", androidAppContext, appFilesDir())
+                    val hintPaths =
+                        (animePaths + integratedScriptPaths.filter { it.contains("/sora/") }).ifEmpty { paths }
+                    val parsed = parseSources(raw, ExtensionEngine.ANIYOMI, hintPaths)
+                    addAll(
+                        parsed.map { source ->
+                            val soraPath = integratedScriptPaths.firstOrNull { path ->
+                                path.contains("/sora/") && pathMatchesSource(
+                                    path,
+                                    source
+                                )
+                            }
+                            if (soraPath != null) source.copy(engine = ExtensionEngine.SORA) else source
+                        },
+                    )
+                }
+                if (mangaPaths.isNotEmpty() || hasMangaApks) {
+                    val raw = invoke("getInstalledMangaExtensions", androidAppContext, appFilesDir())
+                    val hintPaths = mangaPaths.ifEmpty { paths }
+                    addAll(parseSources(raw, ExtensionEngine.MANGAYOMI, hintPaths))
+                }
+                if (cloudStreamPaths.isNotEmpty()) {
+                    cloudStreamPaths.forEach {
+                        Log.i(TAG, "CloudStream native load: $it")
+                        com.r3ap3redit.anisurgex.extensions.CloudStreamPluginHost.loadPlugin(it, androidAppContext)
+                    }
+                    val names = com.r3ap3redit.anisurgex.extensions.CloudStreamPluginHost.getLoadedProviderNames()
+                    Log.i(TAG, "CloudStream providers loaded: $names")
+                    // Build ExtensionSource list from the loaded provider names
+                    addAll(cloudStreamPaths.mapNotNull { path ->
+                        val file = java.io.File(path)
+                        val stem = file.nameWithoutExtension
+                        val providerNames =
+                            com.r3ap3redit.anisurgex.extensions.CloudStreamPluginHost.getLoadedProviderNames()
+                        providerNames.firstOrNull {
+                            it.equals(stem, ignoreCase = true) ||
+                                    stem.contains(it, ignoreCase = true)
+                        }?.let { name ->
+                            com.r3ap3redit.anisurgex.extensions.ExtensionSource(
+                                id = name,
+                                name = name,
+                                engine = com.r3ap3redit.anisurgex.extensions.ExtensionEngine.CLOUDSTREAM,
+                                language = "all",
+                                version = "",
+                                installedPath = path,
+                                runtimeId = name,
+                                installed = true,
+                                isAnime = true,
+                            )
+                        }
+                    })
+                }
+            }.distinctBy { "${it.engine.name}:${it.runtimeId ?: it.id}:${it.language}" }
+            updateBridgeRegistry(loaded)
+            cachedLoadedSources = loaded
             cachedLoadedSourcesAt = now
-            return@withContext integratedScriptSources
+            lastAnimeBridgeReloadAt = now
+            loaded
         }
 
-        ensureReady()
-        val mangaPaths = paths.filter { path ->
-            !path.endsWith(".cs3") && (path.contains("/exts_manga/") || path.contains("/mangayomi/"))
-        }
-        val animePaths = paths.filter { path ->
-            !path.endsWith(".cs3") &&
-                !path.contains("/exts_manga/") &&
-                !path.contains("/mangayomi/") &&
-                !path.contains("/sora/")
-        }
-        val cloudStreamPaths = paths.filter { it.endsWith(".cs3") }
-        val loaded = buildList {
-            addAll(integratedScriptSources)
-            if (animePaths.isNotEmpty() || integratedScriptPaths.any { it.contains("/sora/") } || hasAnimeApks) {
-                val raw = invoke("getInstalledAnimeExtensions", androidAppContext, appFilesDir())
-                val hintPaths = (animePaths + integratedScriptPaths.filter { it.contains("/sora/") }).ifEmpty { paths }
-                val parsed = parseSources(raw, ExtensionEngine.ANIYOMI, hintPaths)
-                addAll(
-                    parsed.map { source ->
-                        val soraPath = integratedScriptPaths.firstOrNull { path -> path.contains("/sora/") && pathMatchesSource(path, source) }
-                        if (soraPath != null) source.copy(engine = ExtensionEngine.SORA) else source
-                    },
-                )
-            }
-            if (mangaPaths.isNotEmpty() || hasMangaApks) {
-                val raw = invoke("getInstalledMangaExtensions", androidAppContext, appFilesDir())
-                val hintPaths = mangaPaths.ifEmpty { paths }
-                addAll(parseSources(raw, ExtensionEngine.MANGAYOMI, hintPaths))
-            }
-            if (cloudStreamPaths.isNotEmpty()) {
-                cloudStreamPaths.forEach { invoke("csLoadPlugin", androidAppContext, it) }
-                val raw = invoke("csGetRegisteredProviders")
-                addAll(parseSources(raw, ExtensionEngine.CLOUDSTREAM, cloudStreamPaths))
-            }
-        }.distinctBy { "${it.engine.name}:${it.runtimeId ?: it.id}:${it.language}" }
-        updateBridgeRegistry(loaded)
-        cachedLoadedSources = loaded
-        cachedLoadedSourcesAt = now
-        lastAnimeBridgeReloadAt = now
-        loaded
-    }
+    actual suspend fun search(source: ExtensionSource, query: String): List<ExtensionMedia> =
+        withContext(Dispatchers.IO) {
+            if (source.usesIntegratedScriptRuntime()) return@withContext scriptSearch(source, query)
 
-    actual suspend fun search(source: ExtensionSource, query: String): List<ExtensionMedia> = withContext(Dispatchers.IO) {
-        if (source.usesIntegratedScriptRuntime()) return@withContext scriptSearch(source, query)
-        ensureReady()
-        reloadBridgeForSource(source)
-        val rtId = resolveBridgeSourceId(source)
-        Log.i(TAG, "search: engine=${source.engine.name} runtimeId=$rtId query=$query")
-        val raw = when (source.engine) {
-            ExtensionEngine.ANIYOMI, ExtensionEngine.SORA -> invoke(
-                "aniyomiSearch",
-                androidAppContext,
-                rtId,
-                bridgeIsAnime(source),
-                query,
-                1,
-                requestParams(),
-            )
-            ExtensionEngine.MANGAYOMI -> {
-                invoke(
+            // CloudStream: use native plugin host, not the broken bridge
+            if (source.engine == ExtensionEngine.CLOUDSTREAM) {
+                val rtId = resolveBridgeSourceId(source)
+                Log.i(TAG, "CS native search: provider=$rtId query=$query")
+                val results = com.r3ap3redit.anisurgex.extensions.CloudStreamPluginHost.search(rtId, query)
+                Log.i(TAG, "CS native search: got ${results.size} results")
+                return@withContext results.map { r ->
+                    ExtensionMedia(
+                        title = r.title,
+                        url = r.url,
+                        thumbnailUrl = r.posterUrl,
+                    )
+                }
+            }
+
+            ensureReady()
+            reloadBridgeForSource(source)
+            val rtId = resolveBridgeSourceId(source)
+            Log.i(TAG, "search: engine=${source.engine.name} runtimeId=$rtId query=$query")
+            val raw = when (source.engine) {
+                ExtensionEngine.ANIYOMI, ExtensionEngine.SORA -> invoke(
                     "aniyomiSearch",
                     androidAppContext,
                     rtId,
@@ -365,21 +413,53 @@ actual class ExtensionRuntime actual constructor() {
                     1,
                     requestParams(),
                 )
+
+                ExtensionEngine.MANGAYOMI -> {
+                    invoke(
+                        "aniyomiSearch",
+                        androidAppContext,
+                        rtId,
+                        bridgeIsAnime(source),
+                        query,
+                        1,
+                        requestParams(),
+                    )
+                }
+
+                ExtensionEngine.CLOUDSTREAM -> emptyList<String?>() // handled above
             }
-            ExtensionEngine.CLOUDSTREAM -> invoke(
-                "csSearch", androidAppContext, query, rtId, 1, requestParams()
-            )
+            val results = parseMedia(raw)
+            Log.i(TAG, "search: got ${results.size} results")
+            results
         }
-        val results = parseMedia(raw)
-        Log.i(TAG, "search: got ${results.size} results")
-        results
-    }
 
     actual suspend fun details(
         source: ExtensionSource,
         media: ExtensionMedia,
     ): Pair<ExtensionMedia, List<ExtensionEpisode>> = withContext(Dispatchers.IO) {
         if (source.usesIntegratedScriptRuntime()) return@withContext scriptDetails(source, media)
+
+        // CloudStream: use native plugin host
+        if (source.engine == ExtensionEngine.CLOUDSTREAM) {
+            val rtId = resolveBridgeSourceId(source)
+            Log.i(TAG, "CS native load: provider=$rtId url=${media.url}")
+            val loadResult = com.r3ap3redit.anisurgex.extensions.CloudStreamPluginHost.load(rtId, media.url)
+            if (loadResult != null) {
+                val updatedMedia = media.copy(
+                    description = loadResult.plot ?: media.description,
+                )
+                val episodes = loadResult.episodes.mapIndexed { i, ep ->
+                    ExtensionEpisode(
+                        name = ep.name,
+                        url = ep.url,
+                        number = ep.episode?.toDouble() ?: (i + 1).toDouble(),
+                    )
+                }
+                return@withContext updatedMedia to episodes
+            }
+            return@withContext media to emptyList()
+        }
+
         ensureReady()
         reloadBridgeForSource(source)
         val rtId = resolveBridgeSourceId(source)
@@ -397,6 +477,7 @@ actual class ExtensionRuntime actual constructor() {
                 ),
                 requestParams(),
             )
+
             ExtensionEngine.MANGAYOMI -> {
                 invoke(
                     "aniyomiGetDetail",
@@ -412,6 +493,7 @@ actual class ExtensionRuntime actual constructor() {
                     requestParams(),
                 )
             }
+
             ExtensionEngine.CLOUDSTREAM -> invoke(
                 "csGetDetail", androidAppContext, rtId, media.url, requestParams()
             )
@@ -461,6 +543,22 @@ actual class ExtensionRuntime actual constructor() {
 
     private suspend fun fetchVideos(source: ExtensionSource, episode: ExtensionEpisode): List<ExtensionVideo> {
         if (source.usesIntegratedScriptRuntime()) return scriptVideos(source, episode)
+
+        // CloudStream: use native plugin host
+        if (source.engine == ExtensionEngine.CLOUDSTREAM) {
+            val rtId = resolveBridgeSourceId(source)
+            Log.i(TAG, "CS native loadLinks: provider=$rtId url=${episode.url}")
+            val links = com.r3ap3redit.anisurgex.extensions.CloudStreamPluginHost.loadLinks(rtId, episode.url)
+            Log.i(TAG, "CS native loadLinks: got ${links.size} links")
+            return links.map { link ->
+                ExtensionVideo(
+                    url = link.url,
+                    quality = link.quality,
+                    headers = link.headers,
+                )
+            }
+        }
+
         ensureReady()
         reloadBridgeForSource(source)
         val rtId = resolveBridgeSourceId(source)
@@ -475,6 +573,7 @@ actual class ExtensionRuntime actual constructor() {
                 episodePayload,
                 requestParams(),
             )
+
             ExtensionEngine.MANGAYOMI -> {
                 invoke(
                     "aniyomiGetVideoList",
@@ -485,6 +584,7 @@ actual class ExtensionRuntime actual constructor() {
                     requestParams(),
                 )
             }
+
             ExtensionEngine.CLOUDSTREAM -> invoke(
                 "csGetVideoList", androidAppContext, rtId, episode.url, requestParams()
             )
@@ -524,10 +624,12 @@ actual class ExtensionRuntime actual constructor() {
         val instance = clazz.getField("INSTANCE").get(null)
         bridgeClass = clazz
         bridge = instance
-        invoke("initialize", context, mapOf(
-            "aniyomiExtensionsPath" to appFilesDir(),
-            "mangayomiExtensionsPath" to appFilesDir(),
-        ))
+        invoke(
+            "initialize", context, mapOf(
+                "aniyomiExtensionsPath" to appFilesDir(),
+                "mangayomiExtensionsPath" to appFilesDir(),
+            )
+        )
         ensureBridgeDirArtifactsReadOnly(animeExtensionsDir(), ::log)
         ensureBridgeDirArtifactsReadOnly(mangaExtensionsDir(), ::log)
         reloadInstalledSources(isAnime = true)
@@ -575,9 +677,9 @@ actual class ExtensionRuntime actual constructor() {
                 java.lang.Double.TYPE -> value is Double || value is Float
                 java.lang.Float.TYPE -> value is Float || value is Double
                 else -> type.isAssignableFrom(value.javaClass) ||
-                    (type == java.lang.String::class.java && value is String) ||
-                    (type == java.lang.Long::class.java && value is Long) ||
-                    (type == java.lang.Integer::class.java && value is Int)
+                        (type == java.lang.String::class.java && value is String) ||
+                        (type == java.lang.Long::class.java && value is Long) ||
+                        (type == java.lang.Integer::class.java && value is Int)
             }
         }
 
@@ -591,6 +693,7 @@ actual class ExtensionRuntime actual constructor() {
         if (logLines.size >= 200) logLines.removeFirst()
         logLines.addLast(message)
     }
+
     private fun fail(message: String, error: Throwable) {
         val cause = error.rootCause()
         val detail = cause.message?.takeIf { it.isNotBlank() } ?: cause::class.java.simpleName
@@ -636,7 +739,8 @@ actual class ExtensionRuntime actual constructor() {
         val file = File(path)
         if (!file.exists() || !file.isFile || !file.extension.equals("js", ignoreCase = true)) return null
         val stem = file.nameWithoutExtension
-        val engine = if (path.contains("/sora/") || path.contains("\\sora\\")) ExtensionEngine.SORA else ExtensionEngine.MANGAYOMI
+        val engine =
+            if (path.contains("/sora/") || path.contains("\\sora\\")) ExtensionEngine.SORA else ExtensionEngine.MANGAYOMI
         return ExtensionSource(
             id = stem,
             name = stem.replace('_', ' ').replaceFirstChar { it.uppercase() },
@@ -653,7 +757,8 @@ actual class ExtensionRuntime actual constructor() {
         source.installedPath?.takeIf { it.isNotBlank() } ?: ExtensionPlatformFiles.stagingPathFor(source)
 
     private suspend fun scriptSearch(source: ExtensionSource, query: String): List<ExtensionMedia> {
-        val raw = callScript(source, if (source.engine == ExtensionEngine.SORA) "searchResults" else "search", listOf(query))
+        val raw =
+            callScript(source, if (source.engine == ExtensionEngine.SORA) "searchResults" else "search", listOf(query))
         val array = raw.parseJsonArrayOrEmpty()
         return array.mapNotNull { element ->
             val item = element as? JsonObject ?: return@mapNotNull null
@@ -667,7 +772,10 @@ actual class ExtensionRuntime actual constructor() {
         }
     }
 
-    private suspend fun scriptDetails(source: ExtensionSource, media: ExtensionMedia): Pair<ExtensionMedia, List<ExtensionEpisode>> {
+    private suspend fun scriptDetails(
+        source: ExtensionSource,
+        media: ExtensionMedia
+    ): Pair<ExtensionMedia, List<ExtensionEpisode>> {
         if (source.engine == ExtensionEngine.MANGAYOMI) {
             val raw = callScript(source, "getDetail", listOf(media.url))
             return parseScriptDetailObject(raw, media)
@@ -754,15 +862,18 @@ actual class ExtensionRuntime actual constructor() {
 
     private fun isIntegratedScriptPath(path: String): Boolean =
         path.endsWith(".js", ignoreCase = true) && (
-            path.contains("/sora/") || path.contains("\\sora\\") ||
-                path.contains("/exts_manga/") || path.contains("\\exts_manga\\") ||
-                path.contains("/mangayomi/") || path.contains("\\mangayomi\\")
-            )
+                path.contains("/sora/") || path.contains("\\sora\\") ||
+                        path.contains("/exts_manga/") || path.contains("\\exts_manga\\") ||
+                        path.contains("/mangayomi/") || path.contains("\\mangayomi\\")
+                )
 
     private fun ExtensionSource.usesIntegratedScriptRuntime(): Boolean =
         engine == ExtensionEngine.SORA || (engine == ExtensionEngine.MANGAYOMI && artifactExtension() == "js")
 
-    private fun parseScriptDetailObject(raw: String, fallback: ExtensionMedia): Pair<ExtensionMedia, List<ExtensionEpisode>> {
+    private fun parseScriptDetailObject(
+        raw: String,
+        fallback: ExtensionMedia
+    ): Pair<ExtensionMedia, List<ExtensionEpisode>> {
         val obj = raw.parseJsonObjectOrNull() ?: return fallback to emptyList()
         val episodesArray = (obj["episodes"] as? JsonArray)
             ?: (obj["chapters"] as? JsonArray)
@@ -772,14 +883,17 @@ actual class ExtensionRuntime actual constructor() {
             val url = item.string("url") ?: item.string("link") ?: return@mapNotNull null
             val number = item.double("episode_number") ?: item.double("number") ?: item.double("chapterNumber") ?: 0.0
             ExtensionEpisode(
-                name = item.string("name") ?: item.string("title") ?: "Episode ${number.toInt().takeIf { it > 0 } ?: number}",
+                name = item.string("name") ?: item.string("title") ?: "Episode ${
+                    number.toInt().takeIf { it > 0 } ?: number
+                }",
                 url = url,
                 number = number,
             )
         }
         return fallback.copy(
             title = obj.string("title") ?: obj.string("name") ?: fallback.title,
-            thumbnailUrl = obj.string("thumbnailUrl") ?: obj.string("imageUrl") ?: obj.string("cover") ?: fallback.thumbnailUrl,
+            thumbnailUrl = obj.string("thumbnailUrl") ?: obj.string("imageUrl") ?: obj.string("cover")
+            ?: fallback.thumbnailUrl,
             description = obj.string("description") ?: fallback.description,
         ) to episodes
     }
@@ -828,11 +942,13 @@ actual class ExtensionRuntime actual constructor() {
                     .header("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
                     .header("Accept-Language", "en-US,en;q=0.9")
                     .header("Referer", url.substringBefore("?"))
-                runCatching { soraJson.parseToJsonElement(headersJson).jsonObject }.getOrNull()?.forEach { (key, value) ->
-                    value.jsonPrimitive.contentOrNull?.takeIf { it.isNotBlank() }?.let { builder.header(key, it) }
-                }
+                runCatching { soraJson.parseToJsonElement(headersJson).jsonObject }.getOrNull()
+                    ?.forEach { (key, value) ->
+                        value.jsonPrimitive.contentOrNull?.takeIf { it.isNotBlank() }?.let { builder.header(key, it) }
+                    }
                 val verb = method?.uppercase()?.takeIf { it.isNotBlank() } ?: "GET"
-                val requestBody = if (verb == "GET" || verb == "HEAD") null else (body ?: "").toRequestBody("text/plain; charset=utf-8".toMediaTypeOrNull())
+                val requestBody = if (verb == "GET" || verb == "HEAD") null else (body
+                    ?: "").toRequestBody("text/plain; charset=utf-8".toMediaTypeOrNull())
                 val request = builder.method(verb, requestBody).build()
                 soraHttp.newCall(request).execute().use { response ->
                     if (!response.isSuccessful) return@runCatching "__ERROR__:HTTP ${response.code}"
@@ -906,10 +1022,12 @@ actual object ExtensionPlatformFiles {
                 val dir = File(androidAppContext.filesDir, source.bridgeStorageDir()).apply { mkdirs() }
                 File(dir, "$safeId.$ext").absolutePath
             }
+
             ExtensionEngine.CLOUDSTREAM -> {
                 val dir = File(rootDir(), "cloudstream").apply { mkdirs() }
                 File(dir, "$safeId.$ext").absolutePath
             }
+
             ExtensionEngine.ANIYOMI, ExtensionEngine.SORA -> {
                 val dir = File(rootDir(), source.engine.name.lowercase()).apply { mkdirs() }
                 File(dir, "$safeId.$ext").absolutePath
@@ -963,7 +1081,12 @@ actual object ExtensionPlatformFiles {
             if (ext == "apk") {
                 add(File(extsDir, "$pkg.apk").absolutePath)
                 extsDir.listFiles()
-                    ?.filter { it.isFile && it.extension.equals("apk", ignoreCase = true) && it.nameWithoutExtension == pkg }
+                    ?.filter {
+                        it.isFile && it.extension.equals(
+                            "apk",
+                            ignoreCase = true
+                        ) && it.nameWithoutExtension == pkg
+                    }
                     ?.forEach { add(it.absolutePath) }
             }
         }.distinct()
@@ -997,18 +1120,18 @@ private fun pathStemMatchesBridgeName(stem: String, bridgeName: String): Boolean
     if (normalizedStem == normalizedName) return true
     val stemToken = stem.substringAfterLast('.').lowercase()
     return stemToken.isNotBlank() && (
-        normalizedName.contains(stemToken) ||
-            stemToken.contains(normalizedName.substringBefore('.'))
-        )
+            normalizedName.contains(stemToken) ||
+                    stemToken.contains(normalizedName.substringBefore('.'))
+            )
 }
 
 private fun pathMatchesSource(path: String, source: ExtensionSource): Boolean {
     val fileStem = pathFileStem(path)
     return source.pkgName == fileStem ||
-        source.id == fileStem ||
-        source.runtimeId == fileStem ||
-        source.name.equals(fileStem, ignoreCase = true) ||
-        pathStemMatchesBridgeName(fileStem, source.name)
+            source.id == fileStem ||
+            source.runtimeId == fileStem ||
+            source.name.equals(fileStem, ignoreCase = true) ||
+            pathStemMatchesBridgeName(fileStem, source.name)
 }
 
 private fun parseSources(raw: Any?, engine: ExtensionEngine, paths: List<String>): List<ExtensionSource> {
@@ -1023,8 +1146,8 @@ private fun parseSources(raw: Any?, engine: ExtensionEngine, paths: List<String>
         val path = paths.firstOrNull { candidate ->
             val stem = pathFileStem(candidate)
             (pkg != null && stem == pkg) ||
-                stem == bridgeId ||
-                (bridgeName.isNotBlank() && pathStemMatchesBridgeName(stem, bridgeName))
+                    stem == bridgeId ||
+                    (bridgeName.isNotBlank() && pathStemMatchesBridgeName(stem, bridgeName))
         } ?: paths.getOrNull(index) ?: paths.firstOrNull()
         val fallbackId = path?.let(::pathFileStem) ?: bridgeId
         val lang = map["lang"]?.toString() ?: "all"
@@ -1041,7 +1164,10 @@ private fun parseSources(raw: Any?, engine: ExtensionEngine, paths: List<String>
             engine == ExtensionEngine.MANGAYOMI -> itemType?.contains("manga") != true
             else -> true
         }
-        Log.i("AnisurgeExtensions", "parseSources: engine=$engine id=$catalogId runtimeId=$runtimeId name=${map["name"]}")
+        Log.i(
+            "AnisurgeExtensions",
+            "parseSources: engine=$engine id=$catalogId runtimeId=$runtimeId name=${map["name"]}"
+        )
         ExtensionSource(
             id = catalogId,
             name = map["name"]?.toString() ?: catalogId,
@@ -1077,7 +1203,8 @@ private fun parseMedia(raw: Any?): List<ExtensionMedia> {
         ExtensionMedia(
             title = title,
             url = url,
-            thumbnailUrl = value["thumbnail_url"]?.toString() ?: value["posterUrl"]?.toString() ?: value["cover"]?.toString(),
+            thumbnailUrl = value["thumbnail_url"]?.toString() ?: value["posterUrl"]?.toString()
+            ?: value["cover"]?.toString(),
         )
     }
 }
@@ -1086,7 +1213,8 @@ private fun parseDetails(raw: Any?, fallback: ExtensionMedia): Pair<ExtensionMed
     val map = raw as? Map<*, *> ?: return fallback to emptyList()
     val media = fallback.copy(
         title = map["title"]?.toString() ?: fallback.title,
-        thumbnailUrl = map["cover"]?.toString() ?: map["thumbnail_url"]?.toString() ?: map["posterUrl"]?.toString() ?: fallback.thumbnailUrl,
+        thumbnailUrl = map["cover"]?.toString() ?: map["thumbnail_url"]?.toString() ?: map["posterUrl"]?.toString()
+        ?: fallback.thumbnailUrl,
         description = map["description"]?.toString() ?: fallback.description,
     )
     val episodes = (map["episodes"] as? List<*>)?.mapNotNull { item ->
@@ -1142,7 +1270,11 @@ private fun String.parseJsonArrayOrEmpty(): JsonArray =
     }.getOrElse { JsonArray(emptyList()) }
 
 private fun String.parseJsonObjectOrNull(): JsonObject? =
-    runCatching { Json { ignoreUnknownKeys = true; isLenient = true }.parseToJsonElement(this) as? JsonObject }.getOrNull()
+    runCatching {
+        Json {
+            ignoreUnknownKeys = true; isLenient = true
+        }.parseToJsonElement(this) as? JsonObject
+    }.getOrNull()
 
 private fun JsonObject.string(key: String): String? = this[key]?.jsonPrimitive?.contentOrNull
 

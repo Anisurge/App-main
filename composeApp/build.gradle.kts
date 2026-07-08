@@ -144,6 +144,24 @@ kotlin {
             implementation(libs.filekit.dialogs.compose)
             // Okio (path support for DataStore)
             implementation(libs.okio)
+
+            // -- CloudStream library transitive dependencies --
+            // kotlinx.coroutines.core, kotlinx.serialization.json, kotlinx.datetime already above
+            implementation("androidx.annotation:annotation:1.9.1")
+            implementation("com.fasterxml.jackson.module:jackson-module-kotlin:2.13.1")
+            implementation("org.jsoup:jsoup:1.19.1")
+            implementation("org.jetbrains.kotlinx:atomicfu:0.33.0")
+            implementation("com.fleeksoft.ksoup:ksoup:0.2.6")
+            implementation("io.ktor:ktor-http:3.1.1")
+            implementation("com.github.Blatzar:NiceHttp:0.4.18")
+            implementation("org.mozilla:rhino:1.8.1")
+            implementation("com.uwetrottmann.tmdb2:tmdb-java:2.13.0")
+            implementation("dev.whyoleg.cryptography:cryptography-core:0.6.0")
+            implementation("dev.whyoleg.cryptography:cryptography-provider-optimal:0.6.0")
+            implementation("me.xdrop:fuzzywuzzy:1.4.0")
+            // CloudStream jvmCommonMain extras
+            implementation("org.jetbrains.kotlin:kotlin-reflect:2.3.10")
+            implementation("com.github.teamnewpipe:NewPipeExtractor:v0.26.3")
         }
 
         androidMain.dependencies {
@@ -175,13 +193,14 @@ kotlin {
             implementation(libs.zxing.core)
             implementation(libs.zxing.android.embedded)
 
+            // CloudStream native plugin host (AAR)
+            implementation(files("libs/cloudstream-library-release.aar"))
         }
 
         desktopMain.dependencies {
             implementation(libs.apng.core)
             implementation(compose.desktop.currentOs)
             implementation(libs.kotlinx.coroutines.swing)
-            // JNA for getting AWT canvas WID for MPV playback
             // JNA for getting AWT canvas WID for MPV playback
             implementation(libs.jna)
 
@@ -194,6 +213,9 @@ kotlin {
                 compileOnly(libs.dbus.java)
             }
             implementation(libs.jave.all.deps)
+
+            // CloudStream native plugin host (JVM jar)
+            implementation(files("libs/cloudstream-library-jvm.jar"))
         }
 
         commonTest.dependencies {

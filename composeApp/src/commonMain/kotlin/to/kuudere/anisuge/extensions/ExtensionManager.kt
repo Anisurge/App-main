@@ -19,6 +19,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
@@ -195,7 +196,10 @@ class ExtensionManager(
         val installedPaths = installedLocalPaths(_available.value, installedById)
         val hasIntegratedScriptPaths = installedPaths.any { path ->
             path.contains("/sora/") || path.contains("\\sora\\") ||
-                (path.endsWith(".js", ignoreCase = true) && (path.contains("/exts_manga/") || path.contains("\\exts_manga\\")))
+                    (path.endsWith(
+                        ".js",
+                        ignoreCase = true
+                    ) && (path.contains("/exts_manga/") || path.contains("\\exts_manga\\")))
         }
         val loaded = if (runtime.state.value.ready || hasIntegratedScriptPaths) {
             runtime.loadInstalledSources(installedPaths)
@@ -387,8 +391,8 @@ class ExtensionManager(
         if (installedById.isEmpty()) return
         val needsBridgeIds = _installed.value.any { source ->
             source.isBridgeCapableOnPlatform() &&
-                (source.engine == ExtensionEngine.ANIYOMI || source.engine == ExtensionEngine.SORA) &&
-                !source.hasNumericBridgeId()
+                    (source.engine == ExtensionEngine.ANIYOMI || source.engine == ExtensionEngine.SORA) &&
+                    !source.hasNumericBridgeId()
         }
         val stale = com.r3ap3redit.anisurgex.utils.currentTimeMillis() - bridgeIdsSyncedAt > 30_000L
         if (!needsBridgeIds && !stale && _installed.value.isNotEmpty()) return
@@ -452,8 +456,8 @@ class ExtensionManager(
         if (composite in installedById) return true
         val pkg = source.pkgName?.takeIf { it.isNotBlank() } ?: source.id
         return "${source.engine.name}:$pkg" in installedById ||
-            pkg in installedById ||
-            installedById.any { it.endsWith(":$pkg") || it == pkg }
+                pkg in installedById ||
+                installedById.any { it.endsWith(":$pkg") || it == pkg }
     }
 
     private fun installedLocalPaths(
@@ -472,8 +476,8 @@ class ExtensionManager(
         val catalogComposites = mergedCatalog.map { compositeSourceId(it) }.toSet()
         val bridgeOnly = loaded.filter { loadedSource ->
             isInstalledSource(loadedSource, installedById) &&
-                compositeSourceId(loadedSource) !in catalogComposites &&
-                mergedCatalog.none { sourcesEquivalent(it, loadedSource) }
+                    compositeSourceId(loadedSource) !in catalogComposites &&
+                    mergedCatalog.none { sourcesEquivalent(it, loadedSource) }
         }.map { loadedSource ->
             val catalogMatch = mergedCatalog.firstOrNull { sourcesEquivalent(it, loadedSource) }
             val installedVersion = loadedSource.version
@@ -483,9 +487,9 @@ class ExtensionManager(
                 installedPath = loadedSource.installedPath ?: installedPathFor(loadedSource),
                 latestVersion = latestVersion.ifBlank { loadedSource.latestVersion },
                 hasUpdate = catalogMatch != null &&
-                    latestVersion.isNotBlank() &&
-                    installedVersion.isNotBlank() &&
-                    compareVersions(installedVersion, latestVersion) < 0,
+                        latestVersion.isNotBlank() &&
+                        installedVersion.isNotBlank() &&
+                        compareVersions(installedVersion, latestVersion) < 0,
             )
         }
         _available.value = (mergedCatalog + bridgeOnly).distinctBy { compositeSourceId(it) }
@@ -511,10 +515,10 @@ class ExtensionManager(
             isAnime = loadedSource?.isAnime ?: source.isAnime,
             version = installedVersion ?: source.version,
             hasUpdate = installed &&
-                loadedSource != null &&
-                latestVersion.isNotBlank() &&
-                !installedVersion.isNullOrBlank() &&
-                compareVersions(installedVersion.orEmpty(), latestVersion) < 0,
+                    loadedSource != null &&
+                    latestVersion.isNotBlank() &&
+                    !installedVersion.isNullOrBlank() &&
+                    compareVersions(installedVersion.orEmpty(), latestVersion) < 0,
         )
     }
 
@@ -555,6 +559,14 @@ class ExtensionManager(
             it.animeId == animeId && it.sourceId == compositeId
         }?.media?.title
 
+        println(
+            "[ExtensionManager] searching ${source.name} (engine=${source.engine}) for titles: ${
+                searchTitles.joinToString(
+                    ", "
+                )
+            }"
+        )
+
         val mapped = ExtensionSourceMapper.mapMedia(
             source = source,
             runtime = runtime,
@@ -576,7 +588,7 @@ class ExtensionManager(
                 pendingChoices.remove(requestId)
                 if (_pendingMatch.value?.requestId == requestId) _pendingMatch.value = null
             }
-        } ?: error("No title match found in ${source.name}")
+        } ?: error("No title match found in ${source.name} — searched titles: ${searchTitles.joinToString(", ")}")
 
         val mapping = ExtensionMapping(animeId, compositeId, mapped.first, mapped.second)
         store.update { current ->
@@ -616,16 +628,16 @@ class ExtensionManager(
         val catalogStem = catalog.installedPath?.substringAfterLast("/")?.substringBeforeLast(".")
             ?: catalog.id.substringAfterLast(".")
         if (catalogStem.isNotBlank() && (
-                catalogStem == loaded.id ||
-                    catalogStem == loaded.pkgName ||
-                    catalogStem == loaded.runtimeId
-                )
+                    catalogStem == loaded.id ||
+                            catalogStem == loaded.pkgName ||
+                            catalogStem == loaded.runtimeId
+                    )
         ) {
             return true
         }
         return catalog.name.equals(loaded.name, ignoreCase = true) ||
-            catalog.name.contains(loaded.name, ignoreCase = true) ||
-            loaded.name.contains(catalog.name, ignoreCase = true)
+                catalog.name.contains(loaded.name, ignoreCase = true) ||
+                loaded.name.contains(catalog.name, ignoreCase = true)
     }
 
     private fun findInstalledSource(serverId: String): ExtensionSource? {
@@ -643,11 +655,11 @@ class ExtensionManager(
         }
         return _installed.value.firstOrNull { source ->
             source.engine == parsed.engine && (
-                source.id.equals(parsed.sourceId, ignoreCase = true) ||
-                    source.pkgName?.equals(parsed.sourceId, ignoreCase = true) == true ||
-                    source.selectableServerId(dub = false).equals(serverId, ignoreCase = true) ||
-                    source.selectableServerId(dub = true).equals(serverId, ignoreCase = true)
-                )
+                    source.id.equals(parsed.sourceId, ignoreCase = true) ||
+                            source.pkgName?.equals(parsed.sourceId, ignoreCase = true) == true ||
+                            source.selectableServerId(dub = false).equals(serverId, ignoreCase = true) ||
+                            source.selectableServerId(dub = true).equals(serverId, ignoreCase = true)
+                    )
         }
     }
 
@@ -689,17 +701,54 @@ class ExtensionManager(
         }
         return "${source.name} reloaded"
     }
+
     suspend fun exportConfig(): ExtensionBackupConfig = store.configFlow.first()
     suspend fun restoreConfig(value: ExtensionBackupConfig) = store.restore(value)
 
-    private fun parseRepository(body: String, repoUrl: String, engine: ExtensionEngine): List<ExtensionSource> {
+    private suspend fun parseRepository(body: String, repoUrl: String, engine: ExtensionEngine): List<ExtensionSource> {
         val root = json.parseToJsonElement(body)
         return when (engine) {
             ExtensionEngine.ANIYOMI -> parseAniyomi(root, repoUrl)
-            ExtensionEngine.CLOUDSTREAM -> parseCloudStream(root, repoUrl)
+            ExtensionEngine.CLOUDSTREAM -> parseCloudStreamRepo(root, repoUrl)
             ExtensionEngine.MANGAYOMI -> parseMangayomi(root, repoUrl)
             ExtensionEngine.SORA -> parseSora(root, repoUrl)
         }
+    }
+
+    /**
+     * CloudStream repo files can either embed plugins inline under a "plugins" key,
+     * or point to sub-plugin JSON files via "pluginLists" (array of URLs).
+     * This merges both sources.
+     */
+    private suspend fun parseCloudStreamRepo(
+        root: JsonElement,
+        repoUrl: String,
+    ): List<ExtensionSource> {
+        val results = mutableListOf<ExtensionSource>()
+        if (root is JsonObject) {
+            // Inline plugins
+            (root["plugins"] as? JsonArray)?.let { results += parseCloudStream(it, repoUrl) }
+            // External plugin URLs (CloudStream repo format: pluginLists is a list of URL strings)
+            val pluginListUrls: List<String> = (root["pluginLists"] as? JsonArray)
+                ?.mapNotNull { element ->
+                    (element as? JsonPrimitive)?.takeIf { it.isString }?.content
+                }
+                .orEmpty()
+            for (url in pluginListUrls) {
+                try {
+                    val resp = httpClient.get(url)
+                    if (resp.status.isSuccess()) {
+                        val subRoot = json.parseToJsonElement(resp.bodyAsText())
+                        results += parseCloudStream(subRoot, repoUrl)
+                    }
+                } catch (e: Exception) {
+                    println(
+                        "[ExtensionManager] failed to fetch plugin sub-url $url: ${e.message}",
+                    )
+                }
+            }
+        }
+        return results
     }
 
     private fun parseAniyomi(root: JsonElement, repoUrl: String): List<ExtensionSource> {
@@ -742,15 +791,18 @@ class ExtensionManager(
     private fun parseCloudStream(root: JsonElement, repoUrl: String): List<ExtensionSource> {
         val array = when (root) {
             is JsonArray -> root
-            is JsonObject -> root["plugins"] as? JsonArray ?: root["pluginLists"] as? JsonArray ?: JsonArray(emptyList())
+            is JsonObject -> root["plugins"] as? JsonArray ?: root["pluginLists"] as? JsonArray
+            ?: JsonArray(emptyList())
+
             else -> JsonArray(emptyList())
         }
         return array.mapNotNull { element ->
             val o = element as? JsonObject ?: return@mapNotNull null
             val url = o.string("url") ?: o.string("downloadUrl") ?: return@mapNotNull null
             val name = o.string("name") ?: o.string("internalName") ?: return@mapNotNull null
+            val internalName = o.string("internalName") ?: name
             ExtensionSource(
-                id = o.string("internalName") ?: name,
+                id = internalName,
                 name = name,
                 engine = ExtensionEngine.CLOUDSTREAM,
                 language = o.string("language") ?: "all",
@@ -759,6 +811,7 @@ class ExtensionManager(
                 iconUrl = o.string("iconUrl"),
                 downloadUrl = url,
                 repositoryUrl = repoUrl,
+                runtimeId = internalName,
             )
         }
     }
@@ -782,8 +835,8 @@ class ExtensionManager(
             val name = o.string("name") ?: o.string("sourceName") ?: return@mapNotNull null
             val type = o.string("type") ?: o.string("itemType")
             val isMangayomiAnime = engine == ExtensionEngine.MANGAYOMI && (
-                type?.contains("anime", ignoreCase = true) == true || o.int("itemType") == 1
-                )
+                    type?.contains("anime", ignoreCase = true) == true || o.int("itemType") == 1
+                    )
             ExtensionSource(
                 id = o.string("id") ?: name,
                 name = name,
@@ -792,7 +845,8 @@ class ExtensionManager(
                 version = o.string("version") ?: "",
                 latestVersion = o.string("version") ?: "",
                 iconUrl = o.string("iconUrl") ?: o.string("icon"),
-                downloadUrl = o.string("url") ?: o.string("scriptUrl") ?: o.string("sourceUrl") ?: o.string("downloadUrl") ?: o.string("sourceCodeUrl"),
+                downloadUrl = o.string("url") ?: o.string("scriptUrl") ?: o.string("sourceUrl")
+                ?: o.string("downloadUrl") ?: o.string("sourceCodeUrl"),
                 repositoryUrl = repoUrl,
                 runtimeId = o.string("id"),
                 isAnime = if (engine == ExtensionEngine.MANGAYOMI) {
@@ -819,15 +873,33 @@ class ExtensionManager(
                 ?: root["plugins"] as? JsonArray
                 ?: root["pluginLists"] as? JsonArray
                 ?: root["sources"] as? JsonArray
+
             else -> null
-        } ?: return ExtensionEngine.ANIYOMI
-        val hasPkg = items.any { (it as? JsonObject)?.get("pkg") != null || (it as? JsonObject)?.get("pkgName") != null }
-        val hasName = items.any { (it as? JsonObject)?.get("name") != null || (it as? JsonObject)?.get("sourceName") != null }
+        }
+        // CloudStream repo format: pluginLists is an array of URL strings pointing
+        // to sub-plugin JSON files.  Detect by checking the first item type.
+        if (items == null) {
+            // No array found — could be a CloudStream repo with only metadata keys.
+            if (root is JsonObject && root["pluginLists"] != null) {
+                return ExtensionEngine.CLOUDSTREAM
+            }
+            return ExtensionEngine.ANIYOMI
+        }
+        val hasPkg =
+            items.any { (it as? JsonObject)?.get("pkg") != null || (it as? JsonObject)?.get("pkgName") != null }
+        val hasName =
+            items.any { (it as? JsonObject)?.get("name") != null || (it as? JsonObject)?.get("sourceName") != null }
         val hasSourceUrl = items.any { (it as? JsonObject)?.get("sourceUrl") != null }
         if (hasPkg) return ExtensionEngine.ANIYOMI
         if (hasSourceUrl) return ExtensionEngine.MANGAYOMI
+        // CloudStream repo with pluginLists as URL strings — items are primitives, not objects.
+        val isUrlList = items.all { it is JsonPrimitive && it.isString }
+        if (isUrlList && root is JsonObject && root["pluginLists"] != null) {
+            return ExtensionEngine.CLOUDSTREAM
+        }
         val hasLang = items.any { (it as? JsonObject)?.get("lang") != null }
-        val hasUrl = items.any { (it as? JsonObject)?.get("url") != null || (it as? JsonObject)?.get("downloadUrl") != null }
+        val hasUrl =
+            items.any { (it as? JsonObject)?.get("url") != null || (it as? JsonObject)?.get("downloadUrl") != null }
         if (hasUrl && hasName && !hasLang) return ExtensionEngine.CLOUDSTREAM
         if (hasName) return ExtensionEngine.MANGAYOMI
         return ExtensionEngine.ANIYOMI
@@ -853,5 +925,6 @@ class ExtensionManager(
 private fun JsonObject.string(key: String) = this[key]?.jsonPrimitive?.run {
     contentOrNull ?: content
 }
+
 private fun JsonObject.bool(key: String) = this[key]?.jsonPrimitive?.booleanOrNull ?: false
 private fun JsonObject.int(key: String) = this[key]?.jsonPrimitive?.intOrNull ?: 0

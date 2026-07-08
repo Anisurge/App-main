@@ -14,3 +14,9 @@
 -keepclasseswithmembernames class io.microshow.rxffmpeg.RxFFmpegInvoke {
     native <methods>;
 }
+
+# CloudStream library — keep all API classes for runtime plugin loading
+-keep class com.lagradost.cloudstream3.** { *; }
+-keep class com.lagradost.api.** { *; }
+-dontwarn com.lagradost.cloudstream3.**
+-dontwarn com.lagradost.api.**

@@ -50,6 +50,7 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Update
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -183,9 +184,11 @@ fun ExtensionsSettings(
     fun changeRepoDialog(v: Boolean) {
         if (onRepoDialogVisibleChange != null) onRepoDialogVisibleChange(v) else localRepoDialog = v
     }
+
     fun changeRuntimeDialog(v: Boolean) {
         if (onRuntimeDialogVisibleChange != null) onRuntimeDialogVisibleChange(v) else localRuntimeDialog = v
     }
+
     fun changeSortDialog(v: Boolean) {
         if (onSortDialogVisibleChange != null) onSortDialogVisibleChange(v) else localSortDialog = v
     }
@@ -327,8 +330,8 @@ fun ExtensionsSettings(
 
         val filtered = available.filter { source ->
             val matchesQuery = query.isBlank() || source.name.contains(query, ignoreCase = true) ||
-                source.language.contains(query, ignoreCase = true) ||
-                source.engine.displayName.contains(query, ignoreCase = true)
+                    source.language.contains(query, ignoreCase = true) ||
+                    source.engine.displayName.contains(query, ignoreCase = true)
             val matchesEngine = filterEngine == null || source.engine == filterEngine
             val matchesInstalled = filterInstalled == null || source.installed == filterInstalled
             val matchesNsfw = !showOnlyNsfw || source.isNsfw
@@ -498,7 +501,11 @@ fun ExtensionsSettings(
                     IconButton(onClick = { browseSourceId = null }) { Icon(Icons.Default.Close, null) }
                     Text("Browse extension standalone (internal only)", fontWeight = FontWeight.Bold)
                 }
-                OutlinedTextField(value = q, onValueChange = { q = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Search") })
+                OutlinedTextField(
+                    value = q,
+                    onValueChange = { q = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Search") })
                 Button(onClick = { s.launch { res = manager.searchExtension(browseSourceId!!, q) } }) { Text("Search") }
                 LazyColumn(Modifier.weight(1f)) {
                     items(res) { m ->
@@ -513,10 +520,16 @@ fun ExtensionsSettings(
                     LazyColumn(Modifier.heightIn(max = 180.dp)) {
                         items(epList) { e ->
                             Text(e.name, modifier = Modifier.clickable {
-                                val src = installed.firstOrNull { it.id == browseSourceId } ?: available.firstOrNull { it.id == browseSourceId }
+                                val src = installed.firstOrNull { it.id == browseSourceId }
+                                    ?: available.firstOrNull { it.id == browseSourceId }
                                 src?.let {
                                     AppComponent.requestStandaloneExtensionPlay(
-                                        AppComponent.StandaloneExtensionPlay(browseSourceId!!, m.title, e.number.toInt(), it.selectableServerId())
+                                        AppComponent.StandaloneExtensionPlay(
+                                            browseSourceId!!,
+                                            m.title,
+                                            e.number.toInt(),
+                                            it.selectableServerId()
+                                        )
                                     )
                                 }
                                 browseSourceId = null
@@ -548,7 +561,7 @@ private fun LazyListScope.extensionListItems(
             visible = itemKey !in animatingOutIds,
             enter = EnterTransition.None,
             exit = shrinkVertically(animationSpec = tween(DeleteAnimDurationMs.toInt())) +
-                fadeOut(animationSpec = tween(DeleteAnimDurationMs.toInt())),
+                    fadeOut(animationSpec = tween(DeleteAnimDurationMs.toInt())),
             modifier = Modifier.animateItem(),
         ) {
             ExtensionSourceCard(
@@ -706,12 +719,42 @@ private fun ExtensionSourceCard(
                     enabled = !isBusy,
                 )
                 if (source.installed) {
+                    val coroutineScope = rememberCoroutineScope()
+                    var testDialog by remember { mutableStateOf<String?>(null) }
+
+                    if (testDialog != null) {
+                        AlertDialog(
+                            onDismissRequest = { testDialog = null },
+                            title = { Text("${source.name} — Test") },
+                            text = { Text(testDialog ?: "") },
+                            confirmButton = { TextButton(onClick = { testDialog = null }) { Text("OK") } },
+                        )
+                    }
+
                     ActionIconButton(
-                        icon = Icons.Default.PlayArrow,
-                        containerColor = AppColors.accent.copy(alpha = 0.15f),
-                        iconColor = AppColors.accent,
-                        contentDesc = "Browse standalone (like Aniyomi)",
-                        onClick = { onBrowse(source) },
+                        icon = Icons.Default.BugReport,
+                        containerColor = Color(0xFF8BC34A).copy(alpha = 0.15f),
+                        iconColor = Color(0xFF8BC34A),
+                        contentDesc = "Test extension",
+                        onClick = {
+                            coroutineScope.launch {
+                                testDialog = "Searching..."
+                                try {
+                                    val q = "Demon Slayer"
+                                    val results = AppComponent.extensionManager.searchExtension(
+                                        source.selectableServerId(), q
+                                    )
+                                    testDialog =
+                                        if (results.isNotEmpty())
+                                            "✅ Found ${results.size} results\n\n${
+                                                results.take(5).joinToString("\n") { "• ${it.title}" }
+                                            }"
+                                        else "❌ No results for '$q'"
+                                } catch (e: Exception) {
+                                    testDialog = "❌ ${e.message ?: "Extension error"}"
+                                }
+                            }
+                        },
                         enabled = !isBusy,
                     )
                 }
@@ -766,9 +809,11 @@ private fun ExtensionSourceCard(
                                 enabled = source.engine.nativeRuntime,
                                 modifier = Modifier.size(36.dp),
                             ) {
-                                Icon(Icons.Default.Download, null, tint =
-                                    if (source.engine.nativeRuntime) AppColors.accent else AppColors.textMuted,
-                                    modifier = Modifier.size(18.dp))
+                                Icon(
+                                    Icons.Default.Download, null, tint =
+                                        if (source.engine.nativeRuntime) AppColors.accent else AppColors.textMuted,
+                                    modifier = Modifier.size(18.dp)
+                                )
                             }
                         }
                     }
@@ -884,7 +929,7 @@ private fun RepoManagementDialog(
             text = {
                 Text(
                     "Extensions execute third-party code and may access provider websites. " +
-                        "Only add repositories you trust. Anisurge does not provide, review, or endorse their content.",
+                            "Only add repositories you trust. Anisurge does not provide, review, or endorse their content.",
                 )
             },
             confirmButton = {
@@ -922,7 +967,10 @@ private fun RepoManagementDialog(
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Repositories", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
+                    Text(
+                        "Repositories",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                    )
                     Spacer(Modifier.weight(1f))
                     IconButton(onClick = onDismiss) {
                         Icon(Icons.Default.Close, "Close", tint = AppColors.textMuted)
@@ -931,7 +979,13 @@ private fun RepoManagementDialog(
 
                 RuntimeStatusInline(state = runtimeState, onInstall = onInstallRuntime, onRemove = onRemoveRuntime)
 
-                Text("ADD REPOSITORY", fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, color = AppColors.textMuted)
+                Text(
+                    "ADD REPOSITORY",
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.sp,
+                    color = AppColors.textMuted
+                )
 
                 OutlinedTextField(
                     value = url,
@@ -1003,7 +1057,11 @@ private fun RepoManagementDialog(
                 )
 
                 if (config.isEmpty()) {
-                    Text("No repositories yet. Add one to discover extensions.", color = AppColors.textMuted, fontSize = 13.sp)
+                    Text(
+                        "No repositories yet. Add one to discover extensions.",
+                        color = AppColors.textMuted,
+                        fontSize = 13.sp
+                    )
                 } else {
                     config.forEach { repo ->
                         Row(
@@ -1019,7 +1077,12 @@ private fun RepoManagementDialog(
                                     .background(AppColors.surfaceVariant),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Icon(Icons.Default.Extension, null, tint = AppColors.textMuted, modifier = Modifier.size(18.dp))
+                                Icon(
+                                    Icons.Default.Extension,
+                                    null,
+                                    tint = AppColors.textMuted,
+                                    modifier = Modifier.size(18.dp)
+                                )
                             }
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
@@ -1047,19 +1110,30 @@ private fun RepoManagementDialog(
                                             engine = repo.engine.name,
                                         )
                                     )
-                                    val body = "Shared extension repository: ${repo.name ?: repo.engine.displayName}\n${repo.url}"
+                                    val body =
+                                        "Shared extension repository: ${repo.name ?: repo.engine.displayName}\n${repo.url}"
                                     val res = AppComponent.chatService.postMessage(body = body, metadata = meta)
                                     if (res.isSuccess) {
                                         // non blocking notice via parent if possible; dialog just posts
                                     }
                                 }
                             }) {
-                                Icon(Icons.Default.Share, "Share to chat", tint = AppColors.accent, modifier = Modifier.size(18.dp))
+                                Icon(
+                                    Icons.Default.Share,
+                                    "Share to chat",
+                                    tint = AppColors.accent,
+                                    modifier = Modifier.size(18.dp)
+                                )
                             }
                             IconButton(onClick = {
                                 scope.launch { onRemoveRepo(repo) }
                             }) {
-                                Icon(Icons.Default.Delete, "Remove", tint = Color(0xFFE53935), modifier = Modifier.size(18.dp))
+                                Icon(
+                                    Icons.Default.Delete,
+                                    "Remove",
+                                    tint = Color(0xFFE53935),
+                                    modifier = Modifier.size(18.dp)
+                                )
                             }
                         }
                     }
@@ -1165,7 +1239,10 @@ private fun RuntimeStatusDialog(
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Runtime Helper", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
+                    Text(
+                        "Runtime Helper",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                    )
                     Spacer(Modifier.weight(1f))
                     IconButton(onClick = onDismiss) {
                         Icon(Icons.Default.Close, "Close", tint = AppColors.textMuted)
@@ -1203,14 +1280,25 @@ private fun RuntimeStatusDialog(
                 }
 
                 if (logs.isNotEmpty()) {
-                    Text("LOGS", fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, color = AppColors.textMuted)
+                    Text(
+                        "LOGS",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.sp,
+                        color = AppColors.textMuted
+                    )
                     Card(
                         shape = RoundedCornerShape(12.dp),
                         colors = CardDefaults.cardColors(containerColor = AppColors.surface),
                     ) {
                         Column(Modifier.padding(12.dp)) {
                             logs.takeLast(6).forEach { line ->
-                                Text(line, fontSize = 11.sp, color = AppColors.textMuted, fontFamily = FontFamily.Monospace)
+                                Text(
+                                    line,
+                                    fontSize = 11.sp,
+                                    color = AppColors.textMuted,
+                                    fontFamily = FontFamily.Monospace
+                                )
                             }
                         }
                     }
@@ -1360,14 +1448,23 @@ private fun SortFilterDialog(
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Sort & Filter", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
+                    Text(
+                        "Sort & Filter",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                    )
                     Spacer(Modifier.weight(1f))
                     IconButton(onClick = onDismiss) {
                         Icon(Icons.Default.Close, "Close", tint = AppColors.textMuted)
                     }
                 }
 
-                Text("SOURCE TYPE", fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, color = AppColors.textMuted)
+                Text(
+                    "SOURCE TYPE",
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.sp,
+                    color = AppColors.textMuted
+                )
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -1389,11 +1486,26 @@ private fun SortFilterDialog(
                     }
                 }
 
-                Text("STATUS", fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, color = AppColors.textMuted)
+                Text(
+                    "STATUS",
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.sp,
+                    color = AppColors.textMuted
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(selected = selectedInstalled == null, onClick = { selectedInstalled = null }, label = { Text("All", fontSize = 12.sp) })
-                    FilterChip(selected = selectedInstalled == true, onClick = { selectedInstalled = true }, label = { Text("Installed", fontSize = 12.sp) })
-                    FilterChip(selected = selectedInstalled == false, onClick = { selectedInstalled = false }, label = { Text("Available", fontSize = 12.sp) })
+                    FilterChip(
+                        selected = selectedInstalled == null,
+                        onClick = { selectedInstalled = null },
+                        label = { Text("All", fontSize = 12.sp) })
+                    FilterChip(
+                        selected = selectedInstalled == true,
+                        onClick = { selectedInstalled = true },
+                        label = { Text("Installed", fontSize = 12.sp) })
+                    FilterChip(
+                        selected = selectedInstalled == false,
+                        onClick = { selectedInstalled = false },
+                        label = { Text("Available", fontSize = 12.sp) })
                 }
 
                 Row(verticalAlignment = Alignment.CenterVertically) {

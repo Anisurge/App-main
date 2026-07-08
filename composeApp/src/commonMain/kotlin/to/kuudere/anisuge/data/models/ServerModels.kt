@@ -186,7 +186,5 @@ val FALLBACK_SERVERS = listOf(
     // Legacy / deprecated servers (kept for offline fallback)
     ServerInfo(id = "zen", label = "Zen", type = "sub_dub", active = true),
     ServerInfo(id = "flix", label = "Flix", type = "sub_dub", active = true),
-    ServerInfo(id = "comti", label = "Comti", type = "sub_dub", active = true),
-    ServerInfo(id = "oush", label = "Oush", type = "sub_dub", active = true),
     ServerInfo(id = "zen2", label = "Zen-2", type = "sub_dub", active = false),
 )
