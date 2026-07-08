@@ -397,9 +397,9 @@ actual fun WebViewVideoPlayerSurface(
         fun hideFullscreenView() {
             val view = fullscreenView ?: return
             val decor = activity?.window?.decorView as? ViewGroup
-            decor?.removeView(view)
-            previousSystemUiVisibility?.let { activity?.window?.decorView?.systemUiVisibility = it }
-            previousRequestedOrientation?.let { activity?.requestedOrientation = it }
+            runCatching { decor?.removeView(view) }
+            previousSystemUiVisibility?.let { runCatching { activity?.window?.decorView?.systemUiVisibility = it } }
+            previousRequestedOrientation?.let { runCatching { activity?.requestedOrientation = it } }
             fullscreenCallback?.onCustomViewHidden()
             fullscreenView = null
             fullscreenCallback = null
@@ -656,11 +656,13 @@ actual fun WebViewVideoPlayerSurface(
     // Dispose: stop the WebView when leaving composition
     DisposableEffect(embedUrl) {
         onDispose {
-            webView.evaluateJavascript(
-                "if(window.__anisurgePlayer) window.__anisurgePlayer.pause();",
-                null,
-            )
-            webView.stopLoading()
+            runCatching {
+                webView.evaluateJavascript(
+                    "if(window.__anisurgePlayer) window.__anisurgePlayer.pause();",
+                    null,
+                )
+            }
+            runCatching { webView.stopLoading() }
         }
     }
 
