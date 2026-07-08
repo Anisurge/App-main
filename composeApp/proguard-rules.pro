@@ -24,5 +24,7 @@
 # Rhino JavaScript engine — used by AI chat markdown
 -dontwarn java.beans.**
 -dontwarn javax.script.**
+-dontwarn jdk.dynalink.**
 -keep class org.mozilla.javascript.** { *; }
 -dontwarn org.mozilla.javascript.engine.**
+-dontwarn org.mozilla.javascript.optimizer.**
