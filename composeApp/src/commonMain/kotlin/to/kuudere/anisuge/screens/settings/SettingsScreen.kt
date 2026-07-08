@@ -140,6 +140,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -380,7 +381,10 @@ fun SettingsScreen(
 
     Scaffold(
         snackbarHost = {
-            SnackbarHost(snackbarHostState) { data ->
+            SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier.padding(bottom = if (uiState.floatingBottomNav) 88.dp else 16.dp),
+            ) { data ->
                 Snackbar(
                     snackbarData = data,
                     containerColor = if (uiState.errorMessage != null) Color(0xFFBF80FF) else Color(0xFF1B5E20),
@@ -2140,12 +2144,17 @@ private fun SyncTab(
 
         Spacer(modifier = Modifier.height(24.dp))
 
+        val autoSyncAvailable = uiState.malConnected || uiState.anilistConnected
         SettingCard(
             title = "Automatic tracking sync",
-            description = "Mirror list changes and completed episodes to every connected tracker.",
+            description = if (autoSyncAvailable) {
+                "Mirror list changes and completed episodes to every connected tracker."
+            } else {
+                "Connect MAL or AniList to enable automatic tracker sync."
+            },
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.fillMaxWidth().alpha(if (autoSyncAvailable) 1f else 0.45f)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -2175,7 +2184,7 @@ private fun SyncTab(
                         Switch(
                             checked = uiState.trackerAutoSync,
                             onCheckedChange = onAutoSyncChange,
-                            enabled = !uiState.isOffline,
+                            enabled = autoSyncAvailable && !uiState.isOffline,
                         )
                     }
                 }

@@ -132,7 +132,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
             ?.let { raw -> runCatching { json.decodeFromString<PlayerUtilitySettings>(raw).sanitized() }.getOrNull() }
             ?: PlayerUtilitySettings.DEFAULT
     }.distinctUntilChanged()
-    val trackerAutoSyncFlow: Flow<Boolean> = dataStore.data.map { it[TRACKER_AUTO_SYNC_KEY] ?: false }
+    val trackerAutoSyncFlow: Flow<Boolean> = dataStore.data.map { it[TRACKER_AUTO_SYNC_KEY] ?: true }
     val trackerSyncQueueFlow: Flow<List<com.r3ap3redit.anisurgex.data.models.TrackerSyncJob>> =
         dataStore.data.map { preferences ->
             preferences[TRACKER_SYNC_QUEUE_KEY]
