@@ -20,3 +20,9 @@
 -keep class com.lagradost.api.** { *; }
 -dontwarn com.lagradost.cloudstream3.**
 -dontwarn com.lagradost.api.**
+
+# Rhino JavaScript engine — used by AI chat markdown
+-dontwarn java.beans.**
+-dontwarn javax.script.**
+-keep class org.mozilla.javascript.** { *; }
+-dontwarn org.mozilla.javascript.engine.**
