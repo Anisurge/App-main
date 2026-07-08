@@ -29,10 +29,6 @@ class IntegrationsSyncService(
         explicitNulls = true
         encodeDefaults = false
     }
-    private val clearJson = Json {
-        explicitNulls = true
-        encodeDefaults = true
-    }
 
     /** Upload current local tracking tokens to the server (no-op if not signed in). */
     suspend fun pushFromLocal(): Boolean {
@@ -44,29 +40,18 @@ class IntegrationsSyncService(
     suspend fun clearMalOnServer(): Boolean {
         val session = sessionStore.get() ?: return false
         if (!sessionStore.isValid(session)) return false
-        return patch(
+        return patchRaw(
             session,
-            BffIntegrationsPayload(
-                malAccessToken = null,
-                malRefreshToken = null,
-                malExpiresAt = null,
-                malUsername = null,
-            ),
-            json = clearJson,
+            """{"malAccessToken":null,"malRefreshToken":null,"malExpiresAt":null,"malUsername":null,"malId":null}""",
         )
     }
 
     suspend fun clearAnilistOnServer(): Boolean {
         val session = sessionStore.get() ?: return false
         if (!sessionStore.isValid(session)) return false
-        return patch(
+        return patchRaw(
             session,
-            BffIntegrationsPayload(
-                anilistAccessToken = null,
-                anilistExpiresAt = null,
-                anilistUsername = null,
-            ),
-            json = clearJson,
+            """{"anilistAccessToken":null,"anilistExpiresAt":null,"anilistUsername":null,"anilistId":null}""",
         )
     }
 
@@ -82,26 +67,15 @@ class IntegrationsSyncService(
     suspend fun clearDiscordTokenOnServer(): Boolean {
         val session = sessionStore.get() ?: return false
         if (!sessionStore.isValid(session)) return false
-        return patch(
-            session,
-            BffIntegrationsPayload(discordToken = null),
-            json = clearJson,
-        )
+        return patchRaw(session, """{"discordToken":null}""")
     }
 
     suspend fun clearLunarOnServer(): Boolean {
         val session = sessionStore.get() ?: return false
         if (!sessionStore.isValid(session)) return false
-        return patch(
+        return patchRaw(
             session,
-            BffIntegrationsPayload(
-                lunarAccessToken = null,
-                lunarRefreshToken = null,
-                lunarExpiresAt = null,
-                lunarUserId = null,
-                lunarUsername = null,
-            ),
-            json = clearJson,
+            """{"lunarAccessToken":null,"lunarRefreshToken":null,"lunarExpiresAt":null,"lunarUserId":null,"lunarUsername":null}""",
         )
     }
 
@@ -233,12 +207,16 @@ class IntegrationsSyncService(
         )
     }
 
-    private suspend fun patch(session: com.r3ap3redit.anisurgex.data.models.SessionInfo, payload: BffIntegrationsPayload, json: Json = patchJson): Boolean {
+    private suspend fun patch(session: com.r3ap3redit.anisurgex.data.models.SessionInfo, payload: BffIntegrationsPayload): Boolean {
+        return patchRaw(session, patchJson.encodeToString(payload))
+    }
+
+    private suspend fun patchRaw(session: com.r3ap3redit.anisurgex.data.models.SessionInfo, body: String): Boolean {
         return try {
             val response = httpClient.patch("${AnisurgeApi.v1Base}/me/integrations") {
                 applyAnisurgeAuth(session)
                 contentType(ContentType.Application.Json)
-                setBody(json.encodeToString(payload))
+                setBody(body)
             }
             if (response.status == HttpStatusCode.OK) {
                 true
