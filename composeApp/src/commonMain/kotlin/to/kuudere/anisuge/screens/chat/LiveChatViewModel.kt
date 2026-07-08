@@ -78,6 +78,7 @@ data class LiveChatUiState(
     val readReceipts: List<ChatReadReceipt> = emptyList(),
     val sentReadReceipts: Set<String> = emptySet(),
     val pinnedMessage: ChatPinnedMessage? = null,
+    val dismissedPinId: String? = null,
 )
 
 class LiveChatViewModel(
@@ -162,6 +163,7 @@ class LiveChatViewModel(
     private var isCurrentUserStaff: Boolean = false
     private var lastTypingSentMs: Long = 0L
     private var isTyping: Boolean = false
+    private var typingStopJob: Job? = null
 
     companion object {
         private const val COOLDOWN_MS = 5_000L
@@ -376,8 +378,18 @@ class LiveChatViewModel(
                 lastTypingSentMs = now
                 sendWsEvent("{\"type\":\"typing_start\"}")
             }
+            // Auto-stop typing after 2s of no new keystrokes
+            typingStopJob?.cancel()
+            typingStopJob = viewModelScope.launch {
+                delay(2_000L)
+                if (isTyping) {
+                    isTyping = false
+                    sendWsEvent("{\"type\":\"typing_stop\"}")
+                }
+            }
         } else if (isTyping) {
             isTyping = false
+            typingStopJob?.cancel()
             sendWsEvent("{\"type\":\"typing_stop\"}")
         }
     }
@@ -943,6 +955,10 @@ class LiveChatViewModel(
                 },
             )
         }
+    }
+
+    fun dismissPinnedMessage(messageId: String) {
+        _uiState.update { it.copy(dismissedPinId = messageId) }
     }
 
     private fun mergeMessages(

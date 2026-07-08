@@ -461,15 +461,18 @@ fun LiveChatScreen(
                             Column(modifier = Modifier.weight(1f)) {
                                 // Pinned message banner (staff-pinned, visible to all)
                                 state.pinnedMessage?.let { pinned ->
-                                    PinnedMessageBanner(
-                                        pinned = pinned,
-                                        isStaff = state.isCurrentUserStaff,
-                                        onDismiss = { viewModel.pinMessage(pinned.messageId, pin = false) },
-                                        onClick = { highlightMessageId = pinned.messageId },
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 12.dp, vertical = 4.dp),
-                                    )
+                                    if (pinned.messageId != state.dismissedPinId) {
+                                        PinnedMessageBanner(
+                                            pinned = pinned,
+                                            isStaff = state.isCurrentUserStaff,
+                                            onDismiss = { viewModel.pinMessage(pinned.messageId, pin = false) },
+                                            onDismissForMe = { viewModel.dismissPinnedMessage(pinned.messageId) },
+                                            onClick = { highlightMessageId = pinned.messageId },
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 12.dp, vertical = 4.dp),
+                                        )
+                                    }
                                 }
                                 // Typing indicator
                                 if (state.typingUsers.isNotEmpty()) {
@@ -558,9 +561,11 @@ fun LiveChatScreen(
                                                     onPin = if (state.isCurrentUserStaff) {
                                                         { viewModel.pinMessage(message.id, true) }
                                                     } else null,
-                                                    readByUsername = state.readReceipts
-                                                        .firstOrNull { it.messageId == message.id }
-                                                        ?.readByUsername,
+                                                    readByUsername = if (index == displayMessages.lastIndex) {
+                                                        state.readReceipts
+                                                            .firstOrNull { it.messageId == message.id }
+                                                            ?.readByUsername
+                                                    } else null,
                                                 )
                                             }
                                         }
@@ -771,6 +776,7 @@ private fun PinnedMessageBanner(
     pinned: ChatPinnedMessage,
     isStaff: Boolean,
     onDismiss: () -> Unit,
+    onDismissForMe: () -> Unit,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -824,7 +830,6 @@ private fun PinnedMessageBanner(
             )
         }
         if (isStaff) {
-            // Staff can unpin
             IconButton(
                 onClick = onDismiss,
                 modifier = Modifier.size(24.dp),
@@ -834,6 +839,18 @@ private fun PinnedMessageBanner(
                     contentDescription = "Unpin",
                     tint = Color.White.copy(alpha = 0.5f),
                     modifier = Modifier.size(16.dp),
+                )
+            }
+        } else {
+            TextButton(
+                onClick = onDismissForMe,
+                modifier = Modifier.height(24.dp),
+                contentPadding = PaddingValues(horizontal = 4.dp),
+            ) {
+                Text(
+                    "Hide",
+                    color = Color.White.copy(alpha = 0.4f),
+                    fontSize = 11.sp,
                 )
             }
         }

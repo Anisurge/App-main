@@ -732,14 +732,18 @@ class WatchViewModel(
                         }
                         ?: streamSection?.episodeId?.takeIf { it.startsWith("http", ignoreCase = true) }
 
-                    // Flix (and flix-if) embed supports start_at like megaplay for resume-from-time.
-                    // Append the param so the embed player can start at the saved position.
+                    // Flix (and flix-if) embed supports start_at, audio param, and autoplay.
+                    // - a=1 → English (dub), a=0 → Japanese (sub)
+                    // - autoplay=true → auto-play on load
                     if (embed != null) {
                         val lower = embed.lowercase()
                         if (lower.contains("flixcloud") || apiSource.contains("flix", ignoreCase = true)) {
+                            // Audio: dub=1, sub=0
+                            embed += if (embed.contains("?")) "&a=${if (isDub) 1 else 0}" else "?a=${if (isDub) 1 else 0}"
+                            embed += "&autoplay=true"
                             val r = currState.savedWatchPosition.coerceAtLeast(0.0).toInt()
                             if (r > 0) {
-                                embed += if (embed.contains("?")) "&start_at=$r" else "?start_at=$r"
+                                embed += "&start_at=$r"
                             }
                         }
                     }

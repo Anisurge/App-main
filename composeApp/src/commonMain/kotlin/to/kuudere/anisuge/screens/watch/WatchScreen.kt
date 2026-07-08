@@ -1319,6 +1319,23 @@ private fun AndroidWatchPageLayout(
                         )
                     }
 
+                    if (isWebBasedServer(uiState.currentServer)) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 4.dp)
+                                .background(Color(0x33_FFB74D), RoundedCornerShape(6.dp))
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                "For better performance, please download and watch",
+                                color = Color(0xFF_FFB74D),
+                                fontSize = 12.sp,
+                            )
+                        }
+                    }
+
                     EpisodeListContent(
                         uiState = uiState,
                         viewModel = viewModel,
@@ -3907,6 +3924,12 @@ fun WatchVideoPlayer(
             }
         }
     }
+}
+
+private fun isWebBasedServer(serverId: String?): Boolean {
+    return serverId?.let { id ->
+        id.equals("anikoto-m3", ignoreCase = true) || id.equals("aniko-sc", ignoreCase = true)
+    } ?: false
 }
 
 private fun shouldUseLocalStreamProxy(url: String, apiServer: String = ""): Boolean {

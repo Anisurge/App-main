@@ -96,6 +96,98 @@ private fun htmlAttrEscape(value: String): String = value
     .replace("<", "&lt;")
     .replace(">", "&gt;")
 
+/** JS injected for flix-if (iframe-based player using postMessage protocol).
+ *  Acts as a bridge: sends commands via postMessage into the iframe,
+ *  listens for time/status events from the iframe, and forwards them to Kotlin. */
+private val FLIX_IF_BRIDGE_JS = """
+(function() {
+  var MAX_TRIES = 100;
+  var tries = 0;
+  var pollInterval = null;
+  var statusInterval = null;
+  var connectionDelay = 100;
+
+  function postCommand(cmd, val) {
+    var iframe = document.querySelector('iframe');
+    if (!iframe || !iframe.contentWindow) return;
+    try {
+      iframe.contentWindow.postMessage({ command: cmd, value: val }, '*');
+    } catch(e) {}
+  }
+
+  function findPlayer() {
+    var iframe = document.querySelector('iframe,#flix-player,video');
+    if (!iframe) {
+      if (++tries < MAX_TRIES) setTimeout(findPlayer, connectionDelay);
+      else {
+        Android.onReady();
+        Android.onError('FlixIf player not found');
+      }
+      return;
+    }
+    Android.onReady();
+
+    // Poll for time every 1s
+    if (!pollInterval) {
+      pollInterval = setInterval(function() { postCommand('getTime'); }, 1000);
+    }
+    // Poll for status every 3s
+    if (!statusInterval) {
+      statusInterval = setInterval(function() { postCommand('getStatus'); }, 3000);
+    }
+
+    // Start retry loop (exponential backoff) until first message received
+    function retryConnect(delay) {
+      if (window.__anisurgePlayer) return;
+      postCommand('getStatus');
+      postCommand('getTime');
+      var next = Math.min(delay * 2, 5000);
+      setTimeout(function() { retryConnect(next); }, delay);
+    }
+    retryConnect(connectionDelay);
+
+    // Listen for messages from the iframe
+    window.addEventListener('message', function(event) {
+      var data = event.data;
+      if (!data || typeof data !== 'object') return;
+
+      var status = data.playerStatus;
+      var time = data.currentTime;
+      var dur = data.duration;
+
+      if (status === 'Playing') { Android.onPlay(); }
+      else if (status === 'Paused') { Android.onPause(); }
+      else if (status === 'Ended') { Android.onEnded(); }
+      else if (status === 'Ready') { Android.onReady(); }
+
+      if (typeof time === 'number' && isFinite(time)) {
+        Android.onTimeUpdate(time);
+      }
+      if (typeof dur === 'number' && isFinite(dur) && dur > 0) {
+        Android.onDuration(dur);
+      }
+    });
+  }
+
+  // Expose player controls for Kotlin bridge
+  window.__anisurgePlayer = {
+    play:    function() { postCommand('play'); },
+    pause:   function() { postCommand('pause'); },
+    seek:    function(t) { postCommand('seek', t); },
+    speed:   function(s) { postCommand('speed', s); },
+    mute:    function(m) { postCommand(m ? 'mute' : 'unmute'); },
+    volume:  function(v) { postCommand('volume', v); },
+  };
+
+  setTimeout(findPlayer, 500);
+})();
+""".trimIndent()
+
+private val FLIX_IF_HOSTS = setOf(
+    "flixcloud.cc",
+    "fetch.flixcloud",
+)
+
 private fun iframeShellHtml(embedUrl: String): String {
     val escapedUrl = htmlAttrEscape(embedUrl)
     return """
@@ -292,6 +384,7 @@ actual fun WebViewVideoPlayerSurface(
     }
     val shouldLoadDirectly = directWebViewHost == "meg.anisurge.lol" || directWebViewHost == "vidtube.site"
     val shouldUseMegaGuards = directWebViewHost == "meg.anisurge.lol" || directWebViewHost == "vidtube.site"
+    val isFlixIf = FLIX_IF_HOSTS.any { directWebViewHost.contains(it, ignoreCase = true) }
 
     // Build the WebView once per URL; a new URL means a new video session.
     val webView = remember(embedUrl) {
@@ -365,7 +458,11 @@ actual fun WebViewVideoPlayerSurface(
                 override fun onPageFinished(view: WebView, url: String) {
                     state.isBuffering = false
                     // Inject our control/event bridge JS
-                    view.evaluateJavascript(PLAYER_JS, null)
+                    if (isFlixIf) {
+                        view.evaluateJavascript(FLIX_IF_BRIDGE_JS, null)
+                    } else {
+                        view.evaluateJavascript(PLAYER_JS, null)
+                    }
                     // If autoPlay is set, try pressing play after a short delay to let the
                     // embed's own JS initialise its player first.
                     if (state.config.autoPlay) {
@@ -469,7 +566,7 @@ actual fun WebViewVideoPlayerSurface(
                 }
             }
 
-            if (shouldLoadDirectly) {
+            if (shouldLoadDirectly || isFlixIf) {
                 Log.d(TAG, "loading webview url=$embedUrl")
                 loadUrl(embedUrl)
             } else {
