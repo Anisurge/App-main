@@ -300,18 +300,23 @@ class WatchHistorySyncService(
                             )
                         )
                     }
+
                     "data" -> {
                         val jsonField = root["json"] ?: continue
                         lastData = when (val j = jsonField) {
                             is JsonPrimitive ->
                                 if (!j.isString) null
                                 else json.decodeFromString<ReanimeExportLibrary>(j.content)
+
                             is JsonObject ->
                                 json.decodeFromJsonElement(ReanimeExportLibrary.serializer(), j)
+
                             else -> null
                         }
                     }
-                    else -> { /* completed, etc. */ }
+
+                    else -> { /* completed, etc. */
+                    }
                 }
             }
         }
@@ -322,19 +327,10 @@ class WatchHistorySyncService(
         session: SessionInfo,
         onExportProgress: (WatchHistorySyncProgress) -> Unit,
     ): List<NormalizedWatchEntry> {
-        if (session.token == OFFLINE_PROJECT_R_TOKEN) {
-            return fetchBffLibraryEntries(session, onExportProgress)
-        }
-
-        return try {
-            flattenExport(fetchExportJson(session.token, onExportProgress))
-        } catch (e: Exception) {
-            if (e.message?.contains("HTTP 401") == true && !session.anisurgeToken.isNullOrBlank()) {
-                fetchBffLibraryEntries(session, onExportProgress)
-            } else {
-                throw e
-            }
-        }
+        // BFF is the source of truth now — always use it directly.
+        // The legacy ReAnime SSE export endpoint is unreliable and causes
+        // auto-sync enable failures when ReAnime is down or the token is stale.
+        return fetchBffLibraryEntries(session, onExportProgress)
     }
 
     private suspend fun fetchBffLibraryEntries(
@@ -458,6 +454,7 @@ class WatchHistorySyncService(
                 el.longOrNull != null -> toYmd(el.longOrNull.toString())
                 else -> null
             }
+
             is JsonObject -> {
                 val y = el["year"]?.jsonPrimitive?.intOrNull
                     ?: el["year"]?.jsonPrimitive?.content?.toIntOrNull()
@@ -472,6 +469,7 @@ class WatchHistorySyncService(
                 val da = d.toString().padStart(2, '0')
                 "$y-$mo-$da"
             }
+
             else -> null
         }
     }

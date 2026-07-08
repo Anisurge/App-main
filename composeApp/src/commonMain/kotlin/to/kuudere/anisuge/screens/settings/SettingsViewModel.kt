@@ -681,13 +681,36 @@ class SettingsViewModel(
                 }
             } catch (e: Exception) {
                 autoTrackingSyncService.setEnabled(false)
+                val detail = e.message ?: "initial merge failed"
+                val hint = when {
+                    detail.contains("MAL", ignoreCase = true) && detail.contains("expired", ignoreCase = true) ->
+                        "Reconnect MyAnimeList in the Connect tab, then try again."
+
+                    detail.contains("AniList", ignoreCase = true) && detail.contains("expired", ignoreCase = true) ->
+                        "Reconnect AniList in the Connect tab, then try again."
+
+                    detail.contains("401") || detail.contains("403") ->
+                        "Check that your tracker tokens are still valid under Settings → Connect."
+
+                    detail.contains("timeout", ignoreCase = true) || detail.contains("network", ignoreCase = true) ->
+                        "Check your internet connection and try again."
+
+                    else -> null
+                }
                 _uiState.update {
                     it.copy(
                         trackerAutoSync = false,
                         trackerAutoSyncBusy = false,
                         isWatchHistorySyncing = false,
                         watchHistoryDetail = null,
-                        errorMessage = "Could not enable Auto Sync: ${e.message ?: "initial merge failed"}",
+                        errorMessage = buildString {
+                            append("Could not enable Auto Sync: ")
+                            append(detail)
+                            if (hint != null) {
+                                append("\n\n")
+                                append(hint)
+                            }
+                        },
                     )
                 }
             }
@@ -739,23 +762,41 @@ class SettingsViewModel(
         }
     }
 
+    /**
+     * Kick off a tracker import and block until it finishes (or errors).
+     * Throws if the import produced an error message so the caller can abort
+     * auto-sync enable instead of silently proceeding with a failed import.
+     */
     private suspend fun runTrackerImportAndAwait(fromAnilist: Boolean) {
+        val serviceName = if (fromAnilist) "AniList" else "MyAnimeList"
         importLibraryFromTracker(fromAnilist)
-        // The importer owns its own ViewModel job so wait until it publishes start and completion.
-        repeat(20) {
+        // Wait for the import coroutine to at least flip the busy flag.
+        var waitedMs = 0
+        val startupTimeoutMs = 5000
+        while (waitedMs < startupTimeoutMs) {
             val active = if (fromAnilist) {
                 _uiState.value.isImportingAnilist
             } else {
                 _uiState.value.isImportingMal
             }
-            if (active) return@repeat
-            delay(25)
+            if (active) break
+            delay(50)
+            waitedMs += 50
         }
-        while (
-            if (fromAnilist) _uiState.value.isImportingAnilist
-            else _uiState.value.isImportingMal
-        ) {
+        // Now poll until it finishes.
+        while (true) {
+            val active = if (fromAnilist) {
+                _uiState.value.isImportingAnilist
+            } else {
+                _uiState.value.isImportingMal
+            }
+            if (!active) break
             delay(100)
+        }
+        // If the import left an error message, surface it so we don't proceed to sync silently.
+        val error = _uiState.value.errorMessage
+        if (!error.isNullOrBlank() && error.contains(serviceName, ignoreCase = true)) {
+            throw Exception(error)
         }
     }
 
