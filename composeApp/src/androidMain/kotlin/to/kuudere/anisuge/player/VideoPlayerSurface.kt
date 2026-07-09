@@ -6,6 +6,7 @@ import android.os.Looper
 import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.SurfaceView
+import android.view.View
 import android.view.ViewGroup
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -184,11 +185,11 @@ actual fun VideoPlayerSurface(
     }
 
     val isSeeking = remember { mutableStateOf(false) }
-    val surfaceView = remember(resolvedUrl) {
-        val view = SurfaceView(context).apply {
-            isFocusable = false
-            isFocusableInTouchMode = false
-
+    val wrappedView = remember(resolvedUrl) {
+        // Wrap in a ViewGroup that refuses focus traversal so AndroidView removal
+        // does not trigger rootViewRequestFocus into a Compose subtree with a pending
+        // composition ("pending composition has not been applied").
+        val inner = SurfaceView(context).apply {
             holder.addCallback(object : SurfaceHolder.Callback {
                 override fun surfaceCreated(holder: SurfaceHolder) {
                     MPVLib.attachSurface(holder.surface)
@@ -277,8 +278,19 @@ actual fun VideoPlayerSurface(
                 true
             }
         }
-        view
+        object : ViewGroup(context) {
+            override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+                inner.layout(l, t, r, b)
+            }
+            override fun onRequestFocusInDescendants(direction: Int, previouslyFocusedRect: android.graphics.Rect?): Boolean {
+                return false
+            }
+            init {
+                addView(inner, LayoutParams(MATCH_PARENT, MATCH_PARENT))
+            }
+        }
     }
+    val surfaceView = wrappedView.getChildAt(0) as SurfaceView
 
     LaunchedEffect(state.isPlaying, state.isPaused, state.isBuffering) {
         // Keep the screen awake only while playing or buffering and not paused.
@@ -630,8 +642,9 @@ actual fun VideoPlayerSurface(
             // errors when Compose removes the AndroidView/SurfaceView during navigation,
             // fullscreen toggle or orientation change.
             //
-            // The SurfaceView is also set isFocusable=false / isFocusableInTouchMode=false
-            // so that ViewGroup.removeViewInLayout does not trigger rootViewRequestFocus
+            // The SurfaceView is wrapped in a ViewGroup that overrides
+            // onRequestFocusInDescendants to return false, so that
+            // ViewGroup.removeViewInLayout does not trigger rootViewRequestFocus
             // into a Compose subtree that may still have a pending composition.
             //
             // Remaining concern: Handler.post()/postDelayed has no hard timeout — if the
@@ -897,7 +910,7 @@ actual fun VideoPlayerSurface(
     key(resolvedUrl) {
         AndroidView(
             factory = {
-                surfaceView.apply {
+                wrappedView.apply {
                     layoutParams = ViewGroup.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.MATCH_PARENT
