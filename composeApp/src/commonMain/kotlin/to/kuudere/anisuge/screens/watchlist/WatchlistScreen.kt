@@ -434,7 +434,7 @@ fun WatchlistScreen(
                         var hasAnyItems = false
 
                         if (showAll) {
-                            items(state.items, key = { it.activeSlug }) {
+                            items(state.items) {
                                 AnimeCard(
                                     item = it,
                                     modifier = Modifier.animateItem(),
@@ -448,7 +448,7 @@ fun WatchlistScreen(
                                 item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
                                     SectionHeader("Watching", currentList.size)
                                 }
-                                items(currentList, key = { it.activeSlug }) {
+                                items(currentList) {
                                     AnimeCard(
                                         item = it,
                                         modifier = Modifier.animateItem(),
@@ -463,7 +463,7 @@ fun WatchlistScreen(
                                 item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
                                     SectionHeader("On Hold", onHoldList.size)
                                 }
-                                items(onHoldList, key = { it.activeSlug }) {
+                                items(onHoldList) {
                                     AnimeCard(
                                         item = it,
                                         modifier = Modifier.animateItem(),
@@ -478,7 +478,7 @@ fun WatchlistScreen(
                                 item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
                                     SectionHeader("Plan To Watch", planningList.size)
                                 }
-                                items(planningList, key = { it.activeSlug }) {
+                                items(planningList) {
                                     AnimeCard(
                                         item = it,
                                         modifier = Modifier.animateItem(),
@@ -493,7 +493,7 @@ fun WatchlistScreen(
                                 item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
                                     SectionHeader("Dropped", droppedList.size)
                                 }
-                                items(droppedList, key = { it.activeSlug }) {
+                                items(droppedList) {
                                     AnimeCard(
                                         item = it,
                                         modifier = Modifier.animateItem(),
@@ -508,7 +508,7 @@ fun WatchlistScreen(
                                 item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
                                     SectionHeader("Completed", completedList.size)
                                 }
-                                items(completedList, key = { it.activeSlug }) {
+                                items(completedList) {
                                     AnimeCard(
                                         item = it,
                                         modifier = Modifier.animateItem(),

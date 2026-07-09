@@ -1325,7 +1325,7 @@ private fun HostEpisodeSheet(
                             }
                         }
                     }
-                    items(picker.results, key = { it.animeId }) { anime ->
+                    items(picker.results) { anime ->
                         W2gAnimeSearchRow(anime = anime, onClick = { onAnimeSelected(anime) })
                     }
                 }

@@ -159,7 +159,7 @@ fun SearchScreen(
                             }
                         }
                     } else {
-                        items(state.results, key = { it.activeSlug }) { anime ->
+                        items(state.results) { anime ->
                             com.r3ap3redit.anisurgex.ui.AnimeCard(
                                 item = anime,
                                 modifier = Modifier.fillMaxWidth().animateItem(),

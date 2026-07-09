@@ -1815,7 +1815,7 @@ private fun AnimePickerDialog(
                         else -> LazyColumn(
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            items(results, key = { it.animeId }) { anime ->
+                            items(results) { anime ->
                                 AnimePickerResultRow(
                                     anime = anime,
                                     onClick = { onSelect(anime) },

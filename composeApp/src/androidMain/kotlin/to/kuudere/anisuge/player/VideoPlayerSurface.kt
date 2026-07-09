@@ -458,159 +458,157 @@ actual fun VideoPlayerSurface(
         applyAndroidUtilities(state.utilities)
 
         var isPausedForCache = false
+        val mainHandler = Handler(Looper.getMainLooper())
         val observer = object : MPVLib.EventObserver {
             override fun eventProperty(property: String) {}
             override fun eventProperty(property: String, value: Long) {}
             override fun eventProperty(property: String, value: String) {}
 
             override fun eventProperty(property: String, value: Boolean) {
-                when (property) {
-                    "paused-for-cache" -> {
-                        isPausedForCache = value
-                        state.isBuffering = isPausedForCache || isSeeking.value
-                    }
+                val v = value
+                mainHandler.post {
+                    when (property) {
+                        "paused-for-cache" -> {
+                            isPausedForCache = v
+                            state.isBuffering = isPausedForCache || isSeeking.value
+                        }
 
-                    "seeking" -> {
-                        isSeeking.value = value
-                        state.isBuffering = isPausedForCache || isSeeking.value
-                    }
+                        "seeking" -> {
+                            isSeeking.value = v
+                            state.isBuffering = isPausedForCache || isSeeking.value
+                        }
 
-                    "pause" -> {
-                        state.isPaused = value
+                        "pause" -> {
+                            state.isPaused = v
+                        }
                     }
                 }
             }
 
             override fun eventProperty(property: String, value: Double) {
-                if (property == "time-pos") {
-                    if (!isSeeking.value) {
-                        state.position = value
-                    }
-                } else if (property == "duration") {
-                    state.duration = value
-                    if (value > state.peakPlaybackDuration) {
-                        state.peakPlaybackDuration = value
+                val v = value
+                mainHandler.post {
+                    if (property == "time-pos") {
+                        if (!isSeeking.value) {
+                            state.position = v
+                        }
+                    } else if (property == "duration") {
+                        state.duration = v
+                        if (v > state.peakPlaybackDuration) {
+                            state.peakPlaybackDuration = v
+                        }
                     }
                 }
             }
 
             override fun event(eventId: Int) {
-                when (eventId) {
-                    MPVLib.MPV_EVENT_FILE_LOADED -> {
-                        state.hasLoadedMedia = true
-                        state.isPlaying = true
-                        state.error = null
+                val eid = eventId
+                mainHandler.post {
+                    when (eid) {
+                        MPVLib.MPV_EVENT_FILE_LOADED -> {
+                            state.hasLoadedMedia = true
+                            state.isPlaying = true
+                            state.error = null
 
-                        try {
-                            val count = MPVLib.getPropertyInt("track-list/count") ?: 0
-                            val aTracks = mutableListOf<Pair<Int, String>>()
-                            val sTracks = mutableListOf<Pair<Int, String>>()
-                            for (i in 0 until count) {
-                                val type = MPVLib.getPropertyString("track-list/$i/type")
-                                val id = MPVLib.getPropertyInt("track-list/$i/id") ?: continue
-                                val lang = MPVLib.getPropertyString("track-list/$i/lang")
-                                    ?: (if (type == "audio") "Audio $id" else "Subtitle $id")
-                                val title = MPVLib.getPropertyString("track-list/$i/title")
-                                val label = if (title != null) "$lang - $title" else lang
+                            try {
+                                val count = MPVLib.getPropertyInt("track-list/count") ?: 0
+                                val aTracks = mutableListOf<Pair<Int, String>>()
+                                val sTracks = mutableListOf<Pair<Int, String>>()
+                                for (i in 0 until count) {
+                                    val type = MPVLib.getPropertyString("track-list/$i/type")
+                                    val id = MPVLib.getPropertyInt("track-list/$i/id") ?: continue
+                                    val lang = MPVLib.getPropertyString("track-list/$i/lang")
+                                        ?: (if (type == "audio") "Audio $id" else "Subtitle $id")
+                                    val title = MPVLib.getPropertyString("track-list/$i/title")
+                                    val label = if (title != null) "$lang - $title" else lang
 
-                                if (type == "audio") aTracks.add(id to label)
-                                else if (type == "sub") sTracks.add(id to label)
-                            }
-                            state.audioTracks = aTracks
-                            // Decide where to pull subtitle labels from.
-                            // For offline files we still use mpv's track list, but
-                            // for online streams we want the names provided by the API
-                            // (stored earlier in state.allSubUrls) because the container
-                            // track names vanish after load.
-                            val isOffline = state.config.url.startsWith("file://") ||
-                                    state.config.url.startsWith("/")
-                            if (isOffline) {
-                                state.subtitleTracks = sTracks
-                                if (state.selectedSubtitleTrack == null && sTracks.isNotEmpty()) {
-                                    state.selectedSubtitleTrack = sTracks.first().first
+                                    if (type == "audio") aTracks.add(id to label)
+                                    else if (type == "sub") sTracks.add(id to label)
                                 }
+                                state.audioTracks = aTracks
+                                val isOffline = state.config.url.startsWith("file://") ||
+                                        state.config.url.startsWith("/")
+                                if (isOffline) {
+                                    state.subtitleTracks = sTracks
+                                    if (state.selectedSubtitleTrack == null && sTracks.isNotEmpty()) {
+                                        state.selectedSubtitleTrack = sTracks.first().first
+                                    }
+                                } else {
+                                    state.subtitleTracks = emptyList()
+                                    state.selectedSubtitleTrack = null
+                                }
+                            } catch (e: Exception) {
+                                println("[VideoPlayerSurface] Error extracting tracks: ${e.message}")
+                            }
+
+                            val pendingSubs = state.allSubUrls
+                            if (!pendingSubs.isNullOrEmpty()) {
+                                val subHeaders = state.config.headers ?: emptyMap()
+                                coroutineScope.launch(Dispatchers.IO) {
+                                    addExternalSubtitles(state, pendingSubs, subHeaders)
+                                }
+                            }
+                            state.allSubUrls = null
+
+                            if (state.config.hwdec != "no" && !retriedWithSoftwareDecode.value) {
+                                coroutineScope.launch(Dispatchers.IO) {
+                                    delay(3500)
+                                    if (!isActive || retriedWithSoftwareDecode.value) return@launch
+                                    val currentPath = runCatching { MPVLib.getPropertyString("path") }.getOrNull()
+                                    if (currentPath != resolvedUrl) return@launch
+                                    val before = runCatching { MPVLib.getPropertyDouble("time-pos") }.getOrNull() ?: 0.0
+                                    delay(1200)
+                                    val after = runCatching { MPVLib.getPropertyDouble("time-pos") }.getOrNull() ?: before
+                                    val videoHeight = runCatching { MPVLib.getPropertyInt("video-params/h") }.getOrNull() ?: 0
+                                    val videoAspect = runCatching { MPVLib.getPropertyDouble("video-params/aspect") }.getOrNull() ?: 0.0
+                                    val voConfigured = runCatching { MPVLib.getPropertyString("vo-configured") }.getOrNull()
+                                    val playbackAdvanced = after > before + 0.5
+                                    val noVideoOutput = videoHeight <= 0 && videoAspect <= 0.0 && voConfigured != "yes"
+                                    if (playbackAdvanced && noVideoOutput) {
+                                        retriedWithSoftwareDecode.value = true
+                                        val resumeAt = after.coerceAtLeast(state.position).coerceAtLeast(0.0)
+                                        println("[VideoPlayerSurface] Video output missing while audio advances; retrying with hwdec=no")
+                                        MPVLib.command(arrayOf<String>("stop"))
+                                        MPVLib.setOptionString("hwdec", "no")
+                                        MPVLib.setOptionString("vf", "format=yuv420p")
+                                        MPVLib.setOptionString("start", resumeAt.toString())
+                                        MPVLib.command(arrayOf<String>("loadfile", resolvedUrl))
+                                    }
+                                }
+                            }
+                        }
+
+                        MPVLib.MPV_EVENT_END_FILE -> {
+                            state.isPlaying = false
+                            val pos = runCatching { MPVLib.getPropertyDouble("time-pos") }
+                                .getOrNull()?.coerceAtLeast(0.0) ?: state.position
+                            val dur = runCatching { MPVLib.getPropertyDouble("duration") }
+                                .getOrNull()?.coerceAtLeast(0.0) ?: state.duration
+                            if (!state.hasLoadedMedia) {
+                                state.error = "Stream failed to start — trying another server"
+                                state.isBuffering = false
+                                println("[VideoPlayerSurface] END_FILE before FILE_LOADED (pos=$pos dur=$dur)")
+                                return@post
+                            }
+                            state.position = pos
+                            state.duration = dur
+                            val stableDuration = maxOf(dur, state.peakPlaybackDuration)
+                            val naturalEnd = stableDuration >= 45.0 && pos >= 20.0 && pos >= stableDuration - 2.5
+                            if (naturalEnd) {
+                                state.error = null
+                                if (!state.config.loop) currentOnFinished?.invoke()
+                            } else if (state.isBuffering || isSeeking.value) {
+                                println("[VideoPlayerSurface] END_FILE during buffer/seek ignored (pos=$pos dur=$dur)")
+                            } else if (dur <= 0.0 && pos <= 0.5) {
+                                state.error = "Stream failed to start — trying another server"
+                                println("[VideoPlayerSurface] END_FILE failed start before metadata (pos=$pos dur=$dur)")
+                            } else if (dur >= 90.0 && pos < 1.0 && state.peakPlaybackPosition < 1.0) {
+                                state.error = "Stream failed to start — try another server in Settings"
+                                println("[VideoPlayerSurface] END_FILE failed start (pos=$pos dur=$dur)")
                             } else {
-                                // External subs (embed captions) are added below; refresh track ids after sub-add.
-                                state.subtitleTracks = emptyList()
-                                state.selectedSubtitleTrack = null
+                                state.error = null
+                                println("[VideoPlayerSurface] END_FILE transient (pos=$pos dur=$dur)")
                             }
-                        } catch (e: Exception) {
-                            println("[VideoPlayerSurface] Error extracting tracks: ${e.message}")
-                        }
-
-                        val pendingSubs = state.allSubUrls
-                        if (!pendingSubs.isNullOrEmpty()) {
-                            val subHeaders = state.config.headers ?: emptyMap()
-                            coroutineScope.launch(Dispatchers.IO) {
-                                addExternalSubtitles(state, pendingSubs, subHeaders)
-                            }
-                        }
-                        state.allSubUrls = null
-
-                        if (state.config.hwdec != "no" && !retriedWithSoftwareDecode.value) {
-                            coroutineScope.launch(Dispatchers.IO) {
-                                delay(3500)
-                                if (!isActive || retriedWithSoftwareDecode.value) return@launch
-
-                                val currentPath = runCatching { MPVLib.getPropertyString("path") }.getOrNull()
-                                if (currentPath != resolvedUrl) return@launch
-
-                                val before = runCatching { MPVLib.getPropertyDouble("time-pos") }.getOrNull() ?: 0.0
-                                delay(1200)
-                                val after = runCatching { MPVLib.getPropertyDouble("time-pos") }.getOrNull() ?: before
-                                val videoHeight =
-                                    runCatching { MPVLib.getPropertyInt("video-params/h") }.getOrNull() ?: 0
-                                val videoAspect =
-                                    runCatching { MPVLib.getPropertyDouble("video-params/aspect") }.getOrNull() ?: 0.0
-                                val voConfigured = runCatching { MPVLib.getPropertyString("vo-configured") }.getOrNull()
-                                val playbackAdvanced = after > before + 0.5
-                                val noVideoOutput = videoHeight <= 0 && videoAspect <= 0.0 && voConfigured != "yes"
-
-                                if (playbackAdvanced && noVideoOutput) {
-                                    retriedWithSoftwareDecode.value = true
-                                    val resumeAt = after.coerceAtLeast(state.position).coerceAtLeast(0.0)
-                                    println("[VideoPlayerSurface] Video output missing while audio advances; retrying with hwdec=no")
-                                    MPVLib.command(arrayOf<String>("stop"))
-                                    MPVLib.setOptionString("hwdec", "no")
-                                    MPVLib.setOptionString("vf", "format=yuv420p")
-                                    MPVLib.setOptionString("start", resumeAt.toString())
-                                    MPVLib.command(arrayOf<String>("loadfile", resolvedUrl))
-                                }
-                            }
-                        }
-                    }
-
-                    MPVLib.MPV_EVENT_END_FILE -> {
-                        state.isPlaying = false
-                        val pos = runCatching { MPVLib.getPropertyDouble("time-pos") }
-                            .getOrNull()?.coerceAtLeast(0.0) ?: state.position
-                        val dur = runCatching { MPVLib.getPropertyDouble("duration") }
-                            .getOrNull()?.coerceAtLeast(0.0) ?: state.duration
-                        if (!state.hasLoadedMedia) {
-                            state.error = "Stream failed to start — trying another server"
-                            state.isBuffering = false
-                            println("[VideoPlayerSurface] END_FILE before FILE_LOADED (pos=$pos dur=$dur)")
-                            return
-                        }
-                        state.position = pos
-                        state.duration = dur
-                        val stableDuration = maxOf(dur, state.peakPlaybackDuration)
-                        val naturalEnd = stableDuration >= 45.0 && pos >= 20.0 && pos >= stableDuration - 2.5
-                        if (naturalEnd) {
-                            state.error = null
-                            if (!state.config.loop) currentOnFinished?.invoke()
-                        } else if (state.isBuffering || isSeeking.value) {
-                            // Slow HLS / server switch — mpv often ends the demuxer briefly while buffering.
-                            println("[VideoPlayerSurface] END_FILE during buffer/seek ignored (pos=$pos dur=$dur)")
-                        } else if (dur <= 0.0 && pos <= 0.5) {
-                            state.error = "Stream failed to start — trying another server"
-                            println("[VideoPlayerSurface] END_FILE failed start before metadata (pos=$pos dur=$dur)")
-                        } else if (dur >= 90.0 && pos < 1.0 && state.peakPlaybackPosition < 1.0) {
-                            state.error = "Stream failed to start — try another server in Settings"
-                            println("[VideoPlayerSurface] END_FILE failed start (pos=$pos dur=$dur)")
-                        } else {
-                            state.error = null
-                            println("[VideoPlayerSurface] END_FILE transient (pos=$pos dur=$dur)")
                         }
                     }
                 }

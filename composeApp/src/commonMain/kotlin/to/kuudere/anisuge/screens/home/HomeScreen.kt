@@ -3995,8 +3995,7 @@ private fun NeoHomeContent(
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     items(
-                        items = state.trendingWeek.take(10),
-                        key = { it.activeSlug }
+                        items = state.trendingWeek.take(10)
                     ) { item ->
                         AnimeCard(
                             item = item,
@@ -4019,8 +4018,7 @@ private fun NeoHomeContent(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     items(
-                        items = state.latestAired.take(8),
-                        key = { it.activeSlug }
+                        items = state.latestAired.take(8)
                     ) { item ->
                         AnimeCard(
                             item = item,
@@ -4044,8 +4042,7 @@ private fun NeoHomeContent(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     items(
-                        items = state.newOnSite.take(8),
-                        key = { it.activeSlug }
+                        items = state.newOnSite.take(8)
                     ) { item ->
                         AnimeCard(
                             item = item,

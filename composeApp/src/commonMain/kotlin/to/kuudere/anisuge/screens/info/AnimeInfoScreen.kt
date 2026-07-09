@@ -555,7 +555,7 @@ private fun FranchiseOrderSection(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.fillMaxWidth(),
         ) {
-            items(items, key = { it.animeId }) { item ->
+            items(items) { item ->
                 RelatedSeasonCard(
                     item = item,
                     onClick = { if (!item.isCurrent) onAnimeClick(item.animeId) },

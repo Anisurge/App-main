@@ -137,7 +137,7 @@ fun NewOnAppScreen(
                         }
                     }
                 } else {
-                    items(state.results, key = { it.activeSlug }) { anime ->
+                    items(state.results) { anime ->
                         AnimeCard(
                             item = anime,
                             modifier = Modifier.fillMaxWidth().animateItem(),
