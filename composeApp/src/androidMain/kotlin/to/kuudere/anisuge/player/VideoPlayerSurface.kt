@@ -186,8 +186,9 @@ actual fun VideoPlayerSurface(
     val isSeeking = remember { mutableStateOf(false) }
     val surfaceView = remember(resolvedUrl) {
         val view = SurfaceView(context).apply {
-            // SurfaceView is more stable than TextureView for hardware-accelerated video
-            // specifically avoiding the "destroyed mutex" crashes in libhwui.
+            isFocusable = false
+            isFocusableInTouchMode = false
+
             holder.addCallback(object : SurfaceHolder.Callback {
                 override fun surfaceCreated(holder: SurfaceHolder) {
                     MPVLib.attachSurface(holder.surface)
@@ -627,8 +628,11 @@ actual fun VideoPlayerSurface(
             // Defer native surface teardown to the next frame (or soon after) the current
             // Compose apply pass. This prevents "pending composition has not been applied"
             // errors when Compose removes the AndroidView/SurfaceView during navigation,
-            // fullscreen toggle or orientation change (the view removal + focus system can
-            // race with a still-pending recomposition).
+            // fullscreen toggle or orientation change.
+            //
+            // The SurfaceView is also set isFocusable=false / isFocusableInTouchMode=false
+            // so that ViewGroup.removeViewInLayout does not trigger rootViewRequestFocus
+            // into a Compose subtree that may still have a pending composition.
             //
             // Remaining concern: Handler.post()/postDelayed has no hard timeout — if the
             // main looper task never executes (e.g. activity fully destroyed before it runs),
