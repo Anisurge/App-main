@@ -17,7 +17,7 @@ import com.r3ap3redit.anisurgex.data.services.AnisurgeApi.applyAnisurgeAuth
 
 @Serializable
 data class XpStatsResponse(
-    val xp: Int = 0,
+    val xp: Long = 0,
     val level: Int = 1,
     val xpToNext: Int = 0,
     val perks: List<com.r3ap3redit.anisurgex.data.models.LevelPerkDto> = emptyList(),
@@ -42,7 +42,7 @@ data class LevelLeaderboardEntry(
     val rank: Int = 0,
     val userId: String = "",
     val level: Int = 1,
-    val xp: Int = 0,
+    val xp: Long = 0,
     val username: String? = null,
     val avatarUrl: String? = null,
 )

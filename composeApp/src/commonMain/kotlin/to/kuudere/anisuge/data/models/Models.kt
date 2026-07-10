@@ -97,7 +97,7 @@ data class UserProfile(
     val mp4PfpUnlocked: Boolean = false,
     val chatProfilePrivate: Boolean = false,
     val nameColor: String? = null,
-    val xp: Int = 0,
+    val xp: Long = 0,
     val level: Int = 1,
     val xpToNext: Int = 0,
     val perks: List<LevelPerkDto> = emptyList(),
@@ -173,7 +173,7 @@ data class LevelPerkDto(
 data class WatchXpResponse(
     val ok: Boolean = false,
     val granted: Int = 0,
-    val totalXp: Int = 0,
+    val totalXp: Long = 0,
     val level: Int = 1,
     val xpToNext: Int = 0,
     val didLevelUp: Boolean = false,

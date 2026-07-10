@@ -68,7 +68,7 @@ data class BffPublicUser(
     val reanimeConnected: Boolean? = null,
     val reanimeUsername: String? = null,
     val integrations: BffUserIntegrations? = null,
-    val xp: Int = 0,
+    val xp: Long = 0,
     val level: Int = 1,
     val xpToNext: Int = 0,
     val perks: List<LevelPerkDto> = emptyList(),

@@ -655,13 +655,13 @@ private fun formatProfileDate(iso: String): String {
     return iso.substringBefore('T').takeIf { it.isNotBlank() } ?: iso
 }
 
-private fun formatXp(xp: Int): String {
+private fun formatXp(xp: Long): String {
     val n = kotlin.math.abs(xp)
     val grouped = n.toString().reversed().chunked(3).joinToString(",").reversed()
     return "$grouped XP"
 }
 
-private fun formatXpCompact(xp: Int): String {
+private fun formatXpCompact(xp: Long): String {
     if (xp >= 1_000_000) return "${xp / 1_000_000}.${(xp % 1_000_000) / 100_000}M"
     if (xp >= 1_000) return "${xp / 1_000}.${(xp % 1_000) / 100}K"
     return xp.toString()

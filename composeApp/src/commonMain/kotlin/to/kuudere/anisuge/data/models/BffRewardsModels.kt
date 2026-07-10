@@ -60,7 +60,7 @@ data class BffDailyClaimResponse(
 data class BffXpSummary(
     val ok: Boolean = false,
     val granted: Int = 0,
-    val totalXp: Int = 0,
+    val totalXp: Long = 0,
     val level: Int = 1,
     val xpToNext: Int = 0,
     val didLevelUp: Boolean = false,

@@ -52,7 +52,7 @@ data class ChatMessage(
     @SerialName("nameStyle") val nameStyle: ChatNameStyle? = null,
     val coins: Int = 0,
     val level: Int = 1,
-    val xp: Int = 0,
+    val xp: Long = 0,
     val isBot: Boolean = userId == SURGE_BOT_USER_ID,
 ) {
     /** Bots are always treated as premium for display purposes. */
@@ -136,7 +136,7 @@ data class ChatMemberProfile(
     val nameStyle: ChatNameStyle?,
     val coins: Int = 0,
     val karmaPoints: Int = 0,
-    val xp: Int = 0,
+    val xp: Long = 0,
     val level: Int = 1,
     val bio: String? = null,
     val website: String? = null,
@@ -180,7 +180,7 @@ data class ChatMemberProfileUserDto(
     @SerialName("isBot") val isBot: Boolean = false,
     val coins: Int = 0,
     @SerialName("karmaPoints") val karmaPoints: Int = 0,
-    val xp: Int = 0,
+    val xp: Long = 0,
     val level: Int = 1,
     @SerialName("nameColor") val nameColor: String? = null,
     val bio: String? = null,
