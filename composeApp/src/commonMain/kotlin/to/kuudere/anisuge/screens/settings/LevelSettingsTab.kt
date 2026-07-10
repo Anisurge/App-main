@@ -70,9 +70,8 @@ private val XP_SOURCES = listOf(
 private val PERKS = listOf(
     PerkItem(3, "Custom Name Color", "Unlock color presets"),
     PerkItem(5, "50 Berries", "Bonus reward"),
-    PerkItem(10, "Pro Watcher Badge", "Shows in chat"),
+    PerkItem(10, "Chat Images", "Send pics in chat"),
     PerkItem(20, "Free Name Color", "Unlimited color picker"),
-    PerkItem(30, "Chat Images", "Send pics in chat"),
     PerkItem(35, "200 Berries + Frame", "Rare cosmetic"),
     PerkItem(40, "Reduced Cooldown", "15s chat cooldown (legacy)"),
     PerkItem(45, "Animated Glow", "Profile effect"),
