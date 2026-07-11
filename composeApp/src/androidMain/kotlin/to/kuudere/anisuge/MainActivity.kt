@@ -50,9 +50,14 @@ class MainActivity : ComponentActivity() {
 
         NotificationChannels.createAll(this)
         initNotificationTopics()
-        android.util.Log.d("MainActivity", "onCreate intent=${intent?.data}")
-        notificationLaunch = NotificationIntentParser.parse(intent)
+        val parsedLaunch = NotificationIntentParser.parse(intent)
+        notificationLaunch = parsedLaunch
         skipSplash = NotificationIntentParser.shouldSkipSplash(intent, savedInstanceState)
+        android.util.Log.d(
+            "MainActivity",
+            "onCreate data=${intent?.data} skipSplash=$skipSplash " +
+                "anime=${parsedLaunch?.animeId} ep=${parsedLaunch?.episodeNumber} type=${parsedLaunch?.type}",
+        )
         handleTrackingDeepLink(intent)
 
         setContent {
@@ -84,7 +89,9 @@ class MainActivity : ComponentActivity() {
 
     private fun handleTrackingDeepLink(intent: Intent) {
         val data = intent.data ?: return
-        if (data.scheme != "anisurge") return
+        // App scheme is anisurgex:// after rebrand; accept legacy anisurge:// too.
+        val scheme = data.scheme?.lowercase() ?: return
+        if (scheme != "anisurgex" && scheme != "anisurge") return
         lifecycleScope.launch {
             when (data.host) {
                 "mal" -> {

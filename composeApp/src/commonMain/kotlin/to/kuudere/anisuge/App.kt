@@ -373,10 +373,22 @@ fun App(
             }
         }
 
+        // Hold deep-link target locally so clearing parent state mid-effect cannot cancel navigation.
+        var pendingDeepLink by remember { mutableStateOf<NotificationLaunch?>(null) }
         LaunchedEffect(notificationLaunch?.id) {
             val launch = notificationLaunch ?: return@LaunchedEffect
-            deepLinkLog("launch id=${launch.id} anime=${launch.animeId} ep=${launch.episodeNumber}")
+            deepLinkLog(
+                "launch id=${launch.id} type=${launch.type} anime=${launch.animeId} ep=${launch.episodeNumber} action=${launch.actionUrl}",
+            )
+            pendingDeepLink = launch
+            onNotificationLaunchConsumed()
+        }
 
+        LaunchedEffect(pendingDeepLink?.id) {
+            val launch = pendingDeepLink ?: return@LaunchedEffect
+            deepLinkLog("pending deep link wait nav ready id=${launch.id}")
+
+            // Wait until past splash / auth / forced-update gate.
             snapshotFlow { navController.currentDestination?.route }
                 .filter { route ->
                     route != null &&
@@ -387,8 +399,7 @@ fun App(
                 .first()
 
             val readyRoute = navController.currentDestination?.route
-            deepLinkLog("nav ready route=$readyRoute")
-            onNotificationLaunchConsumed()
+            deepLinkLog("nav ready route=$readyRoute → apply deep link type=${launch.type}")
 
             when {
                 launch.animeId != null && launch.episodeNumber != null -> {
@@ -408,11 +419,48 @@ fun App(
                     navController.navigate(dest) { launchSingleTop = true }
                 }
 
+                launch.type.equals("CHAT", ignoreCase = true) -> {
+                    deepLinkLog("navigate chat")
+                    navController.navigate(Screen.LiveChat.route) { launchSingleTop = true }
+                }
+
+                launch.type.equals("HOME", ignoreCase = true) -> {
+                    deepLinkLog("navigate home")
+                    navController.navigate(Screen.Home().route) { launchSingleTop = true }
+                }
+
+                launch.type.equals("SEARCH", ignoreCase = true) -> {
+                    deepLinkLog("navigate search")
+                    navController.navigate(Screen.Home(startTab = "Search").route) { launchSingleTop = true }
+                }
+
+                launch.type.equals("WATCHLIST", ignoreCase = true) -> {
+                    deepLinkLog("navigate watchlist")
+                    navController.navigate(Screen.Home(startTab = "Bookmarks").route) { launchSingleTop = true }
+                }
+
+                launch.type.equals("DOWNLOADS", ignoreCase = true) -> {
+                    deepLinkLog("navigate downloads")
+                    navController.navigate(Screen.Home(startTab = "Downloads").route) { launchSingleTop = true }
+                }
+
+                launch.type.equals("SETTINGS", ignoreCase = true) -> {
+                    deepLinkLog("navigate settings")
+                    navController.navigate(Screen.Home(startTab = "Settings").route) { launchSingleTop = true }
+                }
+
+                launch.type.equals("ANNOUNCEMENT", ignoreCase = true) -> {
+                    deepLinkLog("navigate announcements")
+                    navController.navigate(Screen.Announcements.route) { launchSingleTop = true }
+                }
+
                 else -> {
-                    deepLinkLog("show notification dialog")
+                    deepLinkLog("show notification dialog type=${launch.type}")
                     notificationDialog = launch
                 }
             }
+
+            pendingDeepLink = null
         }
 
         LaunchedEffect(pendingStandalonePlay) {
