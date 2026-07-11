@@ -1544,7 +1544,10 @@ private fun WatchCommentsBottomSheet(
             WatchCommentsPanel(
                 animeId = animeId,
                 episodeNumber = episodeNumber,
-                onClose = onDismiss,
+                onClose = {
+                    runCatching { focusManager.clearFocus(force = true) }
+                    onDismiss()
+                },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(sheetHeight),

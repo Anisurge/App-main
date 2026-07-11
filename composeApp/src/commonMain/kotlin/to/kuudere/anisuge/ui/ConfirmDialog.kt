@@ -30,9 +30,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.platform.LocalFocusManager
 import com.r3ap3redit.anisurgex.i18n.LocalAppStrings
 import com.r3ap3redit.anisurgex.platform.PlatformBackHandler
 import com.r3ap3redit.anisurgex.theme.AppColors
+import kotlinx.coroutines.delay
 
 @Composable
 fun ConfirmDialog(
@@ -49,17 +51,34 @@ fun ConfirmDialog(
     var visible by remember { mutableStateOf(false) }
     val dismissFocus = remember { FocusRequester() }
     val confirmFocus = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
+
+    fun dismissSafely() {
+        // Avoid pending-composition crash when dialog content is removed while focused.
+        focusManager.safeClearFocus(force = true)
+        onDismiss()
+    }
+
+    fun confirmSafely() {
+        focusManager.safeClearFocus(force = true)
+        onConfirm()
+    }
 
     LaunchedEffect(Unit) {
         visible = true
-        // Default focus on Cancel / Stay so Exit is not one accidental OK away.
-        runCatching { dismissFocus.requestFocus() }
     }
 
-    PlatformBackHandler(enabled = true, onBack = onDismiss)
+    // Focus only after AnimatedVisibility has composed the action row.
+    LaunchedEffect(visible) {
+        if (!visible) return@LaunchedEffect
+        delay(90)
+        dismissFocus.safeRequestFocus()
+    }
+
+    PlatformBackHandler(enabled = true, onBack = { dismissSafely() })
 
     Dialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { dismissSafely() },
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         Box(
@@ -67,7 +86,7 @@ fun ConfirmDialog(
                 .fillMaxSize()
                 .background(Color.Black.copy(alpha = 0.75f))
                 .clickable(
-                    onClick = onDismiss,
+                    onClick = { dismissSafely() },
                     indication = null,
                     interactionSource = remember { MutableInteractionSource() }
                 ),
@@ -140,7 +159,7 @@ fun ConfirmDialog(
                             focusProps = {
                                 right = confirmFocus
                             },
-                            onClick = onDismiss,
+                            onClick = { dismissSafely() },
                         )
                         Box(Modifier.width(1.dp).fillMaxHeight().background(AppColors.border))
                         DialogActionCell(
@@ -152,7 +171,7 @@ fun ConfirmDialog(
                             focusProps = {
                                 left = dismissFocus
                             },
-                            onClick = onConfirm,
+                            onClick = { confirmSafely() },
                         )
                     }
                 }

@@ -103,6 +103,9 @@ import com.r3ap3redit.anisurgex.platform.isAndroidTvPlatform
 import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.theme.Border
 import com.r3ap3redit.anisurgex.theme.Muted
+import com.r3ap3redit.anisurgex.ui.SafeRequestFocusEffect
+import com.r3ap3redit.anisurgex.ui.safeClearFocus
+import com.r3ap3redit.anisurgex.ui.safeRequestFocus
 import kotlin.math.PI
 import kotlin.math.max
 import kotlin.math.sin
@@ -115,9 +118,16 @@ fun AuthScreen(
 ) {
     val state by viewModel.uiState.collectAsState()
     val snackbar = remember { SnackbarHostState() }
+    val focusManager = LocalFocusManager.current
 
+    // Clear focus before navigating away so Android does not requestFocus during
+    // removeView while a BasicTextField is still focused (pending composition crash).
     LaunchedEffect(state.isSuccess) {
-        if (state.isSuccess) onLoginSuccess()
+        if (state.isSuccess) {
+            focusManager.safeClearFocus(force = true)
+            delay(32)
+            onLoginSuccess()
+        }
     }
 
     LaunchedEffect(state.errorMessage) {
@@ -207,7 +217,7 @@ private fun TvPasswordAuthLayout(state: AuthUiState, viewModel: AuthViewModel) {
         // TV should default to classic credential login (no QR pairing).
         // If the user previously navigated to forgot/reset flows, force back to LOGIN on TV.
         if (state.mode != AuthMode.LOGIN) {
-            focusManager.clearFocus()
+            focusManager.safeClearFocus(force = true)
             viewModel.setMode(AuthMode.LOGIN)
         }
     }
@@ -349,6 +359,11 @@ private fun AuthForm(state: AuthUiState, viewModel: AuthViewModel, centered: Boo
     val otpFocus = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
 
+    // Drop focus when switching modes so removed fields do not keep Android focus.
+    LaunchedEffect(state.mode) {
+        focusManager.safeClearFocus(force = true)
+    }
+
     Column(horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start) {
         AnimatedContent(
             targetState = state.mode,
@@ -394,18 +409,6 @@ private fun AuthForm(state: AuthUiState, viewModel: AuthViewModel, centered: Boo
 
     Spacer(Modifier.height(28.dp))
 
-    // Auto-focus the relevant field safely when mode changes.
-    // IMPORTANT: Effect is placed inside the conditional that owns the FocusRequester node.
-    // Requesting focus on a FocusRequester whose node has been removed from composition
-    // (e.g. during navigation / sheet dismiss / screen teardown) causes the
-    // "Compose Runtime internal error. pending composition has not been applied" crash.
-    if (state.mode == AuthMode.RESET_PASSWORD || state.mode == AuthMode.TOTP_CHALLENGE) {
-        LaunchedEffect(state.mode) {
-            delay(120)
-            runCatching { otpFocus.requestFocus() }
-        }
-    }
-
     // Register: username
     if (state.mode == AuthMode.REGISTER) {
         AnisugTextField(
@@ -424,7 +427,7 @@ private fun AuthForm(state: AuthUiState, viewModel: AuthViewModel, centered: Boo
             placeholder = "Enter your email address",
             keyboardType = KeyboardType.Email,
             imeAction = ImeAction.Next,
-            onImeAction = { passwordFocus.requestFocus() },
+            onImeAction = { passwordFocus.safeRequestFocus() },
         )
         Spacer(Modifier.height(16.dp))
     }
@@ -440,7 +443,7 @@ private fun AuthForm(state: AuthUiState, viewModel: AuthViewModel, centered: Boo
             imeAction = ImeAction.Next,
             onImeAction = {
                 if (state.mode == AuthMode.FORGOT_PASSWORD) viewModel.submit()
-                else passwordFocus.requestFocus()
+                else passwordFocus.safeRequestFocus()
             },
         )
         Spacer(Modifier.height(16.dp))
@@ -491,9 +494,16 @@ private fun AuthForm(state: AuthUiState, viewModel: AuthViewModel, centered: Boo
             imeAction = if (state.mode == AuthMode.TOTP_CHALLENGE) ImeAction.Done else ImeAction.Next,
             onImeAction = {
                 if (state.mode == AuthMode.TOTP_CHALLENGE) viewModel.submit()
-                else passwordFocus.requestFocus()
+                else passwordFocus.safeRequestFocus()
             },
             focusRequester = otpFocus,
+        )
+        // Only after the field (and FocusRequester) is in the tree.
+        SafeRequestFocusEffect(
+            key = state.mode,
+            enabled = true,
+            delayMs = 100,
+            requester = otpFocus,
         )
         Spacer(Modifier.height(16.dp))
     }
