@@ -209,6 +209,8 @@ kotlin {
             implementation(libs.apng.core)
             implementation(compose.desktop.currentOs)
             implementation(libs.kotlinx.coroutines.swing)
+            // QR generation (2FA setup + pairing)
+            implementation(libs.zxing.core)
             // JNA for getting AWT canvas WID for MPV playback
             implementation(libs.jna)
 

@@ -3,12 +3,14 @@ package com.r3ap3redit.anisurgex.screens.settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -21,6 +23,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -30,6 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.r3ap3redit.anisurgex.platform.QrCodeImage
 import com.r3ap3redit.anisurgex.theme.AppColors
 
 @Composable
@@ -165,47 +169,23 @@ fun SecurityTab(
                         ) { Text("Done") }
                     }
                 } else if (setupSecret != null) {
-                    Text(
-                        "Add this secret to your authenticator app, then enter a code to confirm.",
-                        color = AppColors.text.copy(alpha = 0.7f),
-                        fontSize = 13.sp,
+                    TotpSetupPanel(
+                        secret = setupSecret,
+                        otpauthUrl = setupOtpauthUrl,
+                        codeField = codeField,
+                        isBusy = isBusy,
+                        onCodeChange = onCodeChange,
+                        onConfirm = onConfirmSetup,
+                        onCancel = onCancelSetup,
+                        onCopySecret = {
+                            clipboard.setText(AnnotatedString(setupSecret.replace(" ", "")))
+                        },
+                        onCopyOtpauth = {
+                            val url = setupOtpauthUrl?.takeIf { it.isNotBlank() }
+                                ?: buildOtpauthUrl(setupSecret)
+                            clipboard.setText(AnnotatedString(url))
+                        },
                     )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        setupSecret,
-                        color = AppColors.text,
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    if (!setupOtpauthUrl.isNullOrBlank()) {
-                        TextButton(onClick = {
-                            clipboard.setText(AnnotatedString(setupOtpauthUrl))
-                        }) {
-                            Text("Copy otpauth URL", color = AppColors.accent, fontSize = 13.sp)
-                        }
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    SecurityField(
-                        value = codeField,
-                        onValueChange = onCodeChange,
-                        label = "Authenticator code",
-                        password = false,
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(
-                            onClick = onConfirmSetup,
-                            enabled = !isBusy && codeField.isNotBlank(),
-                            colors = ButtonDefaults.buttonColors(containerColor = AppColors.accent),
-                        ) {
-                            if (isBusy) CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.height(18.dp))
-                            else Text("Confirm")
-                        }
-                        TextButton(onClick = onCancelSetup, enabled = !isBusy) {
-                            Text("Cancel", color = AppColors.textMuted)
-                        }
-                    }
                 } else if (!totpEnabled) {
                     SecurityField(
                         value = passwordField,
@@ -256,6 +236,149 @@ fun SecurityTab(
             }
         }
     }
+}
+
+/**
+ * Google Authenticator–style setup:
+ * scan QR (otpauth://totp/…), or manual entry with Account + Key + Type = Time-based.
+ */
+@Composable
+private fun TotpSetupPanel(
+    secret: String,
+    otpauthUrl: String?,
+    codeField: String,
+    isBusy: Boolean,
+    onCodeChange: (String) -> Unit,
+    onConfirm: () -> Unit,
+    onCancel: () -> Unit,
+    onCopySecret: () -> Unit,
+    onCopyOtpauth: () -> Unit,
+) {
+    val cleanSecret = remember(secret) { secret.replace(" ", "").uppercase() }
+    val displaySecret = remember(cleanSecret) { formatSecretGrouped(cleanSecret) }
+    val qrPayload = remember(cleanSecret, otpauthUrl) {
+        otpauthUrl?.takeIf { it.isNotBlank() } ?: buildOtpauthUrl(cleanSecret)
+    }
+
+    Text(
+        "1. Open Google Authenticator (or Aegis / Authy) → Add → Scan a QR code",
+        color = AppColors.text.copy(alpha = 0.75f),
+        fontSize = 13.sp,
+    )
+    Spacer(Modifier.height(10.dp))
+
+    Box(
+        modifier = Modifier.fillMaxWidth(),
+        contentAlignment = Alignment.Center,
+    ) {
+        QrCodeImage(
+            content = qrPayload,
+            modifier = Modifier.size(200.dp),
+            contentDescription = "Authenticator setup QR code",
+        )
+    }
+
+    Spacer(Modifier.height(14.dp))
+    Text(
+        "2. Or enter the key manually",
+        color = AppColors.text.copy(alpha = 0.75f),
+        fontSize = 13.sp,
+        fontWeight = FontWeight.SemiBold,
+    )
+    Spacer(Modifier.height(8.dp))
+
+    InfoRow(label = "Account", value = "Anisurge")
+    Spacer(Modifier.height(6.dp))
+    InfoRow(label = "Key type", value = "Time-based")
+    Spacer(Modifier.height(6.dp))
+    InfoRow(label = "Algorithm", value = "SHA1 · 6 digits · 30s")
+    Spacer(Modifier.height(8.dp))
+
+    Text(
+        "Your key",
+        color = AppColors.textMuted,
+        fontSize = 12.sp,
+        fontWeight = FontWeight.Medium,
+    )
+    Spacer(Modifier.height(4.dp))
+    Text(
+        displaySecret,
+        color = AppColors.text,
+        fontFamily = FontFamily.Monospace,
+        fontSize = 15.sp,
+        fontWeight = FontWeight.Bold,
+        lineHeight = 22.sp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(AppColors.background, RoundedCornerShape(8.dp))
+            .border(1.dp, AppColors.border, RoundedCornerShape(8.dp))
+            .padding(12.dp),
+    )
+    Spacer(Modifier.height(6.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        TextButton(onClick = onCopySecret) {
+            Text("Copy key", color = AppColors.accent, fontSize = 13.sp)
+        }
+        TextButton(onClick = onCopyOtpauth) {
+            Text("Copy setup link", color = AppColors.accent, fontSize = 13.sp)
+        }
+    }
+
+    Spacer(Modifier.height(10.dp))
+    Text(
+        "3. Enter the 6-digit code from the app to confirm",
+        color = AppColors.text.copy(alpha = 0.75f),
+        fontSize = 13.sp,
+        fontWeight = FontWeight.SemiBold,
+    )
+    Spacer(Modifier.height(8.dp))
+    SecurityField(
+        value = codeField,
+        onValueChange = onCodeChange,
+        label = "6-digit code",
+        password = false,
+    )
+    Spacer(Modifier.height(10.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(
+            onClick = onConfirm,
+            enabled = !isBusy && codeField.isNotBlank(),
+            colors = ButtonDefaults.buttonColors(containerColor = AppColors.accent),
+        ) {
+            if (isBusy) CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.height(18.dp))
+            else Text("Confirm & enable")
+        }
+        TextButton(onClick = onCancel, enabled = !isBusy) {
+            Text("Cancel", color = AppColors.textMuted)
+        }
+    }
+}
+
+@Composable
+private fun InfoRow(label: String, value: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, color = AppColors.textMuted, fontSize = 13.sp)
+        Text(
+            value,
+            color = AppColors.text,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+    }
+}
+
+/** Space groups of 4 for easier manual typing into Google Authenticator. */
+private fun formatSecretGrouped(secret: String): String =
+    secret.chunked(4).joinToString(" ")
+
+private fun buildOtpauthUrl(secret: String): String {
+    val clean = secret.replace(" ", "").uppercase()
+    // Matches BFF otpauth (issuer Anisurge, SHA1, 6 digits, 30s period).
+    return "otpauth://totp/Anisurge?secret=$clean&issuer=Anisurge&algorithm=SHA1&digits=6&period=30"
 }
 
 @Composable
