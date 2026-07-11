@@ -138,3 +138,11 @@ expect fun stopNotificationListenerService()
 
 /** Current FCM token on Android phone; null on unsupported platforms. */
 expect suspend fun getPushNotificationToken(): String?
+
+/** Human-readable device label + OS for BFF login sessions (no GPS). */
+data class DeviceSessionMeta(
+    val deviceName: String,
+    val os: String,
+)
+
+expect fun deviceSessionMeta(): DeviceSessionMeta

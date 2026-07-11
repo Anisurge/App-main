@@ -149,6 +149,15 @@ actual fun stopNotificationListenerService() {
     // No-op
 }
 
+actual suspend fun getPushNotificationToken(): String? = null
+
+actual fun deviceSessionMeta(): DeviceSessionMeta {
+    val device = UIDevice.currentDevice
+    val name = device.name?.takeIf { it.isNotBlank() } ?: device.model
+    val os = "${device.systemName} ${device.systemVersion}"
+    return DeviceSessionMeta(deviceName = name.take(120), os = os.take(80))
+}
+
 actual fun randomInstallUuid(): String {
     val stored = NSUserDefaults.standardUserDefaults.stringForKey("anisurge_install_uuid")
     if (stored != null) return stored

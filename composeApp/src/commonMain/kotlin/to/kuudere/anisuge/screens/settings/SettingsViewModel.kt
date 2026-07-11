@@ -248,6 +248,12 @@ data class SettingsUiState(
     // Name color
     val isSavingNameColor: Boolean = false,
     val nameColorPickerOpen: Boolean = false,
+
+    // Login sessions (devices)
+    val authSessions: List<com.r3ap3redit.anisurgex.data.services.AuthDeviceSession> = emptyList(),
+    val isLoadingAuthSessions: Boolean = false,
+    val revokingSessionId: String? = null,
+    val isRevokingOtherSessions: Boolean = false,
 )
 
 sealed class SettingsTab {
@@ -264,6 +270,8 @@ sealed class SettingsTab {
     data object Status : SettingsTab()
     data object Extensions : SettingsTab()
     data object Notifications : SettingsTab()
+    /** Logged-in devices; revoke remotely. */
+    data object Sessions : SettingsTab()
     data object Shop : SettingsTab()
     data object Berries : SettingsTab()
     data object Level : SettingsTab()
@@ -287,6 +295,11 @@ class SettingsViewModel(
     private val notificationService: com.r3ap3redit.anisurgex.data.services.NotificationService,
     private val autoTrackingSyncService: AutoTrackingSyncService,
     private val levelService: com.r3ap3redit.anisurgex.data.services.LevelService,
+    private val sessionDevicesService: com.r3ap3redit.anisurgex.data.services.SessionDevicesService =
+        com.r3ap3redit.anisurgex.data.services.SessionDevicesService(
+            AppComponent.sessionStore,
+            AppComponent.httpClient,
+        ),
     private val storageService: StorageService = StorageService(),
 ) : ViewModel() {
 
@@ -866,8 +879,95 @@ class SettingsViewModel(
             is SettingsTab.Servers -> loadServerPriority()
             is SettingsTab.Level -> loadLevelTab()
             is SettingsTab.Notifications -> loadNotificationPreferences()
+            is SettingsTab.Sessions -> loadAuthSessions()
             // is SettingsTab.Community -> loadCommunityInitial()
             else -> {}
+        }
+    }
+
+    fun loadAuthSessions() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingAuthSessions = true, errorMessage = null) }
+            sessionDevicesService.listSessions().fold(
+                onSuccess = { list ->
+                    _uiState.update {
+                        it.copy(
+                            authSessions = list,
+                            isLoadingAuthSessions = false,
+                        )
+                    }
+                },
+                onFailure = { e ->
+                    _uiState.update {
+                        it.copy(
+                            isLoadingAuthSessions = false,
+                            errorMessage = e.message ?: "Could not load sessions",
+                        )
+                    }
+                },
+            )
+        }
+    }
+
+    fun revokeAuthSession(sessionId: String) {
+        if (sessionId.isBlank() || _uiState.value.revokingSessionId != null) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(revokingSessionId = sessionId, errorMessage = null) }
+            sessionDevicesService.revokeSession(sessionId).fold(
+                onSuccess = { revokedCurrent ->
+                    if (revokedCurrent) {
+                        authService.logout()
+                        _uiState.update {
+                            it.copy(
+                                revokingSessionId = null,
+                                successMessage = "This device was signed out",
+                            )
+                        }
+                    } else {
+                        _uiState.update {
+                            it.copy(
+                                revokingSessionId = null,
+                                authSessions = it.authSessions.filter { s -> s.id != sessionId },
+                                successMessage = "Session removed",
+                            )
+                        }
+                    }
+                },
+                onFailure = { e ->
+                    _uiState.update {
+                        it.copy(
+                            revokingSessionId = null,
+                            errorMessage = e.message ?: "Could not revoke session",
+                        )
+                    }
+                },
+            )
+        }
+    }
+
+    fun revokeOtherAuthSessions() {
+        if (_uiState.value.isRevokingOtherSessions) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isRevokingOtherSessions = true, errorMessage = null) }
+            sessionDevicesService.revokeOthers().fold(
+                onSuccess = { count ->
+                    _uiState.update {
+                        it.copy(
+                            isRevokingOtherSessions = false,
+                            authSessions = it.authSessions.filter { s -> s.current },
+                            successMessage = if (count > 0) "Signed out $count other session(s)" else "No other sessions",
+                        )
+                    }
+                },
+                onFailure = { e ->
+                    _uiState.update {
+                        it.copy(
+                            isRevokingOtherSessions = false,
+                            errorMessage = e.message ?: "Could not revoke other sessions",
+                        )
+                    }
+                },
+            )
         }
     }
 

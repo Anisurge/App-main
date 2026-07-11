@@ -61,6 +61,7 @@ class AuthService(
     private suspend fun loginOnce(identifier: String, password: String): SessionInfo {
         val response = httpClient.post("${AnisurgeApi.v1Base}/auth/login") {
             contentType(ContentType.Application.Json)
+            AnisurgeApi.run { applyDeviceSessionHeaders() }
             setBody(LoginRequest(identifier, password))
         }
         if (response.status != HttpStatusCode.OK) {
@@ -73,6 +74,7 @@ class AuthService(
     private suspend fun registerOnce(username: String, email: String, password: String): SessionInfo {
         val response = httpClient.post("${AnisurgeApi.v1Base}/auth/signup") {
             contentType(ContentType.Application.Json)
+            AnisurgeApi.run { applyDeviceSessionHeaders() }
             setBody(RegisterRequest(username, email, password))
         }
         val ok = response.status == HttpStatusCode.OK || response.status == HttpStatusCode.Created
@@ -231,6 +233,7 @@ class AuthService(
         val response = httpClient.post("${AnisurgeApi.v1Base}/auth/sync") {
             header("Authorization", "Bearer $projectRToken")
             contentType(ContentType.Application.Json)
+            AnisurgeApi.run { applyDeviceSessionHeaders() }
             setBody(buildJsonObject {})
         }
         if (response.status != HttpStatusCode.OK) {

@@ -5,6 +5,8 @@ import io.ktor.client.request.header
 import io.ktor.http.HttpHeaders
 import com.r3ap3redit.anisurgex.AppComponent
 import com.r3ap3redit.anisurgex.data.models.SessionInfo
+import com.r3ap3redit.anisurgex.platform.AppVersion
+import com.r3ap3redit.anisurgex.platform.deviceSessionMeta
 
 internal object AnisurgeApi {
     private var _customBaseUrl: String? = null
@@ -20,10 +22,19 @@ internal object AnisurgeApi {
     val isCustomDomain: Boolean
         get() = _customBaseUrl != null
 
+    /** Device labels for login-session tracking (Settings → Sessions). */
+    fun HttpRequestBuilder.applyDeviceSessionHeaders() {
+        val meta = deviceSessionMeta()
+        header("X-Device-Name", meta.deviceName)
+        header("X-Device-Os", meta.os)
+        header("X-App-Version", AppVersion)
+    }
+
     fun HttpRequestBuilder.applyAnisurgeAuth(session: SessionInfo) {
         val jwt = session.anisurgeToken?.takeIf { it.isNotBlank() }
             ?: throw IllegalStateException("Missing Anisurge session token")
         header(HttpHeaders.Authorization, "Bearer $jwt")
+        applyDeviceSessionHeaders()
     }
 
     fun HttpRequestBuilder.applyProjectRAuth(session: SessionInfo) {

@@ -114,6 +114,7 @@ private fun settingsTabFromKey(key: String?): SettingsTab? = when (key?.lowercas
     "servers" -> SettingsTab.Servers
     "status" -> SettingsTab.Status
     "notifications" -> SettingsTab.Notifications
+    "sessions", "session" -> SettingsTab.Sessions
     "shop", "store" -> SettingsTab.Shop
     "berries" -> SettingsTab.Berries
     "level" -> SettingsTab.Level

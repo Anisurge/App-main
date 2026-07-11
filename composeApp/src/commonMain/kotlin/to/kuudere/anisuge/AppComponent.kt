@@ -115,6 +115,10 @@ object AppComponent {
         com.r3ap3redit.anisurgex.data.services.NotificationService(sessionStore, httpClient)
     }
 
+    val sessionDevicesService: com.r3ap3redit.anisurgex.data.services.SessionDevicesService by lazy {
+        com.r3ap3redit.anisurgex.data.services.SessionDevicesService(sessionStore, httpClient)
+    }
+
     val homeService: HomeService by lazy {
         HomeService(sessionStore, httpClient)
     }

@@ -235,6 +235,16 @@ actual fun stopNotificationListenerService() {
 
 actual suspend fun getPushNotificationToken(): String? = null
 
+actual fun deviceSessionMeta(): DeviceSessionMeta {
+    val osName = System.getProperty("os.name") ?: "Desktop"
+    val osVersion = System.getProperty("os.version") ?: ""
+    val os = if (osVersion.isBlank()) osName else "$osName $osVersion"
+    val host = runCatching { java.net.InetAddress.getLocalHost().hostName }.getOrNull()
+        ?.takeIf { it.isNotBlank() && it != "localhost" }
+    val name = host?.let { "Desktop ($it)" } ?: "Desktop"
+    return DeviceSessionMeta(deviceName = name.take(120), os = os.take(80))
+}
+
 actual fun randomInstallUuid(): String = UUID.randomUUID().toString()
 
 actual fun analyticsPingOs(): String? =

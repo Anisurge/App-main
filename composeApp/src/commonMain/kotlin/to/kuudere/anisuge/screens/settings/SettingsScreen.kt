@@ -47,6 +47,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Devices
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Build
@@ -374,6 +375,7 @@ fun SettingsScreen(
         // add(SettingsNavItem(SettingsTab.Community, "Community", Icons.Default.Sync))
         add(SettingsNavItem(SettingsTab.Storage, strings.storage, Icons.Default.Storage))
         add(SettingsNavItem(SettingsTab.Status, "Status", Icons.Default.Info))
+        add(SettingsNavItem(SettingsTab.Sessions, strings.sessions, Icons.Default.Devices))
         if (!isDesktopPlatform) {
             add(SettingsNavItem(SettingsTab.Notifications, strings.notifications, Icons.Default.Notifications))
         }
@@ -1406,6 +1408,16 @@ private fun MobileSettingsDetail(
                     onReminderMinutesChange = viewModel::setNotificationReminderMinutes,
                     onSave = viewModel::saveNotificationPreferences
                 )
+
+                is SettingsTab.Sessions -> SessionsTab(
+                    sessions = uiState.authSessions,
+                    isLoading = uiState.isLoadingAuthSessions,
+                    revokingId = uiState.revokingSessionId,
+                    isRevokingOthers = uiState.isRevokingOtherSessions,
+                    onRefresh = viewModel::loadAuthSessions,
+                    onRevoke = viewModel::revokeAuthSession,
+                    onRevokeOthers = viewModel::revokeOtherAuthSessions,
+                )
             }
         }
     }
@@ -1631,6 +1643,16 @@ private fun SettingsContent(
                 onNewEpisodesChange = viewModel::setNotificationsNewEpisode,
                 onReminderMinutesChange = viewModel::setNotificationReminderMinutes,
                 onSave = viewModel::saveNotificationPreferences
+            )
+
+            is SettingsTab.Sessions -> SessionsTab(
+                sessions = uiState.authSessions,
+                isLoading = uiState.isLoadingAuthSessions,
+                revokingId = uiState.revokingSessionId,
+                isRevokingOthers = uiState.isRevokingOtherSessions,
+                onRefresh = viewModel::loadAuthSessions,
+                onRevoke = viewModel::revokeAuthSession,
+                onRevokeOthers = viewModel::revokeOtherAuthSessions,
             )
         }
     }

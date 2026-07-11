@@ -581,6 +581,20 @@ actual suspend fun getPushNotificationToken(): String? =
         }.getOrNull()
     }
 
+actual fun deviceSessionMeta(): DeviceSessionMeta {
+    val manufacturer = Build.MANUFACTURER.orEmpty().trim()
+    val model = Build.MODEL.orEmpty().trim()
+    val name = when {
+        manufacturer.isBlank() && model.isBlank() -> "Android device"
+        manufacturer.isBlank() -> model
+        model.isBlank() -> manufacturer
+        model.startsWith(manufacturer, ignoreCase = true) -> model
+        else -> "$manufacturer $model"
+    }
+    val os = "Android ${Build.VERSION.RELEASE.orEmpty().ifBlank { Build.VERSION.SDK_INT.toString() }}"
+    return DeviceSessionMeta(deviceName = name.take(120), os = os.take(80))
+}
+
 actual fun randomInstallUuid(): String = UUID.randomUUID().toString()
 
 actual fun analyticsPingOs(): String? = Build.VERSION.RELEASE
