@@ -2563,6 +2563,7 @@ fun WatchVideoPlayer(
     showPlayerLibraryActions: Boolean = true,
     showFullscreenButton: Boolean = isDesktopPlatform || isAndroidPlatform,
     compactControls: Boolean = false,
+    tvSimple: Boolean = isAndroidTvPlatform,
 ) {
     var showWatchlistSheet by remember { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }
@@ -3009,12 +3010,26 @@ fun WatchVideoPlayer(
                 val error = playerState.error ?: return@LaunchedEffect
                 if (error.contains("trying another server", ignoreCase = true)) {
                     val isOffline = uiState.offlinePath != null
+                    if (!isOffline && isAndroidTvPlatform) {
+                        // TV: auto-pick next working server instead of forcing a manual picker.
+                        playerState.error = "Trying another server…"
+                        viewModel.tryNextServerAfterPlaybackFailure(playerState.position)
+                        println("[WatchScreen] TV auto-server after player error: ${error.take(120)}")
+                        return@LaunchedEffect
+                    }
                     val reason = if (isOffline) "Downloaded file may be corrupted — try re-downloading"
                     else "Stream failed to start — choose another server"
                     playerState.error = reason
                     println("[WatchScreen] player error: offline=$isOffline url=$playbackUrl server=${uiState.currentServer} msg=$error")
                 } else {
                     println("[WatchScreen] player error: ${error.take(200)}")
+                    if (isAndroidTvPlatform && uiState.offlinePath == null &&
+                        (error.contains("fail", ignoreCase = true) ||
+                            error.contains("error", ignoreCase = true) ||
+                            error.contains("unable", ignoreCase = true))
+                    ) {
+                        viewModel.tryNextServerAfterPlaybackFailure(playerState.position)
+                    }
                 }
             }
 
@@ -3704,52 +3719,52 @@ fun WatchVideoPlayer(
                     } else null,
                     isSyncingMAL = uiState.isSyncingMal,
                     isSyncingAniList = uiState.isSyncingAnilist,
-                    pipManager = pipManager,
-                    castManager = castManager,
+                    pipManager = if (tvSimple) null else pipManager,
+                    castManager = if (tvSimple) null else castManager,
                     castSession = castSession,
-                    onCastClick = {
-                        if (castSession.isCasting || castSession.isConnected) {
-                            // Second tap: stop cast and return to phone.
-                            castManager.disconnect()
-                        } else {
-                            val streamUrl = currentUrl
-                            if (streamUrl.isNullOrBlank()) {
-                                playerState.indicatorText = "Nothing to cast"
+                    onCastClick = if (tvSimple) null else {
+                        {
+                            if (castSession.isCasting || castSession.isConnected) {
+                                castManager.disconnect()
                             } else {
-                                val epLabel = "Episode ${uiState.currentEpisodeNumber}"
-                                val castTitle = title.ifBlank {
-                                    uiState.offlineTitle ?: "Anime"
-                                }
-                                // Prefer player-loaded tracks; fall back to API list so Cast always
-                                // gets ASS/VTT URLs even if mpv hasn't finished sub-add yet.
-                                val subs = playerState.allSubUrls.orEmpty().ifEmpty {
-                                    uiState.availableSubtitles.mapNotNull { sub ->
-                                        val u = sub.url?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
-                                        Triple(
-                                            u,
-                                            sub.title ?: sub.resolvedLang ?: "Subtitle",
-                                            u == uiState.currentSubtitleUrl || sub.is_default == true,
-                                        )
+                                val streamUrl = currentUrl
+                                if (streamUrl.isNullOrBlank()) {
+                                    playerState.indicatorText = "Nothing to cast"
+                                } else {
+                                    val epLabel = "Episode ${uiState.currentEpisodeNumber}"
+                                    val castTitle = title.ifBlank {
+                                        uiState.offlineTitle ?: "Anime"
                                     }
-                                }
-                                castManager.castMedia(
-                                    CastMediaRequest(
-                                        url = streamUrl,
-                                        headers = streamHeaders,
-                                        title = castTitle,
-                                        subtitle = epLabel,
-                                        startPositionSec = playerState.position.coerceAtLeast(0.0),
-                                        subtitles = subs,
-                                        imageUrl = uiState.episodeData?.anime?.imageUrl
-                                            ?: uiState.episodeData?.anime?.bannerUrl,
+                                    val subs = playerState.allSubUrls.orEmpty().ifEmpty {
+                                        uiState.availableSubtitles.mapNotNull { sub ->
+                                            val u = sub.url?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                                            Triple(
+                                                u,
+                                                sub.title ?: sub.resolvedLang ?: "Subtitle",
+                                                u == uiState.currentSubtitleUrl || sub.is_default == true,
+                                            )
+                                        }
+                                    }
+                                    castManager.castMedia(
+                                        CastMediaRequest(
+                                            url = streamUrl,
+                                            headers = streamHeaders,
+                                            title = castTitle,
+                                            subtitle = epLabel,
+                                            startPositionSec = playerState.position.coerceAtLeast(0.0),
+                                            subtitles = subs,
+                                            imageUrl = uiState.episodeData?.anime?.imageUrl
+                                                ?: uiState.episodeData?.anime?.bannerUrl,
+                                        )
                                     )
-                                )
+                                }
                             }
                         }
                     },
-                    showLibraryActions = showPlayerLibraryActions,
-                    showFullscreenButton = showFullscreenButton,
-                    compactControls = compactControls,
+                    showLibraryActions = showPlayerLibraryActions && !tvSimple,
+                    showFullscreenButton = showFullscreenButton && !tvSimple,
+                    compactControls = if (tvSimple) false else compactControls,
+                    tvSimple = tvSimple,
                     modifier = Modifier.fillMaxSize()
                 )
 

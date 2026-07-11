@@ -3,15 +3,13 @@ package com.r3ap3redit.anisurgex.ui
 import androidx.compose.animation.*
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -23,6 +21,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -32,6 +31,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.r3ap3redit.anisurgex.i18n.LocalAppStrings
+import com.r3ap3redit.anisurgex.platform.PlatformBackHandler
 import com.r3ap3redit.anisurgex.theme.AppColors
 
 @Composable
@@ -47,13 +47,22 @@ fun ConfirmDialog(
     val strings = LocalAppStrings.current
     val resolvedDismissLabel = if (dismissLabel == "Cancel") strings.cancel else dismissLabel
     var visible by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { visible = true }
+    val dismissFocus = remember { FocusRequester() }
+    val confirmFocus = remember { FocusRequester() }
+
+    LaunchedEffect(Unit) {
+        visible = true
+        // Default focus on Cancel / Stay so Exit is not one accidental OK away.
+        runCatching { dismissFocus.requestFocus() }
+    }
+
+    PlatformBackHandler(enabled = true, onBack = onDismiss)
 
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
-            Box(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Color.Black.copy(alpha = 0.75f))
@@ -91,7 +100,6 @@ fun ConfirmDialog(
                             interactionSource = remember { MutableInteractionSource() }
                         ),
                 ) {
-                    // Title + message
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -113,17 +121,25 @@ fun ConfirmDialog(
                             lineHeight = 19.sp,
                             textAlign = TextAlign.Center,
                         )
+                        Text(
+                            text = "← → move · OK select · Back cancel",
+                            color = AppColors.textMuted.copy(alpha = 0.75f),
+                            fontSize = 11.sp,
+                            textAlign = TextAlign.Center,
+                        )
                     }
 
-                    // Divider
                     Box(Modifier.fillMaxWidth().height(1.dp).background(AppColors.border))
 
-                    // Action row
                     Row(modifier = Modifier.fillMaxWidth().height(52.dp)) {
                         DialogActionCell(
                             label = resolvedDismissLabel,
                             icon = Icons.Default.Close,
                             modifier = Modifier.weight(1f),
+                            focusRequester = dismissFocus,
+                            focusProps = {
+                                right = confirmFocus
+                            },
                             onClick = onDismiss,
                         )
                         Box(Modifier.width(1.dp).fillMaxHeight().background(AppColors.border))
@@ -132,6 +148,10 @@ fun ConfirmDialog(
                             icon = Icons.Default.Delete,
                             modifier = Modifier.weight(1f),
                             isPrimary = true,
+                            focusRequester = confirmFocus,
+                            focusProps = {
+                                left = dismissFocus
+                            },
                             onClick = onConfirm,
                         )
                     }
@@ -147,6 +167,8 @@ private fun DialogActionCell(
     icon: ImageVector,
     modifier: Modifier = Modifier,
     isPrimary: Boolean = false,
+    focusRequester: FocusRequester? = null,
+    focusProps: (androidx.compose.ui.focus.FocusProperties.() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
     val tint by animateColorAsState(
@@ -157,7 +179,14 @@ private fun DialogActionCell(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .clickable(onClick = onClick),
+            .tvFocusableClick(
+                shape = RoundedCornerShape(0.dp),
+                borderWidth = 2.dp,
+                focusColor = Color.White.copy(alpha = 0.9f),
+                focusRequester = focusRequester,
+                focusProps = focusProps,
+                onClick = onClick,
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Row(
@@ -165,7 +194,12 @@ private fun DialogActionCell(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(imageVector = icon, contentDescription = label, tint = tint, modifier = Modifier.size(15.dp))
-            Text(text = label, color = tint, fontSize = 13.sp, fontWeight = if (isPrimary) FontWeight.SemiBold else FontWeight.Normal)
+            Text(
+                text = label,
+                color = tint,
+                fontSize = 13.sp,
+                fontWeight = if (isPrimary) FontWeight.SemiBold else FontWeight.Normal,
+            )
         }
     }
 }

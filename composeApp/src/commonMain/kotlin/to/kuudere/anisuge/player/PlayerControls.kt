@@ -90,9 +90,15 @@ fun PlayerControls(
     showLibraryActions: Boolean = true,
     showFullscreenButton: Boolean = com.r3ap3redit.anisurgex.platform.isDesktopPlatform,
     compactControls: Boolean = false,
+    /**
+     * Android TV lean chrome: back / play / seek / prev-next / settings only.
+     * Hides cast, lock, comments, sync, PiP, watchlist, captions row clutter.
+     */
+    tvSimple: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
-    val hideDelayMillis = 1500L
+    val hideDelayMillis = if (tvSimple) 3500L else 1500L
+    val simple = tvSimple
     val pointerMoveThrottleMillis = 250L
     var controlsVisible by remember { mutableStateOf(true) }
     var isSeeking by remember { mutableStateOf(false) }
@@ -445,36 +451,38 @@ fun PlayerControls(
                                 } else {
                                     Spacer(Modifier.weight(1f))
                                 }
-                                IconButton(onClick = onCaptionsClick) {
-                                    Icon(
-                                        getCCIcon(),
-                                        contentDescription = "Captions",
-                                        tint = Color.White,
-                                        modifier = Modifier.size(26.dp)
-                                    )
-                                }
-                                if (castManager?.isAvailable == true && onCastClick != null) {
-                                    IconButton(onClick = {
-                                        onCastClick(); recordInteraction(forceShow = false)
-                                    }) {
+                                if (!simple) {
+                                    IconButton(onClick = onCaptionsClick) {
                                         Icon(
-                                            if (castSession.isConnected || castSession.isCasting) {
-                                                Icons.Default.CastConnected
-                                            } else {
-                                                Icons.Default.Cast
-                                            },
-                                            contentDescription = if (castSession.isCasting) {
-                                                "Stop casting"
-                                            } else {
-                                                "Cast"
-                                            },
-                                            tint = if (castSession.isCasting || castSession.isConnected) {
-                                                Color(0xFF42A5F5)
-                                            } else {
-                                                Color.White
-                                            },
+                                            getCCIcon(),
+                                            contentDescription = "Captions",
+                                            tint = Color.White,
                                             modifier = Modifier.size(26.dp)
                                         )
+                                    }
+                                    if (castManager?.isAvailable == true && onCastClick != null) {
+                                        IconButton(onClick = {
+                                            onCastClick(); recordInteraction(forceShow = false)
+                                        }) {
+                                            Icon(
+                                                if (castSession.isConnected || castSession.isCasting) {
+                                                    Icons.Default.CastConnected
+                                                } else {
+                                                    Icons.Default.Cast
+                                                },
+                                                contentDescription = if (castSession.isCasting) {
+                                                    "Stop casting"
+                                                } else {
+                                                    "Cast"
+                                                },
+                                                tint = if (castSession.isCasting || castSession.isConnected) {
+                                                    Color(0xFF42A5F5)
+                                                } else {
+                                                    Color.White
+                                                },
+                                                modifier = Modifier.size(26.dp)
+                                            )
+                                        }
                                     }
                                 }
                                 IconButton(onClick = onSettingsClick) {
@@ -486,9 +494,11 @@ fun PlayerControls(
                                     )
                                 }
 
-                                com.r3ap3redit.anisurgex.platform.WindowManagementButtons(
-                                    onClose = onExit
-                                )
+                                if (!simple) {
+                                    com.r3ap3redit.anisurgex.platform.WindowManagementButtons(
+                                        onClose = onExit
+                                    )
+                                }
                             }
                         }
                     }
@@ -715,9 +725,9 @@ fun PlayerControls(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                // Left actions: Lock, Volume, Watchlist
+                                // Left actions: Lock, Volume, Watchlist (stripped on TV)
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    if (!compactControls) {
+                                    if (!compactControls && !simple) {
                                         IconButton(onClick = {
                                             playerState.isLocked = true; recordInteraction(forceShow = false)
                                         }, modifier = Modifier.size(36.dp)) {
@@ -729,17 +739,19 @@ fun PlayerControls(
                                             )
                                         }
                                     }
-                                    IconButton(onClick = {
-                                        playerState.isMuted = !playerState.isMuted; recordInteraction(forceShow = false)
-                                    }, modifier = Modifier.size(38.dp)) {
-                                        Icon(
-                                            if (playerState.isMuted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
-                                            null,
-                                            tint = Color.White,
-                                            modifier = Modifier.size(24.dp)
-                                        )
+                                    if (!simple) {
+                                        IconButton(onClick = {
+                                            playerState.isMuted = !playerState.isMuted; recordInteraction(forceShow = false)
+                                        }, modifier = Modifier.size(38.dp)) {
+                                            Icon(
+                                                if (playerState.isMuted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
+                                                null,
+                                                tint = Color.White,
+                                                modifier = Modifier.size(24.dp)
+                                            )
+                                        }
                                     }
-                                    if (pipManager?.isAvailable == true && !pipManager.isActive) {
+                                    if (!simple && pipManager?.isAvailable == true && !pipManager.isActive) {
                                         IconButton(
                                             onClick = {
                                                 pipManager.requestPip(16, 9)
@@ -755,7 +767,7 @@ fun PlayerControls(
                                             )
                                         }
                                     }
-                                    if (!compactControls) {
+                                    if (!compactControls && !simple) {
                                         IconButton(onClick = {
                                             if (!isOffline) onWatchlistClick(); recordInteraction(
                                             forceShow = false
@@ -788,7 +800,8 @@ fun PlayerControls(
                                             modifier = Modifier.size(24.dp)
                                         )
                                     }
-                                    if (!compactControls) {
+                                    // TV always shows prev/next even when compact would hide them
+                                    if (!compactControls || simple) {
                                         IconButton(
                                             onClick = { onPrevEpisode(); recordInteraction(forceShow = false) },
                                             enabled = playerState.hasPrevEpisode,
@@ -830,7 +843,7 @@ fun PlayerControls(
                                         )
                                     }
 
-                                    if (!compactControls) {
+                                    if (!compactControls || simple) {
                                         IconButton(
                                             onClick = { onNextEpisode(); recordInteraction(forceShow = false) },
                                             enabled = playerState.hasNextEpisode,
@@ -863,7 +876,7 @@ fun PlayerControls(
 
                                 // Right actions: Info, Episodes, Comments, Fullscreen/PiP.
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    if (showLibraryActions) {
+                                    if (showLibraryActions && !simple) {
                                         IconButton(
                                             onClick = { if (!isOffline) onInfoClick(); recordInteraction(forceShow = false) },
                                             modifier = Modifier.size(38.dp),
@@ -876,6 +889,9 @@ fun PlayerControls(
                                                 modifier = Modifier.size(22.dp)
                                             )
                                         }
+                                    }
+                                    // Episodes stay available on TV (simple) for list navigation
+                                    if (showLibraryActions || simple) {
                                         IconButton(onClick = {
                                             if (!isOffline) onEpisodesClick(); recordInteraction(
                                             forceShow = false
@@ -889,7 +905,7 @@ fun PlayerControls(
                                             )
                                         }
                                     }
-                                    if (!isOffline) {
+                                    if (!isOffline && !simple) {
                                         IconButton(onClick = {
                                             onCommentsClick(); recordInteraction(forceShow = false)
                                         }, modifier = Modifier.size(40.dp)) {
@@ -902,7 +918,7 @@ fun PlayerControls(
                                         }
                                     }
                                     // MAL Sync button
-                                    if (onSyncMALClick != null) {
+                                    if (onSyncMALClick != null && !simple) {
                                         IconButton(
                                             onClick = { onSyncMALClick.invoke(); recordInteraction(forceShow = false) },
                                             modifier = Modifier.size(38.dp),
@@ -926,7 +942,7 @@ fun PlayerControls(
                                         }
                                     }
                                     // AniList Sync button
-                                    if (onSyncAniListClick != null) {
+                                    if (onSyncAniListClick != null && !simple) {
                                         IconButton(
                                             onClick = { onSyncAniListClick.invoke(); recordInteraction(forceShow = false) },
                                             modifier = Modifier.size(38.dp),

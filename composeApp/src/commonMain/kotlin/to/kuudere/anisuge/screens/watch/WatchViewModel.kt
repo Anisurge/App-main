@@ -161,6 +161,9 @@ class WatchViewModel(
 
     /** Server explicitly chosen in player settings (not the Settings → priority list default). */
     private var userPinnedStreamServer: String? = null
+    /** Servers already tried for this episode when TV auto-failover is running. */
+    private var failedAutoServersThisEpisode: MutableSet<String> = linkedSetOf()
+    private var autoServerEpisodeKey: String = ""
     private var hasSessionEnhancementOverride = false
     private var hasSessionUtilityOverride = false
 
@@ -801,6 +804,7 @@ class WatchViewModel(
                 println("[WatchVM] getVideoStream returned NULL server=$serverName apiSource=$scrapeSource anilistId=$anilistId ep=$episodeNum")
                 if (generation == streamLoadGeneration) {
                     _uiState.update { it.copy(isLoadingVideo = false, loadingMessage = null) }
+                    maybeAutoFailoverAfterStreamMiss(serverName)
                 }
                 return
             }
@@ -966,6 +970,9 @@ class WatchViewModel(
 
                 if (generation != streamLoadGeneration) return
 
+                // Working server — stop auto-failover thrashing for this episode.
+                failedAutoServersThisEpisode.clear()
+
                 _uiState.update { state ->
                     state.copy(
                         isLoadingVideo = false,
@@ -1004,6 +1011,7 @@ class WatchViewModel(
                 println("[WatchVM] RAW response: sub=${response?.sub} dub=${response?.dub}")
                 if (generation == streamLoadGeneration) {
                     _uiState.update { it.copy(isLoadingVideo = false, loadingMessage = null, offlinePath = null) }
+                    maybeAutoFailoverAfterStreamMiss(serverName)
                 }
             }
         } catch (e: kotlinx.coroutines.CancellationException) {
@@ -1014,8 +1022,16 @@ class WatchViewModel(
             e.printStackTrace()
             if (generation == streamLoadGeneration) {
                 _uiState.update { it.copy(isLoadingVideo = false, loadingMessage = null, offlinePath = null) }
+                maybeAutoFailoverAfterStreamMiss(serverName)
             }
         }
+    }
+
+    private fun maybeAutoFailoverAfterStreamMiss(failedServer: String) {
+        if (!com.r3ap3redit.anisurgex.platform.isAndroidTvPlatform) return
+        val pos = lastPlaybackPositionSec.coerceAtLeast(_uiState.value.savedWatchPosition)
+        failedAutoServersThisEpisode.add(failedServer.lowercase())
+        tryNextServerAfterPlaybackFailure(pos)
     }
 
     private suspend fun loadExtensionStream(serverName: String, episodeNum: Int, generation: Int) {
@@ -1435,8 +1451,75 @@ class WatchViewModel(
         }
     }
 
+    /**
+     * TV-first auto failover: try the next server in fallback priority that still
+     * supports the active language. Phone/desktop keep manual server choice unless
+     * this is invoked explicitly (WatchScreen only calls it on Android TV).
+     */
     fun tryNextServerAfterPlaybackFailure(position: Double) {
-        // Auto-server fallback removed — user must pick a server manually
+        val state = _uiState.value
+        if (state.offlinePath != null) return
+
+        val episodeKey = "${state.animeId}:${state.currentEpisodeNumber}"
+        if (autoServerEpisodeKey != episodeKey) {
+            autoServerEpisodeKey = episodeKey
+            failedAutoServersThisEpisode = linkedSetOf()
+        }
+
+        val current = state.currentServer.lowercase().takeIf { it.isNotBlank() }
+        if (current != null) failedAutoServersThisEpisode.add(current)
+
+        val preferenceIfUnset = if (state.defaultLang) "dub" else "sub"
+        val lang = normalizeWatchLang(state.targetLang, preferenceIfUnset)
+
+        fun supportsServerLang(serverId: String, wantLang: String): Boolean {
+            val info = serverRepository.getServerById(serverId) ?: return false
+            return when (wantLang) {
+                "dub" -> info.supportsDub
+                "sub" -> info.supportsSub
+                else -> true
+            }
+        }
+
+        val next = serverRepository.getFallbackPriority()
+            .asSequence()
+            .map { it.lowercase() }
+            .filter { it.isNotBlank() && it !in failedAutoServersThisEpisode }
+            .filter { supportsServerLang(it, lang) }
+            .firstOrNull()
+            ?: return
+
+        println("[WatchVM] auto-server try next=$next after fail current=$current tried=$failedAutoServersThisEpisode")
+        // Do not pin — keep trying priority order until something plays or list exhausted.
+        userPinnedStreamServer = null
+        loadJob?.cancel()
+        streamLoadGeneration++
+        cachedStreamSection = null
+        _uiState.update {
+            it.copy(
+                savedWatchPosition = position.coerceAtLeast(it.savedWatchPosition),
+                showSettingsOverlay = false,
+                isLoadingVideo = true,
+                loadingMessage = "Trying server $next…",
+                streamingData = null,
+                embedUrl = null,
+                availableQualities = emptyList(),
+                availableSubtitles = emptyList(),
+                currentSubtitleUrl = null,
+                subtitlesDisabled = false,
+                currentFontsDir = null,
+                currentServer = next,
+            )
+        }
+        loadJob = viewModelScope.launch {
+            loadVideoStream(next)
+        }
+    }
+
+    /** Reset auto-server try list when episode changes successfully. */
+    fun clearAutoServerFailures() {
+        failedAutoServersThisEpisode.clear()
+        autoServerEpisodeKey = ""
     }
 
     /**
