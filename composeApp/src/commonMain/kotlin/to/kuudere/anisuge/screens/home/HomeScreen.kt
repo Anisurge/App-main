@@ -204,12 +204,15 @@ import com.r3ap3redit.anisurgex.platform.isAndroidTvPlatform
 import com.r3ap3redit.anisurgex.platform.isDesktopPlatform
 import androidx.compose.runtime.SideEffect
 import com.r3ap3redit.anisurgex.ui.ProfileAvatar
+import com.r3ap3redit.anisurgex.ui.navFocusChain
 import com.r3ap3redit.anisurgex.ui.tvFocusableClick
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.hazeSource
+import androidx.compose.foundation.focusGroup
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.zIndex
@@ -2545,72 +2548,76 @@ private fun AnisugSidebar(
                 )
                 Spacer(Modifier.height(48.dp))
 
-                // Icons
-                SidebarIcon(
-                    Icons.Outlined.CalendarToday,
-                    isSelected = selectedTab == AnisugTab.Calendar,
-                    onClick = { onTabSelect(AnisugTab.Calendar, null) }
-                )
-                SidebarIcon(
-                    Icons.Outlined.Home,
-                    isSelected = selectedTab == AnisugTab.Home,
-                    selectedTint = Color.White,
-                    onClick = { onTabSelect(AnisugTab.Home, null) }
-                )
-                SidebarIcon(
-                    Icons.Default.Search,
-                    isSelected = selectedTab == AnisugTab.Search,
-                    onClick = { onTabSelect(AnisugTab.Search, null) }
-                )
-                SidebarIcon(
-                    Icons.Outlined.Bookmarks,
-                    isSelected = selectedTab == AnisugTab.Bookmarks,
-                    onClick = { onTabSelect(AnisugTab.Bookmarks, null) }
-                )
                 val downloadTasks by DownloadManager.tasks.collectAsState()
                 val finishedDownloadCount = remember(downloadTasks) {
                     DownloadManager.countFinishedDownloads(downloadTasks)
                 }
-                SidebarIcon(
-                    Icons.Outlined.Download,
-                    isSelected = selectedTab == AnisugTab.Downloads,
-                    badgeCount = finishedDownloadCount,
-                    onClick = { onTabSelect(AnisugTab.Downloads, null) },
+                // Main nav + actions — vertical D-pad / keyboard chain
+                data class SidebarEntry(
+                    val selected: Boolean,
+                    val icon: androidx.compose.ui.graphics.vector.ImageVector,
+                    val selectedTint: Color = Color.White,
+                    val badgeCount: Int = 0,
+                    val badgeColor: Color = Color(0xFFBF80FF),
+                    val onClick: () -> Unit,
                 )
-                SidebarIcon(
-                    Icons.Default.ChatBubbleOutline,
-                    isSelected = false,
-                    badgeCount = chatUnreadCount,
-                    badgeColor = Color(0xFFE50914),
-                    onClick = onLiveChatClick,
+                val sidebarEntries = listOf(
+                    SidebarEntry(selectedTab == AnisugTab.Calendar, Icons.Outlined.CalendarToday) {
+                        onTabSelect(AnisugTab.Calendar, null)
+                    },
+                    SidebarEntry(
+                        selectedTab == AnisugTab.Home,
+                        Icons.Outlined.Home,
+                        selectedTint = Color.White,
+                    ) { onTabSelect(AnisugTab.Home, null) },
+                    SidebarEntry(selectedTab == AnisugTab.Search, Icons.Default.Search) {
+                        onTabSelect(AnisugTab.Search, null)
+                    },
+                    SidebarEntry(selectedTab == AnisugTab.Bookmarks, Icons.Outlined.Bookmarks) {
+                        onTabSelect(AnisugTab.Bookmarks, null)
+                    },
+                    SidebarEntry(
+                        selectedTab == AnisugTab.Downloads,
+                        Icons.Outlined.Download,
+                        badgeCount = finishedDownloadCount,
+                    ) { onTabSelect(AnisugTab.Downloads, null) },
+                    SidebarEntry(
+                        false,
+                        Icons.Default.ChatBubbleOutline,
+                        badgeCount = chatUnreadCount,
+                        badgeColor = Color(0xFFE50914),
+                    ) { onLiveChatClick() },
+                    SidebarEntry(
+                        false,
+                        Icons.Default.Notifications,
+                        badgeCount = announcementUnreadCount,
+                        badgeColor = Color(0xFFE50914),
+                    ) { onAnnouncementsClick() },
+                    SidebarEntry(false, Icons.Filled.Star) { onGamesClick() },
+                    SidebarEntry(false, Icons.Default.AutoAwesome) { onAiChatClick() },
+                    SidebarEntry(false, Icons.Outlined.Group) { onW2gClick() },
+                    SidebarEntry(selectedTab == AnisugTab.Settings, Icons.Outlined.Settings) {
+                        onTabSelect(AnisugTab.Settings, null)
+                    },
                 )
-                SidebarIcon(
-                    Icons.Default.Notifications,
-                    isSelected = false,
-                    badgeCount = announcementUnreadCount,
-                    badgeColor = Color(0xFFE50914),
-                    onClick = onAnnouncementsClick,
-                )
-                SidebarIcon(
-                    Icons.Filled.Star,
-                    isSelected = false,
-                    onClick = onGamesClick,
-                )
-                SidebarIcon(
-                    Icons.Default.AutoAwesome,
-                    isSelected = false,
-                    onClick = onAiChatClick,
-                )
-                SidebarIcon(
-                    Icons.Outlined.Group,
-                    isSelected = false,
-                    onClick = onW2gClick,
-                )
-                SidebarIcon(
-                    Icons.Outlined.Settings,
-                    isSelected = selectedTab == AnisugTab.Settings,
-                    onClick = { onTabSelect(AnisugTab.Settings, null) }
-                )
+                val sidebarFocus = remember { List(sidebarEntries.size) { FocusRequester() } }
+
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.focusGroup(),
+                ) {
+                    sidebarEntries.forEachIndexed { index, entry ->
+                        SidebarIcon(
+                            icon = entry.icon,
+                            isSelected = entry.selected,
+                            selectedTint = entry.selectedTint,
+                            badgeCount = entry.badgeCount,
+                            badgeColor = entry.badgeColor,
+                            modifier = Modifier.navFocusChain(index, sidebarFocus, horizontal = false),
+                            onClick = entry.onClick,
+                        )
+                    }
+                }
             }
 
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -2631,6 +2638,7 @@ private fun SidebarIcon(
     defaultTint: Color = Color.Gray.copy(alpha = 0.4f),
     badgeCount: Int = 0,
     badgeColor: Color = Color(0xFFBF80FF),
+    modifier: Modifier = Modifier,
     onClick: () -> Unit = {},
 ) {
     val animatedTint by animateColorAsState(
@@ -2645,7 +2653,7 @@ private fun SidebarIcon(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(
-            Modifier
+            modifier
                 .size(48.dp)
                 .clip(RoundedCornerShape(12.dp))
                 .background(animatedBg)
@@ -3069,6 +3077,26 @@ private fun AnisugBottomBar(
             )
     }
 
+    val barTabs = remember {
+        listOf(
+            AnisugTab.Calendar,
+            AnisugTab.Home,
+            AnisugTab.Search,
+            AnisugTab.Bookmarks,
+            AnisugTab.Settings,
+        )
+    }
+    val focusRequesters = remember { List(barTabs.size) { FocusRequester() } }
+    val barIcons = remember {
+        listOf(
+            Icons.Outlined.CalendarToday,
+            Icons.Outlined.Home,
+            Icons.Default.Search,
+            Icons.Outlined.Bookmarks,
+            Icons.Outlined.Settings,
+        )
+    }
+
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -3084,41 +3112,20 @@ private fun AnisugBottomBar(
                 .height(if (liquidGlass) 64.dp else 62.dp)
                 .clip(navShape)
                 .then(navMaterial)
+                .focusGroup()
                 .padding(horizontal = if (liquidGlass) 12.dp else 10.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Calendar | Home | Search | Bookmarks | Settings
-            BottomBarIcon(
-                Icons.Outlined.CalendarToday,
-                isSelected = selectedTab == AnisugTab.Calendar,
-                liquidGlass = liquidGlass,
-                onClick = { onTabSelect(AnisugTab.Calendar) }
-            )
-            BottomBarIcon(
-                Icons.Outlined.Home,
-                isSelected = selectedTab == AnisugTab.Home,
-                liquidGlass = liquidGlass,
-                onClick = { onTabSelect(AnisugTab.Home) }
-            )
-            BottomBarIcon(
-                Icons.Default.Search,
-                isSelected = selectedTab == AnisugTab.Search,
-                liquidGlass = liquidGlass,
-                onClick = { onTabSelect(AnisugTab.Search) }
-            )
-            BottomBarIcon(
-                Icons.Outlined.Bookmarks,
-                isSelected = selectedTab == AnisugTab.Bookmarks,
-                liquidGlass = liquidGlass,
-                onClick = { onTabSelect(AnisugTab.Bookmarks) }
-            )
-            BottomBarIcon(
-                Icons.Outlined.Settings,
-                isSelected = selectedTab == AnisugTab.Settings,
-                liquidGlass = liquidGlass,
-                onClick = { onTabSelect(AnisugTab.Settings) }
-            )
+            barTabs.forEachIndexed { index, tab ->
+                BottomBarIcon(
+                    barIcons[index],
+                    isSelected = selectedTab == tab,
+                    liquidGlass = liquidGlass,
+                    modifier = Modifier.navFocusChain(index, focusRequesters, horizontal = true),
+                    onClick = { onTabSelect(tab) },
+                )
+            }
         }
     }
 }
@@ -3156,33 +3163,33 @@ private fun NormalAnisugBottomBar(
                 )
             )
         )
+        val barTabs = remember {
+            listOf(
+                Triple(AnisugTab.Calendar, Icons.Outlined.CalendarToday, "Schedule"),
+                Triple(AnisugTab.Home, Icons.Outlined.Home, "Home"),
+                Triple(AnisugTab.Search, Icons.Default.Search, "Search"),
+                Triple(AnisugTab.Bookmarks, Icons.Outlined.Bookmarks, "Watchlist"),
+                Triple(AnisugTab.Settings, Icons.Outlined.Settings, "Settings"),
+            )
+        }
+        val focusRequesters = remember { List(barTabs.size) { FocusRequester() } }
+
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 8.dp, vertical = 4.dp)
-                .height(60.dp),
+                .height(60.dp)
+                .focusGroup(),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            BottomNavItem(Icons.Outlined.CalendarToday, "Schedule", selectedTab == AnisugTab.Calendar) {
-                onTabSelect(
-                    AnisugTab.Calendar
-                )
-            }
-            BottomNavItem(Icons.Outlined.Home, "Home", selectedTab == AnisugTab.Home) { onTabSelect(AnisugTab.Home) }
-            BottomNavItem(
-                Icons.Default.Search,
-                "Search",
-                selectedTab == AnisugTab.Search
-            ) { onTabSelect(AnisugTab.Search) }
-            BottomNavItem(Icons.Outlined.Bookmarks, "Watchlist", selectedTab == AnisugTab.Bookmarks) {
-                onTabSelect(
-                    AnisugTab.Bookmarks
-                )
-            }
-            BottomNavItem(Icons.Outlined.Settings, "Settings", selectedTab == AnisugTab.Settings) {
-                onTabSelect(
-                    AnisugTab.Settings
+            barTabs.forEachIndexed { index, (tab, icon, label) ->
+                BottomNavItem(
+                    icon = icon,
+                    label = label,
+                    isSelected = selectedTab == tab,
+                    modifier = Modifier.navFocusChain(index, focusRequesters, horizontal = true),
+                    onClick = { onTabSelect(tab) },
                 )
             }
         }
@@ -3194,6 +3201,7 @@ private fun RowScope.BottomNavItem(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     label: String,
     isSelected: Boolean,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     val tint by animateColorAsState(
@@ -3206,7 +3214,7 @@ private fun RowScope.BottomNavItem(
     )
 
     Column(
-        modifier = Modifier
+        modifier = modifier
             .weight(1f)
             .fillMaxHeight()
             .clip(RoundedCornerShape(14.dp))
@@ -3237,6 +3245,7 @@ private fun BottomBarIcon(
     selectedTint: Color = AppColors.accent,
     defaultTint: Color = AppColors.textMuted,
     liquidGlass: Boolean = false,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit = {}
 ) {
     val animatedTint by animateColorAsState(
@@ -3258,7 +3267,7 @@ private fun BottomBarIcon(
     )
 
     Box(
-        modifier = Modifier
+        modifier = modifier
             .size(48.dp)
             .clip(RoundedCornerShape(if (liquidGlass) 18.dp else 14.dp))
             .background(animatedBg)

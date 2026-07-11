@@ -11,38 +11,69 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.r3ap3redit.anisurgex.platform.isAndroidTvPlatform
 
+/**
+ * Clickable that participates in D-pad / keyboard focus on all platforms.
+ *
+ * Previously gated behind Android TV only, so phone bottom nav (and gamepads /
+ * remotes on non-TV devices) never got a focus target or focus ring.
+ * Focus ring only appears while focused — touch-only use is unchanged.
+ */
 fun Modifier.tvFocusableClick(
     enabled: Boolean = true,
     shape: Shape = RoundedCornerShape(8.dp),
     borderWidth: Dp = 2.dp,
+    focusColor: Color = Color.White.copy(alpha = 0.9f),
     onClick: () -> Unit,
 ): Modifier = composed {
-    if (!isAndroidTvPlatform) {
-        clickable(enabled = enabled, onClick = onClick)
-    } else {
-        var focused by remember { mutableStateOf(false) }
-        val interactionSource = remember { MutableInteractionSource() }
+    var focused by remember { mutableStateOf(false) }
+    val interactionSource = remember { MutableInteractionSource() }
 
-        this
-            .onFocusChanged { focused = it.isFocused }
-            .border(
-                width = if (focused) borderWidth else 0.dp,
-                color = if (focused) Color.White.copy(alpha = 0.9f) else Color.Transparent,
-                shape = shape,
-            )
-            .focusable(enabled = enabled, interactionSource = interactionSource)
-            .clickable(
-                enabled = enabled,
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = onClick,
-            )
-    }
+    this
+        .onFocusChanged { focused = it.isFocused }
+        .border(
+            width = if (focused) borderWidth else 0.dp,
+            color = if (focused) focusColor else Color.Transparent,
+            shape = shape,
+        )
+        .focusable(enabled = enabled, interactionSource = interactionSource)
+        .clickable(
+            enabled = enabled,
+            interactionSource = interactionSource,
+            indication = null,
+            onClick = onClick,
+        )
+}
+
+/**
+ * Wire left/right (or up/down) neighbors for a row/column of focus targets
+ * so D-pad moves predictably between nav items instead of jumping into content.
+ */
+fun Modifier.navFocusChain(
+    index: Int,
+    requesters: List<FocusRequester>,
+    horizontal: Boolean = true,
+): Modifier {
+    if (index !in requesters.indices) return this
+    val prev = requesters.getOrNull(index - 1)
+    val next = requesters.getOrNull(index + 1)
+    return this
+        .focusRequester(requesters[index])
+        .focusProperties {
+            if (horizontal) {
+                if (prev != null) left = prev
+                if (next != null) right = next
+            } else {
+                if (prev != null) up = prev
+                if (next != null) down = next
+            }
+        }
 }

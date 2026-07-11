@@ -9,6 +9,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
@@ -38,18 +39,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.r3ap3redit.anisurgex.ui.navFocusChain
+import com.r3ap3redit.anisurgex.ui.tvFocusableClick
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeEffect
-import com.r3ap3redit.anisurgex.ui.tvFocusableClick
 
 @Composable
 actual fun LiquidGlassBottomBar(
@@ -60,14 +62,15 @@ actual fun LiquidGlassBottomBar(
 ) {
     val tabs = remember {
         listOf(
-            BottomNavItem(AnisugTab.Calendar, Icons.Outlined.CalendarToday),
-            BottomNavItem(AnisugTab.Home, Icons.Outlined.Home),
-            BottomNavItem(AnisugTab.Search, Icons.Default.Search),
-            BottomNavItem(AnisugTab.Bookmarks, Icons.Outlined.Bookmarks),
-            BottomNavItem(AnisugTab.Settings, Icons.Outlined.Settings)
+            BottomNavItem(AnisugTab.Calendar, Icons.Outlined.CalendarToday, "Schedule"),
+            BottomNavItem(AnisugTab.Home, Icons.Outlined.Home, "Home"),
+            BottomNavItem(AnisugTab.Search, Icons.Default.Search, "Search"),
+            BottomNavItem(AnisugTab.Bookmarks, Icons.Outlined.Bookmarks, "Watchlist"),
+            BottomNavItem(AnisugTab.Settings, Icons.Outlined.Settings, "Settings"),
         )
     }
     val selectedIndex = tabs.indexOfFirst { it.tab == selectedTab }.coerceAtLeast(0)
+    val focusRequesters = remember { List(tabs.size) { FocusRequester() } }
 
     Box(
         modifier = modifier
@@ -83,12 +86,15 @@ actual fun LiquidGlassBottomBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .widthIn(max = 420.dp)
+                .focusGroup()
         ) {
             tabs.forEachIndexed { index, item ->
                 BlurNavIcon(
                     icon = item.icon,
+                    contentDescription = item.label,
                     isSelected = index == selectedIndex,
-                    onClick = { onTabSelect(item.tab) }
+                    modifier = Modifier.navFocusChain(index, focusRequesters, horizontal = true),
+                    onClick = { onTabSelect(item.tab) },
                 )
             }
         }
@@ -127,7 +133,6 @@ private fun BlurPillSurface(
             }
         }
         val selectedOffsetDp = with(density) { selectedOffsetPx.toDp() }
-        val pillWidthDp = with(density) { tabWidth.toDp() }
 
         // ── Outer pill container with 20% blur ─────────────────────────
         Row(
@@ -150,7 +155,7 @@ private fun BlurPillSurface(
             content = content
         )
 
-        // ── Sliding active indicator pill ───────────────────────────────
+        // Indicator is decorative only — must not intercept focus/clicks
         Box(
             modifier = Modifier
                 .padding(horizontal = 4.dp)
@@ -167,7 +172,9 @@ private fun BlurPillSurface(
 @Composable
 internal fun RowScope.BlurNavIcon(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
+    contentDescription: String?,
     isSelected: Boolean,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     val animatedTint by animateColorAsState(
@@ -180,7 +187,7 @@ internal fun RowScope.BlurNavIcon(
     )
 
     Box(
-        modifier = Modifier
+        modifier = modifier
             .weight(1f)
             .height(56.dp)
             .graphicsLayer { scaleX = animatedScale; scaleY = animatedScale }
@@ -189,7 +196,7 @@ internal fun RowScope.BlurNavIcon(
     ) {
         Icon(
             imageVector = icon,
-            contentDescription = null,
+            contentDescription = contentDescription,
             tint = animatedTint,
             modifier = Modifier.size(22.dp)
         )
@@ -198,5 +205,6 @@ internal fun RowScope.BlurNavIcon(
 
 internal data class BottomNavItem(
     val tab: AnisugTab,
-    val icon: androidx.compose.ui.graphics.vector.ImageVector
+    val icon: androidx.compose.ui.graphics.vector.ImageVector,
+    val label: String,
 )
