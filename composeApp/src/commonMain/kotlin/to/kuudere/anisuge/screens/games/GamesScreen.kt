@@ -673,24 +673,54 @@ private fun MinesGame(viewModel: GamesViewModel, state: GamesUiState) {
     bet = bet.coerceIn(1, maxBet)
 
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        if (game == null || game.state != "playing") {
-            if (game != null) {
-                ResultPanel(
-                    title = when (game.state) {
-                        "lost" -> "Mine hit"
-                        "won" -> "Board cleared"
-                        "cashed_out" -> "Cashed out"
-                        else -> "Round ended"
-                    },
-                    body = state.minesCashoutResult?.let { "Won ${BELI_SYMBOL}${it.winAmount} at x${formatMultiplier(it.multiplier)}" }
-                        ?: state.minesRevealResult?.let { "Payout ${BELI_SYMBOL}${it.winAmount}" }
-                        ?: "Start a fresh board.",
-                    positive = game.state != "lost",
-                )
-                OutlinedButton(onClick = viewModel::resetMines, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(8.dp)) {
-                    Text("New Mines Round", color = Color.White)
-                }
+        val isPlaying = game?.state == "playing"
+        val showEndedBoard = game != null && !isPlaying && (game.flashMines || game.revealedTiles.isNotEmpty())
+
+        if (game != null && !isPlaying) {
+            val cashout = state.minesCashoutResult
+            val revealWin = state.minesRevealResult?.takeIf { it.state == "won" }
+            val totalReturned = cashout?.winAmount
+                ?: revealWin?.winAmount
+                ?: 0
+            val profit = minesProfit(game.bet, totalReturned)
+            ResultPanel(
+                title = when (game.state) {
+                    "lost" -> "Mine hit"
+                    "won" -> "Board cleared"
+                    "cashed_out" -> "Cashed out"
+                    else -> "Round ended"
+                },
+                body = when {
+                    game.state == "lost" -> "Bet lost. Mines flash for ~1s."
+                    cashout != null -> {
+                        val mult = formatMultiplier(cashout.multiplier)
+                        if (profit > 0) {
+                            "+${BELI_SYMBOL}$profit profit · ${BELI_SYMBOL}$totalReturned returned (x$mult)"
+                        } else {
+                            "${BELI_SYMBOL}$totalReturned returned at x$mult"
+                        }
+                    }
+                    revealWin != null -> {
+                        if (profit > 0) {
+                            "+${BELI_SYMBOL}$profit profit · ${BELI_SYMBOL}$totalReturned returned"
+                        } else {
+                            "Payout ${BELI_SYMBOL}$totalReturned"
+                        }
+                    }
+                    else -> "Start a fresh board."
+                },
+                positive = game.state != "lost",
+            )
+            // Keep board on-screen during the 0.9s mine flash (minesweeper-style).
+            if (showEndedBoard) {
+                MinesBoard(game = game, busy = true, onReveal = {})
             }
+            OutlinedButton(onClick = viewModel::resetMines, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(8.dp)) {
+                Text("New Mines Round", color = Color.White)
+            }
+        }
+
+        if (game == null || !isPlaying) {
             BetStepper(bet = bet, maxBet = maxBet, onChange = { bet = it })
             RiskInfoRow("10 bombs", "40% of the board", "Fixed house odds")
             Button(
@@ -703,10 +733,16 @@ private fun MinesGame(viewModel: GamesViewModel, state: GamesUiState) {
                 Text("Start Mines", fontWeight = FontWeight.Bold, color = Color.Black)
             }
         } else {
+            val cashoutTotal = minesCashoutTotal(game.bet, game.currentMultiplier)
+            val profit = minesProfit(game.bet, cashoutTotal)
             RoundInfoRow(
                 left = "Bet ${BELI_SYMBOL}${game.bet}",
                 center = "x${formatMultiplier(game.currentMultiplier)}",
-                right = "Next x${formatMultiplier(game.nextMultiplier)}",
+                right = if (game.revealedTiles.isEmpty()) {
+                    "Next x${formatMultiplier(game.nextMultiplier)}"
+                } else {
+                    "+${BELI_SYMBOL}$profit now"
+                },
             )
             MinesBoard(game = game, busy = busy, onReveal = viewModel::revealMinesTile)
             Button(
@@ -716,7 +752,12 @@ private fun MinesGame(viewModel: GamesViewModel, state: GamesUiState) {
                 shape = RoundedCornerShape(8.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFD166)),
             ) {
-                Text("Cash Out ${BELI_SYMBOL}${(game.bet * game.currentMultiplier).toInt()}", color = Color.Black, fontWeight = FontWeight.Bold)
+                val label = if (profit > 0) {
+                    "Cash Out +${BELI_SYMBOL}$profit  (${BELI_SYMBOL}$cashoutTotal total)"
+                } else {
+                    "Cash Out ${BELI_SYMBOL}$cashoutTotal"
+                }
+                Text(label, color = Color.Black, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -730,7 +771,8 @@ private fun MinesBoard(game: MinesGameState, busy: Boolean, onReveal: (Int) -> U
                 repeat(game.gridSize) { x ->
                     val index = y * game.gridSize + x
                     val revealed = index in game.revealedTiles
-                    val mine = index in game.mineTiles
+                    // Only show mines during the short flash after round end.
+                    val mine = game.flashMines && index in game.mineTiles
                     Box(
                         modifier = Modifier
                             .weight(1f)

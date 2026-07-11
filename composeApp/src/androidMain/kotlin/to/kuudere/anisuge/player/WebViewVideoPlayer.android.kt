@@ -146,21 +146,33 @@ private val FLIX_IF_BRIDGE_JS = """
     }
     retryConnect(connectionDelay);
 
-    // Listen for messages from the iframe
+    // Listen for messages from the iframe (several host payload shapes)
     window.addEventListener('message', function(event) {
       var data = event.data;
-      if (!data || typeof data !== 'object') return;
+      if (!data) return;
+      if (typeof data === 'string') {
+        try { data = JSON.parse(data); } catch (e) { return; }
+      }
+      if (typeof data !== 'object') return;
 
-      var status = data.playerStatus;
+      var status = data.playerStatus || data.status || (data.data && data.data.status);
       var time = data.currentTime;
       var dur = data.duration;
+      if (typeof time !== 'number' && data.time != null) time = Number(data.time);
+      if (typeof time !== 'number' && data.data && data.data.position != null) time = Number(data.data.position);
+      if (typeof time !== 'number' && data.data && data.data.currentTime != null) time = Number(data.data.currentTime);
+      if (typeof dur !== 'number' && data.data && data.data.duration != null) dur = Number(data.data.duration);
 
-      if (status === 'Playing') { Android.onPlay(); }
-      else if (status === 'Paused') { Android.onPause(); }
-      else if (status === 'Ended') { Android.onEnded(); }
-      else if (status === 'Ready') { Android.onReady(); }
+      // Some embeds report ms; normalize to seconds when clearly ms-scale.
+      if (typeof time === 'number' && isFinite(time) && time > 36000) time = time / 1000;
+      if (typeof dur === 'number' && isFinite(dur) && dur > 36000) dur = dur / 1000;
 
-      if (typeof time === 'number' && isFinite(time)) {
+      if (status === 'Playing' || status === 'playing' || status === 'play') { Android.onPlay(); }
+      else if (status === 'Paused' || status === 'paused' || status === 'pause') { Android.onPause(); }
+      else if (status === 'Ended' || status === 'ended' || status === 'complete' || status === 'finished') { Android.onEnded(); }
+      else if (status === 'Ready' || status === 'ready') { Android.onReady(); }
+
+      if (typeof time === 'number' && isFinite(time) && time >= 0) {
         Android.onTimeUpdate(time);
       }
       if (typeof dur === 'number' && isFinite(dur) && dur > 0) {
@@ -332,14 +344,25 @@ private class PlayerBridge(
     @JavascriptInterface fun onPause()                { state.isPaused = true; state.isPlaying = false }
     @JavascriptInterface fun onEnded()                { state.isPlaying = false; onFinishedCallback?.invoke() }
     @JavascriptInterface fun onBuffering(buffering: Boolean) { state.isBuffering = buffering }
-    @JavascriptInterface fun onDuration(dur: Double)  { state.duration = dur; if (dur > state.peakPlaybackDuration) state.peakPlaybackDuration = dur }
+    /** Normalize ms→seconds if the embed reports millisecond timestamps. */
+    private fun normalizePlaybackSeconds(value: Double): Double {
+        // > 10h as seconds is unrealistic for episode embeds; treat as ms.
+        return if (value > 36_000.0) value / 1000.0 else value
+    }
+
+    @JavascriptInterface fun onDuration(dur: Double) {
+        val seconds = normalizePlaybackSeconds(dur)
+        state.duration = seconds
+        if (seconds > state.peakPlaybackDuration) state.peakPlaybackDuration = seconds
+    }
     @JavascriptInterface fun onTimeUpdate(pos: Double) {
-        state.position = pos
-        if (pos > state.peakPlaybackPosition) state.peakPlaybackPosition = pos
-        val whole = pos.toInt()
+        val seconds = normalizePlaybackSeconds(pos)
+        state.position = seconds
+        if (seconds > state.peakPlaybackPosition) state.peakPlaybackPosition = seconds
+        val whole = seconds.toInt()
         if (whole >= 0 && whole / 5 != lastLoggedPosition / 5) {
             lastLoggedPosition = whole
-            Log.d(TAG, "megaplay progress position=$pos duration=${state.duration}")
+            Log.d(TAG, "webview progress position=$seconds duration=${state.duration}")
         }
     }
     @JavascriptInterface fun onError(msg: String) {

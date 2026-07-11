@@ -2750,7 +2750,7 @@ fun WatchVideoPlayer(
             }
 
             var lastEmbedProgressSaveBucket by remember(embedUrl, uiState.currentEpisodeNumber) { mutableStateOf(-1) }
-            // Wall-clock fallback for cross-origin iframes (e.g. aniko) that
+            // Wall-clock fallback for cross-origin iframes (e.g. aniko / flix-if) that
             // can't report position through the JS bridge.
             var embedWallClockPosition by remember(embedUrl, uiState.currentEpisodeNumber) { mutableStateOf(0.0) }
             LaunchedEffect(embedUrl, uiState.currentEpisodeNumber, uiState.targetLang) {
@@ -2774,6 +2774,20 @@ fun WatchVideoPlayer(
                     if (bucket != lastEmbedProgressSaveBucket) {
                         lastEmbedProgressSaveBucket = bucket
                         viewModel.saveProgress(effectivePosition, duration, uiState.targetLang ?: "sub")
+                        val watchedPercent = if (duration > 0.0) {
+                            (effectivePosition / duration) * 100.0
+                        } else {
+                            0.0
+                        }
+                        // Same completion path as HLS player so flix-if grants berries + XP.
+                        if (watchedPercent >= uiState.syncPercentage) {
+                            val anime = uiState.episodeData?.anime
+                            viewModel.markEpisodeWatched(
+                                anilistId = anime?.anilistId ?: uiState.episodeData?.anilistId,
+                                malId = anime?.malId ?: uiState.episodeData?.malId,
+                                totalEpisodes = anime?.epCount,
+                            )
+                        }
                     }
                 }
             }
@@ -2848,20 +2862,38 @@ fun WatchVideoPlayer(
                 modifier = Modifier.fillMaxSize(),
                 headers = null,
                 onFinished = {
-                    val effectivePos = if (embedPlayerState.position >= 5.0) embedPlayerState.position
-                    else embedWallClockPosition
-                    val effectiveDur = maxOf(embedPlayerState.duration, embedPlayerState.peakPlaybackDuration)
-                        .takeIf { it > 0 } ?: (effectivePos + 120.0)
+                    val rawPos = if (embedPlayerState.position >= 5.0) embedPlayerState.position
+                    else maxOf(embedWallClockPosition, embedPlayerState.peakPlaybackPosition)
+                    val rawDur = maxOf(embedPlayerState.duration, embedPlayerState.peakPlaybackDuration)
+                        .takeIf { it > 0 }
+                    // Force a completion-ratio progress save so flix-if/embeds still grant berries
+                    // even when duration never arrived (estimated) or position stalled near the end.
+                    val completeDur = when {
+                        rawDur != null && rawDur > 0 -> rawDur
+                        rawPos > 0 -> rawPos / 0.90
+                        else -> 120.0
+                    }
+                    val completePos = maxOf(rawPos, completeDur * 0.92)
+                    viewModel.flushWatchProgress(
+                        completePos,
+                        completeDur,
+                        uiState.targetLang ?: "sub",
+                    )
+                    val anime = uiState.episodeData?.anime
+                    viewModel.markEpisodeWatched(
+                        anilistId = anime?.anilistId ?: uiState.episodeData?.anilistId,
+                        malId = anime?.malId ?: uiState.episodeData?.malId,
+                        totalEpisodes = anime?.epCount,
+                    )
                     if (uiState.sleepAfterEpisode) {
                         embedPlayerState.pauseRequested = true
                         viewModel.setSleepAfterEpisode(false)
                         embedPlayerState.indicatorText = "Sleep timer finished"
-                        viewModel.flushWatchProgress(effectivePos, effectiveDur, uiState.targetLang ?: "sub")
                     } else {
                         viewModel.tryAutoAdvanceToNextEpisode(
-                            effectivePos,
-                            effectiveDur,
-                            embedPlayerState.peakPlaybackPosition,
+                            completePos,
+                            completeDur,
+                            maxOf(embedPlayerState.peakPlaybackPosition, completePos),
                             embedPlayerState.lastUserSeekAtMs,
                         )
                     }

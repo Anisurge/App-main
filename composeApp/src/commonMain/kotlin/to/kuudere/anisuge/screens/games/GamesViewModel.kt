@@ -130,6 +130,8 @@ class GamesViewModel(
         viewModelScope.launch {
             bffGamesService.revealMinesTile(mines.gameId, tileIndex).fold(
                 onSuccess = { result ->
+                    val profit = minesProfit(mines.bet, result.winAmount)
+                    val ended = result.state != "playing"
                     state = state.copy(
                         busyAction = null,
                         minesState = mines.copy(
@@ -138,16 +140,24 @@ class GamesViewModel(
                             state = result.state,
                             revealedTiles = result.revealedTiles.toSet(),
                             mineTiles = result.mineTiles.toSet(),
+                            flashMines = ended && result.mineTiles.isNotEmpty(),
                         ),
                         minesRevealResult = result,
-                        status = if (result.state != "playing") state.status?.copy(coins = result.coins) else state.status,
+                        status = if (ended) state.status?.copy(coins = result.coins) else state.status,
                         toast = when {
                             result.isMine -> "Mine hit. Bet lost."
-                            result.state == "won" -> "Board cleared: +${result.winAmount}"
-                            else -> "Safe tile"
+                            result.state == "won" -> "Board cleared: +$profit profit"
+                            else -> {
+                                val nextTotal = minesCashoutTotal(mines.bet, result.currentMultiplier)
+                                val nextProfit = minesProfit(mines.bet, nextTotal)
+                                if (nextProfit > 0) "Safe · cash out +$nextProfit" else "Safe tile"
+                            }
                         },
                     )
-                    if (result.state != "playing") loadStatus(quiet = true)
+                    if (ended) {
+                        loadStatus(quiet = true)
+                        hideMinesAfterFlash(mines.gameId)
+                    }
                 },
                 onFailure = { e -> fail(e.message) },
             )
@@ -162,6 +172,7 @@ class GamesViewModel(
         viewModelScope.launch {
             bffGamesService.cashoutMines(mines.gameId).fold(
                 onSuccess = { result ->
+                    val profit = minesProfit(mines.bet, result.winAmount)
                     state = state.copy(
                         busyAction = null,
                         minesState = mines.copy(
@@ -170,15 +181,37 @@ class GamesViewModel(
                             nextMultiplier = 0.0,
                             revealedTiles = result.revealedTiles.toSet(),
                             mineTiles = result.mineTiles.toSet(),
+                            flashMines = result.mineTiles.isNotEmpty(),
                         ),
                         minesCashoutResult = result,
                         status = state.status?.copy(coins = result.coins),
-                        toast = "Cashed out ${result.winAmount} Berries",
+                        toast = if (profit > 0) {
+                            "Cashed out +$profit profit (${result.winAmount} returned)"
+                        } else {
+                            "Cashed out ${result.winAmount} Berries"
+                        },
                     )
                     loadStatus(quiet = true)
+                    hideMinesAfterFlash(mines.gameId)
                 },
                 onFailure = { e -> fail(e.message) },
             )
+        }
+    }
+
+    /** Briefly show mine locations (minesweeper-style), then hide. */
+    private fun hideMinesAfterFlash(gameId: String) {
+        viewModelScope.launch {
+            delay(900)
+            val current = state.minesState
+            if (current?.gameId == gameId && current.flashMines) {
+                state = state.copy(
+                    minesState = current.copy(
+                        flashMines = false,
+                        mineTiles = emptySet(),
+                    ),
+                )
+            }
         }
     }
 
@@ -465,7 +498,22 @@ data class MinesGameState(
     val state: String,
     val revealedTiles: Set<Int>,
     val mineTiles: Set<Int>,
+    /** True while mines are briefly revealed after round end. */
+    val flashMines: Boolean = false,
 )
+
+/** Total berries returned on cashout (includes stake). */
+internal fun minesCashoutTotal(bet: Int, multiplier: Double): Int =
+    kotlin.math.floor(bet * multiplier).toInt().coerceAtLeast(0)
+
+internal fun minesCashoutTotal(bet: Int, winAmount: Int): Int = winAmount.coerceAtLeast(0)
+
+/** Net profit after stake was already deducted at start. */
+internal fun minesProfit(bet: Int, cashoutTotal: Int): Int =
+    (cashoutTotal - bet).coerceAtLeast(0)
+
+internal fun minesProfit(bet: Int, multiplier: Double): Int =
+    minesProfit(bet, minesCashoutTotal(bet, multiplier))
 
 data class CrashGameState(
     val gameId: String,
