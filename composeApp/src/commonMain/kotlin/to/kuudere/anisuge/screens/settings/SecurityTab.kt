@@ -54,6 +54,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.r3ap3redit.anisurgex.platform.QrCodeImage
@@ -228,7 +229,7 @@ fun SecurityTab(
                     )
                     Spacer(Modifier.height(14.dp))
                     PrimaryButton(
-                        label = "Generate new backup codes",
+                        label = "New backup codes",
                         onClick = onRegenerateBackupCodes,
                         enabled = !isBusy && codeField.isNotBlank(),
                         loading = isBusy,
@@ -236,7 +237,7 @@ fun SecurityTab(
                     )
                     Spacer(Modifier.height(8.dp))
                     DangerOutlinedButton(
-                        label = "Disable two-factor",
+                        label = "Disable 2FA",
                         onClick = onDisable,
                         enabled = !isBusy && passwordField.isNotBlank() && codeField.isNotBlank(),
                         loading = isBusy,
@@ -721,7 +722,14 @@ private fun PrimaryButton(
                 Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
             }
-            Text(label, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text(
+                label,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
@@ -744,12 +752,20 @@ private fun SecondaryButton(
             disabledContentColor = AppColors.textDim,
         ),
         border = BorderStroke(1.dp, AppColors.border),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 8.dp),
     ) {
         if (icon != null) {
             Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp), tint = AppColors.accent)
             Spacer(Modifier.width(6.dp))
         }
-        Text(label, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        Text(
+            label,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -782,7 +798,14 @@ private fun DangerOutlinedButton(
             )
             Spacer(Modifier.width(8.dp))
         }
-        Text(label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        Text(
+            label,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
