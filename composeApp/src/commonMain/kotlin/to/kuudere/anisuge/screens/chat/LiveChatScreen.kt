@@ -247,39 +247,43 @@ fun LiveChatScreen(
         }
     }
 
-    // Deep-link / notification: adopt ViewModel highlight target into local flash state
-    LaunchedEffect(state.highlightMessageId) {
+    // Deep-link / notification: wait until history is ready, then scroll + flash the message.
+    LaunchedEffect(state.highlightMessageId, state.isLoading, displayMessages.size) {
         val targetId = state.highlightMessageId ?: return@LaunchedEffect
-        highlightMessageId = targetId
-        viewModel.clearHighlightMessage()
-    }
+        if (state.isLoading) return@LaunchedEffect
 
-    // Scroll to highlighted message with flash — load older pages if needed
-    LaunchedEffect(highlightMessageId) {
-        val targetId = highlightMessageId ?: return@LaunchedEffect
         var idx = displayMessages.indexOfFirst { it.id == targetId }
-        // If not found, load older messages until we find it or run out
-        if (idx < 0 && state.hasMoreOlder && !state.isLoadingOlder) {
-            viewModel.loadOlderMessages()
-            delay(800)
+        var attempts = 0
+        while (idx < 0 && state.hasMoreOlder && attempts < 8) {
+            if (!state.isLoadingOlder) {
+                viewModel.loadOlderMessages()
+            }
+            delay(500)
             idx = displayMessages.indexOfFirst { it.id == targetId }
+            attempts++
         }
-        if (idx < 0 && state.hasMoreOlder && !state.isLoadingOlder) {
-            viewModel.loadOlderMessages()
-            delay(800)
-            idx = displayMessages.indexOfFirst { it.id == targetId }
-        }
+
         if (idx < 0) {
-            highlightMessageId = null
+            // Message may already be in the latest page but list not composed yet
+            delay(300)
+            idx = displayMessages.indexOfFirst { it.id == targetId }
+        }
+
+        if (idx < 0) {
+            viewModel.clearHighlightMessage()
             return@LaunchedEffect
         }
-        listState.animateScrollToItem(idx)
-        delay(300)
-        highlightMessageId = null
-        delay(150)
+
         highlightMessageId = targetId
-        delay(150)
+        listState.animateScrollToItem(idx)
+        // Flash highlight so the tagged/replied message is obvious
+        delay(400)
         highlightMessageId = null
+        delay(120)
+        highlightMessageId = targetId
+        delay(900)
+        highlightMessageId = null
+        viewModel.clearHighlightMessage()
     }
 
     state.selectedMember?.let { member ->
