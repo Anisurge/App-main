@@ -22,6 +22,8 @@ kotlinx-datetime = "0.6.1"
 okio = "3.9.0"
 okhttp = "5.0.0-alpha.14"
 media3 = "1.5.1"
+play-services-cast = "21.5.0"
+mediarouter = "1.7.0"
 ffmpeg-kit = "6.0"
 jave = "3.5.0"
 haze = "1.6.0"
@@ -49,6 +51,9 @@ androidx-media3-ui = { module = "androidx.media3:media3-ui", version.ref = "medi
 androidx-media3-transformer = { module = "androidx.media3:media3-transformer", version.ref = "media3" }
 androidx-media3-muxer = { module = "androidx.media3:media3-muxer", version.ref = "media3" }
 androidx-media3-session = { module = "androidx.media3:media3-session", version.ref = "media3" }
+# Google Cast (Chromecast / Cast-enabled TVs)
+play-services-cast-framework = { module = "com.google.android.gms:play-services-cast-framework", version.ref = "play-services-cast" }
+androidx-mediarouter = { module = "androidx.mediarouter:mediarouter", version.ref = "mediarouter" }
 rxffmpeg = { module = "com.github.microshow:RxFFmpeg", version = "4.9.0" }
 # Coroutines
 kotlinx-coroutines-swing = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-swing", version.ref = "kotlinx-coroutines" }

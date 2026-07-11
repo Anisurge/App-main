@@ -62,6 +62,14 @@ class AnisurgeApplication : Application() {
             apiKey = BuildConfig.CRASH_REPORTER_API_KEY.ifBlank { null }
         )
 
+        // Warm Google Cast context early so the device picker is ready on the watch screen.
+        // Failures are non-fatal (e.g. missing Play Services on some devices).
+        try {
+            com.google.android.gms.cast.framework.CastContext.getSharedInstance(this)
+        } catch (e: Exception) {
+            android.util.Log.w("AnisurgeCast", "CastContext init skipped: ${e.message}")
+        }
+
         // Keep the crash reporter's auth token in sync with the session store.
         // This allows the CrashActivity (running in :crash process) to send
         // authenticated crash reports even though it can't access DataStore.

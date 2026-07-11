@@ -53,6 +53,8 @@ import com.r3ap3redit.anisurgex.platform.isAndroidPlatform
 import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.platform.isDesktopPlatform
 import com.r3ap3redit.anisurgex.platform.isAndroidTvPlatform
+import com.r3ap3redit.anisurgex.platform.CastMediaRequest
+import com.r3ap3redit.anisurgex.platform.rememberCastManager
 import com.r3ap3redit.anisurgex.platform.rememberPipManager
 import com.r3ap3redit.anisurgex.player.PlayerControls
 import com.r3ap3redit.anisurgex.player.StreamProxy
@@ -3367,6 +3369,80 @@ fun WatchVideoPlayer(
             }
 
             val pipManager = rememberPipManager()
+            val castManager = rememberCastManager()
+            val castSession = castManager.state()
+
+            // Mirror Cast remote state into playerState so existing controls work unchanged.
+            var wasCasting by remember { mutableStateOf(false) }
+            LaunchedEffect(
+                castSession.isCasting,
+                castSession.isConnected,
+                castSession.positionSec,
+                castSession.durationSec,
+                castSession.isPlaying,
+                castSession.isBuffering,
+                castSession.error,
+                castSession.deviceName,
+            ) {
+                val casting = castSession.isCasting
+                playerState.isRemoteCasting = casting
+                if (casting) {
+                    if (!wasCasting) {
+                        // Entering cast: clear local pause flag so we don't immediately pause the TV
+                        // (load request autoplays). Local mpv stays paused via isRemoteCasting.
+                        playerState.pauseRequested = false
+                        wasCasting = true
+                    }
+                    playerState.isPlaying = castSession.isPlaying
+                    playerState.isPaused = !castSession.isPlaying
+                    // Do not keep overwriting pauseRequested — user toggles drive Cast commands.
+                    // Icon uses isPlaying while casting (see PlayerControls).
+                    playerState.isBuffering = castSession.isBuffering
+                    playerState.hasLoadedMedia = true
+                    if (castSession.positionSec > 0 || castSession.durationSec > 0) {
+                        playerState.position = castSession.positionSec
+                        if (castSession.durationSec > 0) {
+                            playerState.duration = castSession.durationSec
+                        }
+                    }
+                    val device = castSession.deviceName
+                    if (device != null) {
+                        playerState.indicatorText = "Casting to $device"
+                    }
+                } else {
+                    if (wasCasting) {
+                        // Resume local player at last cast position.
+                        playerState.seekTarget = castSession.positionSec.takeIf { it > 0 }
+                            ?: playerState.position
+                        playerState.pauseRequested = false
+                        playerState.indicatorText = null
+                        wasCasting = false
+                    }
+                    playerState.isRemoteCasting = false
+                }
+                castSession.error?.let { err ->
+                    playerState.indicatorText = err
+                }
+            }
+
+            // Forward play/pause from controls → Cast only when UI disagrees with remote.
+            LaunchedEffect(playerState.pauseRequested, castSession.isCasting, castSession.isPlaying) {
+                if (!castSession.isCasting) return@LaunchedEffect
+                val wantPause = playerState.pauseRequested
+                val remotePaused = !castSession.isPlaying
+                if (wantPause == remotePaused) return@LaunchedEffect
+                if (wantPause) castManager.pause() else castManager.play()
+            }
+
+            // Forward seeks from controls → Cast.
+            LaunchedEffect(playerState.seekTarget, castSession.isCasting) {
+                val target = playerState.seekTarget ?: return@LaunchedEffect
+                if (!castSession.isCasting) return@LaunchedEffect
+                playerState.lastUserSeekAtMs = Clock.System.now().toEpochMilliseconds()
+                castManager.seek(target)
+                playerState.position = target
+                playerState.seekTarget = null
+            }
 
             // Only attach focusRequester + focusable on desktop to avoid unnecessary
             // focus system work (and potential requestFocus during teardown) on phones.
@@ -3629,6 +3705,48 @@ fun WatchVideoPlayer(
                     isSyncingMAL = uiState.isSyncingMal,
                     isSyncingAniList = uiState.isSyncingAnilist,
                     pipManager = pipManager,
+                    castManager = castManager,
+                    castSession = castSession,
+                    onCastClick = {
+                        if (castSession.isCasting || castSession.isConnected) {
+                            // Second tap: stop cast and return to phone.
+                            castManager.disconnect()
+                        } else {
+                            val streamUrl = currentUrl
+                            if (streamUrl.isNullOrBlank()) {
+                                playerState.indicatorText = "Nothing to cast"
+                            } else {
+                                val epLabel = "Episode ${uiState.currentEpisodeNumber}"
+                                val castTitle = title.ifBlank {
+                                    uiState.offlineTitle ?: "Anime"
+                                }
+                                // Prefer player-loaded tracks; fall back to API list so Cast always
+                                // gets ASS/VTT URLs even if mpv hasn't finished sub-add yet.
+                                val subs = playerState.allSubUrls.orEmpty().ifEmpty {
+                                    uiState.availableSubtitles.mapNotNull { sub ->
+                                        val u = sub.url?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                                        Triple(
+                                            u,
+                                            sub.title ?: sub.resolvedLang ?: "Subtitle",
+                                            u == uiState.currentSubtitleUrl || sub.is_default == true,
+                                        )
+                                    }
+                                }
+                                castManager.castMedia(
+                                    CastMediaRequest(
+                                        url = streamUrl,
+                                        headers = streamHeaders,
+                                        title = castTitle,
+                                        subtitle = epLabel,
+                                        startPositionSec = playerState.position.coerceAtLeast(0.0),
+                                        subtitles = subs,
+                                        imageUrl = uiState.episodeData?.anime?.imageUrl
+                                            ?: uiState.episodeData?.anime?.bannerUrl,
+                                    )
+                                )
+                            }
+                        }
+                    },
                     showLibraryActions = showPlayerLibraryActions,
                     showFullscreenButton = showFullscreenButton,
                     compactControls = compactControls,

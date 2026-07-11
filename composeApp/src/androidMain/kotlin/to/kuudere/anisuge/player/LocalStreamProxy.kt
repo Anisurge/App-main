@@ -14,4 +14,9 @@ actual object StreamProxy {
     actual fun release(url: String) {
         proxy.release(url)
     }
+
+    /** Chromecast-reachable proxy URL (phone LAN IP). Null if no Wi‑Fi IPv4. */
+    fun castProxyUrl(url: String, headers: Map<String, String>?): String? {
+        return proxy.castProxyUrl(url, headers)
+    }
 }

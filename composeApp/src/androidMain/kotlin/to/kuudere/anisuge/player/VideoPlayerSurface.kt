@@ -286,7 +286,7 @@ actual fun VideoPlayerSurface(
                 return false
             }
             init {
-                addView(inner, LayoutParams(MATCH_PARENT, MATCH_PARENT))
+                addView(inner, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
             }
         }
     }
@@ -690,7 +690,14 @@ actual fun VideoPlayerSurface(
         }
     }
 
-    LaunchedEffect(state.pauseRequested) {
+    LaunchedEffect(state.pauseRequested, state.isRemoteCasting) {
+        if (state.isRemoteCasting) {
+            // Cast owns playback — keep local mpv paused so audio does not double-play.
+            withContext(Dispatchers.IO) {
+                runCatching { MPVLib.setOptionString("pause", "yes") }
+            }
+            return@LaunchedEffect
+        }
         state.isPaused = state.pauseRequested
         withContext(Dispatchers.IO) {
             MPVLib.setOptionString("pause", if (state.pauseRequested) "yes" else "no")
@@ -732,6 +739,8 @@ actual fun VideoPlayerSurface(
 
     LaunchedEffect(state.seekTarget) {
         val target = state.seekTarget ?: return@LaunchedEffect
+        // While casting, WatchScreen forwards seeks to Cast; do not scrub local mpv.
+        if (state.isRemoteCasting) return@LaunchedEffect
         state.lastUserSeekAtMs = kotlinx.datetime.Clock.System.now().toEpochMilliseconds()
         state.seekTarget = null
         isSeeking.value = true

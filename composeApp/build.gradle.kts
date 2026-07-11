@@ -186,6 +186,12 @@ kotlin {
             implementation(libs.androidx.media3.transformer)
             implementation(libs.rxffmpeg)
 
+            // Google Cast (Chromecast / Cast TVs) — stream URL casting, not iframe
+            implementation(libs.play.services.cast.framework)
+            implementation(libs.androidx.mediarouter)
+            // MediaRouteChooserDialog extends AppCompatDialog
+            implementation("androidx.appcompat:appcompat:1.7.0")
+
             // SAF Document access
             implementation("androidx.documentfile:documentfile:1.0.1")
 

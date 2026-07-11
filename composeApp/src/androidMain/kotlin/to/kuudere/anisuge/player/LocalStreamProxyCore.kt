@@ -43,6 +43,16 @@ internal class LocalStreamProxy {
     @Volatile
     private var serverPort: Int = 0
 
+    /** Second listener on 0.0.0.0 so Chromecast / LAN devices can pull proxied streams. */
+    @Volatile
+    private var lanServerSocket: ServerSocket? = null
+
+    @Volatile
+    private var lanServerPort: Int = 0
+
+    @Volatile
+    private var lanHost: String? = null
+
     /** Shared pool for parallel byte-range prefetch on slow progressive-MP4 CDNs. */
     private val rangeFetchPool = Executors.newCachedThreadPool { runnable ->
         thread(start = false, name = "anisurge-stream-range", isDaemon = true) { runnable.run() }
@@ -58,7 +68,22 @@ internal class LocalStreamProxy {
         val sessionId = urls[url] ?: UUID.randomUUID().toString().also { urls[url] = it }
         sessions[sessionId] = Session(headers)
         ensureStarted()
-        return proxiedUrl(sessionId, url)
+        return proxiedUrl(sessionId, url, host = "127.0.0.1", port = serverPort)
+    }
+
+    /**
+     * URL reachable by Chromecast / other devices on the same Wi‑Fi.
+     * Always routes through the LAN proxy so Referer/Origin and PNG‑TS strip apply.
+     * Returns null if no usable LAN IPv4 address is available.
+     */
+    fun castProxyUrl(url: String, headers: Map<String, String>?): String? {
+        val lanIp = resolveLanIpv4() ?: return null
+        pendingReleases.remove(url)?.cancel(false)
+        val sessionId = urls[url] ?: UUID.randomUUID().toString().also { urls[url] = it }
+        sessions[sessionId] = Session(headers.orEmpty())
+        ensureStarted()
+        ensureLanStarted(lanIp)
+        return proxiedUrl(sessionId, url, host = lanIp, port = lanServerPort)
     }
 
     fun release(url: String) {
@@ -82,27 +107,55 @@ internal class LocalStreamProxy {
             serverSocket = socket
             serverPort = socket.localPort
             thread(name = "anisurge-stream-proxy", isDaemon = true) {
-                while (!socket.isClosed) {
+                acceptLoop(socket, rewriteHost = "127.0.0.1", rewritePort = { serverPort })
+            }
+        }
+    }
+
+    private fun ensureLanStarted(lanIp: String) {
+        lanHost = lanIp
+        if (lanServerSocket != null) return
+        synchronized(this) {
+            if (lanServerSocket != null) return
+            val socket = ServerSocket(0, 50, InetAddress.getByName("0.0.0.0"))
+            lanServerSocket = socket
+            lanServerPort = socket.localPort
+            println("[LocalStreamProxy] LAN cast proxy listening on $lanIp:$lanServerPort")
+            thread(name = "anisurge-cast-proxy", isDaemon = true) {
+                acceptLoop(socket, rewriteHost = lanIp, rewritePort = { lanServerPort })
+            }
+        }
+    }
+
+    private fun acceptLoop(
+        socket: ServerSocket,
+        rewriteHost: String,
+        rewritePort: () -> Int,
+    ) {
+        while (!socket.isClosed) {
+            try {
+                val client = socket.accept()
+                // Prefer live LAN IP for playlist rewrites (Wi‑Fi IP can change).
+                val host = lanHost?.takeIf { rewriteHost != "127.0.0.1" } ?: rewriteHost
+                val port = rewritePort()
+                thread(name = "anisurge-stream-proxy-client", isDaemon = true) {
                     try {
-                        val client = socket.accept()
-                        thread(name = "anisurge-stream-proxy-client", isDaemon = true) {
-                            try {
-                                handleClient(client)
-                            } catch (_: SocketException) {
-                            } catch (e: Exception) {
-                                println("[LocalStreamProxy] handleClient failed: ${e.javaClass.simpleName}: ${e.message}")
-                            }
-                        }
+                        handleClient(client, rewriteHost = host, rewritePort = port)
+                    } catch (_: SocketException) {
                     } catch (e: Exception) {
-                        println("[LocalStreamProxy] accept loop failed closed=${socket.isClosed}: ${e.javaClass.simpleName}: ${e.message}")
-                        if (!socket.isClosed) stop()
+                        println("[LocalStreamProxy] handleClient failed: ${e.javaClass.simpleName}: ${e.message}")
                     }
+                }
+            } catch (e: Exception) {
+                println("[LocalStreamProxy] accept loop failed closed=${socket.isClosed}: ${e.javaClass.simpleName}: ${e.message}")
+                if (!socket.isClosed) {
+                    if (socket === serverSocket) stopLocal() else stopLan()
                 }
             }
         }
     }
 
-    private fun stop() {
+    private fun stopLocal() {
         synchronized(this) {
             try {
                 serverSocket?.close()
@@ -113,13 +166,46 @@ internal class LocalStreamProxy {
         }
     }
 
-    private fun handleClient(client: java.net.Socket) {
+    private fun stopLan() {
+        synchronized(this) {
+            try {
+                lanServerSocket?.close()
+            } catch (_: Exception) {
+            }
+            lanServerSocket = null
+            lanServerPort = 0
+        }
+    }
+
+    private fun resolveLanIpv4(): String? {
+        return try {
+            val interfaces = java.net.NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
+            for (nif in interfaces) {
+                if (!nif.isUp || nif.isLoopback) continue
+                for (addr in nif.inetAddresses) {
+                    if (addr is java.net.Inet4Address && !addr.isLoopbackAddress) {
+                        val host = addr.hostAddress ?: continue
+                        // Prefer typical private ranges; skip link-local 169.254.x.x
+                        if (host.startsWith("169.254.")) continue
+                        return host
+                    }
+                }
+            }
+            null
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun handleClient(client: java.net.Socket, rewriteHost: String, rewritePort: Int) {
         client.use { socket ->
             val input = BufferedInputStream(socket.getInputStream())
             val output = BufferedOutputStream(socket.getOutputStream())
             val requestLine = readLine(input) ?: return
             val parts = requestLine.split(' ')
-            if (parts.size < 2 || parts[0] != "GET") {
+            val method = parts.getOrNull(0).orEmpty()
+            // Chromecast may probe subtitle URLs with HEAD before GET.
+            if (parts.size < 2 || (method != "GET" && method != "HEAD")) {
                 writeStatus(output, 405, "Method Not Allowed")
                 return
             }
@@ -147,8 +233,58 @@ internal class LocalStreamProxy {
                 return
             }
 
-            proxyRequest(output, targetUrl, sessionId, session, requestHeaders["range"])
+            if (method == "HEAD") {
+                // Headers only — useful for Cast subtitle/media probes.
+                respondHead(output, targetUrl)
+                return
+            }
+
+            proxyRequest(
+                output,
+                targetUrl,
+                sessionId,
+                session,
+                requestHeaders["range"],
+                rewriteHost = rewriteHost,
+                rewritePort = rewritePort,
+            )
         }
+    }
+
+    private fun respondHead(output: BufferedOutputStream, targetUrl: String) {
+        val localPath = when {
+            targetUrl.startsWith("file:", ignoreCase = true) -> {
+                try {
+                    URI(targetUrl).path
+                } catch (_: Exception) {
+                    targetUrl.removePrefix("file://").removePrefix("file:")
+                }
+            }
+            targetUrl.startsWith("/") && !targetUrl.startsWith("//") -> targetUrl
+            else -> null
+        }
+        if (localPath != null) {
+            val file = java.io.File(localPath)
+            if (file.isFile) {
+                val contentType = when {
+                    localPath.endsWith(".vtt", true) -> "text/vtt; charset=utf-8"
+                    localPath.endsWith(".mp4", true) -> "video/mp4"
+                    localPath.endsWith(".m3u8", true) -> "application/vnd.apple.mpegurl"
+                    else -> "application/octet-stream"
+                }
+                writeHeaders(output, 200, "OK", contentType, file.length())
+                output.flush()
+                return
+            }
+        }
+        // Remote targets: advertise a generic success so clients proceed to GET.
+        val contentType = when {
+            targetUrl.contains(".vtt", ignoreCase = true) -> "text/vtt; charset=utf-8"
+            targetUrl.contains(".m3u8", ignoreCase = true) -> "application/vnd.apple.mpegurl"
+            else -> "application/octet-stream"
+        }
+        writeHeaders(output, 200, "OK", contentType, -1)
+        output.flush()
     }
 
     private fun proxyRequest(
@@ -156,8 +292,13 @@ internal class LocalStreamProxy {
         targetUrl: String,
         sessionId: String,
         session: Session,
-        range: String?
+        range: String?,
+        rewriteHost: String = "127.0.0.1",
+        rewritePort: Int = serverPort,
     ) {
+        // Local files (offline downloads) — serve from disk for Chromecast LAN clients.
+        if (serveLocalFileIfApplicable(output, targetUrl, range)) return
+
         // Slow progressive-MP4 CDNs (All anime / Wix / fast4speed) bottleneck on a single
         // connection. Fetch the requested range in parallel 1 MiB chunks instead.
         if (ProgressiveStreamAccel.shouldAccelerate(targetUrl)) {
@@ -231,7 +372,7 @@ internal class LocalStreamProxy {
                     output.flush()
                     return
                 }
-                val rewritten = rewritePlaylist(body, targetUrl, sessionId)
+                val rewritten = rewritePlaylist(body, targetUrl, sessionId, rewriteHost, rewritePort)
                 val bytes = rewritten.toByteArray(StandardCharsets.UTF_8)
                 writeHeaders(output, 200, "OK", "application/vnd.apple.mpegurl", bytes.size.toLong())
                 output.write(bytes)
@@ -498,12 +639,100 @@ internal class LocalStreamProxy {
         return start to minOf(endInclusive, totalSize - 1)
     }
 
-    private fun rewritePlaylist(body: String, baseUrl: String, sessionId: String): String {
+    /**
+     * Serves a local path / file:// URI over the proxy so Chromecast can pull offline files.
+     * @return true if the request was handled (or failed) as a local file.
+     */
+    private fun serveLocalFileIfApplicable(
+        output: BufferedOutputStream,
+        targetUrl: String,
+        range: String?,
+    ): Boolean {
+        val path = when {
+            targetUrl.startsWith("file:", ignoreCase = true) -> {
+                try {
+                    URI(targetUrl).path ?: return false
+                } catch (_: Exception) {
+                    targetUrl.removePrefix("file://").removePrefix("file:")
+                }
+            }
+            targetUrl.startsWith("/") && !targetUrl.startsWith("//") &&
+                    !targetUrl.startsWith("/proxy/") -> targetUrl
+            else -> return false
+        }
+        val file = java.io.File(path)
+        if (!file.isFile) {
+            writeStatus(output, 404, "Not Found")
+            return true
+        }
+        val total = file.length()
+        val contentType = when {
+            path.endsWith(".vtt", true) || path.endsWith(".webvtt", true) -> "text/vtt; charset=utf-8"
+            path.endsWith(".srt", true) -> "text/vtt; charset=utf-8"
+            path.endsWith(".mp4", true) || path.endsWith(".m4v", true) -> "video/mp4"
+            path.endsWith(".mkv", true) -> "video/x-matroska"
+            path.endsWith(".webm", true) -> "video/webm"
+            path.endsWith(".m3u8", true) -> "application/vnd.apple.mpegurl"
+            else -> "application/octet-stream"
+        }
+        try {
+            val (start, endInclusive) = if (range.isNullOrBlank()) {
+                0L to (total - 1).coerceAtLeast(0L)
+            } else {
+                parseHttpRangeLong(range, total) ?: (0L to (total - 1).coerceAtLeast(0L))
+            }
+            val length = (endInclusive - start + 1).coerceAtLeast(0L)
+            val isPartial = !range.isNullOrBlank()
+            val extras = buildList {
+                add("Accept-Ranges" to "bytes")
+                if (isPartial) {
+                    add("Content-Range" to "bytes $start-$endInclusive/$total")
+                }
+            }
+            writeHeaders(
+                output,
+                if (isPartial) 206 else 200,
+                if (isPartial) "Partial Content" else "OK",
+                contentType,
+                length,
+                extras,
+            )
+            file.inputStream().use { input ->
+                if (start > 0) input.skip(start)
+                var remaining = length
+                val buf = ByteArray(16384)
+                while (remaining > 0) {
+                    val toRead = minOf(buf.size.toLong(), remaining).toInt()
+                    val n = input.read(buf, 0, toRead)
+                    if (n < 0) break
+                    output.write(buf, 0, n)
+                    remaining -= n
+                }
+            }
+            output.flush()
+        } catch (e: Exception) {
+            println("[LocalStreamProxy] local file serve failed path=$path: ${e.message}")
+            try {
+                writeStatus(output, 500, "Internal Server Error")
+            } catch (_: Exception) {
+            }
+        }
+        return true
+    }
+
+    private fun rewritePlaylist(
+        body: String,
+        baseUrl: String,
+        sessionId: String,
+        rewriteHost: String,
+        rewritePort: Int,
+    ): String {
         return body.lineSequence().joinToString("\n") { line ->
             val trimmed = line.trim()
             when {
                 trimmed.isEmpty() -> line
-                trimmed.startsWith("#") && trimmed.contains("URI=\"") -> rewriteUriAttribute(line, baseUrl, sessionId)
+                trimmed.startsWith("#") && trimmed.contains("URI=\"") ->
+                    rewriteUriAttribute(line, baseUrl, sessionId, rewriteHost, rewritePort)
                 trimmed.startsWith("#") -> line
                 else -> {
                     val resolved = try {
@@ -511,13 +740,19 @@ internal class LocalStreamProxy {
                     } catch (_: Exception) {
                         trimmed
                     }
-                    proxiedUrl(sessionId, resolved)
+                    proxiedUrl(sessionId, resolved, rewriteHost, rewritePort)
                 }
             }
         }
     }
 
-    private fun rewriteUriAttribute(line: String, baseUrl: String, sessionId: String): String {
+    private fun rewriteUriAttribute(
+        line: String,
+        baseUrl: String,
+        sessionId: String,
+        rewriteHost: String,
+        rewritePort: Int,
+    ): String {
         val marker = "URI=\""
         val start = line.indexOf(marker)
         if (start < 0) return line
@@ -526,23 +761,30 @@ internal class LocalStreamProxy {
         if (uriEnd < 0) return line
         val original = line.substring(uriStart, uriEnd)
         val rewritten = try {
-            proxiedUrl(sessionId, URI(baseUrl).resolve(original).toString())
+            proxiedUrl(sessionId, URI(baseUrl).resolve(original).toString(), rewriteHost, rewritePort)
         } catch (_: Exception) {
-            proxiedUrl(sessionId, original)
+            proxiedUrl(sessionId, original, rewriteHost, rewritePort)
         }
         return line.substring(0, uriStart) + rewritten + line.substring(uriEnd)
     }
 
-    private fun proxiedUrl(sessionId: String, targetUrl: String): String {
+    private fun proxiedUrl(
+        sessionId: String,
+        targetUrl: String,
+        host: String = "127.0.0.1",
+        port: Int = serverPort,
+    ): String {
         val targetId = UUID.randomUUID().toString()
         targets["$sessionId:$targetId"] = targetUrl
-        return "http://127.0.0.1:$serverPort/proxy/$sessionId/$targetId${proxyPathSuffix(targetUrl)}"
+        return "http://$host:$port/proxy/$sessionId/$targetId${proxyPathSuffix(targetUrl)}"
     }
 
     private fun proxyPathSuffix(targetUrl: String): String {
         val lowerUrl = targetUrl.substringBefore('?').lowercase()
         return when {
             lowerUrl.endsWith(".m3u8") -> "/playlist.m3u8"
+            lowerUrl.endsWith(".vtt") || lowerUrl.endsWith(".webvtt") -> "/subs.vtt"
+            lowerUrl.endsWith(".srt") -> "/subs.vtt"
             lowerUrl.endsWith(".jpg") || lowerUrl.endsWith(".jpeg") -> "/segment.ts"
             else -> "/stream"
         }

@@ -74,6 +74,13 @@ class VideoPlayerState(config: VideoPlayerConfig) {
     var utilities       by mutableStateOf(config.utilities)
     var screenshotRequestCount by mutableStateOf(0)
     var screenshotResult by mutableStateOf<String?>(null)
+
+    /**
+     * True while Google Cast (or similar) owns playback.
+     * Platform players should pause local decode and ignore seek/play commands;
+     * the watch UI mirrors remote position into this state instead.
+     */
+    var isRemoteCasting by mutableStateOf(false)
 }
 
 @Composable

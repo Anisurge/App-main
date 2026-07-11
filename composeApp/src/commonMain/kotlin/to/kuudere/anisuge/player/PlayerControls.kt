@@ -46,6 +46,8 @@ import kotlinx.datetime.Clock
 import androidx.compose.animation.core.*
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
+import com.r3ap3redit.anisurgex.platform.CastManager
+import com.r3ap3redit.anisurgex.platform.CastSessionState
 import com.r3ap3redit.anisurgex.platform.PipManager
 
 /**
@@ -82,6 +84,9 @@ fun PlayerControls(
     isSyncingMAL: Boolean = false,
     isSyncingAniList: Boolean = false,
     pipManager: PipManager? = null,
+    castManager: CastManager? = null,
+    castSession: CastSessionState = CastSessionState(),
+    onCastClick: (() -> Unit)? = null,
     showLibraryActions: Boolean = true,
     showFullscreenButton: Boolean = com.r3ap3redit.anisurgex.platform.isDesktopPlatform,
     compactControls: Boolean = false,
@@ -448,6 +453,30 @@ fun PlayerControls(
                                         modifier = Modifier.size(26.dp)
                                     )
                                 }
+                                if (castManager?.isAvailable == true && onCastClick != null) {
+                                    IconButton(onClick = {
+                                        onCastClick(); recordInteraction(forceShow = false)
+                                    }) {
+                                        Icon(
+                                            if (castSession.isConnected || castSession.isCasting) {
+                                                Icons.Default.CastConnected
+                                            } else {
+                                                Icons.Default.Cast
+                                            },
+                                            contentDescription = if (castSession.isCasting) {
+                                                "Stop casting"
+                                            } else {
+                                                "Cast"
+                                            },
+                                            tint = if (castSession.isCasting || castSession.isConnected) {
+                                                Color(0xFF42A5F5)
+                                            } else {
+                                                Color.White
+                                            },
+                                            modifier = Modifier.size(26.dp)
+                                        )
+                                    }
+                                }
                                 IconButton(onClick = onSettingsClick) {
                                     Icon(
                                         Icons.Default.Settings,
@@ -775,16 +804,26 @@ fun PlayerControls(
                                     }
 
                                     // BIG PLAY BUTTON
+                                    val showPlayIcon = if (castSession.isCasting) {
+                                        !playerState.isPlaying
+                                    } else {
+                                        playerState.pauseRequested || !playerState.isPlaying
+                                    }
                                     Box(
                                         Modifier.size(54.dp).padding(4.dp).clip(CircleShape).background(Color.White)
                                             .clickable {
-                                                playerState.pauseRequested = !playerState.isPaused
+                                                if (castSession.isCasting) {
+                                                    // Toggle relative to remote playing state.
+                                                    playerState.pauseRequested = playerState.isPlaying
+                                                } else {
+                                                    playerState.pauseRequested = !playerState.isPaused
+                                                }
                                                 recordInteraction(forceShow = false)
                                             },
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
-                                            if (playerState.pauseRequested || !playerState.isPlaying) Icons.Default.PlayArrow else Icons.Default.Pause,
+                                            if (showPlayIcon) Icons.Default.PlayArrow else Icons.Default.Pause,
                                             null,
                                             tint = Color.Black,
                                             modifier = Modifier.size(32.dp)
