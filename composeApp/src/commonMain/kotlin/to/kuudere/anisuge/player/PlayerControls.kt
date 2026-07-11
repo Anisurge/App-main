@@ -82,6 +82,8 @@ fun PlayerControls(
     isSyncingMAL: Boolean = false,
     isSyncingAniList: Boolean = false,
     pipManager: PipManager? = null,
+    /** Composable slot for platform-specific controls (e.g., Android Cast button). */
+    castButtonSlot: (@Composable () -> Unit)? = null,
     showLibraryActions: Boolean = true,
     showFullscreenButton: Boolean = com.r3ap3redit.anisurgex.platform.isDesktopPlatform,
     compactControls: Boolean = false,
@@ -456,6 +458,9 @@ fun PlayerControls(
                                         modifier = Modifier.size(26.dp)
                                     )
                                 }
+
+                                // Cast button (Android-only, injected by caller)
+                                castButtonSlot?.invoke()
 
                                 com.r3ap3redit.anisurgex.platform.WindowManagementButtons(
                                     onClose = onExit

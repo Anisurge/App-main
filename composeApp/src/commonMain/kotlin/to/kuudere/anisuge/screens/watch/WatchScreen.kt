@@ -3629,6 +3629,7 @@ fun WatchVideoPlayer(
                     isSyncingMAL = uiState.isSyncingMal,
                     isSyncingAniList = uiState.isSyncingAnilist,
                     pipManager = pipManager,
+                    castButtonSlot = { com.r3ap3redit.anisurgex.player.CastButton() },
                     showLibraryActions = showPlayerLibraryActions,
                     showFullscreenButton = showFullscreenButton,
                     compactControls = compactControls,

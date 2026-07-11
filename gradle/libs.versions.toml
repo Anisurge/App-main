@@ -49,6 +49,11 @@ androidx-media3-ui = { module = "androidx.media3:media3-ui", version.ref = "medi
 androidx-media3-transformer = { module = "androidx.media3:media3-transformer", version.ref = "media3" }
 androidx-media3-muxer = { module = "androidx.media3:media3-muxer", version.ref = "media3" }
 androidx-media3-session = { module = "androidx.media3:media3-session", version.ref = "media3" }
+androidx-media3-cast = { module = "androidx.media3:media3-cast", version.ref = "media3" }
+# Google Cast Framework
+play-services-cast-framework = { module = "com.google.android.gms:play-services-cast-framework", version = "22.0.0" }
+# Material Design (needed for Cast MediaRouteButton)
+android-material = { module = "com.google.android.material:material", version = "1.12.0" }
 rxffmpeg = { module = "com.github.microshow:RxFFmpeg", version = "4.9.0" }
 # Coroutines
 kotlinx-coroutines-swing = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-swing", version.ref = "kotlinx-coroutines" }
