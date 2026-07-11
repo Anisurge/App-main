@@ -6,6 +6,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -49,6 +51,8 @@ import com.r3ap3redit.anisurgex.data.models.ChatProfileLibraryItem
 import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.ui.ChatDecoratedAvatar
 import com.r3ap3redit.anisurgex.ui.ChatUsernameLabel
+import com.r3ap3redit.anisurgex.ui.LevelRankTag
+import com.r3ap3redit.anisurgex.ui.RankTier
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -239,6 +243,7 @@ fun ChatMemberSheet(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ProfileHeader(member: ChatMemberProfile) {
     Column(
@@ -320,13 +325,20 @@ private fun ProfileHeader(member: ChatMemberProfile) {
             }
         }
         if (!member.isBot) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // FlowRow so long rank titles wrap cleanly instead of crushing the XP badge
+            // into a 1-character-wide column (digits stacking one-per-line).
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
                 ProfileBadge(formatBerries(member.coins), Color(0xFFFFB300), Color(0xFF2A2000))
                 ProfileBadge("${member.karmaPoints} karma", Color(0xFFFFD54F), Color(0xFF2A2200))
-                com.r3ap3redit.anisurgex.ui.LevelRankTag(
+                ProfileBadge(formatXp(member.xp), Color(0xFF4ADE80), Color(0xFF0A1A0A))
+                LevelRankTag(
                     level = member.level,
                     rankTitle = member.rankTitle,
-                    rankTier = com.r3ap3redit.anisurgex.ui.RankTier.fromApi(
+                    rankTier = RankTier.fromApi(
                         member.rankTier,
                         member.level,
                     ),
@@ -334,7 +346,6 @@ private fun ProfileHeader(member: ChatMemberProfile) {
                     compact = false,
                     fontSize = 12.sp,
                 )
-                ProfileBadge(formatXp(member.xp), Color(0xFF4ADE80), Color(0xFF0A1A0A))
             }
         }
         if (member.isPremium) {
@@ -350,6 +361,9 @@ private fun ProfileBadge(text: String, color: Color, background: Color) {
         color = color,
         fontSize = 12.sp,
         fontWeight = FontWeight.SemiBold,
+        maxLines = 1,
+        softWrap = false,
+        overflow = TextOverflow.Ellipsis,
         modifier = Modifier
             .background(background, RoundedCornerShape(8.dp))
             .padding(horizontal = 10.dp, vertical = 4.dp),
@@ -381,7 +395,15 @@ private fun ProfileMiniStat(label: String, value: String, modifier: Modifier = M
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        Text(value, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        Text(
+            value,
+            color = Color.White,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+        )
         Text(label, color = Color.White.copy(alpha = 0.5f), fontSize = 10.sp, maxLines = 1)
     }
 }
