@@ -9,7 +9,8 @@ data class SettingsSearchEntry(
 )
 
 val SETTINGS_SEARCH_ENTRIES = listOf(
-    SettingsSearchEntry("sessions", "Sessions", "Sessions", listOf("device", "login", "security", "logout", "signed in"), SettingsTab.Sessions),
+    SettingsSearchEntry("sessions", "Sessions", "Sessions", listOf("device", "login", "logout", "signed in"), SettingsTab.Sessions),
+    SettingsSearchEntry("security", "Security", "Security", listOf("2fa", "totp", "authenticator", "fingerprint", "face", "biometric", "app lock", "password"), SettingsTab.Security),
     SettingsSearchEntry("default-audio", "Default audio", "Preferences", listOf("sub", "dub", "language", "playback"), SettingsTab.Preferences),
     SettingsSearchEntry("autoplay", "Auto play", "Preferences", listOf("playback", "episode"), SettingsTab.Preferences),
     SettingsSearchEntry("autonext", "Auto next episode", "Preferences", listOf("playback", "next"), SettingsTab.Preferences),

@@ -78,6 +78,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         val DISCORD_RICH_PRESENCE_KEY = booleanPreferencesKey("discord_rich_presence")
         val DISCORD_TOKEN_KEY = stringPreferencesKey("discord_token")
         val BFF_API_URL_KEY = stringPreferencesKey("bff_api_url")
+        val APP_LOCK_ENABLED_KEY = booleanPreferencesKey("app_lock_enabled")
 
         // MAL tokens
         val MAL_ACCESS_TOKEN_KEY = stringPreferencesKey("mal_access_token")
@@ -348,6 +349,17 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
 
     suspend fun setNotificationsEnabled(enabled: Boolean) {
         dataStore.edit { it[NOTIFICATIONS_ENABLED_KEY] = enabled }
+    }
+
+    val appLockEnabledFlow: Flow<Boolean> = prefsData
+        .map { it[APP_LOCK_ENABLED_KEY] ?: false }
+        .distinctUntilChanged()
+
+    suspend fun getAppLockEnabled(): Boolean =
+        prefsData.first()[APP_LOCK_ENABLED_KEY] ?: false
+
+    suspend fun setAppLockEnabled(enabled: Boolean) {
+        dataStore.edit { it[APP_LOCK_ENABLED_KEY] = enabled }
     }
 
     suspend fun setNotificationsNewEpisode(enabled: Boolean) {

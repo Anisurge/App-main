@@ -48,6 +48,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Devices
+import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Build
@@ -376,6 +377,7 @@ fun SettingsScreen(
         add(SettingsNavItem(SettingsTab.Storage, strings.storage, Icons.Default.Storage))
         add(SettingsNavItem(SettingsTab.Status, "Status", Icons.Default.Info))
         add(SettingsNavItem(SettingsTab.Sessions, strings.sessions, Icons.Default.Devices))
+        add(SettingsNavItem(SettingsTab.Security, strings.security, Icons.Default.Security))
         if (!isDesktopPlatform) {
             add(SettingsNavItem(SettingsTab.Notifications, strings.notifications, Icons.Default.Notifications))
         }
@@ -1418,6 +1420,29 @@ private fun MobileSettingsDetail(
                     onRevoke = viewModel::revokeAuthSession,
                     onRevokeOthers = viewModel::revokeOtherAuthSessions,
                 )
+
+                is SettingsTab.Security -> SecurityTab(
+                    appLockAvailable = uiState.appLockAvailable,
+                    appLockEnabled = uiState.appLockEnabled,
+                    onAppLockChange = viewModel::setAppLockEnabled,
+                    totpEnabled = uiState.totpEnabled,
+                    isLoadingTotp = uiState.isLoadingTotp,
+                    isBusy = uiState.isTotpBusy,
+                    setupSecret = uiState.totpSetupSecret,
+                    setupOtpauthUrl = uiState.totpSetupOtpauthUrl,
+                    backupCodes = uiState.totpBackupCodes,
+                    passwordField = uiState.totpPasswordField,
+                    codeField = uiState.totpCodeField,
+                    onPasswordChange = viewModel::onTotpPasswordChange,
+                    onCodeChange = viewModel::onTotpCodeChange,
+                    onStartSetup = viewModel::startTotpSetup,
+                    onConfirmSetup = viewModel::confirmTotpSetup,
+                    onCancelSetup = viewModel::cancelTotpSetup,
+                    onDisable = viewModel::disableTotp,
+                    onRegenerateBackupCodes = viewModel::regenerateTotpBackupCodes,
+                    onDismissBackupCodes = viewModel::dismissTotpBackupCodes,
+                    errorMessage = uiState.totpErrorMessage,
+                )
             }
         }
     }
@@ -1653,6 +1678,29 @@ private fun SettingsContent(
                 onRefresh = viewModel::loadAuthSessions,
                 onRevoke = viewModel::revokeAuthSession,
                 onRevokeOthers = viewModel::revokeOtherAuthSessions,
+            )
+
+            is SettingsTab.Security -> SecurityTab(
+                appLockAvailable = uiState.appLockAvailable,
+                appLockEnabled = uiState.appLockEnabled,
+                onAppLockChange = viewModel::setAppLockEnabled,
+                totpEnabled = uiState.totpEnabled,
+                isLoadingTotp = uiState.isLoadingTotp,
+                isBusy = uiState.isTotpBusy,
+                setupSecret = uiState.totpSetupSecret,
+                setupOtpauthUrl = uiState.totpSetupOtpauthUrl,
+                backupCodes = uiState.totpBackupCodes,
+                passwordField = uiState.totpPasswordField,
+                codeField = uiState.totpCodeField,
+                onPasswordChange = viewModel::onTotpPasswordChange,
+                onCodeChange = viewModel::onTotpCodeChange,
+                onStartSetup = viewModel::startTotpSetup,
+                onConfirmSetup = viewModel::confirmTotpSetup,
+                onCancelSetup = viewModel::cancelTotpSetup,
+                onDisable = viewModel::disableTotp,
+                onRegenerateBackupCodes = viewModel::regenerateTotpBackupCodes,
+                onDismissBackupCodes = viewModel::dismissTotpBackupCodes,
+                errorMessage = uiState.totpErrorMessage,
             )
         }
     }

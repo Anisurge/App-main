@@ -9,10 +9,10 @@ import android.os.Bundle
 import android.os.Build
 import android.provider.Settings
 import android.view.WindowManager
-import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -29,7 +29,7 @@ import com.r3ap3redit.anisurgex.platform.androidAppContext
 import com.r3ap3redit.anisurgex.platform.isAndroidTvPlatform
 // AppComponent used for FCM ensure-on-resume
 
-class MainActivity : ComponentActivity() {
+class MainActivity : AppCompatActivity() {
     private var notificationLaunch by mutableStateOf<NotificationLaunch?>(null)
     private var skipSplash by mutableStateOf(false)
 

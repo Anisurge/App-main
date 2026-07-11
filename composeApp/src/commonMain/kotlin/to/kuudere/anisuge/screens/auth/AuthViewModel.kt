@@ -12,7 +12,7 @@ import com.r3ap3redit.anisurgex.data.services.AuthService
 import com.r3ap3redit.anisurgex.platform.TvQrPairingReceiver
 import com.r3ap3redit.anisurgex.platform.generatePairingNonce
 
-enum class AuthMode { LOGIN, REGISTER, FORGOT_PASSWORD, RESET_PASSWORD }
+enum class AuthMode { LOGIN, REGISTER, FORGOT_PASSWORD, RESET_PASSWORD, TOTP_CHALLENGE }
 
 data class AuthUiState(
     val mode: AuthMode         = AuthMode.LOGIN,
@@ -21,6 +21,8 @@ data class AuthUiState(
     val confirmPassword: String = "",
     val displayName: String    = "",
     val otp: String            = "",
+    /** Short-lived token from password login when TOTP is required. */
+    val pending2faToken: String? = null,
     val isLoading: Boolean     = false,
     val errorMessage: String?  = null,
     val infoMessage: String?   = null,
@@ -167,8 +169,32 @@ class AuthViewModel(
                         if (state.identifier.isBlank() || state.password.isBlank()) {
                             throw Exception("Please fill in all fields")
                         }
-                        authService.login(state.identifier, state.password)
-                        _uiState.value = _uiState.value.copy(isLoading = false, isSuccess = true)
+                        when (val result = authService.login(state.identifier, state.password)) {
+                            is AuthService.LoginResult.Success -> {
+                                _uiState.value = _uiState.value.copy(isLoading = false, isSuccess = true)
+                            }
+                            is AuthService.LoginResult.Requires2fa -> {
+                                _uiState.value = _uiState.value.copy(
+                                    isLoading = false,
+                                    mode = AuthMode.TOTP_CHALLENGE,
+                                    pending2faToken = result.pendingToken,
+                                    otp = "",
+                                    password = "",
+                                    infoMessage = "Enter the code from your authenticator app",
+                                )
+                            }
+                        }
+                    }
+                    AuthMode.TOTP_CHALLENGE -> {
+                        val pending = state.pending2faToken
+                        if (pending.isNullOrBlank()) throw Exception("Session expired — sign in again")
+                        if (state.otp.isBlank()) throw Exception("Please enter your authenticator code")
+                        authService.verifyLogin2fa(pending, state.otp)
+                        _uiState.value = _uiState.value.copy(
+                            isLoading = false,
+                            isSuccess = true,
+                            pending2faToken = null,
+                        )
                     }
                     AuthMode.REGISTER -> {
                         if (state.displayName.isBlank() || state.identifier.isBlank() ||

@@ -119,6 +119,10 @@ object AppComponent {
         com.r3ap3redit.anisurgex.data.services.SessionDevicesService(sessionStore, httpClient)
     }
 
+    val twoFactorService: com.r3ap3redit.anisurgex.data.services.TwoFactorService by lazy {
+        com.r3ap3redit.anisurgex.data.services.TwoFactorService(sessionStore, httpClient)
+    }
+
     val homeService: HomeService by lazy {
         HomeService(sessionStore, httpClient)
     }

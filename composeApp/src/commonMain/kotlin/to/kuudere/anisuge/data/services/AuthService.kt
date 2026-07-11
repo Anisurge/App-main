@@ -52,13 +52,22 @@ class AuthService(
     private val bffErrorJson = Json { ignoreUnknownKeys = true }
     private val authScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    suspend fun login(identifier: String, password: String): SessionInfo =
+    /** Full session after password (and optional 2FA) login. */
+    sealed class LoginResult {
+        data class Success(val session: SessionInfo) : LoginResult()
+        data class Requires2fa(val pendingToken: String) : LoginResult()
+    }
+
+    suspend fun login(identifier: String, password: String): LoginResult =
         withAuthRetry { loginOnce(identifier, password) }
+
+    suspend fun verifyLogin2fa(pendingToken: String, code: String): SessionInfo =
+        withAuthRetry { verifyLogin2faOnce(pendingToken, code) }
 
     suspend fun register(username: String, email: String, password: String): SessionInfo =
         withAuthRetry { registerOnce(username, email, password) }
 
-    private suspend fun loginOnce(identifier: String, password: String): SessionInfo {
+    private suspend fun loginOnce(identifier: String, password: String): LoginResult {
         val response = httpClient.post("${AnisurgeApi.v1Base}/auth/login") {
             contentType(ContentType.Application.Json)
             AnisurgeApi.run { applyDeviceSessionHeaders() }
@@ -67,6 +76,30 @@ class AuthService(
         if (response.status != HttpStatusCode.OK) {
             val msg = response.bffErrorMessage("Login failed (${response.status})")
             throw Exception(msg.friendlyAuthFailure(response.status.value))
+        }
+        val body: BffAuthResponse = response.body()
+        if (body.requires2fa) {
+            val pending = body.pendingToken?.takeIf { it.isNotBlank() }
+                ?: throw Exception("Two-factor code required but no pending token returned")
+            return LoginResult.Requires2fa(pending)
+        }
+        return LoginResult.Success(handleAuthResponse(response.status, body))
+    }
+
+    private suspend fun verifyLogin2faOnce(pendingToken: String, code: String): SessionInfo {
+        val response = httpClient.post("${AnisurgeApi.v1Base}/auth/login/2fa") {
+            contentType(ContentType.Application.Json)
+            AnisurgeApi.run { applyDeviceSessionHeaders() }
+            setBody(
+                com.r3ap3redit.anisurgex.data.models.BffLogin2faRequest(
+                    pendingToken = pendingToken,
+                    code = code.trim(),
+                ),
+            )
+        }
+        if (response.status != HttpStatusCode.OK) {
+            val msg = response.bffErrorMessage("Verification failed (${response.status})")
+            throw Exception(msg)
         }
         return handleAuthResponse(response.status, response.body())
     }

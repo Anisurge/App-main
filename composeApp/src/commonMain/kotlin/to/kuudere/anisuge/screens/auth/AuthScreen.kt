@@ -361,6 +361,7 @@ private fun AuthForm(state: AuthUiState, viewModel: AuthViewModel, centered: Boo
                     AuthMode.REGISTER -> "Create account"
                     AuthMode.FORGOT_PASSWORD -> "Forgot password"
                     AuthMode.RESET_PASSWORD -> "Reset password"
+                    AuthMode.TOTP_CHALLENGE -> "Two-factor authentication"
                 },
                 style = MaterialTheme.typography.headlineSmall,
                 color = AppColors.text,
@@ -381,6 +382,7 @@ private fun AuthForm(state: AuthUiState, viewModel: AuthViewModel, centered: Boo
                     AuthMode.REGISTER -> "Create your Anisurge account"
                     AuthMode.FORGOT_PASSWORD -> "We'll email a secure reset code to your account"
                     AuthMode.RESET_PASSWORD -> "Enter the code from your email and choose a new password"
+                    AuthMode.TOTP_CHALLENGE -> "Enter the code from your authenticator app"
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = AppColors.textMuted,
@@ -397,8 +399,8 @@ private fun AuthForm(state: AuthUiState, viewModel: AuthViewModel, centered: Boo
     // Requesting focus on a FocusRequester whose node has been removed from composition
     // (e.g. during navigation / sheet dismiss / screen teardown) causes the
     // "Compose Runtime internal error. pending composition has not been applied" crash.
-    if (state.mode == AuthMode.RESET_PASSWORD) {
-        LaunchedEffect(Unit) {
+    if (state.mode == AuthMode.RESET_PASSWORD || state.mode == AuthMode.TOTP_CHALLENGE) {
+        LaunchedEffect(state.mode) {
             delay(120)
             runCatching { otpFocus.requestFocus() }
         }
@@ -444,8 +446,8 @@ private fun AuthForm(state: AuthUiState, viewModel: AuthViewModel, centered: Boo
         Spacer(Modifier.height(16.dp))
     }
 
-    // RESET_PASSWORD mode — OTP field
-    if (state.mode == AuthMode.RESET_PASSWORD) {
+    // RESET_PASSWORD / TOTP_CHALLENGE — OTP field
+    if (state.mode == AuthMode.RESET_PASSWORD || state.mode == AuthMode.TOTP_CHALLENGE) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -456,14 +458,18 @@ private fun AuthForm(state: AuthUiState, viewModel: AuthViewModel, centered: Boo
         ) {
             Column {
                 Text(
-                    "Code sent",
+                    if (state.mode == AuthMode.TOTP_CHALLENGE) "Authenticator" else "Code sent",
                     color = AppColors.text,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.W700,
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "Check ${state.identifier.ifBlank { "your email" }} for a 6-digit Anisurge reset code.",
+                    if (state.mode == AuthMode.TOTP_CHALLENGE) {
+                        "Open your authenticator app (or use a backup code) for ${state.identifier.ifBlank { "your account" }}."
+                    } else {
+                        "Check ${state.identifier.ifBlank { "your email" }} for a 6-digit Anisurge reset code."
+                    },
                     color = AppColors.textMuted,
                     fontSize = 12.sp,
                     lineHeight = 17.sp,
@@ -476,10 +482,17 @@ private fun AuthForm(state: AuthUiState, viewModel: AuthViewModel, centered: Boo
             value = state.otp,
             onValueChange = viewModel::onOtpChange,
             label = "Verification Code",
-            placeholder = "6-digit email code",
-            keyboardType = KeyboardType.Number,
-            imeAction = ImeAction.Next,
-            onImeAction = { passwordFocus.requestFocus() },
+            placeholder = if (state.mode == AuthMode.TOTP_CHALLENGE) {
+                "6-digit code or backup code"
+            } else {
+                "6-digit email code"
+            },
+            keyboardType = if (state.mode == AuthMode.TOTP_CHALLENGE) KeyboardType.Text else KeyboardType.Number,
+            imeAction = if (state.mode == AuthMode.TOTP_CHALLENGE) ImeAction.Done else ImeAction.Next,
+            onImeAction = {
+                if (state.mode == AuthMode.TOTP_CHALLENGE) viewModel.submit()
+                else passwordFocus.requestFocus()
+            },
             focusRequester = otpFocus,
         )
         Spacer(Modifier.height(16.dp))
@@ -571,6 +584,7 @@ private fun AuthForm(state: AuthUiState, viewModel: AuthViewModel, centered: Boo
                     AuthMode.REGISTER -> "Create account"
                     AuthMode.FORGOT_PASSWORD -> "Send Reset Code"
                     AuthMode.RESET_PASSWORD -> "Reset Password"
+                    AuthMode.TOTP_CHALLENGE -> "Verify"
                 },
                 fontSize = 15.sp,
                 fontWeight = FontWeight.W700,

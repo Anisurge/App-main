@@ -168,6 +168,8 @@ kotlin {
             implementation(libs.apng.core)
             implementation(libs.coil.gif)
             implementation(libs.androidx.activity.compose)
+            implementation(libs.androidx.biometric)
+            implementation(libs.androidx.lifecycle.process)
             implementation("androidx.fragment:fragment:1.8.9")
             implementation(libs.backdrop)
             implementation(libs.kyant.shapes)

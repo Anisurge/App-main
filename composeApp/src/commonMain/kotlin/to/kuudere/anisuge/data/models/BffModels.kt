@@ -16,11 +16,53 @@ data class BffErrorResponse(
 
 @Serializable
 data class BffAuthResponse(
-    val projectRToken: String,
-    val anisurgeToken: String,
+    val projectRToken: String = "",
+    val anisurgeToken: String = "",
     val anisurgeUserId: String? = null,
     val user: BffPublicUser? = null,
     val library: BffLibraryCounts? = null,
+    /** When true, login needs TOTP/backup code via [pendingToken]. */
+    val requires2fa: Boolean = false,
+    val pendingToken: String? = null,
+)
+
+@Serializable
+data class BffLogin2faRequest(
+    val pendingToken: String,
+    val code: String,
+)
+
+@Serializable
+data class Bff2faStatusResponse(
+    val enabled: Boolean = false,
+    val confirmedAt: String? = null,
+)
+
+@Serializable
+data class Bff2faSetupRequest(
+    val password: String,
+)
+
+@Serializable
+data class Bff2faSetupResponse(
+    val secret: String,
+    val otpauthUrl: String,
+)
+
+@Serializable
+data class Bff2faConfirmRequest(
+    val code: String,
+)
+
+@Serializable
+data class Bff2faConfirmResponse(
+    val backupCodes: List<String> = emptyList(),
+)
+
+@Serializable
+data class Bff2faDisableRequest(
+    val password: String,
+    val code: String,
 )
 
 @Serializable
@@ -67,6 +109,7 @@ data class BffPublicUser(
     val premiumExpiresAt: String? = null,
     val reanimeConnected: Boolean? = null,
     val reanimeUsername: String? = null,
+    val totpEnabled: Boolean = false,
     val integrations: BffUserIntegrations? = null,
     val xp: Long = 0,
     val level: Int = 1,

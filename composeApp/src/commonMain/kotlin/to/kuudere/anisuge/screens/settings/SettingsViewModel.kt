@@ -254,6 +254,19 @@ data class SettingsUiState(
     val isLoadingAuthSessions: Boolean = false,
     val revokingSessionId: String? = null,
     val isRevokingOtherSessions: Boolean = false,
+
+    // Security (app lock + TOTP)
+    val appLockAvailable: Boolean = false,
+    val appLockEnabled: Boolean = false,
+    val totpEnabled: Boolean = false,
+    val isLoadingTotp: Boolean = false,
+    val isTotpBusy: Boolean = false,
+    val totpSetupSecret: String? = null,
+    val totpSetupOtpauthUrl: String? = null,
+    val totpBackupCodes: List<String>? = null,
+    val totpPasswordField: String = "",
+    val totpCodeField: String = "",
+    val totpErrorMessage: String? = null,
 )
 
 sealed class SettingsTab {
@@ -272,6 +285,8 @@ sealed class SettingsTab {
     data object Notifications : SettingsTab()
     /** Logged-in devices; revoke remotely. */
     data object Sessions : SettingsTab()
+    /** App lock + optional TOTP 2FA. */
+    data object Security : SettingsTab()
     data object Shop : SettingsTab()
     data object Berries : SettingsTab()
     data object Level : SettingsTab()
@@ -295,6 +310,8 @@ class SettingsViewModel(
     private val notificationService: com.r3ap3redit.anisurgex.data.services.NotificationService,
     private val autoTrackingSyncService: AutoTrackingSyncService,
     private val levelService: com.r3ap3redit.anisurgex.data.services.LevelService,
+    private val twoFactorService: com.r3ap3redit.anisurgex.data.services.TwoFactorService =
+        AppComponent.twoFactorService,
     private val sessionDevicesService: com.r3ap3redit.anisurgex.data.services.SessionDevicesService =
         com.r3ap3redit.anisurgex.data.services.SessionDevicesService(
             AppComponent.sessionStore,
@@ -880,9 +897,210 @@ class SettingsViewModel(
             is SettingsTab.Level -> loadLevelTab()
             is SettingsTab.Notifications -> loadNotificationPreferences()
             is SettingsTab.Sessions -> loadAuthSessions()
+            is SettingsTab.Security -> loadSecurityTab()
             // is SettingsTab.Community -> loadCommunityInitial()
             else -> {}
         }
+    }
+
+    fun loadSecurityTab() {
+        viewModelScope.launch {
+            val lockEnabled = settingsStore.getAppLockEnabled()
+            _uiState.update {
+                it.copy(
+                    appLockAvailable = com.r3ap3redit.anisurgex.platform.BiometricLock.isAvailable(),
+                    appLockEnabled = lockEnabled,
+                    isLoadingTotp = true,
+                    totpErrorMessage = null,
+                )
+            }
+            twoFactorService.status().fold(
+                onSuccess = { status ->
+                    _uiState.update {
+                        it.copy(
+                            totpEnabled = status.enabled,
+                            isLoadingTotp = false,
+                        )
+                    }
+                },
+                onFailure = { e ->
+                    _uiState.update {
+                        it.copy(
+                            isLoadingTotp = false,
+                            totpErrorMessage = e.message ?: "Could not load 2FA status",
+                        )
+                    }
+                },
+            )
+        }
+    }
+
+    fun setAppLockEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            if (enabled) {
+                val ok = com.r3ap3redit.anisurgex.platform.BiometricLock.authenticate(
+                    title = "Enable app lock",
+                    subtitle = "Confirm with fingerprint or face",
+                )
+                if (!ok) {
+                    _uiState.update { it.copy(totpErrorMessage = "Biometric confirmation failed") }
+                    return@launch
+                }
+            }
+            settingsStore.setAppLockEnabled(enabled)
+            _uiState.update {
+                it.copy(
+                    appLockEnabled = enabled,
+                    successMessage = if (enabled) "App lock enabled" else "App lock disabled",
+                    totpErrorMessage = null,
+                )
+            }
+            if (!enabled) {
+                com.r3ap3redit.anisurgex.platform.AppLockController.unlock()
+            }
+        }
+    }
+
+    fun onTotpPasswordChange(v: String) {
+        _uiState.update { it.copy(totpPasswordField = v, totpErrorMessage = null) }
+    }
+
+    fun onTotpCodeChange(v: String) {
+        _uiState.update { it.copy(totpCodeField = v, totpErrorMessage = null) }
+    }
+
+    fun startTotpSetup() {
+        val password = _uiState.value.totpPasswordField
+        if (password.isBlank() || _uiState.value.isTotpBusy) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isTotpBusy = true, totpErrorMessage = null) }
+            twoFactorService.setup(password).fold(
+                onSuccess = { setup ->
+                    _uiState.update {
+                        it.copy(
+                            isTotpBusy = false,
+                            totpSetupSecret = setup.secret,
+                            totpSetupOtpauthUrl = setup.otpauthUrl,
+                            totpCodeField = "",
+                            totpPasswordField = "",
+                        )
+                    }
+                },
+                onFailure = { e ->
+                    _uiState.update {
+                        it.copy(
+                            isTotpBusy = false,
+                            totpErrorMessage = e.message ?: "Could not start 2FA setup",
+                        )
+                    }
+                },
+            )
+        }
+    }
+
+    fun confirmTotpSetup() {
+        val code = _uiState.value.totpCodeField
+        if (code.isBlank() || _uiState.value.isTotpBusy) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isTotpBusy = true, totpErrorMessage = null) }
+            twoFactorService.confirm(code).fold(
+                onSuccess = { res ->
+                    _uiState.update {
+                        it.copy(
+                            isTotpBusy = false,
+                            totpEnabled = true,
+                            totpSetupSecret = null,
+                            totpSetupOtpauthUrl = null,
+                            totpBackupCodes = res.backupCodes,
+                            totpCodeField = "",
+                            successMessage = "Two-factor authentication enabled",
+                        )
+                    }
+                },
+                onFailure = { e ->
+                    _uiState.update {
+                        it.copy(
+                            isTotpBusy = false,
+                            totpErrorMessage = e.message ?: "Invalid code",
+                        )
+                    }
+                },
+            )
+        }
+    }
+
+    fun cancelTotpSetup() {
+        _uiState.update {
+            it.copy(
+                totpSetupSecret = null,
+                totpSetupOtpauthUrl = null,
+                totpCodeField = "",
+                totpErrorMessage = null,
+            )
+        }
+    }
+
+    fun disableTotp() {
+        val password = _uiState.value.totpPasswordField
+        val code = _uiState.value.totpCodeField
+        if (password.isBlank() || code.isBlank() || _uiState.value.isTotpBusy) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isTotpBusy = true, totpErrorMessage = null) }
+            twoFactorService.disable(password, code).fold(
+                onSuccess = {
+                    _uiState.update {
+                        it.copy(
+                            isTotpBusy = false,
+                            totpEnabled = false,
+                            totpPasswordField = "",
+                            totpCodeField = "",
+                            totpBackupCodes = null,
+                            successMessage = "Two-factor authentication disabled",
+                        )
+                    }
+                },
+                onFailure = { e ->
+                    _uiState.update {
+                        it.copy(
+                            isTotpBusy = false,
+                            totpErrorMessage = e.message ?: "Could not disable 2FA",
+                        )
+                    }
+                },
+            )
+        }
+    }
+
+    fun regenerateTotpBackupCodes() {
+        val code = _uiState.value.totpCodeField
+        if (code.isBlank() || _uiState.value.isTotpBusy) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isTotpBusy = true, totpErrorMessage = null) }
+            twoFactorService.regenerateBackupCodes(code).fold(
+                onSuccess = { res ->
+                    _uiState.update {
+                        it.copy(
+                            isTotpBusy = false,
+                            totpBackupCodes = res.backupCodes,
+                            totpCodeField = "",
+                            successMessage = "New backup codes generated",
+                        )
+                    }
+                },
+                onFailure = { e ->
+                    _uiState.update {
+                        it.copy(
+                            isTotpBusy = false,
+                            totpErrorMessage = e.message ?: "Could not regenerate codes",
+                        )
+                    }
+                },
+            )
+        }
+    }
+
+    fun dismissTotpBackupCodes() {
+        _uiState.update { it.copy(totpBackupCodes = null) }
     }
 
     fun loadAuthSessions() {

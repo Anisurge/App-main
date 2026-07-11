@@ -1,16 +1,30 @@
 package com.r3ap3redit.anisurgex
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -79,6 +93,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.rememberCoroutineScope
 import com.r3ap3redit.anisurgex.screens.update.UpdateScreen
 import com.r3ap3redit.anisurgex.screens.update.UpdateViewModel
+import com.r3ap3redit.anisurgex.platform.AppLockController
+import com.r3ap3redit.anisurgex.platform.BiometricLock
 import com.r3ap3redit.anisurgex.platform.LockScreenOrientation
 import com.r3ap3redit.anisurgex.platform.PlatformBackHandler
 import com.r3ap3redit.anisurgex.platform.isAndroidTvPlatform
@@ -115,6 +131,7 @@ private fun settingsTabFromKey(key: String?): SettingsTab? = when (key?.lowercas
     "status" -> SettingsTab.Status
     "notifications" -> SettingsTab.Notifications
     "sessions", "session" -> SettingsTab.Sessions
+    "security", "2fa", "totp", "applock" -> SettingsTab.Security
     "shop", "store" -> SettingsTab.Shop
     "berries" -> SettingsTab.Berries
     "level" -> SettingsTab.Level
@@ -945,6 +962,83 @@ fun App(
                         onDismiss = { LevelUpTrigger.clear() },
                     )
                 }
+
+                // ── App lock (biometrics) ────────────────────────────────────
+                val needsAppUnlock by AppLockController.needsUnlock.collectAsState()
+                val appLockEnabled by AppComponent.settingsStore.appLockEnabledFlow.collectAsState(initial = false)
+                val onAuthOrSplash = navBackStackEntry?.destination?.route == Screen.Auth.route ||
+                    navBackStackEntry?.destination?.route == Screen.Splash.route
+                val showAppLock = needsAppUnlock &&
+                    appLockEnabled &&
+                    authState is SessionCheckResult.Valid &&
+                    !onAuthOrSplash
+                if (showAppLock) {
+                    AppLockOverlay(
+                        onUnlock = { AppLockController.unlock() },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AppLockOverlay(onUnlock: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var unlocking by remember { mutableStateOf(false) }
+
+    fun tryUnlock() {
+        if (unlocking) return
+        scope.launch {
+            unlocking = true
+            val ok = BiometricLock.authenticate(
+                title = "Unlock Anisurge",
+                subtitle = "Use fingerprint or face to continue",
+            )
+            unlocking = false
+            if (ok) onUnlock()
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        tryUnlock()
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(AppColors.background.copy(alpha = 0.97f))
+            .zIndex(100f),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+            modifier = Modifier.padding(32.dp),
+        ) {
+            Text(
+                "App locked",
+                color = AppColors.text,
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Bold,
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "Unlock with fingerprint or face to continue.",
+                color = AppColors.textMuted,
+                fontSize = 14.sp,
+            )
+            Spacer(Modifier.height(24.dp))
+            Button(
+                onClick = { tryUnlock() },
+                enabled = !unlocking,
+                shape = RoundedCornerShape(10.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = AppColors.accent,
+                    contentColor = AppColors.onAccent,
+                ),
+            ) {
+                Text(if (unlocking) "Waiting…" else "Unlock")
             }
         }
     }
