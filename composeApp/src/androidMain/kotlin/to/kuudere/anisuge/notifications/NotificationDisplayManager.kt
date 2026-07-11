@@ -157,6 +157,7 @@ object NotificationDisplayManager {
         animeId != null -> "anisurgex://anime/$animeId"
         type == "DONATION" -> "anisurgex://donate"
         type == "MAINTENANCE" -> "anisurgex://maintenance"
+        type == "CHAT_REPLY" || type == "CHAT_MENTION" || type == "CHAT" -> "anisurgex://chat"
         else -> "anisurgex://announcement"
     }
 }

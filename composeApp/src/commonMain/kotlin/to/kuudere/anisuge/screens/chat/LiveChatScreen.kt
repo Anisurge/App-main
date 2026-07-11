@@ -247,6 +247,13 @@ fun LiveChatScreen(
         }
     }
 
+    // Deep-link / notification: adopt ViewModel highlight target into local flash state
+    LaunchedEffect(state.highlightMessageId) {
+        val targetId = state.highlightMessageId ?: return@LaunchedEffect
+        highlightMessageId = targetId
+        viewModel.clearHighlightMessage()
+    }
+
     // Scroll to highlighted message with flash — load older pages if needed
     LaunchedEffect(highlightMessageId) {
         val targetId = highlightMessageId ?: return@LaunchedEffect
@@ -555,6 +562,12 @@ fun LiveChatScreen(
                                                     onProfileClick = { viewModel.showMemberProfile(message) },
                                                     onImageClick = { previewChatImage = it },
                                                     onActionClick = onAction,
+                                                    onReply = if (!state.needsAuth) {
+                                                        { viewModel.startReply(message) }
+                                                    } else null,
+                                                    onReplyQuoteClick = { parentId ->
+                                                        highlightMessageId = parentId
+                                                    },
                                                     onDelete = if (state.isCurrentUserStaff) {
                                                         { viewModel.deleteMessage(message.id) }
                                                     } else null,
@@ -595,6 +608,13 @@ fun LiveChatScreen(
                                         modifier = Modifier.padding(start = 8.dp, bottom = 4.dp),
                                     )
                                 }
+                                state.replyingTo?.let { parent ->
+                                    ReplyComposerBanner(
+                                        parent = parent,
+                                        onCancel = viewModel::cancelReply,
+                                    )
+                                    Spacer(Modifier.height(6.dp))
+                                }
                                 if (shouldShowSurgeSuggestion(state.draft)) {
                                     SurgeMentionSuggestion(onClick = viewModel::insertSurgeMention)
                                     Spacer(Modifier.height(6.dp))
@@ -615,7 +635,10 @@ fun LiveChatScreen(
                                     onValueChange = viewModel::onDraftChange,
                                     modifier = Modifier.fillMaxWidth(),
                                     placeholder = {
-                                        Text("Message…", color = Color.White.copy(alpha = 0.4f))
+                                        Text(
+                                            if (state.replyingTo != null) "Write a reply…" else "Message…",
+                                            color = Color.White.copy(alpha = 0.4f),
+                                        )
                                     },
                                     colors = OutlinedTextFieldDefaults.colors(
                                         focusedTextColor = AppColors.text,
@@ -874,6 +897,8 @@ private fun ChatMessageRow(
     onProfileClick: () -> Unit,
     onImageClick: (ChatImageAttachment) -> Unit,
     onActionClick: (String) -> Unit,
+    onReply: (() -> Unit)? = null,
+    onReplyQuoteClick: ((String) -> Unit)? = null,
     onDelete: (() -> Unit)? = null,
     onPin: (() -> Unit)? = null,
     readByUsername: String? = null,
@@ -889,13 +914,14 @@ private fun ChatMessageRow(
     }
 
     var showDeleteDialog by remember { mutableStateOf(false) }
+    val canOpenOptions = onReply != null || onDelete != null || onPin != null || message.body.isNotBlank()
 
     val rowInteraction = remember { MutableInteractionSource() }
     val rowModifier = Modifier.combinedClickable(
         interactionSource = rowInteraction,
         indication = null,
         onClick = {},
-        onLongClick = { if (onDelete != null || onPin != null) showDeleteDialog = true },
+        onLongClick = { if (canOpenOptions) showDeleteDialog = true },
     )
 
     if (showDeleteDialog) {
@@ -904,6 +930,17 @@ private fun ChatMessageRow(
             title = { Text("Message options", color = Color.White) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    onReply?.let {
+                        TextButton(
+                            onClick = {
+                                showDeleteDialog = false
+                                it()
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text("Reply", color = AppColors.accent, fontWeight = FontWeight.Bold)
+                        }
+                    }
                     TextButton(
                         onClick = {
                             showDeleteDialog = false
@@ -1016,8 +1053,20 @@ private fun ChatMessageRow(
                 if (stickerOnly) {
                     Column(
                         horizontalAlignment = if (isMine) Alignment.End else Alignment.Start,
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
+                        message.replyTo?.let { parent ->
+                            ChatReplyQuote(
+                                username = parent.username,
+                                body = parent.body,
+                                accent = accent,
+                                onClick = {
+                                    if (parent.id.isNotBlank()) {
+                                        onReplyQuoteClick?.invoke(parent.id)
+                                    }
+                                },
+                            )
+                        }
                         StickerInline(
                             sticker = message.metadata.sticker,
                             playAnimation = isStickerVisible,
@@ -1054,6 +1103,18 @@ private fun ChatMessageRow(
                             .padding(horizontal = 12.dp, vertical = 8.dp),
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            message.replyTo?.let { parent ->
+                                ChatReplyQuote(
+                                    username = parent.username,
+                                    body = parent.body,
+                                    accent = accent,
+                                    onClick = {
+                                        if (parent.id.isNotBlank()) {
+                                            onReplyQuoteClick?.invoke(parent.id)
+                                        }
+                                    },
+                                )
+                            }
                             if (message.body.isNotBlank()) {
                                 Text(
                                     markdownText(message.body),
@@ -1130,6 +1191,107 @@ private fun ChatMessageRow(
                     Spacer(Modifier.size(36.dp))
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun ReplyComposerBanner(
+    parent: ChatMessage,
+    onCancel: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color.White.copy(alpha = 0.08f))
+            .border(1.dp, AppColors.accent.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Box(
+            Modifier
+                .width(3.dp)
+                .height(36.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(AppColors.accent),
+        )
+        Column(Modifier.weight(1f)) {
+            Text(
+                "Replying to ${parent.username.ifBlank { "message" }}",
+                color = AppColors.accent,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                parent.body.ifBlank {
+                    when {
+                        parent.metadata.sticker != null -> "Sticker"
+                        parent.metadata.image != null -> "Image"
+                        parent.metadata.anime != null -> parent.metadata.anime?.title ?: "Anime"
+                        else -> "Message"
+                    }
+                },
+                color = Color.White.copy(alpha = 0.7f),
+                fontSize = 12.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        IconButton(onClick = onCancel, modifier = Modifier.size(32.dp)) {
+            Icon(
+                Icons.Default.Close,
+                contentDescription = "Cancel reply",
+                tint = Color.White.copy(alpha = 0.75f),
+                modifier = Modifier.size(18.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun ChatReplyQuote(
+    username: String,
+    body: String,
+    accent: Color,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(8.dp))
+            .background(Color.Black.copy(alpha = 0.28f))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Box(
+            Modifier
+                .width(3.dp)
+                .height(28.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(accent.copy(alpha = 0.9f)),
+        )
+        Column(Modifier.weight(1f)) {
+            Text(
+                username.ifBlank { "User" },
+                color = accent,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                body.ifBlank { "Original message" },
+                color = Color.White.copy(alpha = 0.72f),
+                fontSize = 12.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

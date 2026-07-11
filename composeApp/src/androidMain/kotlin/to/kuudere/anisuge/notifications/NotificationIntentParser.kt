@@ -85,6 +85,11 @@ object NotificationIntentParser {
             )
         }
 
+        val messageId = data.getQueryParameter("messageId")
+            ?: data.getQueryParameter("message_id")
+            ?: intent.getStringExtra("messageId")
+            ?: intent.getStringExtra("referenceId")
+
         val type = intent.getStringExtra("type") ?: when {
             animeId != null && episodeNumber != null -> "NEW_EPISODE"
             animeId != null -> "ANIME_INFO"
@@ -129,13 +134,16 @@ object NotificationIntentParser {
             mediaType = intent.getStringExtra("mediaType"),
             mediaUrl = intent.getStringExtra("mediaUrl"),
             imageUrl = intent.getStringExtra("imageUrl"),
-            referenceId = intent.getStringExtra("referenceId"),
+            referenceId = intent.getStringExtra("referenceId") ?: messageId,
             campaign = intent.getStringExtra("campaign"),
+            messageId = messageId,
         )
     }
 
     private fun parseExtras(intent: Intent): NotificationLaunch? {
         val type = intent.getStringExtra("type") ?: return null
+        val messageId = intent.getStringExtra("messageId")
+            ?: intent.getStringExtra("referenceId")
         return NotificationLaunch(
             id = System.nanoTime(),
             type = type,
@@ -150,8 +158,9 @@ object NotificationIntentParser {
             mediaType = intent.getStringExtra("mediaType"),
             mediaUrl = intent.getStringExtra("mediaUrl"),
             imageUrl = intent.getStringExtra("imageUrl"),
-            referenceId = intent.getStringExtra("referenceId"),
+            referenceId = intent.getStringExtra("referenceId") ?: messageId,
             campaign = intent.getStringExtra("campaign"),
+            messageId = messageId,
         )
     }
 
@@ -192,7 +201,7 @@ object NotificationIntentParser {
         "DONATION" -> "Support Anisurge"
         "MAINTENANCE" -> "Maintenance"
         "NEW_EPISODE" -> "New Episode"
-        "CHAT" -> "Community Chat"
+        "CHAT", "CHAT_REPLY", "CHAT_MENTION" -> "Community Chat"
         else -> "Anisurge"
     }
 }

@@ -80,6 +80,10 @@ data class LiveChatUiState(
     val sentReadReceipts: Set<String> = emptySet(),
     val pinnedMessage: ChatPinnedMessage? = null,
     val dismissedPinId: String? = null,
+    /** Message the user is composing a reply to. */
+    val replyingTo: ChatMessage? = null,
+    /** Deep-link / notification target to scroll+highlight once history is ready. */
+    val highlightMessageId: String? = null,
 )
 
 class LiveChatViewModel(
@@ -406,6 +410,37 @@ class LiveChatViewModel(
         _uiState.update { it.copy(draft = next.take(500), error = null) }
     }
 
+    fun startReply(message: ChatMessage) {
+        if (message.id.isBlank()) return
+        val mention = message.username.trim().takeIf { it.isNotBlank() && !message.isBot }
+        val draftPrefix = if (mention != null && !_uiState.value.draft.contains("@$mention")) {
+            "@$mention "
+        } else {
+            _uiState.value.draft
+        }
+        _uiState.update {
+            it.copy(
+                replyingTo = message,
+                draft = if (it.draft.isBlank() && mention != null) draftPrefix else it.draft,
+                error = null,
+            )
+        }
+    }
+
+    fun cancelReply() {
+        _uiState.update { it.copy(replyingTo = null) }
+    }
+
+    /** Open chat to a specific message (notification / deep link). */
+    fun requestHighlightMessage(messageId: String?) {
+        val id = messageId?.trim()?.takeIf { it.isNotBlank() } ?: return
+        _uiState.update { it.copy(highlightMessageId = id) }
+    }
+
+    fun clearHighlightMessage() {
+        _uiState.update { it.copy(highlightMessageId = null) }
+    }
+
     fun sendMessage() {
         val text = _uiState.value.draft.trim()
         val image = _uiState.value.pendingImage
@@ -659,6 +694,7 @@ class LiveChatViewModel(
         stickerId: String? = null,
         imagePick: ChatImagePick? = null,
     ) {
+        val replyToId = _uiState.value.replyingTo?.id?.takeIf { it.isNotBlank() }
         val sendMetadata = if (imagePick != null) {
             chatService.uploadChatImage(imagePick).fold(
                 onSuccess = { attachment ->
@@ -678,7 +714,12 @@ class LiveChatViewModel(
             metadata
         }
 
-        val result = chatService.postMessage(text, metadata = sendMetadata, stickerId = stickerId)
+        val result = chatService.postMessage(
+            text,
+            metadata = sendMetadata,
+            stickerId = stickerId,
+            replyToId = replyToId,
+        )
         result.fold(
             onSuccess = { postResult ->
                 val message = postResult.message
@@ -702,6 +743,7 @@ class LiveChatViewModel(
                         isSending = false,
                         messages = merged,
                         error = null,
+                        replyingTo = null,
                     )
                 }
                 // Trigger level-up overlay if chat XP caused a level-up

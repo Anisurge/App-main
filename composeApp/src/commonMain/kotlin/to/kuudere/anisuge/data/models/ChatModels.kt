@@ -33,6 +33,14 @@ data class ChatNameStyle(
 )
 
 @Serializable
+data class ChatReplyTo(
+    val id: String = "",
+    @SerialName("userId") val userId: String = "",
+    val username: String = "",
+    val body: String = "",
+)
+
+@Serializable
 data class ChatMessage(
     val id: String = "",
     @SerialName("roomSlug") val roomSlug: String = "",
@@ -55,6 +63,7 @@ data class ChatMessage(
     val xp: Long = 0,
     val rankTitle: String? = null,
     val rankTier: String? = null,
+    @SerialName("replyTo") val replyTo: ChatReplyTo? = null,
     val isBot: Boolean = userId == SURGE_BOT_USER_ID,
 ) {
     /** Bots are always treated as premium for display purposes. */
@@ -248,6 +257,7 @@ data class ChatPostMessageRequest(
     val body: String,
     val metadata: ChatMessageMetadata? = null,
     val stickerId: String? = null,
+    @SerialName("replyToId") val replyToId: String? = null,
 )
 
 @Serializable

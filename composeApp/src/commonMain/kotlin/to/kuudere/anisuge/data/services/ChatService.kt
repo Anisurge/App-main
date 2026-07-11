@@ -133,17 +133,25 @@ class ChatService(
         roomSlug: String = GLOBAL_ROOM_SLUG,
         metadata: ChatMessageMetadata? = null,
         stickerId: String? = null,
+        replyToId: String? = null,
     ): Result<ChatPostResult> {
         val stored = sessionStore.get() ?: return Result.failure(IllegalStateException("Not signed in"))
         val trimmed = body.trim()
-        if (trimmed.isEmpty() && stickerId.isNullOrBlank()) {
+        if (trimmed.isEmpty() && stickerId.isNullOrBlank() && metadata?.image == null) {
             return Result.failure(IllegalArgumentException("Message cannot be empty"))
         }
         return try {
             val response = httpClient.post("${AnisurgeApi.v1Base}/chat/rooms/$roomSlug/messages") {
                 applyAnisurgeAuth(stored)
                 contentType(ContentType.Application.Json)
-                setBody(ChatPostMessageRequest(trimmed, metadata, stickerId))
+                setBody(
+                    ChatPostMessageRequest(
+                        body = trimmed,
+                        metadata = metadata,
+                        stickerId = stickerId,
+                        replyToId = replyToId?.takeIf { it.isNotBlank() },
+                    ),
+                )
             }
             if (response.status.isSuccess()) {
                 val raw = response.bodyAsText()

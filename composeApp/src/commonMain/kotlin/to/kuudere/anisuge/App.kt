@@ -331,7 +331,12 @@ fun App(
                     navController.navigate(Screen.Home(startTab = "Downloads").route) { launchSingleTop = true }
                 }
 
-                deeplink.equals("anisurgex://chat", ignoreCase = true) -> {
+                deeplink.startsWith("anisurgex://chat", ignoreCase = true) -> {
+                    val params = Uri.parseQueryParams(deeplink)
+                    val mid = params["messageId"] ?: params["message_id"]
+                    if (!mid.isNullOrBlank()) {
+                        liveChatVm.requestHighlightMessage(mid)
+                    }
                     navController.navigate(Screen.LiveChat.route) { launchSingleTop = true }
                 }
 
@@ -419,8 +424,14 @@ fun App(
                     navController.navigate(dest) { launchSingleTop = true }
                 }
 
-                launch.type.equals("CHAT", ignoreCase = true) -> {
-                    deepLinkLog("navigate chat")
+                launch.type.equals("CHAT", ignoreCase = true) ||
+                    launch.type.equals("CHAT_REPLY", ignoreCase = true) ||
+                    launch.type.equals("CHAT_MENTION", ignoreCase = true) -> {
+                    val mid = launch.messageId ?: launch.referenceId
+                    deepLinkLog("navigate chat messageId=$mid")
+                    if (!mid.isNullOrBlank()) {
+                        liveChatVm.requestHighlightMessage(mid)
+                    }
                     navController.navigate(Screen.LiveChat.route) { launchSingleTop = true }
                 }
 

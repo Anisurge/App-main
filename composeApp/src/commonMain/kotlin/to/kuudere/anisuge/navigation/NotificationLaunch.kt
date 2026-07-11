@@ -16,4 +16,6 @@ data class NotificationLaunch(
     val imageUrl: String? = null,
     val referenceId: String? = null,
     val campaign: String? = null,
+    /** Community chat message to highlight (reply / mention deep links). */
+    val messageId: String? = null,
 )
