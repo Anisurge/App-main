@@ -12,12 +12,12 @@ import android.view.WindowManager
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -29,7 +29,11 @@ import com.r3ap3redit.anisurgex.platform.androidAppContext
 import com.r3ap3redit.anisurgex.platform.isAndroidTvPlatform
 // AppComponent used for FCM ensure-on-resume
 
-class MainActivity : AppCompatActivity() {
+/**
+ * [FragmentActivity] (not AppCompatActivity) so BiometricPrompt works without requiring
+ * Theme.AppCompat — the app uses Theme.Material.NoActionBar for Compose.
+ */
+class MainActivity : FragmentActivity() {
     private var notificationLaunch by mutableStateOf<NotificationLaunch?>(null)
     private var skipSplash by mutableStateOf(false)
 
