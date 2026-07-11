@@ -43,18 +43,30 @@ class NotificationService(
         reminderMinutes: Int,
         knownToken: String? = null,
     ): Boolean {
-        if (!isAndroidPlatform || isAndroidTvPlatform) return false
+        if (!isAndroidPlatform || isAndroidTvPlatform) {
+            println("[NotificationService] sync skipped: not phone Android")
+            return false
+        }
         val session = sessionStore.get()
         if (session == null) {
             println("[NotificationService] sync skipped: no session")
             return false
         }
-        val token = knownToken ?: getPushNotificationToken()
-        if (token.isNullOrBlank()) {
-            println("[NotificationService] sync skipped: no FCM token")
+        if (session.anisurgeToken.isNullOrBlank()) {
+            println("[NotificationService] sync skipped: missing Anisurge JWT — re-login required")
             return false
         }
-        println("[NotificationService] registering Android device")
+        // Always try to obtain/register token so the BFF can push chat reply/mention.
+        // Preference "enabled=false" still registers the device row but marks prefs off.
+        val token = knownToken ?: getPushNotificationToken()
+        if (token.isNullOrBlank()) {
+            println(
+                "[NotificationService] sync skipped: no FCM token " +
+                    "(Google Play Services / Firebase not available on this device/build)",
+            )
+            return false
+        }
+        println("[NotificationService] registering Android device tokenLen=${token.length} enabled=$enabled")
         return runCatching {
             val deviceResponse = httpClient.post("${AnisurgeApi.v1Base}/notifications/devices") {
                 applyAnisurgeAuth(session)
@@ -75,6 +87,7 @@ class NotificationService(
                 )
                 return@runCatching false
             }
+            println("[NotificationService] device registration OK")
             val preferencesResponse = httpClient.patch("${AnisurgeApi.v1Base}/notifications/preferences") {
                 applyAnisurgeAuth(session)
                 contentType(ContentType.Application.Json)

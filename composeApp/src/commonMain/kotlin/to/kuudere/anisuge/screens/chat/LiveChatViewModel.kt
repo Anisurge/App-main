@@ -7,6 +7,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.datetime.Clock
@@ -183,6 +184,17 @@ class LiveChatViewModel(
         }
         backgroundJob?.cancel()
         backgroundJob = null
+        // Re-register FCM token when opening chat so reply/mention push has a device row.
+        viewModelScope.launch {
+            runCatching {
+                val settings = com.r3ap3redit.anisurgex.AppComponent.settingsStore
+                com.r3ap3redit.anisurgex.AppComponent.notificationService.sync(
+                    enabled = settings.notificationsEnabledFlow.first(),
+                    newEpisodes = settings.notificationsNewEpisodeFlow.first(),
+                    reminderMinutes = settings.notificationReminderMinutesFlow.first(),
+                )
+            }
+        }
         if (!hasInitialized || _uiState.value.needsAuth) {
             start()
         } else {
