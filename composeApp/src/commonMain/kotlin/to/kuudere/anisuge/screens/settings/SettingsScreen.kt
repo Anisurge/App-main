@@ -5449,7 +5449,7 @@ private fun ProfileSummaryCard(
                     )
                 }
                 Text(
-                    "Level ${user.level} · ${user.xp} XP",
+                    "Level ${user.level} · ${com.r3ap3redit.anisurgex.ui.rankTitleForLevel(user.level, user.rankTitle)} · ${user.xp} XP",
                     color = Color(0xFFBF80FF),
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -5692,7 +5692,10 @@ private fun ProfileAccountSection(
 
         ProfileDetailItem("Email", user.email ?: "Not provided")
         ProfileDetailItem("Berries", user.coins.toString())
-        ProfileDetailItem("Level", "${user.level} · ${user.xp} XP")
+        ProfileDetailItem(
+            "Level",
+            "${user.level} · ${com.r3ap3redit.anisurgex.ui.rankTitleForLevel(user.level, user.rankTitle)} · ${user.xp} XP",
+        )
 
         ProfilePfpAndFramesSection(
             uiState = uiState,

@@ -4,36 +4,45 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
 import com.r3ap3redit.anisurgex.MainActivity
 
 /**
  * Keeps the process eligible for background work while MAL / AniList / library import sync runs.
  * Actual progress is posted via [com.r3ap3redit.anisurgex.platform.updateSyncProgressNotification].
+ *
+ * Android 15+ dataSync FGS timeout: implement [onTimeout] and call [stopSelf] immediately.
  */
 class SyncService : Service() {
 
     private companion object {
         const val NOTIFICATION_ID = 1004
         const val CHANNEL_ID = "anisurge_sync"
+        const val WAKE_LOCK_TIMEOUT_MS = 30L * 60L * 1000L // syncs should not need 6h
     }
 
-    private var wakeLock: android.os.PowerManager.WakeLock? = null
+    private var wakeLock: PowerManager.WakeLock? = null
 
     override fun onCreate() {
         super.onCreate()
-        val powerManager = getSystemService(POWER_SERVICE) as android.os.PowerManager
+        val powerManager = getSystemService(POWER_SERVICE) as PowerManager
         wakeLock = powerManager.newWakeLock(
-            android.os.PowerManager.PARTIAL_WAKE_LOCK,
+            PowerManager.PARTIAL_WAKE_LOCK,
             "Anisurge::SyncWakeLock",
-        ).apply { acquire() }
+        ).apply {
+            setReferenceCounted(false)
+            acquire(WAKE_LOCK_TIMEOUT_MS)
+        }
     }
 
     override fun onDestroy() {
+        releaseWakeLock()
         super.onDestroy()
-        wakeLock?.let { if (it.isHeld) it.release() }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -79,16 +88,49 @@ class SyncService : Service() {
             .setContentIntent(pending)
             .build()
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(
-                NOTIFICATION_ID,
-                placeholder,
-                android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
-            )
-        } else {
-            startForeground(NOTIFICATION_ID, placeholder)
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                startForeground(
+                    NOTIFICATION_ID,
+                    placeholder,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
+                )
+            } else {
+                startForeground(NOTIFICATION_ID, placeholder)
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+            manager.notify(NOTIFICATION_ID, placeholder)
+            stopSelfSafely()
+            return START_NOT_STICKY
         }
         return START_NOT_STICKY
+    }
+
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        stopSelfSafely()
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onTimeout(startId: Int) {
+        stopSelfSafely()
+    }
+
+    private fun stopSelfSafely() {
+        runCatching {
+            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        }
+        releaseWakeLock()
+        stopSelf()
+    }
+
+    private fun releaseWakeLock() {
+        wakeLock?.let {
+            runCatching {
+                if (it.isHeld) it.release()
+            }
+        }
+        wakeLock = null
     }
 
     override fun onBind(intent: Intent?): IBinder? = null

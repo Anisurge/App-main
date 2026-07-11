@@ -71,6 +71,8 @@ data class BffPublicUser(
     val xp: Long = 0,
     val level: Int = 1,
     val xpToNext: Int = 0,
+    val rankTitle: String? = null,
+    val rankTier: String? = null,
     val perks: List<LevelPerkDto> = emptyList(),
     val canSendChatImages: Boolean = false,
 )
@@ -144,6 +146,8 @@ fun BffPublicUser.toUserProfile(): UserProfile {
         xp = xp,
         level = level,
         xpToNext = xpToNext,
+        rankTitle = rankTitle,
+        rankTier = rankTier,
         perks = perks,
         canSendChatImages = canSendChatImages,
         nameColor = nameColor,

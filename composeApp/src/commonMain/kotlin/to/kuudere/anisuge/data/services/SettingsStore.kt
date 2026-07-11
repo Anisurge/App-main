@@ -22,6 +22,16 @@ import com.r3ap3redit.anisurgex.player.PlayerEnhancementSettings
 import com.r3ap3redit.anisurgex.player.PlayerUtilitySettings
 
 class SettingsStore(private val dataStore: DataStore<Preferences>) {
+    /**
+     * IO-safe prefs stream. DataStore can throw FileNotFoundException / IOException when
+     * the preferences file is missing mid-read (first launch race, clear-data). Treat as empty.
+     */
+    private val prefsData: Flow<Preferences> =
+        dataStore.data.catch { e ->
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            emit(emptyPreferences())
+        }
+
     companion object {
         private val ANALYTICS_INSTALL_ID_KEY = stringPreferencesKey("analytics_install_id")
         private val ANALYTICS_LAST_PING_MS_KEY = longPreferencesKey("analytics_last_ping_ms")
@@ -90,35 +100,35 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         private val json = Json { ignoreUnknownKeys = true }
     }
 
-    val autoPlayFlow: Flow<Boolean> = dataStore.data.map { it[AUTO_PLAY_KEY] ?: false }
-    val autoNextFlow: Flow<Boolean> = dataStore.data.map { it[AUTO_NEXT_KEY] ?: true }
-    val autoSkipIntroFlow: Flow<Boolean> = dataStore.data.map { it[AUTO_SKIP_INTRO_KEY] ?: false }
-    val autoSkipOutroFlow: Flow<Boolean> = dataStore.data.map { it[AUTO_SKIP_OUTRO_KEY] ?: false }
-    val defaultLangFlow: Flow<Boolean> = dataStore.data.map { it[DEFAULT_LANG_KEY] ?: false }
-    val syncPercentageFlow: Flow<Int> = dataStore.data.map { it[SYNC_PERCENTAGE_KEY] ?: 80 }
-    val subtitleSizeFlow: Flow<Int> = dataStore.data.map { it[SUBTITLE_SIZE_KEY] ?: 100 }
-    val downloadPathFlow: Flow<String> = dataStore.data.map { it[DOWNLOAD_PATH_KEY] ?: "" }
-    val notificationsEnabledFlow: Flow<Boolean> = dataStore.data.map { it[NOTIFICATIONS_ENABLED_KEY] ?: true }
-    val notificationsNewEpisodeFlow: Flow<Boolean> = dataStore.data.map { it[NOTIFICATIONS_NEW_EPISODE_KEY] ?: true }
-    val notificationsAnnouncementFlow: Flow<Boolean> = dataStore.data.map { it[NOTIFICATIONS_ANNOUNCEMENT_KEY] ?: true }
-    val notificationReminderMinutesFlow: Flow<Int> = dataStore.data.map {
+    val autoPlayFlow: Flow<Boolean> = prefsData.map { it[AUTO_PLAY_KEY] ?: false }
+    val autoNextFlow: Flow<Boolean> = prefsData.map { it[AUTO_NEXT_KEY] ?: true }
+    val autoSkipIntroFlow: Flow<Boolean> = prefsData.map { it[AUTO_SKIP_INTRO_KEY] ?: false }
+    val autoSkipOutroFlow: Flow<Boolean> = prefsData.map { it[AUTO_SKIP_OUTRO_KEY] ?: false }
+    val defaultLangFlow: Flow<Boolean> = prefsData.map { it[DEFAULT_LANG_KEY] ?: false }
+    val syncPercentageFlow: Flow<Int> = prefsData.map { it[SYNC_PERCENTAGE_KEY] ?: 80 }
+    val subtitleSizeFlow: Flow<Int> = prefsData.map { it[SUBTITLE_SIZE_KEY] ?: 100 }
+    val downloadPathFlow: Flow<String> = prefsData.map { it[DOWNLOAD_PATH_KEY] ?: "" }
+    val notificationsEnabledFlow: Flow<Boolean> = prefsData.map { it[NOTIFICATIONS_ENABLED_KEY] ?: true }
+    val notificationsNewEpisodeFlow: Flow<Boolean> = prefsData.map { it[NOTIFICATIONS_NEW_EPISODE_KEY] ?: true }
+    val notificationsAnnouncementFlow: Flow<Boolean> = prefsData.map { it[NOTIFICATIONS_ANNOUNCEMENT_KEY] ?: true }
+    val notificationReminderMinutesFlow: Flow<Int> = prefsData.map {
         it[NOTIFICATION_REMINDER_MINUTES_KEY]?.takeIf { value -> value in setOf(0, 10, 30, 60) } ?: 0
     }
-    val floatingBottomNavFlow: Flow<Boolean> = dataStore.data.map { it[FLOATING_BOTTOM_NAV_KEY] ?: true }
-    val liquidGlassBottomNavFlow: Flow<Boolean> = dataStore.data.map { it[LIQUID_GLASS_BOTTOM_NAV_KEY] ?: false }
-    val expandedHeroCarouselFlow: Flow<Boolean> = dataStore.data.map { it[EXPANDED_HERO_CAROUSEL_KEY] ?: false }
-    val quickActionMenuFlow: Flow<Boolean> = dataStore.data.map { it[QUICK_ACTION_MENU_KEY] ?: true }
-    val homeDesignFlow: Flow<String> = dataStore.data.map { it[HOME_DESIGN_KEY] ?: "classic" }
-    val compactCardsFlow: Flow<Boolean> = dataStore.data.map { it[COMPACT_CARDS_KEY] ?: false }
-    val showScoreBadgesFlow: Flow<Boolean> = dataStore.data.map { it[SHOW_SCORE_BADGES_KEY] ?: true }
-    val sleekHomeFlow: Flow<Boolean> = dataStore.data.map { it[SLEEK_HOME_KEY] ?: false }
-    val appLocaleFlow: Flow<String> = dataStore.data.map { it[APP_LOCALE_KEY] ?: "en" }
-    val preferRomajiAnimeTitlesFlow: Flow<Boolean> = dataStore.data.map { it[PREFER_ROMAJI_ANIME_TITLES_KEY] ?: false }
-    val showFullAnimeTitlesFlow: Flow<Boolean> = dataStore.data.map { it[SHOW_FULL_ANIME_TITLES_KEY] ?: false }
-    val videoScaleModeFlow: Flow<String> = dataStore.data.map { preferences ->
+    val floatingBottomNavFlow: Flow<Boolean> = prefsData.map { it[FLOATING_BOTTOM_NAV_KEY] ?: true }
+    val liquidGlassBottomNavFlow: Flow<Boolean> = prefsData.map { it[LIQUID_GLASS_BOTTOM_NAV_KEY] ?: false }
+    val expandedHeroCarouselFlow: Flow<Boolean> = prefsData.map { it[EXPANDED_HERO_CAROUSEL_KEY] ?: false }
+    val quickActionMenuFlow: Flow<Boolean> = prefsData.map { it[QUICK_ACTION_MENU_KEY] ?: true }
+    val homeDesignFlow: Flow<String> = prefsData.map { it[HOME_DESIGN_KEY] ?: "classic" }
+    val compactCardsFlow: Flow<Boolean> = prefsData.map { it[COMPACT_CARDS_KEY] ?: false }
+    val showScoreBadgesFlow: Flow<Boolean> = prefsData.map { it[SHOW_SCORE_BADGES_KEY] ?: true }
+    val sleekHomeFlow: Flow<Boolean> = prefsData.map { it[SLEEK_HOME_KEY] ?: false }
+    val appLocaleFlow: Flow<String> = prefsData.map { it[APP_LOCALE_KEY] ?: "en" }
+    val preferRomajiAnimeTitlesFlow: Flow<Boolean> = prefsData.map { it[PREFER_ROMAJI_ANIME_TITLES_KEY] ?: false }
+    val showFullAnimeTitlesFlow: Flow<Boolean> = prefsData.map { it[SHOW_FULL_ANIME_TITLES_KEY] ?: false }
+    val videoScaleModeFlow: Flow<String> = prefsData.map { preferences ->
         preferences[VIDEO_SCALE_MODE_KEY]?.takeIf { it == "Fit" || it == "Zoom" || it == "Stretch" } ?: "Fit"
     }
-    val playerEnhancementsFlow: Flow<PlayerEnhancementSettings> = dataStore.data.map { preferences ->
+    val playerEnhancementsFlow: Flow<PlayerEnhancementSettings> = prefsData.map { preferences ->
         preferences[PLAYER_ENHANCEMENTS_KEY]
             ?.let { raw ->
                 runCatching {
@@ -127,14 +137,14 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
             }
             ?: PlayerEnhancementSettings.DEFAULT
     }.distinctUntilChanged()
-    val playerUtilitiesFlow: Flow<PlayerUtilitySettings> = dataStore.data.map { preferences ->
+    val playerUtilitiesFlow: Flow<PlayerUtilitySettings> = prefsData.map { preferences ->
         preferences[PLAYER_UTILITIES_KEY]
             ?.let { raw -> runCatching { json.decodeFromString<PlayerUtilitySettings>(raw).sanitized() }.getOrNull() }
             ?: PlayerUtilitySettings.DEFAULT
     }.distinctUntilChanged()
-    val trackerAutoSyncFlow: Flow<Boolean> = dataStore.data.map { it[TRACKER_AUTO_SYNC_KEY] ?: true }
+    val trackerAutoSyncFlow: Flow<Boolean> = prefsData.map { it[TRACKER_AUTO_SYNC_KEY] ?: true }
     val trackerSyncQueueFlow: Flow<List<com.r3ap3redit.anisurgex.data.models.TrackerSyncJob>> =
-        dataStore.data.map { preferences ->
+        prefsData.map { preferences ->
             preferences[TRACKER_SYNC_QUEUE_KEY]
                 ?.let { raw ->
                     runCatching {
@@ -144,15 +154,15 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
                 ?: emptyList()
         }.distinctUntilChanged()
     val trackerSyncLastSuccessFlow: Flow<Long?> =
-        dataStore.data.map { it[TRACKER_SYNC_LAST_SUCCESS_KEY] }.distinctUntilChanged()
+        prefsData.map { it[TRACKER_SYNC_LAST_SUCCESS_KEY] }.distinctUntilChanged()
     val discordRichPresenceFlow: Flow<Boolean> =
-        dataStore.data.map { it[DISCORD_RICH_PRESENCE_KEY] ?: false }.distinctUntilChanged()
+        prefsData.map { it[DISCORD_RICH_PRESENCE_KEY] ?: false }.distinctUntilChanged()
     val discordTokenFlow: Flow<String?> =
-        dataStore.data.map { it[DISCORD_TOKEN_KEY] }.distinctUntilChanged()
-    val themeIdFlow: Flow<String> = dataStore.data.map { it[THEME_ID_KEY] ?: "default" }
-    val uiStyleFlow: Flow<String> = dataStore.data.map { it[UI_STYLE_KEY] ?: "anisurge" }
-    val legacyScheduleUiFlow: Flow<Boolean> = dataStore.data.map { it[LEGACY_SCHEDULE_UI_KEY] ?: false }
-    val homeLayoutFlow: Flow<LayoutConfig> = dataStore.data
+        prefsData.map { it[DISCORD_TOKEN_KEY] }.distinctUntilChanged()
+    val themeIdFlow: Flow<String> = prefsData.map { it[THEME_ID_KEY] ?: "default" }
+    val uiStyleFlow: Flow<String> = prefsData.map { it[UI_STYLE_KEY] ?: "anisurge" }
+    val legacyScheduleUiFlow: Flow<Boolean> = prefsData.map { it[LEGACY_SCHEDULE_UI_KEY] ?: false }
+    val homeLayoutFlow: Flow<LayoutConfig> = prefsData
         .catch { e ->
             println("[SettingsStore] Failed to read home layout: ${e.message}")
             emit(emptyPreferences())
@@ -171,7 +181,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         }
         .distinctUntilChanged()
 
-    val hiddenServerIdsFlow: Flow<Set<String>> = dataStore.data.map { preferences ->
+    val hiddenServerIdsFlow: Flow<Set<String>> = prefsData.map { preferences ->
         val jsonStr = preferences[HIDDEN_SERVER_IDS_KEY]
         if (jsonStr.isNullOrBlank()) {
             emptySet()
@@ -184,7 +194,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         }
     }.distinctUntilChanged()
 
-    val serverPriorityFlow: Flow<List<String>> = dataStore.data.map { preferences ->
+    val serverPriorityFlow: Flow<List<String>> = prefsData.map { preferences ->
         val jsonStr = preferences[SERVER_PRIORITY_KEY]
         if (jsonStr != null) {
             try {
@@ -198,7 +208,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
     }
 
     suspend fun getServerPriority(): List<String> {
-        return dataStore.data.map { preferences ->
+        return prefsData.map { preferences ->
             val jsonStr = preferences[SERVER_PRIORITY_KEY]
             if (jsonStr != null) {
                 try {
@@ -222,7 +232,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         }
     }
 
-    val serverLabelOverridesFlow: Flow<Map<String, String>> = dataStore.data.map { preferences ->
+    val serverLabelOverridesFlow: Flow<Map<String, String>> = prefsData.map { preferences ->
         val jsonStr = preferences[SERVER_LABEL_OVERRIDES_KEY]
         if (jsonStr.isNullOrBlank()) {
             emptyMap()
@@ -234,7 +244,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
     }.distinctUntilChanged()
 
     suspend fun getServerLabelOverrides(): Map<String, String> {
-        return dataStore.data.map { preferences ->
+        return prefsData.map { preferences ->
             val jsonStr = preferences[SERVER_LABEL_OVERRIDES_KEY]
             if (jsonStr.isNullOrBlank()) {
                 emptyMap()
@@ -289,7 +299,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
     }
 
     suspend fun hasPlaybackPreferenceValues(): Boolean {
-        val preferences = dataStore.data.first()
+        val preferences = prefsData.first()
         return preferences[AUTO_PLAY_KEY] != null ||
                 preferences[AUTO_NEXT_KEY] != null ||
                 preferences[AUTO_SKIP_INTRO_KEY] != null ||
@@ -322,7 +332,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         dataStore.edit { it[DISCORD_RICH_PRESENCE_KEY] = enabled }
     }
 
-    suspend fun getDiscordToken(): String? = dataStore.data.first()[DISCORD_TOKEN_KEY]
+    suspend fun getDiscordToken(): String? = prefsData.first()[DISCORD_TOKEN_KEY]
 
     suspend fun setDiscordToken(token: String?) {
         dataStore.edit { if (token != null) it[DISCORD_TOKEN_KEY] = token else it.remove(DISCORD_TOKEN_KEY) }
@@ -436,7 +446,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
     }
 
     suspend fun healHomeLayoutIfNeeded(seen: LayoutConfig) {
-        val raw = dataStore.data.first()[HOME_LAYOUT_KEY] ?: return
+        val raw = prefsData.first()[HOME_LAYOUT_KEY] ?: return
         when (val decoded = LayoutConfigCodec.decode(raw)) {
             is DecodeResult.Invalid -> {
                 dataStore.edit { it[HOME_LAYOUT_KEY] = LayoutConfigCodec.encode(LayoutConfig.DEFAULT) }
@@ -454,7 +464,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
     }
 
     suspend fun getOrCreateAnalyticsInstallId(): String {
-        val prefs = dataStore.data.first()
+        val prefs = prefsData.first()
         val existing = prefs[ANALYTICS_INSTALL_ID_KEY]
         if (!existing.isNullOrBlank()) return existing
         val id = randomInstallUuid()
@@ -462,7 +472,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         return id
     }
 
-    suspend fun getAnalyticsLastPingMs(): Long = dataStore.data.first()[ANALYTICS_LAST_PING_MS_KEY] ?: 0L
+    suspend fun getAnalyticsLastPingMs(): Long = prefsData.first()[ANALYTICS_LAST_PING_MS_KEY] ?: 0L
 
     suspend fun setAnalyticsLastPingMs(epochMs: Long) {
         dataStore.edit { it[ANALYTICS_LAST_PING_MS_KEY] = epochMs }
@@ -477,10 +487,10 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
     }
 
     // ── MAL Tokens ─────────────────────────────────────────────────────────────
-    suspend fun getMalAccessToken(): String? = dataStore.data.first()[MAL_ACCESS_TOKEN_KEY]
-    suspend fun getMalRefreshToken(): String? = dataStore.data.first()[MAL_REFRESH_TOKEN_KEY]
-    suspend fun getMalExpiresAt(): Long = dataStore.data.first()[MAL_EXPIRES_AT_KEY] ?: 0L
-    suspend fun getMalUsername(): String? = dataStore.data.first()[MAL_USERNAME_KEY]
+    suspend fun getMalAccessToken(): String? = prefsData.first()[MAL_ACCESS_TOKEN_KEY]
+    suspend fun getMalRefreshToken(): String? = prefsData.first()[MAL_REFRESH_TOKEN_KEY]
+    suspend fun getMalExpiresAt(): Long = prefsData.first()[MAL_EXPIRES_AT_KEY] ?: 0L
+    suspend fun getMalUsername(): String? = prefsData.first()[MAL_USERNAME_KEY]
     suspend fun getMalIsExpired(): Boolean {
         val expiresAt = getMalExpiresAt()
         return expiresAt > 0 && com.r3ap3redit.anisurgex.utils.currentTimeMillis() > expiresAt - 60000
@@ -516,9 +526,9 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
     }
 
     // ── AniList Tokens ─────────────────────────────────────────────────────────
-    suspend fun getAnilistAccessToken(): String? = dataStore.data.first()[ANILIST_ACCESS_TOKEN_KEY]
-    suspend fun getAnilistExpiresAt(): Long = dataStore.data.first()[ANILIST_EXPIRES_AT_KEY] ?: 0L
-    suspend fun getAnilistUsername(): String? = dataStore.data.first()[ANILIST_USERNAME_KEY]
+    suspend fun getAnilistAccessToken(): String? = prefsData.first()[ANILIST_ACCESS_TOKEN_KEY]
+    suspend fun getAnilistExpiresAt(): Long = prefsData.first()[ANILIST_EXPIRES_AT_KEY] ?: 0L
+    suspend fun getAnilistUsername(): String? = prefsData.first()[ANILIST_USERNAME_KEY]
     suspend fun getAnilistIsExpired(): Boolean {
         val expiresAt = getAnilistExpiresAt()
         return expiresAt > 0 && com.r3ap3redit.anisurgex.utils.currentTimeMillis() > expiresAt
@@ -544,11 +554,11 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
     }
 
     // ── Lunar Tokens ────────────────────────────────────────────────────────────
-    suspend fun getLunarAccessToken(): String? = dataStore.data.first()[LUNAR_ACCESS_TOKEN_KEY]
-    suspend fun getLunarRefreshToken(): String? = dataStore.data.first()[LUNAR_REFRESH_TOKEN_KEY]
-    suspend fun getLunarExpiresAt(): Long = dataStore.data.first()[LUNAR_EXPIRES_AT_KEY] ?: 0L
-    suspend fun getLunarUsername(): String? = dataStore.data.first()[LUNAR_USERNAME_KEY]
-    suspend fun getLunarUserId(): String? = dataStore.data.first()[LUNAR_USER_ID_KEY]
+    suspend fun getLunarAccessToken(): String? = prefsData.first()[LUNAR_ACCESS_TOKEN_KEY]
+    suspend fun getLunarRefreshToken(): String? = prefsData.first()[LUNAR_REFRESH_TOKEN_KEY]
+    suspend fun getLunarExpiresAt(): Long = prefsData.first()[LUNAR_EXPIRES_AT_KEY] ?: 0L
+    suspend fun getLunarUsername(): String? = prefsData.first()[LUNAR_USERNAME_KEY]
+    suspend fun getLunarUserId(): String? = prefsData.first()[LUNAR_USER_ID_KEY]
     suspend fun getLunarIsExpired(): Boolean {
         val expiresAt = getLunarExpiresAt()
         return expiresAt > 0 && com.r3ap3redit.anisurgex.utils.currentTimeMillis() > expiresAt - 60000
@@ -580,7 +590,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
     }
 
     // ── AI Chat History ─────────────────────────────────────────────────────────
-    val aiChatHistoryFlow: Flow<List<AiChatUiMessage>> = dataStore.data.map { preferences ->
+    val aiChatHistoryFlow: Flow<List<AiChatUiMessage>> = prefsData.map { preferences ->
         val jsonStr = preferences[AI_CHAT_HISTORY_KEY]
         if (jsonStr != null) {
             try {
@@ -594,7 +604,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
     }
 
     suspend fun getAiChatHistory(): List<AiChatUiMessage> {
-        return dataStore.data.map { preferences ->
+        return prefsData.map { preferences ->
             val jsonStr = preferences[AI_CHAT_HISTORY_KEY]
             if (jsonStr != null) {
                 try {
@@ -616,7 +626,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         dataStore.edit { it.remove(AI_CHAT_HISTORY_KEY) }
     }
 
-    suspend fun getBffApiUrl(): String? = dataStore.data.first()[BFF_API_URL_KEY]
+    suspend fun getBffApiUrl(): String? = prefsData.first()[BFF_API_URL_KEY]
 
     suspend fun setBffApiUrl(url: String?) {
         dataStore.edit { prefs ->

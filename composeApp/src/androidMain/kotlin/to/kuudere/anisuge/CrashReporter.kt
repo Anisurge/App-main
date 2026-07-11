@@ -27,14 +27,12 @@ import java.util.concurrent.TimeUnit
  *
  * On unhandled exceptions it:
  * 1. Builds a JSON crash report
- * 2. Saves it to disk (for offline retry on next launch)
- * 3. **Directly launches [CrashActivity]** — which runs in the separate `:crash` process
- *    so it survives this process dying
- * 4. Kills the main process
+ * 2. Saves it to disk (shared app files dir — readable from the `:crash` process)
+ * 3. Launches [CrashActivity] with a **file path** (and a truncated stack for convenience)
+ * 4. Brief delay so ActivityManager can deliver the Intent, then kills the main process
  *
- * The old approach (save → relaunch main app → show CrashScreen composable) didn't work
- * because calling `previousHandler.uncaughtException()` would kill the process before the
- * relaunch could complete, and relaunching required the whole Compose tree to be healthy.
+ * Important: Intent extras alone are unreliable under process death / Binder limits.
+ * CrashActivity always prefers the on-disk latest report when extras are missing.
  */
 object CrashReporter {
     private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
@@ -43,6 +41,13 @@ object CrashReporter {
         .writeTimeout(3, TimeUnit.SECONDS)
         .readTimeout(5, TimeUnit.SECONDS)
         .build()
+
+    /** Well-known file name read by [CrashActivity] in the `:crash` process. */
+    const val LATEST_CRASH_FILE = "latest.json"
+    /** Cap Intent stack extra to avoid Binder TransactionTooLargeException. */
+    private const val MAX_INTENT_STACK_CHARS = 24_000
+    /** Give AMS a moment to queue CrashActivity before we kill the crashing process. */
+    private const val KILL_DELAY_MS = 250L
 
     @Volatile private var installed = false
     private var backendUrl: String = ""
@@ -71,35 +76,45 @@ object CrashReporter {
             try {
                 val ctx = this.appContext ?: return@setDefaultUncaughtExceptionHandler
 
-                val report = buildCrashReport(ctx, throwable)
+                val fullStack = runCatching { throwable.stackTraceToString() }
+                    .getOrDefault(throwable.toString().ifBlank { "Unknown throwable (empty stack)" })
+                val report = buildCrashReport(ctx, fullStack)
 
-                // Save crash to disk for retry (in case CrashActivity's network call fails)
+                // Always persist first — CrashActivity reads this if Intent extras are lost.
                 saveCrash(report)
+                writeLatestCrash(report)
 
-                // Persist auth token to a simple SharedPreferences that the :crash process
-                // can read (DataStore proto is not readable across processes easily)
                 persistTokenForCrashProcess(ctx)
 
-                // Launch CrashActivity in the :crash process
                 val intent = Intent().apply {
                     component = ComponentName(ctx, CrashActivity::class.java)
                     flags = Intent.FLAG_ACTIVITY_NEW_TASK or
-                            Intent.FLAG_ACTIVITY_CLEAR_TASK or
-                            Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS
+                        Intent.FLAG_ACTIVITY_CLEAR_TASK or
+                        Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS
 
-                    putExtra(CrashActivity.EXTRA_STACK_TRACE, throwable.stackTraceToString())
+                    // Prefer small extras; full payload is on disk.
+                    putExtra(CrashActivity.EXTRA_HAS_DISK_REPORT, true)
+                    putExtra(
+                        CrashActivity.EXTRA_STACK_TRACE,
+                        fullStack.take(MAX_INTENT_STACK_CHARS),
+                    )
                     putExtra(CrashActivity.EXTRA_DEVICE_MODEL, Build.MODEL ?: "unknown")
                     putExtra(CrashActivity.EXTRA_OS_VERSION, Build.VERSION.RELEASE ?: "unknown")
                     putExtra(CrashActivity.EXTRA_APP_VERSION, getAppVersion(ctx))
                     putExtra(CrashActivity.EXTRA_TIMESTAMP, isoNow())
-                    putExtra(CrashActivity.EXTRA_CRASH_JSON, report)
                 }
                 ctx.startActivity(intent)
             } catch (_: Exception) {
-                // If even launching crash activity fails, die silently
+                // If even launching crash activity fails, still try to die cleanly below.
             }
 
-            // Kill the main process — CrashActivity is in :crash and will survive
+            // Do not kill instantly — on slow devices (emulators, low-RAM) AMS may not
+            // have copied the Intent yet, which produced "No stack trace available".
+            try {
+                Thread.sleep(KILL_DELAY_MS)
+            } catch (_: InterruptedException) {
+                // ignore
+            }
             Process.killProcess(Process.myPid())
             System.exit(2)
         }
@@ -107,21 +122,17 @@ object CrashReporter {
 
     /**
      * Token persistence is handled by [AnisurgeApplication] which observes the
-     * sessionFlow and writes to crash_reporter_prefs continuously. By the time
-     * a crash occurs, the token is already persisted. This method exists only
-     * as a no-op placeholder for documentation.
+     * sessionFlow and writes to crash_reporter_prefs continuously.
      */
     @Suppress("UNUSED_PARAMETER")
     private fun persistTokenForCrashProcess(context: Context) {
-        // Already handled by AnisurgeApplication's sessionFlow observer.
-        // The crash_reporter_prefs SharedPreferences is kept in sync with the
-        // latest Anisurge JWT automatically.
+        // no-op — see AnisurgeApplication
     }
 
     fun retryPendingCrashes() {
         val dir = crashDir ?: return
         Thread {
-            dir.listFiles { file -> file.extension == "json" }
+            dir.listFiles { file -> file.extension == "json" && file.name != LATEST_CRASH_FILE }
                 ?.sortedBy { it.lastModified() }
                 ?.forEach { file ->
                     val body = runCatching { file.readText() }.getOrNull() ?: return@forEach
@@ -130,10 +141,6 @@ object CrashReporter {
         }.start()
     }
 
-    /**
-     * Call this from the app's normal flow to persist the Anisurge JWT for future crashes.
-     * Should be called after login and whenever the token refreshes.
-     */
     fun updateAuthToken(context: Context, token: String?) {
         try {
             val crashPrefs = context.getSharedPreferences("crash_reporter_prefs", Context.MODE_PRIVATE)
@@ -147,12 +154,31 @@ object CrashReporter {
         }
     }
 
-    private fun buildCrashReport(context: Context, throwable: Throwable): String {
+    /** Shared app files dir path used by CrashActivity (`:crash` process). */
+    fun crashReporterDir(context: Context): File =
+        File(context.filesDir, "crash-reporter").apply { mkdirs() }
+
+    private fun writeLatestCrash(report: String) {
+        val dir = crashDir ?: return
+        runCatching {
+            // Atomic-ish: write temp then rename so readers never see a half-written file.
+            val target = File(dir, LATEST_CRASH_FILE)
+            val tmp = File(dir, "$LATEST_CRASH_FILE.tmp")
+            tmp.writeText(report)
+            if (!tmp.renameTo(target)) {
+                target.writeText(report)
+                tmp.delete()
+            }
+        }
+    }
+
+    private fun buildCrashReport(context: Context, stackTrace: String): String {
         return JSONObject()
             .put("appName", appName)
-            .put("stackTrace", throwable.stackTraceToString())
+            .put("stackTrace", stackTrace)
             .put("deviceModel", Build.MODEL ?: "unknown")
             .put("androidVersion", Build.VERSION.RELEASE ?: "unknown")
+            .put("osVersion", Build.VERSION.RELEASE ?: "unknown")
             .put("appVersion", getAppVersion(context))
             .put("timestamp", isoNow())
             .toString()
@@ -186,7 +212,6 @@ object CrashReporter {
     private fun crashRequest(body: String): Request {
         val url = if (backendUrl.isNotBlank()) {
             if (backendUrl.endsWith("/crash")) {
-                // If explicitly configured with suffix, keep it
                 backendUrl
             } else if (backendUrl.endsWith("/v1")) {
                 "$backendUrl/crash-report"

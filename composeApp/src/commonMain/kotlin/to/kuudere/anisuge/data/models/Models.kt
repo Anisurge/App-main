@@ -100,6 +100,10 @@ data class UserProfile(
     val xp: Long = 0,
     val level: Int = 1,
     val xpToNext: Int = 0,
+    /** One Piece–themed rank title from BFF (optional; client can derive from level). */
+    val rankTitle: String? = null,
+    /** bronze | silver | gold | diamond */
+    val rankTier: String? = null,
     val perks: List<LevelPerkDto> = emptyList(),
     val canSendChatImages: Boolean = false,
 ) {

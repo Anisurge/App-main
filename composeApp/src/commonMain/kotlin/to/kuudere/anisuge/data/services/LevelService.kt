@@ -20,6 +20,8 @@ data class XpStatsResponse(
     val xp: Long = 0,
     val level: Int = 1,
     val xpToNext: Int = 0,
+    val rankTitle: String? = null,
+    val rankTier: String? = null,
     val perks: List<com.r3ap3redit.anisurgex.data.models.LevelPerkDto> = emptyList(),
     val canSendChatImages: Boolean = false,
 )
@@ -45,6 +47,8 @@ data class LevelLeaderboardEntry(
     val xp: Long = 0,
     val username: String? = null,
     val avatarUrl: String? = null,
+    val rankTitle: String? = null,
+    val rankTier: String? = null,
 )
 
 class LevelService(

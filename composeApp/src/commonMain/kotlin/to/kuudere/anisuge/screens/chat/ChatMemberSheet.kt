@@ -323,7 +323,17 @@ private fun ProfileHeader(member: ChatMemberProfile) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ProfileBadge(formatBerries(member.coins), Color(0xFFFFB300), Color(0xFF2A2000))
                 ProfileBadge("${member.karmaPoints} karma", Color(0xFFFFD54F), Color(0xFF2A2200))
-                ProfileBadge("Lvl.${member.level}", Color(0xFFBF80FF), Color(0xFF1A1020))
+                com.r3ap3redit.anisurgex.ui.LevelRankTag(
+                    level = member.level,
+                    rankTitle = member.rankTitle,
+                    rankTier = com.r3ap3redit.anisurgex.ui.RankTier.fromApi(
+                        member.rankTier,
+                        member.level,
+                    ),
+                    showTitle = true,
+                    compact = false,
+                    fontSize = 12.sp,
+                )
                 ProfileBadge(formatXp(member.xp), Color(0xFF4ADE80), Color(0xFF0A1A0A))
             }
         }

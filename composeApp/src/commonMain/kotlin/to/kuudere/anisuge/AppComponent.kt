@@ -65,7 +65,9 @@ object AppComponent {
     }
 
     val dataStore: androidx.datastore.core.DataStore<androidx.datastore.preferences.core.Preferences> by lazy {
-        createDataStore()
+        // SafePreferencesDataStore: swallow missing/corrupt preferences_pb IO errors so a
+        // first-launch / clear-data race cannot crash the app (FileNotFoundException ENOENT).
+        com.r3ap3redit.anisurgex.platform.SafePreferencesDataStore(createDataStore())
     }
 
     val sessionStore: SessionStore by lazy {

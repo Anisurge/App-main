@@ -47,6 +47,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.r3ap3redit.anisurgex.data.services.LevelLeaderboardEntry
 import com.r3ap3redit.anisurgex.theme.AppColors
+import com.r3ap3redit.anisurgex.ui.LevelRankTag
+import com.r3ap3redit.anisurgex.ui.RankTier
+import com.r3ap3redit.anisurgex.ui.rankRoadmap
+import com.r3ap3redit.anisurgex.ui.rankTitleForLevel
 
 private val BG_CARD: Color get() = AppColors.surfaceVariant
 private val TEXT: Color get() = AppColors.text
@@ -70,7 +74,7 @@ private val XP_SOURCES = listOf(
 private val PERKS = listOf(
     PerkItem(3, "Custom Name Color", "Unlock color presets"),
     PerkItem(5, "50 Berries", "Bonus reward"),
-    PerkItem(10, "Chat Images", "Send pics in chat"),
+    PerkItem(10, "Chat Image Upload", "Send images in community chat"),
     PerkItem(20, "Free Name Color", "Unlimited color picker"),
     PerkItem(35, "200 Berries + Frame", "Rare cosmetic"),
     PerkItem(40, "Reduced Cooldown", "15s chat cooldown (legacy)"),
@@ -129,6 +133,7 @@ fun LevelSettingsTab(
 
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             LevelProgressCard(user)
+            RankRoadmapCard(user.level)
             if (user.level >= 3 || user.level >= 20) {
                 NameColorCard(
                     currentColor = user.nameColor,
@@ -149,6 +154,8 @@ fun LevelSettingsTab(
 
 @Composable
 private fun LevelProgressCard(user: com.r3ap3redit.anisurgex.data.models.UserProfile) {
+    val tier = RankTier.fromApi(user.rankTier, user.level)
+    val title = rankTitleForLevel(user.level, user.rankTitle)
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = BG_CARD),
@@ -163,17 +170,27 @@ private fun LevelProgressCard(user: com.r3ap3redit.anisurgex.data.models.UserPro
                     Text("${user.level}", color = XP_COLOR, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 }
                 Spacer(Modifier.width(16.dp))
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text("Level ${user.level}", color = XP_COLOR, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text(title, color = TEXT, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     Text("${user.xp} XP", color = MUTED, fontSize = 13.sp)
                 }
-                Spacer(Modifier.weight(1f))
-                if (user.canSendChatImages) {
-                    Box(
-                        modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(DAILY_COLOR.copy(alpha = 0.2f))
-                            .padding(horizontal = 10.dp, vertical = 4.dp),
-                    ) {
-                        Text("Chat Images", color = DAILY_COLOR, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    LevelRankTag(
+                        level = user.level,
+                        rankTitle = user.rankTitle,
+                        rankTier = tier,
+                        showTitle = false,
+                        compact = false,
+                        fontSize = 11.sp,
+                    )
+                    if (user.canSendChatImages) {
+                        Box(
+                            modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(DAILY_COLOR.copy(alpha = 0.2f))
+                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                        ) {
+                            Text("Chat Images", color = DAILY_COLOR, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        }
                     }
                 }
             }
@@ -192,6 +209,61 @@ private fun LevelProgressCard(user: com.r3ap3redit.anisurgex.data.models.UserPro
                 Text("${user.xpToNext} XP to level ${user.level + 1}", color = MUTED, fontSize = 13.sp)
             }
 
+        }
+    }
+}
+
+@Composable
+private fun RankRoadmapCard(currentLevel: Int) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = BG_CARD),
+        shape = RoundedCornerShape(16.dp),
+    ) {
+        Column(modifier = Modifier.padding(24.dp)) {
+            Text("Rank Roadmap", color = TEXT, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "Bronze 1–19 · Silver 20–39 · Gold 40–49 · Diamond 50+",
+                color = MUTED,
+                fontSize = 12.sp,
+            )
+            Spacer(Modifier.height(16.dp))
+            rankRoadmap().forEach { (minLevel, title) ->
+                val unlocked = currentLevel >= minLevel
+                val tier = RankTier.fromLevel(minLevel)
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    LevelRankTag(
+                        level = minLevel,
+                        rankTier = tier,
+                        showTitle = false,
+                        compact = true,
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            title,
+                            color = if (unlocked) TEXT else MUTED,
+                            fontSize = 14.sp,
+                            fontWeight = if (unlocked) FontWeight.SemiBold else FontWeight.Normal,
+                        )
+                        Text(
+                            "Unlocks at level $minLevel",
+                            color = MUTED,
+                            fontSize = 11.sp,
+                        )
+                    }
+                    Text(
+                        if (unlocked) "✓" else "·",
+                        color = if (unlocked) DAILY_COLOR else MUTED,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
         }
     }
 }
@@ -349,14 +421,26 @@ private fun LeaderboardCard(
                             )
                         }
                         Spacer(Modifier.width(10.dp))
-                        Text(
-                            entry.username ?: "User",
-                            color = if (isMe) XP_COLOR else TEXT,
-                            fontSize = 13.sp,
-                            fontWeight = if (isMe) FontWeight.SemiBold else FontWeight.Normal,
-                            modifier = Modifier.weight(1f),
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                entry.username ?: "User",
+                                color = if (isMe) XP_COLOR else TEXT,
+                                fontSize = 13.sp,
+                                fontWeight = if (isMe) FontWeight.SemiBold else FontWeight.Normal,
+                            )
+                            Text(
+                                rankTitleForLevel(entry.level, entry.rankTitle),
+                                color = MUTED,
+                                fontSize = 11.sp,
+                            )
+                        }
+                        LevelRankTag(
+                            level = entry.level,
+                            rankTitle = entry.rankTitle,
+                            rankTier = RankTier.fromApi(entry.rankTier, entry.level),
+                            showTitle = false,
+                            compact = true,
                         )
-                        Text("${entry.xp} XP", color = MUTED, fontSize = 12.sp)
                     }
                 }
             }

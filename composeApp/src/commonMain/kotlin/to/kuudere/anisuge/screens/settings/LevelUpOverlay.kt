@@ -333,6 +333,14 @@ fun LevelUpOverlay(
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Medium
             )
+            Spacer(Modifier.height(10.dp))
+            com.r3ap3redit.anisurgex.ui.LevelRankTag(
+                level = newLevel,
+                rankTier = com.r3ap3redit.anisurgex.ui.RankTier.fromLevel(newLevel),
+                showTitle = true,
+                compact = false,
+                fontSize = 12.sp,
+            )
         }
     }
 }

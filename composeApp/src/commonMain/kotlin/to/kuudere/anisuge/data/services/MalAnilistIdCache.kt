@@ -3,7 +3,9 @@ package com.r3ap3redit.anisurgex.data.services
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.encodeToString
@@ -19,34 +21,40 @@ class MalAnilistIdCache(private val dataStore: DataStore<Preferences>) {
         private val json = Json { ignoreUnknownKeys = true }
     }
 
+    private val prefsData = dataStore.data.catch { emit(emptyPreferences()) }
+
     suspend fun getAll(): Map<Int, Int> {
-        val raw = dataStore.data.map { it[MAL_TO_ANILIST_KEY] }.first() ?: return emptyMap()
+        val raw = prefsData.map { it[MAL_TO_ANILIST_KEY] }.first() ?: return emptyMap()
         return parseMap(raw)
     }
 
     suspend fun getMalForAnilist(anilistId: Int): Int? {
         if (anilistId <= 0) return null
-        val raw = dataStore.data.map { it[ANILIST_TO_MAL_KEY] }.first() ?: return null
+        val raw = prefsData.map { it[ANILIST_TO_MAL_KEY] }.first() ?: return null
         return parseMap(raw)[anilistId]
     }
 
     suspend fun put(malId: Int, anilistId: Int) {
         if (malId <= 0 || anilistId <= 0) return
-        dataStore.edit { prefs ->
-            val malToAni = parseMap(prefs[MAL_TO_ANILIST_KEY]) + (malId to anilistId)
-            val aniToMal = parseMap(prefs[ANILIST_TO_MAL_KEY]) + (anilistId to malId)
-            prefs[MAL_TO_ANILIST_KEY] = json.encodeToString(malToAni.mapKeys { it.key.toString() })
-            prefs[ANILIST_TO_MAL_KEY] = json.encodeToString(aniToMal.mapKeys { it.key.toString() })
+        runCatching {
+            dataStore.edit { prefs ->
+                val malToAni = parseMap(prefs[MAL_TO_ANILIST_KEY]) + (malId to anilistId)
+                val aniToMal = parseMap(prefs[ANILIST_TO_MAL_KEY]) + (anilistId to malId)
+                prefs[MAL_TO_ANILIST_KEY] = json.encodeToString(malToAni.mapKeys { it.key.toString() })
+                prefs[ANILIST_TO_MAL_KEY] = json.encodeToString(aniToMal.mapKeys { it.key.toString() })
+            }
         }
     }
 
     suspend fun putAll(mappings: Map<Int, Int>) {
         if (mappings.isEmpty()) return
-        dataStore.edit { prefs ->
-            val malToAni = parseMap(prefs[MAL_TO_ANILIST_KEY]) + mappings
-            val aniToMal = parseMap(prefs[ANILIST_TO_MAL_KEY]) + mappings.map { it.value to it.key }
-            prefs[MAL_TO_ANILIST_KEY] = json.encodeToString(malToAni.mapKeys { it.key.toString() })
-            prefs[ANILIST_TO_MAL_KEY] = json.encodeToString(aniToMal.mapKeys { it.key.toString() })
+        runCatching {
+            dataStore.edit { prefs ->
+                val malToAni = parseMap(prefs[MAL_TO_ANILIST_KEY]) + mappings
+                val aniToMal = parseMap(prefs[ANILIST_TO_MAL_KEY]) + mappings.map { it.value to it.key }
+                prefs[MAL_TO_ANILIST_KEY] = json.encodeToString(malToAni.mapKeys { it.key.toString() })
+                prefs[ANILIST_TO_MAL_KEY] = json.encodeToString(aniToMal.mapKeys { it.key.toString() })
+            }
         }
     }
 

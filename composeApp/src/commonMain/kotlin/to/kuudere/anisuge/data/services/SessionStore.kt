@@ -29,13 +29,17 @@ class SessionStore(private val dataStore: DataStore<Preferences>) {
         }
 
     suspend fun save(session: SessionInfo) {
-        dataStore.edit { prefs ->
-            prefs[SESSION_KEY] = json.encodeToString(session)
+        runCatching {
+            dataStore.edit { prefs ->
+                prefs[SESSION_KEY] = json.encodeToString(session)
+            }
         }
     }
 
     suspend fun get(): SessionInfo? {
+        // Match sessionFlow: never let a missing preferences file crash callers.
         return dataStore.data
+            .catch { emit(emptyPreferences()) }
             .map { it[SESSION_KEY] }
             .firstOrNull()
             ?.let {
@@ -44,7 +48,9 @@ class SessionStore(private val dataStore: DataStore<Preferences>) {
     }
 
     suspend fun clear() {
-        dataStore.edit { it.remove(SESSION_KEY) }
+        runCatching {
+            dataStore.edit { it.remove(SESSION_KEY) }
+        }
     }
 
     fun isValid(session: SessionInfo): Boolean {

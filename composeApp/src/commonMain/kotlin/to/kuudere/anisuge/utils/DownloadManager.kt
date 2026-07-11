@@ -1418,6 +1418,28 @@ object DownloadManager {
         updateTask(id) { it.copy(isPaused = true, status = "Paused", job = null) }
     }
 
+    /**
+     * Pause every in-flight download (e.g. Android 15+ dataSync FGS timeout).
+     * Leaves tasks resumable so the user can continue after reopening the app.
+     */
+    fun pauseAllActiveDownloads(statusMessage: String = "Paused — open app to resume") {
+        val activeIds = tasks.value
+            .filter { task ->
+                !task.isPaused &&
+                    !isDownloadFinished(task.status) &&
+                    !task.status.startsWith("Failed")
+            }
+            .map { it.id }
+        if (activeIds.isEmpty()) return
+        activeIds.forEach { id ->
+            val task = tasks.value.find { it.id == id } ?: return@forEach
+            task.job?.cancel()
+            updateTask(id) {
+                it.copy(isPaused = true, status = statusMessage, job = null)
+            }
+        }
+    }
+
     fun resumeDownload(id: String) {
         val task = tasks.value.find { it.id == id } ?: return
         if (isDownloadFinished(task.status)) return

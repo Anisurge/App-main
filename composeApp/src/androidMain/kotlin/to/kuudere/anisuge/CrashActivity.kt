@@ -27,6 +27,7 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import org.json.JSONObject
+import java.io.File
 import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -38,7 +39,9 @@ import java.util.concurrent.TimeUnit
  * Standalone crash reporting Activity that runs in a separate process (`:crash`).
  *
  * When the main app process crashes, [CrashReporter] starts this Activity via an
- * explicit Intent with crash data as extras. Because it's in `:crash`, it survives
+ * explicit Intent. Full crash payload is also written to
+ * `filesDir/crash-reporter/latest.json` so we still get a stack if Intent extras
+ * are lost (process-kill race / Binder size). Because it's in `:crash`, it survives
  * the main process death and can reliably:
  * 1. Display the crash report to the user
  * 2. Send the crash report to the BFF server
@@ -56,9 +59,11 @@ class CrashActivity : Activity() {
         const val EXTRA_APP_VERSION = "crash_app_version"
         const val EXTRA_TIMESTAMP = "crash_timestamp"
         const val EXTRA_CRASH_JSON = "crash_json"
+        const val EXTRA_HAS_DISK_REPORT = "crash_has_disk_report"
 
         // Hardcoded to avoid pulling in AppComponent (separate process)
         private const val BFF_CRASH_URL = "https://db.anisurge.qzz.io/v1/crash-report"
+        private const val MISSING_STACK = "No stack trace available"
 
         // Colors matching the app's default dark theme
         private const val COLOR_BG = 0xFF000000.toInt()
@@ -97,18 +102,55 @@ class CrashActivity : Activity() {
             window.decorView.systemUiVisibility = 0 // dark icons disabled = light icons for dark bg
         }
 
-        // Extract crash data from intent
-        stackTrace = intent.getStringExtra(EXTRA_STACK_TRACE) ?: "No stack trace available"
-        deviceModel = intent.getStringExtra(EXTRA_DEVICE_MODEL) ?: Build.MODEL ?: "unknown"
-        osVersion = intent.getStringExtra(EXTRA_OS_VERSION) ?: (Build.VERSION.RELEASE ?: "unknown")
-        appVersion = intent.getStringExtra(EXTRA_APP_VERSION) ?: getAppVersionFallback()
-        timestamp = intent.getStringExtra(EXTRA_TIMESTAMP) ?: isoNow()
-        crashJson = intent.getStringExtra(EXTRA_CRASH_JSON) ?: ""
+        // Prefer on-disk latest report (survives Intent-extra loss under process kill).
+        loadCrashPayload()
 
         setContentView(buildUi())
 
         // Auto-send crash report to BFF in background
         sendCrashToBff(silent = true)
+    }
+
+    private fun loadCrashPayload() {
+        // 1) Intent extras (may be truncated or missing after main-process kill)
+        stackTrace = intent.getStringExtra(EXTRA_STACK_TRACE).orEmpty()
+        deviceModel = intent.getStringExtra(EXTRA_DEVICE_MODEL).orEmpty()
+        osVersion = intent.getStringExtra(EXTRA_OS_VERSION).orEmpty()
+        appVersion = intent.getStringExtra(EXTRA_APP_VERSION).orEmpty()
+        timestamp = intent.getStringExtra(EXTRA_TIMESTAMP).orEmpty()
+        crashJson = intent.getStringExtra(EXTRA_CRASH_JSON).orEmpty()
+
+        // 2) Disk handoff written by CrashReporter before startActivity
+        val disk = readLatestCrashFromDisk()
+        if (disk != null) {
+            crashJson = crashJson.ifBlank { disk.toString() }
+            if (stackTrace.isBlank() || stackTrace == MISSING_STACK) {
+                stackTrace = disk.optString("stackTrace").orEmpty()
+            }
+            if (deviceModel.isBlank()) deviceModel = disk.optString("deviceModel")
+            if (osVersion.isBlank()) {
+                osVersion = disk.optString("osVersion")
+                    .ifBlank { disk.optString("androidVersion") }
+            }
+            if (appVersion.isBlank()) appVersion = disk.optString("appVersion")
+            if (timestamp.isBlank()) timestamp = disk.optString("timestamp")
+        }
+
+        // 3) Last-resort defaults
+        if (stackTrace.isBlank()) stackTrace = MISSING_STACK
+        if (deviceModel.isBlank()) deviceModel = Build.MODEL ?: "unknown"
+        if (osVersion.isBlank()) osVersion = Build.VERSION.RELEASE ?: "unknown"
+        if (appVersion.isBlank()) appVersion = getAppVersionFallback()
+        if (timestamp.isBlank()) timestamp = isoNow()
+    }
+
+    private fun readLatestCrashFromDisk(): JSONObject? {
+        return runCatching {
+            val dir = File(filesDir, "crash-reporter")
+            val latest = File(dir, CrashReporter.LATEST_CRASH_FILE)
+            if (!latest.isFile || latest.length() == 0L) return null
+            JSONObject(latest.readText())
+        }.getOrNull()
     }
 
     private fun buildUi(): View {
@@ -284,13 +326,35 @@ class CrashActivity : Activity() {
             sendButton?.isEnabled = false
         }
 
-        val body = JSONObject().apply {
-            put("body", "Crash report from CrashActivity")
-            put("stackTrace", stackTrace)
-            put("deviceModel", deviceModel)
-            put("osVersion", osVersion)
-            put("appVersion", appVersion)
-        }.toString()
+        // Prefer the full on-disk JSON (includes timestamp / androidVersion) when present.
+        val body = when {
+            crashJson.isNotBlank() -> {
+                runCatching {
+                    JSONObject(crashJson).apply {
+                        // Ensure fields admin UI expects are always set.
+                        if (!has("stackTrace") || optString("stackTrace").isBlank()) {
+                            put("stackTrace", stackTrace)
+                        }
+                        if (!has("deviceModel") || optString("deviceModel").isBlank()) {
+                            put("deviceModel", deviceModel)
+                        }
+                        if (!has("osVersion") || optString("osVersion").isBlank()) {
+                            put("osVersion", osVersion)
+                        }
+                        if (!has("androidVersion") || optString("androidVersion").isBlank()) {
+                            put("androidVersion", osVersion)
+                        }
+                        if (!has("appVersion") || optString("appVersion").isBlank()) {
+                            put("appVersion", appVersion)
+                        }
+                        if (!has("body") || optString("body").isBlank()) {
+                            put("body", "Crash report from CrashActivity")
+                        }
+                    }.toString()
+                }.getOrElse { buildMinimalCrashBody() }
+            }
+            else -> buildMinimalCrashBody()
+        }
 
         // Try to attach auth token from SharedPreferences if available
         val token = readAnisurgeToken()
@@ -331,12 +395,21 @@ class CrashActivity : Activity() {
         })
     }
 
+    private fun buildMinimalCrashBody(): String {
+        return JSONObject().apply {
+            put("body", "Crash report from CrashActivity")
+            put("stackTrace", stackTrace)
+            put("deviceModel", deviceModel)
+            put("osVersion", osVersion)
+            put("androidVersion", osVersion)
+            put("appVersion", appVersion)
+            put("timestamp", timestamp)
+        }.toString()
+    }
+
     /**
-     * Try to read the Anisurge JWT from DataStore/SharedPreferences.
-     * DataStore backed by SharedPreferences uses a file named
-     * "datastore/settings.preferences_pb" but we can't easily read proto from
-     * a different process. Instead, CrashReporter saves the token to a simple
-     * shared prefs file for us.
+     * Anisurge JWT mirrored into SharedPreferences by the main process so the
+     * `:crash` process can authenticate uploads without DataStore.
      */
     private fun readAnisurgeToken(): String? {
         return try {
