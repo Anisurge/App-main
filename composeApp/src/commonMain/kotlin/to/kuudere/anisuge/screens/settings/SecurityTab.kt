@@ -11,30 +11,57 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Fingerprint
+import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.QrCode2
+import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.r3ap3redit.anisurgex.platform.QrCodeImage
 import com.r3ap3redit.anisurgex.theme.AppColors
+
+private val CardShape = RoundedCornerShape(16.dp)
+private val ButtonShape = RoundedCornerShape(12.dp)
+private val FieldShape = RoundedCornerShape(12.dp)
 
 @Composable
 fun SecurityTab(
@@ -60,115 +87,91 @@ fun SecurityTab(
     errorMessage: String?,
 ) {
     val clipboard = LocalClipboardManager.current
-    // Do not use verticalScroll here — SettingsScreen already wraps tab content in a
-    // scrollable Column (nested scroll = infinite max height crash).
+    var copiedHint by remember { mutableStateOf<String?>(null) }
+
+    fun copy(text: String, hint: String) {
+        clipboard.setText(AnnotatedString(text))
+        copiedHint = hint
+    }
+
+    // Parent Settings already scrolls — no nested verticalScroll.
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text(
-            "Security",
-            color = AppColors.text,
-            fontSize = 20.sp,
-            fontWeight = FontWeight.Bold,
-        )
-        Text(
-            "Optional protections for this device and your account.",
-            color = AppColors.text.copy(alpha = 0.65f),
-            fontSize = 13.sp,
-        )
+        // Header
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                "Security",
+                color = AppColors.text,
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                "Protect this device and your account. Both features are optional.",
+                color = AppColors.textMuted,
+                fontSize = 13.sp,
+                lineHeight = 18.sp,
+            )
+        }
 
-        // ── App lock ──────────────────────────────────────────────────────
-        SectionCard(title = "App lock") {
+        // ── Device lock ───────────────────────────────────────────────────
+        SectionHeader(icon = Icons.Default.Fingerprint, title = "Device lock")
+        SurfaceCard {
             if (!appLockAvailable) {
-                Text(
-                    "Fingerprint / face unlock is not available on this device.",
-                    color = AppColors.text.copy(alpha = 0.6f),
-                    fontSize = 13.sp,
+                EmptyHint(
+                    icon = Icons.Default.Fingerprint,
+                    title = "Biometrics unavailable",
+                    body = "This device doesn’t support fingerprint or face unlock for the app.",
                 )
             } else {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                        Text(
-                            "Lock with fingerprint / face",
-                            color = AppColors.text,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        Text(
-                            "Require biometrics when returning to the app. Does not log you out.",
-                            color = AppColors.text.copy(alpha = 0.6f),
-                            fontSize = 12.sp,
-                        )
-                    }
-                    Switch(
-                        checked = appLockEnabled,
-                        onCheckedChange = onAppLockChange,
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = AppColors.onAccent,
-                            checkedTrackColor = AppColors.accent,
-                        ),
-                    )
-                }
+                ToggleRow(
+                    icon = Icons.Default.Lock,
+                    title = "App lock",
+                    subtitle = if (appLockEnabled) {
+                        "On — unlock with biometrics when you return"
+                    } else {
+                        "Off — require fingerprint or face after leaving the app"
+                    },
+                    checked = appLockEnabled,
+                    onCheckedChange = onAppLockChange,
+                )
             }
         }
 
         // ── Two-factor ────────────────────────────────────────────────────
-        SectionCard(title = "Two-factor authentication") {
-            if (isLoadingTotp) {
-                CircularProgressIndicator(
-                    modifier = Modifier.padding(8.dp).align(Alignment.CenterHorizontally),
-                    color = AppColors.accent,
-                    strokeWidth = 2.dp,
-                )
-            } else {
-                Text(
-                    if (totpEnabled) {
-                        "Authenticator app is enabled. New logins need a code."
-                    } else {
-                        "Add an authenticator app (Google Authenticator, Aegis, etc.) for extra protection."
-                    },
-                    color = AppColors.text.copy(alpha = 0.7f),
-                    fontSize = 13.sp,
-                )
-                Spacer(Modifier.height(10.dp))
+        SectionHeader(icon = Icons.Default.Shield, title = "Two-factor authentication")
 
-                if (backupCodes != null) {
-                    Text(
-                        "Save these backup codes now — they are shown only once.",
-                        color = AppColors.accent,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    backupCodes.forEach { code ->
-                        Text(
-                            code,
-                            color = AppColors.text,
-                            fontFamily = FontFamily.Monospace,
-                            fontSize = 14.sp,
-                            modifier = Modifier.padding(vertical = 2.dp),
+        SurfaceCard {
+            when {
+                isLoadingTotp -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 28.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CircularProgressIndicator(
+                            color = AppColors.accent,
+                            strokeWidth = 2.5.dp,
+                            modifier = Modifier.size(28.dp),
                         )
                     }
-                    Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(
-                            onClick = {
-                                clipboard.setText(AnnotatedString(backupCodes.joinToString("\n")))
-                            },
-                        ) { Text("Copy all") }
-                        Button(
-                            onClick = onDismissBackupCodes,
-                            colors = ButtonDefaults.buttonColors(containerColor = AppColors.accent),
-                        ) { Text("Done") }
-                    }
-                } else if (setupSecret != null) {
+                }
+
+                backupCodes != null -> {
+                    BackupCodesPanel(
+                        codes = backupCodes,
+                        onCopyAll = {
+                            copy(backupCodes.joinToString("\n"), "Backup codes copied")
+                        },
+                        onDone = onDismissBackupCodes,
+                    )
+                }
+
+                setupSecret != null -> {
                     TotpSetupPanel(
                         secret = setupSecret,
                         otpauthUrl = setupOtpauthUrl,
@@ -178,70 +181,111 @@ fun SecurityTab(
                         onConfirm = onConfirmSetup,
                         onCancel = onCancelSetup,
                         onCopySecret = {
-                            clipboard.setText(AnnotatedString(setupSecret.replace(" ", "")))
+                            copy(setupSecret.replace(" ", ""), "Key copied")
                         },
                         onCopyOtpauth = {
                             val url = setupOtpauthUrl?.takeIf { it.isNotBlank() }
                                 ?: buildOtpauthUrl(setupSecret)
-                            clipboard.setText(AnnotatedString(url))
+                            copy(url, "Setup link copied")
                         },
+                        copiedHint = copiedHint,
                     )
-                } else if (!totpEnabled) {
+                }
+
+                totpEnabled -> {
+                    StatusBanner(
+                        enabled = true,
+                        title = "Authenticator enabled",
+                        body = "New logins need a 6-digit code from your authenticator app.",
+                    )
+                    Spacer(Modifier.height(14.dp))
+                    Text(
+                        "Disable or rotate backup codes",
+                        color = AppColors.text,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Confirm with your password and a current code.",
+                        color = AppColors.textMuted,
+                        fontSize = 12.sp,
+                    )
+                    Spacer(Modifier.height(12.dp))
                     SecurityField(
                         value = passwordField,
                         onValueChange = onPasswordChange,
-                        label = "Account password",
+                        label = "Password",
                         password = true,
                     )
                     Spacer(Modifier.height(10.dp))
-                    Button(
-                        onClick = onStartSetup,
-                        enabled = !isBusy && passwordField.isNotBlank(),
-                        colors = ButtonDefaults.buttonColors(containerColor = AppColors.accent),
-                    ) {
-                        if (isBusy) CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.height(18.dp))
-                        else Text("Set up authenticator")
-                    }
-                } else {
-                    SecurityField(
-                        value = passwordField,
-                        onValueChange = onPasswordChange,
-                        label = "Account password",
-                        password = true,
-                    )
-                    Spacer(Modifier.height(8.dp))
                     SecurityField(
                         value = codeField,
                         onValueChange = onCodeChange,
                         label = "Authenticator or backup code",
                         password = false,
+                        keyboardType = KeyboardType.Text,
                     )
-                    Spacer(Modifier.height(10.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(
-                            onClick = onDisable,
-                            enabled = !isBusy && passwordField.isNotBlank() && codeField.isNotBlank(),
-                        ) { Text("Disable 2FA") }
-                        OutlinedButton(
-                            onClick = onRegenerateBackupCodes,
-                            enabled = !isBusy && codeField.isNotBlank(),
-                        ) { Text("New backup codes") }
-                    }
+                    Spacer(Modifier.height(14.dp))
+                    PrimaryButton(
+                        label = "Generate new backup codes",
+                        onClick = onRegenerateBackupCodes,
+                        enabled = !isBusy && codeField.isNotBlank(),
+                        loading = isBusy,
+                        icon = Icons.Default.Key,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    DangerOutlinedButton(
+                        label = "Disable two-factor",
+                        onClick = onDisable,
+                        enabled = !isBusy && passwordField.isNotBlank() && codeField.isNotBlank(),
+                        loading = isBusy,
+                    )
                 }
 
-                if (!errorMessage.isNullOrBlank()) {
-                    Spacer(Modifier.height(8.dp))
-                    Text(errorMessage, color = AppColors.error, fontSize = 13.sp)
+                else -> {
+                    StatusBanner(
+                        enabled = false,
+                        title = "Authenticator off",
+                        body = "Use Google Authenticator, Aegis, or Authy for login codes.",
+                    )
+                    Spacer(Modifier.height(14.dp))
+                    Text(
+                        "Confirm your password to start setup",
+                        color = AppColors.text,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    SecurityField(
+                        value = passwordField,
+                        onValueChange = onPasswordChange,
+                        label = "Password",
+                        password = true,
+                    )
+                    Spacer(Modifier.height(14.dp))
+                    PrimaryButton(
+                        label = "Set up authenticator",
+                        onClick = onStartSetup,
+                        enabled = !isBusy && passwordField.isNotBlank(),
+                        loading = isBusy,
+                        icon = Icons.Default.Security,
+                    )
                 }
             }
+
+            if (!errorMessage.isNullOrBlank()) {
+                Spacer(Modifier.height(12.dp))
+                ErrorBanner(message = errorMessage)
+            }
         }
+
+        Spacer(Modifier.height(20.dp))
     }
 }
 
-/**
- * Google Authenticator–style setup:
- * scan QR (otpauth://totp/…), or manual entry with Account + Key + Type = Time-based.
- */
+// ── Setup ─────────────────────────────────────────────────────────────────────
+
 @Composable
 private fun TotpSetupPanel(
     secret: String,
@@ -253,6 +297,7 @@ private fun TotpSetupPanel(
     onCancel: () -> Unit,
     onCopySecret: () -> Unit,
     onCopyOtpauth: () -> Unit,
+    copiedHint: String?,
 ) {
     val cleanSecret = remember(secret) { secret.replace(" ", "").uppercase() }
     val displaySecret = remember(cleanSecret) { formatSecretGrouped(cleanSecret) }
@@ -260,145 +305,484 @@ private fun TotpSetupPanel(
         otpauthUrl?.takeIf { it.isNotBlank() } ?: buildOtpauthUrl(cleanSecret)
     }
 
+    StepLabel(number = 1, title = "Scan this QR code")
     Text(
-        "1. Open Google Authenticator (or Aegis / Authy) → Add → Scan a QR code",
-        color = AppColors.text.copy(alpha = 0.75f),
-        fontSize = 13.sp,
+        "In Google Authenticator: + → Scan a QR code",
+        color = AppColors.textMuted,
+        fontSize = 12.sp,
+        modifier = Modifier.padding(start = 36.dp, bottom = 10.dp),
     )
-    Spacer(Modifier.height(10.dp))
-
     Box(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 4.dp),
         contentAlignment = Alignment.Center,
     ) {
-        QrCodeImage(
-            content = qrPayload,
-            modifier = Modifier.size(200.dp),
-            contentDescription = "Authenticator setup QR code",
-        )
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(16.dp))
+                .border(1.dp, AppColors.border, RoundedCornerShape(16.dp))
+                .background(Color.White)
+                .padding(12.dp),
+        ) {
+            QrCodeImage(
+                content = qrPayload,
+                modifier = Modifier.size(196.dp),
+                contentDescription = "Authenticator setup QR code",
+            )
+        }
     }
 
-    Spacer(Modifier.height(14.dp))
+    Spacer(Modifier.height(16.dp))
+    StepLabel(number = 2, title = "Or enter the key manually")
     Text(
-        "2. Or enter the key manually",
-        color = AppColors.text.copy(alpha = 0.75f),
-        fontSize = 13.sp,
-        fontWeight = FontWeight.SemiBold,
+        "Choose Time-based when the app asks for key type.",
+        color = AppColors.textMuted,
+        fontSize = 12.sp,
+        modifier = Modifier.padding(start = 36.dp, bottom = 10.dp),
     )
-    Spacer(Modifier.height(8.dp))
 
-    InfoRow(label = "Account", value = "Anisurge")
-    Spacer(Modifier.height(6.dp))
-    InfoRow(label = "Key type", value = "Time-based")
-    Spacer(Modifier.height(6.dp))
-    InfoRow(label = "Algorithm", value = "SHA1 · 6 digits · 30s")
-    Spacer(Modifier.height(8.dp))
+    MetaGrid(
+        items = listOf(
+            "Account" to "Anisurge",
+            "Key type" to "Time-based",
+            "Details" to "SHA1 · 6 digits · 30s",
+        ),
+    )
 
+    Spacer(Modifier.height(10.dp))
     Text(
         "Your key",
         color = AppColors.textMuted,
         fontSize = 12.sp,
         fontWeight = FontWeight.Medium,
     )
-    Spacer(Modifier.height(4.dp))
+    Spacer(Modifier.height(6.dp))
     Text(
         displaySecret,
         color = AppColors.text,
         fontFamily = FontFamily.Monospace,
-        fontSize = 15.sp,
-        fontWeight = FontWeight.Bold,
+        fontSize = 14.sp,
+        fontWeight = FontWeight.SemiBold,
         lineHeight = 22.sp,
+        textAlign = TextAlign.Center,
         modifier = Modifier
             .fillMaxWidth()
-            .background(AppColors.background, RoundedCornerShape(8.dp))
-            .border(1.dp, AppColors.border, RoundedCornerShape(8.dp))
-            .padding(12.dp),
-    )
-    Spacer(Modifier.height(6.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        TextButton(onClick = onCopySecret) {
-            Text("Copy key", color = AppColors.accent, fontSize = 13.sp)
-        }
-        TextButton(onClick = onCopyOtpauth) {
-            Text("Copy setup link", color = AppColors.accent, fontSize = 13.sp)
-        }
-    }
-
-    Spacer(Modifier.height(10.dp))
-    Text(
-        "3. Enter the 6-digit code from the app to confirm",
-        color = AppColors.text.copy(alpha = 0.75f),
-        fontSize = 13.sp,
-        fontWeight = FontWeight.SemiBold,
+            .clip(RoundedCornerShape(12.dp))
+            .background(AppColors.background)
+            .border(1.dp, AppColors.border, RoundedCornerShape(12.dp))
+            .padding(horizontal = 14.dp, vertical = 14.dp),
     )
     Spacer(Modifier.height(8.dp))
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        SecondaryButton(
+            label = "Copy key",
+            onClick = onCopySecret,
+            icon = Icons.Default.ContentCopy,
+            modifier = Modifier.weight(1f),
+        )
+        SecondaryButton(
+            label = "Copy link",
+            onClick = onCopyOtpauth,
+            icon = Icons.Default.QrCode2,
+            modifier = Modifier.weight(1f),
+        )
+    }
+    if (!copiedHint.isNullOrBlank()) {
+        Spacer(Modifier.height(6.dp))
+        Text(
+            copiedHint,
+            color = AppColors.accent,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier.fillMaxWidth(),
+            textAlign = TextAlign.Center,
+        )
+    }
+
+    Spacer(Modifier.height(18.dp))
+    StepLabel(number = 3, title = "Confirm with a code")
+    Text(
+        "Enter the current 6-digit code from the app.",
+        color = AppColors.textMuted,
+        fontSize = 12.sp,
+        modifier = Modifier.padding(start = 36.dp, bottom = 10.dp),
+    )
     SecurityField(
         value = codeField,
         onValueChange = onCodeChange,
         label = "6-digit code",
         password = false,
+        keyboardType = KeyboardType.Number,
     )
-    Spacer(Modifier.height(10.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Button(
-            onClick = onConfirm,
-            enabled = !isBusy && codeField.isNotBlank(),
-            colors = ButtonDefaults.buttonColors(containerColor = AppColors.accent),
-        ) {
-            if (isBusy) CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.height(18.dp))
-            else Text("Confirm & enable")
-        }
-        TextButton(onClick = onCancel, enabled = !isBusy) {
-            Text("Cancel", color = AppColors.textMuted)
-        }
-    }
-}
-
-@Composable
-private fun InfoRow(label: String, value: String) {
-    Row(
+    Spacer(Modifier.height(14.dp))
+    PrimaryButton(
+        label = "Confirm & enable",
+        onClick = onConfirm,
+        enabled = !isBusy && codeField.isNotBlank(),
+        loading = isBusy,
+        icon = Icons.Default.CheckCircle,
+    )
+    Spacer(Modifier.height(8.dp))
+    SecondaryButton(
+        label = "Cancel setup",
+        onClick = onCancel,
+        enabled = !isBusy,
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(label, color = AppColors.textMuted, fontSize = 13.sp)
-        Text(
-            value,
-            color = AppColors.text,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.SemiBold,
-        )
-    }
-}
-
-/** Space groups of 4 for easier manual typing into Google Authenticator. */
-private fun formatSecretGrouped(secret: String): String =
-    secret.chunked(4).joinToString(" ")
-
-private fun buildOtpauthUrl(secret: String): String {
-    val clean = secret.replace(" ", "").uppercase()
-    // Matches BFF otpauth (issuer Anisurge, SHA1, 6 digits, 30s period).
-    return "otpauth://totp/Anisurge?secret=$clean&issuer=Anisurge&algorithm=SHA1&digits=6&period=30"
+    )
 }
 
 @Composable
-private fun SectionCard(title: String, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+private fun BackupCodesPanel(
+    codes: List<String>,
+    onCopyAll: () -> Unit,
+    onDone: () -> Unit,
+) {
+    StatusBanner(
+        enabled = true,
+        title = "Save these backup codes",
+        body = "Shown once. Each code works only one time if you lose your authenticator.",
+    )
+    Spacer(Modifier.height(12.dp))
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(AppColors.surface, RoundedCornerShape(14.dp))
-            .border(1.dp, AppColors.border, RoundedCornerShape(14.dp))
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+            .clip(RoundedCornerShape(12.dp))
+            .background(AppColors.background)
+            .border(1.dp, AppColors.border, RoundedCornerShape(12.dp))
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
+        codes.chunked(2).forEach { pair ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                pair.forEach { code ->
+                    Text(
+                        code,
+                        color = AppColors.text,
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(AppColors.surfaceVariant)
+                            .padding(vertical = 10.dp),
+                    )
+                }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+    Spacer(Modifier.height(12.dp))
+    PrimaryButton(
+        label = "Copy all codes",
+        onClick = onCopyAll,
+        icon = Icons.Default.ContentCopy,
+    )
+    Spacer(Modifier.height(8.dp))
+    SecondaryButton(
+        label = "I’ve saved them",
+        onClick = onDone,
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+// ── Shared pieces ─────────────────────────────────────────────────────────────
+
+@Composable
+private fun SectionHeader(icon: ImageVector, title: String) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(icon, contentDescription = null, tint = AppColors.accent, modifier = Modifier.size(18.dp))
         Text(
             title,
             color = AppColors.text,
-            fontSize = 16.sp,
+            fontSize = 15.sp,
             fontWeight = FontWeight.SemiBold,
         )
-        Spacer(Modifier.height(4.dp))
+    }
+}
+
+@Composable
+private fun SurfaceCard(content: @Composable () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(CardShape)
+            .background(AppColors.surface)
+            .border(1.dp, AppColors.border, CardShape)
+            .padding(16.dp),
+    ) {
         content()
+    }
+}
+
+@Composable
+private fun ToggleRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(CircleShape)
+                .background(AppColors.accent.copy(alpha = 0.14f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, contentDescription = null, tint = AppColors.accent, modifier = Modifier.size(20.dp))
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, color = AppColors.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(2.dp))
+            Text(subtitle, color = AppColors.textMuted, fontSize = 12.sp, lineHeight = 16.sp)
+        }
+        Spacer(Modifier.width(8.dp))
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = AppColors.onAccent,
+                checkedTrackColor = AppColors.accent,
+                uncheckedThumbColor = AppColors.textMuted,
+                uncheckedTrackColor = AppColors.surfaceVariant,
+                uncheckedBorderColor = AppColors.border,
+            ),
+        )
+    }
+}
+
+@Composable
+private fun StatusBanner(enabled: Boolean, title: String, body: String) {
+    val tint = if (enabled) AppColors.accent else AppColors.textMuted
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(tint.copy(alpha = 0.10f))
+            .border(1.dp, tint.copy(alpha = 0.28f), RoundedCornerShape(12.dp))
+            .padding(12.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Icon(
+            if (enabled) Icons.Default.CheckCircle else Icons.Outlined.Info,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(20.dp),
+        )
+        Spacer(Modifier.width(10.dp))
+        Column {
+            Text(title, color = AppColors.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(2.dp))
+            Text(body, color = AppColors.textMuted, fontSize = 12.sp, lineHeight = 16.sp)
+        }
+    }
+}
+
+@Composable
+private fun ErrorBanner(message: String) {
+    Text(
+        message,
+        color = AppColors.error,
+        fontSize = 13.sp,
+        lineHeight = 17.sp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(AppColors.error.copy(alpha = 0.10f))
+            .border(1.dp, AppColors.error.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
+            .padding(12.dp),
+    )
+}
+
+@Composable
+private fun EmptyHint(icon: ImageVector, title: String, body: String) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(icon, contentDescription = null, tint = AppColors.textDim, modifier = Modifier.size(32.dp))
+        Spacer(Modifier.height(8.dp))
+        Text(title, color = AppColors.text, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+        Spacer(Modifier.height(4.dp))
+        Text(
+            body,
+            color = AppColors.textMuted,
+            fontSize = 12.sp,
+            textAlign = TextAlign.Center,
+            lineHeight = 16.sp,
+        )
+    }
+}
+
+@Composable
+private fun StepLabel(number: Int, title: String) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(26.dp)
+                .clip(CircleShape)
+                .background(AppColors.accent),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                "$number",
+                color = AppColors.onAccent,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+        Text(title, color = AppColors.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+private fun MetaGrid(items: List<Pair<String, String>>) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(AppColors.background)
+            .border(1.dp, AppColors.border, RoundedCornerShape(12.dp))
+            .padding(horizontal = 12.dp, vertical = 4.dp),
+    ) {
+        items.forEachIndexed { index, (label, value) ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(label, color = AppColors.textMuted, fontSize = 13.sp)
+                Text(value, color = AppColors.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            }
+            if (index < items.lastIndex) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(1.dp)
+                        .background(AppColors.border),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PrimaryButton(
+    label: String,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    loading: Boolean = false,
+    icon: ImageVector? = null,
+    modifier: Modifier = Modifier.fillMaxWidth(),
+) {
+    Button(
+        onClick = onClick,
+        enabled = enabled && !loading,
+        modifier = modifier.height(48.dp),
+        shape = ButtonShape,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = AppColors.accent,
+            contentColor = AppColors.onAccent,
+            disabledContainerColor = AppColors.accent.copy(alpha = 0.35f),
+            disabledContentColor = AppColors.onAccent.copy(alpha = 0.55f),
+        ),
+        elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp, pressedElevation = 0.dp),
+    ) {
+        if (loading) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(20.dp),
+                strokeWidth = 2.dp,
+                color = AppColors.onAccent,
+            )
+        } else {
+            if (icon != null) {
+                Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+            }
+            Text(label, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
+@Composable
+private fun SecondaryButton(
+    label: String,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    icon: ImageVector? = null,
+    modifier: Modifier = Modifier,
+) {
+    OutlinedButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier.height(44.dp),
+        shape = ButtonShape,
+        colors = ButtonDefaults.outlinedButtonColors(
+            contentColor = AppColors.text,
+            disabledContentColor = AppColors.textDim,
+        ),
+        border = BorderStroke(1.dp, AppColors.border),
+    ) {
+        if (icon != null) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp), tint = AppColors.accent)
+            Spacer(Modifier.width(6.dp))
+        }
+        Text(label, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+    }
+}
+
+@Composable
+private fun DangerOutlinedButton(
+    label: String,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    loading: Boolean = false,
+) {
+    OutlinedButton(
+        onClick = onClick,
+        enabled = enabled && !loading,
+        modifier = Modifier.fillMaxWidth().height(48.dp),
+        shape = ButtonShape,
+        colors = ButtonDefaults.outlinedButtonColors(
+            contentColor = AppColors.error,
+            disabledContentColor = AppColors.error.copy(alpha = 0.4f),
+        ),
+        border = BorderStroke(
+            1.dp,
+            if (enabled) AppColors.error.copy(alpha = 0.55f) else AppColors.error.copy(alpha = 0.2f),
+        ),
+    ) {
+        if (loading) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(18.dp),
+                strokeWidth = 2.dp,
+                color = AppColors.error,
+            )
+            Spacer(Modifier.width(8.dp))
+        }
+        Text(label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -408,17 +792,22 @@ private fun SecurityField(
     onValueChange: (String) -> Unit,
     label: String,
     password: Boolean,
+    keyboardType: KeyboardType = if (password) KeyboardType.Password else KeyboardType.Text,
 ) {
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
         label = { Text(label) },
         singleLine = true,
-        visualTransformation = if (password) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
+        visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
+        keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+        shape = FieldShape,
         modifier = Modifier.fillMaxWidth(),
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = AppColors.accent,
             unfocusedBorderColor = AppColors.border,
+            focusedContainerColor = AppColors.background,
+            unfocusedContainerColor = AppColors.background,
             focusedTextColor = AppColors.text,
             unfocusedTextColor = AppColors.text,
             focusedLabelColor = AppColors.accent,
@@ -426,4 +815,12 @@ private fun SecurityField(
             cursorColor = AppColors.accent,
         ),
     )
+}
+
+private fun formatSecretGrouped(secret: String): String =
+    secret.chunked(4).joinToString(" ")
+
+private fun buildOtpauthUrl(secret: String): String {
+    val clean = secret.replace(" ", "").uppercase()
+    return "otpauth://totp/Anisurge?secret=$clean&issuer=Anisurge&algorithm=SHA1&digits=6&period=30"
 }
