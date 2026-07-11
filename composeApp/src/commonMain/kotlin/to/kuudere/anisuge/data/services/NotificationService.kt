@@ -2,6 +2,7 @@ package com.r3ap3redit.anisurgex.data.services
 
 import io.ktor.client.HttpClient
 import io.ktor.client.request.delete
+import io.ktor.client.request.get
 import io.ktor.client.request.patch
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
@@ -10,8 +11,11 @@ import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import io.ktor.http.encodeURLPathPart
 import io.ktor.http.isSuccess
+import kotlinx.coroutines.delay
 import kotlinx.datetime.TimeZone
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 import com.r3ap3redit.anisurgex.data.services.AnisurgeApi.applyAnisurgeAuth
 import com.r3ap3redit.anisurgex.platform.AppVersion
 import com.r3ap3redit.anisurgex.platform.getPushNotificationToken
@@ -22,6 +26,8 @@ class NotificationService(
     private val sessionStore: SessionStore,
     private val httpClient: HttpClient,
 ) {
+    private val json = Json { ignoreUnknownKeys = true }
+
     @Serializable
     private data class DeviceRequest(
         val token: String,
@@ -36,6 +42,84 @@ class NotificationService(
         val newEpisodes: Boolean,
         val reminderMinutes: Int,
     )
+
+    @Serializable
+    private data class DeviceStatusResponse(
+        val success: Boolean = false,
+        @SerialName("hasDevice") val hasDevice: Boolean = false,
+        @SerialName("enabledCount") val enabledCount: Int = 0,
+        @SerialName("totalCount") val totalCount: Int = 0,
+    )
+
+    /**
+     * Call on app open / resume / login.
+     * 1) Ask BFF if this account already has an FCM device
+     * 2) If not (or force), obtain FCM token (with retries) and register
+     * 3) Always refresh prefs
+     */
+    suspend fun ensureRegisteredOnAppOpen(
+        enabled: Boolean,
+        newEpisodes: Boolean,
+        reminderMinutes: Int,
+        force: Boolean = false,
+    ): Boolean {
+        if (!isAndroidPlatform || isAndroidTvPlatform) return false
+        val session = sessionStore.get()
+        if (session == null || session.anisurgeToken.isNullOrBlank()) {
+            println("[NotificationService] ensure skipped: no Anisurge session")
+            return false
+        }
+
+        val status = fetchDeviceStatus()
+        val alreadyOk = status != null && status.hasDevice && status.enabledCount > 0
+        if (alreadyOk && !force) {
+            // Still push prefs + refresh lastSeen via lightweight re-register when we have a token.
+            println(
+                "[NotificationService] BFF already has device " +
+                    "(enabled=${status.enabledCount}/${status.totalCount}) — refreshing registration",
+            )
+        } else {
+            println(
+                "[NotificationService] need FCM register " +
+                    "(hasDevice=${status?.hasDevice} enabled=${status?.enabledCount} force=$force)",
+            )
+        }
+
+        // Retry: FCM token is often not ready in the first second after cold start.
+        var lastOk = false
+        repeat(6) { attempt ->
+            lastOk = sync(
+                enabled = enabled,
+                newEpisodes = newEpisodes,
+                reminderMinutes = reminderMinutes,
+            )
+            if (lastOk) {
+                println("[NotificationService] ensure OK on attempt ${attempt + 1}")
+                return true
+            }
+            println("[NotificationService] ensure attempt ${attempt + 1}/6 failed — retrying")
+            delay(1_500L * (attempt + 1))
+        }
+        println("[NotificationService] ensure failed after retries")
+        return false
+    }
+
+    private suspend fun fetchDeviceStatus(): DeviceStatusResponse? {
+        val session = sessionStore.get() ?: return null
+        if (session.anisurgeToken.isNullOrBlank()) return null
+        return runCatching {
+            val response = httpClient.get("${AnisurgeApi.v1Base}/notifications/devices/status") {
+                applyAnisurgeAuth(session)
+            }
+            if (!response.status.isSuccess()) {
+                println("[NotificationService] device status HTTP ${response.status.value}")
+                return@runCatching null
+            }
+            json.decodeFromString<DeviceStatusResponse>(response.bodyAsText())
+        }.onFailure {
+            println("[NotificationService] device status error: ${it.message}")
+        }.getOrNull()
+    }
 
     suspend fun sync(
         enabled: Boolean,

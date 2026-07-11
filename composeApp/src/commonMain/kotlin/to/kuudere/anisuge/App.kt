@@ -257,10 +257,13 @@ fun App(
                 } else {
                     com.r3ap3redit.anisurgex.platform.stopNotificationListenerService()
                 }
-                AppComponent.notificationService.sync(
+                // On every login / app session: check BFF for FCM device; register if missing
+                // (retries while Firebase token is still warming up after cold start).
+                AppComponent.notificationService.ensureRegisteredOnAppOpen(
                     enabled = notificationsEnabled,
                     newEpisodes = notificationsNewEpisodes,
                     reminderMinutes = notificationReminderMinutes,
+                    force = false,
                 )
             }
         }

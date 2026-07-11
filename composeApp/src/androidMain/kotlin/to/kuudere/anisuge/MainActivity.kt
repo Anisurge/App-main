@@ -27,6 +27,7 @@ import com.r3ap3redit.anisurgex.notifications.NotificationTopicManager
 import com.r3ap3redit.anisurgex.navigation.NotificationLaunch
 import com.r3ap3redit.anisurgex.platform.androidAppContext
 import com.r3ap3redit.anisurgex.platform.isAndroidTvPlatform
+// AppComponent used for FCM ensure-on-resume
 
 class MainActivity : ComponentActivity() {
     private var notificationLaunch by mutableStateOf<NotificationLaunch?>(null)
@@ -74,6 +75,14 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        // Warm resume / return from background: re-check FCM registration if logged in.
+        lifecycleScope.launch {
+            ensureFcmRegisteredIfLoggedIn()
+        }
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -85,6 +94,18 @@ class MainActivity : ComponentActivity() {
         skipSplash = true
         notificationLaunch = parsed
         handleTrackingDeepLink(intent)
+    }
+
+    private suspend fun ensureFcmRegisteredIfLoggedIn() {
+        val session = AppComponent.sessionStore.get() ?: return
+        if (session.anisurgeToken.isNullOrBlank()) return
+        val settings = AppComponent.settingsStore
+        AppComponent.notificationService.ensureRegisteredOnAppOpen(
+            enabled = settings.notificationsEnabledFlow.first(),
+            newEpisodes = settings.notificationsNewEpisodeFlow.first(),
+            reminderMinutes = settings.notificationReminderMinutesFlow.first(),
+            force = false,
+        )
     }
 
     private fun handleTrackingDeepLink(intent: Intent) {

@@ -184,14 +184,15 @@ class LiveChatViewModel(
         }
         backgroundJob?.cancel()
         backgroundJob = null
-        // Re-register FCM token when opening chat so reply/mention push has a device row.
+        // Opening chat: ensure this account has an FCM device on the BFF.
         viewModelScope.launch {
             runCatching {
                 val settings = com.r3ap3redit.anisurgex.AppComponent.settingsStore
-                com.r3ap3redit.anisurgex.AppComponent.notificationService.sync(
+                com.r3ap3redit.anisurgex.AppComponent.notificationService.ensureRegisteredOnAppOpen(
                     enabled = settings.notificationsEnabledFlow.first(),
                     newEpisodes = settings.notificationsNewEpisodeFlow.first(),
                     reminderMinutes = settings.notificationReminderMinutesFlow.first(),
+                    force = true,
                 )
             }
         }
