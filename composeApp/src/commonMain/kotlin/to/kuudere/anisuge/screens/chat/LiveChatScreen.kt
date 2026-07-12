@@ -660,7 +660,7 @@ fun LiveChatScreen(
                                     enabled = !state.isSending,
                                 )
                             }
-                            if (state.isCurrentUserStaff) {
+                            if (state.canSendChatImages) {
                                 IconButton(
                                     onClick = pickChatImage,
                                     enabled = !state.isSending && state.cooldownSecondsLeft == 0,

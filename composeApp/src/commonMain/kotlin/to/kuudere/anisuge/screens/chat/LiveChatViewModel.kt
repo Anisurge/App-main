@@ -69,6 +69,8 @@ data class LiveChatUiState(
     /** Messages from other users received while the chat screen was not open. */
     val unreadCount: Int = 0,
     val isCurrentUserStaff: Boolean = false,
+    /** Level ≥ 10 (from BFF) or staff — unlocks chat image attach. */
+    val canSendChatImages: Boolean = false,
     val stickers: List<Sticker> = emptyList(),
     val stickerCoins: Int = 0,
     val isPremium: Boolean = false,
@@ -121,6 +123,10 @@ class LiveChatViewModel(
             if (staff) {
                 isCurrentUserStaff = true
             }
+            // BFF: canSendChatImages when level ≥ 10; staff always allowed (upload route bypass).
+            val canImages = staff ||
+                profile?.canSendChatImages == true ||
+                (profile?.level ?: 0) >= 10
             val next = state.copy(
                 currentUserId = profile?.effectiveId,
                 currentUserAvatar = profile?.effectiveAvatar,
@@ -129,6 +135,7 @@ class LiveChatViewModel(
                 currentUsername = profile?.displayName ?: profile?.username,
                 isPremium = profile?.isPremium == true,
                 isCurrentUserStaff = staff,
+                canSendChatImages = canImages,
             )
             next.copy(messages = next.messages.map { enrichOwnMessage(it, next) })
         }
@@ -494,8 +501,10 @@ class LiveChatViewModel(
 
     fun onImagePicked(pick: ChatImagePick?) {
         if (pick == null) return
-        if (!isCurrentUserStaff) {
-            _uiState.update { it.copy(error = "Only staff can attach images in chat") }
+        if (!_uiState.value.canSendChatImages) {
+            _uiState.update {
+                it.copy(error = "Level 10 required to send images in chat")
+            }
             return
         }
         if (pick.bytes.isEmpty()) {
@@ -759,10 +768,15 @@ class LiveChatViewModel(
                         replyingTo = null,
                     )
                 }
-                // Trigger level-up overlay if chat XP caused a level-up
+                // Trigger level-up overlay if chat XP caused a level-up; unlock images at 10+.
                 val xp = postResult.xp
-                if (xp != null && xp.didLevelUp && xp.level > 0) {
-                    LevelUpTrigger.fire(xp.level)
+                if (xp != null) {
+                    if (xp.didLevelUp && xp.level > 0) {
+                        LevelUpTrigger.fire(xp.level)
+                    }
+                    if (xp.level >= 10) {
+                        _uiState.update { it.copy(canSendChatImages = true) }
+                    }
                 }
             },
             onFailure = { e ->
