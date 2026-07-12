@@ -104,7 +104,7 @@ fun ProfileVideoCropSheet(
                     )
                     Column {
                         Text(
-                            "Prepare MP4 profile picture",
+                            "Prepare video profile picture",
                             color = Color.White,
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold,
@@ -118,7 +118,7 @@ fun ProfileVideoCropSheet(
                 }
 
                 Text(
-                    "Anisurge will center-crop the video to a square, trim it to the first 6 seconds, remove audio, and export a profile-safe MP4 before upload.",
+                    "Anisurge will center-crop the video to a square, trim it to the first 6 seconds (if longer), remove audio, and export a looping WebM (falls back to MP4 if needed) before upload.",
                     color = Color.White.copy(alpha = 0.72f),
                     fontSize = 13.sp,
                     lineHeight = 18.sp,

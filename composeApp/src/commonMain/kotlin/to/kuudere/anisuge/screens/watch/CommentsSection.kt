@@ -945,7 +945,8 @@ private fun CommentItem(
                     avatarSize = avatarSize,
                     modifier = Modifier.size(avatarSize),
                     showBundledTestFrame = false,
-                    playVideo = false,
+                    // Loop premium WebM/MP4 custom pfps (same as chat when idle).
+                    playVideo = true,
                 )
             }
 

@@ -50,10 +50,11 @@ private fun readChatImageFile(file: File, allowVideo: Boolean): ChatImagePick? {
         "webp" -> "image/webp"
         "jpg", "jpeg" -> "image/jpeg"
         "bmp" -> "image/bmp"
-        "mp4" -> if (allowVideo) "video/mp4" else return null
+        "mp4", "m4v" -> if (allowVideo) "video/mp4" else return null
+        "webm" -> if (allowVideo) "video/webm" else return null
         else -> return null
     }
-    if (mime == "video/mp4") {
+    if (isProfileVideoMime(mime)) {
         if (size > PROFILE_VIDEO_RAW_MAX_BYTES) return null
         val bytes = file.readBytes()
         return ChatImagePick(bytes, mime, file.name, bytes.size.toLong())
@@ -67,28 +68,39 @@ private fun readChatImageFile(file: File, allowVideo: Boolean): ChatImagePick? {
 actual suspend fun normalizeProfileVideoForUpload(pick: ChatImagePick): Result<ChatImagePick> =
     withContext(Dispatchers.IO) {
         runCatching {
-            require(pick.mimeType == "video/mp4") { "Only MP4 videos are supported" }
+            require(isProfileVideoMime(pick.mimeType)) { "Only WebM/MP4 videos are supported" }
             val dir = createTempDirectory("anisurge-profile-video-").toFile()
-            val input = File(dir, "input.mp4")
-            val output = File(dir, "output.mp4")
+            val inputExt = if (pick.mimeType == "video/webm") ".webm" else ".mp4"
+            val input = File(dir, "input$inputExt")
             input.writeBytes(pick.bytes)
             try {
                 val ffmpeg = resolveFfmpegPath()
-                val ok = transcodeProfileVideo(ffmpeg, input, output, scale = 512, crf = 28) ||
-                    transcodeProfileVideo(ffmpeg, input, output, scale = 384, crf = 32) ||
-                    transcodeProfileVideo(ffmpeg, input, output, scale = 320, crf = 34) ||
-                    transcodeProfileVideo(ffmpeg, input, output, scale = 256, crf = 36)
-                if (!ok || !output.exists() || output.length() <= 0L) {
-                    throw IllegalStateException("Could not crop and trim MP4")
+                val baseName = pick.fileName.substringBeforeLast('.').ifBlank { "profile" }
+                val webmOut = File(dir, "output.webm")
+                val mp4Out = File(dir, "output.mp4")
+                val webmOk = tryTranscodeLadder(ffmpeg, input, webmOut, webm = true) &&
+                    webmOut.exists() &&
+                    webmOut.length() in 1..PROFILE_VIDEO_MAX_BYTES
+                if (webmOk) {
+                    val bytes = webmOut.readBytes()
+                    return@runCatching ChatImagePick(
+                        bytes = bytes,
+                        mimeType = "video/webm",
+                        fileName = "$baseName-square.webm",
+                        sizeBytes = bytes.size.toLong(),
+                    )
                 }
-                if (output.length() > PROFILE_VIDEO_MAX_BYTES) {
-                    throw IllegalStateException("Prepared MP4 is still over 3 MB")
+                val mp4Ok = tryTranscodeLadder(ffmpeg, input, mp4Out, webm = false) &&
+                    mp4Out.exists() &&
+                    mp4Out.length() in 1..PROFILE_VIDEO_MAX_BYTES
+                if (!mp4Ok) {
+                    throw IllegalStateException("Could not crop and trim video for profile")
                 }
-                val bytes = output.readBytes()
+                val bytes = mp4Out.readBytes()
                 ChatImagePick(
                     bytes = bytes,
                     mimeType = "video/mp4",
-                    fileName = pick.fileName.substringBeforeLast('.').ifBlank { "profile" } + "-square.mp4",
+                    fileName = "$baseName-square.mp4",
                     sizeBytes = bytes.size.toLong(),
                 )
             } finally {
@@ -103,7 +115,84 @@ private fun resolveFfmpegPath(): String =
         ?.takeIf { it.isNotBlank() }
         ?: "ffmpeg"
 
-private fun transcodeProfileVideo(
+private fun tryTranscodeLadder(
+    ffmpeg: String,
+    input: File,
+    output: File,
+    webm: Boolean,
+): Boolean {
+    val attempts = listOf(
+        512 to 36,
+        384 to 40,
+        320 to 42,
+        256 to 45,
+    )
+    for ((scale, crf) in attempts) {
+        if (webm) {
+            if (transcodeProfileVideoWebm(ffmpeg, input, output, scale, crf, vp9 = true)) return true
+            if (transcodeProfileVideoWebm(ffmpeg, input, output, scale, crf, vp9 = false)) return true
+        } else {
+            if (transcodeProfileVideoMp4(ffmpeg, input, output, scale, crf.coerceAtMost(36))) return true
+        }
+    }
+    return false
+}
+
+private fun squareCropFilter(scale: Int): String =
+    "crop=min(iw\\,ih):min(iw\\,ih),scale=$scale:$scale,setsar=1"
+
+private fun transcodeProfileVideoWebm(
+    ffmpeg: String,
+    input: File,
+    output: File,
+    scale: Int,
+    crf: Int,
+    vp9: Boolean,
+): Boolean {
+    if (output.exists()) output.delete()
+    val codec = if (vp9) "libvpx-vp9" else "libvpx"
+    val process = ProcessBuilder(
+        ffmpeg,
+        "-y",
+        "-i",
+        input.absolutePath,
+        "-t",
+        PROFILE_VIDEO_MAX_SECONDS.toString(),
+        "-map",
+        "0:v:0",
+        "-vf",
+        squareCropFilter(scale),
+        "-an",
+        "-r",
+        "30",
+        "-c:v",
+        codec,
+        "-b:v",
+        "0",
+        "-crf",
+        crf.toString(),
+        "-pix_fmt",
+        "yuv420p",
+        "-deadline",
+        "realtime",
+        "-cpu-used",
+        "5",
+        "-row-mt",
+        "1",
+        "-auto-alt-ref",
+        "0",
+        "-f",
+        "webm",
+        output.absolutePath,
+    )
+        .redirectErrorStream(true)
+        .start()
+    process.inputStream.bufferedReader().use { it.readText() }
+    val rc = process.waitFor()
+    return rc == 0 && output.exists() && output.length() in 1..PROFILE_VIDEO_MAX_BYTES
+}
+
+private fun transcodeProfileVideoMp4(
     ffmpeg: String,
     input: File,
     output: File,
@@ -111,18 +200,17 @@ private fun transcodeProfileVideo(
     crf: Int,
 ): Boolean {
     if (output.exists()) output.delete()
-    val filter = "crop=min(iw\\,ih):min(iw\\,ih),scale=$scale:$scale,setsar=1"
     val process = ProcessBuilder(
         ffmpeg,
         "-y",
         "-i",
         input.absolutePath,
         "-t",
-        "6",
+        PROFILE_VIDEO_MAX_SECONDS.toString(),
         "-map",
         "0:v:0",
         "-vf",
-        filter,
+        squareCropFilter(scale),
         "-an",
         "-r",
         "30",

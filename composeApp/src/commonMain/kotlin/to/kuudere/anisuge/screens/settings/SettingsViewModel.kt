@@ -3064,13 +3064,13 @@ class SettingsViewModel(
 
     fun onCustomPfpPicked(pick: com.r3ap3redit.anisurgex.platform.ChatImagePick?) {
         if (pick == null) return
-        val isVideo = pick.mimeType == "video/mp4"
+        val isVideo = com.r3ap3redit.anisurgex.platform.isProfileVideoMime(pick.mimeType)
         val profile = _uiState.value.userProfile
         val canUseVideoPfp = profile?.isPremium == true ||
                 profile?.mp4PfpUnlocked == true ||
                 profile?.animatedPfpUnlocked == true
         if (isVideo && !canUseVideoPfp) {
-            _uiState.update { it.copy(errorMessage = "MP4 profile pictures unlock with Premium") }
+            _uiState.update { it.copy(errorMessage = "Video profile pictures unlock with Premium") }
             return
         }
         viewModelScope.launch {

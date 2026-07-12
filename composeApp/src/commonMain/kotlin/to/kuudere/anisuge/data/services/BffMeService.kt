@@ -27,6 +27,7 @@ import com.r3ap3redit.anisurgex.data.models.BffConnectReanimeResponse
 import com.r3ap3redit.anisurgex.data.models.toUserProfile
 import com.r3ap3redit.anisurgex.data.services.AnisurgeApi.applyAnisurgeAuth
 import com.r3ap3redit.anisurgex.platform.ChatImagePick
+import com.r3ap3redit.anisurgex.platform.isProfileVideoMime
 
 class BffMeService(
     private val sessionStore: SessionStore,
@@ -111,7 +112,7 @@ class BffMeService(
         if (pick.bytes.isEmpty()) {
             return Result.failure(IllegalStateException("Selected image is empty"))
         }
-        val isVideo = pick.mimeType == "video/mp4"
+        val isVideo = isProfileVideoMime(pick.mimeType)
         val maxBytes = if (isVideo) PROFILE_VIDEO_MAX_BYTES else CHAT_IMAGE_MAX_BYTES
         if (pick.bytes.size > maxBytes) {
             val message = if (isVideo) {

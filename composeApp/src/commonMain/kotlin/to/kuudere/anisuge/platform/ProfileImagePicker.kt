@@ -8,7 +8,7 @@ import androidx.compose.runtime.setValue
 import com.r3ap3redit.anisurgex.ui.ProfileImageCropSheet
 import com.r3ap3redit.anisurgex.ui.ProfileVideoCropSheet
 
-/** Pick gallery media; images are manually cropped, MP4s are square-cropped and trimmed before upload. */
+/** Pick gallery media; images are manually cropped, videos are square-cropped and trimmed before upload. */
 @Composable
 fun rememberProfileImagePicker(
     onResult: (ChatImagePick?) -> Unit,
@@ -16,7 +16,7 @@ fun rememberProfileImagePicker(
     var pendingCrop by remember { mutableStateOf<ChatImagePick?>(null) }
     var pendingVideo by remember { mutableStateOf<ChatImagePick?>(null) }
     val launchGallery = rememberChatImagePicker(allowVideo = true) { pick ->
-        if (pick?.mimeType == "video/mp4") {
+        if (pick != null && isProfileVideoMime(pick.mimeType)) {
             pendingVideo = pick
         } else {
             pendingCrop = pick

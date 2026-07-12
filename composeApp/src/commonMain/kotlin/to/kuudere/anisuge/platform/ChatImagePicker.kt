@@ -34,6 +34,13 @@ const val CHAT_IMAGE_RAW_MAX_BYTES: Long = (40 * 1024 * 1024).toLong()
 
 const val PROFILE_VIDEO_MAX_BYTES: Long = (3 * 1024 * 1024).toLong()
 const val PROFILE_VIDEO_RAW_MAX_BYTES: Long = (100 * 1024 * 1024).toLong()
+/** Premium video PFP max length after client trim (matches BFF). Longer sources are cropped to this. */
+const val PROFILE_VIDEO_MAX_SECONDS: Int = 6
+
+fun isProfileVideoMime(mime: String): Boolean {
+    val lower = mime.lowercase().trim()
+    return lower == "video/webm" || lower == "video/mp4"
+}
 
 private val CHAT_WEBP_MAX_DIMS = intArrayOf(1920, 1440, 1080, 720, 540, 360)
 private val CHAT_WEBP_QUALITIES = intArrayOf(82, 72, 62, 52, 42, 32, 22)
@@ -63,7 +70,7 @@ fun prepareChatImageForUpload(
 ): ChatImagePick? {
     if (rawBytes.isEmpty()) return null
     val mime = mimeType.lowercase().trim().ifBlank { "image/jpeg" }
-    if (mime == "video/mp4") {
+    if (isProfileVideoMime(mime)) {
         if (rawBytes.size.toLong() > PROFILE_VIDEO_RAW_MAX_BYTES) return null
         return ChatImagePick(rawBytes, mime, fileName, rawBytes.size.toLong())
     }

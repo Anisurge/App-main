@@ -5401,10 +5401,11 @@ private fun ChangePfpButton(
             )
         }
         Text(
-            "JPEG, PNG, GIF, WebP · max 2.5 MB",
+            "JPEG, PNG, GIF, WebP · max 2.5 MB · Premium video: square WebM, 6s, max 3 MB",
             color = MUTED,
             fontSize = 11.sp,
             modifier = Modifier.padding(top = 6.dp),
+            textAlign = TextAlign.Center,
         )
     }
 }
@@ -5699,7 +5700,7 @@ private fun ProfilePfpAndFramesSection(
                     ),
                 )
                 Text(
-                    "JPEG, PNG, GIF, WebP max 2.5 MB · Premium MP4 is cropped square and trimmed to 6s",
+                    "JPEG, PNG, GIF, WebP max 2.5 MB · Premium video is cropped square and trimmed to 6s WebM",
                     color = MUTED,
                     fontSize = 11.sp,
                 )
