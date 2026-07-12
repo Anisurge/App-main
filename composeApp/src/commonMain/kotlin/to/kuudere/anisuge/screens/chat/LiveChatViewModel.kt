@@ -500,6 +500,7 @@ class LiveChatViewModel(
     }
 
     fun onImagePicked(pick: ChatImagePick?) {
+        // null = user cancelled the picker (not a prepare failure).
         if (pick == null) return
         if (!_uiState.value.canSendChatImages) {
             _uiState.update {
@@ -511,11 +512,18 @@ class LiveChatViewModel(
             _uiState.update { it.copy(error = "Selected image is empty") }
             return
         }
+        // Picker already converts to WebP under CHAT_IMAGE_MAX_BYTES; re-check for safety.
         if (pick.bytes.size > CHAT_IMAGE_MAX_BYTES) {
-            _uiState.update { it.copy(error = "Image must be less than 2.5 MB") }
+            _uiState.update {
+                it.copy(error = "Image is still too large after compression (max 2.5 MB)")
+            }
             return
         }
         _uiState.update { it.copy(pendingImage = pick, error = null) }
+    }
+
+    fun onImagePickFailed(message: String = "Could not prepare that image. Try another photo.") {
+        _uiState.update { it.copy(error = message) }
     }
 
     fun removePendingImage() {

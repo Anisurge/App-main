@@ -173,6 +173,7 @@ fun LiveChatScreen(
     )
     val pickChatImage = rememberChatImagePicker(
         allowVideo = false,
+        onError = viewModel::onImagePickFailed,
         onResult = viewModel::onImagePicked,
     )
 

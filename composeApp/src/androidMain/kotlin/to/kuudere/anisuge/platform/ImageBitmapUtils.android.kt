@@ -2,6 +2,7 @@ package com.r3ap3redit.anisurgex.platform
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.os.Build
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import java.io.ByteArrayOutputStream
@@ -32,7 +33,7 @@ actual fun cropSquareBitmap(
     return bmp.asImageBitmap()
 }
 
-actual fun encodeJpeg(bitmap: ImageBitmap, quality: Int): ByteArray? {
+private fun imageBitmapToAndroidBitmap(bitmap: ImageBitmap): Bitmap {
     val androidBitmap = Bitmap.createBitmap(
         bitmap.width,
         bitmap.height,
@@ -41,10 +42,43 @@ actual fun encodeJpeg(bitmap: ImageBitmap, quality: Int): ByteArray? {
     val buffer = IntArray(bitmap.width * bitmap.height)
     bitmap.readPixels(buffer)
     androidBitmap.setPixels(buffer, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+    return androidBitmap
+}
+
+actual fun encodeJpeg(bitmap: ImageBitmap, quality: Int): ByteArray? {
+    val androidBitmap = imageBitmapToAndroidBitmap(bitmap)
     return ByteArrayOutputStream().use { stream ->
         if (!androidBitmap.compress(Bitmap.CompressFormat.JPEG, quality.coerceIn(1, 100), stream)) {
             return null
         }
         stream.toByteArray()
     }
+}
+
+actual fun encodeWebP(bitmap: ImageBitmap, quality: Int): ByteArray? {
+    val androidBitmap = imageBitmapToAndroidBitmap(bitmap)
+    val format = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        Bitmap.CompressFormat.WEBP_LOSSY
+    } else {
+        @Suppress("DEPRECATION")
+        Bitmap.CompressFormat.WEBP
+    }
+    return ByteArrayOutputStream().use { stream ->
+        if (!androidBitmap.compress(format, quality.coerceIn(0, 100), stream)) {
+            return null
+        }
+        stream.toByteArray()
+    }
+}
+
+actual fun scaleImageBitmapToMaxDim(source: ImageBitmap, maxDim: Int): ImageBitmap {
+    if (maxDim <= 0) return source
+    val maxSide = maxOf(source.width, source.height)
+    if (maxSide <= maxDim) return source
+    val scale = maxDim.toFloat() / maxSide.toFloat()
+    val nw = (source.width * scale).toInt().coerceAtLeast(1)
+    val nh = (source.height * scale).toInt().coerceAtLeast(1)
+    val androidBitmap = imageBitmapToAndroidBitmap(source)
+    val scaled = Bitmap.createScaledBitmap(androidBitmap, nw, nh, true)
+    return scaled.asImageBitmap()
 }

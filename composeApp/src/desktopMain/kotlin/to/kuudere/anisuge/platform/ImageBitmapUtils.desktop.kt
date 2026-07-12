@@ -109,3 +109,45 @@ actual fun encodeJpeg(bitmap: ImageBitmap, quality: Int): ByteArray? {
         }
     }
 }
+
+actual fun encodeWebP(bitmap: ImageBitmap, quality: Int): ByteArray? = runCatching {
+    val pixels = IntArray(bitmap.width * bitmap.height)
+    bitmap.readPixels(pixels)
+    val buffered = BufferedImage(
+        bitmap.width,
+        bitmap.height,
+        BufferedImage.TYPE_INT_ARGB,
+    )
+    buffered.setRGB(0, 0, bitmap.width, bitmap.height, pixels, 0, bitmap.width)
+    val pngBytes = ByteArrayOutputStream().use { stream ->
+        ImageIO.write(toArgbBufferedImage(buffered), "png", stream)
+        stream.toByteArray()
+    }
+    val skImage = Image.makeFromEncoded(pngBytes)
+    val data = skImage.encodeToData(
+        org.jetbrains.skia.EncodedImageFormat.WEBP,
+        quality.coerceIn(0, 100),
+    ) ?: return@runCatching null
+    data.bytes
+}.getOrNull()
+
+actual fun scaleImageBitmapToMaxDim(source: ImageBitmap, maxDim: Int): ImageBitmap {
+    if (maxDim <= 0) return source
+    val maxSide = maxOf(source.width, source.height)
+    if (maxSide <= maxDim) return source
+    val scale = maxDim.toFloat() / maxSide.toFloat()
+    val nw = (source.width * scale).toInt().coerceAtLeast(1)
+    val nh = (source.height * scale).toInt().coerceAtLeast(1)
+    val pixels = IntArray(source.width * source.height)
+    source.readPixels(pixels)
+    val buffered = BufferedImage(source.width, source.height, BufferedImage.TYPE_INT_ARGB)
+    buffered.setRGB(0, 0, source.width, source.height, pixels, 0, source.width)
+    val scaled = BufferedImage(nw, nh, BufferedImage.TYPE_INT_ARGB)
+    val g: Graphics2D = scaled.createGraphics()
+    try {
+        g.drawImage(buffered, 0, 0, nw, nh, null)
+    } finally {
+        g.dispose()
+    }
+    return bufferedToComposeImageBitmap(scaled) ?: source
+}

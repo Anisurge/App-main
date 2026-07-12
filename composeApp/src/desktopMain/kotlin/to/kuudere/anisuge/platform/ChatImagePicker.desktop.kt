@@ -15,6 +15,7 @@ import ws.schild.jave.process.ffmpeg.DefaultFFMPEGLocator
 @Composable
 actual fun rememberChatImagePicker(
     allowVideo: Boolean,
+    onError: (String) -> Unit,
     onResult: (ChatImagePick?) -> Unit,
 ): () -> Unit {
     val scope = rememberCoroutineScope()
@@ -29,7 +30,11 @@ actual fun rememberChatImagePicker(
             val pick = withContext(Dispatchers.IO) {
                 readChatImageFile(File(platformFile.absolutePath()), allowVideo)
             }
-            onResult(pick)
+            if (pick != null) {
+                onResult(pick)
+            } else {
+                onError("Could not prepare that image (convert failed or file too large)")
+            }
         }
     }
     return { launcher.launch() }
@@ -38,6 +43,7 @@ actual fun rememberChatImagePicker(
 private fun readChatImageFile(file: File, allowVideo: Boolean): ChatImagePick? {
     if (!file.exists() || !file.isFile) return null
     val size = file.length()
+    if (size <= 0L) return null
     val mime = when (file.extension.lowercase()) {
         "png" -> "image/png"
         "gif" -> "image/gif"
@@ -47,28 +53,15 @@ private fun readChatImageFile(file: File, allowVideo: Boolean): ChatImagePick? {
         "mp4" -> if (allowVideo) "video/mp4" else return null
         else -> return null
     }
-    val maxBytes = if (mime == "video/mp4") PROFILE_VIDEO_RAW_MAX_BYTES else CHAT_IMAGE_MAX_BYTES
-    if (size <= 0 || size > maxBytes) return null
     if (mime == "video/mp4") {
+        if (size > PROFILE_VIDEO_RAW_MAX_BYTES) return null
         val bytes = file.readBytes()
         return ChatImagePick(bytes, mime, file.name, bytes.size.toLong())
     }
+    if (size > CHAT_IMAGE_RAW_MAX_BYTES) return null
     val raw = file.readBytes()
-    // Re-encode JPEGs through ImageIO so CMYK / odd ICC profiles never hit Skia's libjpeg on Windows.
-    val normalizedJpeg = if (mime == "image/jpeg") {
-        decodeImageBitmap(raw)?.let { encodeJpeg(it, quality = 92) }
-    } else {
-        null
-    }
-    val bytes = normalizedJpeg ?: raw
-    if (bytes.isEmpty() || bytes.size > CHAT_IMAGE_MAX_BYTES) return null
-    val outMime = if (normalizedJpeg != null) "image/jpeg" else mime
-    val outName = if (normalizedJpeg != null) {
-        file.name.substringBeforeLast('.').ifBlank { "image" } + ".jpg"
-    } else {
-        file.name
-    }
-    return ChatImagePick(bytes, outMime, outName, bytes.size.toLong())
+    // WebP re-encode (with quality/size ladder) so large stills fit the 2.5 MB chat limit.
+    return prepareChatImageForUpload(raw, mime, file.name)
 }
 
 actual suspend fun normalizeProfileVideoForUpload(pick: ChatImagePick): Result<ChatImagePick> =

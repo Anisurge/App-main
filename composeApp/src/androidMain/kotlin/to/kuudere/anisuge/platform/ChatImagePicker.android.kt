@@ -16,6 +16,7 @@ import java.io.File
 @Composable
 actual fun rememberChatImagePicker(
     allowVideo: Boolean,
+    onError: (String) -> Unit,
     onResult: (ChatImagePick?) -> Unit,
 ): () -> Unit {
     val scope = rememberCoroutineScope()
@@ -28,7 +29,11 @@ actual fun rememberChatImagePicker(
         }
         scope.launch {
             val pick = withContext(Dispatchers.IO) { readChatImage(uri, allowVideo) }
-            onResult(pick)
+            if (pick != null) {
+                onResult(pick)
+            } else {
+                onError("Could not prepare that image (convert failed or file too large)")
+            }
         }
     }
     return { launcher.launch(if (allowVideo) "*/*" else "image/*") }
@@ -37,7 +42,7 @@ actual fun rememberChatImagePicker(
 private fun readChatImage(uri: Uri, allowVideo: Boolean): ChatImagePick? {
     val resolver = androidAppContext.contentResolver
     val mime = resolver.getType(uri)?.lowercase() ?: "image/jpeg"
-    val allowedImages = setOf("image/jpeg", "image/png", "image/gif", "image/webp")
+    val allowedImages = setOf("image/jpeg", "image/png", "image/gif", "image/webp", "image/bmp", "image/heic", "image/heif")
     if (mime !in allowedImages && !(allowVideo && mime == "video/mp4")) {
         return null
     }
@@ -53,11 +58,15 @@ private fun readChatImage(uri: Uri, allowVideo: Boolean): ChatImagePick? {
     }
 
     val bytes = resolver.openInputStream(uri)?.use { it.readBytes() } ?: return null
-    val maxBytes = if (mime == "video/mp4") PROFILE_VIDEO_RAW_MAX_BYTES else CHAT_IMAGE_MAX_BYTES
-    if (bytes.isEmpty() || bytes.size.toLong() > maxBytes) {
-        return null
+    if (bytes.isEmpty()) return null
+
+    if (mime == "video/mp4") {
+        if (bytes.size.toLong() > PROFILE_VIDEO_RAW_MAX_BYTES) return null
+        return ChatImagePick(bytes, mime, name, bytes.size.toLong())
     }
-    return ChatImagePick(bytes, mime, name, bytes.size.toLong())
+
+    // Convert to WebP (or keep small GIF) so ~2–20 MB photos still upload under the BFF cap.
+    return prepareChatImageForUpload(bytes, mime, name)
 }
 
 actual suspend fun normalizeProfileVideoForUpload(pick: ChatImagePick): Result<ChatImagePick> =

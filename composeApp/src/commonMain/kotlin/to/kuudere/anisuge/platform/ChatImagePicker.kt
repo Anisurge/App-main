@@ -23,14 +23,114 @@ data class ChatImagePick(
     }
 }
 
+/** Final payload size allowed by BFF `POST /v1/chat/upload`. */
 const val CHAT_IMAGE_MAX_BYTES: Long = (2.5 * 1024 * 1024).toLong()
+
+/**
+ * Max size of a raw gallery/camera pick before WebP conversion.
+ * Large phone photos (~8–20 MB) are accepted then compressed client-side.
+ */
+const val CHAT_IMAGE_RAW_MAX_BYTES: Long = (40 * 1024 * 1024).toLong()
+
 const val PROFILE_VIDEO_MAX_BYTES: Long = (3 * 1024 * 1024).toLong()
 const val PROFILE_VIDEO_RAW_MAX_BYTES: Long = (100 * 1024 * 1024).toLong()
 
+private val CHAT_WEBP_MAX_DIMS = intArrayOf(1920, 1440, 1080, 720, 540, 360)
+private val CHAT_WEBP_QUALITIES = intArrayOf(82, 72, 62, 52, 42, 32, 22)
+
+/**
+ * @param onError selected a file but prepare/convert failed
+ * @param onResult success pick, or `null` when the user cancels (trailing lambda)
+ */
 @androidx.compose.runtime.Composable
 expect fun rememberChatImagePicker(
     allowVideo: Boolean = false,
+    onError: (String) -> Unit = {},
     onResult: (ChatImagePick?) -> Unit,
 ): () -> Unit
 
 expect suspend fun normalizeProfileVideoForUpload(pick: ChatImagePick): Result<ChatImagePick>
+
+/**
+ * Decode + re-encode chat images as WebP (with downscale/quality ladder) so they fit under
+ * [CHAT_IMAGE_MAX_BYTES]. Animated GIFs under the limit are kept as-is; oversized GIFs become a
+ * single WebP frame. Videos are not converted here.
+ */
+fun prepareChatImageForUpload(
+    rawBytes: ByteArray,
+    mimeType: String,
+    fileName: String,
+): ChatImagePick? {
+    if (rawBytes.isEmpty()) return null
+    val mime = mimeType.lowercase().trim().ifBlank { "image/jpeg" }
+    if (mime == "video/mp4") {
+        if (rawBytes.size.toLong() > PROFILE_VIDEO_RAW_MAX_BYTES) return null
+        return ChatImagePick(rawBytes, mime, fileName, rawBytes.size.toLong())
+    }
+
+    // Preserve small animated GIFs (re-encode would flatten to one frame).
+    if (mime == "image/gif" && rawBytes.size.toLong() <= CHAT_IMAGE_MAX_BYTES) {
+        return ChatImagePick(rawBytes, mime, fileName.ifBlank { "image.gif" }, rawBytes.size.toLong())
+    }
+
+    // Already WebP and under limit — keep.
+    if (mime == "image/webp" && rawBytes.size.toLong() <= CHAT_IMAGE_MAX_BYTES) {
+        val name = ensureWebpFileName(fileName)
+        return ChatImagePick(rawBytes, "image/webp", name, rawBytes.size.toLong())
+    }
+
+    if (rawBytes.size.toLong() > CHAT_IMAGE_RAW_MAX_BYTES) return null
+
+    val decoded = decodeImageBitmap(rawBytes) ?: return null
+    val baseName = fileName
+        .substringBeforeLast('.')
+        .ifBlank { "chat-image" }
+        .take(80)
+
+    var best: ByteArray? = null
+    for (maxDim in CHAT_WEBP_MAX_DIMS) {
+        val scaled = scaleImageBitmapToMaxDim(decoded, maxDim)
+        for (quality in CHAT_WEBP_QUALITIES) {
+            val webp = encodeWebP(scaled, quality) ?: continue
+            if (webp.isEmpty()) continue
+            if (webp.size.toLong() <= CHAT_IMAGE_MAX_BYTES) {
+                return ChatImagePick(
+                    bytes = webp,
+                    mimeType = "image/webp",
+                    fileName = "$baseName.webp",
+                    sizeBytes = webp.size.toLong(),
+                )
+            }
+            if (best == null || webp.size < best.size) {
+                best = webp
+            }
+        }
+    }
+
+    // WebP unavailable or still huge — fall back to JPEG ladder.
+    for (maxDim in CHAT_WEBP_MAX_DIMS) {
+        val scaled = scaleImageBitmapToMaxDim(decoded, maxDim)
+        for (quality in CHAT_WEBP_QUALITIES) {
+            val jpeg = encodeJpeg(scaled, quality) ?: continue
+            if (jpeg.isEmpty()) continue
+            if (jpeg.size.toLong() <= CHAT_IMAGE_MAX_BYTES) {
+                return ChatImagePick(
+                    bytes = jpeg,
+                    mimeType = "image/jpeg",
+                    fileName = "$baseName.jpg",
+                    sizeBytes = jpeg.size.toLong(),
+                )
+            }
+            if (best == null || jpeg.size < best.size) {
+                best = jpeg
+            }
+        }
+    }
+
+    return null
+}
+
+private fun ensureWebpFileName(fileName: String): String {
+    val base = fileName.substringBeforeLast('.').ifBlank { "chat-image" }
+    return if (fileName.lowercase().endsWith(".webp")) fileName else "$base.webp"
+}
