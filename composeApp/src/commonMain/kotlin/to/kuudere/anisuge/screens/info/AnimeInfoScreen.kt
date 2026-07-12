@@ -92,6 +92,9 @@ fun AnimeInfoScreen(
 
     val state by viewModel.uiState.collectAsState()
     val pendingExtensionMatch by AppComponent.extensionManager.pendingMatch.collectAsState()
+    // Settings → Preferences default audio (true = Dub). Do not hardcode "sub" on play.
+    val preferDub by AppComponent.settingsStore.defaultLangFlow.collectAsState(initial = false)
+    val preferredWatchLang = if (preferDub) "dub" else "sub"
 
     pendingExtensionMatch?.let { pending ->
         AlertDialog(
@@ -355,8 +358,8 @@ fun AnimeInfoScreen(
                         state = state,
                         onBack = onBack,
                         onWatchlistUpdate = { viewModel.updateWatchlist(it) },
-                        onWatchNow = { onWatchEpisode(anime.activeSlug, "sub", 1) },
-                        onWatchEpisode = { epNum -> onWatchEpisode(anime.activeSlug, "sub", epNum) },
+                        onWatchNow = { onWatchEpisode(anime.activeSlug, preferredWatchLang, 1) },
+                        onWatchEpisode = { epNum -> onWatchEpisode(anime.activeSlug, preferredWatchLang, epNum) },
                         onPosterClick = { previewImageUrl = it },
                         showFullAnimeTitles = showFullAnimeTitles,
                     )
@@ -365,8 +368,8 @@ fun AnimeInfoScreen(
                         anime = anime,
                         state = state,
                         onWatchlistUpdate = { viewModel.updateWatchlist(it) },
-                        onWatchNow = { onWatchEpisode(anime.activeSlug, "sub", 1) },
-                        onWatchEpisode = { epNum -> onWatchEpisode(anime.activeSlug, "sub", epNum) },
+                        onWatchNow = { onWatchEpisode(anime.activeSlug, preferredWatchLang, 1) },
+                        onWatchEpisode = { epNum -> onWatchEpisode(anime.activeSlug, preferredWatchLang, epNum) },
                         onGenreClick = onGenreClick,
                         onDownloadEpisode = { selectedEpisodeForDownload = it },
                         onDownloadSeason = { episodes -> openBatchPicker(episodes) },
@@ -393,8 +396,8 @@ fun AnimeInfoScreen(
                         },
                         onBack = onBack,
                         onWatchlistUpdate = { viewModel.updateWatchlist(it) },
-                        onWatchNow = { onWatchEpisode(anime.activeSlug, "sub", 1) },
-                        onWatchEpisode = { epNum -> onWatchEpisode(anime.activeSlug, "sub", epNum) },
+                        onWatchNow = { onWatchEpisode(anime.activeSlug, preferredWatchLang, 1) },
+                        onWatchEpisode = { epNum -> onWatchEpisode(anime.activeSlug, preferredWatchLang, epNum) },
                         onGenreClick = onGenreClick,
                         onDownloadEpisode = { selectedEpisodeForDownload = it },
                         onDownloadSeason = { episodes -> openBatchPicker(episodes) },

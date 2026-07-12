@@ -926,6 +926,7 @@ private fun HeroCarousel(
 ) {
     var currentIndex by remember { mutableStateOf(0) }
     val item = items[currentIndex]
+    val preferredWatchLang = rememberPreferredWatchLang()
 
     val density = LocalDensity.current
     val windowSize = LocalWindowInfo.current.containerSize
@@ -1148,7 +1149,7 @@ private fun HeroCarousel(
                                     .aspectRatio(16f / 9f)
                                     .clip(RoundedCornerShape(12.dp))
                                     .border(1.dp, Color.White.copy(alpha = 0.2f), RoundedCornerShape(12.dp))
-                                    .clickable { onWatchClick(animItem, "sub", 1) }
+                                    .clickable { onWatchClick(animItem, preferredWatchLang, 1) }
                             ) {
                                 AsyncImage(
                                     model = animItem.bannerUrl
@@ -1264,6 +1265,7 @@ private fun HeroCarouselExpanded(
     onWatchlistClick: (AnimeItem) -> Unit,
 ) {
     if (items.isEmpty()) return
+    val preferredWatchLang = rememberPreferredWatchLang()
 
     // Fake-infinite pager: start in the middle so user can scroll both directions
     val startPage = (FAKE_PAGE_COUNT / 2) - ((FAKE_PAGE_COUNT / 2) % items.size) + currentIndex
@@ -1450,7 +1452,7 @@ private fun HeroCarouselExpanded(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Button(
-                            onClick = { onWatchClick(item, "sub", 1) },
+                            onClick = { onWatchClick(item, preferredWatchLang, 1) },
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = Color.White,
                                 contentColor = Color.Black
@@ -1548,6 +1550,7 @@ private fun FanCarousel(
     onWatchlistClick: (AnimeItem) -> Unit,
 ) {
     if (items.isEmpty()) return
+    val preferredWatchLang = rememberPreferredWatchLang()
 
     val startPage = (FAKE_PAGE_COUNT / 2) - ((FAKE_PAGE_COUNT / 2) % items.size) + currentIndex
     val pagerState = rememberPagerState(
@@ -1664,7 +1667,7 @@ private fun FanCarousel(
             }
 
             Button(
-                onClick = { onWatchClick(activeItem, "sub", 1) },
+                onClick = { onWatchClick(activeItem, preferredWatchLang, 1) },
                 colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
                 shape = RoundedCornerShape(8.dp),
                 modifier = Modifier.weight(1f).padding(horizontal = 8.dp).height(46.dp)
@@ -1703,6 +1706,7 @@ private fun ContinueWatchingRow(
 ) {
     val listState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
+    val preferredWatchLang = rememberPreferredWatchLang()
     LazyRow(
         state = listState,
         contentPadding = PaddingValues(horizontal = 16.dp),
@@ -1720,7 +1724,8 @@ private fun ContinueWatchingRow(
             val inter = remember { MutableInteractionSource() }
             val hovered by inter.collectIsHoveredAsState()
             val animeId = item.effectiveAnimeId.ifBlank { item.animeId }
-            val lang = item.language ?: "sub"
+            val lang = item.language?.takeIf { it.equals("sub", true) || it.equals("dub", true) }
+                ?: preferredWatchLang
             val server = item.server
             val episode = item.displayEpisode.coerceAtLeast(1)
 
@@ -1991,6 +1996,13 @@ private fun resolveProfileImageUrl(raw: String?): String? =
         ?: raw?.takeIf { it.isNotBlank() && !it.startsWith("http", ignoreCase = true) }
             ?.let { "https://api.reanime.to${if (it.startsWith("/")) it else "/$it"}" }
 
+/** Settings → Preferences default audio (true = Dub). Used for Watch Now, not continue-watching resume. */
+@Composable
+private fun rememberPreferredWatchLang(): String {
+    val preferDub by AppComponent.settingsStore.defaultLangFlow.collectAsState(initial = false)
+    return if (preferDub) "dub" else "sub"
+}
+
 // ── Minimalistic Home (homeDesign = "minimalistic", selected via Settings > Appearance) ─────────────────
 
 @Composable
@@ -2004,6 +2016,7 @@ private fun MinimalisticHomeContent(
 ) {
     val strings = LocalAppStrings.current
     val scrollState = rememberScrollState()
+    val preferredWatchLang = rememberPreferredWatchLang()
 
     Column(
         Modifier
@@ -2018,7 +2031,7 @@ private fun MinimalisticHomeContent(
                     items = heroItems,
                     onAnimeClick = { onAnimeClick(it.activeSlug) },
                     onWatchClick = { item ->
-                        onWatchClick(item.activeSlug, "sub", 1, null, null)
+                        onWatchClick(item.activeSlug, preferredWatchLang, 1, null, null)
                     }
                 )
             }
@@ -2305,6 +2318,7 @@ private fun MinimalisticContinueRow(
     onWatchClick: (String, String, Int, String?, Double?) -> Unit,
     onRemove: (ContinueWatchingItem) -> Unit,
 ) {
+    val preferredWatchLang = rememberPreferredWatchLang()
     LazyRow(
         contentPadding = PaddingValues(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -2312,7 +2326,8 @@ private fun MinimalisticContinueRow(
     ) {
         itemsIndexed(items) { _, item ->
             val animeId = item.effectiveAnimeId.ifBlank { item.animeId }
-            val lang = item.language ?: "sub"
+            val lang = item.language?.takeIf { it.equals("sub", true) || it.equals("dub", true) }
+                ?: preferredWatchLang
             val server = item.server
             val ep = item.displayEpisode.coerceAtLeast(1)
             val progress = if (item.duration > 0) (item.progress / item.duration).toFloat().coerceIn(0f, 1f) else 0f
@@ -3946,6 +3961,7 @@ private fun NeoHomeContent(
     onRemoveContinueItem: (ContinueWatchingItem) -> Unit = {},
     showScore: Boolean = true,
 ) {
+    val preferredWatchLang = rememberPreferredWatchLang()
     LazyColumn(
         modifier = Modifier.fillMaxSize()
     ) {
@@ -3956,7 +3972,7 @@ private fun NeoHomeContent(
                 item(key = "neo-hero") {
                     NeoHero(
                         item = item,
-                        onWatch = { onWatchClick(item.activeSlug, "sub", 1, null, 0.0) },
+                        onWatch = { onWatchClick(item.activeSlug, preferredWatchLang, 1, null, 0.0) },
                         onInfo = { onAnimeClick(item.activeSlug) }
                     )
                 }

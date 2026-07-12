@@ -26,7 +26,9 @@ import com.r3ap3redit.anisurgex.data.models.SourceData
 import com.r3ap3redit.anisurgex.data.repository.ServerRepository
 import com.r3ap3redit.anisurgex.extensions.ExtensionStreamResult
 import com.r3ap3redit.anisurgex.extensions.ExtensionVideo
+import com.r3ap3redit.anisurgex.extensions.isDubSelectableServerId
 import com.r3ap3redit.anisurgex.extensions.parseExtensionServerId
+import kotlinx.coroutines.flow.first
 import com.r3ap3redit.anisurgex.data.services.InfoService
 import com.r3ap3redit.anisurgex.data.services.HomeService
 import com.r3ap3redit.anisurgex.data.services.SyncManager
@@ -425,6 +427,12 @@ class WatchViewModel(
             return
         }
 
+        // Ensure defaultLang is loaded from DataStore before first stream pick (avoids race with flow collect).
+        val storedDefaultLang = runCatching { settingsStore.defaultLangFlow.first() }.getOrDefault(_uiState.value.defaultLang)
+        if (_uiState.value.defaultLang != storedDefaultLang) {
+            _uiState.update { it.copy(defaultLang = storedDefaultLang) }
+        }
+
         val (streamLang, streamServer) = pickStreamServer(reqServer, reqLang)
 
         _uiState.update {
@@ -578,8 +586,9 @@ class WatchViewModel(
     }
 
     /**
-     * Resolves sub/dub and server for a fetch. Uses [reqServer]/[reqLang] when supplied (e.g. deep link),
-     * otherwise keeps [WatchUiState.currentServer] when it supports the active language preference.
+     * Resolves sub/dub and server for a fetch. Uses [reqServer]/[reqLang] when supplied (e.g. deep link /
+     * continue-watching language), otherwise applies Settings default audio (defaultLang) and picks a
+     * selectable server id in that language bucket (`base` = sub, `base-dub` = dub).
      */
     private fun pickStreamServer(reqServer: String?, reqLang: String?): Pair<String, String> {
         val state = _uiState.value
@@ -587,25 +596,57 @@ class WatchViewModel(
         val effectiveLang = normalizeWatchLang(reqLang ?: state.targetLang, preferenceIfUnset)
 
         fun supportsServerLang(serverId: String, lang: String): Boolean {
+            // Prefer expanded selectable rows so "suzu" (Sub) is not accepted for dub preference.
+            val selectable = serverRepository.getSelectableServerInfo(serverId)
+            if (selectable != null) {
+                return when (lang) {
+                    "dub" -> selectable.type == "dub" ||
+                        (selectable.type == "sub_dub" && isDubSelectableServerId(serverId))
+                    "sub" -> selectable.type == "sub" ||
+                        (selectable.type == "sub_dub" && !isDubSelectableServerId(serverId))
+                    else -> true
+                }
+            }
             val info = serverRepository.getServerById(serverId) ?: return false
             return when (lang) {
-                "dub" -> info.supportsDub
-                "sub" -> info.supportsSub
+                "dub" -> info.supportsDub && (info.type != "sub")
+                "sub" -> info.supportsSub && (info.type != "dub")
                 else -> true
             }
         }
 
         fun fallbackServerForLang(lang: String): String {
-            for (id in serverRepository.getFallbackPriority()) {
+            val priority = serverRepository.getFallbackPriority()
+            for (id in priority) {
                 if (supportsServerLang(id, lang)) return id
             }
-            return serverRepository.getFallbackPriority().firstOrNull() ?: "suzu"
+            // Last resort: if priority only had base catalog ids, map dub → base-dub when catalog allows.
+            if (lang == "dub") {
+                for (id in priority) {
+                    if (isDubSelectableServerId(id)) continue
+                    val base = serverRepository.getServerById(id) ?: continue
+                    if (base.supportsDub) {
+                        val dubId = if (id.endsWith("-dub", ignoreCase = true)) id else "$id-dub"
+                        if (supportsServerLang(dubId, "dub") || base.type == "sub_dub") return dubId
+                    }
+                }
+            }
+            return priority.firstOrNull() ?: "suzu"
         }
 
         if (reqServer != null) {
             val s = reqServer.lowercase()
             val lang = normalizeWatchLang(reqLang ?: state.targetLang, preferenceIfUnset)
-            return lang to s
+            // Align explicit server with requested language when catalog expands sub_dub → base / base-dub.
+            val aligned = when {
+                lang == "dub" && !isDubSelectableServerId(s) -> {
+                    val base = serverRepository.getServerById(s)
+                    if (base?.supportsDub == true && base.type != "dub") "$s-dub" else s
+                }
+                lang == "sub" && isDubSelectableServerId(s) -> s.removeSuffix("-dub").removeSuffix(":dub")
+                else -> s
+            }
+            return lang to aligned
         }
 
         userPinnedStreamServer?.takeIf { supportsServerLang(it, effectiveLang) }?.let { pinned ->
@@ -694,15 +735,25 @@ class WatchViewModel(
             return
         }
 
-        val legacyDub = serverName.endsWith("-dub", ignoreCase = true)
-        val apiSource = if (legacyDub) serverName.dropLast(4) else serverName
+        val legacyDub = isDubSelectableServerId(serverName)
+        val apiSource = when {
+            serverName.endsWith("-dub", ignoreCase = true) -> serverName.dropLast(4)
+            serverName.endsWith(":dub", ignoreCase = true) -> serverName.dropLast(4)
+            else -> serverName
+        }
         val meta = serverRepository.getServerById(serverName)
             ?: serverRepository.getServerById(apiSource)
+        val selectable = serverRepository.getSelectableServerInfo(serverName)
         val isMegaplay = apiSource.equals("megaplay", ignoreCase = true)
-        val isDub = legacyDub || when (meta?.type) {
+        // Prefer expanded selectable type (sub vs dub rows), then targetLang / Settings defaultLang.
+        val isDub = legacyDub || when (selectable?.type ?: meta?.type) {
             "sub" -> false
             "dub" -> true
-            else -> currState.targetLang == "dub"
+            else -> {
+                val lang = currState.targetLang
+                    ?: if (currState.defaultLang) "dub" else "sub"
+                lang.equals("dub", ignoreCase = true)
+            }
         }
 
         // ── WebView / iframe server path ─────────────────────────────────────

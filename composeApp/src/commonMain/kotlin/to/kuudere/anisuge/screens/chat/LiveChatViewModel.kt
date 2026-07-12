@@ -983,6 +983,16 @@ class LiveChatViewModel(
                             )
                         }
                     }
+
+                    is ChatLiveEvent.Reaction -> {
+                        applyReactionUpdate(
+                            messageId = event.messageId,
+                            remote = event.reactions,
+                            reactorUserId = event.reactorUserId,
+                            toggledEmoji = event.emoji,
+                            added = event.added,
+                        )
+                    }
                 }
             }
         }
@@ -1004,6 +1014,103 @@ class LiveChatViewModel(
             result.onFailure { e ->
                 _uiState.update { it.copy(error = e.message ?: "Failed to delete") }
             }
+        }
+    }
+
+    /** Toggle a community-chat emoji reaction (REST). Optimistic UI; REST is authoritative. */
+    fun toggleReaction(messageId: String, emoji: String) {
+        if (messageId.isBlank() || emoji.isBlank()) return
+        if (_uiState.value.needsAuth) return
+        viewModelScope.launch {
+            // Optimistic local toggle
+            _uiState.update { state ->
+                state.copy(
+                    messages = state.messages.map { msg ->
+                        if (msg.id != messageId) msg
+                        else msg.copy(reactions = optimisticToggleReaction(msg.reactions, emoji))
+                    },
+                )
+            }
+            chatService.toggleReaction(messageId, emoji).fold(
+                onSuccess = { reactions ->
+                    _uiState.update { state ->
+                        state.copy(
+                            messages = state.messages.map { msg ->
+                                if (msg.id != messageId) msg
+                                else msg.copy(reactions = reactions)
+                            },
+                        )
+                    }
+                },
+                onFailure = { e ->
+                    // Revert by re-applying opposite optimistic toggle
+                    _uiState.update { state ->
+                        state.copy(
+                            error = e.message ?: "Failed to react",
+                            messages = state.messages.map { msg ->
+                                if (msg.id != messageId) msg
+                                else msg.copy(reactions = optimisticToggleReaction(msg.reactions, emoji))
+                            },
+                        )
+                    }
+                },
+            )
+        }
+    }
+
+    private fun optimisticToggleReaction(
+        current: List<com.r3ap3redit.anisurgex.data.models.ChatReaction>,
+        emoji: String,
+    ): List<com.r3ap3redit.anisurgex.data.models.ChatReaction> {
+        val existing = current.find { it.emoji == emoji }
+        return if (existing?.reactedByMe == true) {
+            val nextCount = (existing.count - 1).coerceAtLeast(0)
+            if (nextCount == 0) current.filter { it.emoji != emoji }
+            else current.map {
+                if (it.emoji == emoji) it.copy(count = nextCount, reactedByMe = false) else it
+            }
+        } else if (existing != null) {
+            current.map {
+                if (it.emoji == emoji) it.copy(count = it.count + 1, reactedByMe = true) else it
+            }
+        } else {
+            current + com.r3ap3redit.anisurgex.data.models.ChatReaction(
+                emoji = emoji,
+                count = 1,
+                reactedByMe = true,
+            )
+        }.sortedWith(compareByDescending<com.r3ap3redit.anisurgex.data.models.ChatReaction> { it.count }.thenBy { it.emoji })
+    }
+
+    private fun applyReactionUpdate(
+        messageId: String,
+        remote: List<com.r3ap3redit.anisurgex.data.models.ChatReactionCount>,
+        reactorUserId: String?,
+        toggledEmoji: String?,
+        added: Boolean?,
+    ) {
+        val selfId = _uiState.value.currentUserId
+        _uiState.update { state ->
+            state.copy(
+                messages = state.messages.map { msg ->
+                    if (msg.id != messageId) return@map msg
+                    val mine = msg.reactions.filter { it.reactedByMe }.map { it.emoji }.toMutableSet()
+                    if (reactorUserId != null && reactorUserId == selfId && toggledEmoji != null) {
+                        if (added == true) mine.add(toggledEmoji) else if (added == false) mine.remove(toggledEmoji)
+                    }
+                    val next = remote.map { r ->
+                        com.r3ap3redit.anisurgex.data.models.ChatReaction(
+                            emoji = r.emoji,
+                            count = r.count,
+                            reactedByMe = r.emoji in mine,
+                        )
+                    }.sortedWith(
+                        compareByDescending<com.r3ap3redit.anisurgex.data.models.ChatReaction> { it.count }
+                            .thenBy { it.emoji },
+                    )
+                    msg.copy(reactions = next)
+                },
+            )
         }
     }
 
@@ -1035,7 +1142,19 @@ class LiveChatViewModel(
             if (m.id.isNotBlank()) byId[m.id] = enrichOwnMessage(m, snapshot)
         }
         for (m in incoming) {
-            if (m.id.isNotBlank()) byId[m.id] = enrichOwnMessage(m, snapshot)
+            if (m.id.isBlank()) continue
+            val prev = byId[m.id]
+            // Keep existing reaction chips if a re-delivered message omits them.
+            val merged = if (
+                prev != null &&
+                m.reactions.isEmpty() &&
+                prev.reactions.isNotEmpty()
+            ) {
+                m.copy(reactions = prev.reactions)
+            } else {
+                m
+            }
+            byId[m.id] = enrichOwnMessage(merged, snapshot)
         }
         return byId.values.sortedBy { it.createdAt }
     }

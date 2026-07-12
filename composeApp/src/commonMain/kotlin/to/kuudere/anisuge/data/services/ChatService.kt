@@ -47,6 +47,8 @@ import com.r3ap3redit.anisurgex.data.models.ChatReadReceiptWs
 import com.r3ap3redit.anisurgex.data.models.ChatReadReceipt
 import com.r3ap3redit.anisurgex.data.models.ChatPinnedMessage
 import com.r3ap3redit.anisurgex.data.models.ChatPostMessageRequest
+import com.r3ap3redit.anisurgex.data.models.ChatReaction
+import com.r3ap3redit.anisurgex.data.models.ChatReactionWs
 import com.r3ap3redit.anisurgex.data.models.ChatRoomResponse
 import com.r3ap3redit.anisurgex.data.models.ChatWsEnvelope
 import com.r3ap3redit.anisurgex.data.models.ChatPinnedWs
@@ -320,6 +322,23 @@ class ChatService(
                                 }.getOrNull()
                                 trySend(ChatLiveEvent.Pinned(pinnedWs?.pinned))
                             }
+
+                            "reaction" -> {
+                                val reactionWs = runCatching {
+                                    json.decodeFromString<ChatReactionWs>(text)
+                                }.getOrNull()
+                                if (reactionWs != null && reactionWs.messageId.isNotBlank()) {
+                                    trySend(
+                                        ChatLiveEvent.Reaction(
+                                            messageId = reactionWs.messageId,
+                                            reactions = reactionWs.reactions,
+                                            emoji = reactionWs.emoji,
+                                            added = reactionWs.added,
+                                            reactorUserId = reactionWs.reactorUserId,
+                                        ),
+                                    )
+                                }
+                            }
                         }
                     }
                 } finally {
@@ -380,6 +399,36 @@ class ChatService(
             Result.failure(e)
         }
     }
+
+    /** Toggle an emoji reaction on a message. Returns the updated aggregate list. */
+    suspend fun toggleReaction(messageId: String, emoji: String): Result<List<ChatReaction>> {
+        val stored = sessionStore.get()
+            ?: return Result.failure(IllegalStateException("Not signed in"))
+        if (messageId.isBlank() || emoji.isBlank()) {
+            return Result.failure(IllegalArgumentException("messageId and emoji are required"))
+        }
+        return try {
+            val response =
+                httpClient.post(
+                    "${AnisurgeApi.v1Base}/chat/rooms/$GLOBAL_ROOM_SLUG/messages/$messageId/reactions",
+                ) {
+                    applyAnisurgeAuth(stored)
+                    contentType(ContentType.Application.Json)
+                    setBody(ReactionRequest(emoji = emoji))
+                }
+            if (response.status.isSuccess()) {
+                val body = runCatching {
+                    json.decodeFromString<ReactionResponse>(response.bodyAsText())
+                }.getOrNull()
+                Result.success(body?.reactions.orEmpty())
+            } else {
+                Result.failure(Exception(parseError(response)))
+            }
+        } catch (e: Exception) {
+            println("[ChatService] toggleReaction error: ${e.message}")
+            Result.failure(e)
+        }
+    }
 }
 
 @Serializable
@@ -387,6 +436,19 @@ private data class ChatImageUploadRequest(
     val imageBase64: String,
     val mimeType: String,
     val fileName: String,
+)
+
+@Serializable
+private data class ReactionRequest(
+    val emoji: String,
+)
+
+@Serializable
+private data class ReactionResponse(
+    val ok: Boolean = true,
+    @SerialName("messageId") val messageId: String = "",
+    val reactions: List<ChatReaction> = emptyList(),
+    val added: Boolean = false,
 )
 
 @Serializable

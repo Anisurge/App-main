@@ -110,6 +110,7 @@ import com.r3ap3redit.anisurgex.data.models.ChatAction
 import com.r3ap3redit.anisurgex.data.models.ChatAnimeCard
 import com.r3ap3redit.anisurgex.data.models.ChatExtensionShare
 import com.r3ap3redit.anisurgex.data.models.ChatImageAttachment
+import com.r3ap3redit.anisurgex.data.models.CHAT_REACTION_EMOJIS
 import com.r3ap3redit.anisurgex.data.models.ChatMessage
 import com.r3ap3redit.anisurgex.data.models.ChatTypingUser
 import com.r3ap3redit.anisurgex.data.models.ChatPinnedMessage
@@ -578,6 +579,9 @@ fun LiveChatScreen(
                                                     onPin = if (state.isCurrentUserStaff) {
                                                         { viewModel.pinMessage(message.id, true) }
                                                     } else null,
+                                                    onReact = if (!state.needsAuth) {
+                                                        { emoji -> viewModel.toggleReaction(message.id, emoji) }
+                                                    } else null,
                                                     readByUsername = if (index == displayMessages.lastIndex) {
                                                         state.readReceipts
                                                             .firstOrNull { it.messageId == message.id }
@@ -905,6 +909,7 @@ private fun ChatMessageRow(
     onReplyQuoteClick: ((String) -> Unit)? = null,
     onDelete: (() -> Unit)? = null,
     onPin: (() -> Unit)? = null,
+    onReact: ((String) -> Unit)? = null,
     readByUsername: String? = null,
 ) {
     val bubbleColor = if (isMine) Color(0xFF8B1520) else Color(0xFF1E1E1E)
@@ -918,7 +923,8 @@ private fun ChatMessageRow(
     }
 
     var showDeleteDialog by remember { mutableStateOf(false) }
-    val canOpenOptions = onReply != null || onDelete != null || onPin != null || message.body.isNotBlank()
+    val canOpenOptions =
+        onReply != null || onDelete != null || onPin != null || onReact != null || message.body.isNotBlank()
 
     val rowInteraction = remember { MutableInteractionSource() }
     val rowModifier = Modifier.combinedClickable(
@@ -934,6 +940,37 @@ private fun ChatMessageRow(
             title = { Text("Message options", color = Color.White) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    onReact?.let { react ->
+                        Text(
+                            "React",
+                            color = Color.White.copy(alpha = 0.55f),
+                            fontSize = 12.sp,
+                            modifier = Modifier.padding(bottom = 2.dp),
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            CHAT_REACTION_EMOJIS.chunked(4).forEach { row ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceEvenly,
+                                ) {
+                                    row.forEach { emoji ->
+                                        Text(
+                                            text = emoji,
+                                            fontSize = 24.sp,
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .clickable {
+                                                    showDeleteDialog = false
+                                                    react(emoji)
+                                                }
+                                                .padding(8.dp),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                    }
                     onReply?.let {
                         TextButton(
                             onClick = {
@@ -1080,6 +1117,16 @@ private fun ChatMessageRow(
                             color = Color.White.copy(alpha = 0.42f),
                             fontSize = 10.sp,
                         )
+                        if (message.reactions.isNotEmpty()) {
+                            ChatReactionRow(
+                                reactions = message.reactions,
+                                canReact = onReact != null,
+                                onToggle = { onReact?.invoke(it) },
+                                onAdd = if (onReact != null) {
+                                    { showDeleteDialog = true }
+                                } else null,
+                            )
+                        }
                     }
                 } else {
                     Box(
@@ -1174,6 +1221,17 @@ private fun ChatMessageRow(
                             }
                         }
                     }
+                    if (message.reactions.isNotEmpty()) {
+                        Spacer(Modifier.height(4.dp))
+                        ChatReactionRow(
+                            reactions = message.reactions,
+                            canReact = onReact != null,
+                            onToggle = { onReact?.invoke(it) },
+                            onAdd = if (onReact != null) {
+                                { showDeleteDialog = true }
+                            } else null,
+                        )
+                    }
                 }
             }
 
@@ -1195,6 +1253,70 @@ private fun ChatMessageRow(
                     Spacer(Modifier.size(36.dp))
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun ChatReactionRow(
+    reactions: List<com.r3ap3redit.anisurgex.data.models.ChatReaction>,
+    canReact: Boolean,
+    onToggle: (String) -> Unit,
+    onAdd: (() -> Unit)?,
+) {
+    // Always show chips when there are reactions; show a subtle "+" when signed in.
+    if (reactions.isEmpty() && onAdd == null) return
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.padding(top = 2.dp),
+    ) {
+        reactions.forEach { reaction ->
+            val selected = reaction.reactedByMe
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(
+                        if (selected) AppColors.accent.copy(alpha = 0.28f)
+                        else Color.White.copy(alpha = 0.08f),
+                    )
+                    .border(
+                        1.dp,
+                        if (selected) AppColors.accent.copy(alpha = 0.7f)
+                        else Color.White.copy(alpha = 0.12f),
+                        RoundedCornerShape(12.dp),
+                    )
+                    .then(
+                        if (canReact) Modifier.clickable { onToggle(reaction.emoji) }
+                        else Modifier,
+                    )
+                    .padding(horizontal = 8.dp, vertical = 3.dp),
+            ) {
+                Text(reaction.emoji, fontSize = 13.sp)
+                if (reaction.count > 0) {
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        reaction.count.toString(),
+                        color = Color.White.copy(alpha = 0.85f),
+                        fontSize = 11.sp,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                    )
+                }
+            }
+        }
+        if (onAdd != null && reactions.size < CHAT_REACTION_EMOJIS.size) {
+            Text(
+                text = "+",
+                color = Color.White.copy(alpha = 0.55f),
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color.White.copy(alpha = 0.06f))
+                    .clickable(onClick = onAdd)
+                    .padding(horizontal = 8.dp, vertical = 3.dp),
+            )
         }
     }
 }

@@ -45,6 +45,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import com.r3ap3redit.anisurgex.AppComponent
 import com.r3ap3redit.anisurgex.data.models.ContinueWatchingItem
 import com.r3ap3redit.anisurgex.i18n.resolveDisplayTitle
 import com.r3ap3redit.anisurgex.theme.AppColors
@@ -58,6 +59,8 @@ fun ContinueWatchingScreen(
     onBack: () -> Unit,
 ) {
     val state by viewModel.uiState.collectAsState()
+    val preferDub by AppComponent.settingsStore.defaultLangFlow.collectAsState(initial = false)
+    val preferredWatchLang = if (preferDub) "dub" else "sub"
 
     LaunchedEffect(Unit) {
         viewModel.refreshAllContinueWatching()
@@ -145,7 +148,9 @@ fun ContinueWatchingScreen(
                                 onClick = {
                                     onWatchClick(
                                         item.effectiveAnimeId.ifBlank { item.animeId },
-                                        item.language ?: "sub",
+                                        // Prefer saved session language; fall back to Settings default audio.
+                                        item.language?.takeIf { it.equals("sub", true) || it.equals("dub", true) }
+                                            ?: preferredWatchLang,
                                         item.displayEpisode.coerceAtLeast(1),
                                         item.server,
                                         item.progress,

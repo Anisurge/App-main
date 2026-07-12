@@ -40,6 +40,17 @@ data class ChatReplyTo(
     val body: String = "",
 )
 
+/** Aggregated emoji reaction on a community chat message. */
+@Serializable
+data class ChatReaction(
+    val emoji: String = "",
+    val count: Int = 0,
+    @SerialName("reactedByMe") val reactedByMe: Boolean = false,
+)
+
+/** Fixed emoji set supported by BFF POST /chat/.../reactions. */
+val CHAT_REACTION_EMOJIS = listOf("👍", "❤️", "😂", "😮", "😢", "🔥", "👏", "🎉")
+
 @Serializable
 data class ChatMessage(
     val id: String = "",
@@ -64,6 +75,7 @@ data class ChatMessage(
     val rankTitle: String? = null,
     val rankTier: String? = null,
     @SerialName("replyTo") val replyTo: ChatReplyTo? = null,
+    val reactions: List<ChatReaction> = emptyList(),
     val isBot: Boolean = userId == SURGE_BOT_USER_ID,
 ) {
     /** Bots are always treated as premium for display purposes. */
@@ -300,12 +312,35 @@ data class ChatPinnedWs(
     val pinned: ChatPinnedMessage? = null,
 )
 
+@Serializable
+data class ChatReactionCount(
+    val emoji: String = "",
+    val count: Int = 0,
+)
+
+@Serializable
+data class ChatReactionWs(
+    val type: String = "",
+    @SerialName("messageId") val messageId: String = "",
+    val reactions: List<ChatReactionCount> = emptyList(),
+    val emoji: String? = null,
+    val added: Boolean? = null,
+    @SerialName("reactorUserId") val reactorUserId: String? = null,
+)
+
 sealed class ChatLiveEvent {
     data class Message(val message: ChatMessage) : ChatLiveEvent()
     data class Delete(val messageId: String) : ChatLiveEvent()
     data class Typing(val users: List<ChatTypingUser>) : ChatLiveEvent()
     data class ReadReceipt(val receipt: ChatReadReceipt) : ChatLiveEvent()
     data class Pinned(val pinned: ChatPinnedMessage?) : ChatLiveEvent()
+    data class Reaction(
+        val messageId: String,
+        val reactions: List<ChatReactionCount>,
+        val emoji: String? = null,
+        val added: Boolean? = null,
+        val reactorUserId: String? = null,
+    ) : ChatLiveEvent()
     data class Error(val message: String) : ChatLiveEvent()
     data object Connected : ChatLiveEvent()
     data object Disconnected : ChatLiveEvent()

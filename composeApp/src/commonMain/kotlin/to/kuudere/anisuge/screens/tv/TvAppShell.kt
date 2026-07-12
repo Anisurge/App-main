@@ -321,6 +321,9 @@ private fun TvHomeTab(
     onAnimeClick: (String) -> Unit,
     onWatchClick: (String, String, Int, String?, Double?) -> Unit,
 ) {
+    val preferDub by com.r3ap3redit.anisurgex.AppComponent.settingsStore.defaultLangFlow.collectAsState(initial = false)
+    val preferredWatchLang = if (preferDub) "dub" else "sub"
+
     if (state.isLoading && state.latestAired.isEmpty()) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             CircularProgressIndicator(color = Color.White)
@@ -378,7 +381,9 @@ private fun TvHomeTab(
                                     onClick = {
                                         onWatchClick(
                                             item.animeId,
-                                            item.language ?: "sub",
+                                            item.language?.takeIf {
+                                                it.equals("sub", true) || it.equals("dub", true)
+                                            } ?: preferredWatchLang,
                                             item.displayEpisode,
                                             item.server,
                                             item.progress,
