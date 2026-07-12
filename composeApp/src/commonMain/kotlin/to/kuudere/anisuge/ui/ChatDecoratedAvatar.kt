@@ -19,14 +19,15 @@ fun ChatDecoratedAvatar(
     userId: String? = null,
     playVideo: Boolean = true,
 ) {
-    val uid = userId?.takeIf { it.isNotBlank() }
+    // Never key ShopFrameCache by userId alone — that freezes the first equipped
+    // frame forever after the user swaps cosmetics. URL-keyed cache is enough.
     ProfileAvatar(
         url = avatarUrl,
         avatarSize = avatarSize,
         frameUrl = frameUrl,
         outerFrameUrl = outerFrameUrl,
-        frameCacheKey = uid?.let { "${it}-ring" },
-        outerFrameCacheKey = uid?.let { "${it}-outer" },
+        frameCacheKey = null,
+        outerFrameCacheKey = null,
         modifier = modifier,
         contentDescription = contentDescription,
         showBundledTestFrame = false,

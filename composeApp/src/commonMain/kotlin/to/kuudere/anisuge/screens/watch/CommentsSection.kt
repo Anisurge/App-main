@@ -162,12 +162,12 @@ fun CommentsSection(
         val entries = LinkedHashMap<String, Pair<String, String?>>()
         fun collect(list: List<Comment>) {
             for (c in list) {
-                val uid = c.authorId?.takeIf { it.isNotBlank() }
+                // URL only — never key by authorId (equip swaps must re-load new APNG).
                 resolveProfileMediaUrl(c.authorFrameUrl)?.let { url ->
-                    entries.getOrPut(url) { url to uid?.let { "${it}-ring" } }
+                    entries.getOrPut(url) { url to null }
                 }
                 resolveProfileMediaUrl(c.authorOuterUrl)?.let { url ->
-                    entries.getOrPut(url) { url to uid?.let { "${it}-outer" } }
+                    entries.getOrPut(url) { url to null }
                 }
                 if (c.replies.isNotEmpty()) collect(c.replies)
             }
@@ -939,8 +939,9 @@ private fun CommentItem(
                     url = c.authorPfp,
                     frameUrl = resolveProfileMediaUrl(c.authorFrameUrl),
                     outerFrameUrl = resolveProfileMediaUrl(c.authorOuterUrl),
-                    frameCacheKey = c.authorId?.takeIf { it.isNotBlank() }?.let { "${it}-ring" },
-                    outerFrameCacheKey = c.authorId?.takeIf { it.isNotBlank() }?.let { "${it}-outer" },
+                    // URL-keyed cache only — not authorId (equip swaps must not reuse old APNG).
+                    frameCacheKey = null,
+                    outerFrameCacheKey = null,
                     avatarSize = avatarSize,
                     modifier = Modifier.size(avatarSize),
                     showBundledTestFrame = false,

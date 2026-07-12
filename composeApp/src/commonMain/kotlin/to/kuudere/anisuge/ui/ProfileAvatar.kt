@@ -26,7 +26,7 @@ fun ProfileAvatar(
     avatarSize: Dp = 36.dp,
     frameUrl: String? = null,
     outerFrameUrl: String? = null,
-    /** Shop item id or chat `{userId}-ring` — warms [AnimatedFrameBytesCache] and offline [ShopFrameCache]. */
+    /** Stable shop catalog item UUID for offline [ShopFrameCache]. Leave null for chat (URL-keyed only). */
     frameCacheKey: String? = null,
     outerFrameCacheKey: String? = null,
     contentDescription: String? = null,

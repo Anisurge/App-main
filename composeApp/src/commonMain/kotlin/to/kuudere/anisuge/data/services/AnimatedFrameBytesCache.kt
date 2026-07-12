@@ -21,6 +21,8 @@ import com.r3ap3redit.anisurgex.utils.getCacheDirectory
 object AnimatedFrameBytesCache {
     private const val MAX_MEMORY_ENTRIES = 10
     private const val MAX_MEMORY_BYTES = 5 * 1024 * 1024L // ~5MB raw compressed; decoded frames cost more
+    /** Shop catalog item ids only (UUID). Not chat `{userId}-ring` keys. */
+    private val SHOP_ITEM_ID = Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
     @Volatile private var memoryBytes: Long = 0L
 
     private val memoryLock = Any()
@@ -96,10 +98,19 @@ object AnimatedFrameBytesCache {
             loadLocks.getOrPut(url) { Mutex() }
         }
 
+    /**
+     * ShopFrameCache is only safe for stable catalog item ids (UUIDs).
+     * Chat used to pass `{userId}-ring` which froze the first frame after equip swaps.
+     */
+    private fun isStableShopItemId(itemId: String?): String? {
+        val id = itemId?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        return if (SHOP_ITEM_ID.matches(id)) id else null
+    }
+
     suspend fun load(url: String, itemId: String? = null): ByteArray? {
         peekMemory(url)?.let { return it }
 
-        itemId?.let { id ->
+        isStableShopItemId(itemId)?.let { id ->
             ShopFrameCache.localPathIfExists(id)?.let { path ->
                 readFile(path)?.let { bytes ->
                     putMemory(url, bytes)
@@ -129,7 +140,7 @@ object AnimatedFrameBytesCache {
             putMemory(url, downloaded)
             withContext(Dispatchers.IO) {
                 writeDisk(url, downloaded)
-                itemId?.let { ShopFrameCache.save(it, downloaded) }
+                isStableShopItemId(itemId)?.let { ShopFrameCache.save(it, downloaded) }
             }
             downloaded
         }
@@ -140,7 +151,7 @@ object AnimatedFrameBytesCache {
         putMemory(url, bytes)
         withContext(Dispatchers.IO) {
             writeDisk(url, bytes)
-            itemId?.let { ShopFrameCache.save(it, bytes) }
+            isStableShopItemId(itemId)?.let { ShopFrameCache.save(it, bytes) }
         }
     }
 
@@ -205,7 +216,7 @@ object AnimatedFrameBytesCache {
                             } ?: return@withLock
                             withContext(Dispatchers.IO) {
                                 writeDisk(url, downloaded)
-                                itemId?.let { ShopFrameCache.save(it, downloaded) }
+                                isStableShopItemId(itemId)?.let { ShopFrameCache.save(it, downloaded) }
                             }
                             // Intentionally NOT putMemory — only promote on actual UI use
                         }

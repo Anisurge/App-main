@@ -14,9 +14,9 @@ object ChatFramePrefetch {
         val seen = LinkedHashSet<String>()
         val entries = mutableListOf<Pair<String, String?>>()
         for (msg in messages) {
-            val uid = msg.userId.takeIf { it.isNotBlank() }
-            addEntry(entries, seen, msg.avatarFrameUrl, uid?.let { "${it}-ring" })
-            addEntry(entries, seen, msg.avatarOuterUrl, uid?.let { "${it}-outer" })
+            // cacheKey null: do not bind APNG bytes to userId (equip swaps must re-fetch by URL).
+            addEntry(entries, seen, msg.avatarFrameUrl, cacheKey = null)
+            addEntry(entries, seen, msg.avatarOuterUrl, cacheKey = null)
         }
         return entries
     }
@@ -28,9 +28,8 @@ object ChatFramePrefetch {
     ): List<Pair<String, String?>> {
         val seen = LinkedHashSet<String>()
         val entries = mutableListOf<Pair<String, String?>>()
-        val uid = userId?.takeIf { it.isNotBlank() }
-        addEntry(entries, seen, frameUrl, uid?.let { "${it}-ring" })
-        addEntry(entries, seen, outerFrameUrl, uid?.let { "${it}-outer" })
+        addEntry(entries, seen, frameUrl, cacheKey = null)
+        addEntry(entries, seen, outerFrameUrl, cacheKey = null)
         return entries
     }
 

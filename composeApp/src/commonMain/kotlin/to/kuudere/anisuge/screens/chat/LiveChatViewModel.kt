@@ -963,8 +963,11 @@ class LiveChatViewModel(
                         prefetchChatFrames(listOf(incoming))
                         detectStaffStatus(listOf(incoming))
                         _uiState.update { state ->
+                            // New/live rows carry current equipped frames from BFF — apply to
+                            // that user's older bubbles already on screen so equip swaps show.
+                            val merged = mergeMessages(state.messages, listOf(incoming))
                             state.copy(
-                                messages = mergeMessages(state.messages, listOf(incoming)),
+                                messages = applyLatestUserCosmetics(merged, listOf(incoming)),
                                 typingUsers = updatedTyping,
                                 error = null,
                                 connectionState = LiveChatConnectionState.Connected,
@@ -1179,6 +1182,59 @@ class LiveChatViewModel(
             byId[m.id] = enrichOwnMessage(merged, snapshot)
         }
         return byId.values.sortedBy { it.createdAt }
+    }
+
+    /**
+     * When a user equips a new frame/PFP, BFF puts the live cosmetics on new messages.
+     * Copy those onto all on-screen messages from the same user so older bubbles update.
+     */
+    private fun applyLatestUserCosmetics(
+        messages: List<ChatMessage>,
+        sources: List<ChatMessage>,
+    ): List<ChatMessage> {
+        if (messages.isEmpty() || sources.isEmpty()) return messages
+        data class Cosmetics(
+            val avatarUrl: String?,
+            val avatarFrameUrl: String?,
+            val avatarOuterUrl: String?,
+            val username: String,
+            val createdAt: String,
+        )
+        val latest = linkedMapOf<String, Cosmetics>()
+        for (m in sources) {
+            val uid = m.userId.takeIf { it.isNotBlank() } ?: continue
+            val prev = latest[uid]
+            if (prev == null || m.createdAt >= prev.createdAt) {
+                latest[uid] = Cosmetics(
+                    avatarUrl = m.avatarUrl,
+                    avatarFrameUrl = m.avatarFrameUrl,
+                    avatarOuterUrl = m.avatarOuterUrl,
+                    username = m.username,
+                    createdAt = m.createdAt,
+                )
+            }
+        }
+        if (latest.isEmpty()) return messages
+        return messages.map { m ->
+            val c = latest[m.userId] ?: return@map m
+            val nextAvatar = c.avatarUrl?.takeIf { it.isNotBlank() } ?: m.avatarUrl
+            val nextName = c.username.takeIf { it.isNotBlank() } ?: m.username
+            if (
+                m.avatarUrl == nextAvatar &&
+                m.avatarFrameUrl == c.avatarFrameUrl &&
+                m.avatarOuterUrl == c.avatarOuterUrl &&
+                m.username == nextName
+            ) {
+                m
+            } else {
+                m.copy(
+                    avatarUrl = nextAvatar,
+                    avatarFrameUrl = c.avatarFrameUrl,
+                    avatarOuterUrl = c.avatarOuterUrl,
+                    username = nextName,
+                )
+            }
+        }
     }
 
     /**
