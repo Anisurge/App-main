@@ -21,9 +21,9 @@
 .claude/
 #api.md
 AniSurge/
-services/anisurge-api/
-services/scraper-api/
-# Official .asx catalog lives in Anisurge/extensions (sibling clone; never nest into App)
+# Local service clones (own git repos — never commit into App)
+services/
+# Legacy sibling path (pre-move)
 /anisurge-extensions/
 anisurge-extensions/
 /diff-app/
