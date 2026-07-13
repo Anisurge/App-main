@@ -98,6 +98,7 @@ import io.ktor.client.call.body
 import io.ktor.client.request.get
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.datetime.Instant
@@ -125,6 +126,10 @@ import com.r3ap3redit.anisurgex.ui.StickerPickerDialog
 import com.r3ap3redit.anisurgex.ui.chatAccentColor
 import com.r3ap3redit.anisurgex.platform.copyToClipboard
 import com.r3ap3redit.anisurgex.platform.rememberChatImagePicker
+
+private fun deepLinkChatLog(message: String) {
+    println("[AnisurgeDeepLink] chat $message")
+}
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -184,15 +189,22 @@ fun LiveChatScreen(
         onDispose { viewModel.onScreenHidden() }
     }
 
-    LaunchedEffect(state.isLoading, displayMessages.size) {
+    LaunchedEffect(state.isLoading, displayMessages.size, state.highlightMessageId) {
         if (!state.isLoading && displayMessages.isNotEmpty() && !didInitialScroll) {
+            // Pending deep-link highlight owns the first scroll — don't jump to bottom over it.
+            if (state.highlightMessageId != null) {
+                didInitialScroll = true
+                return@LaunchedEffect
+            }
             listState.scrollToItem(displayMessages.lastIndex)
             didInitialScroll = true
         }
     }
 
-    LaunchedEffect(displayMessages.lastOrNull()?.id) {
+    LaunchedEffect(displayMessages.lastOrNull()?.id, state.highlightMessageId) {
         if (!didInitialScroll || displayMessages.isEmpty()) return@LaunchedEffect
+        // Don't steal scroll while a notification/deep-link highlight is in progress.
+        if (state.highlightMessageId != null || highlightMessageId != null) return@LaunchedEffect
         val lastIndex = displayMessages.lastIndex
         val nearBottom = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index
             ?.let { it >= lastIndex - 1 } ?: true
@@ -251,40 +263,54 @@ fun LiveChatScreen(
     }
 
     // Deep-link / notification: wait until history is ready, then scroll + flash the message.
-    LaunchedEffect(state.highlightMessageId, state.isLoading, displayMessages.size) {
+    LaunchedEffect(state.highlightMessageId) {
         val targetId = state.highlightMessageId ?: return@LaunchedEffect
-        if (state.isLoading) return@LaunchedEffect
 
-        var idx = displayMessages.indexOfFirst { it.id == targetId }
+        // Wait for initial history load (read from StateFlow so we observe updates).
+        snapshotFlow {
+            val s = viewModel.uiState.value
+            Triple(s.isLoading, s.needsAuth, s.messages.size)
+        }
+            .filter { (loading, needsAuth, count) -> !loading && !needsAuth && count > 0 }
+            .first()
+
+        var idx = viewModel.uiState.value.messages.indexOfFirst { it.id == targetId }
         var attempts = 0
-        while (idx < 0 && state.hasMoreOlder && attempts < 8) {
-            if (!state.isLoadingOlder) {
+        while (idx < 0 && attempts < 12) {
+            val s = viewModel.uiState.value
+            val canLoadMore = s.hasMoreOlder && !s.isLoadingOlder
+            if (canLoadMore) {
                 viewModel.loadOlderMessages()
+                snapshotFlow { viewModel.uiState.value.isLoadingOlder }
+                    .filter { loading -> !loading }
+                    .first()
+            } else {
+                delay(350)
             }
-            delay(500)
-            idx = displayMessages.indexOfFirst { it.id == targetId }
+            idx = viewModel.uiState.value.messages.indexOfFirst { it.id == targetId }
             attempts++
+            if (!viewModel.uiState.value.hasMoreOlder && idx < 0) break
         }
 
         if (idx < 0) {
-            // Message may already be in the latest page but list not composed yet
-            delay(300)
-            idx = displayMessages.indexOfFirst { it.id == targetId }
-        }
-
-        if (idx < 0) {
+            deepLinkChatLog("highlight miss id=$targetId after $attempts attempts")
             viewModel.clearHighlightMessage()
             return@LaunchedEffect
         }
 
+        deepLinkChatLog("highlight hit id=$targetId idx=$idx")
+        didInitialScroll = true
         highlightMessageId = targetId
+        // scrollToItem is more reliable than animate on cold start before layout settles
+        listState.scrollToItem(idx)
+        delay(50)
         listState.animateScrollToItem(idx)
         // Flash highlight so the tagged/replied message is obvious
-        delay(400)
+        delay(450)
         highlightMessageId = null
-        delay(120)
+        delay(140)
         highlightMessageId = targetId
-        delay(900)
+        delay(1100)
         highlightMessageId = null
         viewModel.clearHighlightMessage()
     }

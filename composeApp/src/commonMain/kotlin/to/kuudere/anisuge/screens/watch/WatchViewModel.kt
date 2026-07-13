@@ -847,7 +847,14 @@ class WatchViewModel(
 
         try {
             val scrapeSource = apiSource
-            val response = infoService.getVideoStream(anilistId, episodeNum, scrapeSource)
+            val watchMalId = currState.episodeData?.malId
+                ?: currState.episodeData?.anime?.malId
+            val response = infoService.getVideoStream(
+                anilistId = anilistId,
+                episodeNumber = episodeNum,
+                server = scrapeSource,
+                malId = watchMalId,
+            )
 
             if (!coroutineContext.isActive || generation != streamLoadGeneration) return
 
@@ -962,6 +969,8 @@ class WatchViewModel(
                             episodeId = streamSection.episodeId,
                             error = streamSection.error,
                             message = streamSection.message,
+                            intro = streamSection.intro,
+                            outro = streamSection.outro,
                             streams = variants.map { (label, url) ->
                                 com.r3ap3redit.anisurgex.data.models.StreamInfo(
                                     url = url,
@@ -1004,8 +1013,9 @@ class WatchViewModel(
                 )
                 val selectedSubUrl = com.r3ap3redit.anisurgex.utils.BatchSubtitleExtract.defaultUrl(subtitles)
 
-                val skipIntro = currState.introSkip
-                val skipOutro = currState.outroSkip
+                // Prefer Aniskip when already loaded; else MegaPlay getSources / batch intro-outro.
+                val skipIntro = currState.introSkip ?: streamSection.intro
+                val skipOutro = currState.outroSkip ?: streamSection.outro
                 val finalStreamData = StreamingData(
                     sources = streamSection.streams.map {
                         com.r3ap3redit.anisurgex.data.models.SourceData(
@@ -1035,6 +1045,8 @@ class WatchViewModel(
                         currentSubtitleUrl = selectedSubUrl,
                         subtitlesDisabled = false,
                         offlinePath = null,
+                        introSkip = skipIntro ?: state.introSkip,
+                        outroSkip = skipOutro ?: state.outroSkip,
                     )
                 }
 
@@ -1088,9 +1100,10 @@ class WatchViewModel(
     private suspend fun loadExtensionStream(serverName: String, episodeNum: Int, generation: Int) {
         val state = _uiState.value
         val titles = extensionSearchTitles(state)
-        val synonyms = runCatching {
-            infoService.getAnimeDetails(currentAnimeId)?.synonyms?.filter { it.isNotBlank() }.orEmpty()
-        }.getOrDefault(emptyList())
+        val details = runCatching { infoService.getAnimeDetails(currentAnimeId) }.getOrNull()
+        val synonyms = details?.synonyms?.filter { it.isNotBlank() }.orEmpty()
+        val anilistId = state.episodeData?.anilistId ?: details?.anilistId
+        val malId = state.episodeData?.malId ?: state.episodeData?.anime?.malId ?: details?.malId
         try {
             _uiState.update {
                 it.copy(
@@ -1108,6 +1121,8 @@ class WatchViewModel(
                 synonyms = synonyms,
                 episodeNumber = episodeNum,
                 serverId = serverName,
+                anilistId = anilistId,
+                malId = malId,
             )
             if (!coroutineContext.isActive || generation != streamLoadGeneration) return
             cachedStreamSection = null

@@ -33,36 +33,52 @@ object NotificationDisplayManager {
         imageUrl: String? = null,
         referenceId: String? = null,
         campaign: String? = null,
+        messageId: String? = null,
     ) {
         if (!hasNotificationPermission()) return
 
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        val normalizedType = type.uppercase()
+        val normalizedType = type.uppercase().replace('-', '_')
         val channelId = when (normalizedType) {
             "NEW_EPISODE" -> NotificationChannels.NEW_EPISODE
             "DONATION" -> NotificationChannels.DONATION
             "ANNOUNCEMENT" -> NotificationChannels.ANNOUNCEMENT
             "MAINTENANCE" -> NotificationChannels.MAINTENANCE
+            "CHAT", "CHAT_REPLY", "CHAT_MENTION" -> NotificationChannels.ANNOUNCEMENT
             else -> NotificationChannels.ANNOUNCEMENT
         }
 
-        val deepLink = buildDeepLink(normalizedType, animeId, episodeNumber, actionUrl)
-        val notifId = NOTIF_ID_BASE + (title.hashCode() and 0xFFFF)
+        val resolvedMessageId = messageId?.takeIf { it.isNotBlank() }
+            ?: referenceId?.takeIf { it.isNotBlank() }
+            ?: messageIdFromUrl(actionUrl)
+        val deepLink = buildDeepLink(normalizedType, animeId, episodeNumber, actionUrl, resolvedMessageId)
+        // Unique request codes per message so PendingIntent extras aren't reused/stale.
+        val notifId = NOTIF_ID_BASE + (
+            (resolvedMessageId ?: title).hashCode() and 0xFFFF
+            )
 
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(deepLink), context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
-            putExtra("type", type)
+            // NEW_TASK: required from NotificationService context when process was dead.
+            // CLEAR_TOP|SINGLE_TOP: deliver via onNewIntent when MainActivity is already alive.
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra("type", normalizedType)
             putExtra("title", title)
             putExtra("body", body)
             animeId?.let { putExtra("animeId", it) }
             episodeNumber?.let { putExtra("episodeNumber", it.toString()) }
-            actionUrl?.let { putExtra("actionUrl", it) }
+            putExtra("actionUrl", deepLink)
             actionLabel?.let { putExtra("actionLabel", it) }
             mediaType?.let { putExtra("mediaType", it) }
             mediaUrl?.let { putExtra("mediaUrl", it) }
             imageUrl?.let { putExtra("imageUrl", it) }
             referenceId?.let { putExtra("referenceId", it) }
             campaign?.let { putExtra("campaign", it) }
+            resolvedMessageId?.let {
+                putExtra("messageId", it)
+                putExtra("referenceId", referenceId ?: it)
+            }
         }
 
         val pendingIntent = PendingIntent.getActivity(
@@ -151,13 +167,46 @@ object NotificationDisplayManager {
         }.getOrNull()
     }
 
-    private fun buildDeepLink(type: String, animeId: String?, episodeNumber: Int?, actionUrl: String?): String = when {
-        !actionUrl.isNullOrBlank() -> actionUrl
-        animeId != null && episodeNumber != null -> "anisurgex://anime/$animeId/episode/$episodeNumber"
-        animeId != null -> "anisurgex://anime/$animeId"
-        type == "DONATION" -> "anisurgex://donate"
-        type == "MAINTENANCE" -> "anisurgex://maintenance"
-        type == "CHAT_REPLY" || type == "CHAT_MENTION" || type == "CHAT" -> "anisurgex://chat"
-        else -> "anisurgex://announcement"
+    private fun buildDeepLink(
+        type: String,
+        animeId: String?,
+        episodeNumber: Int?,
+        actionUrl: String?,
+        messageId: String?,
+    ): String {
+        if (!actionUrl.isNullOrBlank()) {
+            // Ensure chat action URLs always carry messageId for cold-start highlight.
+            if (!messageId.isNullOrBlank() &&
+                actionUrl.contains("://chat", ignoreCase = true) &&
+                !actionUrl.contains("messageId=", ignoreCase = true)
+            ) {
+                val sep = if (actionUrl.contains('?')) "&" else "?"
+                return "$actionUrl${sep}messageId=${Uri.encode(messageId)}"
+            }
+            return actionUrl
+        }
+        return when {
+            animeId != null && episodeNumber != null ->
+                "anisurgex://anime/$animeId/episode/$episodeNumber"
+            animeId != null -> "anisurgex://anime/$animeId"
+            type == "DONATION" -> "anisurgex://donate"
+            type == "MAINTENANCE" -> "anisurgex://maintenance"
+            type == "CHAT_REPLY" || type == "CHAT_MENTION" || type == "CHAT" -> {
+                if (!messageId.isNullOrBlank()) {
+                    "anisurgex://chat?messageId=${Uri.encode(messageId)}"
+                } else {
+                    "anisurgex://chat"
+                }
+            }
+            else -> "anisurgex://announcement"
+        }
+    }
+
+    private fun messageIdFromUrl(actionUrl: String?): String? {
+        if (actionUrl.isNullOrBlank()) return null
+        return runCatching {
+            val uri = Uri.parse(actionUrl)
+            uri.getQueryParameter("messageId") ?: uri.getQueryParameter("message_id")
+        }.getOrNull()?.takeIf { it.isNotBlank() }
     }
 }

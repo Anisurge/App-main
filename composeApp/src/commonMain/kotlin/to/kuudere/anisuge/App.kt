@@ -120,6 +120,77 @@ private fun deepLinkLog(message: String) {
     println("[AnisurgeDeepLink] $message")
 }
 
+private fun isChatNotification(launch: NotificationLaunch): Boolean {
+    val t = launch.type.trim().uppercase().replace('-', '_')
+    if (t == "CHAT" || t == "CHAT_REPLY" || t == "CHAT_MENTION" || t == "LIVE_CHAT") return true
+    val url = launch.actionUrl.orEmpty()
+    return url.contains("://chat", ignoreCase = true) ||
+        url.contains("://live-chat", ignoreCase = true)
+}
+
+private fun messageIdFromLaunch(launch: NotificationLaunch): String? {
+    launch.messageId?.trim()?.takeIf { it.isNotBlank() }?.let { return it }
+    launch.referenceId?.trim()?.takeIf { it.isNotBlank() }?.let { return it }
+    val url = launch.actionUrl?.trim().orEmpty()
+    if (url.isEmpty()) return null
+    // anisurgex://chat?messageId=… (also message_id)
+    val q = url.substringAfter('?', missingDelimiterValue = "")
+    if (q.isEmpty()) return null
+    return q.split('&')
+        .mapNotNull { part ->
+            val eq = part.indexOf('=')
+            if (eq <= 0) return@mapNotNull null
+            val key = part.substring(0, eq)
+            val value = part.substring(eq + 1)
+            if (key.equals("messageId", ignoreCase = true) ||
+                key.equals("message_id", ignoreCase = true)
+            ) {
+                decodeQueryComponent(value).takeIf { it.isNotBlank() }
+            } else {
+                null
+            }
+        }
+        .firstOrNull()
+}
+
+/** Minimal application/x-www-form-urlencoded decode for KMP common. */
+private fun decodeQueryComponent(value: String): String {
+    if (value.isEmpty()) return value
+    val withSpaces = value.replace('+', ' ')
+    if (!withSpaces.contains('%')) return withSpaces
+    val out = StringBuilder(withSpaces.length)
+    var i = 0
+    while (i < withSpaces.length) {
+        val c = withSpaces[i]
+        if (c == '%' && i + 2 < withSpaces.length) {
+            val hex = withSpaces.substring(i + 1, i + 3)
+            val parsed = hex.toIntOrNull(16)
+            if (parsed != null) {
+                out.append(parsed.toChar())
+                i += 3
+                continue
+            }
+        }
+        out.append(c)
+        i++
+    }
+    return out.toString()
+}
+
+private fun openChatFromNotification(
+    launch: NotificationLaunch,
+    liveChatVm: LiveChatViewModel,
+    navController: androidx.navigation.NavHostController,
+) {
+    val mid = messageIdFromLaunch(launch)
+    deepLinkLog("navigate chat messageId=$mid type=${launch.type} action=${launch.actionUrl}")
+    // Navigate first so LiveChatScreen composes, then set highlight (survives start()).
+    navController.navigate(Screen.LiveChat.route) { launchSingleTop = true }
+    if (!mid.isNullOrBlank()) {
+        liveChatVm.requestHighlightMessage(mid)
+    }
+}
+
 private fun settingsTabFromKey(key: String?): SettingsTab? = when (key?.lowercase()) {
     "profile" -> SettingsTab.Profile
     "preferences" -> SettingsTab.Preferences
@@ -455,15 +526,8 @@ fun App(
                     navController.navigate(dest) { launchSingleTop = true }
                 }
 
-                launch.type.equals("CHAT", ignoreCase = true) ||
-                    launch.type.equals("CHAT_REPLY", ignoreCase = true) ||
-                    launch.type.equals("CHAT_MENTION", ignoreCase = true) -> {
-                    val mid = launch.messageId ?: launch.referenceId
-                    deepLinkLog("navigate chat messageId=$mid")
-                    if (!mid.isNullOrBlank()) {
-                        liveChatVm.requestHighlightMessage(mid)
-                    }
-                    navController.navigate(Screen.LiveChat.route) { launchSingleTop = true }
+                isChatNotification(launch) -> {
+                    openChatFromNotification(launch, liveChatVm, navController)
                 }
 
                 launch.type.equals("HOME", ignoreCase = true) -> {
@@ -494,6 +558,13 @@ fun App(
                 launch.type.equals("ANNOUNCEMENT", ignoreCase = true) -> {
                     deepLinkLog("navigate announcements")
                     navController.navigate(Screen.Announcements.route) { launchSingleTop = true }
+                }
+
+                // FCM cold-start may only leave actionUrl=anisurgex://chat?messageId=…
+                !launch.actionUrl.isNullOrBlank() &&
+                    (launch.actionUrl.contains("://chat", ignoreCase = true) ||
+                        launch.actionUrl.contains("://live-chat", ignoreCase = true)) -> {
+                    openChatFromNotification(launch, liveChatVm, navController)
                 }
 
                 else -> {

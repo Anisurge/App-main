@@ -61,7 +61,9 @@ class MainActivity : FragmentActivity() {
         android.util.Log.d(
             "MainActivity",
             "onCreate data=${intent?.data} skipSplash=$skipSplash " +
-                "anime=${parsedLaunch?.animeId} ep=${parsedLaunch?.episodeNumber} type=${parsedLaunch?.type}",
+                "anime=${parsedLaunch?.animeId} ep=${parsedLaunch?.episodeNumber} " +
+                "type=${parsedLaunch?.type} messageId=${parsedLaunch?.messageId} " +
+                "actionUrl=${parsedLaunch?.actionUrl}",
         )
         handleTrackingDeepLink(intent)
 
@@ -93,7 +95,8 @@ class MainActivity : FragmentActivity() {
         val parsed = NotificationIntentParser.parse(intent)
         android.util.Log.d(
             "MainActivity",
-            "onNewIntent data=${intent.data} anime=${parsed?.animeId} ep=${parsed?.episodeNumber}",
+            "onNewIntent data=${intent.data} anime=${parsed?.animeId} ep=${parsed?.episodeNumber} " +
+                "type=${parsed?.type} messageId=${parsed?.messageId} actionUrl=${parsed?.actionUrl}",
         )
         skipSplash = true
         notificationLaunch = parsed

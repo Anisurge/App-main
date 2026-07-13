@@ -280,6 +280,8 @@ actual class ExtensionRuntime actual constructor() {
                 cachedLoadedSourcesAt = now
                 Log.i(TAG, "reloadBridge: anime extensions (${parsed.size}) for ${source.name}")
             }
+
+            ExtensionEngine.BUILTIN -> Unit // no bridge package
         }
     }
 
@@ -426,7 +428,7 @@ actual class ExtensionRuntime actual constructor() {
                     )
                 }
 
-                ExtensionEngine.CLOUDSTREAM -> emptyList<String?>() // handled above
+                ExtensionEngine.CLOUDSTREAM, ExtensionEngine.BUILTIN -> emptyList<String?>() // handled above
             }
             val results = parseMedia(raw)
             Log.i(TAG, "search: got ${results.size} results")
@@ -497,6 +499,8 @@ actual class ExtensionRuntime actual constructor() {
             ExtensionEngine.CLOUDSTREAM -> invoke(
                 "csGetDetail", androidAppContext, rtId, media.url, requestParams()
             )
+
+            ExtensionEngine.BUILTIN -> null
         }
         parseDetails(raw, media)
     }
@@ -588,6 +592,8 @@ actual class ExtensionRuntime actual constructor() {
             ExtensionEngine.CLOUDSTREAM -> invoke(
                 "csGetVideoList", androidAppContext, rtId, episode.url, requestParams()
             )
+
+            ExtensionEngine.BUILTIN -> emptyList<Any?>()
         }
         Log.i(TAG, "videos: raw type=${raw?.javaClass?.simpleName}")
         val parsed = parseVideos(raw)
@@ -1028,7 +1034,7 @@ actual object ExtensionPlatformFiles {
                 File(dir, "$safeId.$ext").absolutePath
             }
 
-            ExtensionEngine.ANIYOMI, ExtensionEngine.SORA -> {
+            ExtensionEngine.ANIYOMI, ExtensionEngine.SORA, ExtensionEngine.BUILTIN -> {
                 val dir = File(rootDir(), source.engine.name.lowercase()).apply { mkdirs() }
                 File(dir, "$safeId.$ext").absolutePath
             }

@@ -4108,7 +4108,9 @@ fun WatchVideoPlayer(
 
 private fun isWebBasedServer(serverId: String?): Boolean {
     return serverId?.let { id ->
-        id.equals("anikoto-m3", ignoreCase = true) || id.equals("aniko-sc", ignoreCase = true)
+        id.equals("anikoto-m3", ignoreCase = true) ||
+            id.equals("aniko-sc", ignoreCase = true) ||
+            (id.startsWith("ext:", ignoreCase = true) && id.contains("anokoto", ignoreCase = true))
     } ?: false
 }
 

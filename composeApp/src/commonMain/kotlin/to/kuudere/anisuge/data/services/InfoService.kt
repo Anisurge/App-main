@@ -26,12 +26,14 @@ import com.r3ap3redit.anisurgex.data.models.SuzuEmbedStream
 import com.r3ap3redit.anisurgex.data.models.BffWatchProgressResponse
 import com.r3ap3redit.anisurgex.data.models.AnimeThemesResponse
 import com.r3ap3redit.anisurgex.data.models.WatchInfoResponse
+import com.r3ap3redit.anisurgex.data.services.builtin.MegaPlayStreamResolver
 import com.r3ap3redit.anisurgex.utils.currentTimeMillis
 
 class InfoService(
     private val sessionStore: SessionStore,
     private val httpClient: HttpClient,
 ) {
+    private val megaPlayResolver by lazy { MegaPlayStreamResolver(httpClient) }
     suspend fun getAnimeThemes(anilistId: Int): AnimeThemesResponse? {
         if (anilistId <= 0) return null
         return try {
@@ -122,12 +124,17 @@ class InfoService(
         }
     }
 
+    /**
+     * @param malId optional MAL id for MegaPlay `/stream/mal/...` fallback on the inbuilt
+     * `anikoto-m3` path when AniList mapping is missing.
+     */
     suspend fun getVideoStream(
         anilistId: Int,
         episodeNumber: Int,
-        server: String
+        server: String,
+        malId: Int? = null,
     ): BatchScrapeResponse? {
-        val normalizedServer = server.lowercase()
+        val normalizedServer = server.lowercase().removeSuffix("-dub").removeSuffix(":dub")
         val flixIp = if (normalizedServer == "flix") resolveFlixClientIp() else null
         if (normalizedServer == "flix") {
             println("[InfoService] flix using clientIp=${flixIp ?: "(null)"} for anilistId=$anilistId ep=$episodeNumber (device public IP for token binding)")
@@ -138,6 +145,10 @@ class InfoService(
             append(episodeNumber)
             append(':')
             append(normalizedServer)
+            if (MegaPlayStreamResolver.isBuiltinSource(normalizedServer) && malId != null && malId > 0) {
+                append(":mal:")
+                append(malId)
+            }
             if (!flixIp.isNullOrBlank()) {
                 append(':')
                 append(flixIp)
@@ -150,25 +161,53 @@ class InfoService(
                 ?.response
         }?.let { return it }
 
+        // Inbuilt default: resolve MegaPlay on-device first (scraper independence), then batch_scrape.
+        if (MegaPlayStreamResolver.isBuiltinSource(normalizedServer)) {
+            val native = try {
+                megaPlayResolver.resolveBatch(anilistId, episodeNumber, malId)
+            } catch (e: Exception) {
+                println("[InfoService] MegaPlay native resolve error: ${e.message}")
+                null
+            }
+            val nativeHasStream =
+                (native?.sub?.streams?.isNotEmpty() == true) || (native?.dub?.streams?.isNotEmpty() == true)
+            if (native != null && nativeHasStream) {
+                println(
+                    "[InfoService] anikoto-m3 native MegaPlay ok anilistId=$anilistId ep=$episodeNumber " +
+                        "sub=${native.sub?.streams?.size ?: 0} dub=${native.dub?.streams?.size ?: 0}",
+                )
+                cacheVideoStream(cacheKey, native)
+                return native
+            }
+            println(
+                "[InfoService] anikoto-m3 native miss — falling back to batch_scrape " +
+                    "anilistId=$anilistId ep=$episodeNumber",
+            )
+        }
+
         return try {
             val response = httpClient.get(AppComponent.STREAMING_URL) {
                 parameter("action", "batch_scrape")
                 parameter("anilistId", anilistId)
                 parameter("episode", episodeNumber)
-                parameter("source", server)
+                parameter("source", normalizedServer)
                 flixIp?.let { parameter("ip", it) }
             }
             response.body<BatchScrapeResponse>().also { body ->
-                videoStreamCacheLock.withLock {
-                    videoStreamCache[cacheKey] = CachedVideoStream(currentTimeMillis(), body)
-                    if (videoStreamCache.size > 40) {
-                        videoStreamCache.minByOrNull { it.value.storedAtMs }?.key?.let(videoStreamCache::remove)
-                    }
-                }
+                cacheVideoStream(cacheKey, body)
             }
         } catch (e: Exception) {
             println("[InfoService] getVideoStream error: ${e.message}")
             null
+        }
+    }
+
+    private suspend fun cacheVideoStream(cacheKey: String, body: BatchScrapeResponse) {
+        videoStreamCacheLock.withLock {
+            videoStreamCache[cacheKey] = CachedVideoStream(currentTimeMillis(), body)
+            if (videoStreamCache.size > 40) {
+                videoStreamCache.minByOrNull { it.value.storedAtMs }?.key?.let(videoStreamCache::remove)
+            }
         }
     }
 

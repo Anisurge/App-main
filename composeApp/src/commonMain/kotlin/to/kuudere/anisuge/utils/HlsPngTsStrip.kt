@@ -74,8 +74,18 @@ object HlsPngTsStrip {
 
     fun isAnikotoFamilyServer(apiServer: String?): Boolean {
         val id = apiServer.orEmpty()
-        return id.equals("anikoto-m3", ignoreCase = true) ||
+        if (id.equals("anikoto-m3", ignoreCase = true) ||
             id.equals("aniko-sc", ignoreCase = true)
+        ) {
+            return true
+        }
+        // Built-in Anokoto extension (`ext:builtin:anokoto` / `-dub`) uses same MegaPlay CDN.
+        if (id.startsWith("ext:", ignoreCase = true) &&
+            id.contains("anokoto", ignoreCase = true)
+        ) {
+            return true
+        }
+        return false
     }
 
     /** Proxied AES HLS (Anikage): Media3 export via local header proxy, not raw segment concat. */

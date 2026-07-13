@@ -162,8 +162,12 @@ fun orderSelectableServerIds(
 /** Default catalog matches live GET /api/v1/streaming/servers order.
  *  Legacy/deprecated servers kept at end for offline fallback.
  *  one `source` id per provider; batch_scrape returns both `sub` and `dub`. */
+/** Built-in default MPV source: client-native MegaPlay resolve first, scraper fallback. */
+val BUILTIN_DEFAULT_STREAM_SOURCE_ID = "anikoto-m3"
+
 val FALLBACK_SERVERS = listOf(
-    ServerInfo(id = "anikoto-m3", label = "Anikoto-M3", type = "sub_dub", active = true),
+    // Inbuilt default — always merged even if site catalog omits it (ServerRepository localOnlyServers).
+    ServerInfo(id = BUILTIN_DEFAULT_STREAM_SOURCE_ID, label = "Anikoto-M3", type = "sub_dub", active = true),
     ServerInfo(id = "aniko-sc", label = "Aniko-stream", type = "sub_dub", active = true),
     ServerInfo(id = "miruro", label = "Miruro", type = "sub_dub", active = true),
     ServerInfo(id = "anikage", label = "Anikage", type = "sub_dub", active = true),

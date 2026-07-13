@@ -11,6 +11,8 @@ enum class ExtensionEngine(val displayName: String, val nativeRuntime: Boolean) 
     CLOUDSTREAM("CloudStream", true),
     MANGAYOMI("Mangayomi", true),
     SORA("Sora", true),
+    /** Always-on device scrapers shipped with the app (no APK/JS download). */
+    BUILTIN("Built-in", true),
 }
 
 @Serializable
@@ -217,6 +219,7 @@ fun ExtensionSource.bridgeSourceIdArg(): String = bridgeSourceId()
 
 fun ExtensionSource.isBridgeCapableOnPlatform(): Boolean {
     if (!engine.nativeRuntime || !installed) return false
+    if (engine == ExtensionEngine.BUILTIN) return true
     if (!ExtensionPlatformFiles.isAndroid) return true
     return when (engine) {
         ExtensionEngine.ANIYOMI, ExtensionEngine.CLOUDSTREAM -> true
@@ -224,8 +227,11 @@ fun ExtensionSource.isBridgeCapableOnPlatform(): Boolean {
             val ext = artifactExtension()
             ext == "apk" || ext == "js" || ext == "dart"
         }
+        ExtensionEngine.BUILTIN -> true
     }
 }
+
+fun ExtensionSource.isBuiltin(): Boolean = engine == ExtensionEngine.BUILTIN
 
 fun ExtensionSource.uninstallKey(): String = pkgName?.takeIf { it.isNotBlank() } ?: id
 

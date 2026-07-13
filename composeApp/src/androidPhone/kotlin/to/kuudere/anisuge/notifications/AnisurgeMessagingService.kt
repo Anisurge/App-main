@@ -47,12 +47,14 @@ class AnisurgeMessagingService : FirebaseMessagingService() {
         }
 
         val messageId = data["messageId"] ?: data["referenceId"]
+        val isChat = type.equals("chat_reply", ignoreCase = true) ||
+            type.equals("chat_mention", ignoreCase = true) ||
+            type.equals("chat", ignoreCase = true) ||
+            type.equals("CHAT_REPLY", ignoreCase = true) ||
+            type.equals("CHAT_MENTION", ignoreCase = true) ||
+            type.equals("CHAT", ignoreCase = true)
         val actionUrl = data["actionUrl"]
-            ?: if (
-                type.equals("chat_reply", ignoreCase = true) ||
-                type.equals("chat_mention", ignoreCase = true) ||
-                type.equals("chat", ignoreCase = true)
-            ) {
+            ?: if (isChat) {
                 if (!messageId.isNullOrBlank()) {
                     "anisurgex://chat?messageId=$messageId"
                 } else {
@@ -76,6 +78,7 @@ class AnisurgeMessagingService : FirebaseMessagingService() {
             imageUrl = data["imageUrl"],
             referenceId = data["referenceId"] ?: messageId,
             campaign = data["campaign"],
+            messageId = messageId,
         )
     }
 }

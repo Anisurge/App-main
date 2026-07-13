@@ -27,6 +27,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import com.r3ap3redit.anisurgex.data.models.ServerInfo
+import com.r3ap3redit.anisurgex.data.services.builtin.MegaPlayStreamResolver
 import kotlin.math.max
 
 class ExtensionManager(
@@ -36,6 +37,7 @@ class ExtensionManager(
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
+    private val megaPlayResolver by lazy { MegaPlayStreamResolver(httpClient) }
     private val _config = MutableStateFlow(ExtensionBackupConfig())
     val config: StateFlow<ExtensionBackupConfig> = _config.asStateFlow()
     private val _available = MutableStateFlow<List<ExtensionSource>>(emptyList())
@@ -52,6 +54,8 @@ class ExtensionManager(
     private var bridgeIdsSyncedAt = 0L
 
     init {
+        // Seed built-in Anokoto before first repo refresh so it appears in server lists immediately.
+        publishSources(emptyList(), emptyList(), emptySet())
         scope.launch {
             store.configFlow.collect {
                 _config.value = it
@@ -133,6 +137,11 @@ class ExtensionManager(
     }
 
     suspend fun install(source: ExtensionSource) {
+        if (source.isBuiltin()) {
+            // Always present — nothing to download.
+            republishInstalled()
+            return
+        }
         _busy.value = true
         _error.value = null
         try {
@@ -159,6 +168,9 @@ class ExtensionManager(
     }
 
     suspend fun uninstall(source: ExtensionSource) {
+        if (source.isBuiltin()) {
+            error("${source.name} is built into the app and cannot be uninstalled")
+        }
         _busy.value = true
         _error.value = null
         try {
@@ -334,12 +346,16 @@ class ExtensionManager(
         synonyms: List<String> = emptyList(),
         episodeNumber: Int,
         serverId: String,
+        anilistId: Int? = null,
+        malId: Int? = null,
     ): ExtensionStreamResult = resolveStream(
         animeId = animeId,
         titles = titles,
         synonyms = synonyms,
         episodeNumber = episodeNumber,
         serverId = serverId,
+        anilistId = anilistId,
+        malId = malId,
     )
 
     suspend fun resolveStream(
@@ -348,9 +364,25 @@ class ExtensionManager(
         episodeNumber: Int,
         serverId: String,
         synonyms: List<String> = emptyList(),
+        anilistId: Int? = null,
+        malId: Int? = null,
     ): ExtensionStreamResult {
         val parsed = parseExtensionServerId(serverId) ?: error("Invalid extension server")
         val source = findInstalledSource(serverId) ?: error("Extension is not installed")
+
+        // Built-in Anokoto: on-device MegaPlay scrape (same chain as scraper anikoto-m3).
+        if (BuiltinExtensions.isAnokoto(source)) {
+            return resolveAnokotoStream(
+                animeId = animeId,
+                titles = titles,
+                episodeNumber = episodeNumber,
+                source = source,
+                preferDub = parsed.dub,
+                anilistId = anilistId,
+                malId = malId,
+            )
+        }
+
         if (!source.usesIntegratedScriptRuntime()) ensureBridgeReady()
         require(source.isBridgeCapableOnPlatform()) {
             "${source.name} requires a supported extension runtime"
@@ -367,6 +399,80 @@ class ExtensionManager(
         val videos = runtime.videosStream(source, episode)
         require(videos.isNotEmpty()) { "No playable streams returned by ${source.name}" }
         return ExtensionStreamResult(prefetch.source, prefetch.media, episode, videos)
+    }
+
+    /**
+     * Anokoto: AniList/MAL + episode → MegaPlay getSources → ExtensionVideo (m3u8 + softsubs).
+     * No title search / Aniyomi bridge — pure on-device HTTP.
+     */
+    private suspend fun resolveAnokotoStream(
+        animeId: String,
+        titles: List<String>,
+        episodeNumber: Int,
+        source: ExtensionSource,
+        preferDub: Boolean,
+        anilistId: Int?,
+        malId: Int?,
+    ): ExtensionStreamResult {
+        val al = anilistId?.takeIf { it > 0 }
+            ?: error("Anokoto needs an AniList id for this anime")
+        require(episodeNumber > 0) { "Invalid episode number" }
+
+        val batch = megaPlayResolver.resolveBatch(al, episodeNumber, malId)
+            ?: error("Anokoto: no stream from MegaPlay for AniList $al ep $episodeNumber")
+
+        val primary = if (preferDub) batch.dub else batch.sub
+        val fallback = if (preferDub) batch.sub else batch.dub
+        val section = when {
+            primary?.streams?.isNotEmpty() == true -> primary
+            fallback?.streams?.isNotEmpty() == true -> fallback
+            else -> error("Anokoto: MegaPlay returned no playable URLs")
+        }
+
+        val videos = section.streams.mapNotNull { stream ->
+            val url = stream.url.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            // Accept HLS and progressive (m3u8 / mp4 / mkv)
+            ExtensionVideo(
+                url = url,
+                quality = stream.quality?.takeIf { it.isNotBlank() } ?: "Auto",
+                headers = stream.headers?.let { h ->
+                    buildMap {
+                        h.Referer?.takeIf { it.isNotBlank() }?.let { put("Referer", it) }
+                        h.userAgent?.takeIf { it.isNotBlank() }?.let { put("User-Agent", it) }
+                        h.Origin?.takeIf { it.isNotBlank() }?.let { put("Origin", it) }
+                    }
+                }.orEmpty(),
+                subtitles = stream.subtitles.map { sub ->
+                    ExtensionSubtitle(
+                        url = sub.url,
+                        label = sub.label.ifBlank { "Unknown" },
+                    )
+                },
+            )
+        }
+        require(videos.isNotEmpty()) { "Anokoto: no m3u8/HLS/mp4 URLs extracted" }
+
+        val displayTitle = titles.firstOrNull { it.isNotBlank() } ?: "AniList $al"
+        val media = ExtensionMedia(
+            title = displayTitle,
+            url = "anilist://$al",
+            description = "Built-in MegaPlay (Anokoto)",
+        )
+        val episode = ExtensionEpisode(
+            name = "Episode $episodeNumber",
+            url = "anokoto://$al/$episodeNumber/${if (preferDub) "dub" else "sub"}",
+            number = episodeNumber.toDouble(),
+            sortMap = mapOf(
+                "anilistId" to al.toString(),
+                "malId" to (malId?.toString().orEmpty()),
+                "lang" to if (preferDub) "dub" else "sub",
+            ),
+        )
+        println(
+            "[ExtensionManager] Anokoto ok al=$al ep=$episodeNumber dub=$preferDub " +
+                "videos=${videos.size} first=${videos.first().url.takeLast(48)}",
+        )
+        return ExtensionStreamResult(source, media, episode, videos)
     }
 
     suspend fun clearMapping(animeId: String, serverId: String) {
@@ -492,7 +598,13 @@ class ExtensionManager(
                         compareVersions(installedVersion, latestVersion) < 0,
             )
         }
-        _available.value = (mergedCatalog + bridgeOnly).distinctBy { compositeSourceId(it) }
+        // Always ship built-in on-device scrapers (Anokoto, …) as installed.
+        val builtins = BuiltinExtensions.all.map { it.copy(installed = true, hasUpdate = false) }
+        val builtinKeys = builtins.map { compositeSourceId(it) }.toSet()
+        val withoutBuiltinDupes = (mergedCatalog + bridgeOnly).filter {
+            compositeSourceId(it) !in builtinKeys && !it.isBuiltin()
+        }
+        _available.value = (builtins + withoutBuiltinDupes).distinctBy { compositeSourceId(it) }
         _installed.value = _available.value.filter { it.installed }
     }
 
@@ -712,6 +824,7 @@ class ExtensionManager(
             ExtensionEngine.CLOUDSTREAM -> parseCloudStreamRepo(root, repoUrl)
             ExtensionEngine.MANGAYOMI -> parseMangayomi(root, repoUrl)
             ExtensionEngine.SORA -> parseSora(root, repoUrl)
+            ExtensionEngine.BUILTIN -> emptyList()
         }
     }
 
@@ -909,7 +1022,9 @@ class ExtensionManager(
         ExtensionPlatformFiles.stagingPathFor(source)
 
     private fun ExtensionSource.usesIntegratedScriptRuntime(): Boolean =
-        engine == ExtensionEngine.SORA || (engine == ExtensionEngine.MANGAYOMI && artifactExtension() == "js")
+        engine == ExtensionEngine.BUILTIN ||
+            engine == ExtensionEngine.SORA ||
+            (engine == ExtensionEngine.MANGAYOMI && artifactExtension() == "js")
 
     private fun safe(value: String) = value.replace(Regex("[^A-Za-z0-9._-]"), "_")
 

@@ -32,6 +32,10 @@ data class BatchScrapeStreamData(
     /** Present on some sources (e.g. flix) when the request is invalid or IP is missing. */
     val error: Boolean? = null,
     val message: String? = null,
+    /** MegaPlay getSources / inbuilt resolver OP range (seconds). Aniskip may override later. */
+    val intro: SkipData? = null,
+    /** MegaPlay getSources / inbuilt resolver ED range (seconds). Aniskip may override later. */
+    val outro: SkipData? = null,
 )
 
 /**
