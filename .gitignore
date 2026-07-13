@@ -23,6 +23,9 @@
 AniSurge/
 services/anisurge-api/
 services/scraper-api/
+# Official .asx catalog lives in Anisurge/extensions (sibling clone; never nest into App)
+/anisurge-extensions/
+anisurge-extensions/
 /diff-app/
 # Signing & Secrets
 key.properties
