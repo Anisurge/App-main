@@ -955,9 +955,9 @@ class SettingsViewModel(
                     totpErrorMessage = null,
                 )
             }
-            if (!enabled) {
-                com.r3ap3redit.anisurgex.platform.AppLockController.unlock()
-            }
+            // Enabling already confirmed biometrics — treat process as unlocked.
+            // Disabling clears any pending lock overlay.
+            com.r3ap3redit.anisurgex.platform.AppLockController.unlock()
         }
     }
 

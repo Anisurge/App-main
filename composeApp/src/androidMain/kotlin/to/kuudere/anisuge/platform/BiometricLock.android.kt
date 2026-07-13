@@ -22,43 +22,49 @@ actual object BiometricLock {
         val activity = currentActivity() as? FragmentActivity ?: return false
         if (!isAvailable()) return false
 
-        return suspendCancellableCoroutine { cont ->
-            val executor = ContextCompat.getMainExecutor(activity)
-            val prompt = BiometricPrompt(
-                activity,
-                executor,
-                object : BiometricPrompt.AuthenticationCallback() {
-                    override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
-                        if (cont.isActive) cont.resume(true)
-                    }
+        // Biometric / device-credential UI can pause the process; don't re-lock mid-prompt.
+        AppLockController.beginTransientLeave()
+        return try {
+            suspendCancellableCoroutine { cont ->
+                val executor = ContextCompat.getMainExecutor(activity)
+                val prompt = BiometricPrompt(
+                    activity,
+                    executor,
+                    object : BiometricPrompt.AuthenticationCallback() {
+                        override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                            if (cont.isActive) cont.resume(true)
+                        }
 
-                    override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
-                        if (cont.isActive) cont.resume(false)
-                    }
+                        override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                            if (cont.isActive) cont.resume(false)
+                        }
 
-                    override fun onAuthenticationFailed() {
-                        // Keep waiting for another attempt or cancel
-                    }
-                },
-            )
-
-            val info = BiometricPrompt.PromptInfo.Builder()
-                .setTitle(title)
-                .setSubtitle(subtitle.takeIf { it.isNotBlank() })
-                .setAllowedAuthenticators(
-                    BiometricManager.Authenticators.BIOMETRIC_WEAK or
-                        BiometricManager.Authenticators.DEVICE_CREDENTIAL,
+                        override fun onAuthenticationFailed() {
+                            // Keep waiting for another attempt or cancel
+                        }
+                    },
                 )
-                .build()
 
-            cont.invokeOnCancellation {
-                runCatching { prompt.cancelAuthentication() }
+                val info = BiometricPrompt.PromptInfo.Builder()
+                    .setTitle(title)
+                    .setSubtitle(subtitle.takeIf { it.isNotBlank() })
+                    .setAllowedAuthenticators(
+                        BiometricManager.Authenticators.BIOMETRIC_WEAK or
+                            BiometricManager.Authenticators.DEVICE_CREDENTIAL,
+                    )
+                    .build()
+
+                cont.invokeOnCancellation {
+                    runCatching { prompt.cancelAuthentication() }
+                }
+                try {
+                    prompt.authenticate(info)
+                } catch (_: Exception) {
+                    if (cont.isActive) cont.resume(false)
+                }
             }
-            try {
-                prompt.authenticate(info)
-            } catch (_: Exception) {
-                if (cont.isActive) cont.resume(false)
-            }
+        } finally {
+            AppLockController.endTransientLeave()
         }
     }
 

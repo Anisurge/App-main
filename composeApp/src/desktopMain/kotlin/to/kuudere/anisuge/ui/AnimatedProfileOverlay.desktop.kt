@@ -10,6 +10,7 @@ actual fun PlatformAnimatedProfileOverlay(
     url: String,
     modifier: Modifier,
     contentDescription: String?,
+    isPlaying: Boolean,
 ) {
     AsyncImage(
         model = url,

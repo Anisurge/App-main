@@ -258,6 +258,9 @@ private fun ProfileHeader(member: ChatMemberProfile) {
             userId = member.userId,
             avatarSize = 80.dp,
             contentDescription = member.username,
+            // Full cosmetics only on profile sheet (list rows stay static for scroll perf).
+            playVideo = true,
+            animateFrames = true,
         )
 
         val labelMessage = ChatMessage(

@@ -1,5 +1,6 @@
 package com.r3ap3redit.anisurgex.screens.chat
 
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
@@ -138,7 +139,7 @@ fun LiveChatScreen(
     val state by viewModel.uiState.collectAsState()
     val displayMessages = state.messages
     val listState = rememberLazyListState()
-    val isUserScrolling by remember { derivedStateOf { listState.isScrollInProgress } }
+    // Only used for read receipts — do not pass into every row (that recomposed the whole list on scroll).
     val visibleMessageIds by remember {
         derivedStateOf {
             listState.layoutInfo.visibleItemsInfo
@@ -487,83 +488,84 @@ fun LiveChatScreen(
                                         )
                                     }
                                 }
-                                // Typing indicator
-                                if (state.typingUsers.isNotEmpty()) {
-                                    TypingIndicatorBar(
-                                        users = state.typingUsers,
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 12.dp, vertical = 4.dp),
-                                    )
-                                }
-                                LazyColumn(
-                                    state = listState,
+                                // Messages + typing overlay (overlay does not reflow the list).
+                                Box(
                                     modifier = Modifier
                                         .weight(1f)
                                         .fillMaxWidth(),
-                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                                        horizontal = 12.dp,
-                                        vertical = 8.dp,
-                                    ),
-                                    verticalArrangement = Arrangement.spacedBy(10.dp),
                                 ) {
-                                    if (state.isLoadingOlder || state.hasMoreOlder) {
-                                        item(key = "load-older-header") {
-                                            Box(
-                                                Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(vertical = 8.dp),
-                                                contentAlignment = Alignment.Center,
-                                            ) {
-                                                if (state.isLoadingOlder) {
-                                                    CircularProgressIndicator(
-                                                        modifier = Modifier.size(22.dp),
-                                                        color = Color.White.copy(alpha = 0.6f),
-                                                        strokeWidth = 2.dp,
-                                                    )
-                                                } else {
-                                                    Text(
-                                                        "Scroll up for older messages",
-                                                        color = Color.White.copy(alpha = 0.4f),
-                                                        fontSize = 12.sp,
-                                                    )
+                                    LazyColumn(
+                                        state = listState,
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentPadding = PaddingValues(
+                                            horizontal = 12.dp,
+                                            vertical = 8.dp,
+                                        ),
+                                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                                    ) {
+                                        if (state.isLoadingOlder || state.hasMoreOlder) {
+                                            item(key = "load-older-header") {
+                                                Box(
+                                                    Modifier
+                                                        .fillMaxWidth()
+                                                        .padding(vertical = 8.dp),
+                                                    contentAlignment = Alignment.Center,
+                                                ) {
+                                                    if (state.isLoadingOlder) {
+                                                        CircularProgressIndicator(
+                                                            modifier = Modifier.size(22.dp),
+                                                            color = Color.White.copy(alpha = 0.6f),
+                                                            strokeWidth = 2.dp,
+                                                        )
+                                                    } else {
+                                                        Text(
+                                                            "Scroll up for older messages",
+                                                            color = Color.White.copy(alpha = 0.4f),
+                                                            fontSize = 12.sp,
+                                                        )
+                                                    }
                                                 }
                                             }
                                         }
-                                    }
 
-                                    if (displayMessages.isEmpty()) {
-                                        item {
-                                            Box(
-                                                Modifier.fillMaxWidth().padding(32.dp),
-                                                contentAlignment = Alignment.Center,
-                                            ) {
-                                                Text(
-                                                    "No messages yet. Say hi!",
-                                                    color = Color.White.copy(alpha = 0.55f),
-                                                    fontSize = 14.sp,
-                                                )
+                                        if (displayMessages.isEmpty()) {
+                                            item {
+                                                Box(
+                                                    Modifier.fillMaxWidth().padding(32.dp),
+                                                    contentAlignment = Alignment.Center,
+                                                ) {
+                                                    Text(
+                                                        "No messages yet. Say hi!",
+                                                        color = Color.White.copy(alpha = 0.55f),
+                                                        fontSize = 14.sp,
+                                                    )
+                                                }
                                             }
-                                        }
-                                    } else {
-                                        itemsIndexed(
-                                            displayMessages,
-                                            key = { _, msg -> msg.id },
-                                            contentType = { _, _ -> "chat-message" },
-                                        ) { index, message ->
-                                            val prevMessage = displayMessages.getOrNull(index - 1)
-                                            val nextMessage = displayMessages.getOrNull(index + 1)
-                                            val isFirstInGroup = prevMessage?.userId != message.userId
-                                            val isLastInGroup = nextMessage?.userId != message.userId
+                                        } else {
+                                            itemsIndexed(
+                                                displayMessages,
+                                                key = { _, msg -> msg.id },
+                                                // Help LazyColumn recycle: group-header vs compact + optional media.
+                                                contentType = { _, msg ->
+                                                    buildString {
+                                                        append(if (msg.userId == state.currentUserId) 'm' else 'o')
+                                                        if (!msg.avatarFrameUrl.isNullOrBlank() || !msg.avatarOuterUrl.isNullOrBlank()) append('f')
+                                                        if (msg.metadata.sticker != null) append('s')
+                                                        if (msg.metadata.image != null) append('i')
+                                                    }
+                                                },
+                                            ) { index, message ->
+                                                val prevMessage = displayMessages.getOrNull(index - 1)
+                                                val nextMessage = displayMessages.getOrNull(index + 1)
+                                                val isFirstInGroup = prevMessage?.userId != message.userId
+                                                val isLastInGroup = nextMessage?.userId != message.userId
 
-                                            Box(Modifier.animateItem()) {
+                                                // No animateItem() — placement animations jank hard with live WS inserts.
                                                 ChatMessageRow(
                                                     message = message,
                                                     isMine = message.userId == state.currentUserId,
                                                     showHeader = isFirstInGroup,
                                                     showAvatar = isLastInGroup,
-                                                    isScrolling = isUserScrolling,
-                                                    isStickerVisible = visibleMessageIds.contains(message.id),
                                                     isHighlighted = message.id == highlightMessageId,
                                                     onProfileClick = { viewModel.showMemberProfile(message) },
                                                     onImageClick = { previewChatImage = it },
@@ -591,6 +593,17 @@ fun LiveChatScreen(
                                                 )
                                             }
                                         }
+                                    }
+
+                                    // Float over the list — start/stop typing must not shove messages.
+                                    if (state.typingUsers.isNotEmpty()) {
+                                        TypingIndicatorOverlay(
+                                            users = state.typingUsers,
+                                            messages = displayMessages,
+                                            modifier = Modifier
+                                                .align(Alignment.BottomStart)
+                                                .padding(start = 12.dp, end = 12.dp, bottom = 6.dp),
+                                        )
                                     }
                                 }
                             }
@@ -760,49 +773,126 @@ private fun LiveChatBackground() {
     }
 }
 
+/**
+ * Discord-style typing cue: small PFP(s) + bouncing "…" bubble.
+ * Drawn as an overlay so the message list never jumps when people start/stop typing.
+ */
 @Composable
-private fun TypingIndicatorBar(
+private fun TypingIndicatorOverlay(
     users: List<ChatTypingUser>,
+    messages: List<ChatMessage>,
     modifier: Modifier = Modifier,
 ) {
-    val infiniteTransition = rememberInfiniteTransition(label = "typing-dots")
-    val dotAlpha by infiniteTransition.animateFloat(
-        initialValue = 0.3f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            tween(400),
-            RepeatMode.Reverse,
-        ),
-        label = "typing-dot-alpha",
-    )
+    if (users.isEmpty()) return
+    val avatarByUserId = remember(messages) {
+        val map = LinkedHashMap<String, String?>()
+        // Newest first so we keep the latest avatar for each typer.
+        for (i in messages.lastIndex downTo 0) {
+            val m = messages[i]
+            if (m.userId.isNotBlank() && m.userId !in map) {
+                map[m.userId] = m.effectiveAvatarUrl
+            }
+        }
+        map
+    }
+    val shown = users.take(3)
 
     Row(
-        modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(Color.Black.copy(alpha = 0.35f))
-            .padding(horizontal = 10.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = modifier,
+        verticalAlignment = Alignment.Bottom,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        val names = users.take(3).joinToString(", ") { it.username }
-        val suffix = if (users.size > 3) " and ${users.size - 3} more" else ""
-        Text(
-            text = "$names$suffix ${if (users.size == 1) "is" else "are"} typing",
-            color = Color.White.copy(alpha = 0.6f),
-            fontSize = 12.sp,
-        )
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(3.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            repeat(3) { i ->
+        // Stacked avatars (match message-row avatar column width ~36dp).
+        Box(Modifier.size(width = 36.dp, height = 36.dp)) {
+            shown.forEachIndexed { index, user ->
+                val avatarUrl = avatarByUserId[user.userId]
+                val offsetX = (index * 10).dp
                 Box(
                     Modifier
-                        .size(5.dp)
+                        .padding(start = offsetX)
+                        .size(28.dp)
+                        .align(Alignment.BottomStart)
                         .clip(CircleShape)
-                        .background(Color.White.copy(alpha = dotAlpha)),
+                        .background(Color(0xFF2A2A2A))
+                        .border(1.5.dp, Color(0xFF121212), CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (!avatarUrl.isNullOrBlank()) {
+                        AsyncImage(
+                            model = avatarUrl,
+                            contentDescription = user.username,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    } else {
+                        Text(
+                            text = user.username.firstOrNull()?.uppercaseChar()?.toString() ?: "?",
+                            color = Color.White.copy(alpha = 0.7f),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
+            }
+        }
+
+        // Bubble with bouncing dots — sits next to / "below" the typing avatar column.
+        Row(
+            modifier = Modifier
+                .clip(RoundedCornerShape(16.dp))
+                .background(Color(0xFF1E1E1E))
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            TypingDots()
+            if (users.size > 1) {
+                Spacer(Modifier.width(2.dp))
+                Text(
+                    text = if (users.size == 2) {
+                        "${users[0].username}, ${users[1].username}"
+                    } else {
+                        "${users[0].username} +${users.size - 1}"
+                    },
+                    color = Color.White.copy(alpha = 0.45f),
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.widthIn(max = 140.dp),
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun TypingDots() {
+    val infiniteTransition = rememberInfiniteTransition(label = "typing-dots")
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        repeat(3) { i ->
+            val offsetY by infiniteTransition.animateFloat(
+                initialValue = 0f,
+                targetValue = -4f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(
+                        durationMillis = 360,
+                        delayMillis = i * 120,
+                        easing = FastOutSlowInEasing,
+                    ),
+                    repeatMode = RepeatMode.Reverse,
+                ),
+                label = "typing-dot-$i",
+            )
+            Box(
+                Modifier
+                    .size(6.dp)
+                    .graphicsLayer { translationY = offsetY }
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.7f)),
+            )
         }
     }
 }
@@ -900,8 +990,6 @@ private fun ChatMessageRow(
     isMine: Boolean,
     showHeader: Boolean,
     showAvatar: Boolean,
-    isScrolling: Boolean,
-    isStickerVisible: Boolean,
     isHighlighted: Boolean = false,
     onProfileClick: () -> Unit,
     onImageClick: (ChatImageAttachment) -> Unit,
@@ -1041,7 +1129,9 @@ private fun ChatMessageRow(
                         avatarSize = 36.dp,
                         contentDescription = message.username,
                         userId = message.userId,
-                        playVideo = !isScrolling,
+                        // List: static poster + frozen frame (video/APNG play only in member sheet).
+                        playVideo = false,
+                        animateFrames = false,
                     )
                 } else {
                     // Invisible spacer to keep bubble alignment consistent
@@ -1111,7 +1201,7 @@ private fun ChatMessageRow(
                         }
                         StickerInline(
                             sticker = message.metadata.sticker,
-                            playAnimation = isStickerVisible,
+                            playAnimation = false,
                         )
                         Text(
                             text = formatChatTimestamp(message.createdAt),
@@ -1203,7 +1293,8 @@ private fun ChatMessageRow(
                                 )
                             }
                             message.metadata.sticker?.let { sticker ->
-                                StickerInline(sticker = sticker, playAnimation = isStickerVisible)
+                                // Thumbnails only in the list — webm ExoPlayers were a major scroll jank source.
+                                StickerInline(sticker = sticker, playAnimation = false)
                             }
                             Text(
                                 text = formatChatTimestamp(message.createdAt),
@@ -1247,7 +1338,8 @@ private fun ChatMessageRow(
                         avatarSize = 36.dp,
                         contentDescription = message.username,
                         userId = message.userId,
-                        playVideo = !isScrolling,
+                        playVideo = false,
+                        animateFrames = false,
                     )
                 } else {
                     // Invisible spacer to keep bubble alignment consistent

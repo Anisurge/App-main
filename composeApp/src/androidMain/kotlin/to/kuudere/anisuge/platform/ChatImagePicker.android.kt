@@ -23,6 +23,8 @@ actual fun rememberChatImagePicker(
     val launcher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent(),
     ) { uri: Uri? ->
+        // Always end suppress after the system picker returns (success or cancel).
+        AppLockController.endTransientLeave()
         if (uri == null) {
             onResult(null)
             return@rememberLauncherForActivityResult
@@ -36,7 +38,11 @@ actual fun rememberChatImagePicker(
             }
         }
     }
-    return { launcher.launch(if (allowVideo) "*/*" else "image/*") }
+    return {
+        // Gallery / documents leave the process (ProcessLifecycle onStop) — don't treat as lock.
+        AppLockController.beginTransientLeave()
+        launcher.launch(if (allowVideo) "*/*" else "image/*")
+    }
 }
 
 private fun readChatImage(uri: Uri, allowVideo: Boolean): ChatImagePick? {

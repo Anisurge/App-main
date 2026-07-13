@@ -16,6 +16,7 @@ import io.github.lugf027.apng.rememberApngPainter
 actual fun ApngBytesOverlay(
     bytes: ByteArray,
     modifier: Modifier,
+    isPlaying: Boolean,
 ) {
     val spec = remember(bytes) {
         ApngCompositionSpec.Bytes(bytes, "chat_frame_${bytes.hashCode()}")
@@ -27,18 +28,20 @@ actual fun ApngBytesOverlay(
 
     val animationState = animateApngCompositionAsState(
         composition = composition,
-        isPlaying = true,
+        isPlaying = isPlaying,
         restartOnPlay = true,
         reverseOnRepeat = false,
         clipSpec = null,
         speed = 1f,
-        iterations = Apng.IterateForever,
+        iterations = if (isPlaying) Apng.IterateForever else 1,
         cancellationBehavior = ApngCancellationBehavior.Immediately,
     )
 
     val painter = rememberApngPainter(
         composition = composition,
-        progress = { animationState.progress },
+        progress = {
+            if (isPlaying) animationState.progress else 0f
+        },
     )
 
     Image(

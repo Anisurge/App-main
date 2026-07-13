@@ -132,9 +132,9 @@ fun SecurityTab(
                     icon = Icons.Default.Lock,
                     title = "App lock",
                     subtitle = if (appLockEnabled) {
-                        "On — unlock with biometrics when you return"
+                        "On — unlock once when you open the app (not when switching apps)"
                     } else {
-                        "Off — require fingerprint or face after leaving the app"
+                        "Off — no fingerprint or face check on open"
                     },
                     checked = appLockEnabled,
                     onCheckedChange = onAppLockChange,

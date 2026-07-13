@@ -3,9 +3,6 @@ package com.r3ap3redit.anisurgex
 import android.app.ActivityManager
 import android.app.Application
 import android.content.ComponentCallbacks2
-import androidx.lifecycle.DefaultLifecycleObserver
-import androidx.lifecycle.LifecycleOwner
-import androidx.lifecycle.ProcessLifecycleOwner
 import coil3.ImageLoader
 import coil3.memory.MemoryCache
 import coil3.SingletonImageLoader
@@ -15,7 +12,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import com.r3ap3redit.anisurgex.data.services.AnimatedFrameBytesCache
-import com.r3ap3redit.anisurgex.platform.AppLockController
 import com.r3ap3redit.anisurgex.platform.androidAppContext
 
 class AnisurgeApplication : Application() {
@@ -27,22 +23,8 @@ class AnisurgeApplication : Application() {
         // Initialize context for DataStore access before any Activity/Service runs
         androidAppContext = applicationContext
 
-        // App lock: when process goes to background with lock enabled + session, require unlock.
-        ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
-            override fun onStop(owner: LifecycleOwner) {
-                applicationScope.launch {
-                    try {
-                        val enabled = AppComponent.settingsStore.getAppLockEnabled()
-                        val session = AppComponent.sessionStore.get()
-                        if (enabled && session != null && AppComponent.sessionStore.isValid(session)) {
-                            AppLockController.markLocked()
-                        }
-                    } catch (e: Exception) {
-                        android.util.Log.w("AppLock", "onStop lock check failed: ${e.message}")
-                    }
-                }
-            }
-        })
+        // App lock only on cold start (see AppLockController.ensureLockedForNewProcess).
+        // Do not lock on app switch / ProcessLifecycle onStop — that broke pickers and annoyed users.
 
         // Initialize Coil with memory limits to prevent OOM on low-RAM devices (4GB budget phones)
         // This addresses OOM crashes by reducing the default ~25% heap memory cache.

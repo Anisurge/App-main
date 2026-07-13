@@ -25,6 +25,7 @@ fun ShopFramePreview(
     modifier: Modifier = Modifier,
     contentDescription: String? = null,
     cacheKey: String? = null,
+    isPlaying: Boolean = true,
 ) {
     val resolved = remember(frameUrl) { resolveProfileMediaUrl(frameUrl) }
     if (resolved == null) return
@@ -33,6 +34,7 @@ fun ShopFramePreview(
         cacheKey = cacheKey,
         modifier = modifier,
         contentDescription = contentDescription,
+        isPlaying = isPlaying,
     )
 }
 
@@ -42,6 +44,8 @@ fun AnimatedFrameUrlPreview(
     modifier: Modifier = Modifier,
     contentDescription: String? = null,
     cacheKey: String? = null,
+    /** Chat/message lists pass false so APNG does not recompose every frame while scrolling. */
+    isPlaying: Boolean = true,
 ) {
     var bytes by remember(url, cacheKey) {
         mutableStateOf(AnimatedFrameBytesCache.peekMemory(url))
@@ -84,6 +88,7 @@ fun AnimatedFrameUrlPreview(
             ApngBytesOverlay(
                 bytes = bytes!!,
                 modifier = Modifier.fillMaxSize(),
+                isPlaying = isPlaying,
             )
         }
     }

@@ -11,6 +11,8 @@ fun AnimatedProfileOverlay(
     modifier: Modifier = Modifier,
     contentDescription: String? = null,
     cacheKey: String? = null,
+    /** When false, show a static first frame (message lists / scroll). */
+    isPlaying: Boolean = true,
 ) {
     val resolved = resolveProfileMediaUrl(url) ?: return
     if (isAnimatedFrameAssetUrl(resolved)) {
@@ -19,12 +21,14 @@ fun AnimatedProfileOverlay(
             cacheKey = cacheKey,
             modifier = modifier,
             contentDescription = contentDescription,
+            isPlaying = isPlaying,
         )
     } else if (isAnimatedProfileOverlayUrl(resolved)) {
         PlatformAnimatedProfileOverlay(
             url = resolved,
             modifier = modifier,
             contentDescription = contentDescription,
+            isPlaying = isPlaying,
         )
     } else {
         AsyncImage(
@@ -40,4 +44,5 @@ expect fun PlatformAnimatedProfileOverlay(
     url: String,
     modifier: Modifier,
     contentDescription: String?,
+    isPlaying: Boolean = true,
 )

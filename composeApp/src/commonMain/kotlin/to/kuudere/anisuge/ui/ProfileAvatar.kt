@@ -34,8 +34,16 @@ fun ProfileAvatar(
     backgroundColor: Color = Color(0xFF222222),
     /** When false, skips the bundled test APNG (shop previews & owned frames). */
     showBundledTestFrame: Boolean = true,
-    /** Tiny scrolling lists keep this off to avoid spawning many video players. */
+    /**
+     * When false, never mounts a video player — uses a static poster for video PFPs.
+     * Message lists / LazyColumns must pass false (ExoPlayer × N kills scroll).
+     */
     playVideo: Boolean = true,
+    /**
+     * When false, shop APNG/GIF frames hold the first frame (no per-frame recomposition).
+     * Message lists should pass false; profile sheets can leave true.
+     */
+    animateFrames: Boolean = true,
 ) {
     val hasEquippedFrame = !frameUrl.isNullOrBlank() || !outerFrameUrl.isNullOrBlank()
     val showTestFrame = USE_TEST_CHAT_FRAME && showBundledTestFrame && !hasEquippedFrame
@@ -63,6 +71,7 @@ fun ProfileAvatar(
                         cacheKey = outerFrameCacheKey ?: frameCacheKey,
                         modifier = Modifier.size(outerSize),
                         contentDescription = null,
+                        isPlaying = animateFrames,
                     )
                 }
                 ProfileAvatarContent(
@@ -79,6 +88,7 @@ fun ProfileAvatar(
                         cacheKey = frameCacheKey,
                         modifier = Modifier.size(ringSize),
                         contentDescription = null,
+                        isPlaying = animateFrames,
                     )
                 }
             }
@@ -135,14 +145,15 @@ private fun ProfileAvatarContent(
                     url = resolved,
                     modifier = Modifier.fillMaxSize(),
                     contentDescription = contentDescription,
+                    play = true,
                 )
             }
             isProfileVideoUrl(resolved) -> {
-                Icon(
-                    Icons.Default.Person,
+                // No ExoPlayer in scrolling lists — lightweight poster only.
+                ProfileVideoPoster(
+                    url = resolved,
+                    modifier = Modifier.fillMaxSize(),
                     contentDescription = contentDescription,
-                    tint = placeholderTint,
-                    modifier = Modifier.fillMaxSize(0.55f),
                 )
             }
             else -> {
@@ -160,6 +171,18 @@ private fun ProfileAvatarContent(
 /** Looping muted profile video (mp4/webm). Platform actual uses the video player when available. */
 @Composable
 expect fun ProfileVideoAvatar(
+    url: String,
+    modifier: Modifier = Modifier,
+    contentDescription: String? = null,
+    /** When false, keep the last frame visible but pause decoding (chat scroll). */
+    play: Boolean = true,
+)
+
+/**
+ * Static first-frame poster for video PFPs (message lists). Avoids mounting ExoPlayer/MPV.
+ */
+@Composable
+expect fun ProfileVideoPoster(
     url: String,
     modifier: Modifier = Modifier,
     contentDescription: String? = null,

@@ -424,6 +424,16 @@ fun App(
                 }
                 .first()
 
+            // Cold-start app lock: wait until unlocked so anisurgex:// / notification
+            // deep links apply after biometrics (warm switch never re-locks).
+            if (AppComponent.settingsStore.getAppLockEnabled()) {
+                AppLockController.ensureLockedForNewProcess()
+                deepLinkLog("pending deep link wait app unlock id=${launch.id}")
+                snapshotFlow { AppLockController.needsUnlock.value }
+                    .filter { needs -> !needs }
+                    .first()
+            }
+
             val readyRoute = navController.currentDestination?.route
             deepLinkLog("nav ready route=$readyRoute → apply deep link type=${launch.type}")
 
@@ -968,6 +978,12 @@ fun App(
                 val appLockEnabled by AppComponent.settingsStore.appLockEnabledFlow.collectAsState(initial = false)
                 val onAuthOrSplash = navBackStackEntry?.destination?.route == Screen.Auth.route ||
                     navBackStackEntry?.destination?.route == Screen.Splash.route
+                // Cold start / first open with lock on: require unlock once per process.
+                LaunchedEffect(authState, appLockEnabled) {
+                    if (appLockEnabled && authState is SessionCheckResult.Valid) {
+                        AppLockController.ensureLockedForNewProcess()
+                    }
+                }
                 val showAppLock = needsAppUnlock &&
                     appLockEnabled &&
                     authState is SessionCheckResult.Valid &&

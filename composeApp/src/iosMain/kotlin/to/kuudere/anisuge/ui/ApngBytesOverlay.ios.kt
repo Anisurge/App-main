@@ -12,7 +12,9 @@ import org.jetbrains.skia.Image
 actual fun ApngBytesOverlay(
     bytes: ByteArray,
     modifier: Modifier,
+    isPlaying: Boolean,
 ) {
+    // iOS path already static (Skia first frame only).
     val image = remember(bytes) {
         runCatching { Image.makeFromEncoded(bytes) }.getOrNull()
     } ?: return

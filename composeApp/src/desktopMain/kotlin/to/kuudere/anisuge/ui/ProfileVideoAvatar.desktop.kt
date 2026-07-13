@@ -11,6 +11,7 @@ actual fun ProfileVideoAvatar(
     url: String,
     modifier: Modifier,
     contentDescription: String?,
+    play: Boolean,
 ) {
     val state = androidx.compose.runtime.remember(url) {
         VideoPlayerState(
@@ -26,9 +27,19 @@ actual fun ProfileVideoAvatar(
             ),
         )
     }
+    // Keep last frame when paused; resume must re-enable play (loop-file is set in config).
+    state.pauseRequested = !play
     VideoPlayerSurface(
         state = state,
         modifier = modifier,
-        onFinished = null,
+        // loop=true in config — still guard against end-of-file if MPV doesn't loop.
+        onFinished = if (play) {
+            {
+                state.seekTarget = 0.0
+                state.pauseRequested = false
+            }
+        } else {
+            null
+        },
     )
 }

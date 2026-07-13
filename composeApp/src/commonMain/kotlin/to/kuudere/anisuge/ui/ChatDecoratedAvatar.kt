@@ -6,7 +6,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-/** Chat message/profile avatar — uses [ProfileAvatar] (frames apply app-wide when enabled). */
+/**
+ * Chat message/profile avatar.
+ *
+ * List rows keep [playVideo]/[animateFrames] off so LazyColumn does not host
+ * ExoPlayers + looping APNGs (that was the main scroll jank source).
+ * Member sheets can pass both true for full cosmetics.
+ */
 @Composable
 fun ChatDecoratedAvatar(
     avatarUrl: String?,
@@ -17,7 +23,8 @@ fun ChatDecoratedAvatar(
     contentDescription: String? = null,
     /** Used to warm frame cache for this chatter's ring frame. */
     userId: String? = null,
-    playVideo: Boolean = true,
+    playVideo: Boolean = false,
+    animateFrames: Boolean = false,
 ) {
     // Never key ShopFrameCache by userId alone — that freezes the first equipped
     // frame forever after the user swaps cosmetics. URL-keyed cache is enough.
@@ -32,5 +39,6 @@ fun ChatDecoratedAvatar(
         contentDescription = contentDescription,
         showBundledTestFrame = false,
         playVideo = playVideo,
+        animateFrames = animateFrames,
     )
 }

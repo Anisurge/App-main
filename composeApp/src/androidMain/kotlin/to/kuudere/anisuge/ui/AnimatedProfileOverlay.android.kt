@@ -27,11 +27,29 @@ actual fun PlatformAnimatedProfileOverlay(
     url: String,
     modifier: Modifier,
     contentDescription: String?,
+    isPlaying: Boolean,
 ) {
     if (isAnimatedFrameAssetUrl(url) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-        ApngImageDecoderOverlay(url = url, modifier = modifier, contentDescription = contentDescription)
+        ApngImageDecoderOverlay(
+            url = url,
+            modifier = modifier,
+            contentDescription = contentDescription,
+            isPlaying = isPlaying,
+        )
     } else if (isProfileApngUrl(url) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-        ApngImageDecoderOverlay(url = url, modifier = modifier, contentDescription = contentDescription)
+        ApngImageDecoderOverlay(
+            url = url,
+            modifier = modifier,
+            contentDescription = contentDescription,
+            isPlaying = isPlaying,
+        )
+    } else if (!isPlaying) {
+        // Static Coil decode — avoid continuous GIF animation work in lists.
+        AsyncImage(
+            model = url,
+            contentDescription = contentDescription,
+            modifier = modifier,
+        )
     } else {
         AsyncImage(
             model = ImageRequest.Builder(LocalContext.current)
@@ -51,6 +69,7 @@ private fun ApngImageDecoderOverlay(
     modifier: Modifier,
     contentDescription: String?,
     cacheKey: String? = null,
+    isPlaying: Boolean = true,
 ) {
     var drawable by remember(url, cacheKey) { mutableStateOf<Drawable?>(null) }
 
@@ -62,18 +81,28 @@ private fun ApngImageDecoderOverlay(
                 ImageDecoder.decodeDrawable(ImageDecoder.createSource(bytes))
             }.getOrNull()
         }
-        if (decoded is AnimatedImageDrawable) {
-            decoded.repeatCount = AnimatedImageDrawable.REPEAT_INFINITE
-            decoded.start()
-        }
         drawable = decoded
+    }
+
+    DisposableEffect(drawable, isPlaying) {
+        val anim = drawable as? AnimatedImageDrawable
+        if (anim != null) {
+            if (isPlaying) {
+                anim.repeatCount = AnimatedImageDrawable.REPEAT_INFINITE
+                anim.start()
+            } else {
+                anim.stop()
+            }
+        }
+        onDispose {
+            (drawable as? AnimatedImageDrawable)?.stop()
+        }
     }
 
     var imageViewRef by remember { mutableStateOf<ImageView?>(null) }
 
     DisposableEffect(drawable, imageViewRef) {
         onDispose {
-            (drawable as? AnimatedImageDrawable)?.stop()
             imageViewRef?.setImageDrawable(null)
         }
     }

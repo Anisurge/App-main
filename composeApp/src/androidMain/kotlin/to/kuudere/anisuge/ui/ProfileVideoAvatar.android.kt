@@ -4,12 +4,15 @@ import android.view.ViewGroup
 import androidx.annotation.OptIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.database.StandaloneDatabaseProvider
@@ -30,17 +33,19 @@ actual fun ProfileVideoAvatar(
     url: String,
     modifier: Modifier,
     contentDescription: String?,
+    play: Boolean,
 ) {
     val context = LocalContext.current
+    val playState = rememberUpdatedState(play)
     val mediaSourceFactory = remember(context) {
         DefaultMediaSourceFactory(ProfileVideoCache.dataSourceFactory(context))
     }
     val player = remember(url) {
         val loadControl = DefaultLoadControl.Builder()
             .setBufferDurationsMs(
-                /* minBufferMs */ 1_000,
-                /* maxBufferMs */ 10_000,
-                /* bufferForPlaybackMs */ 200,
+                /* minBufferMs */ 1_500,
+                /* maxBufferMs */ 15_000,
+                /* bufferForPlaybackMs */ 250,
                 /* bufferForPlaybackAfterRebufferMs */ 500,
             )
             .setPrioritizeTimeOverSizeThresholds(true)
@@ -51,8 +56,9 @@ actual fun ProfileVideoAvatar(
             .setLoadControl(loadControl)
             .build()
             .apply {
+                // Single-item infinite loop (profile clips are ~4–6s).
                 repeatMode = Player.REPEAT_MODE_ONE
-                playWhenReady = true
+                playWhenReady = playState.value
                 volume = 0f
                 videoScalingMode = C.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING
                 setMediaItem(MediaItem.fromUri(url))
@@ -60,8 +66,53 @@ actual fun ProfileVideoAvatar(
             }
     }
 
+    // Belt-and-suspenders: some short WebM/MP4 streams hit ENDED without seamless REPEAT.
     DisposableEffect(player) {
-        onDispose { player.release() }
+        val listener = object : Player.Listener {
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == Player.STATE_ENDED && playState.value) {
+                    player.repeatMode = Player.REPEAT_MODE_ONE
+                    player.seekTo(0L)
+                    player.playWhenReady = true
+                    player.play()
+                }
+            }
+
+            override fun onPlayerError(error: PlaybackException) {
+                // Recover transient decode/cache errors so the avatar keeps looping.
+                player.repeatMode = Player.REPEAT_MODE_ONE
+                player.seekTo(0L)
+                player.prepare()
+                if (playState.value) {
+                    player.playWhenReady = true
+                    player.play()
+                }
+            }
+        }
+        player.addListener(listener)
+        onDispose {
+            player.removeListener(listener)
+            player.release()
+        }
+    }
+
+    // Keep play/pause in sync when parent toggles (member sheet vs static list).
+    LaunchedEffect(play, player) {
+        player.repeatMode = Player.REPEAT_MODE_ONE
+        player.volume = 0f
+        if (play) {
+            if (player.playbackState == Player.STATE_ENDED ||
+                player.playbackState == Player.STATE_IDLE
+            ) {
+                player.seekTo(0L)
+                if (player.playbackState == Player.STATE_IDLE) player.prepare()
+            }
+            player.playWhenReady = true
+            player.play()
+        } else {
+            player.playWhenReady = false
+            player.pause()
+        }
     }
 
     AndroidView(
@@ -72,6 +123,8 @@ actual fun ProfileVideoAvatar(
                 resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM
                 isClickable = false
                 isFocusable = false
+                setShutterBackgroundColor(android.graphics.Color.TRANSPARENT)
+                setKeepContentOnPlayerReset(true)
                 contentDescription?.let { this.contentDescription = it }
                 layoutParams = ViewGroup.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
@@ -81,8 +134,11 @@ actual fun ProfileVideoAvatar(
         },
         update = { view ->
             if (view.player !== player) view.player = player
+            player.repeatMode = Player.REPEAT_MODE_ONE
             player.volume = 0f
-            player.playWhenReady = true
+            if (play) {
+                player.playWhenReady = true
+            }
         },
         modifier = modifier,
     )

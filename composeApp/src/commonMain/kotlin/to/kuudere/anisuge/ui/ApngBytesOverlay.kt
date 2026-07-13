@@ -8,4 +8,6 @@ import androidx.compose.ui.Modifier
 expect fun ApngBytesOverlay(
     bytes: ByteArray,
     modifier: Modifier,
+    /** When false, holds the first frame (list scroll) instead of looping every composition frame. */
+    isPlaying: Boolean = true,
 )
