@@ -188,7 +188,7 @@ fun AnimeInfoScreen(
             infoService = com.r3ap3redit.anisurgex.AppComponent.infoService,
             serverRepository = com.r3ap3redit.anisurgex.AppComponent.serverRepository,
             onDismiss = { selectedEpisodeForDownload = null },
-            onStartDownload = { server, subtitleLabels, audioLang, downloadFonts, headers, m3u8Url, preferBatchDub ->
+            onStartDownload = { server, subtitleLabels, audioLang, downloadFonts, headers, m3u8Url, preferBatchDub, subtitleTracks ->
                 val title = state.details!!.title.displayTitle(preferRomajiAnimeTitles)
                 com.r3ap3redit.anisurgex.utils.DownloadManager.startDownload(
                     animeId = state.details!!.id,
@@ -204,6 +204,7 @@ fun AnimeInfoScreen(
                     m3u8Url = m3u8Url,
                     preferBatchDub = preferBatchDub,
                     useParallelSegments = isPremiumUser,
+                    subtitleTracks = subtitleTracks,
                 )
             }
         )

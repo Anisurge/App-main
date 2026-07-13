@@ -219,7 +219,12 @@ actual suspend fun muxToMkv(
         args.add("-c:v"); args.add("copy")
         args.add("-c:a"); args.add("copy")
         if (subtitles.isNotEmpty()) {
-            args.add("-c:s"); args.add("copy")
+            // VTT softsubs (anikoto-m3 / aniko-sc) cannot bitstream-copy into MKV; re-encode to SRT.
+            // ASS/SSA already works with copy, but srt encoder accepts both.
+            val hasVtt = subtitles.any { (path, _) ->
+                path.endsWith(".vtt", ignoreCase = true) || path.endsWith(".webvtt", ignoreCase = true)
+            }
+            args.add("-c:s"); args.add(if (hasVtt) "srt" else "copy")
         }
         args.add(outputPath)
 

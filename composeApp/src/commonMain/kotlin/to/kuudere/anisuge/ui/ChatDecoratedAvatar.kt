@@ -9,9 +9,9 @@ import androidx.compose.ui.unit.dp
 /**
  * Chat message/profile avatar.
  *
- * List rows keep [playVideo]/[animateFrames] off so LazyColumn does not host
- * ExoPlayers + looping APNGs (that was the main scroll jank source).
- * Member sheets can pass both true for full cosmetics.
+ * Defaults play looping video PFPs + APNG frames. Call sites that mount many
+ * avatars at once (dense grids) can still pass false for either flag.
+ * Community chat only shows one avatar per user group, so playback is fine.
  */
 @Composable
 fun ChatDecoratedAvatar(
@@ -23,8 +23,8 @@ fun ChatDecoratedAvatar(
     contentDescription: String? = null,
     /** Used to warm frame cache for this chatter's ring frame. */
     userId: String? = null,
-    playVideo: Boolean = false,
-    animateFrames: Boolean = false,
+    playVideo: Boolean = true,
+    animateFrames: Boolean = true,
 ) {
     // Never key ShopFrameCache by userId alone — that freezes the first equipped
     // frame forever after the user swaps cosmetics. URL-keyed cache is enough.

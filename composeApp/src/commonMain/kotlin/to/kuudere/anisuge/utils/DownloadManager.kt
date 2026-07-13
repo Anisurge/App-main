@@ -31,10 +31,17 @@ import com.r3ap3redit.anisurgex.extensions.resolvedForDownload
 import com.r3ap3redit.anisurgex.platform.KmpFileSystem
 import com.r3ap3redit.anisurgex.platform.isAndroidPlatform
 import com.r3ap3redit.anisurgex.data.models.BatchScrapeResponse
+import com.r3ap3redit.anisurgex.data.models.asHttpHeaderMap
 import kotlinx.coroutines.Job
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.encodeToString
+
+@Serializable
+data class DownloadSubtitleTrack(
+    val url: String,
+    val label: String,
+)
 
 @Serializable
 data class DownloadTask(
@@ -57,6 +64,8 @@ data class DownloadTask(
     val serverId: String? = null,
     val anilistId: Int? = null,
     val selectedSubtitleLabels: List<String> = emptyList(),
+    /** Prefetched softsub URLs (url+label) from the watch/info UI — avoids missing subs when re-scrape fails. */
+    val selectedSubtitleTracks: List<DownloadSubtitleTrack> = emptyList(),
     val audioLang: String? = null,
     val streamUrl: String? = null,
     val preferBatchDub: Boolean = false,
@@ -181,8 +190,13 @@ object DownloadManager {
         m3u8Url: String? = null,
         preferBatchDub: Boolean = false,
         useParallelSegments: Boolean = false,
+        /** Prefetched softsub tracks as (url, label). Preferred over re-scrape when non-empty. */
+        subtitleTracks: List<Pair<String, String>> = emptyList(),
     ) {
-        println("[DownloadManager] startDownload called: server=$server subtitleLabels=$subtitleLabels preferBatchDub=$preferBatchDub")
+        println(
+            "[DownloadManager] startDownload called: server=$server subtitleLabels=$subtitleLabels " +
+                "prefetchedSubs=${subtitleTracks.size} preferBatchDub=$preferBatchDub",
+        )
         val taskId = "${animeId}_$episodeNumber"
         val existing = tasks.value.find { it.id == taskId }
         when {
@@ -219,6 +233,7 @@ object DownloadManager {
                         m3u8Url,
                         preferBatchDub,
                         useParallelSegments,
+                        subtitleTracks,
                     )
                 }
                 return
@@ -227,6 +242,7 @@ object DownloadManager {
         enqueueDownload(
             taskId, animeId, anilistId, episodeNumber, title, coverImage,
             server, subtitleLabels, audioLang, downloadFonts, headers, m3u8Url, preferBatchDub, useParallelSegments,
+            subtitleTracks,
         )
     }
 
@@ -332,6 +348,7 @@ object DownloadManager {
         m3u8Url: String?,
         preferBatchDub: Boolean,
         useParallelSegments: Boolean,
+        subtitleTracks: List<Pair<String, String>> = emptyList(),
     ) {
         val newTask = DownloadTask(
             id = taskId,
@@ -345,6 +362,9 @@ object DownloadManager {
             serverId = server,
             anilistId = anilistId,
             selectedSubtitleLabels = subtitleLabels,
+            selectedSubtitleTracks = subtitleTracks.map { (url, label) ->
+                DownloadSubtitleTrack(url = url, label = label)
+            },
             audioLang = audioLang,
             streamUrl = m3u8Url,
             preferBatchDub = preferBatchDub,
@@ -471,7 +491,23 @@ object DownloadManager {
             try {
                 val m3u8Url: String
                 val currentHeaders: MutableMap<String, String>
-                var apiSubtitleTracks = emptyList<Pair<String, String>>()
+                // Prefer UI-prefetched softsubs (anikoto-m3/aniko-sc VTT on lostproject, etc.)
+                // so downloads still get captions when re-scrape fails or labels mismatch.
+                var apiSubtitleTracks: List<Pair<String, String>> =
+                    task.selectedSubtitleTracks.map { it.url to it.label }
+
+                fun mergeSubtitleTracks(extra: List<Pair<String, String>>) {
+                    if (extra.isEmpty()) return
+                    val seen = apiSubtitleTracks.map { it.first.trim() }.filter { it.isNotBlank() }.toMutableSet()
+                    val merged = apiSubtitleTracks.toMutableList()
+                    extra.forEach { (url, label) ->
+                        val key = url.trim()
+                        if (key.isBlank() || key in seen) return@forEach
+                        seen.add(key)
+                        merged.add(url to label)
+                    }
+                    apiSubtitleTracks = merged
+                }
 
                 if (!preResolvedM3u8.isNullOrBlank()) {
                     val extensionServer = com.r3ap3redit.anisurgex.extensions.parseExtensionServerId(server) != null
@@ -484,7 +520,7 @@ object DownloadManager {
                         )
                         m3u8Url = resolved.url
                         currentHeaders = resolved.headers
-                        apiSubtitleTracks = resolved.subtitleTracks
+                        mergeSubtitleTracks(resolved.subtitleTracks)
                     } else {
                         val unwrapped = com.r3ap3redit.anisurgex.extensions.resolveBridgeProxyStreamUrl(
                             preResolvedM3u8,
@@ -505,11 +541,18 @@ object DownloadManager {
                             }
                             val response = infoService.getVideoStream(anilistId, task.episodeNumber, apiServer)
                             val streamData = if (useDub) response?.dub else response?.sub
-                            apiSubtitleTracks = BatchSubtitleExtract.trackUrls(
-                                streamData,
-                                m3u8Url = m3u8Url,
+                            // Ensure Referer/UA from batch_scrape are present for lostproject VTT + mewstream HLS.
+                            streamData?.streams?.firstOrNull()?.headers?.asHttpHeaderMap()?.forEach { (k, v) ->
+                                currentHeaders.putIfAbsent(k, v)
+                            }
+                            mergeSubtitleTracks(
+                                BatchSubtitleExtract.trackUrls(
+                                    streamData,
+                                    m3u8Url = m3u8Url,
+                                ),
                             )
-                        } catch (_: Exception) {
+                        } catch (e: Exception) {
+                            downloadLog(taskId, "subtitle re-scrape failed (using prefetched=${apiSubtitleTracks.size}): ${e.message}")
                         }
                     }
                 } else {
@@ -522,7 +565,7 @@ object DownloadManager {
                         )
                         m3u8Url = resolved.url
                         currentHeaders = resolved.headers
-                        apiSubtitleTracks = resolved.subtitleTracks
+                        mergeSubtitleTracks(resolved.subtitleTracks)
                     } else {
                         val legacyDub = server.endsWith("-dub", ignoreCase = true)
                         val apiServer = if (legacyDub) server.dropLast(4) else server
@@ -592,7 +635,7 @@ object DownloadManager {
                         streamInfo.headers?.Referer?.let { currentHeaders["Referer"] = it }
                         streamInfo.headers?.userAgent?.let { currentHeaders["User-Agent"] = it }
                         streamInfo.headers?.Origin?.let { currentHeaders["Origin"] = it }
-                        apiSubtitleTracks = BatchSubtitleExtract.trackUrls(streamData, m3u8Url = m3u8Url)
+                        mergeSubtitleTracks(BatchSubtitleExtract.trackUrls(streamData, m3u8Url = m3u8Url))
                     }
                 }
 
@@ -651,12 +694,20 @@ object DownloadManager {
 
                 val subsToDownload = mutableListOf<Pair<String, String>>()
                 updateTask(taskId) { it.copy(status = "Downloading subtitles...") }
-                val filteredSubtitleTracks = if (subtitleLabels.isNotEmpty()) {
-                    apiSubtitleTracks.filter { (_, label) -> label in subtitleLabels }
-                } else apiSubtitleTracks
+                val labelSet = subtitleLabels.map { it.trim().lowercase() }.filter { it.isNotEmpty() }.toSet()
+                val filteredSubtitleTracks = if (labelSet.isNotEmpty()) {
+                    val matched = apiSubtitleTracks.filter { (_, label) ->
+                        label.trim().lowercase() in labelSet
+                    }
+                    // If labels were requested but none matched (e.g. "English" vs "eng"), keep all tracks
+                    // so softsubs still download for mewstream-family servers.
+                    if (matched.isNotEmpty()) matched else apiSubtitleTracks
+                } else {
+                    apiSubtitleTracks
+                }
                 downloadLog(
                     taskId,
-                    "subtitle sources: apiTracks=${apiSubtitleTracks.size} filtered=${filteredSubtitleTracks.size} subtitleLabels=${subtitleLabels}"
+                    "subtitle sources: apiTracks=${apiSubtitleTracks.size} filtered=${filteredSubtitleTracks.size} subtitleLabels=${subtitleLabels} headers=${currentHeaders.keys.joinToString(",")}",
                 )
                 collectDownloadedSubtitles(
                     epDir = epDir,
@@ -1298,10 +1349,14 @@ object DownloadManager {
 
         val mergedHeaders = selected.headers.toMutableMap()
         taskHeaders?.forEach { (key, value) -> mergedHeaders.putIfAbsent(key, value) }
+        // Pair order is (url, label) — matches BatchSubtitleExtract.trackUrls / collectDownloadedSubtitles.
         val subtitleTracks = extensionResult.videos
             .flatMap { it.subtitles }
-            .distinctBy { it.label }
-            .map { it.label to it.url }
+            .mapNotNull { sub ->
+                val url = sub.url.trim()
+                if (url.isBlank()) null else url to (sub.label.ifBlank { "Default" })
+            }
+            .distinctBy { it.first }
 
         return ExtensionDownloadStream(
             url = selected.url,
@@ -1348,8 +1403,11 @@ object DownloadManager {
         headers: Map<String, String>,
     ): Pair<String, String>? {
         val requestHeaders = headers.toMutableMap()
-        if (!requestHeaders.containsKey("Origin")) {
-            requestHeaders["Referer"]?.let { requestHeaders["Origin"] = it }
+        // lostproject / mewstream softsubs require the stream Referer (e.g. megaplay.buzz).
+        // Do not invent Origin from Referer — some CF edges 403 when Origin is wrong.
+        if (requestHeaders.keys.none { it.equals("User-Agent", ignoreCase = true) }) {
+            requestHeaders["User-Agent"] =
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
         }
         return try {
             val rawBytes = httpClient.get(url) {
@@ -1360,6 +1418,13 @@ object DownloadManager {
                 return null
             }
             val head = rawBytes.decodeToString(0, minOf(rawBytes.size, 64))
+            // Reject HTML error pages (403 challenge, etc.) that would pollute the sidecar.
+            if (head.trimStart().startsWith("<!", ignoreCase = true) ||
+                head.contains("<html", ignoreCase = true)
+            ) {
+                println("[Download] subtitle got HTML error page ($label) — check Referer/headers")
+                return null
+            }
             if (head.contains("#EXTM3U", ignoreCase = true)) {
                 val bodyText = rawBytes.decodeToString()
                 val segments = parseSegments(url, bodyText)

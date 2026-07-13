@@ -1712,6 +1712,17 @@ private fun WatchEpisodeDownloadSheet(
         val resolved = stream ?: return
         val animeId = uiState.animeId.ifBlank { uiState.episodeData?.animeId.orEmpty() }
         val anilistId = uiState.episodeData?.anilistId ?: uiState.episodeData?.anime?.anilistId ?: 0
+        val prefetchedSubs = uiState.availableSubtitles.mapNotNull { sub ->
+            val url = sub.url?.trim().orEmpty()
+            if (url.isBlank()) return@mapNotNull null
+            val label = (sub.title ?: sub.resolvedLang)?.trim().orEmpty().ifBlank { "Default" }
+            if (selectedSubtitleLabels.isNotEmpty() &&
+                selectedSubtitleLabels.none { it.equals(label, ignoreCase = true) }
+            ) {
+                return@mapNotNull null
+            }
+            url to label
+        }
         com.r3ap3redit.anisurgex.utils.DownloadManager.startDownload(
             animeId = animeId,
             anilistId = anilistId,
@@ -1727,6 +1738,7 @@ private fun WatchEpisodeDownloadSheet(
             m3u8Url = resolved.url,
             preferBatchDub = audioMode == "dub",
             useParallelSegments = isPremiumUser,
+            subtitleTracks = prefetchedSubs,
         )
         onDismiss()
     }
@@ -4108,12 +4120,18 @@ private fun shouldUseLocalStreamProxy(url: String, apiServer: String = ""): Bool
     // playlist is on vivibebe.site / workers.dev — route the master through the proxy
     // so segment stripping applies to every HLS fragment request.
     val isAnitakuLike = apiServer.startsWith("anitaku", ignoreCase = true)
+    // anikoto-m3 / aniko-sc: mewstream master + lookaround segments with fake extensions
+    // that ignore HTTP Range — proxy rewrites playlists and full-fetches segments so live
+    // playback does not glitch (downloaded remux already played clean).
     return host.contains("flixcloud.cc") ||
             host.contains("fetch.flixcloud") ||
             HlsPngTsStrip.isDisguisedTsCdnHost(url) ||
             HlsPngTsStrip.isVibeplayerHlsHost(url) ||
             HlsPngTsStrip.isAnikageHlsHost(url) ||
             HlsPngTsStrip.isNekostreamHlsHost(url) ||
+            HlsPngTsStrip.isMewstreamHlsHost(url) ||
+            HlsPngTsStrip.isLookaroundSegmentHost(url) ||
+            HlsPngTsStrip.isAnikotoFamilyServer(apiServer) ||
             ProgressiveStreamAccel.shouldAccelerate(url) ||
             isAnitakuLike ||
             path.endsWith(".jpg") ||

@@ -1129,9 +1129,9 @@ private fun ChatMessageRow(
                         avatarSize = 36.dp,
                         contentDescription = message.username,
                         userId = message.userId,
-                        // List: static poster + frozen frame (video/APNG play only in member sheet).
-                        playVideo = false,
-                        animateFrames = false,
+                        // Visible avatars only (showAvatar); LazyColumn disposes off-screen players.
+                        playVideo = true,
+                        animateFrames = true,
                     )
                 } else {
                     // Invisible spacer to keep bubble alignment consistent
@@ -1338,8 +1338,8 @@ private fun ChatMessageRow(
                         avatarSize = 36.dp,
                         contentDescription = message.username,
                         userId = message.userId,
-                        playVideo = false,
-                        animateFrames = false,
+                        playVideo = true,
+                        animateFrames = true,
                     )
                 } else {
                     // Invisible spacer to keep bubble alignment consistent

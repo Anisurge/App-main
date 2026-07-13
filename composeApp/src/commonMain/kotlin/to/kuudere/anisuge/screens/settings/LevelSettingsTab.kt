@@ -65,7 +65,7 @@ private data class PerkItem(val level: Int, val title: String, val desc: String)
 
 private val XP_SOURCES = listOf(
     Triple("💬", "Chat Message", "+10 XP  ·  per message"),
-    Triple("📺", "Watch Episode", "+30 XP  ·  once per episode"),
+    Triple("📺", "Watch Episode", "+75 XP  ·  once per episode"),
     Triple("📆", "Daily Login", "+15 XP  ·  once per day"),
     Triple("🎮", "Game Win", "+10 XP  ·  per win"),
     Triple("📋", "Add Watchlist", "+5 XP  ·  once per anime"),

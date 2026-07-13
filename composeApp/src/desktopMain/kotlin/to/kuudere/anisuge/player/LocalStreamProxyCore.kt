@@ -160,7 +160,8 @@ internal class LocalStreamProxy {
             if (session.headers.keys.none { it.equals("Accept", ignoreCase = true) }) {
                 setRequestProperty("Accept", "*/*")
             }
-            if (!HlsPngTsStrip.isDisguisedTsCdnHost(targetUrl)) {
+            val skipUpstreamRange = HlsPngTsStrip.needsFullSegmentFetch(targetUrl)
+            if (!skipUpstreamRange) {
                 range?.let { setRequestProperty("Range", it) }
             }
         }
@@ -174,6 +175,9 @@ internal class LocalStreamProxy {
             val resolvedUrl = runCatching { connection.url?.toString() }.getOrNull() ?: targetUrl
             val isDisguised = HlsPngTsStrip.isDisguisedTsCdnHost(targetUrl) ||
                     HlsPngTsStrip.isDisguisedTsCdnHost(resolvedUrl)
+            val needsFullFetch = isDisguised ||
+                    HlsPngTsStrip.needsFullSegmentFetch(targetUrl) ||
+                    HlsPngTsStrip.needsFullSegmentFetch(resolvedUrl)
             val source = if (status >= 400) connection.errorStream else connection.inputStream
             if (source == null) {
                 writeStatus(output, status, connection.responseMessage ?: "OK")
@@ -238,6 +242,24 @@ internal class LocalStreamProxy {
                     )
                     output.write(slice)
                 }
+            } else if (needsFullFetch) {
+                val raw = source.use { it.readBytes() }
+                val slice = sliceForClientRange(raw, range)
+                val responseHeaders = buildSegmentResponseHeaders(
+                    upstreamStatus = status,
+                    clientRange = range,
+                    payloadSize = raw.size,
+                    upstreamAcceptRanges = "bytes",
+                )
+                writeHeaders(
+                    output,
+                    responseHeaders.status,
+                    responseHeaders.message,
+                    proxiedContentType(resolvedUrl, contentType),
+                    slice.size.toLong(),
+                    responseHeaders.extra,
+                )
+                output.write(slice)
             } else {
                 val responseHeaders = listOfNotNull(
                     connection.getHeaderField("Content-Range")?.let { "Content-Range" to it },
@@ -477,7 +499,9 @@ internal class LocalStreamProxy {
         val lowerUrl = targetUrl.substringBefore('?').lowercase()
         return when {
             lowerUrl.endsWith(".m3u8") -> "/playlist.m3u8"
-            lowerUrl.endsWith(".jpg") || lowerUrl.endsWith(".jpeg") -> "/segment.ts"
+            lowerUrl.endsWith(".vtt") || lowerUrl.endsWith(".webvtt") -> "/subs.vtt"
+            HlsPngTsStrip.isObfuscatedTsSegmentUrl(targetUrl) ||
+                lowerUrl.endsWith(".jpg") || lowerUrl.endsWith(".jpeg") -> "/segment.ts"
             else -> "/stream"
         }
     }
@@ -491,7 +515,9 @@ internal class LocalStreamProxy {
     private fun proxiedContentType(url: String, contentType: String): String {
         val lowerUrl = url.substringBefore('?').lowercase()
         return when {
-            lowerUrl.endsWith(".jpg") || lowerUrl.endsWith(".jpeg") -> "video/mp2t"
+            HlsPngTsStrip.isObfuscatedTsSegmentUrl(url) ||
+                HlsPngTsStrip.isLookaroundSegmentHost(url) ||
+                lowerUrl.endsWith(".jpg") || lowerUrl.endsWith(".jpeg") -> "video/mp2t"
             HlsPngTsStrip.isDisguisedTsCdnHost(url) -> "video/mp2t"
             else -> contentType.ifBlank { "application/octet-stream" }
         }

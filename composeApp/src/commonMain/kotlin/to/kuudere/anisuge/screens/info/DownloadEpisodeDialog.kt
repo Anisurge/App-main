@@ -66,7 +66,16 @@ fun DownloadEpisodeDialog(
     isSeasonBatch: Boolean = false,
     batchEpisodeCount: Int = 1,
     onDismiss: () -> Unit,
-    onStartDownload: (server: String, subtitleLabels: List<String>, audioLang: String?, downloadFonts: Boolean, headers: Map<String, String>?, m3u8Url: String?, preferBatchDub: Boolean) -> Unit
+    onStartDownload: (
+        server: String,
+        subtitleLabels: List<String>,
+        audioLang: String?,
+        downloadFonts: Boolean,
+        headers: Map<String, String>?,
+        m3u8Url: String?,
+        preferBatchDub: Boolean,
+        subtitleTracks: List<Pair<String, String>>,
+    ) -> Unit
 ) {
     val strings = LocalAppStrings.current
 
@@ -111,6 +120,20 @@ fun DownloadEpisodeDialog(
 
     val settingsStore = com.r3ap3redit.anisurgex.AppComponent.settingsStore
 
+    fun selectedSubtitleTracksForDownload(): List<Pair<String, String>> {
+        val all = com.r3ap3redit.anisurgex.utils.BatchSubtitleExtract.fromStreamSection(batchStreamSection)
+        val labels = selectedSubtitleLabels
+        return all.mapNotNull { sub ->
+            val url = sub.url?.trim().orEmpty()
+            if (url.isBlank()) return@mapNotNull null
+            val label = (sub.title ?: sub.resolvedLang)?.trim().orEmpty().ifBlank { "Default" }
+            if (labels.isNotEmpty() && labels.none { it.equals(label, ignoreCase = true) }) {
+                return@mapNotNull null
+            }
+            url to label
+        }
+    }
+
     val launchDirectoryPicker = rememberDownloadDirectoryPicker { path ->
         if (path == null) {
             pendingDownloadParams = null
@@ -134,6 +157,7 @@ fun DownloadEpisodeDialog(
                         selectedQualityHeaders,
                         if (isSeasonBatch) null else selectedM3u8,
                         selectedSubDub == "dub",
+                        selectedSubtitleTracksForDownload(),
                     )
                     pendingDownloadParams = null
                 }
@@ -497,7 +521,8 @@ fun DownloadEpisodeDialog(
                     true,
                     headers,
                     selectedM3u8,
-                    selectedSubDub == "dub"
+                    selectedSubDub == "dub",
+                    selectedSubtitleTracksForDownload(),
                 )
                 pendingDownloadParams = null
             }
@@ -1006,6 +1031,7 @@ fun DownloadEpisodeDialog(
                                                 selectedDownloadHeaders,
                                                 if (isSeasonBatch) null else selectedM3u8,
                                                 selectedSubDub == "dub",
+                                                selectedSubtitleTracksForDownload(),
                                             )
                                         }
                                     }

@@ -33,6 +33,51 @@ object HlsPngTsStrip {
         return host.contains("anikage")
     }
 
+    /**
+     * anikoto-m3 / aniko-sc master playlists (mewstream). Segments usually live on a separate
+     * obfuscated host (lookaround.click) with fake extensions (.jpg/.html/.js/…) but raw MPEG-TS.
+     */
+    fun isMewstreamHlsHost(url: String): Boolean {
+        val host = urlHost(url)
+        return host.contains("mewstream.buzz") || host.contains("mewstream.")
+    }
+
+    /** Segment CDN for mewstream-family masters — ignores HTTP Range and lies about Content-Type. */
+    fun isLookaroundSegmentHost(url: String): Boolean {
+        val host = urlHost(url)
+        return host.contains("lookaround.click") || host.contains("lookaround.")
+    }
+
+    /**
+     * Fake static-asset extensions used by mewstream segment CDNs for raw MPEG-TS payloads.
+     * Real images/scripts on other hosts are not matched unless the host is also known.
+     */
+    fun isObfuscatedTsSegmentUrl(url: String): Boolean {
+        if (!isLookaroundSegmentHost(url) && !isMewstreamHlsHost(url)) return false
+        val path = url.substringBefore('#').substringBefore('?').lowercase()
+        return path.endsWith(".jpg") || path.endsWith(".jpeg") || path.endsWith(".png") ||
+            path.endsWith(".webp") || path.endsWith(".gif") || path.endsWith(".ico") ||
+            path.endsWith(".html") || path.endsWith(".htm") || path.endsWith(".js") ||
+            path.endsWith(".css") || path.endsWith(".txt") || path.endsWith(".svg")
+    }
+
+    /**
+     * Upstream must not receive Range: these CDNs return a full body with 200 while advertising
+     * Accept-Ranges, which corrupts live demux when the player expected a partial response.
+     * Fetch whole payload and slice client-side in LocalStreamProxy instead.
+     */
+    fun needsFullSegmentFetch(url: String): Boolean {
+        return isDisguisedTsCdnHost(url) ||
+            isLookaroundSegmentHost(url) ||
+            isObfuscatedTsSegmentUrl(url)
+    }
+
+    fun isAnikotoFamilyServer(apiServer: String?): Boolean {
+        val id = apiServer.orEmpty()
+        return id.equals("anikoto-m3", ignoreCase = true) ||
+            id.equals("aniko-sc", ignoreCase = true)
+    }
+
     /** Proxied AES HLS (Anikage): Media3 export via local header proxy, not raw segment concat. */
     fun prefersRemoteHlsExport(apiServer: String?, masterUrl: String?): Boolean {
         if (apiServer.equals("anikage", ignoreCase = true)) return true
@@ -40,17 +85,24 @@ object HlsPngTsStrip {
         return false
     }
 
-    /** Anitaku / vibeplayer HLS: download segments locally and remux; skip Media3 remote playlist export. */
+    /** Anitaku / vibeplayer / mewstream HLS: download segments locally and remux; skip Media3 remote playlist export. */
     fun prefersLocalSegmentMux(
         masterUrl: String?,
         segmentUrls: List<String> = emptyList(),
         apiServer: String? = null,
     ): Boolean {
         if (apiServer.equals("anitaku", ignoreCase = true)) return true
+        if (isAnikotoFamilyServer(apiServer)) return true
         if (masterUrl != null && isVibeplayerHlsHost(masterUrl)) return true
+        if (masterUrl != null && isMewstreamHlsHost(masterUrl)) return true
         if (prefersRemoteHlsExport(apiServer, masterUrl)) return false
-        return segmentUrls.any { isDisguisedTsCdnHost(it) }
+        return segmentUrls.any {
+            isDisguisedTsCdnHost(it) || isLookaroundSegmentHost(it) || isObfuscatedTsSegmentUrl(it)
+        }
     }
+
+    private fun urlHost(url: String): String =
+        url.substringAfter("://", "").substringBefore('/').lowercase()
 
     /** Resolve relative `/proxy/…` and `segment.ts` paths against the playlist URL. */
     fun resolvePlaylistUrl(playlistUrl: String, reference: String): String {

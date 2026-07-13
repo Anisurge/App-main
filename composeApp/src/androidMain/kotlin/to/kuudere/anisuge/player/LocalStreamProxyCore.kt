@@ -317,9 +317,11 @@ internal class LocalStreamProxy {
             if (session.headers.keys.none { it.equals("Accept", ignoreCase = true) }) {
                 setRequestProperty("Accept", "*/*")
             }
-            // Disguised PNG+TS segments must be fetched whole so we can strip the PNG prefix before
-            // honoring the player's byte range on the MPEG-TS payload.
-            if (!HlsPngTsStrip.isDisguisedTsCdnHost(targetUrl)) {
+            // Disguised PNG+TS and mewstream/lookaround segments must be fetched whole:
+            // those CDNs ignore Range (return 200 + full body), which corrupts demux when the
+            // player expected a partial response. We strip/slice on the full payload below.
+            val skipUpstreamRange = HlsPngTsStrip.needsFullSegmentFetch(targetUrl)
+            if (!skipUpstreamRange) {
                 range?.let { setRequestProperty("Range", it) }
             }
         }
@@ -333,8 +335,11 @@ internal class LocalStreamProxy {
             val resolvedUrl = runCatching { connection.url?.toString() }.getOrNull() ?: targetUrl
             val isDisguised = HlsPngTsStrip.isDisguisedTsCdnHost(targetUrl) ||
                     HlsPngTsStrip.isDisguisedTsCdnHost(resolvedUrl)
+            val needsFullFetch = isDisguised ||
+                    HlsPngTsStrip.needsFullSegmentFetch(targetUrl) ||
+                    HlsPngTsStrip.needsFullSegmentFetch(resolvedUrl)
             println(
-                "[LocalStreamProxy] fetch status=$status disguised=$isDisguised len=${connection.contentLengthLong} " +
+                "[LocalStreamProxy] fetch status=$status disguised=$isDisguised fullFetch=$needsFullFetch len=${connection.contentLengthLong} " +
                         "path=${targetUrl.substringBefore('?').takeLast(70)} resolved=${
                             resolvedUrl.substringBefore('?').takeLast(70)
                         }"
@@ -428,6 +433,25 @@ internal class LocalStreamProxy {
                     )
                     output.write(slice)
                 }
+            } else if (needsFullFetch) {
+                // mewstream/lookaround: raw MPEG-TS behind fake extensions + broken Range.
+                val raw = source.use { it.readBytes() }
+                val slice = sliceForClientRange(raw, range)
+                val responseHeaders = buildSegmentResponseHeaders(
+                    upstreamStatus = status,
+                    clientRange = range,
+                    payloadSize = raw.size,
+                    upstreamAcceptRanges = "bytes",
+                )
+                writeHeaders(
+                    output,
+                    responseHeaders.status,
+                    responseHeaders.message,
+                    proxiedContentType(resolvedUrl, contentType),
+                    slice.size.toLong(),
+                    responseHeaders.extra,
+                )
+                output.write(slice)
             } else {
                 val responseHeaders = listOfNotNull(
                     connection.getHeaderField("Content-Range")?.let { "Content-Range" to it },
@@ -785,7 +809,8 @@ internal class LocalStreamProxy {
             lowerUrl.endsWith(".m3u8") -> "/playlist.m3u8"
             lowerUrl.endsWith(".vtt") || lowerUrl.endsWith(".webvtt") -> "/subs.vtt"
             lowerUrl.endsWith(".srt") -> "/subs.vtt"
-            lowerUrl.endsWith(".jpg") || lowerUrl.endsWith(".jpeg") -> "/segment.ts"
+            HlsPngTsStrip.isObfuscatedTsSegmentUrl(targetUrl) ||
+                lowerUrl.endsWith(".jpg") || lowerUrl.endsWith(".jpeg") -> "/segment.ts"
             else -> "/stream"
         }
     }
@@ -799,7 +824,9 @@ internal class LocalStreamProxy {
     private fun proxiedContentType(url: String, contentType: String): String {
         val lowerUrl = url.substringBefore('?').lowercase()
         return when {
-            lowerUrl.endsWith(".jpg") || lowerUrl.endsWith(".jpeg") -> "video/mp2t"
+            HlsPngTsStrip.isObfuscatedTsSegmentUrl(url) ||
+                HlsPngTsStrip.isLookaroundSegmentHost(url) ||
+                lowerUrl.endsWith(".jpg") || lowerUrl.endsWith(".jpeg") -> "video/mp2t"
             HlsPngTsStrip.isDisguisedTsCdnHost(url) -> "video/mp2t"
             else -> contentType.ifBlank { "application/octet-stream" }
         }
