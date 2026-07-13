@@ -961,7 +961,11 @@ class WatchViewModel(
                     val masterHeaders = streamSection.streams.first().headers?.asHttpHeaderMap()
                     val variants = infoService.fetchHlsVariantQualities(masterUrl, masterHeaders)
                     if (variants.isNotEmpty()) {
-                        qualities = variants
+                        val masterStream = streamSection.streams.first()
+                        // Keep Auto (master) + explicit ladder entries.
+                        qualities = listOf("Auto" to masterUrl) + variants.filter {
+                            !it.first.equals("Auto", ignoreCase = true)
+                        }
                         // Also expand streamingData.sources so the player can resolve headers
                         // for each variant URL (needed by WatchScreen: streamHeaders lookup).
                         streamSection = com.r3ap3redit.anisurgex.data.models.BatchScrapeStreamData(
@@ -971,13 +975,25 @@ class WatchViewModel(
                             message = streamSection.message,
                             intro = streamSection.intro,
                             outro = streamSection.outro,
-                            streams = variants.map { (label, url) ->
-                                com.r3ap3redit.anisurgex.data.models.StreamInfo(
-                                    url = url,
-                                    quality = label,
-                                    headers = streamSection.streams.first().headers,
-                                    subtitles = streamSection.streams.first().subtitles,
+                            streams = buildList {
+                                add(
+                                    masterStream.copy(
+                                        url = masterUrl,
+                                        quality = "Auto",
+                                    ),
                                 )
+                                variants.forEach { (label, url) ->
+                                    if (!label.equals("Auto", ignoreCase = true)) {
+                                        add(
+                                            com.r3ap3redit.anisurgex.data.models.StreamInfo(
+                                                url = url,
+                                                quality = label,
+                                                headers = masterStream.headers,
+                                                subtitles = masterStream.subtitles,
+                                            ),
+                                        )
+                                    }
+                                }
                             },
                         )
                         println(
@@ -1125,23 +1141,28 @@ class WatchViewModel(
                 malId = malId,
             )
             if (!coroutineContext.isActive || generation != streamLoadGeneration) return
+            // Expand master HLS "auto" into 360p/720p/1080p like anikoto-m3 batch path.
+            val (expandedVideos, expandedFromMaster) = expandExtensionHlsQualities(result.videos)
+            val finalResult = result.copy(videos = expandedVideos)
             cachedStreamSection = null
-            cachedExtensionStreamResult = result
-            cachedExtensionVideos = result.videos
-            if (result.videos.size > 1) {
+            cachedExtensionStreamResult = finalResult
+            cachedExtensionVideos = expandedVideos
+            // Multi-stream picker only for distinct sources, not HLS quality ladder.
+            if (expandedVideos.size > 1 && !expandedFromMaster) {
                 _uiState.update {
                     it.copy(
                         isLoadingVideo = false,
                         loadingMessage = null,
                         pendingExtensionStreams = PendingExtensionStreams(
-                            sourceName = result.source.name,
-                            videos = result.videos,
+                            sourceName = finalResult.source.name,
+                            videos = expandedVideos,
                         ),
                     )
                 }
                 return
             }
-            applyExtensionStream(result, result.videos.firstOrNull(), generation)
+            val preferred = preferredExtensionVideo(expandedVideos)
+            applyExtensionStream(finalResult, preferred, generation)
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -1197,6 +1218,51 @@ class WatchViewModel(
         }.distinct()
     }
 
+    /**
+     * When an extension returns a single auto/master .m3u8 (Anokoto / MegaPlay),
+     * expand into per-resolution quality entries for the player quality menu.
+     * @return expanded list + whether we expanded from a master playlist
+     */
+    private suspend fun expandExtensionHlsQualities(
+        videos: List<ExtensionVideo>,
+    ): Pair<List<ExtensionVideo>, Boolean> {
+        if (videos.size != 1) return videos to false
+        val only = videos.first()
+        val quality = only.quality.ifBlank { "Auto" }
+        val url = only.url
+        if (!quality.equals("auto", ignoreCase = true) &&
+            !quality.equals("default", ignoreCase = true)
+        ) {
+            return videos to false
+        }
+        if (!url.contains(".m3u8", ignoreCase = true)) return videos to false
+        val variants = infoService.fetchHlsVariantQualities(url, only.headers)
+        if (variants.isEmpty()) return videos to false
+        // Keep master as "Auto" (player picks ladder), then explicit resolutions.
+        val expanded = buildList {
+            add(only.copy(quality = "Auto", url = url))
+            variants.forEach { (label, variantUrl) ->
+                val q = label.ifBlank { "?" }
+                if (!q.equals("Auto", ignoreCase = true)) {
+                    add(only.copy(url = variantUrl, quality = q))
+                }
+            }
+        }
+        println(
+            "[WatchVM] extension expanded auto HLS → ${expanded.joinToString { it.quality }}",
+        )
+        return expanded to true
+    }
+
+    private fun preferredExtensionVideo(videos: List<ExtensionVideo>): ExtensionVideo? {
+        if (videos.isEmpty()) return null
+        // Prefer explicit Auto (master) when present; else highest ladder entry.
+        videos.firstOrNull { it.quality.equals("Auto", ignoreCase = true) }?.let { return it }
+        return videos.maxByOrNull { video ->
+            Regex("""(\d{3,4})""").find(video.quality)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+        } ?: videos.first()
+    }
+
     private fun applyExtensionStream(
         result: ExtensionStreamResult,
         selectedVideo: ExtensionVideo?,
@@ -1204,7 +1270,23 @@ class WatchViewModel(
     ) {
         val video = selectedVideo ?: return
         if (generation != streamLoadGeneration) return
-        val streamingData = result.toStreamingData(video)
+        // Include all quality variants as sources so headers/subs resolve when switching quality.
+        val streamingData = result.toStreamingData(selectedVideo = null).let { full ->
+            // Prefer selected video first in sources for default playback resolution.
+            val ordered = buildList {
+                add(
+                    SourceData(
+                        quality = video.quality,
+                        url = video.url,
+                        headers = video.headers,
+                    ),
+                )
+                full.sources.orEmpty().forEach { src ->
+                    if (!src.url.equals(video.url, ignoreCase = true)) add(src)
+                }
+            }
+            full.copy(sources = ordered)
+        }
         val qualities = result.videos.mapNotNull { item ->
             item.url.takeIf { it.isNotBlank() }?.let { (item.quality.ifBlank { "Auto" }) to it }
         }

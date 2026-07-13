@@ -182,8 +182,9 @@ object HlsPngTsStrip {
             if (line.startsWith("#EXT-X-STREAM-INF", ignoreCase = true)) {
                 // Extract NAME="…" if present, else derive from RESOLUTION
                 val nameMatch = """NAME\s*=\s*"([^"]+)"""".toRegex(RegexOption.IGNORE_CASE).find(line)
+                // No trailing quote — RESOLUTION=1920x1080 is bare in HLS.
                 val resolutionMatch =
-                    """RESOLUTION\s*=\s*(\d+)x(\d+)"""".toRegex(RegexOption.IGNORE_CASE).find(line)
+                    """RESOLUTION\s*=\s*(\d+)x(\d+)""".toRegex(RegexOption.IGNORE_CASE).find(line)
                 val qualityLabel = nameMatch?.groupValues?.getOrNull(1)?.trim()
                     ?: resolutionMatch?.let { "${it.groupValues[2]}p" }
                     ?: "?"
@@ -199,7 +200,10 @@ object HlsPngTsStrip {
             }
             i++
         }
-        return result
+        // Highest resolution first (1080p → 720p → …) for default quality pick.
+        return result.sortedByDescending { (label, _) ->
+            Regex("""(\d{3,4})""").find(label)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+        }
     }
 
     private fun readUInt32Be(data: ByteArray, offset: Int): Int {
