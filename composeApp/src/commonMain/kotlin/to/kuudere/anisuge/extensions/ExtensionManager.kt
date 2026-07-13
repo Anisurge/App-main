@@ -353,12 +353,84 @@ class ExtensionManager(
     /** Direct search inside a specific installed extension (for standalone Aniyomi-like use). */
     suspend fun searchExtension(sourceId: String, query: String): List<ExtensionMedia> {
         val source = findInstalledSource(sourceId) ?: return emptyList()
+        // Anisurge packs resolve by AniList/MAL + episode — no title search.
+        if (source.isAnisurgePack()) return emptyList()
         if (!source.isBridgeCapableOnPlatform()) return emptyList()
         return try {
             runtime.search(source, query).distinctBy { it.url }
         } catch (e: Exception) {
             println("[ExtensionManager] direct search failed: ${e.message}")
             emptyList()
+        }
+    }
+
+    /**
+     * Smoke-test an installed source for the Extensions UI bug/test button.
+     * ANISURGE packs: resolve a known AniList title (Demon Slayer ep 1).
+     * Other engines: title search for "Demon Slayer".
+     */
+    suspend fun testInstalledSource(sourceId: String): String {
+        val source = findInstalledSource(sourceId)
+            ?: return "❌ Extension is not installed"
+        return if (source.isAnisurgePack()) {
+            testAnisurgePack(source)
+        } else {
+            testBridgeSearch(source)
+        }
+    }
+
+    private suspend fun testAnisurgePack(source: ExtensionSource): String {
+        // Kimetsu no Yaiba — widely mapped on MegaPlay / Anokoto.
+        val anilistId = 101922
+        val malId = 38000
+        val title = "Demon Slayer: Kimetsu no Yaiba"
+        return try {
+            val result = resolveStream(
+                animeId = "test-$anilistId",
+                titles = listOf(title),
+                episodeNumber = 1,
+                serverId = source.selectableServerId(dub = false),
+                synonyms = emptyList(),
+                anilistId = anilistId,
+                malId = malId,
+            )
+            val qualities = result.videos
+                .map { it.quality.ifBlank { "Auto" } }
+                .distinct()
+            val firstUrl = result.videos.firstOrNull()?.url?.takeLast(48).orEmpty()
+            buildString {
+                appendLine("✅ ${source.name} OK")
+                appendLine()
+                appendLine("Test: $title ep 1 (AniList $anilistId)")
+                appendLine("Streams: ${result.videos.size}")
+                if (qualities.isNotEmpty()) {
+                    appendLine("Qualities: ${qualities.joinToString()}")
+                }
+                if (firstUrl.isNotBlank()) {
+                    appendLine("Sample: …$firstUrl")
+                }
+            }.trimEnd()
+        } catch (e: Exception) {
+            val detail = e.message?.takeIf { it.isNotBlank() } ?: e::class.simpleName ?: "error"
+            "❌ ${source.name} failed\n\n$detail"
+        }
+    }
+
+    private suspend fun testBridgeSearch(source: ExtensionSource): String {
+        return try {
+            val q = "Demon Slayer"
+            val results = searchExtension(source.selectableServerId(), q)
+            if (results.isNotEmpty()) {
+                buildString {
+                    appendLine("✅ Found ${results.size} results")
+                    appendLine()
+                    results.take(5).forEach { appendLine("• ${it.title}") }
+                }.trimEnd()
+            } else {
+                "❌ No results for '$q'"
+            }
+        } catch (e: Exception) {
+            "❌ ${e.message ?: "Extension error"}"
         }
     }
 

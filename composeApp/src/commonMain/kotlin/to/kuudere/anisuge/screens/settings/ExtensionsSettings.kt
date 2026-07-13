@@ -108,6 +108,7 @@ import com.r3ap3redit.anisurgex.extensions.ExtensionManager
 import com.r3ap3redit.anisurgex.extensions.ExtensionRepository
 import com.r3ap3redit.anisurgex.extensions.ExtensionSource
 import com.r3ap3redit.anisurgex.extensions.ExtensionRuntimeState
+import com.r3ap3redit.anisurgex.extensions.isAnisurgePack
 import com.r3ap3redit.anisurgex.theme.AppColors
 
 private const val DeleteAnimDurationMs = 280L
@@ -743,20 +744,17 @@ private fun ExtensionSourceCard(
                         contentDesc = "Test extension",
                         onClick = {
                             coroutineScope.launch {
-                                testDialog = "Searching..."
-                                try {
-                                    val q = "Demon Slayer"
-                                    val results = AppComponent.extensionManager.searchExtension(
-                                        source.selectableServerId(), q
+                                testDialog = if (source.isAnisurgePack()) {
+                                    "Resolving test stream…"
+                                } else {
+                                    "Searching…"
+                                }
+                                testDialog = runCatching {
+                                    AppComponent.extensionManager.testInstalledSource(
+                                        source.selectableServerId(),
                                     )
-                                    testDialog =
-                                        if (results.isNotEmpty())
-                                            "✅ Found ${results.size} results\n\n${
-                                                results.take(5).joinToString("\n") { "• ${it.title}" }
-                                            }"
-                                        else "❌ No results for '$q'"
-                                } catch (e: Exception) {
-                                    testDialog = "❌ ${e.message ?: "Extension error"}"
+                                }.getOrElse { e ->
+                                    "❌ ${e.message ?: "Extension error"}"
                                 }
                             }
                         },
