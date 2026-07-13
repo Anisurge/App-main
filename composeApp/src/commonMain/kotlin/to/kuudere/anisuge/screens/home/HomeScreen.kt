@@ -278,6 +278,27 @@ fun HomeScreen(
         mutableStateOf(initial)
     }
     var prevTabIndex by remember { mutableStateOf(0) }
+    // Deep links that re-navigate to home?tab=… / settingsTab=… must switch tabs even when
+    // Home is already in the back stack (launchSingleTop updates args, not initial remember).
+    LaunchedEffect(startOnDownloads, startTab, startSettingsTab) {
+        val target = when {
+            startOnDownloads -> AnisugTab.Downloads
+            !startTab.isNullOrBlank() ->
+                AnisugTab.entries.firstOrNull { it.name.equals(startTab, ignoreCase = true) }
+            else -> null
+        }
+        if (target != null && currentTab != target) {
+            prevTabIndex = AnisugTab.entries.indexOf(currentTab)
+            currentTab = target
+        }
+        if (startSettingsTab != null) {
+            initialSettingsTab = startSettingsTab
+            if (target == AnisugTab.Settings || currentTab == AnisugTab.Settings) {
+                settingsViewModel.onTabSelected(startSettingsTab)
+                settingsViewModel.openMobileSettingsDetail(startSettingsTab)
+            }
+        }
+    }
     var showWatchlistFor by remember { mutableStateOf<AnimeItem?>(null) }
     var showLogoutConfirm by remember { mutableStateOf(false) }
     var showDesktopLiveChat by rememberSaveable { mutableStateOf(false) }

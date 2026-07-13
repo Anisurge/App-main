@@ -36,6 +36,10 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import com.r3ap3redit.anisurgex.navigation.Screen
 import com.r3ap3redit.anisurgex.navigation.NotificationLaunch
+import com.r3ap3redit.anisurgex.navigation.PendingDeepLinkHolder
+import com.r3ap3redit.anisurgex.navigation.ResolvedDeepLink
+import com.r3ap3redit.anisurgex.navigation.resolveDeepLink
+import com.r3ap3redit.anisurgex.navigation.resolveDeepLinkUrl
 import com.r3ap3redit.anisurgex.data.models.SessionCheckResult
 import com.r3ap3redit.anisurgex.screens.auth.AuthScreen
 import com.r3ap3redit.anisurgex.screens.auth.AuthViewModel
@@ -120,74 +124,16 @@ private fun deepLinkLog(message: String) {
     println("[AnisurgeDeepLink] $message")
 }
 
-private fun isChatNotification(launch: NotificationLaunch): Boolean {
-    val t = launch.type.trim().uppercase().replace('-', '_')
-    if (t == "CHAT" || t == "CHAT_REPLY" || t == "CHAT_MENTION" || t == "LIVE_CHAT") return true
-    val url = launch.actionUrl.orEmpty()
-    return url.contains("://chat", ignoreCase = true) ||
-        url.contains("://live-chat", ignoreCase = true)
-}
-
-private fun messageIdFromLaunch(launch: NotificationLaunch): String? {
-    launch.messageId?.trim()?.takeIf { it.isNotBlank() }?.let { return it }
-    launch.referenceId?.trim()?.takeIf { it.isNotBlank() }?.let { return it }
-    val url = launch.actionUrl?.trim().orEmpty()
-    if (url.isEmpty()) return null
-    // anisurgex://chat?messageId=… (also message_id)
-    val q = url.substringAfter('?', missingDelimiterValue = "")
-    if (q.isEmpty()) return null
-    return q.split('&')
-        .mapNotNull { part ->
-            val eq = part.indexOf('=')
-            if (eq <= 0) return@mapNotNull null
-            val key = part.substring(0, eq)
-            val value = part.substring(eq + 1)
-            if (key.equals("messageId", ignoreCase = true) ||
-                key.equals("message_id", ignoreCase = true)
-            ) {
-                decodeQueryComponent(value).takeIf { it.isNotBlank() }
-            } else {
-                null
-            }
-        }
-        .firstOrNull()
-}
-
-/** Minimal application/x-www-form-urlencoded decode for KMP common. */
-private fun decodeQueryComponent(value: String): String {
-    if (value.isEmpty()) return value
-    val withSpaces = value.replace('+', ' ')
-    if (!withSpaces.contains('%')) return withSpaces
-    val out = StringBuilder(withSpaces.length)
-    var i = 0
-    while (i < withSpaces.length) {
-        val c = withSpaces[i]
-        if (c == '%' && i + 2 < withSpaces.length) {
-            val hex = withSpaces.substring(i + 1, i + 3)
-            val parsed = hex.toIntOrNull(16)
-            if (parsed != null) {
-                out.append(parsed.toChar())
-                i += 3
-                continue
-            }
-        }
-        out.append(c)
-        i++
-    }
-    return out.toString()
-}
-
 private fun openChatFromNotification(
-    launch: NotificationLaunch,
+    messageId: String?,
     liveChatVm: LiveChatViewModel,
     navController: androidx.navigation.NavHostController,
 ) {
-    val mid = messageIdFromLaunch(launch)
-    deepLinkLog("navigate chat messageId=$mid type=${launch.type} action=${launch.actionUrl}")
+    deepLinkLog("navigate chat messageId=$messageId")
     // Navigate first so LiveChatScreen composes, then set highlight (survives start()).
     navController.navigate(Screen.LiveChat.route) { launchSingleTop = true }
-    if (!mid.isNullOrBlank()) {
-        liveChatVm.requestHighlightMessage(mid)
+    if (!messageId.isNullOrBlank()) {
+        liveChatVm.requestHighlightMessage(messageId)
     }
 }
 
@@ -197,21 +143,112 @@ private fun settingsTabFromKey(key: String?): SettingsTab? = when (key?.lowercas
     "storage" -> SettingsTab.Storage
     "appearance" -> SettingsTab.Appearance
     "sync" -> SettingsTab.Sync
+    "backup" -> SettingsTab.Backup
     "connect" -> SettingsTab.Connect
+    "discord" -> SettingsTab.Discord
+    "community" -> SettingsTab.Community
     "servers" -> SettingsTab.Servers
     "status" -> SettingsTab.Status
+    "extensions", "extension" -> SettingsTab.Extensions
     "notifications" -> SettingsTab.Notifications
     "sessions", "session" -> SettingsTab.Sessions
-    "security", "2fa", "totp", "applock" -> SettingsTab.Security
-    "shop", "store" -> SettingsTab.Shop
-    "berries" -> SettingsTab.Berries
-    "level" -> SettingsTab.Level
+    "security", "2fa", "totp", "applock", "app-lock", "app_lock" -> SettingsTab.Security
+    "shop", "store", "stickers", "sticker" -> SettingsTab.Shop
+    "berries", "coins" -> SettingsTab.Berries
+    "level", "xp" -> SettingsTab.Level
     else -> null
+}
+
+private fun homeRouteForDeepLink(target: ResolvedDeepLink.HomeTab): String =
+    Screen.Home(
+        startTab = target.tab,
+        startOnDownloads = target.downloads || target.tab.equals("Downloads", ignoreCase = true),
+        startSettingsTab = target.settingsTab,
+    ).route
+
+private fun applyResolvedDeepLink(
+    target: ResolvedDeepLink,
+    navController: androidx.navigation.NavHostController,
+    liveChatVm: LiveChatViewModel,
+    onDialog: (NotificationLaunch) -> Unit,
+    onExtensionInstall: (String) -> Unit,
+) {
+    when (target) {
+        is ResolvedDeepLink.Watch -> {
+            val dest = Screen.Watch(
+                target.animeId,
+                target.episodeNumber,
+                server = target.server,
+                lang = target.lang,
+            ).route
+            deepLinkLog("navigate watch $dest")
+            navController.navigate(dest) { launchSingleTop = true }
+        }
+        is ResolvedDeepLink.Info -> {
+            val dest = Screen.Info(target.animeId).route
+            deepLinkLog("navigate info $dest")
+            navController.navigate(dest) { launchSingleTop = true }
+        }
+        is ResolvedDeepLink.Chat -> openChatFromNotification(target.messageId, liveChatVm, navController)
+        is ResolvedDeepLink.HomeTab -> {
+            val dest = homeRouteForDeepLink(target)
+            deepLinkLog("navigate home tab=${target.tab} settings=${target.settingsTab} → $dest")
+            navController.navigate(dest) { launchSingleTop = true }
+        }
+        ResolvedDeepLink.Announcements -> {
+            deepLinkLog("navigate announcements")
+            navController.navigate(Screen.Announcements.route) { launchSingleTop = true }
+        }
+        ResolvedDeepLink.Games -> {
+            deepLinkLog("navigate games")
+            navController.navigate(Screen.Games.route) { launchSingleTop = true }
+        }
+        ResolvedDeepLink.AiChat -> {
+            deepLinkLog("navigate ai-chat")
+            navController.navigate(Screen.AiChat.route) { launchSingleTop = true }
+        }
+        ResolvedDeepLink.W2gList -> {
+            deepLinkLog("navigate w2g list")
+            navController.navigate(Screen.W2gRoomList.route) { launchSingleTop = true }
+        }
+        is ResolvedDeepLink.W2gRoom -> {
+            deepLinkLog("navigate w2g room ${target.inviteCode}")
+            navController.navigate(Screen.W2gRoom.route(target.inviteCode)) { launchSingleTop = true }
+        }
+        ResolvedDeepLink.Latest -> {
+            deepLinkLog("navigate latest")
+            navController.navigate(Screen.Latest.route) { launchSingleTop = true }
+        }
+        ResolvedDeepLink.NewOnApp -> {
+            deepLinkLog("navigate new-on-app")
+            navController.navigate(Screen.NewOnApp.route) { launchSingleTop = true }
+        }
+        ResolvedDeepLink.ContinueWatching -> {
+            deepLinkLog("navigate continue-watching")
+            navController.navigate(Screen.ContinueWatching.route) { launchSingleTop = true }
+        }
+        ResolvedDeepLink.HomeLayout -> {
+            deepLinkLog("navigate home-layout")
+            navController.navigate(Screen.HomeLayout.route) { launchSingleTop = true }
+        }
+        is ResolvedDeepLink.ExtensionInstall -> {
+            deepLinkLog("extension install ${target.rawUrl}")
+            onExtensionInstall(target.rawUrl)
+        }
+        is ResolvedDeepLink.Dialog -> {
+            deepLinkLog("show notification dialog type=${target.launch.type}")
+            onDialog(target.launch)
+        }
+        ResolvedDeepLink.None -> deepLinkLog("resolved none — stay put")
+    }
 }
 
 @Composable
 fun App(
-    /** When true (warm resume / deep link), start on home and do not show splash video. */
+    /**
+     * When true (deep link / notification / warm onNewIntent / rotation), start on
+     * home and do **not** play the splash video — deep link target applies after auth.
+     */
     skipSplash: Boolean = false,
     notificationLaunch: NotificationLaunch? = null,
     onNotificationLaunchConsumed: () -> Unit = {},
@@ -380,75 +417,52 @@ fun App(
         val pendingStandalonePlay by AppComponent.pendingStandaloneExtensionPlay.collectAsState()
         val scope = rememberCoroutineScope()
 
-        val handleChatAction: (String) -> Unit = { raw ->
-            val deeplink = raw.trim()
-            when {
-                deeplink.startsWith("anisurgex://extensions/install", ignoreCase = true) -> {
-                    val params = Uri.parseQueryParams(deeplink)
-                    val reconstructed = ChatExtensionShare(
-                        type = params["type"] ?: "source",
-                        url = params["url"] ?: "",
-                        name = params["name"] ?: "Extension",
-                        engine = params["engine"],
-                        iconUrl = params["iconUrl"],
-                        version = params["version"],
-                        repoUrl = params["repoUrl"],
-                    )
-                    AppComponent.triggerExtensionInstallFromShare(reconstructed)
-                    navController.navigate(
-                        Screen.Home(startTab = "Settings", startSettingsTab = "extensions").route
-                    ) { launchSingleTop = true }
-                }
-
-                deeplink.startsWith("anisurgex://anime/", ignoreCase = true) -> {
-                    val animeId = deeplink.removePrefix("anisurgex://anime/").substringBefore("/")
-                    if (animeId.isNotBlank()) {
-                        navController.navigate(Screen.Info(animeId).route) { launchSingleTop = true }
-                    }
-                }
-
-                deeplink.equals("anisurgex://home", ignoreCase = true) -> {
-                    navController.navigate(Screen.Home().route) { launchSingleTop = true }
-                }
-
-                deeplink.equals("anisurgex://search", ignoreCase = true) -> {
-                    navController.navigate(Screen.Home(startTab = "Search").route) { launchSingleTop = true }
-                }
-
-                deeplink.equals("anisurgex://watchlist", ignoreCase = true) -> {
-                    navController.navigate(Screen.Home(startTab = "Bookmarks").route) { launchSingleTop = true }
-                }
-
-                deeplink.equals("anisurgex://downloads", ignoreCase = true) -> {
-                    navController.navigate(Screen.Home(startTab = "Downloads").route) { launchSingleTop = true }
-                }
-
-                deeplink.startsWith("anisurgex://chat", ignoreCase = true) -> {
-                    val params = Uri.parseQueryParams(deeplink)
-                    val mid = params["messageId"] ?: params["message_id"]
-                    if (!mid.isNullOrBlank()) {
-                        liveChatVm.requestHighlightMessage(mid)
-                    }
-                    navController.navigate(Screen.LiveChat.route) { launchSingleTop = true }
-                }
-
-                deeplink.equals("anisurgex://announcements", ignoreCase = true) -> {
-                    navController.navigate(Screen.Announcements.route) { launchSingleTop = true }
-                }
-
-                deeplink.startsWith("anisurgex://settings", ignoreCase = true) -> {
-                    val key = deeplink.removePrefix("anisurgex://settings").trim('/').substringBefore("/")
-                    val tabKey = key.ifBlank { "profile" }
-                    navController.navigate(
-                        Screen.Home(startTab = "Settings", startSettingsTab = tabKey).route
-                    ) { launchSingleTop = true }
-                }
-            }
-        }
-
         var showExitConfirm by remember { mutableStateOf(false) }
         var homeBackAction by remember { mutableStateOf<(() -> Boolean)?>(null) }
         var notificationDialog by remember { mutableStateOf<NotificationLaunch?>(null) }
+
+        fun installExtensionFromDeeplink(raw: String) {
+            val params = Uri.parseQueryParams(raw)
+            val reconstructed = ChatExtensionShare(
+                type = params["type"] ?: "source",
+                url = params["url"] ?: "",
+                name = params["name"] ?: "Extension",
+                engine = params["engine"],
+                iconUrl = params["iconUrl"],
+                version = params["version"],
+                repoUrl = params["repoUrl"],
+            )
+            AppComponent.triggerExtensionInstallFromShare(reconstructed)
+            navController.navigate(
+                Screen.Home(startTab = "Settings", startSettingsTab = "extensions").route
+            ) { launchSingleTop = true }
+        }
+
+        val handleChatAction: (String) -> Unit = handleChatAction@{ raw ->
+            val deeplink = raw.trim()
+            val normalized = when {
+                deeplink.startsWith("anisurge://", ignoreCase = true) &&
+                    !deeplink.startsWith("anisurgex://", ignoreCase = true) ->
+                    "anisurgex://" + deeplink.substringAfter("://")
+                else -> deeplink
+            }
+            val target = resolveDeepLinkUrl(normalized).let { t ->
+                if (t is ResolvedDeepLink.None) resolveDeepLinkUrl(deeplink) else t
+            }
+            if (target is ResolvedDeepLink.None) {
+                if (normalized.startsWith("http", ignoreCase = true)) {
+                    runCatching { uriHandler.openUri(normalized) }
+                }
+                return@handleChatAction
+            }
+            applyResolvedDeepLink(
+                target = target,
+                navController = navController,
+                liveChatVm = liveChatVm,
+                onDialog = { notificationDialog = it },
+                onExtensionInstall = ::installExtensionFromDeeplink,
+            )
+        }
 
         /** Frozen at first composition — do not change when [skipSplash] flips on warm [onNewIntent]. */
         val initialSkipSplash = remember { skipSplash }
@@ -470,110 +484,54 @@ fun App(
             }
         }
 
-        // Hold deep-link target locally so clearing parent state mid-effect cannot cancel navigation.
-        var pendingDeepLink by remember { mutableStateOf<NotificationLaunch?>(null) }
+        // Feed process-scoped holder (survives biometric / recomposition). Parent state can clear early.
         LaunchedEffect(notificationLaunch?.id) {
             val launch = notificationLaunch ?: return@LaunchedEffect
             deepLinkLog(
                 "launch id=${launch.id} type=${launch.type} anime=${launch.animeId} ep=${launch.episodeNumber} action=${launch.actionUrl}",
             )
-            pendingDeepLink = launch
+            PendingDeepLinkHolder.offer(launch)
             onNotificationLaunchConsumed()
         }
 
+        val pendingDeepLink by PendingDeepLinkHolder.pending.collectAsState()
         LaunchedEffect(pendingDeepLink?.id) {
             val launch = pendingDeepLink ?: return@LaunchedEffect
             deepLinkLog("pending deep link wait nav ready id=${launch.id}")
 
-            // Wait until past splash / auth / forced-update gate.
-            snapshotFlow { navController.currentDestination?.route }
-                .filter { route ->
-                    route != null &&
-                            route != Screen.Splash.route &&
-                            route != Screen.Auth.route &&
-                            !route.startsWith("update")
-                }
-                .first()
+            // Wait until past splash / forced-update, and session is valid (or user signed in).
+            // Do NOT wait for app-lock unlock — navigate under the lock overlay so biometric
+            // recreate cannot wipe a Compose-only pending and leave the user on Home.
+            snapshotFlow {
+                val route = navController.currentDestination?.route
+                val auth = AppComponent.authService.authState.value
+                route to auth
+            }.filter { (route, auth) ->
+                route != null &&
+                    route != Screen.Splash.route &&
+                    route != Screen.Auth.route &&
+                    !route.startsWith("update") &&
+                    auth is SessionCheckResult.Valid
+            }.first()
 
-            // Cold-start app lock: wait until unlocked so anisurgex:// / notification
-            // deep links apply after biometrics (warm switch never re-locks).
+            // If lock is still required, leave overlay up — nav target is already applied under it.
             if (AppComponent.settingsStore.getAppLockEnabled()) {
                 AppLockController.ensureLockedForNewProcess()
-                deepLinkLog("pending deep link wait app unlock id=${launch.id}")
-                snapshotFlow { AppLockController.needsUnlock.value }
-                    .filter { needs -> !needs }
-                    .first()
             }
 
             val readyRoute = navController.currentDestination?.route
-            deepLinkLog("nav ready route=$readyRoute → apply deep link type=${launch.type}")
+            val target = resolveDeepLink(launch)
+            deepLinkLog("nav ready route=$readyRoute → apply type=${launch.type} resolved=$target")
 
-            when {
-                launch.animeId != null && launch.episodeNumber != null -> {
-                    val dest = Screen.Watch(
-                        launch.animeId,
-                        launch.episodeNumber,
-                        server = launch.server,
-                        lang = launch.lang,
-                    ).route
-                    deepLinkLog("navigate watch $dest")
-                    navController.navigate(dest) { launchSingleTop = true }
-                }
+            applyResolvedDeepLink(
+                target = target,
+                navController = navController,
+                liveChatVm = liveChatVm,
+                onDialog = { notificationDialog = it },
+                onExtensionInstall = ::installExtensionFromDeeplink,
+            )
 
-                launch.animeId != null -> {
-                    val dest = Screen.Info(launch.animeId).route
-                    deepLinkLog("navigate info $dest")
-                    navController.navigate(dest) { launchSingleTop = true }
-                }
-
-                isChatNotification(launch) -> {
-                    openChatFromNotification(launch, liveChatVm, navController)
-                }
-
-                launch.type.equals("HOME", ignoreCase = true) -> {
-                    deepLinkLog("navigate home")
-                    navController.navigate(Screen.Home().route) { launchSingleTop = true }
-                }
-
-                launch.type.equals("SEARCH", ignoreCase = true) -> {
-                    deepLinkLog("navigate search")
-                    navController.navigate(Screen.Home(startTab = "Search").route) { launchSingleTop = true }
-                }
-
-                launch.type.equals("WATCHLIST", ignoreCase = true) -> {
-                    deepLinkLog("navigate watchlist")
-                    navController.navigate(Screen.Home(startTab = "Bookmarks").route) { launchSingleTop = true }
-                }
-
-                launch.type.equals("DOWNLOADS", ignoreCase = true) -> {
-                    deepLinkLog("navigate downloads")
-                    navController.navigate(Screen.Home(startTab = "Downloads").route) { launchSingleTop = true }
-                }
-
-                launch.type.equals("SETTINGS", ignoreCase = true) -> {
-                    deepLinkLog("navigate settings")
-                    navController.navigate(Screen.Home(startTab = "Settings").route) { launchSingleTop = true }
-                }
-
-                launch.type.equals("ANNOUNCEMENT", ignoreCase = true) -> {
-                    deepLinkLog("navigate announcements")
-                    navController.navigate(Screen.Announcements.route) { launchSingleTop = true }
-                }
-
-                // FCM cold-start may only leave actionUrl=anisurgex://chat?messageId=…
-                !launch.actionUrl.isNullOrBlank() &&
-                    (launch.actionUrl.contains("://chat", ignoreCase = true) ||
-                        launch.actionUrl.contains("://live-chat", ignoreCase = true)) -> {
-                    openChatFromNotification(launch, liveChatVm, navController)
-                }
-
-                else -> {
-                    deepLinkLog("show notification dialog type=${launch.type}")
-                    notificationDialog = launch
-                }
-            }
-
-            pendingDeepLink = null
+            PendingDeepLinkHolder.clear(launch.id)
         }
 
         LaunchedEffect(pendingStandalonePlay) {

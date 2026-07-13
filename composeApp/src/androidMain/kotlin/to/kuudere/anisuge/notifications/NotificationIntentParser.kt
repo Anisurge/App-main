@@ -5,26 +5,57 @@ import android.net.Uri
 import android.os.Bundle
 import android.util.Log
 import com.r3ap3redit.anisurgex.navigation.NotificationLaunch
+import com.r3ap3redit.anisurgex.navigation.PendingDeepLinkHolder
+import com.r3ap3redit.anisurgex.navigation.normalizeDeepLinkType
 
 object NotificationIntentParser {
     private const val TAG = "NotifIntentParser"
     private val APP_SCHEMES = setOf("anisurgex", "anisurge")
-    private val OAUTH_HOSTS = setOf("mal", "anilist", "lunar", "tv-login")
+    private val OAUTH_HOSTS = setOf("mal", "anilist", "lunar", "tv-login", "mal-linked", "anilist-linked")
     private val WEB_HOSTS = setOf("www.anisurge.lol", "anisurge.lol")
-    private val CHAT_TYPES = setOf("CHAT", "CHAT_REPLY", "CHAT_MENTION")
+    private val NAV_HOSTS = setOf(
+        "donate", "maintenance", "announcement", "announcements",
+        "chat", "live-chat", "livechat", "community-chat",
+        "home", "search", "watchlist", "bookmarks",
+        "downloads", "settings", "extensions",
+        "calendar", "schedule", "games", "game",
+        "ai-chat", "aichat", "ai",
+        "w2g", "s2g", "surge2gether",
+        "latest", "new-on-app", "new", "newonapp",
+        "continue", "continue-watching", "continuewatching",
+        "layout", "home-layout",
+        "anime", "watch", "info",
+    )
 
     /**
-     * Skip splash when the task is already alive (rotation) or any app / web deep link
-     * opened the activity — avoids replaying the splash video on warm resume.
+     * Skip splash video for:
+     * - rotation / config restore
+     * - cold-start deep links & notification taps (go straight to target)
+     * - any app-scheme / public anime URL open
+     *
+     * Warm [MainActivity.onNewIntent] also sets skipSplash=true while the app is alive.
+     * Does not call [parse] (that has side effects / re-offers the pending deep link).
      */
     fun shouldSkipSplash(intent: Intent?, savedInstanceState: Bundle?): Boolean {
         if (savedInstanceState != null) return true
-        if (parse(intent) != null) return true
-        val data = intent?.data ?: return false
-        val scheme = data.scheme?.lowercase() ?: return false
-        if (scheme in APP_SCHEMES) return true
-        if (scheme == "https" && parseWebAnimeId(data) != null) return true
-        return false
+        intent ?: return false
+        val data = intent.data
+        if (data != null) {
+            val scheme = data.scheme?.lowercase()
+            if (scheme in APP_SCHEMES) {
+                // OAuth callbacks still skip splash (handled separately); navigation deep links too.
+                return true
+            }
+            if ((scheme == "https" || scheme == "http") && parseWebAnimeId(data) != null) return true
+        }
+        // FCM / notification tap with extras only (no data URI)
+        val extras = intent.extras ?: return false
+        if (extras.isEmpty) return false
+        val hasType = extras.containsKey("type") || extras.keySet().any { it.equals("type", true) }
+        val hasAction = extras.containsKey("actionUrl") || extras.keySet().any { it.equals("actionUrl", true) }
+        val hasAnime = extras.containsKey("animeId") || extras.keySet().any { it.equals("animeId", true) }
+        val hasMessage = extras.containsKey("messageId") || extras.keySet().any { it.equals("messageId", true) }
+        return hasType || hasAction || hasAnime || hasMessage
     }
 
     fun parse(intent: Intent?): NotificationLaunch? {
@@ -32,9 +63,12 @@ object NotificationIntentParser {
         logExtras(intent)
         val data = intent.data
         if (data != null) {
-            parseUri(data, intent)?.let { return it }
+            parseUri(data, intent)?.let { launch ->
+                PendingDeepLinkHolder.offer(launch)
+                return launch
+            }
         }
-        return parseExtras(intent)
+        return parseExtras(intent)?.also { PendingDeepLinkHolder.offer(it) }
     }
 
     private fun parseUri(data: Uri, intent: Intent): NotificationLaunch? {
@@ -68,20 +102,30 @@ object NotificationIntentParser {
         if (data.host in OAUTH_HOSTS) return null
 
         val segments = data.pathSegments.orEmpty().filter { it.isNotBlank() }
-        val host = data.host?.lowercase()
+        val host = data.host?.lowercase().orEmpty()
 
         val animeId = when {
             host == "anime" && segments.isNotEmpty() -> segments[0]
+            host == "watch" && segments.isNotEmpty() -> segments[0]
+            host == "info" && segments.isNotEmpty() -> segments[0]
             // anisurgex:///anime/21  (some clients put path only)
             segments.size >= 2 && segments[0] == "anime" -> segments[1]
+            segments.size >= 2 && segments[0] == "watch" -> segments[1]
+            segments.size >= 2 && segments[0] == "info" -> segments[1]
             else -> extraString(intent, "animeId")
         }
 
         val episodeNumber = when {
             host == "anime" && segments.size >= 3 && segments[1].equals("episode", ignoreCase = true) ->
                 parseEpisodeNumber(segments[2])
+            host == "anime" && segments.size >= 2 && segments[1].toIntOrNull() != null ->
+                parseEpisodeNumber(segments[1])
+            host == "watch" && segments.size >= 2 ->
+                parseEpisodeNumber(segments[1])
             segments.size >= 4 && segments[0] == "anime" && segments[2].equals("episode", ignoreCase = true) ->
                 parseEpisodeNumber(segments[3])
+            segments.size >= 3 && segments[0] == "watch" ->
+                parseEpisodeNumber(segments[2])
             else -> parseEpisodeNumber(
                 data.getQueryParameter("episode")
                     ?: data.getQueryParameter("ep")
@@ -96,34 +140,72 @@ object NotificationIntentParser {
             ?: extraString(intent, "referenceId")
             ?: messageIdFromActionUrl(actionUrl)
 
+        val settingsTab = when {
+            host == "settings" ->
+                segments.firstOrNull()?.takeIf { it.isNotBlank() }
+                    ?: data.getQueryParameter("tab")
+                    ?: data.getQueryParameter("settingsTab")
+                    ?: extraString(intent, "settingsTab")
+            host == "extensions" -> "extensions"
+            else -> extraString(intent, "settingsTab")
+        }
+
+        val homeTab = when (host) {
+            "search" -> "Search"
+            "watchlist", "bookmarks" -> "Bookmarks"
+            "downloads" -> "Downloads"
+            "calendar", "schedule" -> "Calendar"
+            "settings", "extensions" -> "Settings"
+            "home" -> "Home"
+            else -> extraString(intent, "homeTab") ?: extraString(intent, "tab")
+        }
+
+        val inviteCode = when {
+            host in setOf("w2g", "s2g", "surge2gether") -> when {
+                segments.size >= 2 && segments[0].equals("room", ignoreCase = true) -> segments[1]
+                segments.isNotEmpty() -> segments[0]
+                else -> data.getQueryParameter("code")
+                    ?: data.getQueryParameter("invite")
+                    ?: data.getQueryParameter("inviteCode")
+                    ?: extraString(intent, "inviteCode")
+            }
+            else -> extraString(intent, "inviteCode")
+        }
+
         val rawType = extraString(intent, "type")
-        val type = normalizeType(
+        val type = normalizeDeepLinkType(
             rawType ?: when {
                 animeId != null && episodeNumber != null -> "NEW_EPISODE"
                 animeId != null -> "ANIME_INFO"
                 host == "donate" -> "DONATION"
                 host == "maintenance" -> "MAINTENANCE"
                 host == "announcement" || host == "announcements" -> "ANNOUNCEMENT"
-                host == "chat" || host == "live-chat" ->
+                host == "chat" || host == "live-chat" || host == "livechat" || host == "community-chat" ->
                     if (!messageId.isNullOrBlank()) "CHAT_MENTION" else "CHAT"
                 host == "home" -> "HOME"
                 host == "search" -> "SEARCH"
                 host == "watchlist" || host == "bookmarks" -> "WATCHLIST"
                 host == "downloads" -> "DOWNLOADS"
                 host == "settings" -> "SETTINGS"
+                host == "extensions" -> "EXTENSIONS"
+                host == "calendar" || host == "schedule" -> "CALENDAR"
+                host == "games" || host == "game" -> "GAMES"
+                host == "ai-chat" || host == "aichat" || host == "ai" -> "AI_CHAT"
+                host == "w2g" || host == "s2g" || host == "surge2gether" -> "W2G"
+                host == "latest" -> "LATEST"
+                host == "new-on-app" || host == "new" || host == "newonapp" -> "NEW_ON_APP"
+                host == "continue" || host == "continue-watching" || host == "continuewatching" -> "CONTINUE_WATCHING"
+                host == "layout" || host == "home-layout" -> "HOME_LAYOUT"
+                host == "watch" -> "WATCH"
+                host == "info" -> "ANIME_INFO"
                 else -> "ANNOUNCEMENT"
             },
         )
 
         // Pure navigation hosts without anime still count as a launch so we can route them.
-        if (animeId == null && host !in setOf(
-                "donate", "maintenance", "announcement", "announcements",
-                "chat", "live-chat", "home", "search", "watchlist", "bookmarks",
-                "downloads", "settings", "extensions",
-            ) && rawType == null
-        ) {
-            // Unknown host with no extras — still return a generic launch so splash is skipped
-            // only when we have something useful via extras already handled above.
+        val hostOk = host in NAV_HOSTS ||
+            (host.isEmpty() && segments.isNotEmpty() && segments[0].lowercase() in NAV_HOSTS)
+        if (animeId == null && !hostOk && rawType == null) {
             return null
         }
 
@@ -147,6 +229,9 @@ object NotificationIntentParser {
             referenceId = extraString(intent, "referenceId") ?: messageId,
             campaign = extraString(intent, "campaign"),
             messageId = messageId,
+            homeTab = homeTab,
+            settingsTab = settingsTab,
+            inviteCode = inviteCode,
         )
     }
 
@@ -162,7 +247,7 @@ object NotificationIntentParser {
 
         val rawType = extraString(intent, "type")
         val inferredFromAction = typeFromActionUrl(actionUrl)
-        val type = normalizeType(
+        val type = normalizeDeepLinkType(
             when {
                 !rawType.isNullOrBlank() -> rawType
                 inferredFromAction != null -> inferredFromAction
@@ -190,6 +275,9 @@ object NotificationIntentParser {
             referenceId = extraString(intent, "referenceId") ?: messageId,
             campaign = extraString(intent, "campaign"),
             messageId = messageId,
+            homeTab = extraString(intent, "homeTab") ?: extraString(intent, "tab"),
+            settingsTab = extraString(intent, "settingsTab"),
+            inviteCode = extraString(intent, "inviteCode"),
         )
     }
 
@@ -214,16 +302,6 @@ object NotificationIntentParser {
         }
     }
 
-    private fun normalizeType(type: String): String {
-        val t = type.trim().uppercase().replace('-', '_')
-        return when (t) {
-            "LIVE_CHAT", "LIVECHAT", "COMMUNITY_CHAT" -> "CHAT"
-            "MENTION", "CHATMENTION" -> "CHAT_MENTION"
-            "REPLY", "CHATREPLY" -> "CHAT_REPLY"
-            else -> t
-        }
-    }
-
     private fun messageIdFromActionUrl(actionUrl: String?): String? {
         if (actionUrl.isNullOrBlank()) return null
         return runCatching {
@@ -239,9 +317,10 @@ object NotificationIntentParser {
         val scheme = uri.scheme?.lowercase() ?: return null
         if (scheme !in APP_SCHEMES) return null
         return when (uri.host?.lowercase()) {
-            "chat", "live-chat" ->
+            "chat", "live-chat", "livechat", "community-chat" ->
                 if (!messageIdFromActionUrl(actionUrl).isNullOrBlank()) "CHAT_MENTION" else "CHAT"
-            "anime" -> "ANIME_INFO"
+            "anime", "info" -> "ANIME_INFO"
+            "watch" -> "WATCH"
             "donate" -> "DONATION"
             "maintenance" -> "MAINTENANCE"
             "announcement", "announcements" -> "ANNOUNCEMENT"
@@ -250,6 +329,15 @@ object NotificationIntentParser {
             "watchlist", "bookmarks" -> "WATCHLIST"
             "downloads" -> "DOWNLOADS"
             "settings" -> "SETTINGS"
+            "extensions" -> "EXTENSIONS"
+            "calendar", "schedule" -> "CALENDAR"
+            "games", "game" -> "GAMES"
+            "ai-chat", "aichat", "ai" -> "AI_CHAT"
+            "w2g", "s2g", "surge2gether" -> "W2G"
+            "latest" -> "LATEST"
+            "new-on-app", "new", "newonapp" -> "NEW_ON_APP"
+            "continue", "continue-watching", "continuewatching" -> "CONTINUE_WATCHING"
+            "layout", "home-layout" -> "HOME_LAYOUT"
             else -> null
         }
     }
@@ -301,11 +389,11 @@ object NotificationIntentParser {
         return null
     }
 
-    private fun defaultTitle(type: String): String = when (normalizeType(type)) {
+    private fun defaultTitle(type: String): String = when (normalizeDeepLinkType(type)) {
         "DONATION" -> "Support Anisurge"
         "MAINTENANCE" -> "Maintenance"
-        "NEW_EPISODE" -> "New Episode"
-        in CHAT_TYPES -> "Community Chat"
+        "NEW_EPISODE", "WATCH" -> "New Episode"
+        "CHAT", "CHAT_REPLY", "CHAT_MENTION" -> "Community Chat"
         else -> "Anisurge"
     }
 }

@@ -98,6 +98,7 @@ class MainActivity : FragmentActivity() {
             "onNewIntent data=${intent.data} anime=${parsed?.animeId} ep=${parsed?.episodeNumber} " +
                 "type=${parsed?.type} messageId=${parsed?.messageId} actionUrl=${parsed?.actionUrl}",
         )
+        // App already running — don't re-play splash video; still apply deep link.
         skipSplash = true
         notificationLaunch = parsed
         handleTrackingDeepLink(intent)

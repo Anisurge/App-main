@@ -18,4 +18,10 @@ data class NotificationLaunch(
     val campaign: String? = null,
     /** Community chat message to highlight (reply / mention deep links). */
     val messageId: String? = null,
+    /** Home bottom-nav tab name (Search, Bookmarks, Settings, …). */
+    val homeTab: String? = null,
+    /** Nested settings tab key (profile, extensions, berries, …). */
+    val settingsTab: String? = null,
+    /** Surge2Gether / W2G invite code. */
+    val inviteCode: String? = null,
 )

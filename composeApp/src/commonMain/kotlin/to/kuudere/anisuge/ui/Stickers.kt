@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -22,6 +23,10 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,6 +42,18 @@ import coil3.compose.AsyncImage
 import com.r3ap3redit.anisurgex.data.models.Sticker
 import com.r3ap3redit.anisurgex.data.models.StickerMessage
 import com.r3ap3redit.anisurgex.theme.AppColors
+
+private enum class StickerPickerFilter(val label: String) {
+    FREE("Free"),
+    PAID("Paid"),
+    PRO("Pro"),
+}
+
+private fun Sticker.matchesPickerFilter(filter: StickerPickerFilter): Boolean = when (filter) {
+    StickerPickerFilter.FREE -> accessMode.equals("free", ignoreCase = true)
+    StickerPickerFilter.PAID -> accessMode.equals("sell", ignoreCase = true)
+    StickerPickerFilter.PRO -> accessMode.equals("pro", ignoreCase = true)
+}
 
 @Composable
 fun StickerMedia(
@@ -112,6 +129,11 @@ fun StickerPickerDialog(
     onPurchase: (Sticker) -> Unit = {},
     onSelect: (Sticker) -> Unit,
 ) {
+    var filter by remember { mutableStateOf(StickerPickerFilter.FREE) }
+    val filteredStickers = remember(stickers, filter) {
+        stickers.filter { it.matchesPickerFilter(filter) }
+    }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
@@ -121,9 +143,14 @@ fun StickerPickerDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(340.dp),
+                    .height(360.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                StickerPickerFilterRow(
+                    selected = filter,
+                    onSelect = { filter = it },
+                )
+
                 when {
                     isLoading && stickers.isEmpty() -> {
                         Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
@@ -140,6 +167,20 @@ fun StickerPickerDialog(
                             )
                         }
                     }
+                    filteredStickers.isEmpty() -> {
+                        Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                            Text(
+                                when (filter) {
+                                    StickerPickerFilter.FREE -> "No free stickers."
+                                    StickerPickerFilter.PAID -> "No paid stickers."
+                                    StickerPickerFilter.PRO -> "No Pro stickers."
+                                },
+                                color = AppColors.textMuted,
+                                fontSize = 13.sp,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                    }
                     else -> {
                         LazyVerticalGrid(
                             columns = GridCells.Adaptive(86.dp),
@@ -148,12 +189,12 @@ fun StickerPickerDialog(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            items(stickers, key = { it.id }) { sticker ->
+                            items(filteredStickers, key = { it.id }) { sticker ->
                                 val canUse = sticker.canUseSticker(isPremium)
-                                val canBuy = sticker.accessMode == "sell" && !sticker.owned
+                                val canBuy = sticker.accessMode.equals("sell", ignoreCase = true) && !sticker.owned
                                 val label = when {
                                     canUse -> null
-                                    sticker.accessMode == "pro" -> "Needs Pro"
+                                    sticker.accessMode.equals("pro", ignoreCase = true) -> "Needs Pro"
                                     canBuy -> "${sticker.priceCoins} Berries"
                                     else -> "Locked"
                                 }
@@ -244,6 +285,41 @@ fun StickerPickerDialog(
         },
         containerColor = AppColors.surface,
     )
+}
+
+@Composable
+private fun StickerPickerFilterRow(
+    selected: StickerPickerFilter,
+    onSelect: (StickerPickerFilter) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(AppColors.surfaceVariant.copy(alpha = 0.55f))
+            .padding(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        StickerPickerFilter.entries.forEach { option ->
+            val isSelected = option == selected
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(if (isSelected) AppColors.accent else Color.Transparent)
+                    .clickable { onSelect(option) }
+                    .padding(vertical = 8.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = option.label,
+                    color = if (isSelected) AppColors.onAccent else AppColors.text,
+                    fontSize = 13.sp,
+                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                )
+            }
+        }
+    }
 }
 
 fun Sticker.canUseSticker(isPremium: Boolean): Boolean = when (accessMode) {

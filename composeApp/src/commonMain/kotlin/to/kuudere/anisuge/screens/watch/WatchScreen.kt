@@ -1762,9 +1762,11 @@ private fun WatchEpisodeDownloadSheet(
         containerColor = AppColors.surface,
         dragHandle = { BottomSheetDefaults.DragHandle(color = AppColors.border) },
     ) {
+        val sheetScroll = rememberScrollState()
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(sheetScroll)
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -1840,37 +1842,51 @@ private fun WatchEpisodeDownloadSheet(
 
             if (subtitleOptions.isNotEmpty()) {
                 Text("Subtitles", color = Color.Gray, fontSize = 13.sp)
-                subtitleOptions.forEach { label ->
-                    val checked = label in selectedSubtitleLabels
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                selectedSubtitleLabels = if (checked) {
-                                    selectedSubtitleLabels - label
-                                } else {
-                                    selectedSubtitleLabels + label
+                // Cap height so long track lists scroll independently; download CTA stays reachable.
+                val subScroll = rememberScrollState()
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 280.dp)
+                        .verticalScroll(subScroll)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Color.Black.copy(alpha = 0.2f))
+                        .padding(vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(0.dp),
+                ) {
+                    subtitleOptions.forEach { label ->
+                        val checked = label in selectedSubtitleLabels
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    selectedSubtitleLabels = if (checked) {
+                                        selectedSubtitleLabels - label
+                                    } else {
+                                        selectedSubtitleLabels + label
+                                    }
                                 }
-                            },
-                    ) {
-                        Checkbox(
-                            checked = checked,
-                            onCheckedChange = { selected ->
-                                selectedSubtitleLabels = if (selected) {
-                                    selectedSubtitleLabels + label
-                                } else {
-                                    selectedSubtitleLabels - label
-                                }
-                            },
-                            colors = CheckboxDefaults.colors(
-                                checkedColor = AppColors.accent,
-                                uncheckedColor = AppColors.border,
-                                checkmarkColor = AppColors.onAccent,
-                            ),
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(label, color = Color.White, fontSize = 14.sp)
+                                .padding(horizontal = 4.dp),
+                        ) {
+                            Checkbox(
+                                checked = checked,
+                                onCheckedChange = { selected ->
+                                    selectedSubtitleLabels = if (selected) {
+                                        selectedSubtitleLabels + label
+                                    } else {
+                                        selectedSubtitleLabels - label
+                                    }
+                                },
+                                colors = CheckboxDefaults.colors(
+                                    checkedColor = AppColors.accent,
+                                    uncheckedColor = AppColors.border,
+                                    checkmarkColor = AppColors.onAccent,
+                                ),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(label, color = Color.White, fontSize = 14.sp)
+                        }
                     }
                 }
             }
