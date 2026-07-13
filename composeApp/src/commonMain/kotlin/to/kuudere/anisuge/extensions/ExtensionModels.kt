@@ -13,6 +13,8 @@ enum class ExtensionEngine(val displayName: String, val nativeRuntime: Boolean) 
     SORA("Sora", true),
     /** Always-on device scrapers shipped with the app (no APK/JS download). */
     BUILTIN("Built-in", true),
+    /** Declarative Anisurge `.asx` packs (official + community). */
+    ANISURGE("Anisurge", true),
 }
 
 @Serializable
@@ -30,6 +32,10 @@ data class ExtensionSource(
     val language: String = "all",
     val version: String = "",
     val latestVersion: String = "",
+    /** Installed pack build (`.asx` / ANISURGE). 0 = unknown / foreign engine. */
+    val versionCode: Int = 0,
+    /** Catalog latest pack build for updates. */
+    val latestVersionCode: Int = 0,
     val iconUrl: String? = null,
     val downloadUrl: String? = null,
     val repositoryUrl: String = "",
@@ -219,7 +225,7 @@ fun ExtensionSource.bridgeSourceIdArg(): String = bridgeSourceId()
 
 fun ExtensionSource.isBridgeCapableOnPlatform(): Boolean {
     if (!engine.nativeRuntime || !installed) return false
-    if (engine == ExtensionEngine.BUILTIN) return true
+    if (engine == ExtensionEngine.BUILTIN || engine == ExtensionEngine.ANISURGE) return true
     if (!ExtensionPlatformFiles.isAndroid) return true
     return when (engine) {
         ExtensionEngine.ANIYOMI, ExtensionEngine.CLOUDSTREAM -> true
@@ -227,21 +233,25 @@ fun ExtensionSource.isBridgeCapableOnPlatform(): Boolean {
             val ext = artifactExtension()
             ext == "apk" || ext == "js" || ext == "dart"
         }
-        ExtensionEngine.BUILTIN -> true
+        ExtensionEngine.BUILTIN, ExtensionEngine.ANISURGE -> true
     }
 }
 
 fun ExtensionSource.isBuiltin(): Boolean = engine == ExtensionEngine.BUILTIN
+
+fun ExtensionSource.isAnisurgePack(): Boolean = engine == ExtensionEngine.ANISURGE
 
 fun ExtensionSource.uninstallKey(): String = pkgName?.takeIf { it.isNotBlank() } ?: id
 
 fun ExtensionSource.artifactExtension(): String {
     val url = downloadUrl?.substringBefore('?').orEmpty().lowercase()
     return when {
+        url.endsWith(".asx") -> "asx"
         url.endsWith(".apk") -> "apk"
         url.endsWith(".js") -> "js"
         url.endsWith(".dart") -> "dart"
         url.endsWith(".cs3") -> "cs3"
+        engine == ExtensionEngine.ANISURGE -> "asx"
         engine == ExtensionEngine.CLOUDSTREAM -> "cs3"
         engine == ExtensionEngine.MANGAYOMI -> "dart"
         engine == ExtensionEngine.SORA -> "js"

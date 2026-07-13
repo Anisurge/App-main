@@ -38,6 +38,7 @@ class ExtensionManager(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
     private val megaPlayResolver by lazy { MegaPlayStreamResolver(httpClient) }
+    private val asxPipeline by lazy { AsxPipelineRunner(httpClient) }
     private val _config = MutableStateFlow(ExtensionBackupConfig())
     val config: StateFlow<ExtensionBackupConfig> = _config.asStateFlow()
     private val _available = MutableStateFlow<List<ExtensionSource>>(emptyList())
@@ -54,7 +55,6 @@ class ExtensionManager(
     private var bridgeIdsSyncedAt = 0L
 
     init {
-        // Seed built-in Anokoto before first repo refresh so it appears in server lists immediately.
         publishSources(emptyList(), emptyList(), emptySet())
         scope.launch {
             store.configFlow.collect {
@@ -74,7 +74,36 @@ class ExtensionManager(
 
     }
 
-    suspend fun acceptWarning() = store.update { it.copy(acceptedWarning = true) }
+    suspend fun acceptWarning() = store.update { current ->
+        val withOfficial = seedOfficialAsxRepo(current.copy(acceptedWarning = true))
+        withOfficial
+    }
+
+    /** Ensure official Anisurge `.asx` index is present (user may still remove later). */
+    private fun seedOfficialAsxRepo(config: ExtensionBackupConfig): ExtensionBackupConfig {
+        val already = config.repositories.any { repo ->
+            repo.engine == ExtensionEngine.ANISURGE &&
+                (repo.url.trimEnd('/') == AsxOfficial.INDEX_URL.trimEnd('/') ||
+                    repo.url.contains("Anisurge/extensions", ignoreCase = true) &&
+                    repo.url.contains("index.json", ignoreCase = true))
+        }
+        if (already) return config
+        return config.copy(
+            repositories = config.repositories + ExtensionRepository(
+                url = AsxOfficial.INDEX_URL,
+                engine = ExtensionEngine.ANISURGE,
+                name = AsxOfficial.REPO_NAME,
+            ),
+        )
+    }
+
+    /** Call once after extensions screen opens for users who already accepted the warning. */
+    suspend fun ensureOfficialAsxRepoSeeded() {
+        store.update { current ->
+            if (!current.acceptedWarning) current
+            else seedOfficialAsxRepo(current)
+        }
+    }
 
     suspend fun addRepository(url: String, engine: ExtensionEngine) {
         require(url.startsWith("https://") || url.startsWith("http://")) { "Enter a valid HTTP repository URL" }
@@ -123,12 +152,23 @@ class ExtensionManager(
                 }.getOrElse { emptyList() }
             }.distinctBy { "${it.engine.name}:${it.id}" }
             val installedById = normalizeInstalledIds(config.installedSourceIds)
+            val bridgePaths = installedLocalPaths(fetched, installedById)
+                .filterNot { it.endsWith(".asx", ignoreCase = true) || it.contains("/anisurge/") }
             val loaded = if (runtime.state.value.ready) {
-                runtime.loadInstalledSources(installedLocalPaths(fetched, installedById))
+                runtime.loadInstalledSources(bridgePaths)
             } else {
                 emptyList()
             }
-            publishSources(fetched, loaded, installedById)
+            val asxLoaded = AsxPackStore.loadInstalledSources()
+            // Ensure disk packs are tracked as installed.
+            val asxIds = asxLoaded.map { compositeSourceId(it) }
+            if (asxIds.any { it !in installedById }) {
+                store.update { current ->
+                    current.copy(installedSourceIds = (current.installedSourceIds + asxIds).distinct())
+                }
+            }
+            val mergedInstalled = installedById + asxIds
+            publishSources(fetched, loaded + asxLoaded, mergedInstalled)
         } catch (e: Exception) {
             _error.value = e.message ?: "Extension refresh failed"
         } finally {
@@ -145,18 +185,24 @@ class ExtensionManager(
         _busy.value = true
         _error.value = null
         try {
-            if (!source.usesIntegratedScriptRuntime() && !runtime.state.value.ready) runtime.install()
-            val url = source.downloadUrl ?: error("Extension has no download URL")
-            val path = ExtensionPlatformFiles.stagingPathFor(source)
-            ExtensionPlatformFiles.ensureParentDirs(path)
-            ExtensionPlatformFiles.download(httpClient, url, path)
-            val installed = runtime.installExtension(path, source.installUsesAnimeDir())
-            if (!installed) {
-                println("[ExtensionManager] installSourceInternal returned false for ${source.name}, trying fallback via folder scan")
-            }
-            val compositeId = compositeSourceId(source)
-            store.update { current ->
-                current.copy(installedSourceIds = (current.installedSourceIds + compositeId).distinct())
+            if (source.isAnisurgePack() || source.artifactExtension() == "asx" ||
+                source.downloadUrl?.substringBefore('?')?.endsWith(".asx", ignoreCase = true) == true
+            ) {
+                installAsxPack(source)
+            } else {
+                if (!source.usesIntegratedScriptRuntime() && !runtime.state.value.ready) runtime.install()
+                val url = source.downloadUrl ?: error("Extension has no download URL")
+                val path = ExtensionPlatformFiles.stagingPathFor(source)
+                ExtensionPlatformFiles.ensureParentDirs(path)
+                ExtensionPlatformFiles.download(httpClient, url, path)
+                val installed = runtime.installExtension(path, source.installUsesAnimeDir())
+                if (!installed) {
+                    println("[ExtensionManager] installSourceInternal returned false for ${source.name}, trying fallback via folder scan")
+                }
+                val compositeId = compositeSourceId(source)
+                store.update { current ->
+                    current.copy(installedSourceIds = (current.installedSourceIds + compositeId).distinct())
+                }
             }
             republishInstalled()
         } catch (e: Exception) {
@@ -167,6 +213,32 @@ class ExtensionManager(
         }
     }
 
+    private suspend fun installAsxPack(source: ExtensionSource) {
+        val url = source.downloadUrl ?: error("Extension has no download URL")
+        val staging = ExtensionPlatformFiles.join(
+            ExtensionPlatformFiles.rootDir(),
+            "anisurge",
+            "_staging",
+            "${safe(source.id)}.asx",
+        )
+        ExtensionPlatformFiles.ensureParentDirs(staging)
+        ExtensionPlatformFiles.download(httpClient, url, staging)
+        val raw = ExtensionPlatformFiles.readText(staging)
+            ?: error("Downloaded .asx pack is empty")
+        val pack = AsxPackParser.parsePack(raw)
+        AsxPackStore.writePack(pack)
+        ExtensionPlatformFiles.delete(staging)
+        val installedSource = AsxPackParser.toExtensionSource(
+            pack,
+            downloadUrl = url,
+            repositoryUrl = source.repositoryUrl,
+        )
+        val compositeId = compositeSourceId(installedSource)
+        store.update { current ->
+            current.copy(installedSourceIds = (current.installedSourceIds + compositeId).distinct())
+        }
+    }
+
     suspend fun uninstall(source: ExtensionSource) {
         if (source.isBuiltin()) {
             error("${source.name} is built into the app and cannot be uninstalled")
@@ -174,13 +246,17 @@ class ExtensionManager(
         _busy.value = true
         _error.value = null
         try {
-            val pkg = source.uninstallKey()
-            ExtensionPlatformFiles.installedApkPathCandidates(source).forEach { path ->
-                ExtensionPlatformFiles.delete(path)
+            if (source.isAnisurgePack()) {
+                AsxPackStore.deletePack(source.id)
+            } else {
+                val pkg = source.uninstallKey()
+                ExtensionPlatformFiles.installedApkPathCandidates(source).forEach { path ->
+                    ExtensionPlatformFiles.delete(path)
+                }
+                runCatching { runtime.uninstallExtension(pkg, source.isAnime) }
+                    .onFailure { println("[ExtensionManager] bridge uninstall failed for ${source.name}: ${it.message}") }
+                runtime.invalidateInstalledSourcesCache()
             }
-            runCatching { runtime.uninstallExtension(pkg, source.isAnime) }
-                .onFailure { println("[ExtensionManager] bridge uninstall failed for ${source.name}: ${it.message}") }
-            runtime.invalidateInstalledSourcesCache()
             store.update { current ->
                 current.copy(
                     installedSourceIds = current.installedSourceIds.filterNot { raw ->
@@ -206,6 +282,7 @@ class ExtensionManager(
         val config = store.configFlow.first()
         val installedById = normalizeInstalledIds(config.installedSourceIds)
         val installedPaths = installedLocalPaths(_available.value, installedById)
+            .filterNot { it.endsWith(".asx", ignoreCase = true) || it.contains("/anisurge/") }
         val hasIntegratedScriptPaths = installedPaths.any { path ->
             path.contains("/sora/") || path.contains("\\sora\\") ||
                     (path.endsWith(
@@ -218,7 +295,12 @@ class ExtensionManager(
         } else {
             emptyList()
         }
-        publishSources(_available.value.ifEmpty { fetchedFromRepositories(config) }, loaded, installedById)
+        val asxLoaded = AsxPackStore.loadInstalledSources()
+        publishSources(
+            _available.value.ifEmpty { fetchedFromRepositories(config) },
+            loaded + asxLoaded,
+            installedById,
+        )
     }
 
     fun servers(): List<ServerInfo> {
@@ -370,9 +452,9 @@ class ExtensionManager(
         val parsed = parseExtensionServerId(serverId) ?: error("Invalid extension server")
         val source = findInstalledSource(serverId) ?: error("Extension is not installed")
 
-        // Built-in Anokoto: on-device MegaPlay scrape (same chain as scraper anikoto-m3).
-        if (BuiltinExtensions.isAnokoto(source)) {
-            return resolveAnokotoStream(
+        // Declarative Anisurge `.asx` packs (e.g. official Anokoto from Anisurge/extensions).
+        if (source.isAnisurgePack()) {
+            return resolveAsxStream(
                 animeId = animeId,
                 titles = titles,
                 episodeNumber = episodeNumber,
@@ -402,11 +484,79 @@ class ExtensionManager(
     }
 
     /**
-     * Anokoto: AniList/MAL + episode → MegaPlay getSources → ExtensionVideo (m3u8 + softsubs).
-     * No title search / Aniyomi bridge — pure on-device HTTP.
+     * Run installed `.asx` pipeline. Official Anokoto falls back to native MegaPlay
+     * if the pack pipeline fails (same chain, not a built-in extension entry).
      */
-    private suspend fun resolveAnokotoStream(
+    private suspend fun resolveAsxStream(
         animeId: String,
+        titles: List<String>,
+        episodeNumber: Int,
+        source: ExtensionSource,
+        preferDub: Boolean,
+        anilistId: Int?,
+        malId: Int?,
+    ): ExtensionStreamResult {
+        val pack = AsxPackStore.readPack(source.id)
+            ?: error("${source.name}: pack file missing — reinstall the extension")
+        val al = anilistId?.takeIf { it > 0 } ?: 0
+        val mal = malId?.takeIf { it > 0 } ?: 0
+        require(episodeNumber > 0) { "Invalid episode number" }
+        require(al > 0 || mal > 0) {
+            "${source.name} needs an AniList or MAL id for this anime"
+        }
+        val lang = if (preferDub) "dub" else "sub"
+        val displayTitle = titles.firstOrNull { it.isNotBlank() } ?: "Anime"
+        try {
+            val result = asxPipeline.resolve(
+                pack,
+                AsxResolveContext(
+                    anilistId = al,
+                    malId = mal,
+                    episode = episodeNumber,
+                    lang = lang,
+                    title = displayTitle,
+                ),
+            )
+            require(result.videos.isNotEmpty()) { "${source.name}: no playable URLs" }
+            val media = ExtensionMedia(
+                title = displayTitle,
+                url = if (al > 0) "anilist://$al" else "mal://$mal",
+                description = "Anisurge pack ${pack.id} v${pack.version}",
+            )
+            val episode = ExtensionEpisode(
+                name = "Episode $episodeNumber",
+                url = "asx://${pack.id}/$episodeNumber/$lang",
+                number = episodeNumber.toDouble(),
+                sortMap = mapOf(
+                    "anilistId" to al.toString(),
+                    "malId" to mal.toString(),
+                    "lang" to lang,
+                ),
+            )
+            println(
+                "[ExtensionManager] ASX ${pack.id} ok ep=$episodeNumber lang=$lang videos=${result.videos.size}",
+            )
+            return ExtensionStreamResult(source, media, episode, result.videos)
+        } catch (e: Exception) {
+            println("[ExtensionManager] ASX ${source.id} failed: ${e.message}")
+            if (BuiltinExtensions.isAnokoto(source) ||
+                pack.id.equals(BuiltinExtensions.ANOKOTO_ID, ignoreCase = true)
+            ) {
+                return resolveAnokotoMegaPlayFallback(
+                    titles = titles,
+                    episodeNumber = episodeNumber,
+                    source = source,
+                    preferDub = preferDub,
+                    anilistId = anilistId,
+                    malId = malId,
+                )
+            }
+            throw e
+        }
+    }
+
+    /** Native MegaPlay fallback when the installed Anokoto `.asx` pipeline fails. */
+    private suspend fun resolveAnokotoMegaPlayFallback(
         titles: List<String>,
         episodeNumber: Int,
         source: ExtensionSource,
@@ -431,7 +581,6 @@ class ExtensionManager(
 
         val videos = section.streams.mapNotNull { stream ->
             val url = stream.url.takeIf { it.isNotBlank() } ?: return@mapNotNull null
-            // Accept HLS and progressive (m3u8 / mp4 / mkv)
             ExtensionVideo(
                 url = url,
                 quality = stream.quality?.takeIf { it.isNotBlank() } ?: "Auto",
@@ -456,7 +605,7 @@ class ExtensionManager(
         val media = ExtensionMedia(
             title = displayTitle,
             url = "anilist://$al",
-            description = "Built-in MegaPlay (Anokoto)",
+            description = "Anokoto MegaPlay fallback",
         )
         val episode = ExtensionEpisode(
             name = "Episode $episodeNumber",
@@ -469,8 +618,8 @@ class ExtensionManager(
             ),
         )
         println(
-            "[ExtensionManager] Anokoto ok al=$al ep=$episodeNumber dub=$preferDub " +
-                "videos=${videos.size} first=${videos.first().url.takeLast(48)}",
+            "[ExtensionManager] Anokoto fallback ok al=$al ep=$episodeNumber dub=$preferDub " +
+                "videos=${videos.size}",
         )
         return ExtensionStreamResult(source, media, episode, videos)
     }
@@ -588,24 +737,30 @@ class ExtensionManager(
             val catalogMatch = mergedCatalog.firstOrNull { sourcesEquivalent(it, loadedSource) }
             val installedVersion = loadedSource.version
             val latestVersion = catalogMatch?.latestVersion?.ifBlank { catalogMatch.version }.orEmpty()
+            val installedCode = loadedSource.versionCode
+            val latestCode = catalogMatch?.latestVersionCode?.takeIf { it > 0 } ?: 0
+            val hasUpdate = if (loadedSource.engine == ExtensionEngine.ANISURGE && latestCode > 0) {
+                installedCode > 0 && latestCode > installedCode
+            } else {
+                catalogMatch != null &&
+                    latestVersion.isNotBlank() &&
+                    installedVersion.isNotBlank() &&
+                    compareVersions(installedVersion, latestVersion) < 0
+            }
             loadedSource.copy(
                 installed = true,
                 installedPath = loadedSource.installedPath ?: installedPathFor(loadedSource),
                 latestVersion = latestVersion.ifBlank { loadedSource.latestVersion },
-                hasUpdate = catalogMatch != null &&
-                        latestVersion.isNotBlank() &&
-                        installedVersion.isNotBlank() &&
-                        compareVersions(installedVersion, latestVersion) < 0,
+                latestVersionCode = latestCode,
+                hasUpdate = hasUpdate,
             )
         }
-        // Always ship built-in on-device scrapers (Anokoto, …) as installed.
-        val builtins = BuiltinExtensions.all.map { it.copy(installed = true, hasUpdate = false) }
-        val builtinKeys = builtins.map { compositeSourceId(it) }.toSet()
-        val withoutBuiltinDupes = (mergedCatalog + bridgeOnly).filter {
-            compositeSourceId(it) !in builtinKeys && !it.isBuiltin()
-        }
-        _available.value = (builtins + withoutBuiltinDupes).distinctBy { compositeSourceId(it) }
-        _installed.value = _available.value.filter { it.installed }
+        // No always-installed built-ins — Anokoto etc. come from the official .asx index.
+        val sources = (mergedCatalog + bridgeOnly)
+            .filterNot { it.isBuiltin() }
+            .distinctBy { compositeSourceId(it) }
+        _available.value = sources
+        _installed.value = sources.filter { it.installed }
     }
 
     private fun mergeCatalogWithLoaded(
@@ -614,10 +769,25 @@ class ExtensionManager(
         installedById: Set<String>,
     ): ExtensionSource {
         val loadedSource = findLoadedMatch(source, loaded)
-        val installed = isInstalledSource(source, installedById)
+        val installed = isInstalledSource(source, installedById) || loadedSource?.installed == true
         val installedVersion = loadedSource?.version?.takeIf { it.isNotBlank() }
             ?: source.version.takeIf { installed }
         val latestVersion = source.latestVersion.ifBlank { source.version }
+        val installedCode = loadedSource?.versionCode?.takeIf { it > 0 }
+            ?: source.versionCode.takeIf { installed && it > 0 }
+            ?: 0
+        val latestCode = source.latestVersionCode.takeIf { it > 0 }
+            ?: loadedSource?.latestVersionCode?.takeIf { it > 0 }
+            ?: 0
+        val hasUpdate = if (source.engine == ExtensionEngine.ANISURGE && latestCode > 0) {
+            installed && installedCode > 0 && latestCode > installedCode
+        } else {
+            installed &&
+                loadedSource != null &&
+                latestVersion.isNotBlank() &&
+                !installedVersion.isNullOrBlank() &&
+                compareVersions(installedVersion.orEmpty(), latestVersion) < 0
+        }
         return source.copy(
             installed = installed,
             installedPath = loadedSource?.installedPath?.takeIf { it.isNotBlank() }
@@ -626,11 +796,10 @@ class ExtensionManager(
             pkgName = loadedSource?.pkgName?.takeIf { it.isNotBlank() } ?: source.pkgName,
             isAnime = loadedSource?.isAnime ?: source.isAnime,
             version = installedVersion ?: source.version,
-            hasUpdate = installed &&
-                    loadedSource != null &&
-                    latestVersion.isNotBlank() &&
-                    !installedVersion.isNullOrBlank() &&
-                    compareVersions(installedVersion.orEmpty(), latestVersion) < 0,
+            versionCode = installedCode,
+            latestVersionCode = latestCode,
+            latestVersion = latestVersion.ifBlank { source.latestVersion },
+            hasUpdate = hasUpdate,
         )
     }
 
@@ -824,7 +993,15 @@ class ExtensionManager(
             ExtensionEngine.CLOUDSTREAM -> parseCloudStreamRepo(root, repoUrl)
             ExtensionEngine.MANGAYOMI -> parseMangayomi(root, repoUrl)
             ExtensionEngine.SORA -> parseSora(root, repoUrl)
+            ExtensionEngine.ANISURGE -> parseAnisurgeIndex(body, repoUrl)
             ExtensionEngine.BUILTIN -> emptyList()
+        }
+    }
+
+    private fun parseAnisurgeIndex(body: String, repoUrl: String): List<ExtensionSource> {
+        val index = AsxPackParser.parseIndex(body)
+        return index.extensions.map { entry ->
+            AsxPackParser.toExtensionSource(entry, repositoryUrl = repoUrl)
         }
     }
 
@@ -977,6 +1154,26 @@ class ExtensionManager(
     ): String? = if (isInstalledSource(source, installedById)) extensionDownloadPath(source) else null
 
     private fun detectEngine(root: JsonElement, body: String): ExtensionEngine {
+        if (root is JsonObject) {
+            val engineName = (root["engine"] as? JsonPrimitive)?.contentOrNull
+            if (engineName.equals("ANISURGE", ignoreCase = true)) return ExtensionEngine.ANISURGE
+            // Official / community index shape: extensions[].downloadUrl ends with .asx
+            val exts = root["extensions"] as? JsonArray
+            if (exts != null && exts.isNotEmpty()) {
+                val first = exts.first() as? JsonObject
+                val dl = first?.let { (it["downloadUrl"] as? JsonPrimitive)?.contentOrNull }.orEmpty()
+                val hasVersionCode = first?.get("versionCode") != null
+                if (dl.endsWith(".asx", ignoreCase = true) || hasVersionCode && engineName == null &&
+                    root["schemaVersion"] != null
+                ) {
+                    return ExtensionEngine.ANISURGE
+                }
+            }
+            if (root["pipeline"] != null && root["versionCode"] != null && root["id"] != null) {
+                // Single pack JSON mistaken for repo — still treat as ANISURGE catalog of one.
+                return ExtensionEngine.ANISURGE
+            }
+        }
         if (root is JsonObject && root["sourceName"] != null &&
             (root["scriptUrl"] != null || root["sourceUrl"] != null)
         ) return ExtensionEngine.SORA
@@ -1023,6 +1220,7 @@ class ExtensionManager(
 
     private fun ExtensionSource.usesIntegratedScriptRuntime(): Boolean =
         engine == ExtensionEngine.BUILTIN ||
+            engine == ExtensionEngine.ANISURGE ||
             engine == ExtensionEngine.SORA ||
             (engine == ExtensionEngine.MANGAYOMI && artifactExtension() == "js")
 

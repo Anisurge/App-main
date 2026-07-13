@@ -281,7 +281,7 @@ actual class ExtensionRuntime actual constructor() {
                 Log.i(TAG, "reloadBridge: anime extensions (${parsed.size}) for ${source.name}")
             }
 
-            ExtensionEngine.BUILTIN -> Unit // no bridge package
+            ExtensionEngine.BUILTIN, ExtensionEngine.ANISURGE -> Unit // no bridge package
         }
     }
 
@@ -428,7 +428,8 @@ actual class ExtensionRuntime actual constructor() {
                     )
                 }
 
-                ExtensionEngine.CLOUDSTREAM, ExtensionEngine.BUILTIN -> emptyList<String?>() // handled above
+                ExtensionEngine.CLOUDSTREAM, ExtensionEngine.BUILTIN, ExtensionEngine.ANISURGE ->
+                    emptyList<String?>() // handled above / declarative packs
             }
             val results = parseMedia(raw)
             Log.i(TAG, "search: got ${results.size} results")
@@ -500,7 +501,7 @@ actual class ExtensionRuntime actual constructor() {
                 "csGetDetail", androidAppContext, rtId, media.url, requestParams()
             )
 
-            ExtensionEngine.BUILTIN -> null
+            ExtensionEngine.BUILTIN, ExtensionEngine.ANISURGE -> null
         }
         parseDetails(raw, media)
     }
@@ -593,7 +594,7 @@ actual class ExtensionRuntime actual constructor() {
                 "csGetVideoList", androidAppContext, rtId, episode.url, requestParams()
             )
 
-            ExtensionEngine.BUILTIN -> emptyList<Any?>()
+            ExtensionEngine.BUILTIN, ExtensionEngine.ANISURGE -> emptyList<Any?>()
         }
         Log.i(TAG, "videos: raw type=${raw?.javaClass?.simpleName}")
         val parsed = parseVideos(raw)
@@ -1034,6 +1035,8 @@ actual object ExtensionPlatformFiles {
                 File(dir, "$safeId.$ext").absolutePath
             }
 
+            ExtensionEngine.ANISURGE -> AsxPackStore.packPath(source.id)
+
             ExtensionEngine.ANIYOMI, ExtensionEngine.SORA, ExtensionEngine.BUILTIN -> {
                 val dir = File(rootDir(), source.engine.name.lowercase()).apply { mkdirs() }
                 File(dir, "$safeId.$ext").absolutePath
@@ -1096,6 +1099,38 @@ actual object ExtensionPlatformFiles {
                     ?.forEach { add(it.absolutePath) }
             }
         }.distinct()
+    }
+
+    actual fun join(first: String, vararg more: String): String {
+        var f = File(first)
+        for (part in more) f = File(f, part)
+        return f.absolutePath
+    }
+
+    actual fun exists(path: String): Boolean = File(path).exists()
+
+    actual fun readText(path: String): String? {
+        val file = File(path)
+        if (!file.isFile) return null
+        return runCatching { file.readText() }.getOrNull()
+    }
+
+    actual fun writeText(path: String, content: String) {
+        val file = File(path)
+        ensureParentDirs(path)
+        file.writeText(content)
+    }
+
+    actual fun listDirs(path: String): List<String> {
+        val dir = File(path)
+        if (!dir.isDirectory) return emptyList()
+        return dir.listFiles()?.filter { it.isDirectory }?.map { it.name }.orEmpty()
+    }
+
+    actual fun deleteDir(path: String): Boolean {
+        val dir = File(path)
+        if (!dir.exists()) return true
+        return dir.deleteRecursively()
     }
 
 }

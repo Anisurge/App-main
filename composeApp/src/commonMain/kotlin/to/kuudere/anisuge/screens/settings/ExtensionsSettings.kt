@@ -119,6 +119,8 @@ private val EngineAccent = mapOf(
     ExtensionEngine.CLOUDSTREAM to Color(0xFF42A5F5),
     ExtensionEngine.MANGAYOMI to Color(0xFFE53935),
     ExtensionEngine.SORA to Color(0xFF8D6E63),
+    ExtensionEngine.ANISURGE to Color(0xFF7C3AED),
+    ExtensionEngine.BUILTIN to Color(0xFF14B8A6),
 )
 
 @Composable
@@ -159,7 +161,10 @@ fun ExtensionsSettings(
     val chipScrollState = rememberScrollState()
 
     LaunchedEffect(Unit) {
-        runCatching { manager.refresh() }
+        runCatching {
+            manager.ensureOfficialAsxRepoSeeded()
+            manager.refresh()
+        }
     }
 
     LaunchedEffect(operationMessage) {
@@ -1334,6 +1339,8 @@ private fun ExtensionInstallConfirmDialog(
         "CLOUDSTREAM" -> Color(0xFF42A5F5)
         "MANGAYOMI" -> Color(0xFFE53935)
         "SORA" -> Color(0xFF8D6E63)
+        "ANISURGE" -> Color(0xFF7C3AED)
+        "BUILTIN" -> Color(0xFF14B8A6)
         else -> AppColors.accent
     }
 

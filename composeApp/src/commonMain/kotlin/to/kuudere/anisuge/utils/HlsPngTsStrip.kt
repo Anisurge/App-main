@@ -79,7 +79,7 @@ object HlsPngTsStrip {
         ) {
             return true
         }
-        // Built-in Anokoto extension (`ext:builtin:anokoto` / `-dub`) uses same MegaPlay CDN.
+        // Anokoto pack (`ext:ANISURGE:anokoto` / `-dub`) uses same MegaPlay CDN.
         if (id.startsWith("ext:", ignoreCase = true) &&
             id.contains("anokoto", ignoreCase = true)
         ) {

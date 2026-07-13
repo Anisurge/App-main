@@ -417,6 +417,9 @@ actual object ExtensionPlatformFiles {
         File(System.getProperty("user.home"), ".anisurge/extensions").apply { mkdirs() }.absolutePath
 
     actual fun stagingPathFor(source: ExtensionSource): String {
+        if (source.engine == ExtensionEngine.ANISURGE) {
+            return AsxPackStore.packPath(source.id)
+        }
         val safeId = source.uninstallKey().replace(Regex("[^A-Za-z0-9._-]"), "_")
         val ext = source.artifactExtension()
         val engineDir = when (source.engine) {
@@ -469,6 +472,38 @@ actual object ExtensionPlatformFiles {
             add(File(root, "$engineDir/$safeId.$ext").absolutePath)
             add(File(root, "$engineDir/$pkg.$ext").absolutePath)
         }.distinct()
+    }
+
+    actual fun join(first: String, vararg more: String): String {
+        var f = File(first)
+        for (part in more) f = File(f, part)
+        return f.absolutePath
+    }
+
+    actual fun exists(path: String): Boolean = File(path).exists()
+
+    actual fun readText(path: String): String? {
+        val file = File(path)
+        if (!file.isFile) return null
+        return runCatching { file.readText() }.getOrNull()
+    }
+
+    actual fun writeText(path: String, content: String) {
+        val file = File(path)
+        ensureParentDirs(path)
+        file.writeText(content)
+    }
+
+    actual fun listDirs(path: String): List<String> {
+        val dir = File(path)
+        if (!dir.isDirectory) return emptyList()
+        return dir.listFiles()?.filter { it.isDirectory }?.map { it.name }.orEmpty()
+    }
+
+    actual fun deleteDir(path: String): Boolean {
+        val dir = File(path)
+        if (!dir.exists()) return true
+        return dir.deleteRecursively()
     }
 }
 

@@ -1,41 +1,25 @@
 package com.r3ap3redit.anisurgex.extensions
 
 /**
- * Built-in extension sources that scrape on-device (no Aniyomi/Sora package).
+ * Helpers for known first-party pack ids.
  *
- * **Anokoto** — MegaPlay chain (same as scraper `anikoto-m3`):
- * AniList (or MAL) + episode → embed `data-id` → getSources → m3u8 + VTT softsubs.
+ * **Anokoto** is no longer a built-in always-installed extension — install the
+ * official `.asx` pack from [AsxOfficial.INDEX_URL] (repo `Anisurge/extensions`).
  */
 object BuiltinExtensions {
     const val ANOKOTO_ID = "anokoto"
     const val ANOKOTO_NAME = "Anokoto"
 
-    val anokoto: ExtensionSource = ExtensionSource(
-        id = ANOKOTO_ID,
-        name = ANOKOTO_NAME,
-        engine = ExtensionEngine.BUILTIN,
-        language = "all",
-        version = "1.0.0",
-        latestVersion = "1.0.0",
-        runtimeId = ANOKOTO_ID,
-        pkgName = "to.kuudere.anisuge.builtin.anokoto",
-        isAnime = true,
-        installed = true,
-        hasUpdate = false,
-        isNsfw = false,
-    )
-
-    val all: List<ExtensionSource> = listOf(anokoto)
+    /** No always-on device packs; everything installable is ANISURGE / foreign engines. */
+    val all: List<ExtensionSource> = emptyList()
 
     fun isAnokoto(source: ExtensionSource): Boolean =
-        source.engine == ExtensionEngine.BUILTIN &&
-            (source.id.equals(ANOKOTO_ID, ignoreCase = true) ||
-                source.runtimeId.equals(ANOKOTO_ID, ignoreCase = true) ||
-                source.name.equals(ANOKOTO_NAME, ignoreCase = true))
+        source.id.equals(ANOKOTO_ID, ignoreCase = true) ||
+            source.runtimeId.equals(ANOKOTO_ID, ignoreCase = true) ||
+            source.name.equals(ANOKOTO_NAME, ignoreCase = true)
 
     fun isAnokotoServerId(serverId: String): Boolean {
         val parsed = parseExtensionServerId(serverId) ?: return false
-        return parsed.engine == ExtensionEngine.BUILTIN &&
-            parsed.sourceId.equals(ANOKOTO_ID, ignoreCase = true)
+        return parsed.sourceId.equals(ANOKOTO_ID, ignoreCase = true)
     }
 }
