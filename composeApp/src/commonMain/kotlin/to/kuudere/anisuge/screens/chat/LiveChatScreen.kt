@@ -1865,10 +1865,10 @@ private val SLASH_COMMANDS = listOf(
 
 private fun shouldShowCommandSuggestion(draft: String): Boolean {
     val trimmed = draft.trim()
-    if (!trimmed.startsWith("/") || trimmed.equals("/", ignoreCase = true)) return false
+    if (trimmed.equals("/", ignoreCase = true)) return true
+    if (!trimmed.startsWith("/")) return false
     if (trimmed.contains(" ")) return false
-    val cmd = trimmed.lowercase()
-    return SLASH_COMMANDS.any { it.trigger.startsWith(cmd) }
+    return false
 }
 
 @Composable
