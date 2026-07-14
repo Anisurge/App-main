@@ -198,11 +198,12 @@ private fun FilterSection(state: SearchUiState, viewModel: SearchViewModel) {
 
 // ─── Shared filter data (1:1 with Kuudere API) ──────────────────────────────
 val KUUDERE_GENRES = listOf(
-    "Action", "Adventure", "Comedy", "Drama", "Fantasy", "Horror",
-    "Mystery", "Romance", "Sci-Fi", "Slice of Life", "Sports",
-    "Supernatural", "Thriller", "Ecchi", "Harem", "Isekai", "Mecha",
-    "Music", "Psychological", "School", "Military", "Historical",
-    "Demons", "Magic", "Vampire", "Hentai"
+    "Action", "Action & Adventure", "Adventure", "Animation", "Avant Garde",
+    "Award Winning", "Boys Love", "Comedy", "Drama", "Ecchi", "Erotica",
+    "Fantasy", "Girls Love", "Gourmet", "Hentai", "Horror", "Mahou Shoujo",
+    "Mecha", "Music", "Mystery", "Psychological", "Romance", "Sci-Fi",
+    "Sci-Fi & Fantasy", "Science Fiction", "Slice of Life", "Sports",
+    "Supernatural", "Suspense", "Thriller"
 )
 private val KUUDERE_SORTS = listOf("Popularity", "Latest", "Score", "Year", "Episodes")
 private val KUUDERE_SEASONS = listOf("Winter", "Spring", "Summer", "Fall")
