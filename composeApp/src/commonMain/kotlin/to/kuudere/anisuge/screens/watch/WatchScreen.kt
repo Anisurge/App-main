@@ -2962,6 +2962,11 @@ fun WatchVideoPlayer(
             val playerState = rememberVideoPlayerState(
                 url = playbackUrl,
                 mediaKey = "${uiState.animeId}:${uiState.currentEpisodeNumber}",
+                // Anikoto/Mewstream can keep feeding the Android hardware H.264 decoder while
+                // rendering zero frames; audio then continues over a frozen video image. Use
+                // software decoding for this source family instead of waiting for the generic
+                // startup-only hardware fallback to detect it.
+                hwdec = if (HlsPngTsStrip.isAnikotoFamilyServer(uiState.currentServer)) "no" else "auto",
                 startPosition = uiState.savedWatchPosition,
                 fontsDir = uiState.currentFontsDir,
                 embeddedFonts = useEmbeddedFonts,

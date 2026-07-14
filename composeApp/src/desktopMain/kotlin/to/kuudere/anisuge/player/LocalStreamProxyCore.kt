@@ -45,10 +45,11 @@ internal class LocalStreamProxy {
     }
 
     fun proxyUrl(url: String, headers: Map<String, String>?): String {
-        if (headers.isNullOrEmpty()) return url
-
         val sessionId = UUID.randomUUID().toString()
-        sessions[sessionId] = Session(headers)
+        // Some HLS providers (notably anikoto-m3/mewstream) do not require custom
+        // headers, but their segments still need the local proxy to disable broken
+        // Range handling and unwrap fake-extension MPEG-TS responses.
+        sessions[sessionId] = Session(headers.orEmpty())
         urls[url] = sessionId
         ensureStarted()
         return proxiedUrl(sessionId, url)
@@ -177,7 +178,9 @@ internal class LocalStreamProxy {
                     HlsPngTsStrip.isDisguisedTsCdnHost(resolvedUrl)
             val needsFullFetch = isDisguised ||
                     HlsPngTsStrip.needsFullSegmentFetch(targetUrl) ||
-                    HlsPngTsStrip.needsFullSegmentFetch(resolvedUrl)
+                    HlsPngTsStrip.needsFullSegmentFetch(resolvedUrl) ||
+                    HlsPngTsStrip.isLikelyObfuscatedTsSegmentUrl(targetUrl) ||
+                    HlsPngTsStrip.isLikelyObfuscatedTsSegmentUrl(resolvedUrl)
             val source = if (status >= 400) connection.errorStream else connection.inputStream
             if (source == null) {
                 writeStatus(output, status, connection.responseMessage ?: "OK")
@@ -466,7 +469,7 @@ internal class LocalStreamProxy {
     }
 
     private fun rewritePlaylist(body: String, baseUrl: String, sessionId: String): String {
-        return body.lineSequence().joinToString("\n") { line ->
+        val rewritten = body.lineSequence().joinToString("\n") { line ->
             val trimmed = line.trim()
             when {
                 trimmed.isEmpty() -> line
@@ -475,6 +478,11 @@ internal class LocalStreamProxy {
                 else -> proxiedUrl(sessionId, URI(baseUrl).resolve(trimmed).toString())
             }
         }
+        // Completed Mewstream episodes can omit EXT-X-ENDLIST. Without it, mpv treats
+        // the playlist as live and reloads the final segment indefinitely.
+        return if (HlsPngTsStrip.isMewstreamHlsHost(baseUrl) &&
+            !rewritten.lines().any { it.trim().equals("#EXT-X-ENDLIST", ignoreCase = true) }
+        ) rewritten.trimEnd() + "\n#EXT-X-ENDLIST\n" else rewritten
     }
 
     private fun rewriteUriAttribute(line: String, baseUrl: String, sessionId: String): String {
@@ -500,7 +508,7 @@ internal class LocalStreamProxy {
         return when {
             lowerUrl.endsWith(".m3u8") -> "/playlist.m3u8"
             lowerUrl.endsWith(".vtt") || lowerUrl.endsWith(".webvtt") -> "/subs.vtt"
-            HlsPngTsStrip.isObfuscatedTsSegmentUrl(targetUrl) ||
+            HlsPngTsStrip.isLikelyObfuscatedTsSegmentUrl(targetUrl) ||
                 lowerUrl.endsWith(".jpg") || lowerUrl.endsWith(".jpeg") -> "/segment.ts"
             else -> "/stream"
         }
@@ -515,7 +523,7 @@ internal class LocalStreamProxy {
     private fun proxiedContentType(url: String, contentType: String): String {
         val lowerUrl = url.substringBefore('?').lowercase()
         return when {
-            HlsPngTsStrip.isObfuscatedTsSegmentUrl(url) ||
+            HlsPngTsStrip.isLikelyObfuscatedTsSegmentUrl(url) ||
                 HlsPngTsStrip.isLookaroundSegmentHost(url) ||
                 lowerUrl.endsWith(".jpg") || lowerUrl.endsWith(".jpeg") -> "video/mp2t"
             HlsPngTsStrip.isDisguisedTsCdnHost(url) -> "video/mp2t"

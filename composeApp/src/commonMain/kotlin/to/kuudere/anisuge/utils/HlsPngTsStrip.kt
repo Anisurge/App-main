@@ -54,6 +54,15 @@ object HlsPngTsStrip {
      */
     fun isObfuscatedTsSegmentUrl(url: String): Boolean {
         if (!isLookaroundSegmentHost(url) && !isMewstreamHlsHost(url)) return false
+        return hasObfuscatedSegmentExtension(url)
+    }
+
+    /** Rotating segment CDNs may not have a recognizable hostname; the fake extension remains. */
+    fun isLikelyObfuscatedTsSegmentUrl(url: String): Boolean {
+        return isObfuscatedTsSegmentUrl(url) || hasObfuscatedSegmentExtension(url)
+    }
+
+    private fun hasObfuscatedSegmentExtension(url: String): Boolean {
         val path = url.substringBefore('#').substringBefore('?').lowercase()
         return path.endsWith(".jpg") || path.endsWith(".jpeg") || path.endsWith(".png") ||
             path.endsWith(".webp") || path.endsWith(".gif") || path.endsWith(".ico") ||
