@@ -1382,9 +1382,22 @@ object DownloadManager {
             out.add(saved)
         }
 
-        apiSubtitleTracks.forEach { (url, label) -> addFromUrl(url, label) }
+        var resolvedCount = 0
+        apiSubtitleTracks.forEach { (url, label) ->
+            val resolved = HlsPngTsStrip.resolvePlaylistUrl(masterPlaylistUrl, url)
+            if (resolved.startsWith("http://") || resolved.startsWith("https://")) {
+                addFromUrl(resolved, label)
+                resolvedCount++
+            } else {
+                println("[Download] subtitle URL could not be resolved: url=$url resolved=$resolved label=$label")
+            }
+        }
         parseSubtitlePlaylistUrls(masterPlaylistUrl, masterPlaylist).forEach { (url, name) ->
             addFromUrl(url, name)
+            resolvedCount++
+        }
+        if (resolvedCount == 0) {
+            println("[Download] no subtitle URLs to download — apiTracks=${apiSubtitleTracks.size}")
         }
     }
 
@@ -1402,6 +1415,11 @@ object DownloadManager {
         label: String,
         headers: Map<String, String>,
     ): Pair<String, String>? {
+        // URL must have a scheme for Ktor / java.net.URL to work.
+        val effectiveUrl = if (url.startsWith("http://") || url.startsWith("https://")) url else {
+            println("[Download] subtitle URL is relative — cannot fetch: $url ($label)")
+            return null
+        }
         val requestHeaders = headers.toMutableMap()
         // lostproject / mewstream softsubs require the stream Referer (e.g. megaplay.buzz).
         // Do not invent Origin from Referer — some CF edges 403 when Origin is wrong.
@@ -1410,7 +1428,7 @@ object DownloadManager {
                 "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
         }
         return try {
-            val rawBytes = httpClient.get(url) {
+            val rawBytes = httpClient.get(effectiveUrl) {
                 requestHeaders.forEach { (k, v) -> header(k, v) }
             }.readRawBytes()
             if (rawBytes.isEmpty()) {

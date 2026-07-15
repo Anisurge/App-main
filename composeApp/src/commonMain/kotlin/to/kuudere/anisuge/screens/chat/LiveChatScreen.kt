@@ -1030,7 +1030,12 @@ private fun ChatMessageRow(
     readByUsername: String? = null,
 ) {
     val bubbleColor = if (isMine) Color(0xFF8B1520) else Color(0xFF1E1E1E)
-    val accent = chatAccentColor(message.userId, isMine)
+    // Parsing markdown and time zones while rows enter the viewport was showing up as UI-thread
+    // work during a fling. A message never mutates in place, so cache these derived display values
+    // for the life of the row.
+    val accent = remember(message.userId, isMine) { chatAccentColor(message.userId, isMine) }
+    val timestamp = remember(message.createdAt) { formatChatTimestamp(message.createdAt) }
+    val renderedBody = remember(message.body) { markdownText(message.body) }
     val topPadding = if (showHeader) 8.dp else 0.dp
 
     val highlightBorder = if (isHighlighted) {
@@ -1232,7 +1237,7 @@ private fun ChatMessageRow(
                             playAnimation = false,
                         )
                         Text(
-                            text = formatChatTimestamp(message.createdAt),
+                            text = timestamp,
                             color = Color.White.copy(alpha = 0.42f),
                             fontSize = 10.sp,
                         )
@@ -1287,7 +1292,7 @@ private fun ChatMessageRow(
                             }
                             if (message.body.isNotBlank()) {
                                 Text(
-                                    markdownText(message.body),
+                                    renderedBody,
                                     color = Color.White,
                                     fontSize = 14.sp,
                                     lineHeight = 20.sp,
@@ -1325,7 +1330,7 @@ private fun ChatMessageRow(
                                 StickerInline(sticker = sticker, playAnimation = false)
                             }
                             Text(
-                                text = formatChatTimestamp(message.createdAt),
+                                text = timestamp,
                                 color = Color.White.copy(alpha = 0.4f),
                                 fontSize = 10.sp,
                                 modifier = Modifier.align(Alignment.End),

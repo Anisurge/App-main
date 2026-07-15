@@ -6,6 +6,7 @@ import com.r3ap3redit.anisurgex.data.models.SkipData
 import com.r3ap3redit.anisurgex.data.models.StreamHeaders
 import com.r3ap3redit.anisurgex.data.models.StreamInfo
 import com.r3ap3redit.anisurgex.data.models.StreamSubtitle
+import com.r3ap3redit.anisurgex.utils.HlsPngTsStrip
 import com.r3ap3redit.anisurgex.utils.currentTimeMillis
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
@@ -166,9 +167,16 @@ class MegaPlayStreamResolver(
         }.getOrNull() ?: return null
 
         val m3u8 = payload.sources?.file?.takeIf { it.isNotBlank() } ?: return null
-        val subtitles = payload.tracks.orEmpty().mapNotNull { track ->
-            val url = track.file?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
-            StreamSubtitle(url = url, label = track.label?.takeIf { it.isNotBlank() } ?: "Unknown")
+        val rawTracks = payload.tracks.orEmpty()
+        val subtitles = rawTracks.mapNotNull { track ->
+            val rawUrl = track.file?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            val url = HlsPngTsStrip.resolvePlaylistUrl("$BASE/", rawUrl)
+            val label = track.label?.takeIf { it.isNotBlank() } ?: "Unknown"
+            println("[MegaPlayResolver] subtitle track: rawUrl=$rawUrl resolved=$url label=$label")
+            StreamSubtitle(url = url, label = label)
+        }
+        if (rawTracks.isNotEmpty()) {
+            println("[MegaPlayResolver] tracks=${rawTracks.size} subtitles=${subtitles.size} kind=${kind}/$id ep=$episode lang=$lang")
         }
         val headers = StreamHeaders(
             Referer = "$BASE/",
