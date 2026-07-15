@@ -68,7 +68,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -144,14 +143,6 @@ fun LiveChatScreen(
     val state by viewModel.uiState.collectAsState()
     val displayMessages = state.messages
     val listState = rememberLazyListState()
-    // Only used for read receipts — do not pass into every row (that recomposed the whole list on scroll).
-    val visibleMessageIds by remember {
-        derivedStateOf {
-            listState.layoutInfo.visibleItemsInfo
-                .mapNotNull { it.key as? String }
-                .toSet()
-        }
-    }
     var didInitialScroll by remember { mutableStateOf(false) }
     var messageCountBeforeOlder by remember { mutableIntStateOf(0) }
     var stickerPickerOpen by remember { mutableStateOf(false) }
@@ -255,11 +246,22 @@ fun LiveChatScreen(
             }
     }
 
-    // Send read receipts when visible messages change
-    LaunchedEffect(visibleMessageIds) {
-        if (didInitialScroll && visibleMessageIds.isNotEmpty()) {
-            viewModel.onVisibleMessagesChanged(visibleMessageIds)
+    // Keep this entirely out of composition. Reading visible rows as a composable state
+    // invalidated the whole chat screen on every scroll tick, which made even an empty chat
+    // feel sticky. Read receipts do not need to redraw anything.
+    LaunchedEffect(listState) {
+        snapshotFlow {
+            val ids = listState.layoutInfo.visibleItemsInfo
+                .mapNotNull { it.key as? String }
+                .toSet()
+            didInitialScroll to ids
         }
+            .distinctUntilChanged()
+            .collect { (isReady, ids) ->
+                if (isReady && ids.isNotEmpty()) {
+                    viewModel.onVisibleMessagesChanged(ids)
+                }
+            }
     }
 
     // Deep-link / notification: wait until history is ready, then scroll + flash the message.
@@ -507,7 +509,7 @@ fun LiveChatScreen(
                                             isStaff = state.isCurrentUserStaff,
                                             onDismiss = { viewModel.pinMessage(pinned.messageId, pin = false) },
                                             onDismissForMe = { viewModel.dismissPinnedMessage(pinned.messageId) },
-                                            onClick = { highlightMessageId = pinned.messageId },
+                                            onClick = { viewModel.requestHighlightMessage(pinned.messageId) },
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .padding(horizontal = 12.dp, vertical = 4.dp),
@@ -520,6 +522,13 @@ fun LiveChatScreen(
                                         .weight(1f)
                                         .fillMaxWidth(),
                                 ) {
+                                    val lastMsgReadBy = remember(state.readReceipts, displayMessages.lastOrNull()?.id) {
+                                        val lastMsg = displayMessages.lastOrNull()
+                                        if (lastMsg != null) {
+                                            state.readReceipts.firstOrNull { it.messageId == lastMsg.id }?.readByUsername
+                                        } else null
+                                    }
+
                                     LazyColumn(
                                         state = listState,
                                         modifier = Modifier.fillMaxSize(),
@@ -571,14 +580,12 @@ fun LiveChatScreen(
                                             itemsIndexed(
                                                 displayMessages,
                                                 key = { _, msg -> msg.id },
-                                                // Help LazyColumn recycle: group-header vs compact + optional media.
                                                 contentType = { _, msg ->
-                                                    buildString {
-                                                        append(if (msg.userId == state.currentUserId) 'm' else 'o')
-                                                        if (!msg.avatarFrameUrl.isNullOrBlank() || !msg.avatarOuterUrl.isNullOrBlank()) append('f')
-                                                        if (msg.metadata.sticker != null) append('s')
-                                                        if (msg.metadata.image != null) append('i')
-                                                    }
+                                                    var ct = if (msg.userId == state.currentUserId) 0 else 8
+                                                    if (!msg.avatarFrameUrl.isNullOrBlank() || !msg.avatarOuterUrl.isNullOrBlank()) ct += 1
+                                                    if (msg.metadata.sticker != null) ct += 2
+                                                    if (msg.metadata.image != null) ct += 4
+                                                    ct
                                                 },
                                             ) { index, message ->
                                                 val prevMessage = displayMessages.getOrNull(index - 1)
@@ -586,7 +593,6 @@ fun LiveChatScreen(
                                                 val isFirstInGroup = prevMessage?.userId != message.userId
                                                 val isLastInGroup = nextMessage?.userId != message.userId
 
-                                                // No animateItem() — placement animations jank hard with live WS inserts.
                                                 ChatMessageRow(
                                                     message = message,
                                                     isMine = message.userId == state.currentUserId,
@@ -611,11 +617,7 @@ fun LiveChatScreen(
                                                     onReact = if (!state.needsAuth) {
                                                         { emoji -> viewModel.toggleReaction(message.id, emoji) }
                                                     } else null,
-                                                    readByUsername = if (index == displayMessages.lastIndex) {
-                                                        state.readReceipts
-                                                            .firstOrNull { it.messageId == message.id }
-                                                            ?.readByUsername
-                                                    } else null,
+                                                    readByUsername = if (index == displayMessages.lastIndex) lastMsgReadBy else null,
                                                 )
                                             }
                                         }
@@ -1155,7 +1157,7 @@ private fun ChatMessageRow(
                         avatarSize = 36.dp,
                         contentDescription = message.username,
                         userId = message.userId,
-                        // Visible avatars only (showAvatar); LazyColumn disposes off-screen players.
+                        // Keep chat cosmetics continuously animated while their row is composed.
                         playVideo = true,
                         animateFrames = true,
                     )

@@ -9,6 +9,8 @@ import com.r3ap3redit.anisurgex.data.services.AnimatedFrameBytesCache
 object ChatFramePrefetch {
     /** Keep headroom so Coil can load profile photos while frames prefetch. */
     private const val CONCURRENCY = 3
+    private val inFlightLock = Any()
+    private val inFlightUrls = mutableSetOf<String>()
 
     fun entriesFrom(messages: Collection<ChatMessage>): List<Pair<String, String?>> {
         val seen = LinkedHashSet<String>()
@@ -50,8 +52,18 @@ object ChatFramePrefetch {
 
     suspend fun prefetchEntries(entries: List<Pair<String, String?>>) {
         if (entries.isEmpty()) return
-        withContext(Dispatchers.Default) {
-            AnimatedFrameBytesCache.prefetchEntries(entries, concurrency = CONCURRENCY)
+        val pending = entries.filter { (url, _) ->
+            synchronized(inFlightLock) { inFlightUrls.add(url) }
+        }
+        if (pending.isEmpty()) return
+        try {
+            withContext(Dispatchers.Default) {
+                AnimatedFrameBytesCache.prefetchEntries(pending, concurrency = CONCURRENCY)
+            }
+        } finally {
+            synchronized(inFlightLock) {
+                pending.forEach { (url, _) -> inFlightUrls.remove(url) }
+            }
         }
     }
 }

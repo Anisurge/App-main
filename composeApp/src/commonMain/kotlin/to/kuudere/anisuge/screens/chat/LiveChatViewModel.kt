@@ -80,7 +80,6 @@ data class LiveChatUiState(
     val pendingImage: ChatImagePick? = null,
     val typingUsers: List<ChatTypingUser> = emptyList(),
     val readReceipts: List<ChatReadReceipt> = emptyList(),
-    val sentReadReceipts: Set<String> = emptySet(),
     val pinnedMessage: ChatPinnedMessage? = null,
     val dismissedPinId: String? = null,
     /** Message the user is composing a reply to. */
@@ -177,6 +176,7 @@ class LiveChatViewModel(
     private var lastTypingSentMs: Long = 0L
     private var isTyping: Boolean = false
     private var typingStopJob: Job? = null
+    private val sentReadReceipts = mutableSetOf<String>()
 
     companion object {
         private const val COOLDOWN_MS = 5_000L
@@ -1258,23 +1258,21 @@ class LiveChatViewModel(
         val state = _uiState.value
         val selfId = state.currentUserId ?: return
         if (selfId.isBlank()) return
-        val alreadySent = state.sentReadReceipts
         val newIds = visibleIds.filter { id ->
-            id.isNotBlank() && id !in alreadySent
+            id.isNotBlank() && id !in sentReadReceipts
         }
         if (newIds.isEmpty()) return
 
-        // Find messages authored by others
         val messagesById = state.messages.associateBy { it.id }
         val toSend = newIds.mapNotNull { id ->
             val msg = messagesById[id] ?: return@mapNotNull null
-            if (msg.userId == selfId) return@mapNotNull null // Don't send receipts for own messages
+            if (msg.userId == selfId) return@mapNotNull null
             id to msg.userId
         }
 
         if (toSend.isEmpty()) return
 
-        _uiState.update { it.copy(sentReadReceipts = alreadySent + newIds) }
+        sentReadReceipts.addAll(newIds)
 
         toSend.forEach { (messageId, authorUserId) ->
             sendWsEvent("""{"type":"read_receipt","messageId":"$messageId","authorUserId":"$authorUserId"}""")

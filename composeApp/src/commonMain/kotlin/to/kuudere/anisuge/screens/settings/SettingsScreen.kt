@@ -5789,49 +5789,50 @@ private fun ProfileAccountSection(
             )
         }
 
-        Column {
-            Text("Username", color = MUTED, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(8.dp))
-            OutlinedTextField(
-                value = uiState.usernameDraft,
-                onValueChange = onUsernameChange,
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text("username", color = MUTED) },
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = TEXT,
-                    unfocusedTextColor = TEXT,
-                    focusedBorderColor = BORDER,
-                    unfocusedBorderColor = BORDER,
-                    cursorColor = TEXT,
-                ),
-            )
-            Text(
-                "3–32 characters · letters, numbers, underscore",
-                color = MUTED,
-                fontSize = 11.sp,
-                modifier = Modifier.padding(top = 6.dp),
-            )
-            if (usernameChanged) {
-                Spacer(Modifier.height(12.dp))
-                Button(
-                    onClick = onSaveUsername,
-                    enabled = !uiState.isSavingUsername && uiState.usernameDraft.trim().length >= 3,
-                    colors = ButtonDefaults.buttonColors(containerColor = Color.White),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    if (uiState.isSavingUsername) {
-                        CircularProgressIndicator(
-                            color = Color.Black,
-                            modifier = Modifier.size(18.dp),
-                            strokeWidth = 2.dp,
-                        )
-                    } else {
-                        Text("Save username", color = Color.Black)
-                    }
-                }
-            }
-        }
+        // Username editing temporarily hidden
+        // Column {
+        //     Text("Username", color = MUTED, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        //     Spacer(Modifier.height(8.dp))
+        //     OutlinedTextField(
+        //         value = uiState.usernameDraft,
+        //         onValueChange = onUsernameChange,
+        //         singleLine = true,
+        //         modifier = Modifier.fillMaxWidth(),
+        //         placeholder = { Text("username", color = MUTED) },
+        //         colors = OutlinedTextFieldDefaults.colors(
+        //             focusedTextColor = TEXT,
+        //             unfocusedTextColor = TEXT,
+        //             focusedBorderColor = BORDER,
+        //             unfocusedBorderColor = BORDER,
+        //             cursorColor = TEXT,
+        //         ),
+        //     )
+        //     Text(
+        //         "3–32 characters · letters, numbers, underscore",
+        //         color = MUTED,
+        //         fontSize = 11.sp,
+        //         modifier = Modifier.padding(top = 6.dp),
+        //     )
+        //     if (usernameChanged) {
+        //         Spacer(Modifier.height(12.dp))
+        //         Button(
+        //             onClick = onSaveUsername,
+        //             enabled = !uiState.isSavingUsername && uiState.usernameDraft.trim().length >= 3,
+        //             colors = ButtonDefaults.buttonColors(containerColor = Color.White),
+        //             modifier = Modifier.fillMaxWidth(),
+        //         ) {
+        //             if (uiState.isSavingUsername) {
+        //                 CircularProgressIndicator(
+        //                     color = Color.Black,
+        //                     modifier = Modifier.size(18.dp),
+        //                     strokeWidth = 2.dp,
+        //                 )
+        //             } else {
+        //                 Text("Save username", color = Color.Black)
+        //             }
+        //         }
+        //     }
+        // }
 
         Column {
             Text("Description", color = MUTED, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)

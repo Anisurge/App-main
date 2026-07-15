@@ -1,5 +1,6 @@
 package com.r3ap3redit.anisurgex.data.models
 
+import androidx.compose.runtime.Immutable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -52,6 +53,7 @@ data class ChatReaction(
 val CHAT_REACTION_EMOJIS = listOf("👍", "❤️", "😂", "😮", "😢", "🔥", "👏", "🎉")
 
 @Serializable
+@Immutable
 data class ChatMessage(
     val id: String = "",
     @SerialName("roomSlug") val roomSlug: String = "",
