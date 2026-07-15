@@ -203,8 +203,8 @@ class AuthViewModel(
                             throw Exception("Please fill in all fields")
                         }
                         val username = state.displayName.trim()
-                        if (!username.matches(Regex("^[a-zA-Z0-9]{3,10}$"))) {
-                            throw Exception("Username must be 3–10 letters or numbers")
+                        if (!username.matches(Regex("^[a-zA-Z0-9]{3,15}$"))) {
+                            throw Exception("Username must be 3–15 letters or numbers")
                         }
                         if (state.password != state.confirmPassword) {
                             throw Exception("Passwords do not match")

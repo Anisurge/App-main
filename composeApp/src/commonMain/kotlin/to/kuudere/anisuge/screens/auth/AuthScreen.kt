@@ -415,7 +415,7 @@ private fun AuthForm(state: AuthUiState, viewModel: AuthViewModel, centered: Boo
             value = state.displayName,
             onValueChange = viewModel::onDisplayNameChange,
             label = "Username",
-            placeholder = "3–10 letters or numbers",
+            placeholder = "3–15 letters or numbers",
             keyboardType = KeyboardType.Text,
             imeAction = ImeAction.Next,
         )
