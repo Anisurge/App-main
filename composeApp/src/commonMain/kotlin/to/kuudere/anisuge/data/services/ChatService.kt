@@ -42,6 +42,7 @@ import com.r3ap3redit.anisurgex.data.models.ChatMessageMetadata
 import com.r3ap3redit.anisurgex.data.models.ChatMessage
 import com.r3ap3redit.anisurgex.data.models.ChatMemberProfileResponse
 import com.r3ap3redit.anisurgex.data.models.ChatMessagesResponse
+import com.r3ap3redit.anisurgex.data.models.ChatMessageContextResponse
 import com.r3ap3redit.anisurgex.data.models.ChatTypingWs
 import com.r3ap3redit.anisurgex.data.models.ChatReadReceiptWs
 import com.r3ap3redit.anisurgex.data.models.ChatReadReceipt
@@ -105,6 +106,7 @@ class ChatService(
         roomSlug: String = GLOBAL_ROOM_SLUG,
         limit: Int = 50,
         before: String? = null,
+        after: String? = null,
     ): ChatMessagesResponse? {
         val stored = sessionStore.get() ?: return null
         return try {
@@ -112,6 +114,7 @@ class ChatService(
                 applyAnisurgeAuth(stored)
                 parameter("limit", limit)
                 before?.let { parameter("before", it) }
+                after?.let { parameter("after", it) }
             }
             if (response.status.isSuccess()) {
                 response.body()
@@ -121,6 +124,29 @@ class ChatService(
             }
         } catch (e: Exception) {
             println("[ChatService] fetchHistory error: ${e.message}")
+            null
+        }
+    }
+
+    suspend fun fetchMessageContext(
+        messageId: String,
+        roomSlug: String = GLOBAL_ROOM_SLUG,
+    ): ChatMessageContextResponse? {
+        val stored = sessionStore.get() ?: return null
+        return try {
+            val response = httpClient.get(
+                "${AnisurgeApi.v1Base}/chat/rooms/$roomSlug/messages/$messageId/context",
+            ) {
+                applyAnisurgeAuth(stored)
+            }
+            if (response.status.isSuccess()) {
+                response.body()
+            } else {
+                println("[ChatService] fetchMessageContext HTTP ${response.status.value}: ${parseError(response)}")
+                null
+            }
+        } catch (e: Exception) {
+            println("[ChatService] fetchMessageContext error: ${e.message}")
             null
         }
     }

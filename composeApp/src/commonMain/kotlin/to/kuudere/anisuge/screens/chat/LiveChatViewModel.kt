@@ -58,7 +58,9 @@ data class LiveChatUiState(
     val currentUserOuterFrameUrl: String? = null,
     val currentUsername: String? = null,
     val hasMoreOlder: Boolean = false,
+    val hasMoreNewer: Boolean = false,
     val isLoadingOlder: Boolean = false,
+    val isLoadingNewer: Boolean = false,
     val selectedMember: ChatMemberProfile? = null,
     val animePickerOpen: Boolean = false,
     val animePickerQuery: String = "",
@@ -300,6 +302,7 @@ class LiveChatViewModel(
                     connectionState = LiveChatConnectionState.Connecting,
                     messages = emptyList(),
                     hasMoreOlder = false,
+                    hasMoreNewer = false,
                 )
             }
 
@@ -322,11 +325,13 @@ class LiveChatViewModel(
             }
 
             val room = chatService.fetchRoom()
-            val history = chatService.fetchHistory(limit = 50)
-            val historyMessages = (history?.messages ?: emptyList())
+            val targetId = _uiState.value.highlightMessageId
+            val context = targetId?.let { chatService.fetchMessageContext(it) }
+            val history = if (targetId == null) chatService.fetchHistory(limit = 50) else null
+            val initialMessages = (context?.messages ?: history?.messages.orEmpty())
                 .map { enrichOwnMessage(it, _uiState.value) }
-            prefetchChatFrames(historyMessages)
-            detectStaffStatus(historyMessages)
+            prefetchChatFrames(initialMessages)
+            detectStaffStatus(initialMessages)
 
             _uiState.update {
                 it.copy(
@@ -334,13 +339,15 @@ class LiveChatViewModel(
                     roomName = room?.name ?: Screen.LiveChat.displayName,
                     onlineCount = room?.onlineCount ?: 0,
                     pinnedMessage = room?.pinned,
-                    messages = historyMessages,
-                    hasMoreOlder = history?.hasMore == true,
-                    error = if (history == null) {
-                        "Could not load chat history. Pull to refresh after the server is updated."
-                    } else {
-                        null
+                    messages = initialMessages,
+                    hasMoreOlder = context?.hasMoreOlder ?: (history?.hasMore == true),
+                    hasMoreNewer = context?.hasMoreNewer == true,
+                    error = when {
+                        targetId != null && context == null -> "That chat message is no longer available."
+                        targetId == null && history == null -> "Could not load chat history. Pull to refresh after the server is updated."
+                        else -> null
                     },
+                    highlightMessageId = if (targetId != null && context == null) null else it.highlightMessageId,
                 )
             }
 
@@ -860,6 +867,31 @@ class LiveChatViewModel(
                 current.copy(
                     isLoadingOlder = false,
                     hasMoreOlder = page.hasMore,
+                    messages = merged,
+                )
+            }
+        }
+    }
+
+    fun loadNewerMessages() {
+        val state = _uiState.value
+        if (state.isLoadingNewer || !state.hasMoreNewer || state.messages.isEmpty()) return
+        val after = state.messages.last().createdAt
+        if (after.isBlank()) return
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingNewer = true) }
+            val page = chatService.fetchHistory(limit = 50, after = after)
+            if (page == null) {
+                _uiState.update { it.copy(isLoadingNewer = false) }
+                return@launch
+            }
+            _uiState.update { current ->
+                val merged = mergeMessages(current.messages, page.messages)
+                prefetchChatFrames(page.messages)
+                current.copy(
+                    isLoadingNewer = false,
+                    hasMoreNewer = page.hasMore,
                     messages = merged,
                 )
             }

@@ -782,6 +782,21 @@ fun LiveChatScreen(
             )
         }
     }
+
+    LaunchedEffect(didInitialScroll, state.hasMoreNewer, state.isLoadingNewer) {
+        if (!didInitialScroll) return@LaunchedEffect
+        snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1 }
+            .distinctUntilChanged()
+            .filter { index ->
+                !state.isLoadingNewer &&
+                    state.hasMoreNewer &&
+                    displayMessages.isNotEmpty() &&
+                    index >= displayMessages.lastIndex - 1
+            }
+            .collect {
+                viewModel.loadNewerMessages()
+            }
+    }
 }
 
 @Composable

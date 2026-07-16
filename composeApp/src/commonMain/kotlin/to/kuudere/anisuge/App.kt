@@ -130,11 +130,12 @@ private fun openChatFromNotification(
     navController: androidx.navigation.NavHostController,
 ) {
     deepLinkLog("navigate chat messageId=$messageId")
-    // Navigate first so LiveChatScreen composes, then set highlight (survives start()).
-    navController.navigate(Screen.LiveChat.route) { launchSingleTop = true }
+    // Set the target before navigation. Chat startup immediately refreshes its history,
+    // so setting it after navigate can race with the first composition on cold start.
     if (!messageId.isNullOrBlank()) {
         liveChatVm.requestHighlightMessage(messageId)
     }
+    navController.navigate(Screen.LiveChat.route) { launchSingleTop = true }
 }
 
 private fun settingsTabFromKey(key: String?): SettingsTab? = when (key?.lowercase()) {

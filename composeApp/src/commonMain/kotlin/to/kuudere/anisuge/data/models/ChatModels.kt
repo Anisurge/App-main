@@ -267,6 +267,14 @@ data class ChatMessagesResponse(
 )
 
 @Serializable
+data class ChatMessageContextResponse(
+    val messages: List<ChatMessage> = emptyList(),
+    val targetMessageId: String = "",
+    val hasMoreOlder: Boolean = false,
+    val hasMoreNewer: Boolean = false,
+)
+
+@Serializable
 data class ChatPostMessageRequest(
     val body: String,
     val metadata: ChatMessageMetadata? = null,
