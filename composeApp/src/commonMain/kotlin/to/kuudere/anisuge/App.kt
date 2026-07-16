@@ -508,8 +508,10 @@ fun App(
             // recreate cannot wipe a Compose-only pending and leave the user on Home.
             snapshotFlow {
                 val route = navController.currentDestination?.route
-                val auth = AppComponent.authService.authState.value
-                route to auth
+                // Read the Compose-collected value rather than StateFlow.value: the latter
+                // is not snapshot-observable, so a cold notification could remain stuck on
+                // Home while authentication completed in the background.
+                route to authState
             }.filter { (route, auth) ->
                 route != null &&
                     route != Screen.Splash.route &&

@@ -54,7 +54,11 @@ object NotificationIntentParser {
         val hasType = extras.containsKey("type") || extras.keySet().any { it.equals("type", true) }
         val hasAction = extras.containsKey("actionUrl") || extras.keySet().any { it.equals("actionUrl", true) }
         val hasAnime = extras.containsKey("animeId") || extras.keySet().any { it.equals("animeId", true) }
-        val hasMessage = extras.containsKey("messageId") || extras.keySet().any { it.equals("messageId", true) }
+        val hasMessage = extras.keySet().any {
+            it.equals("messageId", true) ||
+                it.equals("message_id", true) ||
+                it.equals("chatMessageId", true)
+        }
         return hasType || hasAction || hasAnime || hasMessage
     }
 
@@ -137,6 +141,8 @@ object NotificationIntentParser {
         val messageId = data.getQueryParameter("messageId")
             ?: data.getQueryParameter("message_id")
             ?: extraString(intent, "messageId")
+            ?: extraString(intent, "message_id")
+            ?: extraString(intent, "chatMessageId")
             ?: extraString(intent, "referenceId")
             ?: messageIdFromActionUrl(actionUrl)
 
@@ -242,6 +248,8 @@ object NotificationIntentParser {
     private fun parseExtras(intent: Intent): NotificationLaunch? {
         val actionUrl = extraString(intent, "actionUrl")
         val messageId = extraString(intent, "messageId")
+            ?: extraString(intent, "message_id")
+            ?: extraString(intent, "chatMessageId")
             ?: extraString(intent, "referenceId")
             ?: messageIdFromActionUrl(actionUrl)
 
@@ -252,8 +260,7 @@ object NotificationIntentParser {
                 !rawType.isNullOrBlank() -> rawType
                 inferredFromAction != null -> inferredFromAction
                 // Chat mention/reply pushes always carry messageId + actionUrl
-                !messageId.isNullOrBlank() && !actionUrl.isNullOrBlank() &&
-                    actionUrl.contains("chat", ignoreCase = true) -> "CHAT_MENTION"
+                !messageId.isNullOrBlank() -> "CHAT_MENTION"
                 else -> return null
             },
         )
