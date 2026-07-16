@@ -66,6 +66,13 @@ sealed class ResolvedDeepLink {
 fun resolveDeepLink(launch: NotificationLaunch): ResolvedDeepLink {
     val type = normalizeDeepLinkType(launch.type)
 
+    // Chat notifications have historically arrived with slightly different type names
+    // (and some push providers drop `type` entirely). A chat action URL/message id is
+    // authoritative: never fall back to the Home/announcement destination in that case.
+    if (isChatLike(launch) || messageIdFromLaunch(launch) != null) {
+        return ResolvedDeepLink.Chat(messageIdFromLaunch(launch))
+    }
+
     // Explicit notification types first so chat/settings never lose to stray animeId extras.
     when (type) {
         "CHAT", "CHAT_REPLY", "CHAT_MENTION", "LIVE_CHAT", "COMMUNITY_CHAT" ->

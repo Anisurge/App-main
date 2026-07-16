@@ -36,15 +36,17 @@ enum class RankTier {
     Silver,
     Gold,
     Diamond,
+    Max,
     ;
 
     companion object {
         fun fromLevel(level: Int): RankTier {
             val lvl = level.coerceAtLeast(1)
             return when {
-                lvl >= 50 -> Diamond
-                lvl >= 40 -> Gold
-                lvl >= 20 -> Silver
+                lvl >= 50 -> Max
+                lvl >= 40 -> Diamond
+                lvl >= 20 -> Gold
+                lvl >= 5 -> Silver
                 else -> Bronze
             }
         }
@@ -55,6 +57,7 @@ enum class RankTier {
                 "silver" -> Silver
                 "gold" -> Gold
                 "diamond" -> Diamond
+                "max" -> Max
                 else -> fromLevel(level)
             }
         }
@@ -93,6 +96,7 @@ data class RankStyle(
     val border: Color,
     val glow: Color? = null,
     val useGoldSweep: Boolean = false,
+    val useDarkSweep: Boolean = false,
 )
 
 fun rankStyle(tier: RankTier): RankStyle = when (tier) {
@@ -117,6 +121,13 @@ fun rankStyle(tier: RankTier): RankStyle = when (tier) {
         background = Color(0xFF042C42),
         border = Color(0xFF00BFFF),
         glow = Color(0xFF00BFFF),
+    )
+    RankTier.Max -> RankStyle(
+        text = Color.White,
+        background = Color(0xFF00BFFF),
+        border = Color(0xFF006699),
+        glow = Color(0xFF00BFFF),
+        useDarkSweep = true,
     )
 }
 
@@ -154,7 +165,6 @@ fun LevelRankTag(
             ),
             label = "goldSweepShift",
         )
-        // Yellow base with a moving white highlight band
         val start = shift * 1.4f - 0.2f
         Brush.linearGradient(
             colorStops = arrayOf(
@@ -163,6 +173,29 @@ fun LevelRankTag(
                 (start + 0.12f).coerceIn(0f, 1f) to Color(0xFFFFFFFF),
                 (start + 0.24f).coerceIn(0f, 1f) to Color(0xFFFFD54F),
                 1f to Color(0xFFFFC107),
+            ),
+            start = Offset.Zero,
+            end = Offset(220f, 0f),
+        )
+    } else if (style.useDarkSweep) {
+        val transition = rememberInfiniteTransition(label = "darkSweep")
+        val shift by transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 2200, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart,
+            ),
+            label = "darkSweepShift",
+        )
+        val start = shift * 1.4f - 0.2f
+        Brush.linearGradient(
+            colorStops = arrayOf(
+                0f to Color(0xFF00BFFF),
+                (start).coerceIn(0f, 1f) to Color(0xFF00BFFF),
+                (start + 0.12f).coerceIn(0f, 1f) to Color(0xFF001B3D),
+                (start + 0.24f).coerceIn(0f, 1f) to Color(0xFF0099CC),
+                1f to Color(0xFF00BFFF),
             ),
             start = Offset.Zero,
             end = Offset(220f, 0f),

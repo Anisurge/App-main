@@ -168,6 +168,7 @@ class LiveChatViewModel(
     private var memberProfileJob: Job? = null
     private var cooldownJob: Job? = null
     private var backgroundJob: Job? = null
+    private var backgroundAssetsJob: Job? = null
     private var screenActive = false
     private var hasInitialized = false
     private var lastSentAtMs: Long = 0L
@@ -266,6 +267,7 @@ class LiveChatViewModel(
                 is SessionCheckResult.Valid -> {
                     applyCurrentUserProfile(auth.user)
                     _uiState.update { it.copy(needsAuth = false) }
+                    warmBackgroundAssets()
                     startBackgroundUnreadWatch()
                 }
 
@@ -273,6 +275,19 @@ class LiveChatViewModel(
                     _uiState.update { it.copy(needsAuth = true) }
                 }
             }
+        }
+    }
+
+    /**
+     * Warm the animated assets used by the first chat page while Home is visible.
+     * APNG bytes use the persistent AnimatedFrameBytesCache; Coil separately handles
+     * normal PFP disk/memory caching when the rows are composed.
+     */
+    private fun warmBackgroundAssets() {
+        if (backgroundAssetsJob?.isActive == true) return
+        backgroundAssetsJob = viewModelScope.launch {
+            val history = chatService.fetchHistory(limit = 50) ?: return@launch
+            prefetchChatFrames(history.messages)
         }
     }
 

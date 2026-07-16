@@ -378,6 +378,9 @@ fun App(
         ) {
             if (authState is SessionCheckResult.Valid) {
                 scheduleVm.refreshWatchlist()
+                // Keep the first chat page's avatars/frames warm before a notification
+                // or a user tap opens Community Chat.
+                liveChatVm.ensureBackgroundConnection()
                 if (notificationsEnabled) {
                     com.r3ap3redit.anisurgex.platform.startNotificationListenerService()
                 } else {

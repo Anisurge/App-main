@@ -96,6 +96,16 @@ fun AnimeInfoScreen(
     val preferDub by AppComponent.settingsStore.defaultLangFlow.collectAsState(initial = false)
     val preferredWatchLang = if (preferDub) "dub" else "sub"
 
+    var showLangPicker by remember { mutableStateOf(false) }
+    var pendingWatchSlug by remember { mutableStateOf("") }
+    var pendingWatchEpisode by remember { mutableStateOf(1) }
+
+    fun requestWatch(slug: String, episode: Int) {
+        pendingWatchSlug = slug
+        pendingWatchEpisode = episode
+        showLangPicker = true
+    }
+
     pendingExtensionMatch?.let { pending ->
         AlertDialog(
             onDismissRequest = {
@@ -329,6 +339,49 @@ fun AnimeInfoScreen(
         batchPickerEpisodes = sorted
     }
 
+    if (showLangPicker) {
+        AlertDialog(
+            onDismissRequest = { showLangPicker = false },
+            title = {
+                Text("Choose audio", fontWeight = FontWeight.Bold)
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        "Select your preferred audio language for this episode.",
+                        color = AppColors.textMuted,
+                        fontSize = 14.sp,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Button(
+                            onClick = {
+                                showLangPicker = false
+                                onWatchEpisode(pendingWatchSlug, "sub", pendingWatchEpisode)
+                            },
+                            modifier = Modifier.weight(1f).height(48.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = AppColors.accent),
+                        ) {
+                            Text("Sub", fontWeight = FontWeight.Bold, color = AppColors.onAccent)
+                        }
+                        Button(
+                            onClick = {
+                                showLangPicker = false
+                                onWatchEpisode(pendingWatchSlug, "dub", pendingWatchEpisode)
+                            },
+                            modifier = Modifier.weight(1f).height(48.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = AppColors.accent),
+                        ) {
+                            Text("Dub", fontWeight = FontWeight.Bold, color = AppColors.onAccent)
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+        )
+    }
+
     Box(modifier = Modifier.fillMaxSize().background(AppColors.background)) {
         com.r3ap3redit.anisurgex.platform.DraggableWindowArea(
             modifier = Modifier.fillMaxWidth().height(84.dp).align(Alignment.TopStart)
@@ -359,8 +412,8 @@ fun AnimeInfoScreen(
                         state = state,
                         onBack = onBack,
                         onWatchlistUpdate = { viewModel.updateWatchlist(it) },
-                        onWatchNow = { onWatchEpisode(anime.activeSlug, preferredWatchLang, 1) },
-                        onWatchEpisode = { epNum -> onWatchEpisode(anime.activeSlug, preferredWatchLang, epNum) },
+                        onWatchNow = { requestWatch(anime.activeSlug, 1) },
+                        onWatchEpisode = { epNum -> requestWatch(anime.activeSlug, epNum) },
                         onPosterClick = { previewImageUrl = it },
                         showFullAnimeTitles = showFullAnimeTitles,
                     )
@@ -369,8 +422,8 @@ fun AnimeInfoScreen(
                         anime = anime,
                         state = state,
                         onWatchlistUpdate = { viewModel.updateWatchlist(it) },
-                        onWatchNow = { onWatchEpisode(anime.activeSlug, preferredWatchLang, 1) },
-                        onWatchEpisode = { epNum -> onWatchEpisode(anime.activeSlug, preferredWatchLang, epNum) },
+                        onWatchNow = { requestWatch(anime.activeSlug, 1) },
+                        onWatchEpisode = { epNum -> requestWatch(anime.activeSlug, epNum) },
                         onGenreClick = onGenreClick,
                         onDownloadEpisode = { selectedEpisodeForDownload = it },
                         onDownloadSeason = { episodes -> openBatchPicker(episodes) },
@@ -397,8 +450,8 @@ fun AnimeInfoScreen(
                         },
                         onBack = onBack,
                         onWatchlistUpdate = { viewModel.updateWatchlist(it) },
-                        onWatchNow = { onWatchEpisode(anime.activeSlug, preferredWatchLang, 1) },
-                        onWatchEpisode = { epNum -> onWatchEpisode(anime.activeSlug, preferredWatchLang, epNum) },
+                        onWatchNow = { requestWatch(anime.activeSlug, 1) },
+                        onWatchEpisode = { epNum -> requestWatch(anime.activeSlug, epNum) },
                         onGenreClick = onGenreClick,
                         onDownloadEpisode = { selectedEpisodeForDownload = it },
                         onDownloadSeason = { episodes -> openBatchPicker(episodes) },

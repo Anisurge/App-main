@@ -1740,36 +1740,35 @@ class WatchViewModel(
         loadJob?.cancel()
         streamLoadGeneration++
 
-        viewModelScope.launch {
-            if (episodeNumber != _uiState.value.currentEpisodeNumber) {
-                lastKnownDurationSec = 0.0
-                lastPlaybackPositionSec = 0.0
-                lastSavedProgressKey = null
-            }
-            cachedStreamSection = null
-            _uiState.update {
-                it.copy(
-                    currentEpisodeNumber = episodeNumber,
-                    activeSidePanel = it.activeSidePanel,
-                    didMarkWatched = false,
-                    offlinePath = null,
-                    isLoading = true,
-                    isLoadingVideo = true,
-                    loadingMessage = "Fetching episode $episodeNumber...",
-                    streamingData = null,
-                    introSkip = null,
-                    outroSkip = null,
-                    availableQualities = emptyList(),
-                    availableSubtitles = emptyList(),
-                    currentSubtitleUrl = null,
-                    subtitlesDisabled = false,
-                    currentFontsDir = null,
-                    savedWatchPosition = 0.0  // always start new episode from beginning
-                )
-            }
-            loadJob = viewModelScope.launch {
-                fetchEpisodeData(episodeNumber)
-            }
+        if (episodeNumber != _uiState.value.currentEpisodeNumber) {
+            lastKnownDurationSec = 0.0
+            lastPlaybackPositionSec = 0.0
+            lastSavedProgressKey = null
+        }
+        cachedStreamSection = null
+        _uiState.update {
+            it.copy(
+                currentEpisodeNumber = episodeNumber,
+                activeSidePanel = it.activeSidePanel,
+                didMarkWatched = false,
+                offlinePath = null,
+                isLoading = true,
+                isLoadingVideo = true,
+                loadingMessage = "Fetching episode $episodeNumber...",
+                streamingData = null,
+                embedUrl = null,
+                introSkip = null,
+                outroSkip = null,
+                availableQualities = emptyList(),
+                availableSubtitles = emptyList(),
+                currentSubtitleUrl = null,
+                subtitlesDisabled = false,
+                currentFontsDir = null,
+                savedWatchPosition = 0.0,
+            )
+        }
+        loadJob = viewModelScope.launch {
+            fetchEpisodeData(episodeNumber)
         }
     }
 
