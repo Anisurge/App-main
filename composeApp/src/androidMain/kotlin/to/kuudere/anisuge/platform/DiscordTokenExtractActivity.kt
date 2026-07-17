@@ -2,23 +2,23 @@ package com.r3ap3redit.anisurgex.platform
 
 import android.annotation.SuppressLint
 import android.app.Activity
-import android.content.Context
 import android.content.Intent
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.util.Log
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
-import android.webkit.WebResourceRequest
-import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.Button
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ProgressBar
-import android.widget.TextView
 import android.widget.Toast
-import android.graphics.Color
-import android.view.Gravity
-import android.view.ViewGroup
 
 class DiscordTokenExtractActivity : Activity() {
 
@@ -28,9 +28,16 @@ class DiscordTokenExtractActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        val layout = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
+        val root = FrameLayout(this).apply {
             setBackgroundColor(Color.parseColor("#36393f"))
+        }
+
+        val webContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT,
+            )
         }
 
         val progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
@@ -74,23 +81,120 @@ class DiscordTokenExtractActivity : Activity() {
         }
 
         this.webView = webView
-        layout.addView(progressBar)
-        layout.addView(webView)
-        setContentView(layout)
+        webContainer.addView(progressBar)
+        webContainer.addView(webView)
+        root.addView(webContainer)
 
+        // Floating buttons container pinned to top-right
+        val fabContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL or Gravity.END
+            val params = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+            )
+            params.gravity = Gravity.TOP or Gravity.END
+            params.topMargin = dp(12)
+            params.rightMargin = dp(12)
+            layoutParams = params
+        }
+
+        val cancelBtn = createFab("✕ Cancel", Color.parseColor("#ED4245"))
+        cancelBtn.setOnClickListener {
+            finishWithCancel()
+        }
+
+        val extractBtn = createFab("Extract Now", Color.parseColor("#5865F2"))
+        extractBtn.setOnClickListener {
+            forceExtractToken()
+        }
+
+        fabContainer.addView(extractBtn)
+        fabContainer.addView(cancelBtn)
+
+        root.addView(fabContainer)
+        setContentView(root)
         webView.loadUrl("https://discord.com/login")
     }
 
+    private fun createFab(text: String, color: Int): Button {
+        val bg = GradientDrawable().apply {
+            setColor(color)
+            cornerRadius = dp(20).toFloat()
+        }
+
+        return Button(this).apply {
+            this.text = text
+            setTextColor(Color.WHITE)
+            textSize = 11f
+            background = bg
+            isAllCaps = true
+            setPadding(dp(16), dp(8), dp(16), dp(8))
+            val params = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            )
+            params.setMargins(dp(6), 0, dp(6), 0)
+            layoutParams = params
+            setShadowLayer(8f, 0f, 2f, Color.parseColor("#40000000"))
+            elevation = dp(4).toFloat()
+        }
+    }
+
+    private fun forceExtractToken() {
+        val js = """
+        (function() {
+            function tryGrab() {
+                try {
+                    var t = window.localStorage.getItem('token');
+                    if (t) {
+                        if (t.startsWith('"')) t = JSON.parse(t);
+                        AnisurgeBridge.onToken(t);
+                        return true;
+                    }
+                } catch(e) {}
+                try {
+                    var c = window.localStorage.getItem('multiAccountStore');
+                    if (c) {
+                        var p = JSON.parse(c);
+                        var users = p._state?.users || {};
+                        for (var id in users) {
+                            var tok = users[id]?.token;
+                            if (tok && tok.length > 30) {
+                                AnisurgeBridge.onToken(tok);
+                                return true;
+                            }
+                        }
+                    }
+                } catch(e) {}
+                return false;
+            }
+            var found = tryGrab();
+            if (!found) {
+                var d = document.createElement('div');
+                d.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:#2f3136;color:#b9bbbe;padding:20px 28px;border-radius:10px;z-index:99999;font-family:sans-serif;font-size:14px;text-align:center;border:1px solid #5865F2';
+                d.innerHTML = '<p style="margin:0 0 8px">No token found.<br>Make sure you are logged into Discord first.</p><p style="margin:0;font-size:11px;color:#ed4245">Try logging in, then tap "Extract Now" again.</p>';
+                document.body.appendChild(d);
+                setTimeout(function() { d.remove(); }, 5000);
+            }
+        })();
+        """.trimIndent()
+        webView?.evaluateJavascript(js, null)
+    }
+
+    private fun finishWithCancel() {
+        val result = Intent().apply { putExtra(RESULT_TOKEN_KEY, "") }
+        setResult(Activity.RESULT_CANCELED, result)
+        finish()
+    }
+
     private fun injectTokenExtraction() {
-        // Discord stores the token in various places after login.
-        // We poll localStorage, and also intercept the XHR/fetch token header.
         val js = """
         (function() {
             if (window.__anisurge_tokenInjected) return;
             window.__anisurge_tokenInjected = true;
 
             function tryExtractToken() {
-                // Method 1: Check localStorage (Discord stores token here after login)
                 try {
                     var token = window.localStorage.getItem('token');
                     if (token && token.startsWith('"')) token = JSON.parse(token);
@@ -100,7 +204,6 @@ class DiscordTokenExtractActivity : Activity() {
                     }
                 } catch(e) {}
 
-                // Method 2: Check for token cache
                 try {
                     var cache = window.localStorage.getItem('multiAccountStore');
                     if (cache) {
@@ -115,35 +218,14 @@ class DiscordTokenExtractActivity : Activity() {
                         }
                     }
                 } catch(e) {}
-
-                // Method 3: Intercept fetch/XHR
-                if (!window.__anisurge_fetchHooked) {
-                    window.__anisurge_fetchHooked = true;
-                    var origFetch = window.fetch;
-                    window.fetch = function() {
-                        return origFetch.apply(this, arguments).then(function(resp) {
-                            return resp;
-                        });
-                    };
-                }
-
-                // Method 4: Check window.__reactInternals for token (Discord React)
-                try {
-                    var reactRoot = document.getElementById('app-mount');
-                    if (reactRoot && reactRoot._reactRootContainer) {
-                        var fiber = reactRoot._reactRootContainer._internalRoot;
-                        // walk fiber tree for token...
-                    }
-                } catch(e) {}
             }
 
-            // Try immediately and poll every second
             tryExtractToken();
             var pollCount = 0;
             var interval = setInterval(function() {
                 tryExtractToken();
                 pollCount++;
-                if (pollCount > 120) clearInterval(interval); // 2 min timeout
+                if (pollCount > 180) clearInterval(interval);
             }, 1000);
         })();
         """.trimIndent()
@@ -156,14 +238,11 @@ class DiscordTokenExtractActivity : Activity() {
         fun onToken(token: String) {
             if (extracted) return
             extracted = true
-
             Log.i(TAG, "Discord token extracted via WebView")
 
             activity.runOnUiThread {
                 Toast.makeText(activity, "Token extracted! Returning to app...", Toast.LENGTH_SHORT).show()
-                val result = Intent().apply {
-                    putExtra(RESULT_TOKEN_KEY, token)
-                }
+                val result = Intent().apply { putExtra(RESULT_TOKEN_KEY, token) }
                 activity.setResult(Activity.RESULT_OK, result)
                 webView?.postDelayed({ activity.finish() }, 500)
             }
@@ -180,12 +259,16 @@ class DiscordTokenExtractActivity : Activity() {
         if (extracted) {
             super.onBackPressed()
         } else {
-            val result = Intent().apply {
-                putExtra(RESULT_TOKEN_KEY, "")
-            }
-            setResult(Activity.RESULT_CANCELED, result)
-            super.onBackPressed()
+            finishWithCancel()
         }
+    }
+
+    private fun dp(value: Int): Int {
+        return TypedValue.applyDimension(
+            TypedValue.COMPLEX_UNIT_DIP,
+            value.toFloat(),
+            resources.displayMetrics,
+        ).toInt()
     }
 
     companion object {
