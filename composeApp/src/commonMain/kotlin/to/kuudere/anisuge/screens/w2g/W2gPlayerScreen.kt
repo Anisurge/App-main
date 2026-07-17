@@ -72,6 +72,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -86,6 +87,7 @@ import kotlin.math.abs
 import com.r3ap3redit.anisurgex.data.models.AnimeItem
 import com.r3ap3redit.anisurgex.data.models.ServerInfo
 import com.r3ap3redit.anisurgex.data.models.Sticker
+import com.r3ap3redit.anisurgex.ui.safeClearFocus
 import com.r3ap3redit.anisurgex.data.models.W2gRoomDetail
 import com.r3ap3redit.anisurgex.player.StreamProxy
 import com.r3ap3redit.anisurgex.player.VideoPlayerSurface
@@ -1260,9 +1262,13 @@ private fun HostEpisodeSheet(
     onStart: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val focusManager = LocalFocusManager.current
 
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
+        onDismissRequest = {
+            focusManager.safeClearFocus(force = true)
+            onDismiss()
+        },
         sheetState = sheetState,
         containerColor = AppColors.surface,
     ) {
@@ -1503,6 +1509,7 @@ private fun ChatSheet(
     onSend: (String) -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val focusManager = LocalFocusManager.current
     var chatInput by remember { mutableStateOf("") }
     var stickerPickerOpen by remember { mutableStateOf(false) }
 
@@ -1526,7 +1533,10 @@ private fun ChatSheet(
     }
 
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
+        onDismissRequest = {
+            focusManager.safeClearFocus(force = true)
+            onDismiss()
+        },
         sheetState = sheetState,
         containerColor = AppColors.background,
     ) {

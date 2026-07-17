@@ -38,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
@@ -53,6 +54,7 @@ import com.r3ap3redit.anisurgex.ui.ChatDecoratedAvatar
 import com.r3ap3redit.anisurgex.ui.ChatUsernameLabel
 import com.r3ap3redit.anisurgex.ui.LevelRankTag
 import com.r3ap3redit.anisurgex.ui.RankTier
+import com.r3ap3redit.anisurgex.ui.safeClearFocus
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -62,6 +64,7 @@ fun ChatMemberSheet(
     onAnimeClick: (String) -> Unit = {},
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val focusManager = LocalFocusManager.current
     var watchlistQuery by remember(member.userId) { mutableStateOf("") }
     val filteredWatchlist by remember(member.watchlist, watchlistQuery) {
         derivedStateOf {
@@ -86,7 +89,10 @@ fun ChatMemberSheet(
     }
 
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
+        onDismissRequest = {
+            focusManager.safeClearFocus(force = true)
+            onDismiss()
+        },
         sheetState = sheetState,
         containerColor = AppColors.surface,
         modifier = Modifier.fillMaxHeight(0.92f),

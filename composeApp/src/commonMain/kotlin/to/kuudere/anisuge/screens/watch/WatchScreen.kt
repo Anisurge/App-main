@@ -43,6 +43,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.focusable
 import androidx.compose.ui.platform.LocalFocusManager
+import com.r3ap3redit.anisurgex.ui.safeClearFocus
 import androidx.compose.ui.input.key.*
 import kotlinx.datetime.Clock
 import com.r3ap3redit.anisurgex.platform.DiscordPresenceActivity
@@ -1525,10 +1526,7 @@ private fun WatchCommentsBottomSheet(
 
     ModalBottomSheet(
         onDismissRequest = {
-            // Clearing focus before/while the sheet content is removed prevents
-            // "Compose Runtime internal error (pending composition has not been applied)"
-            // when a BasicTextField (root comment or reply) had focus.
-            runCatching { focusManager.clearFocus(force = true) }
+            focusManager.safeClearFocus(force = true)
             onDismiss()
         },
         sheetState = sheetState,
@@ -1545,7 +1543,7 @@ private fun WatchCommentsBottomSheet(
                 animeId = animeId,
                 episodeNumber = episodeNumber,
                 onClose = {
-                    runCatching { focusManager.clearFocus(force = true) }
+                    focusManager.safeClearFocus(force = true)
                     onDismiss()
                 },
                 modifier = Modifier

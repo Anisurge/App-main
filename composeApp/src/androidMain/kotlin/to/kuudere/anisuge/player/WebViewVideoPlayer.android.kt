@@ -420,6 +420,7 @@ actual fun WebViewVideoPlayerSurface(
         fun hideFullscreenView() {
             val view = fullscreenView ?: return
             val decor = activity?.window?.decorView as? ViewGroup
+            runCatching { view.clearFocus() }
             runCatching { decor?.removeView(view) }
             previousSystemUiVisibility?.let { runCatching { activity?.window?.decorView?.systemUiVisibility = it } }
             previousRequestedOrientation?.let { runCatching { activity?.requestedOrientation = it } }

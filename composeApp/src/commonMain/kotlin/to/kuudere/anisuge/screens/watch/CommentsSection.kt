@@ -24,6 +24,7 @@ import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalFocusManager
+import com.r3ap3redit.anisurgex.ui.safeClearFocus
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -123,11 +124,9 @@ fun CommentsSection(
     val isAuthenticated = userId != null
     val focusManager = LocalFocusManager.current
 
-    // When the entire comments UI is disposed (sheet closed while editing),
-    // force-clear focus to avoid pending-composition crash on teardown.
     DisposableEffect(Unit) {
         onDispose {
-            runCatching { focusManager.clearFocus(force = true) }
+            focusManager.safeClearFocus(force = true)
         }
     }
 
@@ -759,6 +758,9 @@ fun CommentsSection(
                                 onReplyToggle = { replyId ->
                                     updateComment(replyId) { c ->
                                         val isOpening = !c.isReplying
+                                        if (!isOpening) {
+                                            focusManager.safeClearFocus(force = true)
+                                        }
                                         val targetAuthor = c.data.author
                                         c.copy(
                                             isReplying = isOpening,
