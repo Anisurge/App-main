@@ -554,7 +554,7 @@ private fun AuthForm(state: AuthUiState, viewModel: AuthViewModel, centered: Boo
             Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
                 TextButton(
                     onClick = {
-                        focusManager.clearFocus()
+                        focusManager.safeClearFocus()
                         viewModel.setMode(AuthMode.FORGOT_PASSWORD)
                     },
                     contentPadding = PaddingValues(0.dp)
@@ -631,7 +631,7 @@ private fun AuthForm(state: AuthUiState, viewModel: AuthViewModel, centered: Boo
         }
         TextButton(
             onClick = {
-                focusManager.clearFocus()
+                focusManager.safeClearFocus()
                 if (state.mode == AuthMode.LOGIN || state.mode == AuthMode.REGISTER) viewModel.toggleMode()
                 else viewModel.setMode(AuthMode.LOGIN)
             },

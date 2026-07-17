@@ -78,6 +78,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalFocusManager
+import com.r3ap3redit.anisurgex.ui.safeClearFocus
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -2190,8 +2192,9 @@ private fun AnimePickerDialog(
     onSelect: (AnimeItem) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val focusManager = LocalFocusManager.current
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { focusManager.safeClearFocus(force = true); onDismiss() },
         containerColor = AppColors.surface,
         titleContentColor = Color.White,
         textContentColor = Color.White,

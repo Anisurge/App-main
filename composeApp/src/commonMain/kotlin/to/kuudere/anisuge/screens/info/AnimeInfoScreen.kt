@@ -32,6 +32,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
+import com.r3ap3redit.anisurgex.ui.safeClearFocus
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
@@ -2865,8 +2867,9 @@ private fun SeasonBatchPickerDialog(
         selectedNumbers = sortedEpisodes.take(count).map { it.number }.toSet()
     }
 
+    val focusManager = LocalFocusManager.current
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { focusManager.safeClearFocus(force = true); onDismiss() },
         containerColor = AppColors.surface,
         title = {
             Text("Batch download", color = AppColors.text, fontWeight = FontWeight.Bold)
@@ -3161,7 +3164,7 @@ private fun SeasonBatchPickerDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(onClick = { focusManager.safeClearFocus(force = true); onDismiss() }) {
                 Text("Cancel", color = AppColors.textMuted)
             }
         },
@@ -3272,9 +3275,10 @@ private fun EpisodeListSection(
             }
         }
 
+        val focusManager = LocalFocusManager.current
         if (showGroupSheet) {
             ModalBottomSheet(
-                onDismissRequest = { showGroupSheet = false },
+                onDismissRequest = { focusManager.safeClearFocus(force = true); showGroupSheet = false },
                 containerColor = AppColors.surface,
                 shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
                 dragHandle = {

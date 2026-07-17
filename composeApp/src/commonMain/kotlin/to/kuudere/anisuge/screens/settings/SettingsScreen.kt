@@ -138,7 +138,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalUriHandler
+import com.r3ap3redit.anisurgex.ui.safeClearFocus
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -643,7 +645,8 @@ private fun SettingsSearchDialog(
 ) {
     var query by remember { mutableStateOf("") }
     val results = remember(query) { searchSettings(query) }
-    Dialog(onDismissRequest = onDismiss) {
+    val focusManager = LocalFocusManager.current
+    Dialog(onDismissRequest = { focusManager.safeClearFocus(force = true); onDismiss() }) {
         Column(
             modifier = Modifier
                 .widthIn(max = 620.dp)
@@ -6750,9 +6753,15 @@ private fun ConnectTab(
         }
     }
 
+    val focusManager = LocalFocusManager.current
     if (showConnectReanimeDialog) {
         Dialog(
-            onDismissRequest = { if (!uiState.isConnectingReanime) showConnectReanimeDialog = false }
+            onDismissRequest = {
+                if (!uiState.isConnectingReanime) {
+                    focusManager.safeClearFocus(force = true)
+                    showConnectReanimeDialog = false
+                }
+            }
         ) {
             Box(
                 modifier = Modifier
@@ -7439,9 +7448,10 @@ private fun ServerRenameDialog(
 ) {
     var label by remember { mutableStateOf(currentLabel) }
     var isError by remember { mutableStateOf(false) }
+    val focusManager = LocalFocusManager.current
 
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { focusManager.safeClearFocus(force = true); onDismiss() },
         title = {
             Text("Rename Server", color = TEXT, fontWeight = FontWeight.Bold)
         },
@@ -7497,6 +7507,7 @@ private fun ServerRenameDialog(
                     if (trimmed.isEmpty()) {
                         isError = true
                     } else {
+                        focusManager.safeClearFocus(force = true)
                         onConfirm(trimmed)
                     }
                 },
@@ -7505,7 +7516,7 @@ private fun ServerRenameDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(onClick = { focusManager.safeClearFocus(force = true); onDismiss() }) {
                 Text("Cancel", color = MUTED)
             }
         },
