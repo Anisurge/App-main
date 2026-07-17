@@ -17,6 +17,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import com.r3ap3redit.anisurgex.AppComponent
 import com.r3ap3redit.anisurgex.data.services.AnisurgeApi.applyAnisurgeAuth
+import com.r3ap3redit.anisurgex.data.services.DebugCaptureManager
 import com.r3ap3redit.anisurgex.data.models.AnimeDetails
 import com.r3ap3redit.anisurgex.utils.HlsPngTsStrip
 import com.r3ap3redit.anisurgex.data.models.BatchScrapeResponse
@@ -134,6 +135,7 @@ class InfoService(
         server: String,
         malId: Int? = null,
     ): BatchScrapeResponse? {
+        DebugCaptureManager.log("InfoService", "getVideoStream anilistId=$anilistId ep=$episodeNumber server=$server", "info")
         val normalizedServer = server.lowercase().removeSuffix("-dub").removeSuffix(":dub")
         val flixIp = if (normalizedServer == "flix") resolveFlixClientIp() else null
         if (normalizedServer == "flix") {
@@ -195,9 +197,13 @@ class InfoService(
             }
             response.body<BatchScrapeResponse>().also { body ->
                 cacheVideoStream(cacheKey, body)
+                val subCount = body.sub?.streams?.size ?: 0
+                val dubCount = body.dub?.streams?.size ?: 0
+                DebugCaptureManager.log("InfoService", "batch_scrape ok anilistId=$anilistId ep=$episodeNumber server=$normalizedServer subStreams=$subCount dubStreams=$dubCount", "info")
             }
         } catch (e: Exception) {
             println("[InfoService] getVideoStream error: ${e.message}")
+            DebugCaptureManager.log("InfoService", "batch_scrape error anilistId=$anilistId ep=$episodeNumber server=$normalizedServer: ${e.message}", "error")
             null
         }
     }

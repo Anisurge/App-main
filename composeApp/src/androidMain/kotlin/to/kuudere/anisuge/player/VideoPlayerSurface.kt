@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import com.r3ap3redit.anisurgex.data.services.DebugCaptureManager
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
@@ -552,6 +553,7 @@ actual fun VideoPlayerSurface(
                                     if (type == "audio") aTracks.add(id to label)
                                     else if (type == "sub") sTracks.add(id to label)
                                 }
+                                DebugCaptureManager.log("VideoPlayer", "FILE_LOADED tracks=$count audio=${aTracks.size} sub=${sTracks.size}", "info")
                                 state.audioTracks = aTracks
                                 val isOffline = state.config.url.startsWith("file://") ||
                                         state.config.url.startsWith("/")
@@ -615,6 +617,8 @@ actual fun VideoPlayerSurface(
                                 state.error = "Stream failed to start — trying another server"
                                 state.isBuffering = false
                                 println("[VideoPlayerSurface] END_FILE before FILE_LOADED (pos=$pos dur=$dur)")
+                                DebugCaptureManager.log("VideoPlayer", "END_FILE before FILE_LOADED pos=$pos dur=$dur", "error")
+                                DebugCaptureManager.event("player_end_file_before_loaded", "pos=$pos dur=$dur")
                                 return@post
                             }
                             state.position = pos
@@ -629,9 +633,13 @@ actual fun VideoPlayerSurface(
                             } else if (dur <= 0.0 && pos <= 0.5) {
                                 state.error = "Stream failed to start — trying another server"
                                 println("[VideoPlayerSurface] END_FILE failed start before metadata (pos=$pos dur=$dur)")
+                                DebugCaptureManager.log("VideoPlayer", "END_FILE failed start before metadata pos=$pos dur=$dur", "error")
+                                DebugCaptureManager.event("player_end_file_no_metadata", "pos=$pos dur=$dur")
                             } else if (dur >= 90.0 && pos < 1.0 && state.peakPlaybackPosition < 1.0) {
                                 state.error = "Stream failed to start — try another server in Settings"
                                 println("[VideoPlayerSurface] END_FILE failed start (pos=$pos dur=$dur)")
+                                DebugCaptureManager.log("VideoPlayer", "END_FILE failed start pos=$pos dur=$dur", "warn")
+                                DebugCaptureManager.event("player_end_file_failed_start", "pos=$pos dur=$dur")
                             } else {
                                 state.error = null
                                 println("[VideoPlayerSurface] END_FILE transient (pos=$pos dur=$dur)")

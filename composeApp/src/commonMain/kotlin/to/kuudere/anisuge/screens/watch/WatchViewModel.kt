@@ -13,6 +13,7 @@ import kotlinx.coroutines.isActive
 import com.r3ap3redit.anisurgex.data.models.BatchScrapeResponse
 import com.r3ap3redit.anisurgex.data.models.BatchScrapeStreamData
 import com.r3ap3redit.anisurgex.data.models.asHttpHeaderMap
+import com.r3ap3redit.anisurgex.data.services.DebugCaptureManager
 import com.r3ap3redit.anisurgex.data.models.EpisodeItem
 import com.r3ap3redit.anisurgex.data.models.ServerInfo
 import com.r3ap3redit.anisurgex.data.models.StreamingData
@@ -427,6 +428,9 @@ class WatchViewModel(
             return
         }
 
+        DebugCaptureManager.log("WatchVM", "fetchEpisodeData ep=$episodeNumber reqServer=$reqServer reqLang=$reqLang", "info")
+        DebugCaptureManager.event("episode_fetch", "episode=$episodeNumber server=$reqServer lang=$reqLang")
+
         // Ensure defaultLang is loaded from DataStore before first stream pick (avoids race with flow collect).
         val storedDefaultLang = runCatching { settingsStore.defaultLangFlow.first() }.getOrDefault(_uiState.value.defaultLang)
         if (_uiState.value.defaultLang != storedDefaultLang) {
@@ -712,6 +716,9 @@ class WatchViewModel(
             return
         }
 
+        DebugCaptureManager.setStreamingServer(serverName)
+        DebugCaptureManager.log("WatchVM", "loadVideoStream server=$serverName anilistId=${explicitAnilistId ?: _uiState.value.episodeData?.anilistId} ep=${_uiState.value.currentEpisodeNumber}", "info")
+
         val generation = ++streamLoadGeneration
         lastPlaybackSurfaceChangeMs = kotlinx.datetime.Clock.System.now().toEpochMilliseconds()
         lastSkipEpisodeLengthSec = 0.0
@@ -805,6 +812,8 @@ class WatchViewModel(
                 }
                 if (iframeUrl != null) {
                     println("[WatchVM] webview server=$serverName embedUrl=$iframeUrl")
+                    DebugCaptureManager.log("WatchVM", "webview embed server=$serverName", "info")
+                    DebugCaptureManager.event("webview_loaded", "server=$serverName")
                     _uiState.update { state ->
                         state.copy(
                             isLoadingVideo = false,
@@ -827,6 +836,7 @@ class WatchViewModel(
                 throw e
             } catch (e: Exception) {
                 println("[WatchVM] webview loadVideoStream error server=$serverName: ${e.message}")
+                DebugCaptureManager.log("WatchVM", "webview error server=$serverName: ${e.message}", "error")
                 if (generation == streamLoadGeneration) {
                     _uiState.update { it.copy(isLoadingVideo = false, loadingMessage = null, embedUrl = null) }
                 }
@@ -1005,10 +1015,13 @@ class WatchViewModel(
                 }
 
                 cachedStreamSection = streamSection
+                val streamLang = if (streamSection === dubStreams) "dub" else "sub"
                 println(
-                    "[WatchVM] stream ready server=$serverName apiSource=$apiSource lang=${if (streamSection === dubStreams) "dub" else "sub"} " +
+                    "[WatchVM] stream ready server=$serverName apiSource=$apiSource lang=$streamLang " +
                             "qualities=${qualities.joinToString { it.first }}"
                 )
+                DebugCaptureManager.log("WatchVM", "stream ready server=$serverName apiSource=$apiSource lang=$streamLang qualities=${qualities.joinToString { it.first }}", "info")
+                DebugCaptureManager.event("stream_loaded", "server=$serverName lang=$streamLang qCount=${qualities.size}")
                 val requestedQuality = pendingQualitySelection
                 val defaultQuality = when {
                     requestedQuality != null && qualities.any { it.first == requestedQuality } -> requestedQuality
@@ -1088,6 +1101,8 @@ class WatchViewModel(
                 val dubStreamCount = dubStreams?.streams?.size ?: 0
                 println("[WatchVM] NO STREAMS FOUND! subStreams=$subStreamCount dubStreams=$dubStreamCount server=$serverName apiSource=$apiSource anilistId=$anilistId ep=$episodeNum$extra")
                 println("[WatchVM] RAW response: sub=${response?.sub} dub=${response?.dub}")
+                DebugCaptureManager.log("WatchVM", "NO STREAMS server=$serverName apiSource=$apiSource anilistId=$anilistId ep=$episodeNum$extra", "warn")
+                DebugCaptureManager.event("stream_empty", "server=$serverName apiSource=$apiSource anilistId=$anilistId ep=$episodeNum")
                 if (generation == streamLoadGeneration) {
                     _uiState.update { it.copy(isLoadingVideo = false, loadingMessage = null, offlinePath = null) }
                     maybeAutoFailoverAfterStreamMiss(serverName)
@@ -1099,6 +1114,8 @@ class WatchViewModel(
         } catch (e: Exception) {
             println("[WatchVM] loadVideoStream error for server=$serverName: ${e.message}")
             e.printStackTrace()
+            DebugCaptureManager.log("WatchVM", "loadVideoStream error for server=$serverName: ${e.message}", "error")
+            DebugCaptureManager.event("stream_error", "server=$serverName msg=${e.message}")
             if (generation == streamLoadGeneration) {
                 _uiState.update { it.copy(isLoadingVideo = false, loadingMessage = null, offlinePath = null) }
                 maybeAutoFailoverAfterStreamMiss(serverName)
@@ -1341,6 +1358,8 @@ class WatchViewModel(
     }
 
     fun setQuality(quality: String) {
+        DebugCaptureManager.log("WatchVM", "setQuality=$quality", "info")
+        DebugCaptureManager.event("quality_changed", quality)
         val server = _uiState.value.currentServer
         if (parseExtensionServerId(server) != null) {
             val video = cachedExtensionVideos?.firstOrNull {
@@ -1422,6 +1441,7 @@ class WatchViewModel(
     }
 
     fun setSubtitle(url: String?, subtitleLang: String? = null) {
+        DebugCaptureManager.log("WatchVM", "setSubtitle url=${url?.take(60)} lang=$subtitleLang", "info")
         _uiState.update {
             it.copy(
                 currentSubtitleUrl = url,
