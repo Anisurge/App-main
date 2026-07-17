@@ -164,5 +164,23 @@
                 />
             </intent-filter>
         </activity>
+        <activity
+            android:name=".platform.DiscordCallbackActivity"
+            android:exported="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="anisurgex" android:host="discord" android:pathPrefix="/callback" />
+            </intent-filter>
+        </activity>
+        <activity
+            android:name=".platform.DiscordTokenExtractActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.Material.NoActionBar"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+        />
     </application>
 </manifest>

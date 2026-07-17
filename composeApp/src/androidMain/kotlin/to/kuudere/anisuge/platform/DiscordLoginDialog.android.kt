@@ -1,7 +1,10 @@
 package com.r3ap3redit.anisurgex.platform
 
+import android.app.Activity
 import android.content.Intent
 import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -10,7 +13,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -20,7 +22,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,6 +44,17 @@ actual fun DiscordLoginDialog(
     val context = LocalContext.current
     var tokenInput by remember { mutableStateOf("") }
 
+    val launcher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val token = result.data?.getStringExtra(DiscordTokenExtractActivity.RESULT_TOKEN_KEY)
+            if (!token.isNullOrBlank()) {
+                onToken(token)
+            }
+        }
+    }
+
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(dismissOnClickOutside = true, dismissOnBackPress = true),
@@ -58,7 +70,7 @@ actual fun DiscordLoginDialog(
                 horizontalArrangement = Arrangement.Center,
             ) {
                 Text(
-                    text = "⚠",
+                    text = "\u26A0",
                     fontSize = MaterialTheme.typography.headlineMedium.fontSize,
                     textAlign = TextAlign.Center,
                 )
@@ -86,10 +98,11 @@ actual fun DiscordLoginDialog(
             )
             Spacer(Modifier.height(14.dp))
 
-            // Open guide button
+            // Auto-extract button
             Button(
                 onClick = {
-                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.anisurge.lol/extr/disc")))
+                    val intent = Intent(context, DiscordTokenExtractActivity::class.java)
+                    launcher.launch(intent)
                 },
                 modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.buttonColors(
@@ -97,13 +110,13 @@ actual fun DiscordLoginDialog(
                     contentColor = Color.White,
                 ),
             ) {
-                Text("Open Token Guide", fontWeight = FontWeight.SemiBold)
+                Text("Login with Discord", fontWeight = FontWeight.SemiBold)
             }
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(12.dp))
 
             Text(
-                text = "Paste your token below after following the guide:",
+                text = "or paste your token manually:",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
