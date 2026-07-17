@@ -7,7 +7,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.datetime.Clock
-import kotlinx.serialization.Contextual
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import io.ktor.client.HttpClient
@@ -50,17 +49,17 @@ data class DebugUserFeedback(
 data class DebugSubmitPayload(
     val logs: List<DebugLogEntry>,
     val events: List<DebugEvent>,
-    val deviceInfo: Map<String, @Contextual Any>,
+    val deviceInfo: Map<String, String>,
     val userFeedback: DebugUserFeedback,
 )
 
 @Serializable
 data class DebugErrorResponse(val error: String)
 
-data class CaptureResult(
+    data class CaptureResult(
     val logs: List<DebugLogEntry>,
     val events: List<DebugEvent>,
-    val deviceInfo: Map<String, Any>,
+    val deviceInfo: Map<String, String>,
 )
 
 private fun currentTimeIso(): String = Clock.System.now().toString()
@@ -79,7 +78,7 @@ object DebugCaptureManager {
     val capturedLogs: StateFlow<List<DebugLogEntry>> = _capturedLogs.asStateFlow()
     val capturedEvents: StateFlow<List<DebugEvent>> = _capturedEvents.asStateFlow()
 
-    private var _deviceInfo: MutableMap<String, Any> = mutableMapOf()
+    private var _deviceInfo: MutableMap<String, String> = mutableMapOf()
 
     fun startCapture() {
         _logs.clear()
@@ -143,7 +142,7 @@ object DebugCaptureManager {
             "os" to meta.os,
             "platform" to PlatformName,
             "appVersion" to AppVersion,
-            "appBuild" to AppBuildNumber,
+            "appBuild" to AppBuildNumber.toString(),
         )
     }
 
