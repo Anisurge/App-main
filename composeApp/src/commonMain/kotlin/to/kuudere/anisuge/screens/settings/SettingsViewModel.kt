@@ -267,6 +267,16 @@ data class SettingsUiState(
     val totpPasswordField: String = "",
     val totpCodeField: String = "",
     val totpErrorMessage: String? = null,
+
+    // Debug / Developer
+    val debugCaptureEnabled: Boolean = false,
+    val debugShowFeedbackDialog: Boolean = false,
+    val debugFeedbackWhatDidYouDo: String = "",
+    val debugFeedbackWhatWasExpected: String = "",
+    val debugFeedbackWhatActuallyHappened: String = "",
+    val debugIsSubmitting: Boolean = false,
+    val debugLogCount: Int = 0,
+    val debugEventCount: Int = 0,
 )
 
 sealed class SettingsTab {
@@ -290,6 +300,7 @@ sealed class SettingsTab {
     data object Shop : SettingsTab()
     data object Berries : SettingsTab()
     data object Level : SettingsTab()
+    data object Developer : SettingsTab()
 }
 
 class SettingsViewModel(
@@ -898,6 +909,7 @@ class SettingsViewModel(
             is SettingsTab.Notifications -> loadNotificationPreferences()
             is SettingsTab.Sessions -> loadAuthSessions()
             is SettingsTab.Security -> loadSecurityTab()
+            is SettingsTab.Developer -> loadDeveloperTab()
             // is SettingsTab.Community -> loadCommunityInitial()
             else -> {}
         }
@@ -958,6 +970,115 @@ class SettingsViewModel(
             // Enabling already confirmed biometrics — treat process as unlocked.
             // Disabling clears any pending lock overlay.
             com.r3ap3redit.anisurgex.platform.AppLockController.unlock()
+        }
+    }
+
+    fun loadDeveloperTab() {
+        viewModelScope.launch {
+            val enabled = settingsStore.debugCaptureEnabledFlow.first()
+            _uiState.update {
+                it.copy(
+                    debugCaptureEnabled = enabled,
+                    debugLogCount = com.r3ap3redit.anisurgex.data.services.DebugCaptureManager.capturedLogs.value.size,
+                    debugEventCount = com.r3ap3redit.anisurgex.data.services.DebugCaptureManager.capturedEvents.value.size,
+                )
+            }
+        }
+    }
+
+    fun setDebugCaptureEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsStore.setDebugCaptureEnabled(enabled)
+            if (enabled) {
+                com.r3ap3redit.anisurgex.data.services.DebugCaptureManager.startCapture()
+                _uiState.update {
+                    it.copy(
+                        debugCaptureEnabled = true,
+                        debugLogCount = 0,
+                        debugEventCount = 0,
+                        successMessage = "Debug capture started",
+                    )
+                }
+            } else {
+                val result = com.r3ap3redit.anisurgex.data.services.DebugCaptureManager.stopCapture()
+                _uiState.update {
+                    it.copy(
+                        debugCaptureEnabled = false,
+                        debugLogCount = result.logs.size,
+                        debugEventCount = result.events.size,
+                        debugShowFeedbackDialog = true,
+                    )
+                }
+            }
+        }
+    }
+
+    fun setDebugFeedbackWhatDidYouDo(v: String) {
+        _uiState.update { it.copy(debugFeedbackWhatDidYouDo = v) }
+    }
+
+    fun setDebugFeedbackWhatWasExpected(v: String) {
+        _uiState.update { it.copy(debugFeedbackWhatWasExpected = v) }
+    }
+
+    fun setDebugFeedbackWhatActuallyHappened(v: String) {
+        _uiState.update { it.copy(debugFeedbackWhatActuallyHappened = v) }
+    }
+
+    fun dismissDebugFeedbackDialog() {
+        _uiState.update {
+            it.copy(
+                debugShowFeedbackDialog = false,
+                debugFeedbackWhatDidYouDo = "",
+                debugFeedbackWhatWasExpected = "",
+                debugFeedbackWhatActuallyHappened = "",
+            )
+        }
+        com.r3ap3redit.anisurgex.data.services.DebugCaptureManager.clear()
+    }
+
+    fun submitDebugSession() {
+        viewModelScope.launch {
+            val state = _uiState.value
+            val session = com.r3ap3redit.anisurgex.AppComponent.sessionStore.get()
+            if (session == null) {
+                _uiState.update { it.copy(errorMessage = "Not signed in to Anisurge") }
+                return@launch
+            }
+            _uiState.update { it.copy(debugIsSubmitting = true) }
+            val feedback = com.r3ap3redit.anisurgex.data.services.DebugUserFeedback(
+                whatDidYouDo = state.debugFeedbackWhatDidYouDo,
+                whatWasExpected = state.debugFeedbackWhatWasExpected,
+                whatActuallyHappened = state.debugFeedbackWhatActuallyHappened,
+            )
+            val result = com.r3ap3redit.anisurgex.data.services.DebugCaptureManager.submitToBackend(
+                session = session,
+                feedback = feedback,
+                httpClient = com.r3ap3redit.anisurgex.AppComponent.httpClient,
+            )
+            result.fold(
+                onSuccess = {
+                    _uiState.update {
+                        it.copy(
+                            debugIsSubmitting = false,
+                            debugShowFeedbackDialog = false,
+                            debugFeedbackWhatDidYouDo = "",
+                            debugFeedbackWhatWasExpected = "",
+                            debugFeedbackWhatActuallyHappened = "",
+                            successMessage = "Debug session submitted. Thank you!",
+                        )
+                    }
+                    com.r3ap3redit.anisurgex.data.services.DebugCaptureManager.clear()
+                },
+                onFailure = { e ->
+                    _uiState.update {
+                        it.copy(
+                            debugIsSubmitting = false,
+                            errorMessage = "Failed to submit: ${e.message}",
+                        )
+                    }
+                },
+            )
         }
     }
 

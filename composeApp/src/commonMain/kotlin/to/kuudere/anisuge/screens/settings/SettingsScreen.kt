@@ -79,6 +79,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -383,6 +384,7 @@ fun SettingsScreen(
         if (!isDesktopPlatform) {
             add(SettingsNavItem(SettingsTab.Notifications, strings.notifications, Icons.Default.Notifications))
         }
+        add(SettingsNavItem(SettingsTab.Developer, "Developer", Icons.Default.BugReport))
     }
 
     Scaffold(
@@ -1446,6 +1448,23 @@ private fun MobileSettingsDetail(
                     onDismissBackupCodes = viewModel::dismissTotpBackupCodes,
                     errorMessage = uiState.totpErrorMessage,
                 )
+
+                is SettingsTab.Developer -> DeveloperTab(
+                    debugCaptureEnabled = uiState.debugCaptureEnabled,
+                    debugLogCount = uiState.debugLogCount,
+                    debugEventCount = uiState.debugEventCount,
+                    onCaptureToggle = viewModel::setDebugCaptureEnabled,
+                    feedbackWhatDidYouDo = uiState.debugFeedbackWhatDidYouDo,
+                    feedbackWhatWasExpected = uiState.debugFeedbackWhatWasExpected,
+                    feedbackWhatActuallyHappened = uiState.debugFeedbackWhatActuallyHappened,
+                    showFeedbackDialog = uiState.debugShowFeedbackDialog,
+                    isSubmitting = uiState.debugIsSubmitting,
+                    onWhatDidYouDoChange = viewModel::setDebugFeedbackWhatDidYouDo,
+                    onWhatWasExpectedChange = viewModel::setDebugFeedbackWhatWasExpected,
+                    onWhatActuallyHappenedChange = viewModel::setDebugFeedbackWhatActuallyHappened,
+                    onDismissFeedback = viewModel::dismissDebugFeedbackDialog,
+                    onSubmitFeedback = viewModel::submitDebugSession,
+                )
             }
         }
     }
@@ -1704,6 +1723,23 @@ private fun SettingsContent(
                 onRegenerateBackupCodes = viewModel::regenerateTotpBackupCodes,
                 onDismissBackupCodes = viewModel::dismissTotpBackupCodes,
                 errorMessage = uiState.totpErrorMessage,
+            )
+
+            is SettingsTab.Developer -> DeveloperTab(
+                debugCaptureEnabled = uiState.debugCaptureEnabled,
+                debugLogCount = uiState.debugLogCount,
+                debugEventCount = uiState.debugEventCount,
+                onCaptureToggle = viewModel::setDebugCaptureEnabled,
+                feedbackWhatDidYouDo = uiState.debugFeedbackWhatDidYouDo,
+                feedbackWhatWasExpected = uiState.debugFeedbackWhatWasExpected,
+                feedbackWhatActuallyHappened = uiState.debugFeedbackWhatActuallyHappened,
+                showFeedbackDialog = uiState.debugShowFeedbackDialog,
+                isSubmitting = uiState.debugIsSubmitting,
+                onWhatDidYouDoChange = viewModel::setDebugFeedbackWhatDidYouDo,
+                onWhatWasExpectedChange = viewModel::setDebugFeedbackWhatWasExpected,
+                onWhatActuallyHappenedChange = viewModel::setDebugFeedbackWhatActuallyHappened,
+                onDismissFeedback = viewModel::dismissDebugFeedbackDialog,
+                onSubmitFeedback = viewModel::submitDebugSession,
             )
         }
     }

@@ -170,3 +170,5 @@ actual fun analyticsPingOs(): String? {
     val device = UIDevice.currentDevice
     return "${device.systemName} ${device.systemVersion} ${device.model}".take(128)
 }
+
+

@@ -79,6 +79,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         val DISCORD_TOKEN_KEY = stringPreferencesKey("discord_token")
         val BFF_API_URL_KEY = stringPreferencesKey("bff_api_url")
         val APP_LOCK_ENABLED_KEY = booleanPreferencesKey("app_lock_enabled")
+        val DEBUG_CAPTURE_ENABLED_KEY = booleanPreferencesKey("debug_capture_enabled")
 
         // MAL tokens
         val MAL_ACCESS_TOKEN_KEY = stringPreferencesKey("mal_access_token")
@@ -360,6 +361,14 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
 
     suspend fun setAppLockEnabled(enabled: Boolean) {
         dataStore.edit { it[APP_LOCK_ENABLED_KEY] = enabled }
+    }
+
+    val debugCaptureEnabledFlow: Flow<Boolean> = prefsData
+        .map { it[DEBUG_CAPTURE_ENABLED_KEY] ?: false }
+        .distinctUntilChanged()
+
+    suspend fun setDebugCaptureEnabled(enabled: Boolean) {
+        dataStore.edit { it[DEBUG_CAPTURE_ENABLED_KEY] = enabled }
     }
 
     suspend fun setNotificationsNewEpisode(enabled: Boolean) {

@@ -157,6 +157,7 @@ private fun settingsTabFromKey(key: String?): SettingsTab? = when (key?.lowercas
     "shop", "store", "stickers", "sticker" -> SettingsTab.Shop
     "berries", "coins" -> SettingsTab.Berries
     "level", "xp" -> SettingsTab.Level
+    "developer", "dev", "debug" -> SettingsTab.Developer
     else -> null
 }
 
