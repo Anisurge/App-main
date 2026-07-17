@@ -255,15 +255,16 @@ object NotificationIntentParser {
 
         val rawType = extraString(intent, "type")
         val inferredFromAction = typeFromActionUrl(actionUrl)
-        val type = normalizeDeepLinkType(
-            when {
-                !rawType.isNullOrBlank() -> rawType
-                inferredFromAction != null -> inferredFromAction
-                // Chat mention/reply pushes always carry messageId + actionUrl
-                !messageId.isNullOrBlank() -> "CHAT_MENTION"
-                else -> return null
-            },
-        )
+        // If a messageId is present the push is for a chat mention/reply regardless of
+        // what type the server set — some FCM payloads are malformed (e.g. type=NEW_EPISODE
+        // with a chat messageId). Override to CHAT_MENTION so the resolver skips anime routes.
+        val effectiveType = when {
+            !messageId.isNullOrBlank() -> "CHAT_MENTION"
+            !rawType.isNullOrBlank() -> rawType
+            inferredFromAction != null -> inferredFromAction
+            else -> return null
+        }
+        val type = normalizeDeepLinkType(effectiveType)
 
         return NotificationLaunch(
             id = System.nanoTime(),

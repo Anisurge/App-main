@@ -506,19 +506,14 @@ fun App(
             // Wait until past splash / forced-update, and session is valid (or user signed in).
             // Do NOT wait for app-lock unlock — navigate under the lock overlay so biometric
             // recreate cannot wipe a Compose-only pending and leave the user on Home.
-            snapshotFlow {
-                val route = navController.currentDestination?.route
-                // Read the Compose-collected value rather than StateFlow.value: the latter
-                // is not snapshot-observable, so a cold notification could remain stuck on
-                // Home while authentication completed in the background.
-                route to authState
-            }.filter { (route, auth) ->
-                route != null &&
-                    route != Screen.Splash.route &&
-                    route != Screen.Auth.route &&
-                    !route.startsWith("update") &&
-                    auth is SessionCheckResult.Valid
-            }.first()
+            snapshotFlow { navController.currentDestination?.route }
+                .first { route ->
+                    route != null &&
+                        route != Screen.Splash.route &&
+                        route != Screen.Auth.route &&
+                        !route.startsWith("update")
+                }
+            AppComponent.authService.authState.first { it is SessionCheckResult.Valid }
 
             // If lock is still required, leave overlay up — nav target is already applied under it.
             if (AppComponent.settingsStore.getAppLockEnabled()) {
