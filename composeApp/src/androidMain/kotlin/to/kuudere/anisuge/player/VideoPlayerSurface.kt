@@ -192,6 +192,13 @@ actual fun VideoPlayerSurface(
         val inner = SurfaceView(context).apply {
             holder.addCallback(object : SurfaceHolder.Callback {
                 override fun surfaceCreated(holder: SurfaceHolder) {
+                    // Cancel any pending delayed detach (from surfaceDestroyed or onDispose)
+                    // so it does not detach the surface we are about to attach.
+                    pendingDetachRunnable?.let {
+                        Handler(Looper.getMainLooper()).removeCallbacks(it)
+                    }
+                    pendingDetachRunnable = null
+
                     MPVLib.attachSurface(holder.surface)
                     MPVLib.setOptionString("force-window", "yes")
                     // Restore Video Output immediately — must be synchronous so mpv
@@ -247,6 +254,11 @@ actual fun VideoPlayerSurface(
                     // dimensions — a bare video-redraw shows it stretched/cropped after a size
                     // change (e.g. fullscreen → inline). Force a fresh render by issuing a
                     // no-op exact seek to the current position.
+                    // Only do this when the size actually changed (surfaceChanged can fire
+                    // multiple times for the same dimensions during a configuration change).
+                    val sizeKey = "$width-$height"
+                    if (lastSurfaceSizeKey == sizeKey) return
+                    lastSurfaceSizeKey = sizeKey
                     coroutineScope.launch(Dispatchers.IO) {
                         if (state.isPaused) {
                             val pos = runCatching { MPVLib.getPropertyDouble("time-pos") }.getOrNull()
@@ -261,9 +273,9 @@ actual fun VideoPlayerSurface(
                     MPVLib.setPropertyString("vo", "null")
                     // Defer to avoid races. See the longer explanation in the DisposableEffect onDispose.
                     // Uses the same 50 ms delay + reattachment recovery model.
-                    Handler(Looper.getMainLooper()).postDelayed({
-                        MPVLib.detachSurface()
-                    }, 50L)
+                    val r = Runnable { MPVLib.detachSurface() }
+                    pendingDetachRunnable = r
+                    Handler(Looper.getMainLooper()).postDelayed(r, 50L)
                 }
             })
 
@@ -363,8 +375,10 @@ actual fun VideoPlayerSurface(
         MPVLib.setOptionString("demuxer-max-bytes", "64M")    // Match Aniyomi's mobile cap
         MPVLib.setOptionString("demuxer-max-back-bytes", "64M")
 
-        // Fix video freeze/desync - prevent frame dropping that causes video to fall behind audio
-        MPVLib.setOptionString("framedrop", "no")             // Never drop frames
+        // Allow mpv to drop frames at the output level when the GPU/decoder cannot keep
+        // up, preventing video freezing while audio continues. "vo" drops rendered frames
+        // (decoder still decodes every frame) so A-V sync stays intact.
+        MPVLib.setOptionString("framedrop", "vo")
         MPVLib.setOptionString("video-latency-hacks", "no")   // Don't sacrifice sync for latency
         // video-sync and interpolation are controlled at runtime via PlayerEnhancementSettings
         // Default to audio-sync; interpolation overrides to display-resample when enabled
@@ -657,19 +671,26 @@ actual fun VideoPlayerSurface(
             //   only the URL string, so no view leak is introduced by the deferred task.
             // Using a short bounded delay gives the composition a chance to settle while
             // still guaranteeing the work will be attempted soon.
-            Handler(Looper.getMainLooper()).postDelayed({
+            var detachGuardRunnable: Runnable? = null
+            detachGuardRunnable = Runnable {
                 try {
                     // Compose tears down this SurfaceView during Android fullscreen/orientation
                     // handoff, then immediately attaches a new one for the same loaded URL.
                     // Stopping mpv here races that handoff and can leave fullscreen stuck on
                     // the loading UI. URL/episode/server changes are still handled by the
                     // next surfaceCreated() loadfile call when current path differs.
-                    MPVLib.detachSurface()
+                    // Guard: if surfaceCreated has already reattached a new surface, skip
+                    // the detach (it would tear down the active video output).
+                    if (pendingDetachRunnable === detachGuardRunnable) {
+                        MPVLib.detachSurface()
+                    }
                     scheduleMpvStopIfSurfaceNotReattached(resolvedUrl)
                 } catch (e: Exception) {
                     e.printStackTrace()
                 }
-            }, 50L)  // ~one frame; small enough not to be noticeable, large enough to dodge pending apply
+            }
+            pendingDetachRunnable = detachGuardRunnable
+            Handler(Looper.getMainLooper()).postDelayed(detachGuardRunnable!!, 50L)
             // We NO LONGER call MPVLib.destroy() here.
             // Destroying the MPVLib singleton while its native threads (e.g. decoder, event loop)
             // are active causes the app to natively crash with SIGABRT (pthread_mutex_lock on destroyed mutex).
@@ -937,6 +958,10 @@ private var isMPVInited = false
 private var lastMpvPlaybackUrl: String? = null
 private val mpvStopHandler = Handler(Looper.getMainLooper())
 private var pendingMpvStop: Runnable? = null
+/** Tracked so surfaceCreated can cancel any pending delayed detach before attaching a new surface. */
+private var pendingDetachRunnable: Runnable? = null
+/** Tracks last surface size to skip redundant surfaceChanged seeks. */
+private var lastSurfaceSizeKey: String? = null
 
 private fun cancelPendingMpvStop() {
     pendingMpvStop?.let(mpvStopHandler::removeCallbacks)

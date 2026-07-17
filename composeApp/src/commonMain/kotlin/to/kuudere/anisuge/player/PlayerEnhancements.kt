@@ -203,7 +203,6 @@ fun PlayerEnhancementSettings.mpvProperties(): Map<String, String> = buildMap {
     put("dither-depth", ditherDepth)
     put("temporal-dither", if (temporalDither) "yes" else "no")
     put("tone-mapping", toneMapping)
-    put("hwdec", decoder)
 
     when (interpolationMode) {
         "off" -> {
