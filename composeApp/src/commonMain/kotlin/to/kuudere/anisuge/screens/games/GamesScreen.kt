@@ -534,12 +534,12 @@ private fun WheelGame(viewModel: GamesViewModel, state: GamesUiState) {
             }
             Button(
                 onClick = { viewModel.spinWheel(false) },
-                enabled = !busy && (status?.coins ?: 0) >= (status?.config?.wheel?.paidSpinCost ?: 5),
+                enabled = !busy && (status?.coins ?: 0) >= (status?.config?.wheel?.paidSpinCost ?: 8),
                 modifier = Modifier.weight(1f).height(50.dp),
                 shape = RoundedCornerShape(8.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFBA68C8)),
             ) {
-                Text("Spin ${BELI_SYMBOL}${status?.config?.wheel?.paidSpinCost ?: 5}", color = Color.White, fontWeight = FontWeight.Bold)
+                Text("Spin ${BELI_SYMBOL}${status?.config?.wheel?.paidSpinCost ?: 8}", color = Color.White, fontWeight = FontWeight.Bold)
             }
         }
 
@@ -586,7 +586,7 @@ private fun CoinFlipGame(viewModel: GamesViewModel, state: GamesUiState) {
         BetStepper(bet = bet, maxBet = maxBet, onChange = { bet = it })
 
         Text(
-            "Win pays x${state.status?.config?.coinFlip?.payoutMultiplier ?: 1.7} (${BELI_SYMBOL}${(bet * (state.status?.config?.coinFlip?.payoutMultiplier ?: 1.7)).toInt()})",
+            "Win pays x${state.status?.config?.coinFlip?.payoutMultiplier ?: 1.72} (${BELI_SYMBOL}${(bet * (state.status?.config?.coinFlip?.payoutMultiplier ?: 1.72)).toInt()})",
             color = Color.White.copy(alpha = 0.55f),
             fontSize = 13.sp,
         )
@@ -900,7 +900,7 @@ private fun HigherLowerGame(viewModel: GamesViewModel, state: GamesUiState) {
                 shape = RoundedCornerShape(8.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = GameKind.HigherLower.accent),
             ) {
-                Text("Start Round (${BELI_SYMBOL}${state.status?.config?.skillGames?.higherLowerEntryCost ?: 2})", color = Color.Black, fontWeight = FontWeight.Bold)
+                Text("Start Round (${BELI_SYMBOL}${state.status?.config?.skillGames?.higherLowerEntryCost ?: 10})", color = Color.Black, fontWeight = FontWeight.Bold)
             }
         } else {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -908,7 +908,7 @@ private fun HigherLowerGame(viewModel: GamesViewModel, state: GamesUiState) {
                 AnimeScoreCard(game.next, showScore = state.higherLowerResult?.correct == false, modifier = Modifier.weight(1f))
             }
             Text("Is the next anime rated higher or lower?", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-            RoundInfoRow("Streak ${game.streak}", "Entry ${BELI_SYMBOL}${state.status?.config?.skillGames?.higherLowerEntryCost ?: 2}", "Reward scales")
+            RoundInfoRow("Streak ${game.streak}", "Entry ${BELI_SYMBOL}${state.status?.config?.skillGames?.higherLowerEntryCost ?: 10}", "Reward scales")
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Button(
                     onClick = { viewModel.answerHigherLower("higher") },
@@ -993,10 +993,10 @@ private fun AnimeGuessGame(viewModel: GamesViewModel, state: GamesUiState) {
                 shape = RoundedCornerShape(8.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = GameKind.Guess.accent),
             ) {
-                Text("Start Guess (${BELI_SYMBOL}${state.status?.config?.skillGames?.animeGuessEntryCost ?: 3})", color = Color.Black, fontWeight = FontWeight.Bold)
+                Text("Start Guess (${BELI_SYMBOL}${state.status?.config?.skillGames?.animeGuessEntryCost ?: 12})", color = Color.Black, fontWeight = FontWeight.Bold)
             }
         } else {
-            RoundInfoRow("Timer ${guessSecondsLeft}s", "Entry ${BELI_SYMBOL}${state.status?.config?.skillGames?.animeGuessEntryCost ?: 3}", "No repeats")
+            RoundInfoRow("Timer ${guessSecondsLeft}s", "Entry ${BELI_SYMBOL}${state.status?.config?.skillGames?.animeGuessEntryCost ?: 12}", "No repeats")
             GuessPoster(imageUrl = game.imageUrl, mode = game.mode)
             if (game.hints.isNotEmpty()) {
                 Surface(color = Color(0x14FFFFFF), shape = RoundedCornerShape(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -1103,7 +1103,7 @@ private fun TriviaGame(viewModel: GamesViewModel, state: GamesUiState) {
                 shape = RoundedCornerShape(8.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = GameKind.Trivia.accent),
             ) {
-                Text("Start Trivia (${BELI_SYMBOL}${state.status?.config?.skillGames?.triviaEntryCost ?: 2})", color = Color.Black, fontWeight = FontWeight.Bold)
+                Text("Start Trivia (${BELI_SYMBOL}${state.status?.config?.skillGames?.triviaEntryCost ?: 8})", color = Color.Black, fontWeight = FontWeight.Bold)
             }
         } else {
             Surface(color = Color(0x14FFFFFF), shape = RoundedCornerShape(8.dp), modifier = Modifier.fillMaxWidth()) {

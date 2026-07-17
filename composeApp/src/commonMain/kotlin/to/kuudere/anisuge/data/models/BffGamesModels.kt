@@ -41,7 +41,7 @@ data class BffGameConfig(
 
 @Serializable
 data class BffWheelConfig(
-    val paidSpinCost: Int = 5,
+    val paidSpinCost: Int = 8,
     val segments: List<BffWheelSegment> = emptyList(),
 )
 
@@ -53,7 +53,7 @@ data class BffWheelSegment(
 
 @Serializable
 data class BffCoinFlipConfig(
-    val payoutMultiplier: Double = 1.85,
+    val payoutMultiplier: Double = 1.72,
     val minBet: Int = 1,
     val maxBet: Int = 1000,
 )
@@ -65,7 +65,7 @@ data class BffMinesConfig(
     val maxMines: Int = 10,
     val minBet: Int = 1,
     val maxBet: Int = 1000,
-    val houseEdge: Double = 0.25,
+    val houseEdge: Double = 0.33,
 )
 
 @Serializable
@@ -78,10 +78,10 @@ data class BffCrashConfig(
 
 @Serializable
 data class BffSkillGamesConfig(
-    val higherLowerEntryCost: Int = 2,
-    val animeGuessEntryCost: Int = 3,
-    val animeGuessHintCost: Int = 1,
-    val triviaEntryCost: Int = 2,
+    val higherLowerEntryCost: Int = 10,
+    val animeGuessEntryCost: Int = 12,
+    val animeGuessHintCost: Int = 4,
+    val triviaEntryCost: Int = 8,
 )
 
 @Serializable
