@@ -206,7 +206,7 @@ class LiveChatViewModel(
                 )
             }
         }
-        if (!hasInitialized || _uiState.value.needsAuth) {
+        if (!hasInitialized || _uiState.value.needsAuth || _uiState.value.highlightMessageId != null) {
             start()
         } else {
             resumeSession()

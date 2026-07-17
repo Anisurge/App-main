@@ -303,9 +303,9 @@ fun LiveChatScreen(
         deepLinkChatLog("highlight hit id=$targetId idx=$idx")
         didInitialScroll = true
         highlightMessageId = targetId
-        // scrollToItem is more reliable than animate on cold start before layout settles
-        listState.scrollToItem(idx)
-        delay(50)
+        // Wait for layout to measure items before scrolling
+        snapshotFlow { listState.layoutInfo.visibleItemsInfo }
+            .first { it.isNotEmpty() }
         listState.animateScrollToItem(idx)
         // Flash highlight so the tagged/replied message is obvious
         delay(450)
