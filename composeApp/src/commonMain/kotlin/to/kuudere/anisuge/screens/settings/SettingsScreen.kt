@@ -1334,6 +1334,7 @@ private fun MobileSettingsDetail(
                         onSaveToken = viewModel::saveDiscordToken,
                         onDisconnectAccount = viewModel::disconnectDiscord,
                         onStartLogin = viewModel::startDiscordLogin,
+                        onRefreshConnection = viewModel::refreshDiscordConnection,
                     )
                     if (uiState.showDiscordLoginDialog) {
                         DiscordLoginDialog(
@@ -1617,8 +1618,9 @@ private fun SettingsContent(
                     onConnect = { viewModel.setDiscordRichPresence(true) },
                     onDisconnect = { viewModel.setDiscordRichPresence(false) },
                     onSaveToken = viewModel::saveDiscordToken,
-                    onDisconnectAccount = viewModel::disconnectDiscord,
-                    onStartLogin = viewModel::startDiscordLogin,
+                        onDisconnectAccount = viewModel::disconnectDiscord,
+                        onStartLogin = viewModel::startDiscordLogin,
+                        onRefreshConnection = viewModel::refreshDiscordConnection,
                 )
                 if (uiState.showDiscordLoginDialog) {
                     DiscordLoginDialog(
@@ -6585,11 +6587,15 @@ private fun DiscordRichPresenceTab(
     onSaveToken: (String) -> Unit,
     onDisconnectAccount: () -> Unit,
     onStartLogin: () -> Unit,
+    onRefreshConnection: () -> Unit,
 ) {
     val manager = com.r3ap3redit.anisurgex.platform.DiscordRichPresenceManager
     val availability = manager.availability
     val loggedIn = !uiState.discordToken.isNullOrBlank()
+    val usingUserToken = loggedIn && uiState.discordToken != "oauth"
     val connected = loggedIn && uiState.discordRichPresence && availability.supported
+
+    LaunchedEffect(Unit) { onRefreshConnection() }
 
     Column(
         modifier = Modifier
@@ -6609,26 +6615,36 @@ private fun DiscordRichPresenceTab(
             fontSize = 14.sp,
             modifier = Modifier.padding(bottom = 8.dp),
         )
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(8.dp))
-                .background(Color(0x332200FF))
-                .padding(12.dp),
-        ) {
-            Text(
-                "You can connect your Discord account, but Rich Presence is not yet available. It will be enabled in a future update.",
-                color = Color(0xFFBB86FC),
-                fontSize = 13.sp,
-                lineHeight = 18.sp,
-            )
+        if (usingUserToken) {
+            Surface(
+                color = Color(0xFFFAA61A).copy(alpha = 0.12f),
+                shape = RoundedCornerShape(8.dp),
+                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+            ) {
+                Text(
+                    "Using user-token mode (unofficial). Your token is stored locally and never sent to our servers.",
+                    color = Color(0xFFFAA61A),
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(12.dp),
+                    lineHeight = 16.sp,
+                )
+            }
         }
         Spacer(Modifier.height(24.dp))
+
+        OutlinedButton(onClick = onRefreshConnection, modifier = Modifier.fillMaxWidth()) {
+            Text("Reload Discord connection")
+        }
+        Spacer(Modifier.height(16.dp))
 
         if (loggedIn) {
             SettingCard(
                 title = "Connected to Discord",
-                description = "Your account is linked. Toggle playback activity below.",
+                description = if (usingUserToken) {
+                    "Connected via user token. Toggle playback activity below."
+                } else {
+                    "Your account is linked. Toggle playback activity below."
+                },
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -6643,7 +6659,12 @@ private fun DiscordRichPresenceTab(
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text("Connected", color = TEXT, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                            Text("Discord account linked", color = MUTED, fontSize = 12.sp, lineHeight = 17.sp)
+                            Text(
+                                if (usingUserToken) "User token active" else "Discord account linked",
+                                color = if (usingUserToken) Color(0xFFFAA61A) else MUTED,
+                                fontSize = 12.sp,
+                                lineHeight = 17.sp,
+                            )
                         }
                     }
                     Button(
@@ -6660,7 +6681,7 @@ private fun DiscordRichPresenceTab(
         } else {
             SettingCard(
                 title = "Connect with Discord",
-                description = "Log in with your Discord account to share your activity.",
+                description = "Enter your Discord user token to share your activity. Your token stays on-device.",
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {

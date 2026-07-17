@@ -1,332 +1,188 @@
-@file:OptIn(ExperimentalCoroutinesApi::class)
-
 package com.r3ap3redit.anisurgex.platform
 
-import android.util.Log
-import io.ktor.client.plugins.websocket.webSocket
-import io.ktor.websocket.Frame
-import io.ktor.websocket.WebSocketSession
-import io.ktor.websocket.readText
+import android.app.Activity
+import android.content.Context
+import android.net.Uri
+import com.r3ap3redit.anisurgex.AppComponent
+import com.r3ap3redit.anisurgex.BuildConfig
+import com.r3ap3redit.anisurgex.platform.discord.DiscordActivity
+import com.r3ap3redit.anisurgex.platform.discord.DiscordAuth
+import com.r3ap3redit.anisurgex.platform.discord.DiscordTokenStore
+import com.r3ap3redit.anisurgex.platform.discord.DiscordGateway
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonNull
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.add
-import kotlinx.serialization.json.buildJsonArray
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.int
-import kotlinx.serialization.json.intOrNull
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.long
-import kotlinx.serialization.json.put
-import kotlinx.serialization.json.putJsonArray
-import kotlinx.serialization.json.putJsonObject
-import com.r3ap3redit.anisurgex.AppComponent
-
-private const val TAG = "DiscordGW"
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 actual object DiscordRichPresenceManager {
+    private const val OAUTH_MARKER = "oauth"
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private var gatewayJob: Job? = null
-    private var heartbeatJob: Job? = null
-    private var session: WebSocketSession? = null
-    private var gatewayToken: String? = null
-    private var sequence: Int? = null
-    private var sessionId: String? = null
+    private val connectionMutex = Mutex()
+    private val auth = DiscordAuth()
 
-    private var enabled = false
-    private var authenticated = false
-    private var connectionReady = false
-    private var lastActivity: DiscordPresenceActivity? = null
+    @Volatile private var tokenStore: DiscordTokenStore? = null
+    @Volatile private var enabled = false
+    @Volatile private var authenticated = false
+    @Volatile private var usingUserToken = false
+    @Volatile private var lastActivity: DiscordPresenceActivity? = null
 
-    private val json = Json { ignoreUnknownKeys = true }
+    private val gateway: DiscordGateway = DiscordGateway(
+        httpClient = AppComponent.httpClient,
+        scope = scope,
+        tokenProvider = { tokenStore?.accessToken() ?: tokenStore?.userToken() },
+        onReady = { lastActivity?.let(::sendActivity) },
+        onInvalidToken = ::refreshGatewayToken,
+    )
 
     actual val availability = DiscordPresenceAvailability(
-        supported = true,
-        status = "Connected via Gateway",
+        supported = BuildConfig.DISCORD_CLIENT_ID.isNotBlank(),
+        status = "Discord user-token (Kizzy-style) or OAuth",
     )
 
     actual val isAuthenticated: Boolean get() = authenticated
 
-    actual fun authenticate(token: String) {
-        if (token.isBlank()) return
-        Log.d(TAG, "authenticate() token.length=${token.length}")
-        gatewayToken = token
-        authenticated = true
-        connectionReady = false
-        connectGateway()
+    val isUsingUserToken: Boolean get() = usingUserToken
+
+    fun isConnected(): Boolean = authenticated && enabled && gateway.ready
+
+    fun initialize(context: Context) {
+        if (tokenStore != null) return
+        tokenStore = DiscordTokenStore(context)
     }
 
-    actual fun logout() {
-        Log.d(TAG, "logout()")
-        enabled = false
-        authenticated = false
-        connectionReady = false
-        gatewayToken = null
-        sessionId = null
-        sequence = null
-        disconnectGateway()
+    fun authorize(activity: Activity, onComplete: (Boolean) -> Unit) {
+        if (!availability.supported) {
+            onComplete(false)
+            return
+        }
+        initialize(activity.applicationContext)
+        scope.launch {
+            val result = runCatching {
+                val tokens = auth.authorize(activity)
+                val store = tokenStore ?: error("Discord token store is unavailable")
+                store.store(tokens)
+                check(store.accessToken() != null) { "Discord access token was not persisted" }
+                usingUserToken = false
+                authenticated = true
+                reconnect()
+            }
+            result.exceptionOrNull()?.let { error ->
+                android.util.Log.e("DiscordOAuth", "Authorization failed: ${error.message}", error)
+            }
+            activity.runOnUiThread { onComplete(result.isSuccess) }
+        }
+    }
+
+    actual fun authenticateUserToken(rawToken: String) {
+        if (!availability.supported || rawToken.isBlank()) return
+        val store = tokenStore ?: return
+        scope.launch {
+            store.storeUserToken(rawToken)
+            store.clear() // clear any old oauth tokens to avoid confusion
+            usingUserToken = true
+            authenticated = true
+            val enabled = this@DiscordRichPresenceManager.enabled
+            if (enabled) gateway.connect()
+        }
+    }
+
+    fun handleOAuthCallback(uri: Uri?) {
+        if (uri != null) auth.handleCallback(uri)
+    }
+
+    actual fun authenticate(token: String) {
+        if (!availability.supported || token.isBlank()) return
+        if (tokenStore == null) return
+        scope.launch {
+            if (token == OAUTH_MARKER) {
+                authenticated = tokenStore?.accessToken() != null
+                usingUserToken = false
+            } else {
+                // Older releases stored a Discord client token in DataStore. Do not reuse it:
+                // it is not an OAuth session and must not be copied into KeyStore or the BFF.
+                authenticated = false
+            }
+            if (authenticated && !usingUserToken) refreshAndReconnect()
+        }
     }
 
     actual fun configure(enabled: Boolean) {
-        Log.d(TAG, "configure(enabled=$enabled) authenticated=$authenticated")
-        this.enabled = enabled && authenticated
+        this.enabled = enabled && availability.supported
         if (!this.enabled) {
-            sendClearPresence()
-        } else if (authenticated && (gatewayJob?.isActive != true)) {
-            connectGateway()
+            gateway.clear()
+        } else if (authenticated) {
+            gateway.connect()
+            lastActivity?.let(::sendActivity)
         }
-        if (this.enabled && connectionReady) {
-            lastActivity?.let { sendPresenceUpdate(it) }
-        }
+    }
+
+    actual fun logout() {
+        enabled = false
+        authenticated = false
+        usingUserToken = false
+        lastActivity = null
+        gateway.disconnect()
+        tokenStore?.clear()
     }
 
     actual fun update(activity: DiscordPresenceActivity) {
-        if (!enabled || !authenticated) {
-            Log.d(TAG, "update() skipped — enabled=$enabled authenticated=$authenticated")
-            return
-        }
+        if (!enabled || !authenticated) return
         lastActivity = activity
-        if (!connectionReady) {
-            Log.d(TAG, "update() queued — gateway not ready yet")
-            return
-        }
-        sendPresenceUpdate(activity)
+        sendActivity(activity)
     }
 
     actual fun clear() {
-        Log.d(TAG, "clear()")
-        if (connectionReady) sendClearPresence()
+        lastActivity = null
+        gateway.clear()
     }
 
     actual fun shutdown() {
-        Log.d(TAG, "shutdown()")
-        logout()
+        gateway.disconnect()
+        auth.close()
     }
 
-    private fun connectGateway() {
-        gatewayJob?.cancel()
-        gatewayJob = scope.launch {
-            var retryDelay = 5000L
-            while (isActive && authenticated) {
-                Log.d(TAG, "connectGateway() connecting...")
-                try {
-                    AppComponent.httpClient.webSocket(
-                        urlString = "wss://gateway.discord.gg/?v=10&encoding=json",
-                    ) {
-                        session = this
-                        Log.d(TAG, "WEBSOCKET CONNECTED")
-                        retryDelay = 1000L
-                        for (frame in incoming) {
-                            if (!isActive || !authenticated) break
-                            if (frame is Frame.Text) {
-                                val text = frame.readText()
-                                handleGatewayMessage(text)
-                            }
-                            if (frame is Frame.Close) {
-                                Log.w(TAG, "WS Close frame received")
-                            }
-                        }
-                    }
-                } catch (e: Exception) {
-                    Log.e(TAG, "connectGateway() error: ${e.message}", e)
-                    if (!authenticated) break
-                }
-                session = null
-                connectionReady = false
-                Log.d(TAG, "connectGateway() reconnecting in ${retryDelay}ms")
-                if (authenticated) {
-                    delay(retryDelay)
-                    retryDelay = (retryDelay * 2).coerceAtMost(30000L)
-                }
-            }
-            session = null
-            connectionReady = false
-            Log.d(TAG, "connectGateway() exited")
-        }
+    private fun sendActivity(activity: DiscordPresenceActivity) {
+        if (!enabled) return
+        gateway.update(
+            DiscordActivity(
+                details = activity.details.trim().ifBlank { "Watching anime" },
+                state = activity.state.trim().ifBlank { "On Anisurge" },
+                startTimestampMillis = activity.startTimestampMillis,
+                endTimestampMillis = activity.endTimestampMillis,
+            ),
+        )
     }
 
-    private suspend fun WebSocketSession.handleGatewayMessage(text: String) {
-        val obj = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull()
-        if (obj == null) {
-            Log.w(TAG, "handleGatewayMessage() failed to parse: ${text.take(200)}")
-            return
-        }
-        val op = obj["op"]?.jsonPrimitive?.int ?: return
-
-        when (op) {
-            0 -> handleDispatch(obj)
-            7 -> Log.d(TAG, "Op 7 Reconnect requested")
-            9 -> handleInvalidSession(obj)
-            10 -> handleHello(obj)
-            11 -> Log.d(TAG, "Op 11 Heartbeat ACK")
-            else -> Log.d(TAG, "Unhandled op: $op")
-        }
-    }
-
-    private suspend fun WebSocketSession.handleHello(obj: JsonObject) {
-        val d = obj["d"]?.jsonObject ?: return
-        val heartbeatInterval = d["heartbeat_interval"]?.jsonPrimitive?.long ?: return
-        Log.d(TAG, "Op 10 Hello heartbeat_interval=$heartbeatInterval")
-        startHeartbeat(heartbeatInterval)
-        identify()
-    }
-
-    private suspend fun WebSocketSession.identify() {
-        val token = gatewayToken ?: return
-        Log.d(TAG, "Op 2 Identify sending...")
-        val payload = buildJsonObject {
-            put("op", 2)
-            putJsonObject("d") {
-                put("token", token)
-                putJsonObject("properties") {
-                    put("os", "Android")
-                    put("browser", "Anisurge")
-                    put("device", "Anisurge")
-                }
-                putJsonObject("presence") {
-                    put("status", "online")
-                    put("since", 0)
-                    put("activities", JsonArray(emptyList()))
-                    put("afk", false)
-                }
-            }
-        }
-        send(Frame.Text(payload.toString()))
-    }
-
-    private fun startHeartbeat(intervalMs: Long) {
-        heartbeatJob?.cancel()
-        heartbeatJob = scope.launch {
-            while (isActive) {
-                delay(intervalMs)
-                try {
-                    val payload = buildJsonObject {
-                        put("op", 1)
-                        put("d", sequence?.let { JsonPrimitive(it) } ?: JsonNull)
-                    }
-                    Log.d(TAG, "Op 1 Heartbeat seq=$sequence")
-                    session?.send(Frame.Text(payload.toString()))
-                } catch (e: Exception) {
-                    Log.e(TAG, "Heartbeat error: ${e.message}")
-                    break
-                }
-            }
-        }
-    }
-
-    private fun handleDispatch(obj: JsonObject) {
-        sequence = obj["s"]?.jsonPrimitive?.intOrNull ?: (sequence?.plus(1) ?: 1)
-        val t = obj["t"]?.jsonPrimitive?.contentOrNull ?: return
-        val d = obj["d"]?.jsonObject ?: return
-
-        when (t) {
-            "READY" -> {
-                sessionId = d["session_id"]?.jsonPrimitive?.contentOrNull
-                val user = d["user"]?.jsonObject
-                val username = user?.get("username")?.jsonPrimitive?.contentOrNull ?: "?"
-                Log.d(TAG, "READY received — session_id=$sessionId user=$username")
-                connectionReady = true
-                if (enabled) {
-                    lastActivity?.let { sendPresenceUpdate(it) }
-                }
-            }
-            "RESUMED" -> {
-                connectionReady = true
-                Log.d(TAG, "RESUMED")
-            }
-        }
-    }
-
-    private fun handleInvalidSession(obj: JsonObject) {
-        val canResume = obj["d"]?.jsonPrimitive?.contentOrNull?.toBooleanStrictOrNull() ?: true
-        Log.d(TAG, "Op 9 InvalidSession canResume=$canResume")
-        if (!canResume) {
-            sessionId = null
-            sequence = null
-            connectionReady = false
-            scope.launch {
-                try {
-                    session?.identify()
-                } catch (_: Exception) { }
-            }
-        }
-    }
-
-    private fun sendPresenceUpdate(activity: DiscordPresenceActivity) {
+    private fun refreshGatewayToken() {
         scope.launch {
-            try {
-                val actObj = buildJsonObject {
-                    put("name", "Anisurge")
-                    put("type", 3)
-                    put("state", activity.state.trimPresenceField(fallback = "Watching"))
-                    put("details", activity.details.trimPresenceField(fallback = "Anime"))
-                    val timestamps = buildJsonObject {
-                        activity.startTimestampMillis?.let { put("start", it) }
-                        activity.endTimestampMillis?.let { put("end", it) }
-                    }
-                    if (timestamps.isNotEmpty()) put("timestamps", timestamps)
-                }
-                val payload = buildJsonObject {
-                    put("op", 3)
-                    putJsonObject("d") {
-                        put("since", 0)
-                        put("status", "online")
-                        put("afk", false)
-                        putJsonArray("activities") {
-                            add(actObj)
-                        }
-                    }
-                }
-                Log.d(TAG, "Op 3 Presence: state=\"${activity.state}\" details=\"${activity.details}\"")
-                session?.send(Frame.Text(payload.toString()))
-            } catch (e: Exception) {
-                Log.e(TAG, "sendPresenceUpdate error: ${e.message}")
-            }
+            gateway.disconnect()
+            refreshAndReconnect(force = true)
         }
     }
 
-    private fun sendClearPresence() {
-        scope.launch {
-            try {
-                val payload = buildJsonObject {
-                    put("op", 3)
-                    putJsonObject("d") {
-                        put("since", 0)
-                        put("status", "online")
-                        put("afk", false)
-                        put("activities", JsonArray(emptyList()))
-                    }
-                }
-                Log.d(TAG, "Op 3 Clear presence")
-                session?.send(Frame.Text(payload.toString()))
-            } catch (e: Exception) {
-                Log.e(TAG, "sendClearPresence error: ${e.message}")
-            }
+    private suspend fun reconnect() {
+        connectionMutex.withLock {
+            if (enabled) gateway.connect()
         }
     }
 
-    private fun disconnectGateway() {
-        heartbeatJob?.cancel()
-        heartbeatJob = null
-        gatewayJob?.cancel()
-        gatewayJob = null
-        session = null
+    private suspend fun refreshAndReconnect(force: Boolean = false) {
+        connectionMutex.withLock {
+            val store = tokenStore ?: return
+            val refresh = store.refreshToken()
+            val expiresSoon = store.expiresAtMillis() <= System.currentTimeMillis() + 60 * 60 * 1_000L
+            if ((force || expiresSoon) && !refresh.isNullOrBlank()) {
+                val refreshed = runCatching { auth.refresh(refresh) }.getOrNull()
+                if (refreshed == null) {
+                    logout()
+                    return
+                }
+                store.store(refreshed)
+            }
+            authenticated = store.accessToken() != null
+            if (enabled && authenticated) gateway.connect()
+        }
     }
-}
-
-private fun String.trimPresenceField(fallback: String? = null): String {
-    val value = trim().ifBlank { fallback ?: return "" }
-    return value.take(128)
 }

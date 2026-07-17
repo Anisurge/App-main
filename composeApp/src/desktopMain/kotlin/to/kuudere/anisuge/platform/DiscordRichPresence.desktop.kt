@@ -31,6 +31,7 @@ actual object DiscordRichPresenceManager {
         status = if (clientId.isNotBlank()) "Uses the Discord desktop app" else "Discord application ID is not configured",
     )
     actual val isAuthenticated: Boolean get() = true
+
     private var enabled = false
 
     private var connection: DiscordIpcConnection? = null
@@ -43,6 +44,8 @@ actual object DiscordRichPresenceManager {
     }
 
     actual fun authenticate(token: String) = Unit
+
+    actual fun authenticateUserToken(rawToken: String) = Unit
 
     actual fun logout() {
         shutdown()

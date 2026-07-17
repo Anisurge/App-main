@@ -5,7 +5,9 @@ data class DiscordPresenceActivity(
     val state: String,
     val startTimestampMillis: Long? = null,
     val endTimestampMillis: Long? = null,
+    val largeImageUrl: String? = null,
     val largeImageText: String = "Anisurge",
+    val smallImageUrl: String? = null,
     val smallImageText: String? = null,
 )
 
@@ -19,6 +21,7 @@ expect object DiscordRichPresenceManager {
     val isAuthenticated: Boolean
     fun configure(enabled: Boolean)
     fun authenticate(token: String)
+    fun authenticateUserToken(rawToken: String)
     fun logout()
     fun update(activity: DiscordPresenceActivity)
     fun clear()

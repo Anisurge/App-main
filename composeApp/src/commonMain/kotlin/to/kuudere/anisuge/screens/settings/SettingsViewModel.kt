@@ -775,6 +775,21 @@ class SettingsViewModel(
         _uiState.update { it.copy(showDiscordLoginDialog = true) }
     }
 
+    fun refreshDiscordConnection() {
+        viewModelScope.launch {
+            val token = settingsStore.discordTokenFlow.first()
+            _uiState.update { it.copy(discordToken = token) }
+            if (token.isNullOrBlank()) {
+                _uiState.update { it.copy(successMessage = "Discord is not connected") }
+                com.r3ap3redit.anisurgex.platform.DiscordRichPresenceManager.logout()
+                return@launch
+            }
+            // Re-apply token through the unified save flow (handles oauth vs user-token internally)
+            saveDiscordToken(token)
+            _uiState.update { it.copy(successMessage = "Discord connection refreshed") }
+        }
+    }
+
     fun dismissDiscordLogin() {
         _uiState.update { it.copy(showDiscordLoginDialog = false) }
     }
@@ -785,12 +800,22 @@ class SettingsViewModel(
             _uiState.update { it.copy(errorMessage = manager.availability.status) }
             return
         }
-        viewModelScope.launch {
-            settingsStore.setDiscordToken(token)
-            integrationsSyncService.pushDiscordTokenToServer(token)
-            manager.authenticate(token)
-            settingsStore.setDiscordRichPresence(true)
-            manager.configure(true)
+        if (token == "oauth") {
+            // OAuth path (kept for backward compatibility)
+            viewModelScope.launch {
+                settingsStore.setDiscordToken(token)
+                manager.authenticate(token)
+                settingsStore.setDiscordRichPresence(true)
+                manager.configure(true)
+            }
+        } else {
+            // Raw user token path (Kizzy-style)
+            manager.authenticateUserToken(token)
+            viewModelScope.launch {
+                settingsStore.setDiscordToken(token)
+                settingsStore.setDiscordRichPresence(true)
+                manager.configure(true)
+            }
         }
     }
 
