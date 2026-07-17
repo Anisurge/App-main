@@ -329,6 +329,7 @@ class LiveChatViewModel(
             val context = targetId?.let { chatService.fetchMessageContext(it) }
             val history = if (targetId == null) chatService.fetchHistory(limit = 50) else null
             val initialMessages = (context?.messages ?: history?.messages.orEmpty())
+                .distinctBy { it.id }
                 .map { enrichOwnMessage(it, _uiState.value) }
             prefetchChatFrames(initialMessages)
             detectStaffStatus(initialMessages)
