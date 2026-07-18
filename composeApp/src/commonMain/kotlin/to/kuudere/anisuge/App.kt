@@ -145,7 +145,6 @@ private fun settingsTabFromKey(key: String?): SettingsTab? = when (key?.lowercas
     "appearance" -> SettingsTab.Appearance
     "sync" -> SettingsTab.Sync
     "backup" -> SettingsTab.Backup
-    "connect" -> SettingsTab.Connect
     "discord" -> SettingsTab.Discord
     "community" -> SettingsTab.Community
     "servers" -> SettingsTab.Servers

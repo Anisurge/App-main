@@ -810,11 +810,11 @@ class SettingsViewModel(
             }
         } else {
             // Raw user token path (Kizzy-style)
+            // authenticateUserToken handles store + enabled=true + gateway.connect
             manager.authenticateUserToken(token)
             viewModelScope.launch {
                 settingsStore.setDiscordToken(token)
                 settingsStore.setDiscordRichPresence(true)
-                manager.configure(true)
             }
         }
     }

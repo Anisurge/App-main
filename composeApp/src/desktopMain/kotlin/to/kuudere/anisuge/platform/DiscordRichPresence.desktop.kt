@@ -8,6 +8,7 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 import com.r3ap3redit.anisurgex.BuildConfig
 import java.io.File
@@ -24,8 +25,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 actual object DiscordRichPresenceManager {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val clientId = BuildConfig.DISCORD_CLIENT_ID.trim()
-    private val largeImageKey = BuildConfig.DISCORD_LARGE_IMAGE_KEY.trim().ifBlank { "logo" }
-    private val smallImageKey = BuildConfig.DISCORD_SMALL_IMAGE_KEY.trim().ifBlank { "play" }
+    private val largeImageKey = BuildConfig.DISCORD_LARGE_IMAGE_KEY.trim().ifBlank { "anime_logo" }
+    private val smallImageKey = BuildConfig.DISCORD_SMALL_IMAGE_KEY.trim().ifBlank { "app_logo" }
     actual val availability = DiscordPresenceAvailability(
         supported = clientId.isNotBlank(),
         status = if (clientId.isNotBlank()) "Uses the Discord desktop app" else "Discord application ID is not configured",
@@ -109,7 +110,7 @@ actual object DiscordRichPresenceManager {
             put("details", activity.details.trimPresenceField(fallback = "Watching anime"))
             put("state", activity.state.trimPresenceField(fallback = "On Anisurge"))
             putJsonObject("assets") {
-                put("large_image", largeImageKey)
+                activity.largeImageUrl?.let { put("large_image", it) } ?: put("large_image", largeImageKey)
                 put("large_text", activity.largeImageText.trimPresenceField(fallback = "Anisurge"))
                 if (smallImageKey.isNotBlank()) put("small_image", smallImageKey)
                 activity.smallImageText?.trimPresenceField()?.let { put("small_text", it) }
@@ -119,6 +120,16 @@ actual object DiscordRichPresenceManager {
                 activity.endTimestampMillis?.let { put("end", it) }
             }
             if (timestamps.isNotEmpty()) put("timestamps", timestamps)
+            if (activity.buttons.isNotEmpty()) {
+                putJsonArray("buttons") {
+                    activity.buttons.take(2).forEach { btn ->
+                        add(buildJsonObject {
+                            put("label", btn.label.take(32))
+                            put("url", btn.url.take(512))
+                        })
+                    }
+                }
+            }
         }
 
         return packetPayload(JsonObject(mapOf("activity" to activityJson)))

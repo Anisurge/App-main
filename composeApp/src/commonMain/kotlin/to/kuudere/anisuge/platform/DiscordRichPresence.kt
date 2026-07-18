@@ -1,5 +1,10 @@
 package com.r3ap3redit.anisurgex.platform
 
+data class DiscordPresenceButton(
+    val label: String,
+    val url: String,
+)
+
 data class DiscordPresenceActivity(
     val details: String,
     val state: String,
@@ -9,6 +14,7 @@ data class DiscordPresenceActivity(
     val largeImageText: String = "Anisurge",
     val smallImageUrl: String? = null,
     val smallImageText: String? = null,
+    val buttons: List<DiscordPresenceButton> = emptyList(),
 )
 
 data class DiscordPresenceAvailability(

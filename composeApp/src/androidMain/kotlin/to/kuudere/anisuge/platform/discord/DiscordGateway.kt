@@ -14,6 +14,7 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -31,6 +32,14 @@ data class DiscordActivity(
     val state: String,
     val startTimestampMillis: Long?,
     val endTimestampMillis: Long?,
+    val largeImageUrl: String? = null,
+    val largeImageText: String? = null,
+    val smallImageUrl: String? = null,
+    val smallImageText: String? = null,
+    val buttonLabels: List<String> = emptyList(),
+    val buttonUrls: List<String> = emptyList(),
+    val applicationId: String? = null,
+    val platform: String? = null,
 )
 
 class DiscordGateway(
@@ -225,6 +234,27 @@ class DiscordGateway(
                         value.startTimestampMillis?.let { put("start", it) }
                         value.endTimestampMillis?.let { put("end", it) }
                     }.takeIf { it.isNotEmpty() }?.let { put("timestamps", it) }
+                    val assets = buildJsonObject {
+                        value.largeImageUrl?.let { put("large_image", it) }
+                        value.largeImageText?.let { put("large_text", it.take(128)) }
+                        value.smallImageUrl?.let { put("small_image", it) }
+                        value.smallImageText?.let { put("small_text", it.take(128)) }
+                    }
+                    if (assets.isNotEmpty()) put("assets", assets)
+                    if (value.buttonLabels.isNotEmpty()) {
+                        putJsonArray("buttons") {
+                            value.buttonLabels.take(2).forEach { add(JsonPrimitive(it)) }
+                        }
+                    }
+                    if (value.buttonUrls.isNotEmpty()) {
+                        putJsonObject("metadata") {
+                            putJsonArray("button_urls") {
+                                value.buttonUrls.take(2).forEach { add(JsonPrimitive(it)) }
+                            }
+                        }
+                    }
+                    value.applicationId?.let { put("application_id", it) }
+                    value.platform?.let { put("platform", it) }
                 })
             }
         } ?: JsonArray(emptyList())

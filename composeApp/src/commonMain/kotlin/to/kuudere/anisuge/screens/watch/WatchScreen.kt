@@ -47,6 +47,7 @@ import com.r3ap3redit.anisurgex.ui.safeClearFocus
 import androidx.compose.ui.input.key.*
 import kotlinx.datetime.Clock
 import com.r3ap3redit.anisurgex.platform.DiscordPresenceActivity
+import com.r3ap3redit.anisurgex.platform.DiscordPresenceButton
 import com.r3ap3redit.anisurgex.platform.DiscordRichPresenceManager
 import com.r3ap3redit.anisurgex.platform.LockScreenOrientation
 import com.r3ap3redit.anisurgex.platform.ScreenOrientationMode
@@ -3379,14 +3380,23 @@ fun WatchVideoPlayer(
                 val positionMillis = playerState.position.coerceAtLeast(0.0).toLong() * 1000L
                 val durationMillis = playerState.duration.coerceAtLeast(0.0).toLong() * 1000L
                 val isActivelyPlaying = playerState.isPlaying && !playerState.isPaused
+                val animeSlug = uiState.episodeData?.anime?.animeId?.takeIf { it.isNotBlank() } ?: uiState.animeId
+                val coverUrl = uiState.episodeData?.anime?.coverImage?.bestUrl
                 DiscordRichPresenceManager.update(
                     DiscordPresenceActivity(
                         details = presenceTitle,
                         state = state,
                         startTimestampMillis = if (isActivelyPlaying && positionMillis > 0L) now - positionMillis else null,
                         endTimestampMillis = if (isActivelyPlaying && durationMillis > positionMillis) now + (durationMillis - positionMillis) else null,
+                        largeImageUrl = coverUrl,
                         largeImageText = "Watching on Anisurge",
                         smallImageText = if (isActivelyPlaying) "Playing" else "Paused",
+                        buttons = listOf(
+                            DiscordPresenceButton(
+                                label = "View Info",
+                                url = "https://anisurge.lol/anime/$animeSlug",
+                            ),
+                        ),
                     )
                 )
             }

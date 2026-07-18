@@ -27,6 +27,7 @@ import com.r3ap3redit.anisurgex.notifications.NotificationTopicManager
 import com.r3ap3redit.anisurgex.navigation.NotificationLaunch
 import com.r3ap3redit.anisurgex.platform.androidAppContext
 import com.r3ap3redit.anisurgex.platform.isAndroidTvPlatform
+import com.r3ap3redit.anisurgex.platform.DiscordRichPresenceManager
 // AppComponent used for FCM ensure-on-resume
 
 /**
@@ -66,6 +67,7 @@ class MainActivity : FragmentActivity() {
                 "actionUrl=${parsedLaunch?.actionUrl}",
         )
         handleTrackingDeepLink(intent)
+        DiscordRichPresenceManager.handleOAuthCallback(intent.data)
 
         setContent {
             App(
@@ -92,6 +94,7 @@ class MainActivity : FragmentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        DiscordRichPresenceManager.handleOAuthCallback(intent.data)
         val parsed = NotificationIntentParser.parse(intent)
         android.util.Log.d(
             "MainActivity",

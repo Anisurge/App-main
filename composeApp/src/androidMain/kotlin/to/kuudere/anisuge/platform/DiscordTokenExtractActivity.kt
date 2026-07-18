@@ -9,7 +9,6 @@ import android.os.Bundle
 import android.util.Log
 import android.util.TypedValue
 import android.view.Gravity
-import android.view.View
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebView
@@ -61,6 +60,7 @@ class DiscordTokenExtractActivity : Activity() {
             settings.databaseEnabled = true
             settings.setSupportMultipleWindows(false)
             settings.javaScriptCanOpenWindowsAutomatically = false
+            WebView.setWebContentsDebuggingEnabled(true)
             settings.userAgentString = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Mobile Safari/537.36"
             settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
 
@@ -75,6 +75,12 @@ class DiscordTokenExtractActivity : Activity() {
             webViewClient = object : WebViewClient() {
                 override fun onPageFinished(view: WebView?, url: String?) {
                     super.onPageFinished(view, url)
+                    injectTokenExtraction()
+                }
+
+                override fun doUpdateVisitedHistory(view: WebView?, url: String?, isReload: Boolean) {
+                    super.doUpdateVisitedHistory(view, url, isReload)
+                    // Discord is an SPA — re-inject on every URL change
                     injectTokenExtraction()
                 }
             }
@@ -99,20 +105,16 @@ class DiscordTokenExtractActivity : Activity() {
             layoutParams = params
         }
 
-        val cancelBtn = createFab("✕ Cancel", Color.parseColor("#ED4245"))
-        cancelBtn.setOnClickListener {
-            finishWithCancel()
-        }
+        val cancelBtn = createFab("\u2715 Cancel", Color.parseColor("#ED4245"))
+        cancelBtn.setOnClickListener { finishWithCancel() }
 
         val extractBtn = createFab("Extract Now", Color.parseColor("#5865F2"))
-        extractBtn.setOnClickListener {
-            forceExtractToken()
-        }
+        extractBtn.setOnClickListener { forceExtractToken() }
 
         fabContainer.addView(extractBtn)
         fabContainer.addView(cancelBtn)
-
         root.addView(fabContainer)
+
         setContentView(root)
         webView.loadUrl("https://discord.com/login")
     }
@@ -122,7 +124,6 @@ class DiscordTokenExtractActivity : Activity() {
             setColor(color)
             cornerRadius = dp(20).toFloat()
         }
-
         return Button(this).apply {
             this.text = text
             setTextColor(Color.WHITE)
@@ -142,26 +143,49 @@ class DiscordTokenExtractActivity : Activity() {
     }
 
     private fun forceExtractToken() {
+        Log.i(TAG, "forceExtractToken: scanning localStorage...")
         val js = """
         (function() {
+            console.log('AnisurgeExtract: manual extract triggered');
+
             function tryGrab() {
+                // Method 1: Direct token key
                 try {
                     var t = window.localStorage.getItem('token');
                     if (t) {
                         if (t.startsWith('"')) t = JSON.parse(t);
-                        AnisurgeBridge.onToken(t);
-                        return true;
+                        if (t && t.length > 30) {
+                            AnisurgeBridge.onToken(t);
+                            return true;
+                        }
                     }
                 } catch(e) {}
+                // Method 2: multiAccountStore
                 try {
                     var c = window.localStorage.getItem('multiAccountStore');
                     if (c) {
                         var p = JSON.parse(c);
-                        var users = p._state?.users || {};
+                        var users = p._state && p._state.users ? p._state.users : {};
                         for (var id in users) {
-                            var tok = users[id]?.token;
+                            var tok = users[id] && users[id].token;
                             if (tok && tok.length > 30) {
                                 AnisurgeBridge.onToken(tok);
+                                return true;
+                            }
+                        }
+                    }
+                } catch(e) {}
+                // Method 3: Scan ALL localStorage values
+                try {
+                    for (var i = 0; i < window.localStorage.length; i++) {
+                        var key = window.localStorage.key(i);
+                        var val = window.localStorage.getItem(key);
+                        if (val && val.length > 30 && val.length < 200) {
+                            var cleaned = val;
+                            if (cleaned.startsWith('"')) cleaned = cleaned.slice(1, -1);
+                            if (/^[A-Za-z0-9._-]{40,}$/.test(cleaned)) {
+                                console.log('AnisurgeExtract: brute scan hit key=' + key + ' len=' + cleaned.length);
+                                AnisurgeBridge.onToken(cleaned);
                                 return true;
                             }
                         }
@@ -173,9 +197,9 @@ class DiscordTokenExtractActivity : Activity() {
             if (!found) {
                 var d = document.createElement('div');
                 d.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:#2f3136;color:#b9bbbe;padding:20px 28px;border-radius:10px;z-index:99999;font-family:sans-serif;font-size:14px;text-align:center;border:1px solid #5865F2';
-                d.innerHTML = '<p style="margin:0 0 8px">No token found.<br>Make sure you are logged into Discord first.</p><p style="margin:0;font-size:11px;color:#ed4245">Try logging in, then tap "Extract Now" again.</p>';
+                d.innerHTML = '<p style="margin:0 0 8px">No token found.<br>Make sure you are logged in first.</p><p style="margin:0;font-size:11px;color:#ed4245">Login, then tap Extract Now.</p>';
                 document.body.appendChild(d);
-                setTimeout(function() { d.remove(); }, 5000);
+                setTimeout(function() { d.remove(); }, 4000);
             }
         })();
         """.trimIndent()
@@ -191,28 +215,51 @@ class DiscordTokenExtractActivity : Activity() {
     private fun injectTokenExtraction() {
         val js = """
         (function() {
-            if (window.__anisurge_tokenInjected) return;
-            window.__anisurge_tokenInjected = true;
+            if (window.__anisurge_extractionActive) return;
+            window.__anisurge_extractionActive = true;
+
+            console.log('AnisurgeExtract: polling started');
 
             function tryExtractToken() {
+                // Method 1: Direct token from localStorage
                 try {
                     var token = window.localStorage.getItem('token');
                     if (token && token.startsWith('"')) token = JSON.parse(token);
                     if (token && token.length > 30) {
+                        console.log('AnisurgeExtract: found token via localStorage token key');
                         AnisurgeBridge.onToken(token);
                         return;
                     }
                 } catch(e) {}
 
+                // Method 2: multiAccountStore
                 try {
                     var cache = window.localStorage.getItem('multiAccountStore');
                     if (cache) {
                         var parsed = JSON.parse(cache);
-                        var accounts = parsed._state?.users || {};
+                        var accounts = parsed._state && parsed._state.users ? parsed._state.users : {};
                         for (var id in accounts) {
-                            var t = accounts[id]?.token;
+                            var t = accounts[id] && accounts[id].token;
                             if (t && t.length > 30) {
+                                console.log('AnisurgeExtract: found token via multiAccountStore');
                                 AnisurgeBridge.onToken(t);
+                                return;
+                            }
+                        }
+                    }
+                } catch(e) {}
+
+                // Method 3: Scan all keys for long base64-like strings
+                try {
+                    for (var i = 0; i < window.localStorage.length; i++) {
+                        var k = window.localStorage.key(i);
+                        var v = window.localStorage.getItem(k);
+                        if (v && v.length > 40 && v.length < 200) {
+                            var c = v;
+                            if (c.startsWith('"')) c = c.slice(1, -1);
+                            if (/^[A-Za-z0-9._-]{40,}$/.test(c)) {
+                                console.log('AnisurgeExtract: found cand via scan: ' + k + ' len=' + c.length);
+                                AnisurgeBridge.onToken(c);
                                 return;
                             }
                         }
@@ -225,11 +272,10 @@ class DiscordTokenExtractActivity : Activity() {
             var interval = setInterval(function() {
                 tryExtractToken();
                 pollCount++;
-                if (pollCount > 180) clearInterval(interval);
+                if (pollCount > 600) { console.log('AnisurgeExtract: poll timeout (10 min)'); clearInterval(interval); }
             }, 1000);
         })();
         """.trimIndent()
-
         webView?.evaluateJavascript(js, null)
     }
 
@@ -238,8 +284,7 @@ class DiscordTokenExtractActivity : Activity() {
         fun onToken(token: String) {
             if (extracted) return
             extracted = true
-            Log.i(TAG, "Discord token extracted via WebView")
-
+            Log.i(TAG, "Token extracted: ${token.take(20)}...")
             activity.runOnUiThread {
                 Toast.makeText(activity, "Token extracted! Returning to app...", Toast.LENGTH_SHORT).show()
                 val result = Intent().apply { putExtra(RESULT_TOKEN_KEY, token) }
@@ -256,11 +301,7 @@ class DiscordTokenExtractActivity : Activity() {
     }
 
     override fun onBackPressed() {
-        if (extracted) {
-            super.onBackPressed()
-        } else {
-            finishWithCancel()
-        }
+        if (extracted) super.onBackPressed() else finishWithCancel()
     }
 
     private fun dp(value: Int): Int {

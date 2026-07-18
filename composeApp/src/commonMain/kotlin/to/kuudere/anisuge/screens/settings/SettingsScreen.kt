@@ -374,7 +374,7 @@ fun SettingsScreen(
         add(SettingsNavItem(SettingsTab.Appearance, strings.appearance, Icons.Default.Visibility))
         add(SettingsNavItem(SettingsTab.Sync, strings.sync, Icons.Default.Sync))
         add(SettingsNavItem(SettingsTab.Backup, "Backup & Restore", Icons.Default.Storage))
-        add(SettingsNavItem(SettingsTab.Connect, "Connect", Icons.Default.Link))
+        add(SettingsNavItem(SettingsTab.Discord, "Discord", Icons.Default.Link))
         // Community — not ready yet
         // add(SettingsNavItem(SettingsTab.Community, "Community", Icons.Default.Sync))
         add(SettingsNavItem(SettingsTab.Storage, strings.storage, Icons.Default.Storage))
@@ -1331,10 +1331,10 @@ private fun MobileSettingsDetail(
                         uiState = uiState,
                         onConnect = { viewModel.setDiscordRichPresence(true) },
                         onDisconnect = { viewModel.setDiscordRichPresence(false) },
-                        onSaveToken = viewModel::saveDiscordToken,
-                        onDisconnectAccount = viewModel::disconnectDiscord,
                         onStartLogin = viewModel::startDiscordLogin,
                         onRefreshConnection = viewModel::refreshDiscordConnection,
+                        onConnectDiscordChannel = { viewModel.connectDiscordAccount { url -> openUrl(url) } },
+                        onDisconnectDiscordChannel = viewModel::disconnectDiscordAccount,
                     )
                     if (uiState.showDiscordLoginDialog) {
                         DiscordLoginDialog(
@@ -1617,10 +1617,10 @@ private fun SettingsContent(
                     uiState = uiState,
                     onConnect = { viewModel.setDiscordRichPresence(true) },
                     onDisconnect = { viewModel.setDiscordRichPresence(false) },
-                    onSaveToken = viewModel::saveDiscordToken,
-                        onDisconnectAccount = viewModel::disconnectDiscord,
-                        onStartLogin = viewModel::startDiscordLogin,
-                        onRefreshConnection = viewModel::refreshDiscordConnection,
+                    onStartLogin = viewModel::startDiscordLogin,
+                    onRefreshConnection = viewModel::refreshDiscordConnection,
+                    onConnectDiscordChannel = { viewModel.connectDiscordAccount { url -> openUrl(url) } },
+                    onDisconnectDiscordChannel = viewModel::disconnectDiscordAccount,
                 )
                 if (uiState.showDiscordLoginDialog) {
                     DiscordLoginDialog(
@@ -6584,15 +6584,14 @@ private fun DiscordRichPresenceTab(
     uiState: SettingsUiState,
     onConnect: () -> Unit,
     onDisconnect: () -> Unit,
-    onSaveToken: (String) -> Unit,
-    onDisconnectAccount: () -> Unit,
     onStartLogin: () -> Unit,
     onRefreshConnection: () -> Unit,
+    onConnectDiscordChannel: () -> Unit,
+    onDisconnectDiscordChannel: () -> Unit,
 ) {
     val manager = com.r3ap3redit.anisurgex.platform.DiscordRichPresenceManager
     val availability = manager.availability
     val loggedIn = !uiState.discordToken.isNullOrBlank()
-    val usingUserToken = loggedIn && uiState.discordToken != "oauth"
     val connected = loggedIn && uiState.discordRichPresence && availability.supported
 
     LaunchedEffect(Unit) { onRefreshConnection() }
@@ -6603,180 +6602,128 @@ private fun DiscordRichPresenceTab(
             .padding(16.dp),
     ) {
         Text(
-            "Discord Rich Presence",
+            "Discord",
             color = TEXT,
-            fontSize = 42.sp,
+            fontSize = 32.sp,
             fontWeight = FontWeight.Bold,
             modifier = Modifier.padding(bottom = 8.dp),
         )
         Text(
-            "Share what you are watching on your Discord profile.",
+            "Choose how Anisurge connects to Discord.",
             color = MUTED,
             fontSize = 14.sp,
-            modifier = Modifier.padding(bottom = 8.dp),
+            modifier = Modifier.padding(bottom = 20.dp),
         )
-        if (usingUserToken) {
-            Surface(
-                color = Color(0xFFFAA61A).copy(alpha = 0.12f),
-                shape = RoundedCornerShape(8.dp),
-                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-            ) {
-                Text(
-                    "Using user-token mode (unofficial). Your token is stored locally and never sent to our servers.",
-                    color = Color(0xFFFAA61A),
-                    fontSize = 12.sp,
-                    modifier = Modifier.padding(12.dp),
-                    lineHeight = 16.sp,
-                )
-            }
-        }
-        Spacer(Modifier.height(24.dp))
 
-        OutlinedButton(onClick = onRefreshConnection, modifier = Modifier.fillMaxWidth()) {
-            Text("Reload Discord connection")
-        }
-        Spacer(Modifier.height(16.dp))
+        DiscordOptionCard(
+            icon = painterResource(Res.drawable.ic_discord),
+            title = "Connect for RPC",
+            status = if (connected) "RPC connected" else "RPC not connected",
+            actionLabel = if (connected) "Disconnect" else "Connect",
+            action = if (!loggedIn) onStartLogin else if (connected) onDisconnect else onConnect,
+            actionColor = Color(0xFF5865F2),
+        )
 
-        if (loggedIn) {
-            SettingCard(
-                title = "Connected to Discord",
-                description = if (usingUserToken) {
-                    "Connected via user token. Toggle playback activity below."
-                } else {
-                    "Your account is linked. Toggle playback activity below."
-                },
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Image(
-                            painter = painterResource(Res.drawable.ic_discord),
-                            contentDescription = null,
-                            modifier = Modifier.size(42.dp),
-                        )
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Connected", color = TEXT, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                            Text(
-                                if (usingUserToken) "User token active" else "Discord account linked",
-                                color = if (usingUserToken) Color(0xFFFAA61A) else MUTED,
-                                fontSize = 12.sp,
-                                lineHeight = 17.sp,
-                            )
-                        }
-                    }
-                    Button(
-                        onClick = onDisconnectAccount,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFFED4245),
-                            contentColor = Color.White
-                        ),
-                    ) {
-                        Text("Disconnect from Discord")
-                    }
-                }
-            }
-        } else {
-            SettingCard(
-                title = "Connect with Discord",
-                description = "Enter your Discord user token to share your activity. Your token stays on-device.",
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Image(
-                            painter = painterResource(Res.drawable.ic_discord),
-                            contentDescription = null,
-                            modifier = Modifier.size(42.dp),
-                        )
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Not connected", color = TEXT, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                            Text(availability.status, color = MUTED, fontSize = 12.sp, lineHeight = 17.sp)
-                        }
-                    }
-                    Button(
-                        onClick = onStartLogin,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFF5865F2),
-                            contentColor = Color.White
-                        ),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Icon(
-                            painter = painterResource(Res.drawable.ic_discord),
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp),
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text("Connect with Discord")
-                    }
-                }
-            }
-        }
+        Spacer(Modifier.height(12.dp))
 
-        if (loggedIn) {
-            Spacer(modifier = Modifier.height(16.dp))
+        DiscordChannelConnectionCard(
+            uiState = uiState,
+            onConnect = onConnectDiscordChannel,
+            onDisconnect = onDisconnectDiscordChannel,
+        )
+    }
+}
 
-            SettingCard(
-                title = if (connected) "Playback activity enabled" else "Enable playback activity",
-                description = if (connected) {
-                    "Anisurge will update your activity while an episode is playing."
-                } else {
-                    "Turn on activity updates before starting playback."
-                },
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                if (connected) "Enabled" else "Disabled",
-                                color = TEXT,
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                            Text(availability.status, color = MUTED, fontSize = 12.sp, lineHeight = 17.sp)
-                        }
-                    }
-                    Button(
-                        onClick = if (connected) onDisconnect else onConnect,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = if (connected) BG_HOVER else Color(0xFF5865F2),
-                            contentColor = Color.White,
-                        ),
-                    ) {
-                        Text(if (connected) "Disable activity" else "Enable activity")
-                    }
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(24.dp))
-
-        SettingCard(
-            title = "Shared activity",
-            description = "Anisurge only publishes playback information while you watch.",
+@Composable
+private fun DiscordOptionCard(
+    icon: Painter,
+    title: String,
+    status: String,
+    actionLabel: String,
+    action: () -> Unit,
+    actionColor: Color,
+) {
+    SettingCard(title = title, description = status, modifier = Modifier.fillMaxWidth()) {
+        Row(
             modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Anime title", color = TEXT, fontSize = 14.sp)
-                Text("Episode number and SUB/DUB language", color = TEXT, fontSize = 14.sp)
-                Text("Playing or paused state and timestamps", color = TEXT, fontSize = 14.sp)
-                Text(
-                    "Stream URLs, authentication headers, local file paths, and account details are never shared.",
-                    color = MUTED,
-                    fontSize = 12.sp,
-                    lineHeight = 17.sp,
-                    modifier = Modifier.padding(top = 4.dp),
+            Image(painter = icon, contentDescription = null, modifier = Modifier.size(34.dp))
+            Text(status, color = MUTED, fontSize = 12.sp, modifier = Modifier.weight(1f))
+            Button(
+                onClick = action,
+                colors = ButtonDefaults.buttonColors(containerColor = actionColor),
+            ) {
+                Text(actionLabel)
+            }
+        }
+    }
+}
+
+@Composable
+private fun DiscordChannelConnectionCard(
+    uiState: SettingsUiState,
+    onConnect: () -> Unit,
+    onDisconnect: () -> Unit,
+) {
+    val connected = uiState.userProfile?.discordConnected == true
+
+    SettingCard(
+        title = "Connect to Discord channel",
+        description = "Link Discord to join the Anisurge channel and receive server roles and account perks.",
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Image(
+                    painter = painterResource(Res.drawable.ic_discord),
+                    contentDescription = null,
+                    modifier = Modifier.size(42.dp),
                 )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        if (connected) "Discord channel connected" else "Discord channel not connected",
+                        color = TEXT,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        if (connected) {
+                            uiState.userProfile?.discordUsername
+                                ?.takeIf { it.isNotBlank() }
+                                ?.let { "Connected as @$it" }
+                                ?: "Your Discord account is linked"
+                        } else {
+                            "Connect Discord for channel access and account perks"
+                        },
+                        color = MUTED,
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp,
+                    )
+                }
+            }
+            Button(
+                onClick = if (connected) onDisconnect else onConnect,
+                enabled = if (connected) !uiState.isDisconnectingDiscordAccount else !uiState.isConnectingDiscordAccount,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (connected) Color(0xFFE50914) else Color(0xFF5865F2),
+                ),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                if (uiState.isConnectingDiscordAccount || uiState.isDisconnectingDiscordAccount) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        color = Color.White,
+                        strokeWidth = 2.dp,
+                    )
+                } else {
+                    Text(if (connected) "Disconnect" else "Connect")
+                }
             }
         }
     }

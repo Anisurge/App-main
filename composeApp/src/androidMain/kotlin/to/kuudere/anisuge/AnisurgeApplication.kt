@@ -13,6 +13,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import com.r3ap3redit.anisurgex.data.services.AnimatedFrameBytesCache
 import com.r3ap3redit.anisurgex.platform.androidAppContext
+import com.r3ap3redit.anisurgex.platform.DiscordRichPresenceManager
 
 class AnisurgeApplication : Application() {
 
@@ -22,6 +23,7 @@ class AnisurgeApplication : Application() {
         super.onCreate()
         // Initialize context for DataStore access before any Activity/Service runs
         androidAppContext = applicationContext
+        DiscordRichPresenceManager.initialize(applicationContext)
 
         // App lock only on cold start (see AppLockController.ensureLockedForNewProcess).
         // Do not lock on app switch / ProcessLifecycle onStop — that broke pickers and annoyed users.

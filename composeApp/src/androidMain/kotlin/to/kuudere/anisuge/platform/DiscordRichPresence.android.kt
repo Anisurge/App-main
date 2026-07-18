@@ -15,12 +15,20 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import io.ktor.client.call.body
+import io.ktor.client.request.get
+import io.ktor.client.request.parameter
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import java.util.concurrent.ConcurrentHashMap
 
 actual object DiscordRichPresenceManager {
     private const val OAUTH_MARKER = "oauth"
+    private const val DISCORD_APP_LOGO_URL = "https://files.catbox.moe/634gs8.png"
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val connectionMutex = Mutex()
     private val auth = DiscordAuth()
+    private val resolvedImageUrls = ConcurrentHashMap<String, String>()
 
     @Volatile private var tokenStore: DiscordTokenStore? = null
     @Volatile private var enabled = false
@@ -31,7 +39,10 @@ actual object DiscordRichPresenceManager {
     private val gateway: DiscordGateway = DiscordGateway(
         httpClient = AppComponent.httpClient,
         scope = scope,
-        tokenProvider = { tokenStore?.accessToken() ?: tokenStore?.userToken() },
+        tokenProvider = {
+            val store = tokenStore
+            store?.accessToken() ?: store?.userToken()
+        },
         onReady = { lastActivity?.let(::sendActivity) },
         onInvalidToken = ::refreshGatewayToken,
     )
@@ -50,6 +61,15 @@ actual object DiscordRichPresenceManager {
     fun initialize(context: Context) {
         if (tokenStore != null) return
         tokenStore = DiscordTokenStore(context)
+
+        // Restore previous session on cold start
+        val store = tokenStore!!
+        val userToken = store.userToken()
+        if (!userToken.isNullOrBlank()) {
+            android.util.Log.i("DiscordRPC", "initialize: restored user token from KeyStore")
+            usingUserToken = true
+            authenticated = true
+        }
     }
 
     fun authorize(activity: Activity, onComplete: (Boolean) -> Unit) {
@@ -76,15 +96,26 @@ actual object DiscordRichPresenceManager {
     }
 
     actual fun authenticateUserToken(rawToken: String) {
-        if (!availability.supported || rawToken.isBlank()) return
-        val store = tokenStore ?: return
+        android.util.Log.i("DiscordRPC", "authenticateUserToken: token=${rawToken.take(20)}...")
+        if (!availability.supported || rawToken.isBlank()) {
+            android.util.Log.w("DiscordRPC", "authenticateUserToken: availability=${availability.supported} tokenBlank=${rawToken.isBlank()}")
+            return
+        }
+        val store = tokenStore
+        if (store == null) {
+            android.util.Log.e("DiscordRPC", "authenticateUserToken: tokenStore is null!")
+            return
+        }
+        // Store token synchronously so tokenProvider can read it immediately
+        store.clear()
+        store.storeUserToken(rawToken)
+        usingUserToken = true
+        authenticated = true
+        enabled = true
+
+        android.util.Log.i("DiscordRPC", "authenticateUserToken: stored, connecting...")
         scope.launch {
-            store.storeUserToken(rawToken)
-            store.clear() // clear any old oauth tokens to avoid confusion
-            usingUserToken = true
-            authenticated = true
-            val enabled = this@DiscordRichPresenceManager.enabled
-            if (enabled) gateway.connect()
+            gateway.connect()
         }
     }
 
@@ -109,12 +140,17 @@ actual object DiscordRichPresenceManager {
     }
 
     actual fun configure(enabled: Boolean) {
+        android.util.Log.i("DiscordRPC", "configure: enabled=$enabled authenticated=$authenticated usingUserToken=$usingUserToken")
         this.enabled = enabled && availability.supported
         if (!this.enabled) {
-            gateway.clear()
-        } else if (authenticated) {
-            gateway.connect()
-            lastActivity?.let(::sendActivity)
+            lastActivity = null
+        } else {
+            val hasToken = usingUserToken || authenticated
+            if (hasToken) {
+                android.util.Log.i("DiscordRPC", "configure: calling gateway.connect()")
+                gateway.connect()
+                lastActivity?.let(::sendActivity)
+            }
         }
     }
 
@@ -128,7 +164,10 @@ actual object DiscordRichPresenceManager {
     }
 
     actual fun update(activity: DiscordPresenceActivity) {
-        if (!enabled || !authenticated) return
+        val hasToken = usingUserToken || authenticated
+        android.util.Log.i("DiscordRPC", "update: enabled=$enabled authenticated=$authenticated usingUserToken=$usingUserToken hasToken=$hasToken")
+        if (!enabled) return
+        if (!hasToken) return
         lastActivity = activity
         sendActivity(activity)
     }
@@ -145,14 +184,46 @@ actual object DiscordRichPresenceManager {
 
     private fun sendActivity(activity: DiscordPresenceActivity) {
         if (!enabled) return
-        gateway.update(
-            DiscordActivity(
-                details = activity.details.trim().ifBlank { "Watching anime" },
-                state = activity.state.trim().ifBlank { "On Anisurge" },
-                startTimestampMillis = activity.startTimestampMillis,
-                endTimestampMillis = activity.endTimestampMillis,
-            ),
-        )
+        scope.launch {
+            val largeImage = activity.largeImageUrl?.let { resolveDiscordImage(it) }
+            val smallImage = resolveDiscordImage(DISCORD_APP_LOGO_URL)
+            gateway.update(
+                DiscordActivity(
+                    details = activity.details.trim().ifBlank { "Watching anime" },
+                    state = activity.state.trim().ifBlank { "On Anisurge" },
+                    startTimestampMillis = activity.startTimestampMillis,
+                    endTimestampMillis = activity.endTimestampMillis,
+                    largeImageUrl = largeImage,
+                    largeImageText = activity.largeImageText.trimPresenceField("Anisurge"),
+                    smallImageUrl = smallImage,
+                    smallImageText = "Anisurge",
+                    buttonLabels = activity.buttons.map { it.label },
+                    buttonUrls = activity.buttons.map { it.url },
+                    applicationId = BuildConfig.DISCORD_CLIENT_ID.trim(),
+                    platform = "android",
+                ),
+            )
+        }
+    }
+
+    private suspend fun resolveDiscordImage(url: String): String? {
+        val normalized = url.trim()
+        if (normalized.isBlank()) return null
+        if (normalized.startsWith("mp:") || normalized.startsWith("attachments/") || normalized.startsWith("external/")) {
+            return normalized
+        }
+        resolvedImageUrls[normalized]?.let { return it }
+        return runCatching {
+            val resolved = AppComponent.httpClient.get("https://kizzy-api.cjjdxhdjd.workers.dev/image") {
+                parameter("url", normalized)
+            }.body<JsonObject>()["id"]?.jsonPrimitive?.content
+            resolved?.takeIf { it.startsWith("mp:") }?.also { resolvedImageUrls[normalized] = it }
+        }.getOrNull()
+    }
+
+    private fun String.trimPresenceField(fallback: String? = null): String? {
+        val value = trim().ifBlank { fallback ?: return null }
+        return value.take(128).let { if (it.length == 1) "$it " else it }
     }
 
     private fun refreshGatewayToken() {

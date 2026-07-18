@@ -47,8 +47,10 @@ actual fun DiscordLoginDialog(
     val launcher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
     ) { result ->
+        android.util.Log.i("DiscordDialog", "ActivityResult: code=${result.resultCode} ok=${Activity.RESULT_OK}")
         if (result.resultCode == Activity.RESULT_OK) {
             val token = result.data?.getStringExtra(DiscordTokenExtractActivity.RESULT_TOKEN_KEY)
+            android.util.Log.i("DiscordDialog", "ActivityResult token=${token?.take(20)}... present=${!token.isNullOrBlank()}")
             if (!token.isNullOrBlank()) {
                 onToken(token)
             }
@@ -57,7 +59,7 @@ actual fun DiscordLoginDialog(
 
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(dismissOnClickOutside = true, dismissOnBackPress = true),
+        properties = DialogProperties(dismissOnClickOutside = false, dismissOnBackPress = true),
     ) {
         Column(
             modifier = Modifier
