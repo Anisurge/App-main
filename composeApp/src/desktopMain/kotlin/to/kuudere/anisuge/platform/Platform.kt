@@ -122,31 +122,29 @@ actual fun SyncCursorHidden(hidden: Boolean) {
         Toolkit.getDefaultToolkit().createCustomCursor(img, java.awt.Point(0, 0), "transparent")
     }
 
-    DisposableEffect(hidden) {
+    fun applyCursorRecursively(container: java.awt.Container, cursor: Cursor) {
+        container.cursor = cursor
+        for (child in container.components) {
+            child.cursor = cursor
+            if (child is java.awt.Container) applyCursorRecursively(child, cursor)
+        }
+    }
+
+    // Re-apply when [hidden] flips AND on first composition. Linux (esp. Wayland + Skia)
+    // often loses the restore if we only set the top-level window once.
+    DisposableEffect(hidden, window) {
         val cursor = if (hidden) transparentCursor else defaultCursor
         EventQueue.invokeLater {
-            // Some Linux/Wayland setups require applying cursor to the whole component tree
-            // (SkiaLayer / GL canvas), not just the top-level window.
-            fun applyCursorRecursively(container: java.awt.Container) {
-                container.cursor = cursor
-                for (child in container.components) {
-                    child.cursor = cursor
-                    if (child is java.awt.Container) applyCursorRecursively(child)
-                }
-            }
-            applyCursorRecursively(window)
+            applyCursorRecursively(window, cursor)
+            // Second pass: Skia layer can be recreated a frame later.
+            EventQueue.invokeLater { applyCursorRecursively(window, cursor) }
         }
         onDispose {
-            // Always restore when leaving the player composition.
+            // Always restore when leaving the player composition — never leave a
+            // transparent cursor stuck after navigation (common Fedora report).
             EventQueue.invokeLater {
-                fun applyCursorRecursively(container: java.awt.Container) {
-                    container.cursor = defaultCursor
-                    for (child in container.components) {
-                        child.cursor = defaultCursor
-                        if (child is java.awt.Container) applyCursorRecursively(child)
-                    }
-                }
-                applyCursorRecursively(window)
+                applyCursorRecursively(window, defaultCursor)
+                EventQueue.invokeLater { applyCursorRecursively(window, defaultCursor) }
             }
         }
     }

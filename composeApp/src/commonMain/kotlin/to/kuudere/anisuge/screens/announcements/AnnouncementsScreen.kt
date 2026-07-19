@@ -79,6 +79,7 @@ import com.r3ap3redit.anisurgex.ui.ProfileAvatar
 fun AnnouncementsScreen(
     viewModel: AnnouncementsViewModel,
     onBack: () -> Unit,
+    onExit: () -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsState()
     val uriHandler = LocalUriHandler.current
@@ -141,6 +142,9 @@ fun AnnouncementsScreen(
                             Icon(Icons.Default.Add, contentDescription = "New announcement", tint = AppColors.accent)
                         }
                     }
+                    if (com.r3ap3redit.anisurgex.platform.isDesktopPlatform) {
+                        com.r3ap3redit.anisurgex.platform.WindowManagementButtons(onClose = onExit)
+                    }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = AppColors.surface.copy(alpha = 0.96f)),
             )
@@ -160,7 +164,9 @@ fun AnnouncementsScreen(
                 }
                 state.error != null && state.announcements.isEmpty() -> {
                     Column(
-                        modifier = Modifier.align(Alignment.Center).padding(24.dp),
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = 80.dp, start = 24.dp, end = 24.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
@@ -172,7 +178,9 @@ fun AnnouncementsScreen(
                     Text(
                         "No announcements yet",
                         color = AppColors.textMuted,
-                        modifier = Modifier.align(Alignment.Center),
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = 96.dp),
                     )
                 }
                 else -> {

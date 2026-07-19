@@ -68,18 +68,69 @@ internal interface LibMpv : Library {
 
         /**
          * Load libmpv. First sets LC_NUMERIC to "C" (required by mpv),
-         * then tries system lib, then bundled fallback.
+         * then tries system lib (including distro versioned SONAMEs), then bundled fallback.
+         *
+         * On Linux/Fedora, `mpv-libs` installs only `libmpv.so.2` — there is often no
+         * unversioned `libmpv.so` unless `mpv-devel` is installed. JNA's `Native.load("mpv")`
+         * only finds the unversioned name, so we must probe absolute paths.
          */
         fun load(): LibMpv? {
             // mpv REQUIRES LC_NUMERIC=C. This is now set at app startup in main.kt
             // via forceLocaleC(), but we still try the system library first.
 
             // 1. Try system library (uses JNA's default search path)
-            tryLoad("mpv")?.let { return it }
+            tryLoad("mpv")?.let {
+                println("[LibMpv] loaded system libmpv via short name 'mpv'")
+                return it
+            }
 
-            val osName  = System.getProperty("os.name").lowercase()
+            val osName = System.getProperty("os.name").lowercase()
 
-            // 1b. macOS: JNA's default search path does NOT include Homebrew's
+            // 1b. Linux: distro packages rarely expose unversioned libmpv.so to the dynamic
+            // linker without -devel. Probe common absolute paths used by Fedora/RHEL/Debian/
+            // Arch/Flatpak runtimes, plus LD_LIBRARY_PATH entries.
+            if ("linux" in osName) {
+                val linuxCandidates = buildList {
+                    addAll(
+                        listOf(
+                            "/usr/lib64/libmpv.so.2",
+                            "/usr/lib64/libmpv.so.1",
+                            "/usr/lib64/libmpv.so",
+                            "/usr/lib/x86_64-linux-gnu/libmpv.so.2",
+                            "/usr/lib/x86_64-linux-gnu/libmpv.so.1",
+                            "/usr/lib/x86_64-linux-gnu/libmpv.so",
+                            "/usr/lib/libmpv.so.2",
+                            "/usr/lib/libmpv.so.1",
+                            "/usr/lib/libmpv.so",
+                            "/lib64/libmpv.so.2",
+                            "/lib/x86_64-linux-gnu/libmpv.so.2",
+                            "/usr/local/lib/libmpv.so.2",
+                            "/usr/local/lib/libmpv.so",
+                            "/usr/local/lib64/libmpv.so.2",
+                        ),
+                    )
+                    // Also honor LD_LIBRARY_PATH (AppImage / custom installs)
+                    System.getenv("LD_LIBRARY_PATH")
+                        ?.split(':')
+                        ?.filter { it.isNotBlank() }
+                        ?.forEach { dir ->
+                            add("$dir/libmpv.so.2")
+                            add("$dir/libmpv.so.1")
+                            add("$dir/libmpv.so")
+                        }
+                }
+                for (path in linuxCandidates.distinct()) {
+                    if (java.io.File(path).exists()) {
+                        tryLoad(path)?.let {
+                            println("[LibMpv] loaded Linux system libmpv from $path")
+                            return it
+                        }
+                    }
+                }
+                println("[LibMpv] no system libmpv found — install mpv-libs (Fedora) or libmpv (Debian/Ubuntu)")
+            }
+
+            // 1c. macOS: JNA's default search path does NOT include Homebrew's
             // /opt/homebrew/lib (Apple Silicon) or /usr/local/lib (Intel), so a
             // `brew install mpv` is invisible to Native.load("mpv"). Try the known
             // install locations explicitly by absolute path. libmpv ships as
@@ -103,25 +154,39 @@ internal interface LibMpv : Library {
 
             // 2. Try extracting bundled binary from resources
             val libName = when {
-                "linux"  in osName -> "libmpv.so.2"
-                "win"    in osName -> "mpv-2.dll"
-                "mac"    in osName -> "libmpv.dylib"
-                else               -> return null
+                "linux" in osName -> "libmpv.so.2"
+                "win" in osName -> "mpv-2.dll"
+                "mac" in osName -> "libmpv.dylib"
+                else -> {
+                    println("[LibMpv] unsupported OS for bundled libmpv: $osName")
+                    return null
+                }
             }
             return try {
                 val loader = LibMpv::class.java.classLoader ?: return null
                 val nativePrefix = "native/"
                 val tmpDir = java.io.File(
                     System.getProperty("java.io.tmpdir"),
-                    "anisurge-libmpv-${ProcessHandle.current().pid()}"
+                    "anisurge-libmpv-${ProcessHandle.current().pid()}",
                 ).also { it.mkdirs() }
+
+                fun isNativeLib(fileName: String): Boolean {
+                    val n = fileName.lowercase()
+                    return n.endsWith(".dll") ||
+                        n.endsWith(".dylib") ||
+                        n.endsWith(".so") ||
+                        // versioned SONAMEs: libmpv.so.2, libmpv.so.1.2.0
+                        Regex("""\.so(\.\d+)+$""").containsMatchIn(n)
+                }
 
                 fun extractEntry(entryName: String) {
                     val fileName = entryName.removePrefix(nativePrefix)
-                    if (!fileName.endsWith(".dll", ignoreCase = true)) return
+                    if (!isNativeLib(fileName)) return
                     val stream = loader.getResourceAsStream(entryName) ?: return
                     val outFile = java.io.File(tmpDir, fileName)
                     stream.use { input -> outFile.outputStream().use { input.copyTo(it) } }
+                    // Ensure loader can open shared objects extracted from jars
+                    outFile.setExecutable(true, false)
                 }
 
                 val nativeRoot = loader.getResource(nativePrefix)
@@ -134,16 +199,22 @@ internal interface LibMpv : Library {
                     }
                 } else if (nativeRoot != null) {
                     java.io.File(nativeRoot.toURI()).listFiles()
-                        ?.filter { it.isFile && it.name.endsWith(".dll", ignoreCase = true) }
-                        ?.forEach { dll -> dll.copyTo(java.io.File(tmpDir, dll.name), overwrite = true) }
+                        ?.filter { it.isFile && isNativeLib(it.name) }
+                        ?.forEach { lib -> lib.copyTo(java.io.File(tmpDir, lib.name), overwrite = true) }
                 } else {
                     extractEntry("$nativePrefix$libName")
                 }
 
                 val primary = java.io.File(tmpDir, libName)
-                if (!primary.isFile) return null
-                tryLoad(primary.absolutePath)
+                if (!primary.isFile) {
+                    println("[LibMpv] bundled $libName not found under resources/native/ (tmp=$tmpDir)")
+                    return null
+                }
+                tryLoad(primary.absolutePath)?.also {
+                    println("[LibMpv] loaded bundled libmpv from ${primary.absolutePath}")
+                }
             } catch (e: Exception) {
+                println("[LibMpv] bundled load failed: ${e.message}")
                 null
             }
         }
@@ -151,6 +222,7 @@ internal interface LibMpv : Library {
         private fun tryLoad(name: String): LibMpv? = try {
             Native.load(name, LibMpv::class.java) as LibMpv
         } catch (e: UnsatisfiedLinkError) {
+            println("[LibMpv] tryLoad('$name') failed: ${e.message}")
             null
         }
     }

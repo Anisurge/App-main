@@ -914,6 +914,7 @@ fun App(
                             onAction = handleChatAction,
                             announcementUnreadCount = announcementsState.unreadCount,
                             onAnnouncementsClick = { navController.navigate(Screen.Announcements.route) },
+                            onExit = onAppExit,
                         )
                     }
 
@@ -921,6 +922,7 @@ fun App(
                         AnnouncementsScreen(
                             viewModel = announcementsVm,
                             onBack = { navController.popBackStack() },
+                            onExit = onAppExit,
                         )
                     }
 
@@ -943,6 +945,7 @@ fun App(
                                     launchSingleTop = true
                                 }
                             },
+                            onExit = onAppExit,
                         )
                     }
 
@@ -953,6 +956,7 @@ fun App(
                                 navController.navigate(Screen.W2gRoom.route(code))
                             },
                             onBack = { navController.popBackStack() },
+                            onExit = onAppExit,
                         )
                     }
 

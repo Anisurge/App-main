@@ -90,6 +90,7 @@ fun AiChatScreen(
     viewModel: AiChatViewModel,
     onBack: () -> Unit,
     onAnimeClick: (animeId: String) -> Unit = {},
+    onExit: () -> Unit = {},
 ) {
     val state = viewModel.state
     val listState = rememberLazyListState()
@@ -128,6 +129,7 @@ fun AiChatScreen(
             AiChatTopBar(
                 onBack = onBack,
                 onClear = { viewModel.clearHistory() },
+                onExit = onExit,
             )
 
             // ── Messages List ─────────────────────────────────────────────────
@@ -210,6 +212,7 @@ fun AiChatScreen(
 private fun AiChatTopBar(
     onBack: () -> Unit,
     onClear: () -> Unit,
+    onExit: () -> Unit = {},
 ) {
     Column(
         Modifier
@@ -271,6 +274,9 @@ private fun AiChatTopBar(
                     tint = TextSecondary,
                     modifier = Modifier.size(20.dp),
                 )
+            }
+            if (com.r3ap3redit.anisurgex.platform.isDesktopPlatform) {
+                com.r3ap3redit.anisurgex.platform.WindowManagementButtons(onClose = onExit)
             }
         }
 

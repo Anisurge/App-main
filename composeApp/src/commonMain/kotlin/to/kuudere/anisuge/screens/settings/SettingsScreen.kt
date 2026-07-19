@@ -427,7 +427,7 @@ fun SettingsScreen(
 
                     VerticalDivider(thickness = 1.dp, color = BORDER)
 
-                    // Content Area - Centered with max width
+                    // Content Area - left-aligned within a readable max width (not floating dead center).
                     val isShopTab = selectedTab is SettingsTab.Shop
                     Box(
                         modifier = Modifier
@@ -435,25 +435,27 @@ fun SettingsScreen(
                             .then(
                                 if (!isShopTab) Modifier.verticalScroll(rememberScrollState()) else Modifier,
                             ),
-                        contentAlignment = Alignment.TopCenter,
+                        contentAlignment = Alignment.TopStart,
                     ) {
                         Column(
-                            modifier = if (isShopTab) Modifier.fillMaxSize() else Modifier,
-                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = if (isShopTab) {
+                                Modifier.fillMaxSize()
+                            } else {
+                                Modifier
+                                    .fillMaxWidth()
+                                    .widthIn(max = 760.dp)
+                            },
+                            horizontalAlignment = Alignment.Start,
                         ) {
-                            Box(Modifier.fillMaxWidth()) {
-                                com.r3ap3redit.anisurgex.platform.WindowManagementButtons(
-                                    onClose = onExit,
-                                    modifier = Modifier.align(Alignment.TopEnd).padding(top = 16.dp, end = 16.dp)
-                                )
-                            }
+                            // Reserve vertical space so content doesn't slide under the chrome row.
+                            Spacer(modifier = Modifier.height(52.dp))
                             highlightedSearchEntry?.takeIf { it.tab == selectedTab }?.let { entry ->
                                 SettingsSearchHighlight(
                                     entry = entry,
                                     onDismiss = { highlightedSearchEntry = null },
                                     modifier = Modifier
-                                        .widthIn(max = 804.dp)
-                                        .padding(horizontal = 48.dp, vertical = 8.dp),
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 32.dp, vertical = 8.dp),
                                 )
                             }
                             SettingsContent(
@@ -470,10 +472,15 @@ fun SettingsScreen(
                                                 .weight(1f)
                                                 .fillMaxWidth()
                                         } else {
-                                            Modifier.widthIn(max = 900.dp)
+                                            Modifier.fillMaxWidth()
                                         },
                                     )
-                                    .padding(horizontal = 48.dp, vertical = if (isShopTab) 16.dp else 40.dp),
+                                    .padding(
+                                        start = 32.dp,
+                                        end = 32.dp,
+                                        top = if (isShopTab) 8.dp else 12.dp,
+                                        bottom = if (isShopTab) 16.dp else 40.dp,
+                                    ),
                             )
                         }
                     }
@@ -529,14 +536,36 @@ fun SettingsScreen(
                 }
             }
 
+            // One top-end chrome row for large screens: search + − □ × (no overlap).
+            // Mobile list keeps search alone; window buttons only exist on desktop large layout.
             val onMobileSettingsList =
                 !uiState.showProfileAccount && uiState.mobileSettingsDetailTab == null
-            if (isLargeScreen || onMobileSettingsList) {
+            if (isLargeScreen) {
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = 8.dp, end = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    IconButton(
+                        onClick = { showSettingsSearch = true },
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(BG_CARD),
+                    ) {
+                        Icon(Icons.Default.Search, contentDescription = "Search settings", tint = TEXT)
+                    }
+                    com.r3ap3redit.anisurgex.platform.WindowManagementButtons(
+                        onClose = onExit,
+                    )
+                }
+            } else if (onMobileSettingsList) {
                 IconButton(
                     onClick = { showSettingsSearch = true },
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(top = 10.dp, end = if (isLargeScreen) 68.dp else 12.dp)
+                        .padding(top = 10.dp, end = 12.dp)
                         .clip(CircleShape)
                         .background(BG_CARD),
                 ) {
@@ -750,129 +779,135 @@ private fun Sidebar(
     modifier: Modifier = Modifier
 ) {
     val strings = LocalAppStrings.current
+    val uriHandler = LocalUriHandler.current
+    val scroll = rememberScrollState()
+    val displayPlatform = PlatformName
+        .let { p ->
+            if (p.lowercase() == "macos") "macOS"
+            else p.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
+        }
+
     Column(
         modifier = modifier
             .fillMaxHeight()
             .background(BG)
-            .padding(horizontal = 16.dp, vertical = 24.dp)
+            .padding(horizontal = 12.dp, vertical = 16.dp),
     ) {
-        // No overall header as per user request
-        Spacer(modifier = Modifier.height(8.dp))
+        // Scrollable nav — long lists used to clip on shorter Linux windows.
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(scroll),
+        ) {
+            Spacer(modifier = Modifier.height(4.dp))
 
-        PremiumSidebarRow(
-            uiState = uiState,
-            onBuyPremium = onBuyPremium,
-        )
+            navItems.forEach { item ->
+                val isSelected = selectedTab == item.tab
+                val bgColor by animateColorAsState(
+                    targetValue = if (isSelected) BG_CARD else Color.Transparent,
+                    animationSpec = tween(200),
+                )
+                val textColor = if (isSelected) TEXT else MUTED
 
-        Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 1.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(bgColor)
+                        .clickable { onTabSelect(item.tab) }
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    SettingsNavLeadingIcon(item = item, tint = textColor, size = 18.dp)
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text(
+                        item.label,
+                        color = textColor,
+                        fontSize = 14.sp,
+                        fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal,
+                    )
+                }
+            }
 
-        // Nav Items
-        navItems.forEach { item ->
-            val isSelected = selectedTab == item.tab
-            val bgColor by animateColorAsState(
-                targetValue = if (isSelected) BG_CARD else Color.Transparent,
-                animationSpec = tween(200)
+            SupportAndGiveawaysSection(
+                modifier = Modifier.padding(vertical = 10.dp),
             )
-            val textColor = if (isSelected) TEXT else MUTED
+
+            // Quiet premium entry near donate — not a gold ad at the top of nav.
+            if (uiState.userProfile?.isPremium != true) {
+                PremiumSidebarRow(
+                    uiState = uiState,
+                    onBuyPremium = onBuyPremium,
+                )
+            }
 
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 2.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(bgColor)
-                    .clickable { onTabSelect(item.tab) }
+                    .padding(vertical = 1.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable { uriHandler.openUri("https://anisurge.lol/donate") }
                     .padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                SettingsNavLeadingIcon(item = item, tint = textColor, size = 18.dp)
+                Icon(
+                    imageVector = Icons.Default.Favorite,
+                    contentDescription = null,
+                    tint = Color(0xFFE91E63),
+                    modifier = Modifier.size(18.dp),
+                )
                 Spacer(modifier = Modifier.width(10.dp))
                 Text(
-                    item.label,
-                    color = textColor,
+                    "Donate",
+                    color = Color(0xFFE91E63),
                     fontSize = 14.sp,
-                    fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal
+                    fontWeight = FontWeight.Normal,
                 )
             }
-        }
 
-        SupportAndGiveawaysSection(
-            modifier = Modifier.padding(vertical = 8.dp),
-        )
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        // Logout
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 2.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .clickable(enabled = !isLoggingOut) { onLogout() }
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (isLoggingOut) {
-                CircularProgressIndicator(color = TEXT, modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-            } else {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ExitToApp,
-                    contentDescription = null,
-                    tint = Color(0xFFE50914),
-                    modifier = Modifier.size(18.dp)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 1.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable(enabled = !isLoggingOut) { onLogout() }
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (isLoggingOut) {
+                    CircularProgressIndicator(
+                        color = TEXT,
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.dp,
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ExitToApp,
+                        contentDescription = null,
+                        tint = Color(0xFFE50914),
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+                Spacer(modifier = Modifier.width(10.dp))
+                Text(
+                    strings.logout,
+                    color = Color(0xFFE50914),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Normal,
                 )
             }
-            Spacer(modifier = Modifier.width(10.dp))
-            Text(
-                strings.logout,
-                color = Color(0xFFE50914),
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Normal
-            )
+
+            Spacer(modifier = Modifier.height(12.dp))
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
-
-        val uriHandler = LocalUriHandler.current
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 2.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .clickable { uriHandler.openUri("https://anisurge.lol/donate") }
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = Icons.Default.Favorite,
-                contentDescription = null,
-                tint = Color(0xFFE91E63),
-                modifier = Modifier.size(18.dp)
-            )
-            Spacer(modifier = Modifier.width(10.dp))
-            Text(
-                "Donate",
-                color = Color(0xFFE91E63),
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Normal
-            )
-        }
-
-        Spacer(modifier = Modifier.weight(1f))
-
-        // App Stats
-        val displayPlatform = PlatformName
-            .let { p ->
-                if (p.lowercase() == "macos") "macOS"
-                else p.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
-            }
-
+        HorizontalDivider(color = BORDER, thickness = 1.dp)
         AppStatsSection(
             version = "$AppVersion+$AppBuildNumber",
             platform = displayPlatform,
             userId = uiState.userProfile?.id ?: "Not logged in",
-            modifier = Modifier.padding(start = 12.dp)
+            modifier = Modifier.padding(start = 4.dp, top = 4.dp),
         )
     }
 }
@@ -883,32 +918,36 @@ private fun PremiumSidebarRow(
     onBuyPremium: () -> Unit,
 ) {
     if (uiState.userProfile?.isPremium == true) return
+    // Match other sidebar rows — no yellow pill banner at the top of settings.
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 2.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .background(Color(0xFFFFD54F).copy(alpha = 0.08f))
+            .padding(vertical = 1.dp)
+            .clip(RoundedCornerShape(10.dp))
             .clickable(enabled = !uiState.isStartingPremiumCheckout) { onBuyPremium() }
             .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         if (uiState.isStartingPremiumCheckout) {
-            CircularProgressIndicator(color = Color(0xFFFFD54F), modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+            CircularProgressIndicator(
+                color = Color(0xFFFFD54F),
+                modifier = Modifier.size(18.dp),
+                strokeWidth = 2.dp,
+            )
         } else {
             Icon(
                 imageVector = Icons.Default.WorkspacePremium,
                 contentDescription = null,
                 tint = Color(0xFFFFD54F),
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier.size(18.dp),
             )
         }
         Spacer(modifier = Modifier.width(10.dp))
         Text(
             if (uiState.userProfile?.isPremium == true) "Extend Premium" else "Buy Premium",
-            color = Color(0xFFFFD54F),
+            color = MUTED,
             fontSize = 14.sp,
-            fontWeight = FontWeight.SemiBold
+            fontWeight = FontWeight.Normal,
         )
     }
 }
@@ -5423,31 +5462,55 @@ private fun ChangePfpButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        OutlinedButton(
-            onClick = onClick,
-            enabled = !isUploading,
-            modifier = Modifier.fillMaxWidth(0.65f),
-            shape = RoundedCornerShape(12.dp),
-            border = BorderStroke(1.dp, BORDER),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = TEXT),
+    // Full-width card action — not a floating 65%-width pill (that looked broken on desktop).
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(BG_CARD)
+                .border(1.dp, BORDER, RoundedCornerShape(14.dp))
+                .clickable(enabled = !isUploading, onClick = onClick)
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                if (isUploading) "Uploading…" else "Change PFP",
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
+            if (isUploading) {
+                CircularProgressIndicator(
+                    color = TEXT,
+                    modifier = Modifier.size(20.dp),
+                    strokeWidth = 2.dp,
+                )
+            } else {
+                Icon(
+                    imageVector = Icons.Default.Edit,
+                    contentDescription = null,
+                    tint = TEXT,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    if (isUploading) "Uploading…" else "Change profile photo",
+                    color = TEXT,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    "JPEG, PNG, GIF, WebP · max 2.5 MB · Premium video: square WebM, 6s, max 3 MB",
+                    color = MUTED,
+                    fontSize = 11.sp,
+                    lineHeight = 15.sp,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MUTED,
+                modifier = Modifier.size(20.dp),
             )
         }
-        Text(
-            "JPEG, PNG, GIF, WebP · max 2.5 MB · Premium video: square WebM, 6s, max 3 MB",
-            color = MUTED,
-            fontSize = 11.sp,
-            modifier = Modifier.padding(top = 6.dp),
-            textAlign = TextAlign.Center,
-        )
     }
 }
 
@@ -5458,124 +5521,167 @@ private fun ProfileSummaryCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
     showChevron: Boolean = false,
+    isUploadingPfp: Boolean = false,
+    onChangePfp: (() -> Unit)? = null,
 ) {
-    val clickableModifier = if (onClick != null) {
-        Modifier.clickable(onClick = onClick)
-    } else {
-        Modifier
-    }
+    // Avatar edit and "open account" are separate targets so Linux/desktop doesn't
+    // open Account when the user only wanted to change their photo.
     Box(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .background(BG_CARD)
-            .then(clickableModifier)
             .padding(20.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            com.r3ap3redit.anisurgex.ui.ProfileAvatar(
-                url = user.effectiveAvatar,
-                avatarSize = 64.dp,
-                frameUrl = user.equippedFrameUrl,
-                frameCacheKey = user.equippedFrameItemId,
-                showBundledTestFrame = false,
-                contentDescription = user.displayName,
-            )
+            Box {
+                com.r3ap3redit.anisurgex.ui.ProfileAvatar(
+                    url = user.effectiveAvatar,
+                    avatarSize = 72.dp,
+                    frameUrl = user.equippedFrameUrl,
+                    frameCacheKey = user.equippedFrameItemId,
+                    showBundledTestFrame = false,
+                    contentDescription = user.displayName,
+                )
+                if (onChangePfp != null) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .size(26.dp)
+                            .clip(CircleShape)
+                            .background(BG_CARD)
+                            .border(1.dp, BORDER, CircleShape)
+                            .clickable(enabled = !isUploadingPfp, onClick = onChangePfp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (isUploadingPfp) {
+                            CircularProgressIndicator(
+                                color = TEXT,
+                                modifier = Modifier.size(14.dp),
+                                strokeWidth = 1.5.dp,
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Default.Edit,
+                                contentDescription = "Change photo",
+                                tint = TEXT,
+                                modifier = Modifier.size(14.dp),
+                            )
+                        }
+                    }
+                }
+            }
 
             Spacer(modifier = Modifier.width(16.dp))
 
-            Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        user.displayName ?: user.username ?: "Anonymous",
-                        color = TEXT,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.weight(1f, fill = false),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    if (user.isPremium) {
-                        Spacer(modifier = Modifier.width(6.dp))
-                        ProBadge()
-                    }
-                    if (user.isEmailVerified == true) {
-                        Spacer(modifier = Modifier.width(6.dp))
-                        VerifiedBadge(size = 13.dp)
-                    }
-                }
-                user.username?.let {
-                    Text("@$it", color = MUTED, fontSize = 13.sp)
-                }
-                if (user.isPremium) {
-                    val expiry = user.premiumExpiresAt?.substringBefore("T")?.takeIf { it.isNotBlank() }
-                    Text(
-                        text = if (expiry != null) "Premium ends $expiry" else "Premium active",
-                        color = Color(0xFFFFD54F),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(top = 4.dp)
-                    )
-                }
-                if (!user.bio.isNullOrBlank()) {
-                    Text(
-                        user.bio,
-                        color = MUTED,
-                        fontSize = 12.sp,
-                        lineHeight = 16.sp,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = 5.dp),
-                    )
-                }
-                Row(
-                    modifier = Modifier.padding(top = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        "${user.coins} Berries",
-                        color = Color(0xFFFFD54F),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    user.website?.takeIf { it.isNotBlank() }?.let {
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            it.removePrefix("https://").removePrefix("http://"),
-                            color = MUTED,
-                            fontSize = 11.sp,
+                            user.displayName ?: user.username ?: "Anonymous",
+                            color = TEXT,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f, fill = false),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
+                        if (user.isPremium) {
+                            Spacer(modifier = Modifier.width(6.dp))
+                            ProBadge()
+                        }
+                        if (user.isEmailVerified == true) {
+                            Spacer(modifier = Modifier.width(6.dp))
+                            VerifiedBadge(size = 13.dp)
+                        }
                     }
-                }
-                user.joinDate?.let {
+                    user.username?.let {
+                        Text("@$it", color = MUTED, fontSize = 13.sp)
+                    }
+                    if (user.isPremium) {
+                        val expiry = user.premiumExpiresAt?.substringBefore("T")?.takeIf { it.isNotBlank() }
+                        Text(
+                            text = if (expiry != null) "Premium ends $expiry" else "Premium active",
+                            color = Color(0xFFFFD54F),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
+                    }
+                    if (!user.bio.isNullOrBlank()) {
+                        Text(
+                            user.bio,
+                            color = MUTED,
+                            fontSize = 12.sp,
+                            lineHeight = 16.sp,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 5.dp),
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.padding(top = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            "${user.coins} Berries",
+                            color = Color(0xFFFFD54F),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        user.website?.takeIf { it.isNotBlank() }?.let {
+                            Text(
+                                it.removePrefix("https://").removePrefix("http://"),
+                                color = MUTED,
+                                fontSize = 11.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                    user.joinDate?.let {
+                        Text(
+                            "Joined ${it.split("T").first()}",
+                            color = MUTED,
+                            fontSize = 11.sp,
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
+                    }
                     Text(
-                        "Joined ${it.split("T").first()}",
-                        color = MUTED,
+                        "Level ${user.level} · ${com.r3ap3redit.anisurgex.ui.rankTitleForLevel(user.level, user.rankTitle)} · ${user.xp} XP",
+                        color = Color(0xFFBF80FF),
                         fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.padding(top = 4.dp),
                     )
+                    if (onClick != null) {
+                        Text(
+                            "Edit account",
+                            color = Color(0xFFBF80FF),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
+                    }
                 }
-                Text(
-                    "Level ${user.level} · ${com.r3ap3redit.anisurgex.ui.rankTitleForLevel(user.level, user.rankTitle)} · ${user.xp} XP",
-                    color = Color(0xFFBF80FF),
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
-            }
 
-            if (showChevron) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                    contentDescription = null,
-                    tint = MUTED,
-                    modifier = Modifier.size(22.dp),
-                )
+                if (showChevron) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = MUTED,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
             }
         }
     }
@@ -6115,7 +6221,7 @@ private fun ProfileTab(
             Text(
                 "Profile",
                 color = TEXT,
-                fontSize = 42.sp,
+                fontSize = if (isDesktopPlatform) 32.sp else 42.sp,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(bottom = 8.dp),
             )
@@ -6123,7 +6229,7 @@ private fun ProfileTab(
                 "Your account information and profile details",
                 color = MUTED,
                 fontSize = 14.sp,
-                modifier = Modifier.padding(bottom = 32.dp),
+                modifier = Modifier.padding(bottom = if (isDesktopPlatform) 24.dp else 32.dp),
             )
         }
 
@@ -6173,6 +6279,8 @@ private fun ProfileTab(
                 user = user,
                 onClick = onOpenAccount,
                 showChevron = true,
+                isUploadingPfp = uiState.isUploadingPfp,
+                onChangePfp = pickPfp,
             )
 
             Spacer(Modifier.height(12.dp))

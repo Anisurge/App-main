@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -72,6 +73,7 @@ fun W2gRoomListScreen(
     viewModel: W2gViewModel,
     onRoomClick: (String, Boolean) -> Unit,
     onBack: () -> Unit,
+    onExit: () -> Unit = {},
 ) {
     val state by viewModel.state.collectAsState()
     val scope = rememberCoroutineScope()
@@ -137,6 +139,9 @@ fun W2gRoomListScreen(
                         Icon(Icons.Outlined.PlayArrow, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(4.dp))
                         Text("Create", fontSize = 14.sp, maxLines = 1)
+                    }
+                    if (com.r3ap3redit.anisurgex.platform.isDesktopPlatform) {
+                        com.r3ap3redit.anisurgex.platform.WindowManagementButtons(onClose = onExit)
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -354,11 +359,19 @@ private fun EmptyRoomsState(
     query: String,
     onCreateRoom: () -> Unit,
 ) {
-    Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+    // Prefer upper half of the pane so desktop doesn't look like a huge empty "GAP".
+    Box(
+        Modifier
+            .fillMaxSize()
+            .padding(horizontal = 24.dp, vertical = 16.dp),
+        contentAlignment = Alignment.TopCenter,
+    ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
                 .fillMaxWidth()
+                .padding(top = if (com.r3ap3redit.anisurgex.platform.isDesktopPlatform) 48.dp else 80.dp)
+                .widthIn(max = 560.dp)
                 .clip(RoundedCornerShape(16.dp))
                 .background(AppColors.surfaceVariant.copy(alpha = 0.68f))
                 .border(1.dp, AppColors.border, RoundedCornerShape(16.dp))

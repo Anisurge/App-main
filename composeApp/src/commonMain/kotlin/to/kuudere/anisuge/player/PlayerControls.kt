@@ -495,8 +495,9 @@ fun PlayerControls(
                                 }
 
                                 if (!simple) {
+                                    // Already in a Row with settings — keep chrome after gear with no extra TopEnd stack.
                                     com.r3ap3redit.anisurgex.platform.WindowManagementButtons(
-                                        onClose = onExit
+                                        onClose = onExit,
                                     )
                                 }
                             }

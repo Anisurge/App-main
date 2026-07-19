@@ -2,13 +2,21 @@ package com.r3ap3redit.anisurgex.player
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asComposeImageBitmap
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -50,7 +58,51 @@ actual fun VideoPlayerSurface(
     }
 
     if (player?.isAvailable != true) {
-        Box(modifier = modifier.background(Color.Black))
+        // Silent black box previously looked like "streaming is broken" when libmpv
+        // was simply missing (common on Fedora without mpv-libs).
+        val installHint = remember {
+            val os = System.getProperty("os.name").orEmpty().lowercase()
+            when {
+                "linux" in os ->
+                    "Install the system player library, then restart Anisurge:\n\n" +
+                        "  Fedora / RHEL:  sudo dnf install mpv-libs\n" +
+                        "  Debian / Ubuntu: sudo apt install libmpv2  (or libmpv1)\n" +
+                        "  Arch:           sudo pacman -S mpv"
+                "mac" in os -> "Install mpv (e.g. brew install mpv), then restart Anisurge."
+                "win" in os -> "Place mpv-2.dll next to the app (see native/README.txt), then restart."
+                else -> "libmpv is required for desktop playback."
+            }
+        }
+        Box(
+            modifier = modifier.background(Color.Black),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.padding(24.dp),
+            ) {
+                Text(
+                    text = "Video player unavailable",
+                    color = Color.White,
+                    fontSize = 18.sp,
+                    textAlign = TextAlign.Center,
+                )
+                Text(
+                    text = "Could not load libmpv — nothing can stream until this is fixed.",
+                    color = Color(0xFFCCCCCC),
+                    fontSize = 14.sp,
+                    textAlign = TextAlign.Center,
+                )
+                Text(
+                    text = installHint,
+                    color = Color(0xFFAAAAAA),
+                    fontSize = 13.sp,
+                    textAlign = TextAlign.Center,
+                    lineHeight = 20.sp,
+                )
+            }
+        }
         return
     }
 

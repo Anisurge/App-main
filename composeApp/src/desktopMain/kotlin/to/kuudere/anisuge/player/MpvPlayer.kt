@@ -39,6 +39,13 @@ internal class MpvPlayer(
     @Volatile
     private var activeTempFile: java.io.File? = null
 
+    /**
+     * Subs that arrived before FILE_LOADED (or while the previous episode was tearing down).
+     * Must outlive a single event-loop iteration so next-episode tracks aren't dropped.
+     */
+    @Volatile
+    private var pendingAllSubs: List<Triple<String, String, Boolean>>? = null
+
     val isAvailable: Boolean get() = lib != null
 
     private var renderCtx: com.sun.jna.ptr.PointerByReference? = null
@@ -97,6 +104,15 @@ internal class MpvPlayer(
             println("[MpvPlayer] ERROR: lib is null (libmpv not loaded)")
             return
         }
+        // New media: drop any previous pending-sub bookkeeping from a prior episode.
+        fileLoaded = false
+        pendingAllSubs = null
+        subAddJob?.cancel()
+        subAddJob = null
+        activeTempFile?.delete()
+        activeTempFile = null
+        blackFrameStreak = 0
+        forcedSoftwareDecode = false
         val handle = mpv.mpv_create() ?: run {
             println("[MpvPlayer] ERROR: mpv_create() returned null")
             return
@@ -108,8 +124,22 @@ internal class MpvPlayer(
         var r: Int
         r = mpv.mpv_set_option_string(handle, "vo", "libmpv")
         println("[MpvPlayer] set vo=libmpv → $r")
-        r = mpv.mpv_set_option_string(handle, "hwdec", config.hwdec)
-        println("[MpvPlayer] set hwdec=${config.hwdec} → $r")
+        // Desktop presents frames via the libmpv *software* render API ("sw" below).
+        // Pure GPU hwdec (auto/vaapi/nvdec) leaves frames on the GPU → black video while
+        // audio still plays. Use copy-back when the user wants hwdec, else software decode.
+        // (Same class of bug Android already handles with a hwdec=no retry.)
+        val effectiveHwdec = when (val requested = config.hwdec.ifBlank { "auto" }) {
+            "no", "none", "off" -> "no"
+            "auto", "yes", "auto-safe" -> "auto-copy"
+            else -> if (requested.endsWith("-copy") || requested.contains("copy")) requested else "$requested-copy"
+        }
+        r = mpv.mpv_set_option_string(handle, "hwdec", effectiveHwdec)
+        println("[MpvPlayer] set hwdec=$effectiveHwdec (requested=${config.hwdec}) → $r")
+        // If the -copy variant is unsupported, fall back to pure software decode.
+        if (r < 0 && effectiveHwdec != "no") {
+            r = mpv.mpv_set_option_string(handle, "hwdec", "no")
+            println("[MpvPlayer] hwdec fallback to no → $r")
+        }
         r = mpv.mpv_set_option_string(handle, "mute", if (config.muted) "yes" else "no")
         println("[MpvPlayer] set mute → $r")
         r = mpv.mpv_set_option_string(handle, "loop-file", if (config.loop) "inf" else "no")
@@ -403,7 +433,6 @@ internal class MpvPlayer(
         scope.launch {
             var lastSentPause = false
             var pendingSub: String? = null
-            var pendingAllSubs: List<Triple<String, String, Boolean>>? = null
             var lastSentAudioTrack: Int? = null
             var lastSentSubTrack: Int? = null
             var lastSentVolume: Double? = null
@@ -425,9 +454,11 @@ internal class MpvPlayer(
 
                         LibMpv.MPV_EVENT_FILE_LOADED -> {
                             isSeeking = false
+                            fileLoaded = true
                             withContext(Dispatchers.Main) {
                                 state.isPlaying = true
                                 state.isBuffering = false
+                                state.hasLoadedMedia = true
                                 val durPtr = mpv.mpv_get_property_string(handle, "duration")
                                 if (durPtr != null) {
                                     val duration = durPtr.getString(0).toDoubleOrNull() ?: 0.0
@@ -482,36 +513,15 @@ internal class MpvPlayer(
                                 println("[MpvPlayer] Error extracting tracks: ${e.message}")
                             }
 
-                            // Load all subtitles — default selected, rest available via OSC.
-                            // Cancel any previous in-flight sub load before starting fresh.
+                            // Prefer pending (subs that arrived mid-load) then current state.
                             val subsToLoad = pendingAllSubs ?: state.allSubUrls
+                            pendingAllSubs = null
                             if (!subsToLoad.isNullOrEmpty()) {
                                 println("[MpvPlayer] FILE_LOADED: loading ${subsToLoad.size} subtitle(s)")
-                                subAddJob?.cancel()
-                                activeTempFile?.delete()
-                                activeTempFile = null
-                                subAddJob = launch(Dispatchers.IO) {
-                                    subsToLoad.forEach { (url, name, isDefault) ->
-                                        if (ctx == null) return@forEach  // handle destroyed mid-load
-                                        val newFile =
-                                            com.r3ap3redit.anisurgex.utils.SubtitleUtils.prepareSubtitleFile(url)
-                                        if (newFile != null) {
-                                            val flag = if (isDefault) "select" else "auto"
-                                            lib?.mpv_command(
-                                                handle,
-                                                arrayOf("sub-add", newFile.absolutePath, flag, null)
-                                            )
-                                            println("[MpvPlayer] sub-add [$flag] -> ${newFile.absolutePath}")
-                                            if (isDefault) {
-                                                val old = activeTempFile
-                                                activeTempFile = newFile
-                                                old?.delete()
-                                            }
-                                        }
-                                    }
-                                }
+                                applyExternalSubtitles(mpv, handle, subsToLoad)
                                 withContext(Dispatchers.Main) { state.allSubUrls = null }
-                                pendingAllSubs = null
+                            } else {
+                                println("[MpvPlayer] FILE_LOADED: no external subs yet (will attach if they arrive later)")
                             }
 
                             val singleSub = pendingSub
@@ -663,30 +673,19 @@ internal class MpvPlayer(
                     lastSentUtilities = state.utilities
                 }
 
-                // Handle all-subs load (on new episode/server change before file ready)
+                // External subs from WatchScreen — stash until FILE_LOADED, or attach if already loaded.
+                // (Previously we could clear allSubUrls before FILE_LOADED and lose next-episode tracks.)
                 state.allSubUrls?.let { subs ->
-                    if (state.isPlaying) {
-                        println("[MpvPlayer] Runtime: loading ${subs.size} subtitle(s)")
-                        subAddJob?.cancel()
-                        activeTempFile?.delete()
-                        activeTempFile = null
-                        subAddJob = launch(Dispatchers.IO) {
-                            subs.forEach { (url, name, isDefault) ->
-                                if (ctx == null) return@forEach
-                                val newFile = com.r3ap3redit.anisurgex.utils.SubtitleUtils.prepareSubtitleFile(url)
-                                if (newFile != null) {
-                                    val flag = if (isDefault) "select" else "auto"
-                                    lib?.mpv_command(handle, arrayOf("sub-add", newFile.absolutePath, flag, null))
-                                    if (isDefault) {
-                                        val old = activeTempFile
-                                        activeTempFile = newFile
-                                        old?.delete()
-                                    }
-                                }
-                            }
-                        }
+                    if (subs.isEmpty()) {
+                        withContext(Dispatchers.Main) { state.allSubUrls = null }
+                        return@let
+                    }
+                    if (fileLoaded) {
+                        println("[MpvPlayer] Runtime (post-load): attaching ${subs.size} subtitle(s)")
+                        applyExternalSubtitles(mpv, handle, subs)
                         withContext(Dispatchers.Main) { state.allSubUrls = null }
                     } else {
+                        println("[MpvPlayer] Stashing ${subs.size} subtitle(s) until FILE_LOADED")
                         pendingAllSubs = subs
                         withContext(Dispatchers.Main) { state.allSubUrls = null }
                     }
@@ -731,9 +730,58 @@ internal class MpvPlayer(
         return "Saved to ${output.absolutePath}"
     }
 
+    /** Tracks consecutive empty/black SW frames so we can force software decode once. */
+    @Volatile
+    private var blackFrameStreak = 0
+
+    @Volatile
+    private var forcedSoftwareDecode = false
+
+    /** True after FILE_LOADED for the current media; used to decide when external subs can attach. */
+    @Volatile
+    private var fileLoaded = false
+
+    private fun applyExternalSubtitles(
+        mpv: LibMpv,
+        handle: Pointer,
+        subs: List<Triple<String, String, Boolean>>,
+    ) {
+        if (subs.isEmpty()) return
+        println("[MpvPlayer] applyExternalSubtitles: ${subs.size} track(s)")
+        subAddJob?.cancel()
+        activeTempFile?.delete()
+        activeTempFile = null
+        // Drop previously attached external subs so next-episode tracks don't stack/fail.
+        runCatching { mpv.mpv_command(handle, arrayOf("sub-remove", null)) }
+        subAddJob = scope.launch(Dispatchers.IO) {
+            subs.forEach { (url, _name, isDefault) ->
+                if (ctx == null) return@forEach
+                val newFile = com.r3ap3redit.anisurgex.utils.SubtitleUtils.prepareSubtitleFile(url)
+                if (newFile != null) {
+                    val flag = if (isDefault) "select" else "auto"
+                    val r = lib?.mpv_command(
+                        handle,
+                        arrayOf("sub-add", newFile.absolutePath, flag, null),
+                    )
+                    println("[MpvPlayer] sub-add [$flag] → $r ${newFile.absolutePath}")
+                    if (isDefault) {
+                        val old = activeTempFile
+                        activeTempFile = newFile
+                        old?.delete()
+                    }
+                } else {
+                    println("[MpvPlayer] prepareSubtitle failed for ${url.take(80)}")
+                }
+            }
+        }
+    }
+
     fun renderFrame(width: Int, height: Int): ByteArray? {
         val rc = renderCtx?.value ?: return null
         val mpv = lib ?: return null
+        val handle = ctx
+
+        if (width <= 0 || height <= 0) return null
 
         val stride = width * 4L  // 4 bytes per pixel for "bgra"
         val buffer = com.sun.jna.Memory(stride * height)
@@ -762,6 +810,52 @@ internal class MpvPlayer(
             return null
         }
 
-        return buffer.getByteArray(0, (stride * height).toInt())
+        val bytes = buffer.getByteArray(0, (stride * height).toInt())
+
+        // Detect pure black frames while playback advances (classic Linux/VAAPI + SW path).
+        if (handle != null && !forcedSoftwareDecode && state.isPlaying && !state.isPaused) {
+            if (isMostlyBlackFrame(bytes)) {
+                blackFrameStreak++
+                if (blackFrameStreak >= 45) { // ~0.75s at 60fps poll
+                    forcedSoftwareDecode = true
+                    blackFrameStreak = 0
+                    println("[MpvPlayer] black frames with audio — forcing hwdec=no and reloading")
+                    val resumeAt = state.position.coerceAtLeast(0.0)
+                    val url = currentUrl
+                    if (url != null) {
+                        mpv.mpv_set_property_string(handle, "hwdec", "no")
+                        mpv.mpv_set_property_string(handle, "start", resumeAt.toString())
+                        mpv.mpv_command(handle, arrayOf("loadfile", url, "replace", null))
+                    }
+                }
+            } else {
+                blackFrameStreak = 0
+            }
+        }
+
+        return bytes
+    }
+
+    /**
+     * Cheap sample: check a sparse grid of pixels for non-near-black BGRA values.
+     * Avoids scanning every pixel every frame.
+     */
+    private fun isMostlyBlackFrame(bgra: ByteArray): Boolean {
+        if (bgra.size < 16) return true
+        val step = (bgra.size / 4 / 64).coerceAtLeast(1) * 4 // ~64 samples
+        var nonBlack = 0
+        var i = 0
+        while (i + 3 < bgra.size) {
+            val b = bgra[i].toInt() and 0xFF
+            val g = bgra[i + 1].toInt() and 0xFF
+            val r = bgra[i + 2].toInt() and 0xFF
+            // Ignore alpha; treat near-black as black (compression noise).
+            if (b > 12 || g > 12 || r > 12) {
+                nonBlack++
+                if (nonBlack >= 3) return false
+            }
+            i += step
+        }
+        return true
     }
 }

@@ -2686,25 +2686,27 @@ fun WatchVideoPlayer(
                 modifier = Modifier.fillMaxWidth().height(48.dp).align(Alignment.TopStart)
             ) { }
 
-            IconButton(
-                onClick = { viewModel.toggleSettingsOverlay() },
+            // Single top-end row: settings gear + window chrome must not stack with
+            // separate Alignment.TopEnd paddings (gear was overlapping − □ × on Linux).
+            Row(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .windowInsetsPadding(WindowInsets.safeDrawing)
-                    .padding(top = 16.dp, end = 56.dp)
+                    .padding(top = 8.dp, end = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(
-                    Icons.Default.Settings,
-                    contentDescription = "Settings",
-                    tint = Color.White,
-                    modifier = Modifier.size(26.dp),
+                IconButton(onClick = { viewModel.toggleSettingsOverlay() }) {
+                    Icon(
+                        Icons.Default.Settings,
+                        contentDescription = "Settings",
+                        tint = Color.White,
+                        modifier = Modifier.size(26.dp),
+                    )
+                }
+                com.r3ap3redit.anisurgex.platform.WindowManagementButtons(
+                    onClose = onExit,
                 )
             }
-
-            com.r3ap3redit.anisurgex.platform.WindowManagementButtons(
-                onClose = onExit,
-                modifier = Modifier.align(Alignment.TopEnd).padding(16.dp)
-            )
 
             AnimatedWatchSettingsOverlay(visible = uiState.showSettingsOverlay) {
                 val servers = uiState.servers
@@ -3205,9 +3207,18 @@ fun WatchVideoPlayer(
                 }
             }
 
-            LaunchedEffect(uiState.availableSubtitles, uiState.currentSubtitleUrl, uiState.subtitlesDisabled) {
+            // Include episode number so next-episode always re-pushes tracks even when the
+            // subtitle list object is briefly empty mid-fetch then refilled.
+            LaunchedEffect(
+                uiState.currentEpisodeNumber,
+                uiState.availableSubtitles,
+                uiState.currentSubtitleUrl,
+                uiState.subtitlesDisabled,
+                uiState.isLoadingVideo,
+            ) {
+                if (uiState.isLoadingVideo) return@LaunchedEffect
                 if (uiState.availableSubtitles.isNotEmpty() && !uiState.subtitlesDisabled) {
-                    playerState.allSubUrls = uiState.availableSubtitles.mapNotNull { sub ->
+                    val mapped = uiState.availableSubtitles.mapNotNull { sub ->
                         sub.url?.let { url ->
                             Triple(
                                 url,
@@ -3216,12 +3227,15 @@ fun WatchVideoPlayer(
                             )
                         }
                     }
+                    // Assign a fresh list so the player always sees a change after episode switch.
+                    playerState.allSubUrls = mapped.toList()
                 } else {
                     playerState.allSubUrls = null
                 }
             }
 
             LaunchedEffect(
+                uiState.currentEpisodeNumber,
                 uiState.currentSubtitleUrl,
                 uiState.isLoadingVideo,
                 uiState.subtitlesDisabled,

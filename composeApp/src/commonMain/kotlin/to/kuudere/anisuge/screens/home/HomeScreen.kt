@@ -366,6 +366,7 @@ fun HomeScreen(
                     avatarFrameUrl = homeState.userProfile?.equippedFrameUrl,
                     avatarOuterFrameUrl = homeState.userProfile?.equippedOuterFrameUrl,
                     selectedTab = currentTab,
+                    isLiveChatSelected = showDesktopLiveChat,
                     isLoggingOut = homeState.isLoggingOut,
                     onTabSelect = { tab, nested ->
                         showDesktopLiveChat = false
@@ -396,6 +397,7 @@ fun HomeScreen(
                                 onAction = onChatAction,
                                 announcementUnreadCount = announcementUnreadCount,
                                 onAnnouncementsClick = onAnnouncementsClick,
+                                onExit = onExit,
                             )
                         } else {
                             AnimatedContent(
@@ -689,7 +691,11 @@ private fun TabContent(
             }
 
             AnisugTab.Search -> SearchScreen(searchViewModel, onAnimeClick, onExit = onExit)
-            AnisugTab.Bookmarks -> WatchlistScreen(watchlistViewModel, onAnimeClick)
+            AnisugTab.Bookmarks -> WatchlistScreen(
+                watchlistViewModel,
+                onAnimeClick,
+                onExit = onExit,
+            )
             AnisugTab.Calendar -> {
                 val settingsState by settingsViewModel.uiState.collectAsState()
                 ScheduleScreen(
@@ -2546,6 +2552,7 @@ private fun AnisugSidebar(
     avatarFrameUrl: String? = null,
     avatarOuterFrameUrl: String? = null,
     selectedTab: AnisugTab,
+    isLiveChatSelected: Boolean = false,
     isLoggingOut: Boolean,
     onTabSelect: (AnisugTab, SettingsTab?) -> Unit,
     onLiveChatClick: () -> Unit,
@@ -2558,6 +2565,8 @@ private fun AnisugSidebar(
     onLogout: () -> Unit,
 ) {
     val strings = LocalAppStrings.current
+    // When Community Chat overlays the main pane, highlight chat — not the last AnisugTab.
+    fun tabSelected(tab: AnisugTab) = !isLiveChatSelected && selectedTab == tab
 
     DraggableWindowArea(
         modifier = Modifier
@@ -2598,27 +2607,27 @@ private fun AnisugSidebar(
                     val onClick: () -> Unit,
                 )
                 val sidebarEntries = listOf(
-                    SidebarEntry(selectedTab == AnisugTab.Calendar, Icons.Outlined.CalendarToday) {
+                    SidebarEntry(tabSelected(AnisugTab.Calendar), Icons.Outlined.CalendarToday) {
                         onTabSelect(AnisugTab.Calendar, null)
                     },
                     SidebarEntry(
-                        selectedTab == AnisugTab.Home,
+                        tabSelected(AnisugTab.Home),
                         Icons.Outlined.Home,
                         selectedTint = Color.White,
                     ) { onTabSelect(AnisugTab.Home, null) },
-                    SidebarEntry(selectedTab == AnisugTab.Search, Icons.Default.Search) {
+                    SidebarEntry(tabSelected(AnisugTab.Search), Icons.Default.Search) {
                         onTabSelect(AnisugTab.Search, null)
                     },
-                    SidebarEntry(selectedTab == AnisugTab.Bookmarks, Icons.Outlined.Bookmarks) {
+                    SidebarEntry(tabSelected(AnisugTab.Bookmarks), Icons.Outlined.Bookmarks) {
                         onTabSelect(AnisugTab.Bookmarks, null)
                     },
                     SidebarEntry(
-                        selectedTab == AnisugTab.Downloads,
+                        tabSelected(AnisugTab.Downloads),
                         Icons.Outlined.Download,
                         badgeCount = finishedDownloadCount,
                     ) { onTabSelect(AnisugTab.Downloads, null) },
                     SidebarEntry(
-                        false,
+                        isLiveChatSelected,
                         Icons.Default.ChatBubbleOutline,
                         badgeCount = chatUnreadCount,
                         badgeColor = Color(0xFFE50914),
@@ -2632,7 +2641,7 @@ private fun AnisugSidebar(
                     SidebarEntry(false, Icons.Filled.Star) { onGamesClick() },
                     SidebarEntry(false, Icons.Default.AutoAwesome) { onAiChatClick() },
                     SidebarEntry(false, Icons.Outlined.Group) { onW2gClick() },
-                    SidebarEntry(selectedTab == AnisugTab.Settings, Icons.Outlined.Settings) {
+                    SidebarEntry(tabSelected(AnisugTab.Settings), Icons.Outlined.Settings) {
                         onTabSelect(AnisugTab.Settings, null)
                     },
                 )
@@ -3400,38 +3409,67 @@ fun DownloadsTab(
     val failedCount = tasks.count { it.status.startsWith("Failed") }
 
     if (tasks.isEmpty()) {
-        Box(
-            modifier = Modifier.fillMaxSize().padding(top = 48.dp),
-            contentAlignment = Alignment.Center,
+        // Top chrome + upper empty-state (not vertically centered) avoids the huge
+        // black "GAP" under − □ × on desktop Linux.
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(AppColors.background)
+                .padding(horizontal = 20.dp),
         ) {
-            com.r3ap3redit.anisurgex.platform.WindowManagementButtons(
-                onClose = onExit,
-                modifier = Modifier.align(Alignment.TopEnd).padding(16.dp)
-            )
-
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp, bottom = 4.dp),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(
-                    imageVector = androidx.compose.material.icons.Icons.Outlined.Download,
-                    contentDescription = null,
-                    tint = AppColors.textDim,
-                    modifier = Modifier.size(56.dp),
-                )
-                Text(
-                    text = "No downloads yet",
-                    color = AppColors.text,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Text(
-                    text = "Episodes you download will appear here\nand play without an internet connection.",
-                    color = AppColors.textMuted,
-                    fontSize = 13.sp,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 32.dp),
-                )
+                com.r3ap3redit.anisurgex.platform.WindowManagementButtons(onClose = onExit)
+            }
+            Text(
+                "Downloads",
+                color = AppColors.text,
+                fontSize = 28.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(top = 8.dp, bottom = 4.dp),
+            )
+            Text(
+                "Offline-ready episodes, live progress, and quick actions in one place.",
+                color = AppColors.textMuted,
+                fontSize = 14.sp,
+                lineHeight = 20.sp,
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .padding(bottom = 48.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Icon(
+                        imageVector = androidx.compose.material.icons.Icons.Outlined.Download,
+                        contentDescription = null,
+                        tint = AppColors.textDim,
+                        modifier = Modifier.size(56.dp),
+                    )
+                    Text(
+                        text = "No downloads yet",
+                        color = AppColors.text,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        text = "Episodes you download will appear here\nand play without an internet connection.",
+                        color = AppColors.textMuted,
+                        fontSize = 13.sp,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 32.dp),
+                    )
+                }
             }
         }
     } else {
@@ -3452,14 +3490,15 @@ fun DownloadsTab(
                     .fillMaxSize()
                     .padding(horizontal = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
-                contentPadding = PaddingValues(bottom = if (maxWidth < 800.dp) 140.dp else 32.dp, top = 20.dp)
+                contentPadding = PaddingValues(bottom = if (maxWidth < 800.dp) 140.dp else 32.dp, top = 8.dp)
             ) {
                 item {
-                    Box(Modifier.fillMaxWidth()) {
-                        com.r3ap3redit.anisurgex.platform.WindowManagementButtons(
-                            onClose = onExit,
-                            modifier = Modifier.align(Alignment.TopEnd)
-                        )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        com.r3ap3redit.anisurgex.platform.WindowManagementButtons(onClose = onExit)
                     }
                 }
                 item(key = "downloads-header") {

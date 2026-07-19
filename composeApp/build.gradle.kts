@@ -482,6 +482,10 @@ compose.desktop {
                     packageVersion = "${appVersionName.replace("-", ".")}.$appBuildNum"
                     shortcut = true
                     appCategory = "AudioVideo;Video;X-Entertainment;"
+                    // Desktop playback requires libmpv (Fedora: mpv-libs; Debian: libmpv2).
+                    // jpackage does not always map these into Requires:/Depends: cleanly across
+                    // distros, so document in native/README.txt and surface a runtime install
+                    // hint when libmpv cannot be loaded (see LibMpv / VideoPlayerSurface).
                 }
             }
 

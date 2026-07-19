@@ -61,8 +61,16 @@ fun main() = application {
         title = "Anisurge",
         state = windowState,
         undecorated = true,
+        // Avoid a bright system chrome flash before Compose paints (Linux AWT).
+        transparent = false,
         icon = painterResource(Res.drawable.logo)
     ) {
+        // Paint the AWT content pane dark ASAP so the first frame isn't white.
+        try {
+            window.contentPane.background = java.awt.Color(0x0A, 0x0A, 0x0A)
+            window.background = java.awt.Color(0x0A, 0x0A, 0x0A)
+        } catch (_: Exception) {
+        }
         CompositionLocalProvider(
             LocalWindowScope provides this,
             LocalWindowState provides windowState

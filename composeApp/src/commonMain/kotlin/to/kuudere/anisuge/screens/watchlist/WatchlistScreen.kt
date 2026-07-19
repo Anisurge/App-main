@@ -44,7 +44,8 @@ import com.r3ap3redit.anisurgex.ui.OfflineState
 @Composable
 fun WatchlistScreen(
     viewModel: WatchlistViewModel,
-    onAnimeClick: (String) -> Unit
+    onAnimeClick: (String) -> Unit,
+    onExit: () -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsState()
     val showFullAnimeTitles by com.r3ap3redit.anisurgex.AppComponent.settingsStore.showFullAnimeTitlesFlow.collectAsState(
@@ -88,6 +89,16 @@ fun WatchlistScreen(
                 .background(AppColors.background),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            if (isDesktop) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp, end = 8.dp),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    com.r3ap3redit.anisurgex.platform.WindowManagementButtons(onClose = onExit)
+                }
+            }
             val searchOptionsBlock = @Composable { modifier: Modifier ->
                 Column(
                     modifier = modifier
