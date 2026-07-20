@@ -390,27 +390,13 @@ actual fun updateDownloadNotification(
     val action = {
         val manager = androidAppContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
-        if (activeTasksCount > 0 &&
-            (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || hasNotificationPermission())
-        ) {
-            val serviceIntent = Intent(androidAppContext, DownloadService::class.java).apply {
-                putExtra("count", activeTasksCount)
-                putExtra("progress", totalProgress)
-            }
-            try {
-                // Use ContextCompat for correct startForegroundService handling (>=O)
-                ContextCompat.startForegroundService(androidAppContext, serviceIntent)
-            } catch (e: Exception) {
-                e.printStackTrace()
-            }
-        }
-
+        // Channel must exist before startForegroundService / startForeground.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             if (manager.getNotificationChannel(DOWNLOAD_CHANNEL_ID) == null) {
                 val channel = NotificationChannel(
                     DOWNLOAD_CHANNEL_ID,
                     "Active Downloads",
-                    NotificationManager.IMPORTANCE_DEFAULT
+                    NotificationManager.IMPORTANCE_LOW,
                 ).apply {
                     description = "Shows progress of active anime downloads"
                     setSound(null, null)
@@ -421,6 +407,24 @@ actual fun updateDownloadNotification(
             }
         }
 
+        if (activeTasksCount > 0 &&
+            (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || hasNotificationPermission())
+        ) {
+            val serviceIntent = Intent(androidAppContext, DownloadService::class.java).apply {
+                putExtra("count", activeTasksCount)
+                putExtra("progress", totalProgress)
+            }
+            try {
+                // ContextCompat uses startForegroundService on O+; DownloadService calls
+                // startForeground() in onCreate immediately to beat the system deadline.
+                ContextCompat.startForegroundService(androidAppContext, serviceIntent)
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+
+        // Also mirror progress on a normal notification id (same id as FGS) so UI stays
+        // consistent if the service is already in foreground and only needs an update.
         val progressInt = (totalProgress * 100).toInt()
         val contentTitle = if (activeTasksCount == 1) "Downloading Anime" else "Downloading $activeTasksCount items"
         val contentText = if (progressInt >= 0) "$progressInt% total progress" else "Calculating..."
@@ -445,6 +449,7 @@ actual fun updateDownloadNotification(
             .setAutoCancel(false)
             .setContentIntent(pendingIntent)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
 
         manager.notify(DOWNLOAD_NOTIF_ID, notificationBuilder.build())
     }

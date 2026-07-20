@@ -1,5 +1,6 @@
 package com.r3ap3redit.anisurgex.services
 
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
@@ -18,46 +19,113 @@ import com.r3ap3redit.anisurgex.utils.DownloadManager
  * Foreground service (type [ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC]) that keeps
  * download progress visible while the app is backgrounded.
  *
- * Android 15+ enforces a **6-hour / 24h** cap on dataSync FGS runtime. When the quota is
- * exhausted the system calls [onTimeout]; we must [stopSelf] within a few seconds or the
- * process is crashed with [android.app.RemoteServiceException.ForegroundServiceDidNotStopInTimeException].
+ * Android requires [startForeground] within a few seconds of
+ * [Context.startForegroundService]. We promote in [onCreate] immediately so slow
+ * [onStartCommand] work (or process load) cannot trip
+ * [android.app.RemoteServiceException.ForegroundServiceDidNotStartInTimeException].
+ *
+ * Android 15+ also enforces a dataSync FGS time quota; [onTimeout] must [stopSelf] quickly.
  */
 class DownloadService : Service() {
     private companion object {
         const val NOTIFICATION_ID = 1001
         const val CHANNEL_ID = "anisurge_downloads"
         const val TIMEOUT_NOTIF_ID = 1002
-        /** Cap wake lock so a leaked service cannot hold the CPU forever. */
         const val WAKE_LOCK_TIMEOUT_MS = 6L * 60L * 60L * 1000L
     }
 
     private var wakeLock: PowerManager.WakeLock? = null
+    @Volatile private var promoted = false
 
     override fun onCreate() {
         super.onCreate()
+        // MUST be first: system timer starts at startForegroundService(), not onStartCommand.
+        createChannelIfNeeded()
+        promoteToForeground(count = 0, progress = 0f, indeterminate = true)
+
         val powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
         wakeLock =
             powerManager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Anisurge::DownloadWakeLock").apply {
                 setReferenceCounted(false)
-                acquire(WAKE_LOCK_TIMEOUT_MS)
+                runCatching { acquire(WAKE_LOCK_TIMEOUT_MS) }
             }
     }
 
     override fun onDestroy() {
+        promoted = false
         releaseWakeLock()
         super.onDestroy()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        createChannelIfNeeded()
-
+        // Always re-promote (updates notification; also covers restart without onCreate edge cases).
         val count = intent?.getIntExtra("count", 1) ?: 1
         val prog = intent?.getFloatExtra("progress", 0f) ?: 0f
-        val progressInt = (prog * 100).toInt().coerceIn(0, 100)
+        promoteToForeground(count = count, progress = prog, indeterminate = prog <= 0f)
 
-        val contentTitle = if (count == 1) "Downloading Anime" else "Downloading $count items"
-        val contentText = "$progressInt% total progress"
+        wakeLock?.let { lock ->
+            if (!lock.isHeld) {
+                runCatching { lock.acquire(WAKE_LOCK_TIMEOUT_MS) }
+            }
+        }
+        return START_NOT_STICKY
+    }
 
+    /**
+     * Promote / refresh FGS notification. Safe to call repeatedly.
+     * Never returns without having attempted startForeground when [promoted] is still false.
+     */
+    private fun promoteToForeground(count: Int, progress: Float, indeterminate: Boolean) {
+        createChannelIfNeeded()
+        val progressInt = (progress * 100).toInt().coerceIn(0, 100)
+        val contentTitle = when {
+            count <= 0 -> "Preparing download…"
+            count == 1 -> "Downloading Anime"
+            else -> "Downloading $count items"
+        }
+        val contentText = when {
+            count <= 0 -> "Starting…"
+            indeterminate || progressInt <= 0 -> "Preparing…"
+            else -> "$progressInt% total progress"
+        }
+        val notification = buildOngoingNotification(contentTitle, contentText, progressInt, indeterminate || progressInt <= 0)
+
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                startForeground(
+                    NOTIFICATION_ID,
+                    notification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
+                )
+            } else {
+                startForeground(NOTIFICATION_ID, notification)
+            }
+            promoted = true
+        } catch (typeEx: Exception) {
+            // Type-specific start can fail (quota / restriction). Fall back to plain FGS once
+            // so we still satisfy startForegroundService contract, then stop if needed.
+            typeEx.printStackTrace()
+            try {
+                startForeground(NOTIFICATION_ID, notification)
+                promoted = true
+            } catch (e: Exception) {
+                e.printStackTrace()
+                // Last resort: post normal notification and exit — only after we tried startForeground.
+                runCatching {
+                    (getSystemService(NOTIFICATION_SERVICE) as NotificationManager)
+                        .notify(NOTIFICATION_ID, notification)
+                }
+                stopSelfSafely()
+            }
+        }
+    }
+
+    private fun buildOngoingNotification(
+        title: String,
+        text: String,
+        progressInt: Int,
+        indeterminate: Boolean,
+    ): Notification {
         val launch = Intent(this, MainActivity::class.java).apply {
             setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         }
@@ -72,44 +140,17 @@ class DownloadService : Service() {
                     0
                 },
         )
-
-        val notification = NotificationCompat.Builder(this, CHANNEL_ID)
+        return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(com.r3ap3redit.anisurgex.R.mipmap.ic_launcher_foreground)
-            .setContentTitle(contentTitle)
-            .setContentText(contentText)
-            .setProgress(100, progressInt, progressInt <= 0)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setProgress(100, progressInt, indeterminate)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(pending)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .build()
-
-        try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                startForeground(
-                    NOTIFICATION_ID,
-                    notification,
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
-                )
-            } else {
-                startForeground(NOTIFICATION_ID, notification)
-            }
-        } catch (e: Exception) {
-            // Quota exhausted or FGS start denied — leave a normal notification and exit.
-            e.printStackTrace()
-            val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
-            manager.notify(NOTIFICATION_ID, notification)
-            stopSelfSafely()
-            return START_NOT_STICKY
-        }
-
-        // Refresh wake-lock lease on each start (progress updates).
-        wakeLock?.let { lock ->
-            if (!lock.isHeld) {
-                runCatching { lock.acquire(WAKE_LOCK_TIMEOUT_MS) }
-            }
-        }
-        return START_NOT_STICKY
     }
 
     /**
@@ -119,16 +160,12 @@ class DownloadService : Service() {
         handleFgsTimeout()
     }
 
-    /**
-     * Android 14 (API 34): short-service timeout path (not used for dataSync, but safe).
-     */
     @Deprecated("Deprecated in Java")
     override fun onTimeout(startId: Int) {
         handleFgsTimeout()
     }
 
     private fun handleFgsTimeout() {
-        // Pause work first so the notification collector does not immediately restart this FGS.
         runCatching {
             DownloadManager.pauseAllActiveDownloads(
                 statusMessage = "Paused — system limit, tap Resume",
@@ -193,7 +230,7 @@ class DownloadService : Service() {
                 val channel = NotificationChannel(
                     CHANNEL_ID,
                     "Active Downloads",
-                    NotificationManager.IMPORTANCE_DEFAULT,
+                    NotificationManager.IMPORTANCE_LOW,
                 ).apply {
                     description = "Shows progress of active anime downloads"
                     setSound(null, null)
