@@ -169,16 +169,22 @@ internal interface LibMpv : Library {
                         addAll(h.resolve("../mpv").withSos())
                         addAll(h.resolve("../../lib/mpv").withSos())
                         addAll(h.resolve("../lib/mpv").withSos())
+                        addAll(h.resolve("../../lib/app/resources/mpv").withSos())
                         addAll(h.resolve("../../lib/app/resources/native").withSos())
+                        addAll(h.resolve("../app/resources/mpv").withSos())
                     }
+                    // compose appResourcesRootDir → packaging/app-resources/linux/mpv
                     System.getProperty("compose.application.resources.dir")?.let { res ->
-                        addAll(File(res).withSos())
-                        addAll(File(res, "native").withSos())
-                        addAll(File(res, "native/linux").withSos())
+                        val r = File(res)
+                        addAll(r.withSos())
+                        addAll(r.resolve("mpv").withSos())
+                        addAll(r.resolve("native").withSos())
+                        addAll(r.resolve("native/linux").withSos())
                     }
                     System.getProperty("user.dir")?.let { dir ->
                         val d = File(dir)
                         addAll(d.resolve("lib/mpv").withSos())
+                        addAll(d.resolve("lib/app/resources/mpv").withSos())
                         addAll(d.resolve("native").withSos())
                         addAll(d.resolve("native/linux").withSos())
                     }
@@ -186,6 +192,7 @@ internal interface LibMpv : Library {
                         val loc = LibMpv::class.java.protectionDomain?.codeSource?.location
                         val jarDir = loc?.toURI()?.let { File(it) }?.parentFile // …/lib/app
                         if (jarDir != null) {
+                            addAll(jarDir.resolve("resources/mpv").withSos())
                             addAll(jarDir.resolve("resources/native").withSos())
                             addAll(jarDir.resolve("../mpv").withSos())
                             jarDir.parentFile?.let { addAll(it.resolve("mpv").withSos()) }

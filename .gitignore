@@ -63,3 +63,8 @@ composeApp/src/desktopMain/resources/native/linux/
 
 /ref/
 /App-fl/
+# Staged jpackage app-resources (built by prepare*AppResources; not for git)
+composeApp/packaging/app-resources/windows/**
+!composeApp/packaging/app-resources/windows/.gitkeep
+composeApp/packaging/app-resources/linux/**
+!composeApp/packaging/app-resources/linux/.gitkeep

@@ -105,6 +105,63 @@ internal fun centerWindowOnScreen(window: AwtWindow, width: Int = window.width, 
     }
 }
 
+/**
+ * Force a normal floating start size (not work-area "max"). Call once at app launch.
+ * Using the current [window] size after a maximized first frame would re-apply full-screen.
+ */
+internal fun forceInitialFloatingWindow(
+    window: AwtWindow,
+    windowState: WindowState,
+    preferredWidth: Int = 1280,
+    preferredHeight: Int = 800,
+) {
+    workAreaMaximized = false
+    windowState.placement = WindowPlacement.Floating
+    windowState.isMinimized = false
+    val frame = window.asFrame()
+    try {
+        if (frame != null) {
+            frame.extendedState = Frame.NORMAL
+        }
+    } catch (_: Exception) {
+    }
+    val area = workAreaBounds(window)
+    // Cap start size so we never open as a full work-area pseudo-maximize.
+    val maxW = (area.width * 0.88).toInt().coerceAtLeast(800)
+    val maxH = (area.height * 0.88).toInt().coerceAtLeast(600)
+    val w = preferredWidth.coerceIn(800, maxW.coerceAtMost(area.width))
+    val h = preferredHeight.coerceIn(600, maxH.coerceAtMost(area.height))
+    val x = area.x + (area.width - w) / 2
+    val y = area.y + (area.height - h) / 2
+    val bounds = Rectangle(x, y, w, h)
+    savedFloatingBounds = bounds
+    try {
+        EventQueue.invokeLater {
+            try {
+                frame?.extendedState = Frame.NORMAL
+                window.setBounds(bounds)
+                window.revalidate()
+                // Second pass after Compose applies its own size
+                EventQueue.invokeLater {
+                    try {
+                        frame?.extendedState = Frame.NORMAL
+                        workAreaMaximized = false
+                        windowState.placement = WindowPlacement.Floating
+                        window.setBounds(bounds)
+                    } catch (_: Exception) {
+                    }
+                }
+            } catch (_: Exception) {
+            }
+        }
+    } catch (_: Exception) {
+        try {
+            window.setBounds(bounds)
+        } catch (_: Exception) {
+        }
+    }
+}
+
 /** True if the window is maximized via Compose placement *or* AWT extended state *or* work-area max. */
 internal fun isWindowMaximized(window: AwtWindow, windowState: WindowState): Boolean {
     if (workAreaMaximized) return true
@@ -256,22 +313,35 @@ internal fun maximizeWindow(window: AwtWindow, windowState: WindowState) {
 }
 
 internal fun minimizeWindow(window: AwtWindow, windowState: WindowState) {
+    // Remember whether we were work-area-max so taskbar restore can re-max if desired.
+    // Still iconify — OR'ing ICONIFIED onto a NORMAL frame that is only *visually*
+    // maximized (workAreaMaximized) is the reliable path for undecorated Windows.
     windowState.isMinimized = true
     val frame = window.asFrame() ?: return
     try {
         EventQueue.invokeLater {
             try {
-                // Preserve maximized bit so restore-from-taskbar returns maximized.
-                val state = frame.extendedState
-                frame.extendedState = state or Frame.ICONIFIED
-                // Windows undecorated: also use legacy setState as fallback.
                 if (isWindowsOs()) {
+                    // Undecorated + pure setBounds "max" often ignores ICONIFIED unless
+                    // we set the state explicitly (not only OR). Compose then mirrors.
+                    frame.extendedState = Frame.ICONIFIED
+                    @Suppress("DEPRECATION")
                     try {
-                        @Suppress("DEPRECATION")
                         frame.state = Frame.ICONIFIED
                     } catch (_: Exception) {
                     }
+                    // Ensure the peer actually hides to the taskbar
+                    try {
+                        if (frame.isVisible) {
+                            // no-op visibility — extendedState owns minimize
+                        }
+                    } catch (_: Exception) {
+                    }
+                } else {
+                    val state = frame.extendedState
+                    frame.extendedState = state or Frame.ICONIFIED
                 }
+                windowState.isMinimized = true
             } catch (_: Exception) {
                 windowState.isMinimized = true
             }

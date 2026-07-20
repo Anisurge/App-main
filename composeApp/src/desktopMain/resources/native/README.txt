@@ -6,14 +6,18 @@ Desktop playback uses libmpv. Without it the player shows an install hint
 
 Windows (required for shipping)
 -------------------------------
-Place the following under resources before packaging (gitignored; ~113 MB):
+Place **one** player DLL under resources before packaging (gitignored; ~110 MB):
 
   mpv-2.dll
 
-Download (libmpv Windows builds / shinchiro):
+Do **not** ship both `mpv-2.dll` and `libmpv-2.dll` (that doubles package size).
+CI renames/keeps only `mpv-2.dll`. Gradle inject puts it next to AniSurgeX.exe
+for MSI, setup.exe, and portable zip.
+
+Download (libmpv Windows builds / shinchiro or zhongfly mpv-dev):
   https://sourceforge.net/projects/mpv-player-windows/files/libmpv/
 
-Extract the archive and copy mpv-2.dll into:
+Extract the archive and copy the player DLL as:
 
   composeApp/src/desktopMain/resources/native/mpv-2.dll
 

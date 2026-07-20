@@ -481,16 +481,18 @@ compose.desktop {
 
             modules("jdk.security.auth", "jdk.crypto.ec", "java.desktop", "jdk.unsupported")
 
+            // Official jpackage extra files — MSI/setup.exe/deb/rpm/AppImage all include these.
+            // Populated by prepareWindowsAppResources / prepareLinuxAppResources before package.
+            // Runtime path: System.getProperty("compose.application.resources.dir")
+            appResourcesRootDir.set(project.layout.projectDirectory.dir("packaging/app-resources"))
+
             if (onLinux) {
                 linux {
                     iconFile.set(project.file("src/desktopMain/resources/logo.png"))
                     packageVersion = "${appVersionName.replace("-", ".")}.$appBuildNum"
                     shortcut = true
                     appCategory = "AudioVideo;Video;X-Entertainment;"
-                    // Desktop playback requires libmpv (Fedora: mpv-libs; Debian: libmpv2).
-                    // jpackage does not always map these into Requires:/Depends: cleanly across
-                    // distros, so document in native/README.txt and surface a runtime install
-                    // hint when libmpv cannot be loaded (see LibMpv / VideoPlayerSurface).
+                    // Bundled libmpv under app-resources/linux/mpv (no dnf install required).
                 }
             }
 
@@ -686,18 +688,32 @@ tasks.register("createWindowsPortableZip") {
                 into(resourcesDir)
             }
         }
-        // All native Windows libs at zip root + app/ (LibMpv probes next to AniSurgeX.exe / user.dir)
+        // Single mpv-2.dll (+ small companions / ffmpeg) at zip root only — no 2× fat libmpv.
         val nativeDir = project.file("src/desktopMain/resources/native")
-        val winNatives = nativeDir.listFiles { f ->
+        val allNative = nativeDir.listFiles { f ->
             f.isFile && (f.name.endsWith(".dll", ignoreCase = true) || f.name.equals("ffmpeg.exe", ignoreCase = true))
-        }?.toList().orEmpty().ifEmpty { listOf(mpvDll) }
-        copy {
-            from(winNatives)
-            into(stage)
+        }?.toList().orEmpty()
+        val player = allNative.firstOrNull { it.name.equals("mpv-2.dll", ignoreCase = true) }
+            ?: allNative.firstOrNull { it.name.equals("libmpv-2.dll", ignoreCase = true) }
+            ?: mpvDll
+        val companions = allNative.filter { f ->
+            val n = f.name.lowercase()
+            n == "ffmpeg.exe" || (
+                n.endsWith(".dll") &&
+                    n !in setOf("mpv-2.dll", "libmpv-2.dll", "mpv.dll", "libmpv.dll") &&
+                    f.length() < 40L * 1024 * 1024
+                )
         }
         copy {
-            from(winNatives)
-            into(appDir)
+            from(player)
+            into(stage)
+            rename { "mpv-2.dll" }
+        }
+        if (companions.isNotEmpty()) {
+            copy {
+                from(companions)
+                into(stage)
+            }
         }
 
         // Native PE launcher (cross-built on Linux via zig). jpackage packageExe still
@@ -836,7 +852,14 @@ tasks.matching { it.name == "desktopProcessResources" }.configureEach {
 }
 
 /**
- * Copy libmpv (+ companion DLLs / ffmpeg.exe) into the Windows jpackage app image.
+ * Copy a single libmpv (+ optional companion DLLs / ffmpeg.exe) into the Windows
+ * jpackage app image next to AniSurgeX.exe.
+ *
+ * Rules:
+ * - Ship **one** player DLL as `mpv-2.dll` (never both mpv-2.dll and libmpv-2.dll —
+ *   that doubled portable zips to ~410MB with two ~112MB copies).
+ * - Copy once to the app image root (where LibMpv probes first). Avoid triple-copy
+ *   into app/ + resources/ which also bloats MSI/setup.
  */
 fun Project.injectWindowsNativeLibs(appImageRoot: File) {
     if (!appImageRoot.isDirectory) return
@@ -845,33 +868,69 @@ fun Project.injectWindowsNativeLibs(appImageRoot: File) {
         logger.warn("[injectWindowsNativeLibs] missing $nativeDir — Windows builds need mpv-2.dll (see native/README.txt)")
         return
     }
-    val dlls = nativeDir.listFiles { f ->
+
+    val all = nativeDir.listFiles { f ->
         f.isFile && (f.name.endsWith(".dll", ignoreCase = true) || f.name.equals("ffmpeg.exe", ignoreCase = true))
-    }.orEmpty()
-    if (dlls.isEmpty()) {
-        logger.warn("[injectWindowsNativeLibs] no DLLs in $nativeDir — playback will fail on Windows")
+    }.orEmpty().toList()
+
+    val mpvSource = all.firstOrNull { it.name.equals("mpv-2.dll", ignoreCase = true) }
+        ?: all.firstOrNull { it.name.equals("libmpv-2.dll", ignoreCase = true) }
+        ?: all.firstOrNull { it.name.contains("mpv", ignoreCase = true) && it.name.endsWith(".dll", ignoreCase = true) }
+
+    if (mpvSource == null) {
+        logger.warn("[injectWindowsNativeLibs] no mpv-2.dll / libmpv-2.dll in $nativeDir — playback will fail")
         return
     }
-    copy {
-        from(dlls)
-        into(appImageRoot)
+
+    // Companion deps (small); exclude duplicate full libmpv under any name.
+    val companions = all.filter { f ->
+        val n = f.name.lowercase()
+        when {
+            n == "ffmpeg.exe" -> true
+            !n.endsWith(".dll") -> false
+            n == "mpv-2.dll" || n == "libmpv-2.dll" || n == "mpv.dll" || n == "libmpv.dll" -> false
+            // Skip other multi‑MB accidental duplicates of the player
+            f.length() > 40L * 1024 * 1024 && n.contains("mpv") -> false
+            else -> true
+        }
     }
+
+    // One player DLL at the install root as mpv-2.dll
+    val destMpv = appImageRoot.resolve("mpv-2.dll")
+    mpvSource.copyTo(destMpv, overwrite = true)
+
+    // Remove accidental duplicate fat libmpv next to the app if present from older packs
+    listOf("libmpv-2.dll", "libmpv.dll", "mpv.dll").forEach { name ->
+        val junk = appImageRoot.resolve(name)
+        if (junk.isFile && junk.absolutePath != destMpv.absolutePath) {
+            junk.delete()
+        }
+    }
+
+    companions.forEach { src ->
+        src.copyTo(appImageRoot.resolve(src.name), overwrite = true)
+    }
+
+    // Light touch: put only mpv-2.dll under app/resources for compose.application.resources.dir
     val appDir = appImageRoot.resolve("app")
     if (appDir.isDirectory) {
-        copy {
-            from(dlls)
-            into(appDir)
-        }
         val resourcesDir = appDir.resolve("resources")
         resourcesDir.mkdirs()
-        copy {
-            from(dlls)
-            into(resourcesDir)
+        destMpv.copyTo(resourcesDir.resolve("mpv-2.dll"), overwrite = true)
+        // Clean duplicate fat libs under app/
+        listOf("libmpv-2.dll", "libmpv.dll", "mpv.dll", "mpv-2.dll").forEach { name ->
+            val underApp = appDir.resolve(name)
+            if (underApp.isFile) underApp.delete()
         }
     }
+
+    val mb = destMpv.length() / (1024 * 1024)
     logger.lifecycle(
-        "[injectWindowsNativeLibs] copied ${dlls.size} native file(s) into ${appImageRoot.name}",
+        "[injectWindowsNativeLibs] ${appImageRoot.name}: mpv-2.dll (${mb} MB) + ${companions.size} companion(s)",
     )
+    require(destMpv.isFile && destMpv.length() > 1_000_000L) {
+        "injectWindowsNativeLibs failed: mpv-2.dll missing or tiny at $destMpv"
+    }
 }
 
 /**
@@ -883,6 +942,7 @@ fun Project.injectWindowsNativeLibs(appImageRoot: File) {
 fun Project.injectLinuxNativeLibs(appImageRoot: File) {
     if (!appImageRoot.isDirectory) return
     val candidates = listOf(
+        file("packaging/app-resources/linux/mpv"),
         file("src/desktopMain/resources/native/linux"),
         file("src/desktopMain/resources/native"),
     )
@@ -893,106 +953,114 @@ fun Project.injectLinuxNativeLibs(appImageRoot: File) {
     }
     if (libDir == null) {
         logger.warn(
-            "[injectLinuxNativeLibs] no bundled libmpv under native/linux — " +
+            "[injectLinuxNativeLibs] no bundled libmpv under native/linux or app-resources — " +
                 "run scripts/bundle-linux-libmpv.sh before packaging (system mpv-libs still works)",
         )
         return
     }
-    val files = libDir.listFiles { f ->
+    val files = libDir.walkTopDown().filter { f ->
         f.isFile && (
             f.name.endsWith(".so") ||
                 f.name.contains(".so.") ||
+                f.name == "libmpv.so" ||
                 f.name == "BUNDLE.txt"
             )
-    }.orEmpty()
+    }.toList()
     if (files.none { it.name.startsWith("libmpv") }) {
         logger.warn("[injectLinuxNativeLibs] $libDir has no libmpv.so* — skip")
         return
     }
+    // jpackage image: lib/mpv (launcher LD_LIBRARY_PATH)
     val dest = appImageRoot.resolve("lib/mpv")
     dest.mkdirs()
     copy {
-        from(files)
+        from(libDir) {
+            exclude("README.txt")
+        }
         into(dest)
     }
-    // Also next to jars for absolute-path probes
+    // Also under app/resources/mpv (compose.application.resources.dir layout)
     val appDir = appImageRoot.resolve("lib/app")
     if (appDir.isDirectory) {
-        val res = appDir.resolve("resources/native")
+        val res = appDir.resolve("resources/mpv")
         res.mkdirs()
         copy {
-            from(files.filter { it.name.startsWith("libmpv") })
+            from(libDir) {
+                exclude("README.txt")
+            }
             into(res)
         }
     }
     patchLinuxLaunchersForMpv(appImageRoot, dest)
+    val mb = files.sumOf { it.length() } / (1024 * 1024)
     logger.lifecycle(
-        "[injectLinuxNativeLibs] copied ${files.size} libs → ${dest.relativeTo(appImageRoot)} " +
-            "(${files.sumOf { it.length() } / (1024 * 1024)} MB)",
+        "[injectLinuxNativeLibs] copied ${files.size} libs → lib/mpv (${mb} MB) in ${appImageRoot.name}",
     )
 }
 
-/** Prepend LD_LIBRARY_PATH=…/lib/mpv to jpackage bin scripts and AppRun. */
+/** Prepend LD_LIBRARY_PATH for bundled libmpv to every jpackage bin launcher + AppRun. */
 fun Project.patchLinuxLaunchersForMpv(appImageRoot: File, @Suppress("UNUSED_PARAMETER") mpvDir: File) {
     // Escape $ for shell — Kotlin string templates would otherwise eat them.
     val injectBlock = """
-        # Bundled libmpv (AniSurgeX) — resolve deps next to the app image
-        MPV_LIB_DIR="${'$'}(cd "${'$'}(dirname "${'$'}0")/.." && pwd)/lib/mpv"
-        if [ -d "${'$'}MPV_LIB_DIR" ]; then
-          export LD_LIBRARY_PATH="${'$'}MPV_LIB_DIR${'$'}{LD_LIBRARY_PATH:+:${'$'}LD_LIBRARY_PATH}"
-        fi
+        # Bundled libmpv (AniSurgeX) — must be set before exec java
+        _ANI_ROOT="${'$'}(cd "${'$'}(dirname "${'$'}0")/.." && pwd)"
+        for _mpv in "${'$'}_ANI_ROOT/lib/mpv" "${'$'}_ANI_ROOT/lib/app/resources/mpv" "${'$'}_ANI_ROOT/lib/app/resources"; do
+          if [ -d "${'$'}_mpv" ]; then
+            export LD_LIBRARY_PATH="${'$'}_mpv${'$'}{LD_LIBRARY_PATH:+:${'$'}LD_LIBRARY_PATH}"
+          fi
+        done
+        unset _ANI_ROOT _mpv
     """.trimIndent()
+
+    fun patchShellScript(script: File) {
+        if (!script.isFile || !script.canRead()) return
+        val text = script.readText()
+        if ("lib/mpv" in text || "_ANI_ROOT" in text) return
+        // Only patch shell scripts
+        if (!text.startsWith("#!") && !script.name.endsWith(".sh")) {
+            // jpackage sometimes emits a binary launcher — skip
+            val head = text.take(2)
+            if (head != "#!") return
+        }
+        val patched = if (text.startsWith("#!")) {
+            val nl = text.indexOf('\n')
+            if (nl >= 0) text.substring(0, nl + 1) + injectBlock + "\n" + text.substring(nl + 1)
+            else injectBlock + "\n" + text
+        } else {
+            injectBlock + "\n" + text
+        }
+        script.writeText(patched)
+        script.setExecutable(true)
+        logger.lifecycle("[injectLinuxNativeLibs] patched launcher ${script.name}")
+    }
 
     val binDir = appImageRoot.resolve("bin")
     if (binDir.isDirectory) {
-        binDir.listFiles()?.filter { it.isFile && it.canRead() }?.forEach { script ->
-            val text = script.readText()
-            if ("lib/mpv" in text || "MPV_LIB_DIR" in text) return@forEach
-            val patched = when {
-                text.contains("DIR=") || text.contains("app_path=") -> {
-                    val lines = text.lines().toMutableList()
-                    val idx = lines.indexOfFirst {
-                        it.contains("DIR=") || it.trimStart().startsWith("app_path=")
-                    }
-                    if (idx >= 0) {
-                        lines.add(idx + 1, injectBlock)
-                        lines.joinToString("\n").let { if (text.endsWith("\n") && !it.endsWith("\n")) "$it\n" else it }
-                    } else {
-                        text
-                    }
-                }
-                text.startsWith("#!") -> {
-                    val nl = text.indexOf('\n')
-                    if (nl >= 0) {
-                        text.substring(0, nl + 1) + injectBlock + "\n" + text.substring(nl + 1)
-                    } else {
-                        text
-                    }
-                }
-                else -> text
-            }
-            if (patched != text) {
-                script.writeText(patched)
-                script.setExecutable(true)
-                logger.lifecycle("[injectLinuxNativeLibs] patched launcher ${script.name}")
-            }
-        }
+        binDir.listFiles()?.forEach { patchShellScript(it) }
     }
 
+    // Always refresh AppRun with correct binary name + LD_LIBRARY_PATH
     val appRun = appImageRoot.resolve("AppRun")
-    if (appRun.isFile && "lib/mpv" !in appRun.readText()) {
+    val appRunTemplate = project.file("linux-appimage/AppRun")
+    if (appRunTemplate.isFile) {
+        appRunTemplate.copyTo(appRun, overwrite = true)
+        appRun.setExecutable(true)
+        logger.lifecycle("[injectLinuxNativeLibs] wrote AppRun from linux-appimage/AppRun")
+    } else if (!appRun.isFile || "lib/mpv" !in appRun.readText()) {
         appRun.writeText(
             """
             #!/bin/sh
             SELF=${'$'}(dirname "${'$'}(readlink -f "${'$'}0")")
-            if [ -d "${'$'}SELF/lib/mpv" ]; then
-              export LD_LIBRARY_PATH="${'$'}SELF/lib/mpv${'$'}{LD_LIBRARY_PATH:+:${'$'}LD_LIBRARY_PATH}"
-            fi
-            exec "${'$'}SELF/bin/Anisurge" "${'$'}@"
+            for d in "${'$'}SELF/lib/mpv" "${'$'}SELF/lib/app/resources/mpv"; do
+              [ -d "${'$'}d" ] && export LD_LIBRARY_PATH="${'$'}d${'$'}{LD_LIBRARY_PATH:+:${'$'}LD_LIBRARY_PATH}"
+            done
+            for bin in AniSurgeX Anisurge anisurgex; do
+              [ -x "${'$'}SELF/bin/${'$'}bin" ] && exec "${'$'}SELF/bin/${'$'}bin" "${'$'}@"
+            done
+            exit 1
             """.trimIndent() + "\n",
         )
         appRun.setExecutable(true)
-        logger.lifecycle("[injectLinuxNativeLibs] patched AppRun for lib/mpv")
     }
 }
 
@@ -1002,7 +1070,128 @@ fun Project.desktopAppImageRoots(): List<File> = listOf(
     layout.buildDirectory.get().asFile.resolve("compose/binaries/main/appimage/AniSurgeX"),
 )
 
-// Inject natives after packaging tasks that (re)build the app image.
+/**
+ * Stage Windows mpv-2.dll into packaging/app-resources/windows so jpackage MSI/EXE
+ * always include it (compose.application.resources.dir).
+ */
+tasks.register("prepareWindowsAppResources") {
+    group = "compose desktop"
+    description = "Stage single mpv-2.dll into packaging/app-resources/windows for jpackage"
+    val nativeDir = project.file("src/desktopMain/resources/native")
+    val outDir = project.file("packaging/app-resources/windows")
+    inputs.dir(nativeDir).optional()
+    outputs.dir(outDir)
+    doLast {
+        outDir.mkdirs()
+        // Clear previous staged player DLLs
+        outDir.listFiles()?.filter {
+            it.name.endsWith(".dll", ignoreCase = true) || it.name.equals("ffmpeg.exe", ignoreCase = true)
+        }?.forEach { it.delete() }
+
+        val all = nativeDir.listFiles { f ->
+            f.isFile && (f.name.endsWith(".dll", ignoreCase = true) || f.name.equals("ffmpeg.exe", ignoreCase = true))
+        }.orEmpty().toList()
+        val player = all.firstOrNull { it.name.equals("mpv-2.dll", ignoreCase = true) }
+            ?: all.firstOrNull { it.name.equals("libmpv-2.dll", ignoreCase = true) }
+        if (player == null) {
+            logger.warn("[prepareWindowsAppResources] no mpv-2.dll in $nativeDir — MSI/setup will lack playback")
+            return@doLast
+        }
+        player.copyTo(outDir.resolve("mpv-2.dll"), overwrite = true)
+        all.filter { f ->
+            val n = f.name.lowercase()
+            n == "ffmpeg.exe" || (
+                n.endsWith(".dll") &&
+                    n !in setOf("mpv-2.dll", "libmpv-2.dll", "mpv.dll", "libmpv.dll") &&
+                    f.length() < 40L * 1024 * 1024
+                )
+        }.forEach { it.copyTo(outDir.resolve(it.name), overwrite = true) }
+        logger.lifecycle(
+            "[prepareWindowsAppResources] staged mpv-2.dll " +
+                "(${outDir.resolve("mpv-2.dll").length() / (1024 * 1024)} MB) → $outDir",
+        )
+    }
+}
+
+/**
+ * Stage Linux libmpv tree into packaging/app-resources/linux/mpv for jpackage deb/rpm/AppImage.
+ * Prefers CI output of scripts/bundle-linux-libmpv.sh (native/linux).
+ */
+tasks.register("prepareLinuxAppResources") {
+    group = "compose desktop"
+    description = "Stage bundled libmpv into packaging/app-resources/linux/mpv for jpackage"
+    val srcLinux = project.file("src/desktopMain/resources/native/linux")
+    val outDir = project.file("packaging/app-resources/linux/mpv")
+    inputs.dir(srcLinux).optional()
+    outputs.dir(outDir)
+    doLast {
+        // Wipe previous stage
+        if (outDir.exists()) {
+            outDir.deleteRecursively()
+        }
+        outDir.mkdirs()
+
+        val hasBundle = srcLinux.isDirectory && srcLinux.listFiles()?.any {
+            it.isFile && it.name.startsWith("libmpv")
+        } == true
+
+        if (!hasBundle) {
+            // Best-effort: run bundle script if system libmpv is present
+            val script = rootProject.file("scripts/bundle-linux-libmpv.sh")
+            if (script.isFile) {
+                logger.lifecycle("[prepareLinuxAppResources] running bundle-linux-libmpv.sh …")
+                exec {
+                    commandLine("bash", script.absolutePath, srcLinux.absolutePath)
+                    isIgnoreExitValue = true
+                }
+            }
+        }
+
+        val ready = srcLinux.isDirectory && srcLinux.listFiles()?.any {
+            it.isFile && it.name.startsWith("libmpv")
+        } == true
+        if (!ready) {
+            logger.warn(
+                "[prepareLinuxAppResources] no native/linux libmpv bundle — " +
+                    "run scripts/bundle-linux-libmpv.sh (apt/dnf install libmpv first)",
+            )
+            return@doLast
+        }
+
+        copy {
+            from(srcLinux) {
+                exclude("README.txt")
+            }
+            into(outDir)
+        }
+        val count = outDir.listFiles()?.size ?: 0
+        val mb = outDir.walkTopDown().filter { it.isFile }.sumOf { it.length() } / (1024 * 1024)
+        logger.lifecycle("[prepareLinuxAppResources] staged $count files (${mb} MB) → $outDir")
+        require(outDir.resolve("libmpv.so.2").exists() || outDir.listFiles()?.any { it.name.startsWith("libmpv") } == true) {
+            "prepareLinuxAppResources: libmpv missing under $outDir"
+        }
+    }
+}
+
+// Wire resource staging before every desktop package path
+tasks.matching {
+    it.name in setOf(
+        "createDistributable",
+        "packageMsi", "packageExe", "packageDeb", "packageRpm",
+        "packageReleaseMsi", "packageReleaseExe", "packageReleaseDeb", "packageReleaseRpm",
+        "prepareAppImageDir", "buildLinuxAppImage", "createPortableZip",
+    )
+}.configureEach {
+    val osName = System.getProperty("os.name").lowercase()
+    when {
+        "win" in osName -> dependsOn("prepareWindowsAppResources")
+        "linux" in osName -> dependsOn("prepareLinuxAppResources")
+    }
+}
+
+// Inject natives into the app image *before* jpackage packs MSI/EXE (doFirst),
+// and again after createDistributable (doLast). setup.exe was ~150MB without mpv
+// because inject only ran after packageExe had already frozen the payload.
 tasks.matching {
     it.name == "createDistributable" ||
         it.name == "packageMsi" ||
@@ -1014,6 +1203,14 @@ tasks.matching {
         it.name == "packageReleaseDeb" ||
         it.name == "packageReleaseRpm"
 }.configureEach {
+    doFirst {
+        val osName = System.getProperty("os.name").lowercase()
+        val roots = project.desktopAppImageRoots().filter { it.isDirectory }
+        when {
+            "win" in osName -> roots.forEach { project.injectWindowsNativeLibs(it) }
+            "linux" in osName -> roots.forEach { project.injectLinuxNativeLibs(it) }
+        }
+    }
     doLast {
         val osName = System.getProperty("os.name").lowercase()
         val roots = project.desktopAppImageRoots().filter { it.isDirectory }
@@ -1032,6 +1229,23 @@ tasks.named("createPortableZip").configure {
         when {
             "win" in osName -> roots.forEach { project.injectWindowsNativeLibs(it) }
             "linux" in osName -> roots.forEach { project.injectLinuxNativeLibs(it) }
+        }
+    }
+}
+
+// createWindowsPortableZip (cross-build): only one mpv-2.dll at zip root
+tasks.named("createWindowsPortableZip").configure {
+    doFirst {
+        val nativeDir = project.file("src/desktopMain/resources/native")
+        val lib = nativeDir.resolve("libmpv-2.dll")
+        val mpv = nativeDir.resolve("mpv-2.dll")
+        if (!mpv.exists() && lib.exists()) {
+            lib.copyTo(mpv, overwrite = true)
+        }
+        // Drop the duplicate fat lib so the zip doesn't ship 2× ~112MB
+        if (mpv.exists() && lib.exists() && mpv.absolutePath != lib.absolutePath) {
+            lib.delete()
+            logger.lifecycle("[createWindowsPortableZip] removed duplicate libmpv-2.dll (keeping mpv-2.dll only)")
         }
     }
 }

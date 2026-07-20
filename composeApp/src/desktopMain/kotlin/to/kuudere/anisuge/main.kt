@@ -11,13 +11,14 @@ import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import com.r3ap3redit.anisurgex.platform.LocalWindowScope
 import com.r3ap3redit.anisurgex.platform.LocalWindowState
-import com.r3ap3redit.anisurgex.platform.centerWindowOnScreen
+import com.r3ap3redit.anisurgex.platform.forceInitialFloatingWindow
 import anisurge.composeapp.generated.resources.Res
 import anisurge.composeapp.generated.resources.logo
 import org.jetbrains.compose.resources.painterResource
 import com.r3ap3redit.anisurgex.platform.DiscordRichPresenceManager
 import com.sun.jna.Native
 import com.sun.jna.Library
+import androidx.compose.ui.window.WindowPlacement
 
 private interface CLib : Library {
     fun setlocale(category: Int, locale: String?): String?
@@ -59,9 +60,11 @@ fun main() = application {
         exitApplication()
     }
 
-    // Start floating and centered — not maximized/fullscreen. Hard-coded (0,0) on
-    // multi-monitor / high-DPI Windows looks like a full-screen strip shifted right.
+    // Always start floating 1280×800 centered — never use the first-frame size if
+    // Windows/jpackage opened the window already work-area sized (looks "maximized"
+    // and breaks minimize / restore).
     val windowState = rememberWindowState(
+        placement = WindowPlacement.Floating,
         position = WindowPosition.Aligned(Alignment.Center),
         size = DpSize(1280.dp, 800.dp),
     )
@@ -80,13 +83,9 @@ fun main() = application {
             window.background = java.awt.Color(0x0A, 0x0A, 0x0A)
         } catch (_: Exception) {
         }
-        // Second pass: AWT center on the monitor that hosts the window (DPI-safe).
         LaunchedEffect(Unit) {
             try {
-                // Prefer pixel size already applied by Compose; fall back to defaults.
-                val w = window.width.takeIf { it > 100 } ?: 1280
-                val h = window.height.takeIf { it > 100 } ?: 800
-                centerWindowOnScreen(window, w, h)
+                forceInitialFloatingWindow(window, windowState, preferredWidth = 1280, preferredHeight = 800)
             } catch (_: Exception) {
             }
         }
