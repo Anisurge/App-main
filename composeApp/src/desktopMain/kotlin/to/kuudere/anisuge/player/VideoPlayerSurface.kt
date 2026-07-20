@@ -64,7 +64,8 @@ actual fun VideoPlayerSurface(
             val os = System.getProperty("os.name").orEmpty().lowercase()
             when {
                 "linux" in os ->
-                    "Install the system player library, then restart Anisurge:\n\n" +
+                    "Release builds ship libmpv under lib/mpv/ — reinstall the app if that folder is missing.\n\n" +
+                        "Or install the system library and restart:\n" +
                         "  Fedora / RHEL:  sudo dnf install mpv-libs\n" +
                         "  Debian / Ubuntu: sudo apt install libmpv2  (or libmpv1)\n" +
                         "  Arch:           sudo pacman -S mpv"

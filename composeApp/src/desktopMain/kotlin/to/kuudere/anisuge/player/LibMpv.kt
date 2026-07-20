@@ -157,11 +157,41 @@ internal interface LibMpv : Library {
                 println("[LibMpv] no Windows mpv-2.dll found beside app — reinstall or place mpv-2.dll next to AniSurgeX.exe")
             }
 
-            // 1b. Linux: distro packages rarely expose unversioned libmpv.so to the dynamic
-            // linker without -devel. Probe common absolute paths used by Fedora/RHEL/Debian/
-            // Arch/Flatpak runtimes, plus LD_LIBRARY_PATH entries.
+            // 1b. Linux: prefer *bundled* lib/mpv (shipped like Windows mpv-2.dll), then
+            // system paths (Fedora mpv-libs / Debian libmpv2), then LD_LIBRARY_PATH.
             if ("linux" in osName) {
+                val soNames = listOf("libmpv.so.2", "libmpv.so", "libmpv.so.1")
+                fun File.withSos(): List<String> = soNames.map { resolve(it).absolutePath }
                 val linuxCandidates = buildList {
+                    // jpackage / AppImage: …/lib/mpv next to lib/runtime + lib/app
+                    System.getProperty("java.home")?.let { home ->
+                        val h = File(home) // …/lib/runtime or …/runtime
+                        addAll(h.resolve("../mpv").withSos())
+                        addAll(h.resolve("../../lib/mpv").withSos())
+                        addAll(h.resolve("../lib/mpv").withSos())
+                        addAll(h.resolve("../../lib/app/resources/native").withSos())
+                    }
+                    System.getProperty("compose.application.resources.dir")?.let { res ->
+                        addAll(File(res).withSos())
+                        addAll(File(res, "native").withSos())
+                        addAll(File(res, "native/linux").withSos())
+                    }
+                    System.getProperty("user.dir")?.let { dir ->
+                        val d = File(dir)
+                        addAll(d.resolve("lib/mpv").withSos())
+                        addAll(d.resolve("native").withSos())
+                        addAll(d.resolve("native/linux").withSos())
+                    }
+                    runCatching {
+                        val loc = LibMpv::class.java.protectionDomain?.codeSource?.location
+                        val jarDir = loc?.toURI()?.let { File(it) }?.parentFile // …/lib/app
+                        if (jarDir != null) {
+                            addAll(jarDir.resolve("resources/native").withSos())
+                            addAll(jarDir.resolve("../mpv").withSos())
+                            jarDir.parentFile?.let { addAll(it.resolve("mpv").withSos()) }
+                        }
+                    }
+                    // Distro packages
                     addAll(
                         listOf(
                             "/usr/lib64/libmpv.so.2",
@@ -180,25 +210,23 @@ internal interface LibMpv : Library {
                             "/usr/local/lib64/libmpv.so.2",
                         ),
                     )
-                    // Also honor LD_LIBRARY_PATH (AppImage / custom installs)
                     System.getenv("LD_LIBRARY_PATH")
                         ?.split(':')
                         ?.filter { it.isNotBlank() }
-                        ?.forEach { dir ->
-                            add("$dir/libmpv.so.2")
-                            add("$dir/libmpv.so.1")
-                            add("$dir/libmpv.so")
-                        }
+                        ?.forEach { dir -> addAll(File(dir).withSos()) }
                 }
                 for (path in linuxCandidates.distinct()) {
-                    if (java.io.File(path).exists()) {
+                    if (File(path).isFile) {
                         tryLoad(path)?.let {
-                            println("[LibMpv] loaded Linux system libmpv from $path")
+                            println("[LibMpv] loaded Linux libmpv from $path")
                             return it
                         }
                     }
                 }
-                println("[LibMpv] no system libmpv found — install mpv-libs (Fedora) or libmpv (Debian/Ubuntu)")
+                println(
+                    "[LibMpv] no libmpv found — reinstall the app (bundled lib/mpv) " +
+                        "or: sudo dnf install mpv-libs / sudo apt install libmpv2",
+                )
             }
 
             // 1c. macOS: JNA's default search path does NOT include Homebrew's

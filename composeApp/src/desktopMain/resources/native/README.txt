@@ -38,22 +38,33 @@ Without this DLL on Windows, video playback cannot start.
 
 Linux
 -----
-Prefer the distro package (recommended). The app loads versioned SONAMEs
-such as /usr/lib64/libmpv.so.2 automatically.
+Release packages (deb / rpm / AppImage / portable) ship a bundled tree at:
 
-  Fedora / RHEL / CentOS:
-    sudo dnf install mpv-libs
+  <app>/lib/mpv/libmpv.so.2   (+ codec deps)
 
-  Debian / Ubuntu:
-    sudo apt install libmpv2
-    # older releases may use: sudo apt install libmpv1
+Built on CI via:
 
-  Arch / Manjaro:
-    sudo pacman -S mpv
+  scripts/bundle-linux-libmpv.sh composeApp/src/desktopMain/resources/native/linux
 
-Optional: place libmpv.so.2 (and its deps) in this native/ folder to bundle
-it with the app. A full self-contained bundle also needs libass, ffmpeg/libav*,
-etc. — distro packages are much simpler.
+Gradle injects that folder into the jpackage image and launchers set
+LD_LIBRARY_PATH so deps resolve (same idea as Windows mpv-2.dll).
+
+Local packaging (from a machine with libmpv installed):
+
+  # Fedora
+  sudo dnf install mpv-libs patchelf
+  # Debian/Ubuntu
+  sudo apt install libmpv2 patchelf
+
+  ./scripts/bundle-linux-libmpv.sh
+  ./gradlew :composeApp:createPortableZip
+
+Fallback if the bundle is missing: install the distro package and the app
+still probes /usr/lib64/libmpv.so.2 etc.
+
+  Fedora:  sudo dnf install mpv-libs
+  Debian:  sudo apt install libmpv2
+  Arch:    sudo pacman -S mpv
 
 macOS
 -----

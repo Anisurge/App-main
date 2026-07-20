@@ -50,8 +50,11 @@ signing/*.pfx
 # Large Binaries
 **/*.dll
 **/*.so
+**/*.so.*
 **/*.dylib
 **/*.exe
+# CI/local libmpv tree (scripts/bundle-linux-libmpv.sh) — ~150MB, not for git
+composeApp/src/desktopMain/resources/native/linux/
 
 # Android specifics
 .externalNativeBuild

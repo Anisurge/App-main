@@ -1,3 +1,7 @@
 #!/bin/sh
 SELF=$(dirname "$(readlink -f "$0")")
+# Bundled libmpv (+ codecs) shipped under lib/mpv — same idea as Windows mpv-2.dll
+if [ -d "$SELF/lib/mpv" ]; then
+  export LD_LIBRARY_PATH="$SELF/lib/mpv${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+fi
 exec "$SELF/bin/Anisurge" "$@"
