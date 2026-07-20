@@ -2775,7 +2775,8 @@ fun WatchVideoPlayer(
         Box(modifier = modifier) {
             WatchLoadingChrome(
                 message = uiState.loadingMessage ?: "Fetching stream…",
-                detail = "Connecting to server",
+                detail = uiState.serverFailoverStatus?.message?.takeIf { it.isNotBlank() }
+                    ?: "Connecting to server",
                 onBack = onBack,
                 onExit = onExit,
                 showSettings = true,
@@ -3184,6 +3185,7 @@ fun WatchVideoPlayer(
             }
 
             // Resilient server watchdog: fail over if stream never starts, stalls buffering, or freezes.
+            // Cold HLS (proxy rewrite + first segments) often needs >8s — don't thrash servers mid-open.
             LaunchedEffect(uiState.currentServer, uiState.currentEpisodeNumber, uiState.streamingData) {
                 if (uiState.offlinePath != null) return@LaunchedEffect
                 val server = uiState.currentServer
@@ -3192,6 +3194,7 @@ fun WatchVideoPlayer(
                 println("[WatchScreen] Server Watchdog started for server '$server' (ep ${uiState.currentEpisodeNumber})")
                 var stuckDurationMs = 0L
                 var lastRecordedPos = playerState.position
+                var lastBufferedPos = playerState.bufferedPosition
 
                 while (coroutineContext.isActive && uiState.currentServer == server) {
                     kotlinx.coroutines.delay(1000)
@@ -3206,12 +3209,18 @@ fun WatchVideoPlayer(
                     val isPlaying = playerState.isPlaying
                     val isBuffering = playerState.isBuffering || neverLoaded
                     val hasStream = uiState.streamingData != null
+                    val bufferedNow = playerState.bufferedPosition
+                    // Buffer/cache still growing → stream is alive; reset stall timer.
+                    val bufferMakingProgress = bufferedNow > lastBufferedPos + 0.25
+                    lastBufferedPos = bufferedNow
 
                     // 1. Stream URL ready but no first frame / never FILE_LOADED
                     val isStuckStarting = hasStream && currentPos <= 0.5 &&
-                        (neverLoaded || !isPlaying || isBuffering || playerState.duration <= 0.0)
-                    // 2. Continuous buffering mid-stream
-                    val isStuckBuffering = isBuffering && currentPos > 0.5 && playerState.hasLoadedMedia
+                        (neverLoaded || !isPlaying || isBuffering || playerState.duration <= 0.0) &&
+                        !bufferMakingProgress
+                    // 2. Continuous buffering mid-stream with no forward buffer growth
+                    val isStuckBuffering = isBuffering && currentPos > 0.5 && playerState.hasLoadedMedia &&
+                        !bufferMakingProgress
                     // 3. Position frozen while marked playing
                     val isFrozen = isPlaying && !playerState.isBuffering && currentPos > 0.5 &&
                         kotlin.math.abs(currentPos - lastRecordedPos) < 0.1
@@ -3221,10 +3230,18 @@ fun WatchVideoPlayer(
                         println(
                             "[WatchScreen] Watchdog: server '$server' stuck for ${stuckDurationMs / 1000}s " +
                                 "(starting=$isStuckStarting, buffering=$isStuckBuffering, frozen=$isFrozen, " +
-                                "pos=$currentPos playing=$isPlaying buffering=${playerState.isBuffering} loaded=${playerState.hasLoadedMedia})",
+                                "pos=$currentPos playing=$isPlaying isBuf=${playerState.isBuffering} " +
+                                "loaded=${playerState.hasLoadedMedia} buffered=$bufferedNow)",
                         )
-                        // Fail over faster before first frame (8s still allows slow HLS open)
-                        val limitMs = if (neverLoaded) 8000L else 5000L
+                        // Cold open: proxied Anitaku HLS often needs 15–25s (playlist + PNG-TS).
+                        // Mid-play stall: 10s.
+                        val usesLocalProxy = playbackUrl.contains("127.0.0.1") ||
+                            playbackUrl.contains("/proxy/")
+                        val limitMs = when {
+                            neverLoaded && usesLocalProxy -> 28_000L
+                            neverLoaded -> 18_000L
+                            else -> 10_000L
+                        }
                         if (stuckDurationMs >= limitMs) {
                             println(
                                 "[WatchScreen] Watchdog TRIGGERED! Server '$server' stalled >${limitMs / 1000}s. " +

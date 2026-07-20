@@ -867,16 +867,25 @@ class WatchViewModel(
 
         val initialServerLabel = serverRepository.getServerById(serverName)?.label ?: serverName.uppercase()
         _uiState.update { state ->
+            // Don't invent a failover pill on first try — only keep one if auto-switch already started.
+            val failover = state.serverFailoverStatus?.let { prev ->
+                if (prev.isAutoSwitching || prev.failedServer.isNotBlank()) {
+                    prev.copy(
+                        nextServer = initialServerLabel,
+                        isAutoSwitching = true,
+                        message = if (prev.failedServer.isNotBlank()) {
+                            "${prev.failedServer} failed — trying $initialServerLabel…"
+                        } else {
+                            "Testing $initialServerLabel…"
+                        },
+                    )
+                } else prev
+            }
             state.copy(
                 isLoadingVideo = true,
                 currentServer = serverName,
                 loadingMessage = "Testing server $initialServerLabel...",
-                serverFailoverStatus = state.serverFailoverStatus ?: ServerFailoverStatus(
-                    failedServer = "",
-                    nextServer = initialServerLabel,
-                    isAutoSwitching = true,
-                    message = "Testing $initialServerLabel…",
-                ),
+                serverFailoverStatus = failover,
             )
         }
 
@@ -1097,16 +1106,17 @@ class WatchViewModel(
 
                 val currentServerLabel = serverRepository.getServerById(serverName)?.label ?: serverName.uppercase()
                 _uiState.update { state ->
-                    // Stream URL is ready. If we were auto-failing over (Miruro → Anikage), mark
-                    // connected so the pill can clear — do not leave isAutoSwitching stuck true.
+                    // Stream *URL* ready ≠ frames on screen. Keep a soft "opening" pill during
+                    // failover instead of flashing "Connected" then switching again 8s later.
                     val prevFailover = state.serverFailoverStatus
                     val failoverStatus = when {
-                        prevFailover != null && prevFailover.failedServer.isNotBlank() ->
+                        prevFailover != null &&
+                            (prevFailover.isAutoSwitching || prevFailover.failedServer.isNotBlank()) ->
                             ServerFailoverStatus(
-                                failedServer = "",
+                                failedServer = prevFailover.failedServer,
                                 nextServer = currentServerLabel,
-                                isAutoSwitching = false,
-                                message = "Connected to $currentServerLabel",
+                                isAutoSwitching = true,
+                                message = "Opening $currentServerLabel…",
                             )
                         // First load without failover: no pill (spinner on player is enough)
                         else -> null
@@ -1790,11 +1800,29 @@ class WatchViewModel(
     }
 
     fun onPlaybackStarted(serverName: String) {
-        // Real playback — clear fail list for this episode and hide pill.
+        // Real frames — clear fail list. Flash Connected only after a real failover, not first try.
         failedAutoServersThisEpisode.clear()
+        val label = serverRepository.getServerById(serverName)?.label
+            ?: serverName.takeIf { it.isNotBlank() }?.uppercase()
+            ?: ""
         _uiState.update { state ->
-            if (state.serverFailoverStatus == null) return@update state
-            state.copy(serverFailoverStatus = null)
+            val prev = state.serverFailoverStatus ?: return@update state
+            val cameFromFailover = prev.failedServer.isNotBlank() ||
+                prev.message.contains("failed", ignoreCase = true) ||
+                prev.message.contains("switching", ignoreCase = true) ||
+                prev.message.contains("trying", ignoreCase = true) ||
+                prev.message.contains("Opening", ignoreCase = true)
+            if (!cameFromFailover) {
+                return@update state.copy(serverFailoverStatus = null)
+            }
+            state.copy(
+                serverFailoverStatus = ServerFailoverStatus(
+                    failedServer = "",
+                    nextServer = label,
+                    isAutoSwitching = false,
+                    message = "Connected to $label",
+                ),
+            )
         }
     }
 

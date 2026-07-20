@@ -1,5 +1,6 @@
 package com.r3ap3redit.anisurgex.player
 
+import com.sun.jna.Library
 import com.sun.jna.Pointer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -8,6 +9,10 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+private interface CSetenv : Library {
+    fun setenv(name: String, value: String, overwrite: Int): Int
+}
 
 /**
  * Kotlin wrapper around LibMpv.
@@ -113,6 +118,43 @@ internal class MpvPlayer(
     }
 
     /**
+     * Bundled libpipewire (pulled in by libmpv's ldd) lacks SPA plugins. Point PipeWire at the
+     * system spa-0.2 tree so any leftover pipewire AO path can still open an audio device.
+     */
+    private fun ensureSpaPluginDir() {
+        if (!System.getenv("SPA_PLUGIN_DIR").isNullOrBlank()) return
+        val candidates = listOf(
+            "/usr/lib64/spa-0.2",
+            "/usr/lib/spa-0.2",
+            "/usr/lib/x86_64-linux-gnu/spa-0.2",
+        )
+        val dir = candidates.firstOrNull { java.io.File(it, "support/libspa-support.so").isFile }
+            ?: return
+        try {
+            // libc setenv so native PipeWire sees it before ao init (JVM getenv map stays as-is).
+            val libc = com.sun.jna.Native.load("c", CSetenv::class.java) as CSetenv
+            val rc = libc.setenv("SPA_PLUGIN_DIR", dir, 1)
+            println("[MpvPlayer] SPA_PLUGIN_DIR=$dir (setenv=$rc)")
+        } catch (e: Exception) {
+            println("[MpvPlayer] could not set SPA_PLUGIN_DIR ($dir): ${e.message}")
+        }
+    }
+
+    private fun logAudioState(mpv: LibMpv, handle: Pointer, where: String) {
+        fun prop(name: String): String {
+            val p = mpv.mpv_get_property_string(handle, name) ?: return "?"
+            val v = p.getString(0) ?: "?"
+            mpv.mpv_free(p)
+            return v
+        }
+        println(
+            "[MpvPlayer] audio@$where ao=${prop("current-ao")} aid=${prop("aid")} " +
+                "mute=${prop("mute")} volume=${prop("volume")} " +
+                "codec=${prop("audio-codec")} out=${prop("audio-params/format")}",
+        )
+    }
+
+    /**
      * Create the mpv handle, set ALL options BEFORE initialising,
      * then start playback. This is the correct libmpv lifecycle.
      */
@@ -160,12 +202,28 @@ internal class MpvPlayer(
         }
         r = mpv.mpv_set_option_string(handle, "mute", if (config.muted) "yes" else "no")
         println("[MpvPlayer] set mute → $r")
+        // Always start at full volume (UI state is 0–130; mpv default is 100).
+        r = mpv.mpv_set_option_string(handle, "volume", state.volume.toInt().coerceIn(0, 130).toString())
+        println("[MpvPlayer] set volume=${state.volume.toInt()} → $r")
         r = mpv.mpv_set_option_string(handle, "loop-file", if (config.loop) "inf" else "no")
         println("[MpvPlayer] set loop-file → $r")
 
-        // Reduce terminal noise — suppress ffmpeg PPS/SPS spam
+        // Linux: bundled libpipewire (via LD_LIBRARY_PATH for libmpv) is incomplete — no SPA
+        // plugins → "pw.loop can't make support.system handle" and silent video.
+        // Prefer Pulse (PipeWire-pulse socket) then ALSA; never rely on broken ao=pipewire first.
+        val isLinux = System.getProperty("os.name").orEmpty().lowercase().contains("linux")
+        if (isLinux && !config.muted) {
+            // Hint SPA plugins for any code path that still loads pipewire.
+            ensureSpaPluginDir()
+            r = mpv.mpv_set_option_string(handle, "ao", "pulse,alsa,jack,pipewire,null")
+            println("[MpvPlayer] set ao=pulse,alsa,jack,pipewire,null → $r")
+            // Select first audio track automatically if present.
+            mpv.mpv_set_option_string(handle, "aid", "auto")
+        }
+
+        // Reduce terminal noise — suppress ffmpeg PPS/SPS spam; keep ao/audio warnings visible.
         mpv.mpv_set_option_string(handle, "terminal", "yes")
-        mpv.mpv_set_option_string(handle, "msg-level", "all=error,ffmpeg=fatal,osc=warn")
+        mpv.mpv_set_option_string(handle, "msg-level", "all=error,ao=v,audio=v,ffmpeg=fatal,osc=warn")
 
         // Subtitle options
         mpv.mpv_set_option_string(handle, "sub-auto", "fuzzy")
@@ -409,6 +467,43 @@ internal class MpvPlayer(
         // Dedicated position polling loop since MPV_EVENT_TICK can be unreliable
         scope.launch {
             while (isActive && ctx != null) {
+                // Always poll cache/buffering (including cold open) so the server watchdog
+                // can see demux progress before FILE_LOADED / isPlaying.
+                val bufPtr = mpv.mpv_get_property_string(handle, "paused-for-cache")
+                val seekPtr = mpv.mpv_get_property_string(handle, "seeking")
+                val idlePtr = mpv.mpv_get_property_string(handle, "core-idle")
+                var isBuf = !fileLoaded
+                if (bufPtr != null) {
+                    isBuf = isBuf || bufPtr.getString(0) == "yes"
+                    mpv.mpv_free(bufPtr)
+                }
+                if (seekPtr != null) {
+                    isBuf = isBuf || seekPtr.getString(0) == "yes"
+                    mpv.mpv_free(seekPtr)
+                }
+                if (idlePtr != null) {
+                    // core-idle=yes while opening/buffering with nothing to display yet
+                    if (!fileLoaded && idlePtr.getString(0) == "yes") isBuf = true
+                    mpv.mpv_free(idlePtr)
+                }
+                withContext(Dispatchers.Main) { state.isBuffering = isBuf }
+
+                val cacheTimePtr = mpv.mpv_get_property_string(handle, "demuxer-cache-time")
+                val cacheDurPtr = mpv.mpv_get_property_string(handle, "demuxer-cache-duration")
+                val cacheTime = cacheTimePtr?.getString(0)?.toDoubleOrNull()
+                val cacheDur = cacheDurPtr?.getString(0)?.toDoubleOrNull()
+                if (cacheTimePtr != null) mpv.mpv_free(cacheTimePtr)
+                if (cacheDurPtr != null) mpv.mpv_free(cacheDurPtr)
+                if (cacheTime != null || cacheDur != null) {
+                    val pos = state.position
+                    val bufferedPos = when {
+                        cacheTime != null && cacheTime > 0 -> pos + cacheTime
+                        cacheDur != null && cacheDur > 0 -> pos + cacheDur
+                        else -> pos
+                    }
+                    withContext(Dispatchers.Main) { state.bufferedPosition = bufferedPos }
+                }
+
                 if (state.isPlaying) {
                     val posPtr = mpv.mpv_get_property_string(handle, "time-pos")
                     if (posPtr != null) {
@@ -427,32 +522,6 @@ internal class MpvPlayer(
                             }
                             withContext(Dispatchers.Main) { state.position = pos }
                         }
-                    }
-
-                    val bufPtr = mpv.mpv_get_property_string(handle, "paused-for-cache")
-                    // "seeking" is true when mpv is actively jumping on the timeline
-                    val seekPtr = mpv.mpv_get_property_string(handle, "seeking")
-
-                    var isBuf = false
-                    if (bufPtr != null) {
-                        isBuf = isBuf || bufPtr.getString(0) == "yes"; mpv.mpv_free(bufPtr)
-                    }
-                    if (seekPtr != null) {
-                        isBuf = isBuf || seekPtr.getString(0) == "yes"; mpv.mpv_free(seekPtr)
-                    }
-
-                    // Only show buffering if we are NOT intentionally paused, OR if we are seeking
-                    // Actually, if we are paused, paused-for-cache might still be true if it was buffering when paused
-                    withContext(Dispatchers.Main) { state.isBuffering = isBuf }
-
-                    // Poll buffered position for progress bar (YouTube-style buffer display)
-                    val cacheTimePtr = mpv.mpv_get_property_string(handle, "demuxer-cache-time")
-                    if (cacheTimePtr != null) {
-                        val cacheTime = cacheTimePtr.getString(0).toDoubleOrNull()
-                        mpv.mpv_free(cacheTimePtr)
-                        val pos = state.position
-                        val bufferedPos = if (cacheTime != null && cacheTime > 0) pos + cacheTime else pos
-                        withContext(Dispatchers.Main) { state.bufferedPosition = bufferedPos }
                     }
 
                     val pausePtr = mpv.mpv_get_property_string(handle, "pause")
@@ -536,6 +605,18 @@ internal class MpvPlayer(
                             // Equalizer/vf can be ignored before a file is open — re-apply now.
                             lastSentEnhancements = null
                             lastSentUtilities = null
+                            // Re-assert audio after open (some AOs init late / stay muted on fail-open).
+                            if (!config.muted) {
+                                mpv.mpv_set_property_string(handle, "mute", "no")
+                                mpv.mpv_set_property_string(
+                                    handle,
+                                    "volume",
+                                    state.volume.toInt().coerceIn(0, 130).toString(),
+                                )
+                                lastSentMute = false
+                                lastSentVolume = state.volume
+                            }
+                            logAudioState(mpv, handle, "FILE_LOADED")
                             withContext(Dispatchers.Main) {
                                 state.error = null
                                 state.isPlaying = true
@@ -589,6 +670,20 @@ internal class MpvPlayer(
                                     withContext(Dispatchers.Main) {
                                         state.audioTracks = aTracks
                                         state.subtitleTracks = sTracks
+                                    }
+                                    // If tracks exist but none selected, force first audio track.
+                                    if (aTracks.isNotEmpty() && !config.muted) {
+                                        val aidPtr = mpv.mpv_get_property_string(handle, "aid")
+                                        val aidNow = aidPtr?.getString(0)
+                                        if (aidPtr != null) mpv.mpv_free(aidPtr)
+                                        if (aidNow.isNullOrBlank() || aidNow == "no" || aidNow == "false") {
+                                            val first = aTracks.first().first
+                                            mpv.mpv_set_property_string(handle, "aid", first.toString())
+                                            println("[MpvPlayer] forced aid=$first (was $aidNow)")
+                                            lastSentAudioTrack = first
+                                        }
+                                    } else if (aTracks.isEmpty()) {
+                                        println("[MpvPlayer] WARNING: no audio tracks in stream")
                                     }
                                 }
                             } catch (e: Exception) {
@@ -685,14 +780,14 @@ internal class MpvPlayer(
 
                 state.selectedAudioTrack?.let { aid ->
                     if (aid != lastSentAudioTrack) {
-                        mpv.mpv_set_option_string(handle, "aid", aid.toString())
+                        mpv.mpv_set_property_string(handle, "aid", aid.toString())
                         lastSentAudioTrack = aid
                     }
                 }
 
                 state.selectedSubtitleTrack?.let { sid ->
                     if (sid != lastSentSubTrack) {
-                        mpv.mpv_set_option_string(handle, "sid", sid.toString())
+                        mpv.mpv_set_property_string(handle, "sid", sid.toString())
                         lastSentSubTrack = sid
                     }
                 }
@@ -703,7 +798,8 @@ internal class MpvPlayer(
                 }
 
                 if (state.isMuted != lastSentMute) {
-                    mpv.mpv_set_option_string(handle, "mute", if (state.isMuted) "yes" else "no")
+                    // Runtime mute must use property API (option_string is pre-init only).
+                    mpv.mpv_set_property_string(handle, "mute", if (state.isMuted) "yes" else "no")
                     lastSentMute = state.isMuted
                 }
 
