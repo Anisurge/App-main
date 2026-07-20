@@ -67,6 +67,8 @@ fun ShopSettingsTab(
     onKindChange: (String) -> Unit,
     onPurchase: (String) -> Unit,
     modifier: Modifier = Modifier,
+    /** False on mobile detail — outer bar already shows title + back. */
+    showPageHeader: Boolean = true,
 ) {
     val gridState = rememberLazyGridState()
 
@@ -114,6 +116,7 @@ fun ShopSettingsTab(
                 onKindChange = onKindChange,
                 onRefresh = onRefresh,
                 isRefreshing = uiState.isLoadingShop,
+                showPageHeader = showPageHeader,
             )
         }
 
@@ -180,15 +183,62 @@ private fun ShopHeader(
     onKindChange: (String) -> Unit,
     onRefresh: () -> Unit,
     isRefreshing: Boolean,
+    showPageHeader: Boolean = true,
 ) {
     val isStickers = kind == "sticker"
     Column(modifier = Modifier.fillMaxWidth()) {
-        SettingsPageHeader(
-            title = if (isStickers) "Stickers" else "Store",
-            subtitle = if (isStickers) "For chat and comments" else "Frames for profile and chat",
-            icon = Icons.Default.ShoppingBag,
-            iconColor = Color(0xFFEC4899),
-            trailing = {
+        if (showPageHeader) {
+            SettingsPageHeader(
+                title = if (isStickers) "Stickers" else "Store",
+                subtitle = if (isStickers) "For chat and comments" else "Frames for profile and chat",
+                icon = Icons.Default.ShoppingBag,
+                iconColor = Color(0xFFEC4899),
+                trailing = {
+                    IconButton(
+                        onClick = onRefresh,
+                        enabled = !isRefreshing,
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .border(0.5.dp, BORDER, RoundedCornerShape(10.dp))
+                            .background(BG_CARD),
+                    ) {
+                        if (isRefreshing) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                color = ACCENT,
+                                strokeWidth = 2.dp,
+                            )
+                        } else {
+                            Icon(
+                                Icons.Default.Refresh,
+                                contentDescription = "Refresh store",
+                                tint = MUTED,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                },
+            )
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            BerryIcon(size = 18.dp)
+            Text(
+                "${formatBerries(balance)} Berries",
+                color = ShopBerryGoldDim,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Spacer(Modifier.weight(1f))
+            // Refresh lives here when page header is hidden (mobile detail chrome).
+            if (!showPageHeader) {
                 IconButton(
                     onClick = onRefresh,
                     enabled = !isRefreshing,
@@ -213,21 +263,7 @@ private fun ShopHeader(
                         )
                     }
                 }
-            },
-        )
-
-        Row(
-            modifier = Modifier.padding(bottom = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            BerryIcon(size = 18.dp)
-            Text(
-                "${formatBerries(balance)} Berries",
-                color = ShopBerryGoldDim,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-            )
+            }
         }
 
         SettingsSegmentControl(

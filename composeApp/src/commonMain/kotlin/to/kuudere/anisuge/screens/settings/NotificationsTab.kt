@@ -44,7 +44,8 @@ fun NotificationsTab(
     onEnabledChange: (Boolean) -> Unit,
     onNewEpisodesChange: (Boolean) -> Unit,
     onReminderMinutesChange: (Int) -> Unit,
-    onSave: () -> Unit
+    onSave: () -> Unit,
+    showPageHeader: Boolean = true,
 ) {
     val strings = LocalAppStrings.current
     var requestingPermission by remember { mutableStateOf(false) }
@@ -62,12 +63,14 @@ fun NotificationsTab(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        SettingsPageHeader(
-            title = strings.notifications,
-            subtitle = "Episode alerts and reminder timing",
-            icon = Icons.Default.NotificationsActive,
-            iconColor = Color(0xFFF97316),
-        )
+        if (showPageHeader) {
+            SettingsPageHeader(
+                title = strings.notifications,
+                subtitle = "Episode alerts and reminder timing",
+                icon = Icons.Default.NotificationsActive,
+                iconColor = Color(0xFFF97316),
+            )
+        }
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(

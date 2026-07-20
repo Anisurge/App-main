@@ -87,6 +87,7 @@ fun SecurityTab(
     onRegenerateBackupCodes: () -> Unit,
     onDismissBackupCodes: () -> Unit,
     errorMessage: String?,
+    showPageHeader: Boolean = true,
 ) {
     val clipboard = LocalClipboardManager.current
     var copiedHint by remember { mutableStateOf<String?>(null) }
@@ -101,12 +102,14 @@ fun SecurityTab(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        SettingsPageHeader(
-            title = "Security",
-            subtitle = "Device lock and two-factor authentication",
-            icon = Icons.Default.Shield,
-            iconColor = Color(0xFFEF4444),
-        )
+        if (showPageHeader) {
+            SettingsPageHeader(
+                title = "Security",
+                subtitle = "Device lock and two-factor authentication",
+                icon = Icons.Default.Shield,
+                iconColor = Color(0xFFEF4444),
+            )
+        }
 
         // ── Device lock ───────────────────────────────────────────────────
         SectionHeader(icon = Icons.Default.Fingerprint, title = "Device lock")

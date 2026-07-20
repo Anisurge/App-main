@@ -39,18 +39,21 @@ fun BerriesSettingsTab(
     onRedeem: () -> Unit,
     onClaimDaily: () -> Unit,
     onBuyPremium: () -> Unit,
+    showPageHeader: Boolean = true,
 ) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(bottom = 24.dp),
     ) {
-        SettingsPageHeader(
-            title = "Berries",
-            subtitle = "Cosmetic currency — earn, buy, or redeem",
-            icon = Icons.Default.Star,
-            iconColor = Color(0xFFF59E0B),
-        )
+        if (showPageHeader) {
+            SettingsPageHeader(
+                title = "Berries",
+                subtitle = "Cosmetic currency — earn, buy, or redeem",
+                icon = Icons.Default.Star,
+                iconColor = Color(0xFFF59E0B),
+            )
+        }
 
         BerriesBalanceCard(
             balance = uiState.shopCoins,

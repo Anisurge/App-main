@@ -135,6 +135,7 @@ fun ExtensionsSettings(
     repoDialogVisible: Boolean? = null,
     onRepoDialogVisibleChange: ((Boolean) -> Unit)? = null,
     onWatchExtensionEpisode: (sourceId: String, mediaTitle: String, episodeNumber: Int, serverId: String) -> Unit = { _, _, _, _ -> },
+    showPageHeader: Boolean = true,
 ) {
     val manager = AppComponent.extensionManager
     val config by manager.config.collectAsState()
@@ -308,13 +309,15 @@ fun ExtensionsSettings(
     }
 
     Column(modifier = modifier.fillMaxWidth().fillMaxHeight()) {
-        SettingsPageHeader(
-            title = "Extensions",
-            subtitle = "Anisurge .asx packs only (official + community)",
-            icon = Icons.Default.Extension,
-            iconColor = Color(0xFF7C3AED),
-            modifier = Modifier.padding(horizontal = 4.dp),
-        )
+        if (showPageHeader) {
+            SettingsPageHeader(
+                title = "Extensions",
+                subtitle = "Anisurge .asx packs only (official + community)",
+                icon = Icons.Default.Extension,
+                iconColor = Color(0xFF7C3AED),
+                modifier = Modifier.padding(horizontal = 4.dp),
+            )
+        }
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },

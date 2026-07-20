@@ -89,6 +89,7 @@ fun LevelSettingsTab(
     onRefresh: () -> Unit,
     onSaveNameColor: (String?) -> Unit = {},
     onOpenNameColorPicker: () -> Unit = {},
+    showPageHeader: Boolean = true,
 ) {
     val user = uiState.userProfile
 
@@ -100,17 +101,29 @@ fun LevelSettingsTab(
     }
 
     Column(modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
-        SettingsPageHeader(
-            title = "Level",
-            subtitle = "XP, ranks, perks, and leaderboard",
-            icon = Icons.Default.EmojiEvents,
-            iconColor = Color(0xFFEAB308),
-            trailing = {
+        if (showPageHeader) {
+            SettingsPageHeader(
+                title = "Level",
+                subtitle = "XP, ranks, perks, and leaderboard",
+                icon = Icons.Default.EmojiEvents,
+                iconColor = Color(0xFFEAB308),
+                trailing = {
+                    IconButton(onClick = onRefresh) {
+                        Icon(Icons.Default.Refresh, "Refresh", tint = MUTED)
+                    }
+                },
+            )
+        } else {
+            // Mobile: outer bar has title; keep a compact refresh control.
+            Row(
+                Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                horizontalArrangement = Arrangement.End,
+            ) {
                 IconButton(onClick = onRefresh) {
                     Icon(Icons.Default.Refresh, "Refresh", tint = MUTED)
                 }
-            },
-        )
+            }
+        }
 
         if (user == null) {
             Box(Modifier.fillMaxWidth().padding(top = 40.dp), contentAlignment = Alignment.Center) {

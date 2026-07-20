@@ -1599,30 +1599,45 @@ private fun MobileSettingsDetail(
                 if (!isShopTab && !isExtensionsTab) Modifier.verticalScroll(rememberScrollState()) else Modifier,
             ),
     ) {
-        // Header with back
+        // Single mobile chrome: back + title (tabs must not draw SettingsPageHeader again).
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 16.dp, bottom = 8.dp)
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 4.dp, end = 8.dp, top = 12.dp, bottom = 10.dp),
         ) {
             IconButton(onClick = onBack) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                     contentDescription = "Back",
-                    tint = TEXT
+                    tint = TEXT,
                 )
             }
-            Text(
-                navItem?.label ?: "",
-                color = TEXT,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.SemiBold
-            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    navItem?.label ?: "",
+                    color = TEXT,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                navItem?.tab?.let { t ->
+                    val sub = settingsNavSubtitle(t)
+                    if (sub.isNotBlank()) {
+                        Text(
+                            sub,
+                            color = MUTED,
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
             if (isExtensionsTab) {
-                Spacer(Modifier.weight(1f))
                 ExtensionsSettingsButton(
                     Icons.AutoMirrored.Filled.Sort,
                     "Sort & Filter",
-                    onClick = { exSortDialog = true })
+                    onClick = { exSortDialog = true },
+                )
                 Spacer(Modifier.width(8.dp))
                 ExtensionsSettingsButton(Icons.Default.Build, "Runtime", onClick = { exRuntimeDialog = true })
                 Spacer(Modifier.width(8.dp))
@@ -1669,6 +1684,7 @@ private fun MobileSettingsDetail(
                     onKindChange = viewModel::setShopKind,
                     onPurchase = viewModel::purchaseShopItem,
                     modifier = Modifier.fillMaxSize(),
+                    showPageHeader = false,
                 )
 
                 is SettingsTab.Berries -> BerriesSettingsTab(
@@ -1677,6 +1693,7 @@ private fun MobileSettingsDetail(
                     onRedeem = viewModel::redeemShopCode,
                     onClaimDaily = viewModel::claimDailyReward,
                     onBuyPremium = { viewModel.startBerryPurchase(uriHandler::openUri) },
+                    showPageHeader = false,
                 )
 
                 is SettingsTab.Level -> LevelSettingsTab(
@@ -1685,6 +1702,7 @@ private fun MobileSettingsDetail(
                     onRefresh = { viewModel.onTabSelected(SettingsTab.Level) },
                     onSaveNameColor = viewModel::saveNameColor,
                     onOpenNameColorPicker = { viewModel.setNameColorPickerOpen(true) },
+                    showPageHeader = false,
                 )
 
                 is SettingsTab.Preferences -> MobilePreferencesContent(
@@ -1718,6 +1736,7 @@ private fun MobileSettingsDetail(
                     onCompactCardsChange = viewModel::setCompactCards,
                     onShowScoreBadgesChange = viewModel::setShowScoreBadges,
                     onHomeDesignChange = viewModel::setHomeDesign,
+                    showPageHeader = false,
                 )
 
                 is SettingsTab.Sync -> SyncTab(
@@ -1731,6 +1750,7 @@ private fun MobileSettingsDetail(
                     onSyncToMAL = viewModel::syncAllToMAL,
                     onSyncToAniList = viewModel::syncAllToAniList,
                     onAutoSyncChange = viewModel::setTrackerAutoSync,
+                    showPageHeader = false,
                 )
 
                 is SettingsTab.Backup -> BackupTab(
@@ -1738,6 +1758,7 @@ private fun MobileSettingsDetail(
                     onCreateBackup = viewModel::createBackup,
                     onRestoreBackup = viewModel::restoreBackup,
                     onBackupError = viewModel::reportBackupError,
+                    showPageHeader = false,
                 )
 
                 is SettingsTab.Connect -> ConnectTab(
@@ -1754,6 +1775,7 @@ private fun MobileSettingsDetail(
                     onDisconnectLunar = viewModel::disconnectLunar,
                     onImportLunar = viewModel::importLibraryFromLunar,
                     onExportLunar = viewModel::exportLibraryToLunar,
+                    showPageHeader = false,
                 )
 
                 is SettingsTab.Discord -> {
@@ -1765,6 +1787,7 @@ private fun MobileSettingsDetail(
                         onRefreshConnection = viewModel::refreshDiscordConnection,
                         onConnectDiscordChannel = { viewModel.connectDiscordAccount { url -> openUrl(url) } },
                         onDisconnectDiscordChannel = viewModel::disconnectDiscordAccount,
+                        showPageHeader = false,
                     )
                     if (uiState.showDiscordLoginDialog) {
                         DiscordLoginDialog(
@@ -1824,7 +1847,10 @@ private fun MobileSettingsDetail(
                     onRename = viewModel::setServerLabel,
                 )
 
-                is SettingsTab.Status -> StatusTab(onOpenStatus = { uriHandler.openUri(ANISURGE_STATUS_URL) })
+                is SettingsTab.Status -> StatusTab(
+                    onOpenStatus = { uriHandler.openUri(ANISURGE_STATUS_URL) },
+                    showPageHeader = false,
+                )
 
                 is SettingsTab.Extensions -> ExtensionsSettings(
                     modifier = Modifier.fillMaxSize(),
@@ -1834,6 +1860,7 @@ private fun MobileSettingsDetail(
                     onRuntimeDialogVisibleChange = { exRuntimeDialog = it },
                     repoDialogVisible = exRepoDialog,
                     onRepoDialogVisibleChange = { exRepoDialog = it },
+                    showPageHeader = false,
                 )
 
                 is SettingsTab.Notifications -> NotificationsTab(
@@ -1844,7 +1871,8 @@ private fun MobileSettingsDetail(
                     onEnabledChange = viewModel::setNotificationsEnabled,
                     onNewEpisodesChange = viewModel::setNotificationsNewEpisode,
                     onReminderMinutesChange = viewModel::setNotificationReminderMinutes,
-                    onSave = viewModel::saveNotificationPreferences
+                    onSave = viewModel::saveNotificationPreferences,
+                    showPageHeader = false,
                 )
 
                 is SettingsTab.Sessions -> SessionsTab(
@@ -1855,6 +1883,7 @@ private fun MobileSettingsDetail(
                     onRefresh = viewModel::loadAuthSessions,
                     onRevoke = viewModel::revokeAuthSession,
                     onRevokeOthers = viewModel::revokeOtherAuthSessions,
+                    showPageHeader = false,
                 )
 
                 is SettingsTab.Security -> SecurityTab(
@@ -1878,6 +1907,7 @@ private fun MobileSettingsDetail(
                     onRegenerateBackupCodes = viewModel::regenerateTotpBackupCodes,
                     onDismissBackupCodes = viewModel::dismissTotpBackupCodes,
                     errorMessage = uiState.totpErrorMessage,
+                    showPageHeader = false,
                 )
 
                 is SettingsTab.Developer -> DeveloperTab(
@@ -1895,6 +1925,7 @@ private fun MobileSettingsDetail(
                     onWhatActuallyHappenedChange = viewModel::setDebugFeedbackWhatActuallyHappened,
                     onDismissFeedback = viewModel::dismissDebugFeedbackDialog,
                     onSubmitFeedback = viewModel::submitDebugSession,
+                    showPageHeader = false,
                 )
             }
         }
@@ -2179,7 +2210,10 @@ private fun SettingsContent(
 
 // ── Preferences Tab ─────────────────────────────────────────────────────────────
 @Composable
-private fun StatusTab(onOpenStatus: () -> Unit) {
+private fun StatusTab(
+    onOpenStatus: () -> Unit,
+    showPageHeader: Boolean = true,
+) {
     var isLoading by remember { mutableStateOf(true) }
     var statusTitle by remember { mutableStateOf("Checking status...") }
     var lastUpdated by remember { mutableStateOf<String?>(null) }
@@ -2232,12 +2266,14 @@ private fun StatusTab(onOpenStatus: () -> Unit) {
     }
 
     Column(modifier = Modifier.fillMaxWidth()) {
-        SettingsPageHeader(
-            title = "Status",
-            subtitle = "Live service health from status.anisurge.lol",
-            icon = Icons.Default.Info,
-            iconColor = settingsIconColor(SettingsTab.Status),
-        )
+        if (showPageHeader) {
+            SettingsPageHeader(
+                title = "Status",
+                subtitle = "Live service health from status.anisurge.lol",
+                icon = Icons.Default.Info,
+                iconColor = settingsIconColor(SettingsTab.Status),
+            )
+        }
 
         SettingCard(
             title = "API health",
@@ -2304,6 +2340,7 @@ private fun AppearanceTab(
     onCompactCardsChange: (Boolean) -> Unit,
     onShowScoreBadgesChange: (Boolean) -> Unit,
     onHomeDesignChange: (String) -> Unit,
+    showPageHeader: Boolean = true,
 ) {
     val strings = LocalAppStrings.current
     val design = uiState.homeDesign.ifBlank { "classic" }
@@ -2321,12 +2358,14 @@ private fun AppearanceTab(
     }
 
     Column(modifier = Modifier.fillMaxWidth()) {
-        SettingsPageHeader(
-            title = strings.appearance,
-            subtitle = "Theme, titles, home layout, and navigation",
-            icon = Icons.Default.Visibility,
-            iconColor = settingsIconColor(SettingsTab.Appearance),
-        )
+        if (showPageHeader) {
+            SettingsPageHeader(
+                title = strings.appearance,
+                subtitle = "Theme, titles, home layout, and navigation",
+                icon = Icons.Default.Visibility,
+                iconColor = settingsIconColor(SettingsTab.Appearance),
+            )
+        }
 
         SettingCard(
             title = "Theme",
@@ -2653,15 +2692,18 @@ private fun SyncTab(
     onSyncToMAL: () -> Unit,
     onSyncToAniList: () -> Unit,
     onAutoSyncChange: (Boolean) -> Unit,
+    showPageHeader: Boolean = true,
 ) {
     val strings = LocalAppStrings.current
     Column(modifier = Modifier.fillMaxWidth()) {
-        SettingsPageHeader(
-            title = strings.sync,
-            subtitle = "Link MAL and/or AniList to import lists and sync progress",
-            icon = Icons.Default.Sync,
-            iconColor = settingsIconColor(SettingsTab.Sync),
-        )
+        if (showPageHeader) {
+            SettingsPageHeader(
+                title = strings.sync,
+                subtitle = "Link MAL and/or AniList to import lists and sync progress",
+                icon = Icons.Default.Sync,
+                iconColor = settingsIconColor(SettingsTab.Sync),
+            )
+        }
 
         TrackingSection(
             uiState = uiState,
@@ -2841,18 +2883,21 @@ private fun BackupTab(
     onCreateBackup: ((String, String) -> Unit) -> Unit,
     onRestoreBackup: (String) -> Unit,
     onBackupError: (String) -> Unit,
+    showPageHeader: Boolean = true,
 ) {
     val backupFiles = com.r3ap3redit.anisurgex.platform.rememberBackupFileActions(
         onImport = onRestoreBackup,
         onError = onBackupError,
     )
     Column(modifier = Modifier.fillMaxWidth()) {
-        SettingsPageHeader(
-            title = "Backup & Restore",
-            subtitle = "Portable copy of settings, watchlist, and watch progress",
-            icon = Icons.Default.Storage,
-            iconColor = settingsIconColor(SettingsTab.Backup),
-        )
+        if (showPageHeader) {
+            SettingsPageHeader(
+                title = "Backup & Restore",
+                subtitle = "Portable copy of settings, watchlist, and watch progress",
+                icon = Icons.Default.Storage,
+                iconColor = settingsIconColor(SettingsTab.Backup),
+            )
+        }
         if (!backupFiles.supported) {
             Text("Backup files are not supported on this platform yet.", color = MUTED)
             return@Column
@@ -7039,6 +7084,7 @@ private fun DiscordRichPresenceTab(
     onRefreshConnection: () -> Unit,
     onConnectDiscordChannel: () -> Unit,
     onDisconnectDiscordChannel: () -> Unit,
+    showPageHeader: Boolean = true,
 ) {
     val manager = com.r3ap3redit.anisurgex.platform.DiscordRichPresenceManager
     val availability = manager.availability
@@ -7048,12 +7094,14 @@ private fun DiscordRichPresenceTab(
     LaunchedEffect(Unit) { onRefreshConnection() }
 
     Column(modifier = Modifier.fillMaxWidth()) {
-        SettingsPageHeader(
-            title = "Discord",
-            subtitle = "Rich presence and channel account linking",
-            icon = Icons.Default.Link,
-            iconColor = settingsIconColor(SettingsTab.Discord),
-        )
+        if (showPageHeader) {
+            SettingsPageHeader(
+                title = "Discord",
+                subtitle = "Rich presence and channel account linking",
+                icon = Icons.Default.Link,
+                iconColor = settingsIconColor(SettingsTab.Discord),
+            )
+        }
 
         DiscordOptionCard(
             icon = painterResource(Res.drawable.ic_discord),
@@ -7192,6 +7240,7 @@ private fun ConnectTab(
     onDisconnectLunar: () -> Unit,
     onImportLunar: () -> Unit,
     onExportLunar: () -> Unit,
+    showPageHeader: Boolean = true,
 ) {
     var showConnectReanimeDialog by remember { mutableStateOf(false) }
     var reanimeEmail by remember { mutableStateOf("") }
@@ -7306,10 +7355,12 @@ private fun ConnectTab(
     }
 
     Column(modifier = Modifier.fillMaxWidth()) {
-        SettingsPageHeader(
-            title = "Connect",
-            subtitle = "Link catalog accounts for cross-device progress and list tracking",
-        )
+        if (showPageHeader) {
+            SettingsPageHeader(
+                title = "Connect",
+                subtitle = "Link catalog accounts for cross-device progress and list tracking",
+            )
+        }
 
         // ReAnime Section
         Text(

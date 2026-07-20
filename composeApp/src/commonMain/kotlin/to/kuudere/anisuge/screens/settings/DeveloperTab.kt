@@ -58,6 +58,7 @@ fun DeveloperTab(
     onWhatActuallyHappenedChange: (String) -> Unit,
     onDismissFeedback: () -> Unit,
     onSubmitFeedback: () -> Unit,
+    showPageHeader: Boolean = true,
 ) {
     if (showFeedbackDialog) {
         DebugFeedbackDialog(
@@ -77,12 +78,14 @@ fun DeveloperTab(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        SettingsPageHeader(
-            title = "Developer",
-            subtitle = "Capture logs and submit debug sessions",
-            icon = Icons.Default.BugReport,
-            iconColor = Color(0xFF94A3B8),
-        )
+        if (showPageHeader) {
+            SettingsPageHeader(
+                title = "Developer",
+                subtitle = "Capture logs and submit debug sessions",
+                icon = Icons.Default.BugReport,
+                iconColor = Color(0xFF94A3B8),
+            )
+        }
 
         // Capture toggle card
         SettingsCard(

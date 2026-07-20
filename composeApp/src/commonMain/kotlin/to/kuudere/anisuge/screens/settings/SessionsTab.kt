@@ -42,6 +42,7 @@ fun SessionsTab(
     onRefresh: () -> Unit,
     onRevoke: (String) -> Unit,
     onRevokeOthers: () -> Unit,
+    showPageHeader: Boolean = true,
 ) {
     // Do not use verticalScroll here — SettingsScreen already wraps tab content in a
     // scrollable Column (nested scroll = infinite max height crash).
@@ -49,12 +50,28 @@ fun SessionsTab(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        SettingsPageHeader(
-            title = "Sessions",
-            subtitle = "Devices signed in · location from IP only",
-            icon = Icons.Default.Devices,
-            iconColor = Color(0xFF0EA5E9),
-            trailing = {
+        if (showPageHeader) {
+            SettingsPageHeader(
+                title = "Sessions",
+                subtitle = "Devices signed in · location from IP only",
+                icon = Icons.Default.Devices,
+                iconColor = Color(0xFF0EA5E9),
+                trailing = {
+                    IconButton(onClick = onRefresh, enabled = !isLoading) {
+                        if (isLoading) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(22.dp),
+                                strokeWidth = 2.dp,
+                                color = AppColors.accent,
+                            )
+                        } else {
+                            Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = AppColors.accent)
+                        }
+                    }
+                },
+            )
+        } else {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 IconButton(onClick = onRefresh, enabled = !isLoading) {
                     if (isLoading) {
                         CircularProgressIndicator(
@@ -66,8 +83,8 @@ fun SessionsTab(
                         Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = AppColors.accent)
                     }
                 }
-            },
-        )
+            }
+        }
 
         if (!isLoading && sessions.isEmpty()) {
             Column(
