@@ -438,6 +438,10 @@ actual fun WebViewVideoPlayerSurface(
             isVerticalScrollBarEnabled = false
             isHorizontalScrollBarEnabled = false
             overScrollMode = WebView.OVER_SCROLL_NEVER
+            // WebView is focusable by default — focus recovery on AndroidView remove crashes
+            // Compose ("pending composition has not been applied"). Video embeds need no IME.
+            isFocusable = false
+            isFocusableInTouchMode = false
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -680,6 +684,7 @@ actual fun WebViewVideoPlayerSurface(
     // Dispose: stop the WebView when leaving composition
     DisposableEffect(embedUrl) {
         onDispose {
+            runCatching { webView.clearFocus() }
             runCatching {
                 webView.evaluateJavascript(
                     "if(window.__anisurgePlayer) window.__anisurgePlayer.pause();",
@@ -690,6 +695,10 @@ actual fun WebViewVideoPlayerSurface(
         }
     }
 
+    val webHost = remember(webView) {
+        com.r3ap3redit.anisurgex.ui.wrapNonFocusableForCompose(context, webView)
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -697,8 +706,11 @@ actual fun WebViewVideoPlayerSurface(
         contentAlignment = Alignment.Center,
     ) {
         AndroidView(
-            factory = { webView },
+            factory = { webHost },
             modifier = Modifier.fillMaxSize(),
+            onRelease = { host ->
+                com.r3ap3redit.anisurgex.ui.clearFocusQuietly(host)
+            },
         )
     }
 }

@@ -19,7 +19,15 @@ actual fun VideoBackground(
     modifier: Modifier
 ) {
     val context = androidAppContext
-    val videoView = remember { VideoView(context) }
+    val videoView = remember {
+        VideoView(context).apply {
+            isFocusable = false
+            isFocusableInTouchMode = false
+        }
+    }
+    val videoHost = remember(videoView) {
+        com.r3ap3redit.anisurgex.ui.wrapNonFocusableForCompose(context, videoView)
+    }
     val videoUri = Uri.parse("android.resource://${context.packageName}/${R.raw.auth_bg}")
 
     DisposableEffect(Unit) {
@@ -35,15 +43,17 @@ actual fun VideoBackground(
         }
 
         onDispose {
+            runCatching { videoView.clearFocus() }
             videoView.stopPlayback()
         }
     }
 
     AndroidView(
-        factory = { videoView },
-        modifier = modifier
-    ) { view ->
-        view.layoutParams = FrameLayout.LayoutParams(
+        factory = { videoHost },
+        modifier = modifier,
+        onRelease = { com.r3ap3redit.anisurgex.ui.clearFocusQuietly(it) },
+    ) { host ->
+        host.layoutParams = FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT
         )

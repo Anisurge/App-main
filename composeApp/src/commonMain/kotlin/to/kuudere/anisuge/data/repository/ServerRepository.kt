@@ -49,10 +49,12 @@ class ServerRepository(
         /** Default stream `source` order when the user has not saved a custom priority (matches api.md / site catalog).
          *  Updated to reflect the live API order from GET /api/v1/streaming/servers. */
         /** Inbuilt MegaPlay source first; see [com.r3ap3redit.anisurgex.data.models.BUILTIN_DEFAULT_STREAM_SOURCE_ID]. */
+        // Prefer sources that currently return streams for most titles first.
+        // anikoto-m3 / aniko-sc / miruro often return empty → sequential failovers waste 10–30s
+        // before anikage (which works) is even tried.
         val DEFAULT_STREAM_SOURCE_ORDER = listOf(
-            "anikoto-m3", "aniko-sc", "miruro", "anikage", "anitaku",
-            "anitaku-1", "anitaku-2", "anidb", "allmanga", "suzu",
-            "megaplay", "anikoto", "flix-if",
+            "anikage", "anitaku", "anitaku-1", "anitaku-2", "anidb", "allmanga",
+            "suzu", "miruro", "anikoto-m3", "aniko-sc", "megaplay", "anikoto", "flix-if",
         )
 
         /**

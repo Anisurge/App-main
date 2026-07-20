@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.Comment
 import androidx.compose.material.icons.filled.*
@@ -47,6 +48,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import com.r3ap3redit.anisurgex.ui.safeClearFocus
 import androidx.compose.ui.input.key.*
 import kotlinx.datetime.Clock
+import kotlinx.coroutines.isActive
 import com.r3ap3redit.anisurgex.platform.DiscordPresenceActivity
 import com.r3ap3redit.anisurgex.platform.DiscordPresenceButton
 import com.r3ap3redit.anisurgex.platform.DiscordRichPresenceManager
@@ -3140,27 +3142,86 @@ fun WatchVideoPlayer(
             }
             LaunchedEffect(playerState.error) {
                 val error = playerState.error ?: return@LaunchedEffect
-                if (error.contains("trying another server", ignoreCase = true)) {
-                    val isOffline = uiState.offlinePath != null
-                    if (!isOffline && isAndroidTvPlatform) {
-                        // TV: auto-pick next working server instead of forcing a manual picker.
-                        playerState.error = "Trying another server…"
-                        viewModel.tryNextServerAfterPlaybackFailure(playerState.position)
-                        println("[WatchScreen] TV auto-server after player error: ${error.take(120)}")
-                        return@LaunchedEffect
+                if (uiState.offlinePath == null) {
+                    println("[WatchScreen] Auto failover after player error: ${error.take(150)}")
+                    playerState.error = null
+                    viewModel.tryNextServerAfterPlaybackFailure(playerState.position)
+                }
+            }
+
+            // Hide server failover pill as soon as playback is actually running.
+            LaunchedEffect(playerState.isPlaying, playerState.position, playerState.isBuffering, uiState.currentServer) {
+                if (uiState.offlinePath != null) return@LaunchedEffect
+                val advancing = playerState.position > 0.5
+                val playingThrough = playerState.isPlaying && !playerState.isBuffering && playerState.position > 0.05
+                if (advancing || playingThrough) {
+                    viewModel.onPlaybackStarted(uiState.currentServer)
+                }
+            }
+
+            // "Connected to X" after failover: brief flash then hide (playback path also clears).
+            LaunchedEffect(uiState.serverFailoverStatus) {
+                val status = uiState.serverFailoverStatus ?: return@LaunchedEffect
+                if (!status.isAutoSwitching && status.message.startsWith("Connected", ignoreCase = true)) {
+                    kotlinx.coroutines.delay(900)
+                    viewModel.clearServerFailoverStatus()
+                }
+            }
+
+            // Resilient server watchdog: fail over if stream never starts, stalls buffering, or freezes.
+            LaunchedEffect(uiState.currentServer, uiState.currentEpisodeNumber, uiState.streamingData) {
+                if (uiState.offlinePath != null) return@LaunchedEffect
+                val server = uiState.currentServer
+                if (server.isBlank()) return@LaunchedEffect
+
+                println("[WatchScreen] Server Watchdog started for server '$server' (ep ${uiState.currentEpisodeNumber})")
+                var stuckDurationMs = 0L
+                var lastRecordedPos = playerState.position
+
+                while (coroutineContext.isActive && uiState.currentServer == server) {
+                    kotlinx.coroutines.delay(1000)
+                    // Don't ignore "paused" before the first frame — autoplay can report paused while stuck.
+                    val neverLoaded = !playerState.hasLoadedMedia
+                    if (uiState.offlinePath != null || (playerState.isPaused && !neverLoaded && playerState.position > 0.5)) {
+                        stuckDurationMs = 0L
+                        continue
                     }
-                    val reason = if (isOffline) "Downloaded file may be corrupted — try re-downloading"
-                    else "Stream failed to start — choose another server"
-                    playerState.error = reason
-                    println("[WatchScreen] player error: offline=$isOffline url=$playbackUrl server=${uiState.currentServer} msg=$error")
-                } else {
-                    println("[WatchScreen] player error: ${error.take(200)}")
-                    if (isAndroidTvPlatform && uiState.offlinePath == null &&
-                        (error.contains("fail", ignoreCase = true) ||
-                            error.contains("error", ignoreCase = true) ||
-                            error.contains("unable", ignoreCase = true))
-                    ) {
-                        viewModel.tryNextServerAfterPlaybackFailure(playerState.position)
+
+                    val currentPos = playerState.position
+                    val isPlaying = playerState.isPlaying
+                    val isBuffering = playerState.isBuffering || neverLoaded
+                    val hasStream = uiState.streamingData != null
+
+                    // 1. Stream URL ready but no first frame / never FILE_LOADED
+                    val isStuckStarting = hasStream && currentPos <= 0.5 &&
+                        (neverLoaded || !isPlaying || isBuffering || playerState.duration <= 0.0)
+                    // 2. Continuous buffering mid-stream
+                    val isStuckBuffering = isBuffering && currentPos > 0.5 && playerState.hasLoadedMedia
+                    // 3. Position frozen while marked playing
+                    val isFrozen = isPlaying && !playerState.isBuffering && currentPos > 0.5 &&
+                        kotlin.math.abs(currentPos - lastRecordedPos) < 0.1
+
+                    if (isStuckStarting || isStuckBuffering || isFrozen) {
+                        stuckDurationMs += 1000L
+                        println(
+                            "[WatchScreen] Watchdog: server '$server' stuck for ${stuckDurationMs / 1000}s " +
+                                "(starting=$isStuckStarting, buffering=$isStuckBuffering, frozen=$isFrozen, " +
+                                "pos=$currentPos playing=$isPlaying buffering=${playerState.isBuffering} loaded=${playerState.hasLoadedMedia})",
+                        )
+                        // Fail over faster before first frame (8s still allows slow HLS open)
+                        val limitMs = if (neverLoaded) 8000L else 5000L
+                        if (stuckDurationMs >= limitMs) {
+                            println(
+                                "[WatchScreen] Watchdog TRIGGERED! Server '$server' stalled >${limitMs / 1000}s. " +
+                                    "Auto-switching at pos=$currentPos",
+                            )
+                            stuckDurationMs = 0L
+                            viewModel.tryNextServerAfterPlaybackFailure(currentPos)
+                            break
+                        }
+                    } else {
+                        stuckDurationMs = 0L
+                        lastRecordedPos = currentPos
                     }
                 }
             }
@@ -3821,6 +3882,15 @@ fun WatchVideoPlayer(
                     }
                 }
 
+                uiState.serverFailoverStatus?.let { status ->
+                    ServerFailoverToastBanner(
+                        status = status,
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = 68.dp),
+                    )
+                }
+
                 // Render out our cross-platform compose player controls overlay
                 val isOffline = uiState.offlinePath != null
                 val malId = uiState.episodeData?.anime?.malId ?: uiState.episodeData?.animeId?.toIntOrNull()
@@ -4228,6 +4298,15 @@ private fun shouldUseLocalStreamProxy(url: String, apiServer: String = ""): Bool
     val lower = url.substringBefore('#').lowercase()
     val path = lower.substringBefore('?')
     val host = lower.substringAfter("://", "").substringBefore('/')
+    // Anikage: clean Cloudflare HLS on prox.anikage.cc — play direct with Referer/Origin via
+    // mpv/Media3 headers. Routing through LocalStreamProxy made mpv fail open
+    // ("Failed to open …/playlist.m3u8") and thrash anikage ↔ anikage-dub.
+    if (HlsPngTsStrip.isAnikageHlsHost(url) ||
+        apiServer.equals("anikage", ignoreCase = true) ||
+        apiServer.startsWith("anikage", ignoreCase = true)
+    ) {
+        return false
+    }
     // Anitaku segments live on ibyteimg.com (disguised PNG+TS CDN), but the master
     // playlist is on vivibebe.site / workers.dev — route the master through the proxy
     // so segment stripping applies to every HLS fragment request.
@@ -4239,7 +4318,6 @@ private fun shouldUseLocalStreamProxy(url: String, apiServer: String = ""): Bool
             host.contains("fetch.flixcloud") ||
             HlsPngTsStrip.isDisguisedTsCdnHost(url) ||
             HlsPngTsStrip.isVibeplayerHlsHost(url) ||
-            HlsPngTsStrip.isAnikageHlsHost(url) ||
             HlsPngTsStrip.isNekostreamHlsHost(url) ||
             HlsPngTsStrip.isMewstreamHlsHost(url) ||
             HlsPngTsStrip.isLookaroundSegmentHost(url) ||
@@ -4286,6 +4364,101 @@ private fun stripWatchInfoHtml(raw: String?): String {
         .replace("&lt;", "<")
         .replace("&gt;", ">")
         .replace(Regex("[ \\t]+"), " ")
-        .replace(Regex("\\n{3,}"), "\n\n")
-        .trim()
+}
+
+@Composable
+fun ServerFailoverToastBanner(
+    status: ServerFailoverStatus,
+    modifier: Modifier = Modifier,
+) {
+    val isConnected = !status.isAutoSwitching && status.message.startsWith("Connected", ignoreCase = true)
+
+    androidx.compose.animation.AnimatedVisibility(
+        visible = true,
+        enter = androidx.compose.animation.slideInVertically(initialOffsetY = { -it }) + androidx.compose.animation.fadeIn(tween(250)),
+        exit = androidx.compose.animation.slideOutVertically(targetOffsetY = { -it }) + androidx.compose.animation.fadeOut(tween(200)),
+        modifier = modifier,
+    ) {
+        Surface(
+            shape = RoundedCornerShape(999.dp),
+            color = AppColors.surface.copy(alpha = 0.92f),
+            shadowElevation = 8.dp,
+            modifier = Modifier
+                .border(
+                    androidx.compose.foundation.BorderStroke(
+                        width = 1.dp,
+                        brush = androidx.compose.ui.graphics.Brush.horizontalGradient(
+                            listOf(
+                                if (isConnected) Color(0xFF4ADE80).copy(alpha = 0.8f) else AppColors.accent.copy(alpha = 0.8f),
+                                Color(0xFF3B82F6).copy(alpha = 0.6f),
+                                if (isConnected) Color(0xFF4ADE80).copy(alpha = 0.8f) else AppColors.accent.copy(alpha = 0.8f),
+                            )
+                        )
+                    ),
+                    shape = RoundedCornerShape(999.dp),
+                )
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                if (status.isAutoSwitching) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        color = AppColors.accent,
+                        strokeWidth = 2.dp,
+                    )
+                } else if (isConnected) {
+                    Icon(
+                        Icons.Default.CheckCircle,
+                        contentDescription = null,
+                        tint = Color(0xFF4ADE80),
+                        modifier = Modifier.size(18.dp),
+                    )
+                } else {
+                    Icon(
+                        Icons.Default.ErrorOutline,
+                        contentDescription = null,
+                        tint = Color(0xFFF87171),
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+
+                if (status.failedServer.isNotBlank() && status.nextServer.isNotBlank()) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(
+                            status.failedServer,
+                            color = AppColors.textDim,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough,
+                        )
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowForward,
+                            contentDescription = null,
+                            tint = AppColors.accent,
+                            modifier = Modifier.size(14.dp),
+                        )
+                        Text(
+                            status.nextServer,
+                            color = AppColors.accent,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                } else {
+                    Text(
+                        status.message,
+                        color = if (isConnected) Color(0xFF4ADE80) else AppColors.text,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
+        }
+    }
 }

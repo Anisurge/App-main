@@ -217,7 +217,11 @@ internal class MpvPlayer(
         // .m3u8 sources seek by switching HLS segments (never a byte-range seek into the current
         // connection); progressive/direct files (mp4 etc.) DO rely on Range for user seeking, so
         // seekable=0 must be scoped to HLS only or scrubbing breaks on those.
-        val isHls = url.contains(".m3u8", ignoreCase = true)
+        // Anikage serves masters as `…/index.txt` (still #EXTM3U) — treat as HLS even without .m3u8.
+        val isHls = url.contains(".m3u8", ignoreCase = true) ||
+            url.contains("index.txt", ignoreCase = true) ||
+            url.contains("anikage", ignoreCase = true) ||
+            url.contains("/playlist.m3u8", ignoreCase = true)
         if (isRemoteStream) {
             // rw_timeout/timeout bound a *stalled* read (some disguised-CDN HLS backends keep
             // the TCP connection open but stop sending bytes instead of erroring out, which mpv's
@@ -226,10 +230,12 @@ internal class MpvPlayer(
             // seekable=0 (HLS only) forces a full clean re-fetch on reconnect instead of a
             // Range-based partial resume, since several disguised-CDN hosts don't honor Range
             // correctly (a bad partial resume corrupts the TS stream with duplicate/misaligned bytes).
+            // extension_picky=0: allow HLS demux when URL ends in .txt (Anikage index.txt masters).
             val seekableOpt = if (isHls) "seekable=0," else ""
+            val extOpt = if (isHls) "extension_picky=0," else ""
             mpv.mpv_set_option_string(
                 handle, "demuxer-lavf-o",
-                "probesize=32768,analyzeduration=0,tcp_nodelay=1,$seekableOpt" +
+                "probesize=32768,analyzeduration=0,tcp_nodelay=1,$seekableOpt$extOpt" +
                         "reconnect=1,reconnect_streamed=1,reconnect_on_network_error=1," +
                         "reconnect_delay_max=1,rw_timeout=6000000,timeout=6000000"
             )
@@ -306,8 +312,22 @@ internal class MpvPlayer(
 
         // Load file
         currentUrl = url
+        // UI: show spinner until FILE_LOADED (buffering was only polled while isPlaying)
+        scope.launch(Dispatchers.Main) {
+            state.hasLoadedMedia = false
+            state.isBuffering = true
+            state.error = null
+            state.position = 0.0
+            state.duration = 0.0
+        }
         r = mpv.mpv_command(handle, arrayOf("loadfile", url, null))
         println("[MpvPlayer] loadfile '$url' → $r")
+        if (r < 0) {
+            scope.launch(Dispatchers.Main) {
+                state.isBuffering = false
+                state.error = "Stream failed to start — trying another server"
+            }
+        }
     }
 
     fun pause() {
@@ -466,8 +486,48 @@ internal class MpvPlayer(
                 if (event != null) {
                     when (event.mpvEventId()) {
                         LibMpv.MPV_EVENT_END_FILE -> {
-                            withContext(Dispatchers.Main) { state.isPlaying = false }
-                            if (!config.loop) onFinished?.invoke()
+                            // Mirror Android: failed open / zero-duration start must set state.error
+                            // so WatchScreen auto-failovers to the next server (not next episode).
+                            withContext(Dispatchers.Main) {
+                                state.isPlaying = false
+                                val pos = state.position
+                                val dur = state.duration
+                                when {
+                                    !state.hasLoadedMedia || !fileLoaded -> {
+                                        state.isBuffering = false
+                                        state.error = "Stream failed to start — trying another server"
+                                        println(
+                                            "[MpvPlayer] END_FILE before FILE_LOADED " +
+                                                "(pos=$pos dur=$dur url=$currentUrl)",
+                                        )
+                                    }
+                                    dur >= 45.0 && pos >= 20.0 && pos >= dur - 2.5 -> {
+                                        // Natural end of episode
+                                        state.error = null
+                                        if (!config.loop) onFinished?.invoke()
+                                    }
+                                    dur <= 0.0 && pos <= 0.5 -> {
+                                        state.isBuffering = false
+                                        state.error = "Stream failed to start — trying another server"
+                                        println(
+                                            "[MpvPlayer] END_FILE failed start before metadata " +
+                                                "(pos=$pos dur=$dur)",
+                                        )
+                                    }
+                                    dur >= 90.0 && pos < 1.0 && state.peakPlaybackPosition < 1.0 -> {
+                                        state.isBuffering = false
+                                        state.error = "Stream failed to start — trying another server"
+                                        println(
+                                            "[MpvPlayer] END_FILE failed start " +
+                                                "(pos=$pos dur=$dur)",
+                                        )
+                                    }
+                                    else -> {
+                                        // Transient mid-play end (network blip) — let watchdog handle stalls
+                                        println("[MpvPlayer] END_FILE transient (pos=$pos dur=$dur)")
+                                    }
+                                }
+                            }
                         }
 
                         LibMpv.MPV_EVENT_FILE_LOADED -> {
@@ -477,6 +537,7 @@ internal class MpvPlayer(
                             lastSentEnhancements = null
                             lastSentUtilities = null
                             withContext(Dispatchers.Main) {
+                                state.error = null
                                 state.isPlaying = true
                                 state.isBuffering = false
                                 state.hasLoadedMedia = true

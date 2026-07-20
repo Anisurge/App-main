@@ -191,6 +191,8 @@ actual fun VideoPlayerSurface(
         // does not trigger rootViewRequestFocus into a Compose subtree with a pending
         // composition ("pending composition has not been applied").
         val inner = SurfaceView(context).apply {
+            isFocusable = false
+            isFocusableInTouchMode = false
             holder.addCallback(object : SurfaceHolder.Callback {
                 override fun surfaceCreated(holder: SurfaceHolder) {
                     // Cancel any pending delayed detach (from surfaceDestroyed or onDispose)
@@ -291,19 +293,12 @@ actual fun VideoPlayerSurface(
                 true
             }
         }
-        object : ViewGroup(context) {
-            override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
-                inner.layout(l, t, r, b)
-            }
-            override fun onRequestFocusInDescendants(direction: Int, previouslyFocusedRect: android.graphics.Rect?): Boolean {
-                return false
-            }
-            init {
-                addView(inner, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-            }
-        }
+        // Block focus so AndroidView dispose cannot crash Compose with
+        // "pending composition has not been applied" (focus recovery on removeView).
+        com.r3ap3redit.anisurgex.ui.wrapNonFocusableForCompose(context, inner)
     }
-    val surfaceView = wrappedView.getChildAt(0) as SurfaceView
+    val surfaceView = (wrappedView.getChildAt(0) as? SurfaceView)
+        ?: error("SurfaceView missing under non-focusable host")
 
     LaunchedEffect(state.isPlaying, state.isPaused, state.isBuffering) {
         // Keep the screen awake only while playing or buffering and not paused.
@@ -955,7 +950,11 @@ actual fun VideoPlayerSurface(
                     )
                 }
             },
-            modifier = modifier.background(Color.Black)
+            modifier = modifier.background(Color.Black),
+            onRelease = { host ->
+                // Drop focus before hierarchy removal (extra guard beyond non-focusable host).
+                com.r3ap3redit.anisurgex.ui.clearFocusQuietly(host)
+            },
         )
     }
 }

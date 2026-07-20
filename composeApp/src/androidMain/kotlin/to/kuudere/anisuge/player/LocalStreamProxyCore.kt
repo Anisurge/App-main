@@ -369,7 +369,8 @@ internal class LocalStreamProxy {
                 return
             }
 
-            if (isPlaylist(targetUrl, contentType)) {
+            // Anikage HLS masters are often `…/index.txt` + text/plain — detect by URL and #EXTM3U sniff.
+            if (isPlaylist(targetUrl, contentType) || isLikelyHlsMasterUrl(targetUrl, resolvedUrl)) {
                 val body = source.bufferedReader(StandardCharsets.UTF_8).use { it.readText() }
                 // Some providers (e.g. flix when IP token mismatch) return 200 + HTML error page for .m3u8 URL.
                 // Detect and forward error instead of rewriting garbage (which can throw in URI.resolve).
@@ -380,7 +381,13 @@ internal class LocalStreamProxy {
                     output.flush()
                     return
                 }
-                val rewritten = rewritePlaylist(body, targetUrl, sessionId, rewriteHost, rewritePort)
+                val rewritten = rewritePlaylist(
+                    body,
+                    resolvedUrl.ifBlank { targetUrl },
+                    sessionId,
+                    rewriteHost,
+                    rewritePort,
+                )
                 val bytes = rewritten.toByteArray(StandardCharsets.UTF_8)
                 writeHeaders(output, 200, "OK", "application/vnd.apple.mpegurl", bytes.size.toLong())
                 output.write(bytes)
@@ -767,7 +774,7 @@ internal class LocalStreamProxy {
                     } catch (_: Exception) {
                         trimmed
                     }
-                    proxiedUrl(sessionId, resolved, rewriteHost, rewritePort)
+                    proxiedUrl(sessionId, resolved, rewriteHost, rewritePort, fromPlaylistLine = true)
                 }
             }
         }
@@ -793,9 +800,15 @@ internal class LocalStreamProxy {
         if (uriEnd < 0) return line
         val original = line.substring(uriStart, uriEnd)
         val rewritten = try {
-            proxiedUrl(sessionId, URI(baseUrl).resolve(original).toString(), rewriteHost, rewritePort)
+            proxiedUrl(
+                sessionId,
+                URI(baseUrl).resolve(original).toString(),
+                rewriteHost,
+                rewritePort,
+                fromPlaylistLine = true,
+            )
         } catch (_: Exception) {
-            proxiedUrl(sessionId, original, rewriteHost, rewritePort)
+            proxiedUrl(sessionId, original, rewriteHost, rewritePort, fromPlaylistLine = true)
         }
         return line.substring(0, uriStart) + rewritten + line.substring(uriEnd)
     }
@@ -805,20 +818,47 @@ internal class LocalStreamProxy {
         targetUrl: String,
         host: String = "127.0.0.1",
         port: Int = serverPort,
+        fromPlaylistLine: Boolean = false,
     ): String {
         val targetId = UUID.randomUUID().toString()
         targets["$sessionId:$targetId"] = targetUrl
-        return "http://$host:$port/proxy/$sessionId/$targetId${proxyPathSuffix(targetUrl)}"
+        return "http://$host:$port/proxy/$sessionId/$targetId" +
+            proxyPathSuffix(targetUrl, fromPlaylistLine = fromPlaylistLine)
     }
 
-    private fun proxyPathSuffix(targetUrl: String): String {
+    /**
+     * Path suffix hints demuxer to players. Never label Anikage/HLS masters as `/segment.ts`
+     * (lavf/mpv then treat m3u8 as MPEG-TS and fail open). Segment lines from playlists still can.
+     */
+    private fun proxyPathSuffix(targetUrl: String, fromPlaylistLine: Boolean = false): String {
         val lowerUrl = targetUrl.substringBefore('?').lowercase()
         return when {
-            lowerUrl.endsWith(".m3u8") -> "/playlist.m3u8"
-            lowerUrl.endsWith(".vtt") || lowerUrl.endsWith(".webvtt") -> "/subs.vtt"
-            lowerUrl.endsWith(".srt") -> "/subs.vtt"
-            HlsPngTsStrip.isLikelyObfuscatedTsSegmentUrl(targetUrl) ||
-                lowerUrl.endsWith(".jpg") || lowerUrl.endsWith(".jpeg") -> "/segment.ts"
+            lowerUrl.endsWith(".m3u8") ||
+                lowerUrl.endsWith("index.txt") ||
+                lowerUrl.endsWith("/index.txt") ||
+                (HlsPngTsStrip.isAnikageHlsHost(targetUrl) && lowerUrl.endsWith(".txt")) ->
+                "/playlist.m3u8"
+            lowerUrl.endsWith(".vtt") || lowerUrl.endsWith(".webvtt") || lowerUrl.endsWith(".srt") ->
+                "/subs.vtt"
+            lowerUrl.endsWith(".mp4") || lowerUrl.endsWith(".mkv") || lowerUrl.endsWith(".webm") ->
+                "/stream"
+            lowerUrl.endsWith(".ts") || lowerUrl.endsWith(".m4s") || lowerUrl.endsWith(".cmfv") ->
+                "/segment.ts"
+            HlsPngTsStrip.isDisguisedTsCdnHost(targetUrl) ||
+                HlsPngTsStrip.isLookaroundSegmentHost(targetUrl) ||
+                HlsPngTsStrip.isObfuscatedTsSegmentUrl(targetUrl) -> "/segment.ts"
+            fromPlaylistLine && (
+                HlsPngTsStrip.isLikelyObfuscatedTsSegmentUrl(targetUrl) ||
+                    lowerUrl.endsWith(".jpg") || lowerUrl.endsWith(".jpeg")
+                ) && !lowerUrl.endsWith(".txt") -> "/segment.ts"
+            HlsPngTsStrip.isAnikageHlsHost(targetUrl) ||
+                HlsPngTsStrip.isVibeplayerHlsHost(targetUrl) ||
+                HlsPngTsStrip.isMewstreamHlsHost(targetUrl) ||
+                HlsPngTsStrip.isNekostreamHlsHost(targetUrl) -> "/playlist.m3u8"
+            !fromPlaylistLine && HlsPngTsStrip.isLikelyObfuscatedTsSegmentUrl(targetUrl) ->
+                "/playlist.m3u8"
+            !fromPlaylistLine && !lowerUrl.substringAfterLast('/').contains('.') ->
+                "/playlist.m3u8"
             else -> "/stream"
         }
     }
@@ -826,7 +866,26 @@ internal class LocalStreamProxy {
     private fun isPlaylist(url: String, contentType: String): Boolean {
         val lowerUrl = url.substringBefore('?').lowercase()
         val lowerType = contentType.lowercase()
-        return lowerUrl.endsWith(".m3u8") || lowerType.contains("mpegurl") || lowerType.contains("application/vnd.apple")
+        return lowerUrl.endsWith(".m3u8") ||
+            lowerType.contains("mpegurl") ||
+            lowerType.contains("application/vnd.apple") ||
+            isLikelyHlsMasterUrl(url, null)
+    }
+
+    private fun isLikelyHlsMasterUrl(url: String, resolvedUrl: String?): Boolean {
+        fun check(u: String): Boolean {
+            if (u.isBlank()) return false
+            val lower = u.substringBefore('?').lowercase()
+            if (lower.endsWith(".m3u8")) return true
+            if (lower.endsWith("index.txt") || lower.endsWith("/index.txt")) return true
+            if (HlsPngTsStrip.isAnikageHlsHost(u) &&
+                (lower.endsWith(".txt") || lower.contains("/index."))
+            ) {
+                return true
+            }
+            return false
+        }
+        return check(url) || check(resolvedUrl.orEmpty())
     }
 
     private fun proxiedContentType(url: String, contentType: String): String {

@@ -117,12 +117,13 @@ actual fun ProfileVideoAvatar(
 
     AndroidView(
         factory = { ctx ->
-            PlayerView(ctx).apply {
+            val playerView = PlayerView(ctx).apply {
                 this.player = player
                 useController = false
                 resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM
                 isClickable = false
                 isFocusable = false
+                isFocusableInTouchMode = false
                 setShutterBackgroundColor(android.graphics.Color.TRANSPARENT)
                 setKeepContentOnPlayerReset(true)
                 contentDescription?.let { this.contentDescription = it }
@@ -131,8 +132,10 @@ actual fun ProfileVideoAvatar(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                 )
             }
+            wrapNonFocusableForCompose(ctx, playerView)
         },
-        update = { view ->
+        update = { host ->
+            val view = host.getChildAt(0) as? PlayerView ?: return@AndroidView
             if (view.player !== player) view.player = player
             player.repeatMode = Player.REPEAT_MODE_ONE
             player.volume = 0f
@@ -140,6 +143,7 @@ actual fun ProfileVideoAvatar(
                 player.playWhenReady = true
             }
         },
+        onRelease = { clearFocusQuietly(it) },
         modifier = modifier,
     )
 }

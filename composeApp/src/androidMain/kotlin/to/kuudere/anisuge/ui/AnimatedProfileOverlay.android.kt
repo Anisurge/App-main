@@ -109,16 +109,21 @@ private fun ApngImageDecoderOverlay(
 
     AndroidView(
         factory = { ctx ->
-            ImageView(ctx).apply {
+            val imageView = ImageView(ctx).apply {
                 scaleType = ImageView.ScaleType.FIT_CENTER
                 this.contentDescription = contentDescription
+                isFocusable = false
+                isFocusableInTouchMode = false
                 imageViewRef = this
             }
+            wrapNonFocusableForCompose(ctx, imageView)
         },
-        update = { view ->
+        update = { host ->
+            val view = host.getChildAt(0) as? ImageView ?: return@AndroidView
             imageViewRef = view
             view.setImageDrawable(drawable)
         },
+        onRelease = { clearFocusQuietly(it) },
         modifier = modifier,
     )
 }

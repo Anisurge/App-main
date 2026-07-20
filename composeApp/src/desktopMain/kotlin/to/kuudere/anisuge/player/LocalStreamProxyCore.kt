@@ -128,11 +128,24 @@ internal class LocalStreamProxy {
             val targetUrl = targets["$sessionId:$targetId"]
             val session = sessions[sessionId]
             if (session == null || targetUrl == null) {
+                println(
+                    "[LocalStreamProxy] 404 session=$sessionId target=$targetId " +
+                        "knownSessions=${sessions.size} path=$path",
+                )
                 writeStatus(output, 404, "Not Found")
                 return
             }
 
-            proxyRequest(output, targetUrl, sessionId, session, requestHeaders["range"])
+            try {
+                proxyRequest(output, targetUrl, sessionId, session, requestHeaders["range"])
+            } catch (e: Exception) {
+                println("[LocalStreamProxy] proxyRequest error: ${e.message} url=$targetUrl")
+                e.printStackTrace()
+                try {
+                    writeStatus(output, 502, "Bad Gateway")
+                } catch (_: Exception) {
+                }
+            }
         }
     }
 
@@ -187,12 +200,38 @@ internal class LocalStreamProxy {
                 return
             }
 
-            if (isPlaylist(targetUrl, contentType)) {
+            // Anikage serves HLS masters as `…/index.txt` with text/plain — URL/type checks alone miss them.
+            // Sniff #EXTM3U so we rewrite segment URIs through this proxy (Referer/Origin on every hop).
+            if (isPlaylist(targetUrl, contentType) || isLikelyHlsMasterUrl(targetUrl, resolvedUrl)) {
                 val body = source.bufferedReader(StandardCharsets.UTF_8).use { it.readText() }
-                val rewritten = rewritePlaylist(body, targetUrl, sessionId)
-                val bytes = rewritten.toByteArray(StandardCharsets.UTF_8)
-                writeHeaders(output, 200, "OK", "application/vnd.apple.mpegurl", bytes.size.toLong())
+                if (body.trimStart().startsWith("#EXTM3U")) {
+                    val baseForRewrite = resolvedUrl.ifBlank { targetUrl }
+                    val rewritten = rewritePlaylist(body, baseForRewrite, sessionId)
+                    val bytes = rewritten.toByteArray(StandardCharsets.UTF_8)
+                    println(
+                        "[LocalStreamProxy] HLS playlist rewrite ok bytes=${bytes.size} " +
+                            "base=${baseForRewrite.takeLast(60)}",
+                    )
+                    writeHeaders(output, 200, "OK", "application/vnd.apple.mpegurl", bytes.size.toLong())
+                    output.write(bytes)
+                    output.flush()
+                    return
+                }
+                println(
+                    "[LocalStreamProxy] expected playlist but body not #EXTM3U " +
+                        "ct=$contentType head=${body.take(80).replace("\n", " ")}",
+                )
+                // Not actually a playlist — fall through with raw body bytes
+                val bytes = body.toByteArray(StandardCharsets.UTF_8)
+                writeHeaders(
+                    output,
+                    status,
+                    connection.responseMessage ?: "OK",
+                    proxiedContentType(targetUrl, contentType),
+                    bytes.size.toLong(),
+                )
                 output.write(bytes)
+                output.flush()
             } else if (isDisguised) {
                 if (range.isNullOrBlank() && connection.contentLengthLong > 0) {
                     val headBuffer = ByteArray(16384)
@@ -475,7 +514,12 @@ internal class LocalStreamProxy {
                 trimmed.isEmpty() -> line
                 trimmed.startsWith("#") && trimmed.contains("URI=\"") -> rewriteUriAttribute(line, baseUrl, sessionId)
                 trimmed.startsWith("#") -> line
-                else -> proxiedUrl(sessionId, URI(baseUrl).resolve(trimmed).toString())
+                // Playlist media lines are always segments (or nested playlists).
+                else -> proxiedUrl(
+                    sessionId,
+                    URI(baseUrl).resolve(trimmed).toString(),
+                    fromPlaylistLine = true,
+                )
             }
         }
         // Completed Mewstream episodes can omit EXT-X-ENDLIST. Without it, mpv treats
@@ -493,23 +537,64 @@ internal class LocalStreamProxy {
         val uriEnd = line.indexOf('"', uriStart)
         if (uriEnd < 0) return line
         val original = line.substring(uriStart, uriEnd)
-        val rewritten = proxiedUrl(sessionId, URI(baseUrl).resolve(original).toString())
+        val rewritten = proxiedUrl(
+            sessionId,
+            URI(baseUrl).resolve(original).toString(),
+            fromPlaylistLine = true,
+        )
         return line.substring(0, uriStart) + rewritten + line.substring(uriEnd)
     }
 
-    private fun proxiedUrl(sessionId: String, targetUrl: String): String {
+    private fun proxiedUrl(
+        sessionId: String,
+        targetUrl: String,
+        fromPlaylistLine: Boolean = false,
+    ): String {
         val targetId = UUID.randomUUID().toString()
         targets["$sessionId:$targetId"] = targetUrl
-        return "http://127.0.0.1:$serverPort/proxy/$sessionId/$targetId${proxyPathSuffix(targetUrl)}"
+        return "http://127.0.0.1:$serverPort/proxy/$sessionId/$targetId" +
+            proxyPathSuffix(targetUrl, fromPlaylistLine = fromPlaylistLine)
     }
 
-    private fun proxyPathSuffix(targetUrl: String): String {
+    /**
+     * Path suffix is only a hint for mpv/lavf demuxer selection.
+     * **Never** label an Anikage/HLS **master** entry as `/segment.ts` — lavf then demuxes the
+     * m3u8 body as MPEG-TS (`avformat_open_input() failed`) and playback hangs forever.
+     * Segment lines rewritten from playlists still use `/segment.ts` for fake .jpg/.js CDNs.
+     */
+    private fun proxyPathSuffix(targetUrl: String, fromPlaylistLine: Boolean = false): String {
         val lowerUrl = targetUrl.substringBefore('?').lowercase()
         return when {
-            lowerUrl.endsWith(".m3u8") -> "/playlist.m3u8"
+            lowerUrl.endsWith(".m3u8") ||
+                lowerUrl.endsWith("index.txt") ||
+                lowerUrl.endsWith("/index.txt") ||
+                (HlsPngTsStrip.isAnikageHlsHost(targetUrl) && lowerUrl.endsWith(".txt")) ->
+                "/playlist.m3u8"
             lowerUrl.endsWith(".vtt") || lowerUrl.endsWith(".webvtt") -> "/subs.vtt"
-            HlsPngTsStrip.isLikelyObfuscatedTsSegmentUrl(targetUrl) ||
-                lowerUrl.endsWith(".jpg") || lowerUrl.endsWith(".jpeg") -> "/segment.ts"
+            lowerUrl.endsWith(".mp4") || lowerUrl.endsWith(".mkv") || lowerUrl.endsWith(".webm") ||
+                lowerUrl.endsWith(".mp3") || lowerUrl.endsWith(".m4a") -> "/stream"
+            lowerUrl.endsWith(".ts") || lowerUrl.endsWith(".m4s") || lowerUrl.endsWith(".cmfv") ->
+                "/segment.ts"
+            // Known segment CDNs (PNG+TS / lookaround fake extensions)
+            HlsPngTsStrip.isDisguisedTsCdnHost(targetUrl) ||
+                HlsPngTsStrip.isLookaroundSegmentHost(targetUrl) ||
+                HlsPngTsStrip.isObfuscatedTsSegmentUrl(targetUrl) -> "/segment.ts"
+            // Nested playlist lines that look like obfuscated segments
+            fromPlaylistLine && (
+                HlsPngTsStrip.isLikelyObfuscatedTsSegmentUrl(targetUrl) ||
+                    lowerUrl.endsWith(".jpg") || lowerUrl.endsWith(".jpeg")
+                ) && !lowerUrl.endsWith(".txt") -> "/segment.ts"
+            // Top-level masters (Anikage etc.) often omit .m3u8 — force HLS demuxer name
+            HlsPngTsStrip.isAnikageHlsHost(targetUrl) ||
+                HlsPngTsStrip.isVibeplayerHlsHost(targetUrl) ||
+                HlsPngTsStrip.isMewstreamHlsHost(targetUrl) ||
+                HlsPngTsStrip.isNekostreamHlsHost(targetUrl) -> "/playlist.m3u8"
+            // Ambiguous fake extensions on the *entry* URL: prefer HLS over TS demux
+            !fromPlaylistLine && HlsPngTsStrip.isLikelyObfuscatedTsSegmentUrl(targetUrl) ->
+                "/playlist.m3u8"
+            // Extension-less entry URLs (common for Anikage/VidPlay masters) → HLS, not raw TS
+            !fromPlaylistLine && !lowerUrl.substringAfterLast('/').contains('.') ->
+                "/playlist.m3u8"
             else -> "/stream"
         }
     }
@@ -517,7 +602,27 @@ internal class LocalStreamProxy {
     private fun isPlaylist(url: String, contentType: String): Boolean {
         val lowerUrl = url.substringBefore('?').lowercase()
         val lowerType = contentType.lowercase()
-        return lowerUrl.endsWith(".m3u8") || lowerType.contains("mpegurl") || lowerType.contains("application/vnd.apple")
+        return lowerUrl.endsWith(".m3u8") ||
+            lowerType.contains("mpegurl") ||
+            lowerType.contains("application/vnd.apple") ||
+            isLikelyHlsMasterUrl(url, null)
+    }
+
+    /** Anikage (and similar) expose HLS masters as text/plain `index.txt`. */
+    private fun isLikelyHlsMasterUrl(url: String, resolvedUrl: String?): Boolean {
+        fun check(u: String): Boolean {
+            if (u.isBlank()) return false
+            val lower = u.substringBefore('?').lowercase()
+            if (lower.endsWith(".m3u8")) return true
+            if (lower.endsWith("index.txt") || lower.endsWith("/index.txt")) return true
+            if (HlsPngTsStrip.isAnikageHlsHost(u) &&
+                (lower.endsWith(".txt") || lower.contains("/index."))
+            ) {
+                return true
+            }
+            return false
+        }
+        return check(url) || check(resolvedUrl.orEmpty())
     }
 
     private fun proxiedContentType(url: String, contentType: String): String {

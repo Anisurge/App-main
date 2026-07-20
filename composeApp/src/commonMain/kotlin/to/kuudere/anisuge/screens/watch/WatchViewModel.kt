@@ -47,6 +47,13 @@ import com.r3ap3redit.anisurgex.player.PlayerUtilitySettings
 
 import com.r3ap3redit.anisurgex.screens.watch.SettingsMenuPage
 
+data class ServerFailoverStatus(
+    val failedServer: String,
+    val nextServer: String,
+    val isAutoSwitching: Boolean = true,
+    val message: String = "Server unavailable — auto-switching",
+)
+
 data class WatchUiState(
     val animeId: String = "",
     val isLoading: Boolean = true,
@@ -110,6 +117,7 @@ data class WatchUiState(
     val standaloneExtensionTitle: String? = null,
     /** Non-null when the current server is a WebView/iframe server. Contains the embed page URL. */
     val embedUrl: String? = null,
+    val serverFailoverStatus: ServerFailoverStatus? = null,
 )
 
 data class WatchEpisodeProgress(
@@ -857,11 +865,18 @@ class WatchViewModel(
         // ── Normal mpv path — clear any stale embedUrl ───────────────────────
         _uiState.update { if (it.embedUrl != null) it.copy(embedUrl = null) else it }
 
-        _uiState.update {
-            it.copy(
+        val initialServerLabel = serverRepository.getServerById(serverName)?.label ?: serverName.uppercase()
+        _uiState.update { state ->
+            state.copy(
                 isLoadingVideo = true,
                 currentServer = serverName,
-                loadingMessage = "Fetching streaming URL...",
+                loadingMessage = "Testing server $initialServerLabel...",
+                serverFailoverStatus = state.serverFailoverStatus ?: ServerFailoverStatus(
+                    failedServer = "",
+                    nextServer = initialServerLabel,
+                    isAutoSwitching = true,
+                    message = "Testing $initialServerLabel…",
+                ),
             )
         }
 
@@ -1042,6 +1057,13 @@ class WatchViewModel(
                             qualities.any { it.first.equals("HD-2", ignoreCase = true) } &&
                             !qualities.any { it.first.equals("HD-1", ignoreCase = true) } -> "HD-2"
 
+                    // Anikage: MIKO first entry often fails open; prefer KOTO HD-1 when present.
+                    apiSource.equals("anikage", ignoreCase = true) ->
+                        qualities.firstOrNull { it.first.contains("HD-1", ignoreCase = true) }?.first
+                            ?: qualities.firstOrNull { it.first.contains("KOTO", ignoreCase = true) }?.first
+                            ?: qualities.firstOrNull()?.first
+                            ?: "Auto"
+
                     else -> qualities.firstOrNull()?.first ?: "Auto"
                 }
                 pendingQualitySelection = null
@@ -1070,10 +1092,25 @@ class WatchViewModel(
 
                 if (generation != streamLoadGeneration) return
 
-                // Working server — stop auto-failover thrashing for this episode.
-                failedAutoServersThisEpisode.clear()
+                // Do NOT clear failedAutoServersThisEpisode here — stream URL ready ≠ playback works.
+                // Clearing caused infinite anikage ↔ anikage-dub thrashing when proxy/open failed.
 
+                val currentServerLabel = serverRepository.getServerById(serverName)?.label ?: serverName.uppercase()
                 _uiState.update { state ->
+                    // Stream URL is ready. If we were auto-failing over (Miruro → Anikage), mark
+                    // connected so the pill can clear — do not leave isAutoSwitching stuck true.
+                    val prevFailover = state.serverFailoverStatus
+                    val failoverStatus = when {
+                        prevFailover != null && prevFailover.failedServer.isNotBlank() ->
+                            ServerFailoverStatus(
+                                failedServer = "",
+                                nextServer = currentServerLabel,
+                                isAutoSwitching = false,
+                                message = "Connected to $currentServerLabel",
+                            )
+                        // First load without failover: no pill (spinner on player is enough)
+                        else -> null
+                    }
                     state.copy(
                         isLoadingVideo = false,
                         loadingMessage = null,
@@ -1086,6 +1123,7 @@ class WatchViewModel(
                         offlinePath = null,
                         introSkip = skipIntro ?: state.introSkip,
                         outroSkip = skipOutro ?: state.outroSkip,
+                        serverFailoverStatus = failoverStatus,
                     )
                 }
 
@@ -1134,7 +1172,6 @@ class WatchViewModel(
     }
 
     private fun maybeAutoFailoverAfterStreamMiss(failedServer: String) {
-        if (!com.r3ap3redit.anisurgex.platform.isAndroidTvPlatform) return
         val pos = lastPlaybackPositionSec.coerceAtLeast(_uiState.value.savedWatchPosition)
         failedAutoServersThisEpisode.add(failedServer.lowercase())
         tryNextServerAfterPlaybackFailure(pos)
@@ -1635,9 +1672,9 @@ class WatchViewModel(
     }
 
     /**
-     * TV-first auto failover: try the next server in fallback priority that still
-     * supports the active language. Phone/desktop keep manual server choice unless
-     * this is invoked explicitly (WatchScreen only calls it on Android TV).
+     * Auto failover after playback fails to start or stalls.
+     * Advances to the next **server/source** (not quality labels — Anikage lists duplicate
+     * "VidPlay-1 auto (KOTO)" entries that only thrash the UI).
      */
     fun tryNextServerAfterPlaybackFailure(position: Double) {
         val state = _uiState.value
@@ -1650,7 +1687,11 @@ class WatchViewModel(
         }
 
         val current = state.currentServer.lowercase().takeIf { it.isNotBlank() }
-        if (current != null) failedAutoServersThisEpisode.add(current)
+        if (current != null) {
+            // Mark this selectable id and every sibling for the same scrape source
+            // (anikage + anikage-dub) so we never thrash between sub/dub of a dead source.
+            markServerAndSourceFailed(current)
+        }
 
         val preferenceIfUnset = if (state.defaultLang) "dub" else "sub"
         val lang = normalizeWatchLang(state.targetLang, preferenceIfUnset)
@@ -1664,16 +1705,44 @@ class WatchViewModel(
             }
         }
 
+        fun scrapeKey(serverId: String): String {
+            val base = serverId.lowercase()
+                .removeSuffix("-dub")
+                .removeSuffix(":dub")
+            return serverRepository.getServerById(serverId)?.let { s ->
+                // Prefer API source if model has it; else base id
+                s.id.lowercase().removeSuffix("-dub").removeSuffix(":dub")
+            } ?: base
+        }
+
+        val failedSources = failedAutoServersThisEpisode.map { scrapeKey(it) }.toSet()
+
         val next = serverRepository.getFallbackPriority()
             .asSequence()
             .map { it.lowercase() }
             .filter { it.isNotBlank() && it !in failedAutoServersThisEpisode }
+            .filter { scrapeKey(it) !in failedSources }
             .filter { supportsServerLang(it, lang) }
             .firstOrNull()
-            ?: return
+
+        val currentLabel = current?.let { serverRepository.getServerById(it)?.label ?: it.uppercase() } ?: "Server"
+        val nextLabel = next?.let { serverRepository.getServerById(it)?.label ?: it.uppercase() } ?: ""
+
+        if (next == null) {
+            _uiState.update {
+                it.copy(
+                    serverFailoverStatus = ServerFailoverStatus(
+                        failedServer = currentLabel,
+                        nextServer = "",
+                        isAutoSwitching = false,
+                        message = "All servers failed for this episode",
+                    )
+                )
+            }
+            return
+        }
 
         println("[WatchVM] auto-server try next=$next after fail current=$current tried=$failedAutoServersThisEpisode")
-        // Do not pin — keep trying priority order until something plays or list exhausted.
         userPinnedStreamServer = null
         loadJob?.cancel()
         streamLoadGeneration++
@@ -1683,7 +1752,7 @@ class WatchViewModel(
                 savedWatchPosition = position.coerceAtLeast(it.savedWatchPosition),
                 showSettingsOverlay = false,
                 isLoadingVideo = true,
-                loadingMessage = "Trying server $next…",
+                loadingMessage = "$currentLabel failed — trying $nextLabel…",
                 streamingData = null,
                 embedUrl = null,
                 availableQualities = emptyList(),
@@ -1692,11 +1761,45 @@ class WatchViewModel(
                 subtitlesDisabled = false,
                 currentFontsDir = null,
                 currentServer = next,
+                serverFailoverStatus = ServerFailoverStatus(
+                    failedServer = currentLabel,
+                    nextServer = nextLabel,
+                    isAutoSwitching = true,
+                    message = "$currentLabel failed — auto-switching to $nextLabel…",
+                ),
             )
         }
         loadJob = viewModelScope.launch {
             loadVideoStream(next)
         }
+    }
+
+    /** Mark selectable id and all dub/sub siblings so failover advances to a new source. */
+    private fun markServerAndSourceFailed(serverId: String) {
+        val id = serverId.lowercase()
+        failedAutoServersThisEpisode.add(id)
+        val base = id.removeSuffix("-dub").removeSuffix(":dub")
+        failedAutoServersThisEpisode.add(base)
+        failedAutoServersThisEpisode.add("$base-dub")
+        // Any priority entries that share this scrape base
+        serverRepository.getFallbackPriority().forEach { candidate ->
+            val c = candidate.lowercase()
+            val cBase = c.removeSuffix("-dub").removeSuffix(":dub")
+            if (cBase == base) failedAutoServersThisEpisode.add(c)
+        }
+    }
+
+    fun onPlaybackStarted(serverName: String) {
+        // Real playback — clear fail list for this episode and hide pill.
+        failedAutoServersThisEpisode.clear()
+        _uiState.update { state ->
+            if (state.serverFailoverStatus == null) return@update state
+            state.copy(serverFailoverStatus = null)
+        }
+    }
+
+    fun clearServerFailoverStatus() {
+        _uiState.update { it.copy(serverFailoverStatus = null) }
     }
 
     /** Reset auto-server try list when episode changes successfully. */
