@@ -598,8 +598,9 @@ private fun FranchiseOrderSection(
         Text(
             text = "Franchise Order",
             color = AppColors.text,
-            fontSize = 20.sp,
+            fontSize = 17.sp,
             fontWeight = FontWeight.SemiBold,
+            letterSpacing = (-0.2).sp,
         )
         Spacer(Modifier.height(12.dp))
         if (state.isLoadingFranchise && items.size <= 1) {
@@ -655,14 +656,16 @@ private fun AnimeThemesSection(
             Text(
                 text = "Openings & Endings",
                 color = AppColors.text,
-                fontSize = 20.sp,
+                fontSize = 17.sp,
                 fontWeight = FontWeight.SemiBold,
+                letterSpacing = (-0.2).sp,
                 modifier = Modifier.weight(1f),
             )
             Icon(
                 imageVector = if (isExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
                 contentDescription = if (isExpanded) "Collapse" else "Expand",
                 tint = AppColors.textMuted,
+                modifier = Modifier.size(20.dp),
             )
         }
 
@@ -988,15 +991,15 @@ private fun RelatedSeasonCard(
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .padding(8.dp)
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(AppColors.accent)
-                    .padding(horizontal = 7.dp, vertical = 3.dp),
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(Color.White.copy(alpha = 0.92f))
+                    .padding(horizontal = 8.dp, vertical = 3.dp),
             ) {
                 Text(
                     text = "Current",
-                    color = AppColors.onAccent,
+                    color = Color.Black,
                     fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                 )
             }
         }
@@ -1764,8 +1767,8 @@ private fun DesktopLayout(
             val scrollState = rememberScrollState()
 
             Column(Modifier.fillMaxSize().background(AppColors.background).verticalScroll(scrollState)) {
-                // Hero Section Box
-                Box(Modifier.fillMaxWidth().height(500.dp)) {
+                // Hero — Apple TV style (shorter, softer materials)
+                Box(Modifier.fillMaxWidth().height(420.dp)) {
                     val bannerUrl = anime.banner?.takeIf {
                         it.isNotBlank() && it != "null" && !it.contains("placeholder") && it.startsWith("http")
                     }
@@ -1778,19 +1781,17 @@ private fun DesktopLayout(
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .fillMaxSize()
-                            .blur(if (hasBanner) 16.dp else 48.dp)
-                            .alpha(if (hasBanner) 0.6f else 0.75f),
+                            .blur(if (hasBanner) 20.dp else 40.dp)
+                            .alpha(if (hasBanner) 0.55f else 0.65f),
                         alignment = Alignment.TopCenter
                     )
 
-                    // Replicate Nuvio gradient layers exactly
                     Box(
                         Modifier.fillMaxSize().background(
                             Brush.horizontalGradient(
-                                0.0f to Color.Black,
-                                0.22f to Color.Black.copy(alpha = 0.84f),
-                                0.52f to Color.Black.copy(alpha = 0.34f),
-                                0.78f to Color.Black.copy(alpha = 0.07f),
+                                0.0f to Color.Black.copy(alpha = 0.92f),
+                                0.35f to Color.Black.copy(alpha = 0.55f),
+                                0.7f to Color.Black.copy(alpha = 0.2f),
                                 1.0f to Color.Transparent
                             )
                         )
@@ -1798,31 +1799,32 @@ private fun DesktopLayout(
                     Box(
                         Modifier.fillMaxSize().background(
                             Brush.verticalGradient(
-                                0.0f to Color.Transparent,
-                                0.38f to Color.Transparent,
-                                0.60f to Color.Black.copy(alpha = 0.38f),
-                                0.91f to Color.Black.copy(alpha = 0.91f),
-                                1.0f to Color.Black
+                                0.0f to Color.Black.copy(alpha = 0.25f),
+                                0.35f to Color.Transparent,
+                                0.72f to Color.Black.copy(alpha = 0.55f),
+                                1.0f to AppColors.background
                             )
                         )
                     )
 
-                    // Window management buttons and Back button - inside scrollable Column
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(16.dp)
+                            .padding(14.dp)
                     ) {
                         IconButton(
                             onClick = onBack,
                             modifier = Modifier
-                                .background(Color.Black.copy(alpha = 0.5f), CircleShape)
+                                .size(36.dp)
+                                .background(Color.White.copy(alpha = 0.1f), CircleShape)
+                                .border(0.5.dp, Color.White.copy(alpha = 0.12f), CircleShape)
                                 .align(Alignment.TopStart)
                         ) {
                             Icon(
                                 Icons.AutoMirrored.Filled.ArrowBack,
                                 contentDescription = "Back",
-                                tint = AppColors.text
+                                tint = Color.White,
+                                modifier = Modifier.size(18.dp),
                             )
                         }
 
@@ -1832,167 +1834,78 @@ private fun DesktopLayout(
                         )
                     }
 
-                    // Constrained inner content
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
                         Row(
                             modifier = Modifier
-                                .widthIn(max = 1400.dp)
+                                .widthIn(max = 1200.dp)
                                 .fillMaxWidth()
-                                .padding(start = 48.dp, bottom = 48.dp, end = 48.dp),
+                                .padding(start = 40.dp, bottom = 36.dp, end = 40.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.Top
+                            verticalAlignment = Alignment.Bottom
                         ) {
-                            // Left aligned content matching Nuvio TV HeroSection
                             Column(
-                                modifier = Modifier.fillMaxWidth(0.6f)
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(end = 32.dp)
                             ) {
                                 var titleExpanded by remember { mutableStateOf(false) }
                                 val showExpandedTitle = showFullAnimeTitles || titleExpanded
                                 Text(
                                     text = anime.resolveDisplayTitle(),
                                     color = Color.White,
-                                    fontSize = 44.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    lineHeight = 52.sp,
+                                    fontSize = 36.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    letterSpacing = (-0.5).sp,
+                                    lineHeight = 42.sp,
                                     maxLines = if (showExpandedTitle) Int.MAX_VALUE else 2,
                                     overflow = if (showExpandedTitle) TextOverflow.Clip else TextOverflow.Ellipsis,
                                     modifier = Modifier.clickable { titleExpanded = !titleExpanded }
                                 )
 
-                                Spacer(Modifier.height(24.dp))
+                                Spacer(Modifier.height(12.dp))
 
-                                // "For a chance..." Text
                                 Text(
                                     text = stripHtmlTags(anime.description),
-                                    color = Color.White.copy(alpha = 0.9f),
-                                    fontSize = 17.sp,
-                                    lineHeight = 26.sp,
-                                    maxLines = 4,
+                                    color = Color.White.copy(alpha = 0.58f),
+                                    fontSize = 14.sp,
+                                    lineHeight = 21.sp,
+                                    maxLines = 3,
                                     overflow = TextOverflow.Ellipsis
                                 )
 
-                                Spacer(Modifier.height(24.dp))
+                                Spacer(Modifier.height(14.dp))
 
-                                // Meta Info Row
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    // Genres
-                                    val genresText = anime.genres.take(3).joinToString(" • ")
-                                    if (genresText.isNotEmpty()) {
-                                        Text(genresText, color = AppColors.text, fontSize = 15.sp)
-                                        Text("•", color = AppColors.textMuted, fontSize = 15.sp)
-                                    }
-
-                                    // Duration
-                                    val duration = anime.duration
-                                    if (duration != null && duration > 0) {
-                                        Text(
-                                            "${duration}m",
-                                            color = AppColors.text,
-                                            fontSize = 15.sp
-                                        )
-                                        Text("•", color = AppColors.textMuted, fontSize = 15.sp)
-                                    }
-
-                                    // Season & Year
+                                // Compact meta line (macOS secondary label style)
+                                val metaParts = buildList {
+                                    anime.genres.take(3).forEach { add(it) }
+                                    anime.duration?.takeIf { it > 0 }?.let { add("${it}m") }
                                     val seasonStr = anime.season?.lowercase()?.replaceFirstChar { it.uppercase() }
                                     val year = anime.year
-                                    val seasonLabel = if (seasonStr != null && anime.seasonYear != null) {
-                                        "$seasonStr ${anime.seasonYear}"
-                                    } else if (year != null && year > 0) {
-                                        "$year"
-                                    } else null
-                                    if (seasonLabel != null) {
-                                        Text(seasonLabel, color = AppColors.text, fontSize = 15.sp)
-                                        Text("•", color = AppColors.textMuted, fontSize = 15.sp)
+                                    when {
+                                        seasonStr != null && anime.seasonYear != null ->
+                                            add("$seasonStr ${anime.seasonYear}")
+                                        year != null && year > 0 -> add(year.toString())
                                     }
-
-                                    // Rating
-                                    if (anime.malScore != null && anime.malScore > 0) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                        ) {
-                                            Box(
-                                                Modifier.background(Color(0xFFE6B91E), RoundedCornerShape(2.dp))
-                                                    .padding(horizontal = 4.dp, vertical = 1.dp)
-                                            ) {
-                                                Text(
-                                                    "MAL",
-                                                    color = Color.Black,
-                                                    fontSize = 10.sp,
-                                                    fontWeight = FontWeight.Bold
-                                                )
-                                            }
-                                            Text(
-                                                anime.malScore.toString(),
-                                                color = AppColors.text,
-                                                fontSize = 15.sp
-                                            )
-                                        }
-                                        Text("•", color = AppColors.textMuted, fontSize = 15.sp)
-                                    }
-
-                                    // Anisurge Score
-                                    val score = anime.score
-                                    if (score != null && score > 0) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                        ) {
-                                            Box(
-                                                Modifier.background(Color(0xFF6C5CE7), RoundedCornerShape(2.dp))
-                                                    .padding(horizontal = 4.dp, vertical = 1.dp)
-                                            ) {
-                                                Text(
-                                                    "★",
-                                                    color = Color.White,
-                                                    fontSize = 10.sp,
-                                                    fontWeight = FontWeight.Bold
-                                                )
-                                            }
-                                            Text(
-                                                score.toString(),
-                                                color = AppColors.text,
-                                                fontSize = 15.sp
-                                            )
-                                        }
-                                        Text("•", color = AppColors.textMuted, fontSize = 15.sp)
-                                    }
-
-                                    // Language/Format
-                                    if (anime.status.isNotBlank()) {
-                                        Text(
-                                            anime.status.uppercase(),
-                                            color = AppColors.textMuted,
-                                            fontSize = 14.sp
-                                        )
-                                        Text("•", color = AppColors.textMuted, fontSize = 15.sp)
-                                    }
-                                    if (anime.type != null) {
-                                        Text(
-                                            anime.type.uppercase(),
-                                            color = AppColors.textMuted,
-                                            fontSize = 14.sp
-                                        )
-                                        Text("•", color = AppColors.textMuted, fontSize = 15.sp)
-                                    }
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        Text("🇯🇵", fontSize = 14.sp)
-                                        Text("JP", color = AppColors.textMuted, fontSize = 14.sp)
-                                    }
+                                    anime.score?.takeIf { it > 0 }?.let { add("★ $it") }
+                                        ?: anime.malScore?.takeIf { it > 0 }?.let { add("★ $it") }
+                                    if (anime.status.isNotBlank()) add(anime.status.replaceFirstChar { it.uppercase() })
+                                    anime.type?.takeIf { it.isNotBlank() }?.let { add(it) }
+                                }
+                                if (metaParts.isNotEmpty()) {
+                                    Text(
+                                        metaParts.joinToString("  ·  "),
+                                        color = Color.White.copy(alpha = 0.48f),
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
                                 }
 
-                                Spacer(Modifier.height(24.dp))
+                                Spacer(Modifier.height(20.dp))
 
-                                // Buttons (Watch Now, Watchlist)
                                 Row(
-                                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Button(
@@ -2004,54 +1917,54 @@ private fun DesktopLayout(
                                             }
                                         },
                                         colors = ButtonDefaults.buttonColors(
-                                            containerColor = AppColors.surface,
-                                            contentColor = AppColors.text
+                                            containerColor = Color.White,
+                                            contentColor = Color.Black
                                         ),
-                                        shape = RoundedCornerShape(32.dp),
-                                        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 14.dp)
+                                        shape = RoundedCornerShape(12.dp),
+                                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+                                        elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
                                     ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                        ) {
-                                            Icon(Icons.Default.PlayArrow, null, modifier = Modifier.size(20.dp))
-                                            val watchText =
-                                                if (anime.watchProgress != null && anime.watchProgress.episode != null) {
-                                                    "CONTINUE - EP ${anime.watchProgress.episode}"
-                                                } else {
-                                                    "WATCH NOW"
-                                                }
-                                            Text(watchText, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                                        }
+                                        Icon(Icons.Default.PlayArrow, null, modifier = Modifier.size(18.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        val watchText =
+                                            if (anime.watchProgress != null && anime.watchProgress.episode != null) {
+                                                "Continue · Ep ${anime.watchProgress.episode}"
+                                            } else {
+                                                "Watch Now"
+                                            }
+                                        Text(watchText, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                                     }
 
                                     Box {
                                         var showSheet by remember { mutableStateOf(false) }
                                         Box(
                                             modifier = Modifier
-                                                .size(48.dp)
-                                                .clip(CircleShape)
-                                                .background(if (state.inWatchlist) AppColors.accent else AppColors.surface)
+                                                .size(42.dp)
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(
+                                                    if (state.inWatchlist) AppColors.accent
+                                                    else Color.White.copy(alpha = 0.12f)
+                                                )
                                                 .border(
-                                                    2.dp,
-                                                    if (state.inWatchlist) Color.Transparent else Color.Transparent,
-                                                    CircleShape
+                                                    0.5.dp,
+                                                    Color.White.copy(alpha = 0.12f),
+                                                    RoundedCornerShape(12.dp),
                                                 )
                                                 .clickable { showSheet = true },
                                             contentAlignment = Alignment.Center
                                         ) {
                                             if (state.isUpdatingWatchlist) {
                                                 CircularProgressIndicator(
-                                                    modifier = Modifier.size(20.dp),
-                                                    color = if (state.inWatchlist) AppColors.onAccent else AppColors.text,
+                                                    modifier = Modifier.size(18.dp),
+                                                    color = if (state.inWatchlist) AppColors.onAccent else Color.White,
                                                     strokeWidth = 2.dp
                                                 )
                                             } else {
                                                 Icon(
                                                     if (state.inWatchlist) Icons.Default.Check else Icons.Default.Add,
                                                     contentDescription = "Watchlist",
-                                                    tint = if (state.inWatchlist) AppColors.onAccent else AppColors.text,
-                                                    modifier = Modifier.size(22.dp)
+                                                    tint = if (state.inWatchlist) AppColors.onAccent else Color.White,
+                                                    modifier = Modifier.size(20.dp)
                                                 )
                                             }
                                         }
@@ -2070,56 +1983,55 @@ private fun DesktopLayout(
 
                                     Box(
                                         modifier = Modifier
-                                            .size(48.dp)
-                                            .clip(CircleShape)
-                                            .background(AppColors.surface)
+                                            .size(42.dp)
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(Color.White.copy(alpha = 0.12f))
+                                            .border(0.5.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(12.dp))
                                             .clickable(onClick = onShareAnime),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
                                             Icons.Default.Share,
                                             contentDescription = "Share",
-                                            tint = AppColors.text,
-                                            modifier = Modifier.size(22.dp),
+                                            tint = Color.White,
+                                            modifier = Modifier.size(18.dp),
                                         )
                                     }
                                 }
 
                                 watchedProgressSummary(anime)?.let { summary ->
-                                    Spacer(Modifier.height(12.dp))
+                                    Spacer(Modifier.height(10.dp))
                                     Text(
                                         text = summary,
-                                        color = AppColors.text,
-                                        fontSize = 14.sp,
-                                        lineHeight = 20.sp,
+                                        color = Color.White.copy(alpha = 0.45f),
+                                        fontSize = 12.sp,
+                                        lineHeight = 16.sp,
                                     )
                                 }
-                            } // End Column
+                            }
 
-                            // Cover Image on the right side
                             val coverImage = anime.bestCoverImage()
                             AsyncImage(
                                 model = coverImage,
                                 contentDescription = "Cover Image",
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier
-                                    .width(180.dp) // Adjusted slightly for optimal fit
+                                    .width(168.dp)
                                     .aspectRatio(2f / 3f)
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .border(2.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(16.dp))
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(14.dp))
                                     .clickable { onPosterClick(coverImage) }
                             )
-                        } // End inner Row
-                    } // End inner content alignment Box
-                } // End of Hero Box
+                        }
+                    }
+                }
 
-                // Season Chunks and Episodes section below Hero Box
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                     Column(
                         Modifier
-                            .widthIn(max = 1400.dp)
+                            .widthIn(max = 1200.dp)
                             .fillMaxWidth()
-                            .padding(start = 48.dp, bottom = 48.dp, end = 48.dp)
+                            .padding(start = 40.dp, bottom = 48.dp, end = 40.dp)
                     ) {
                         FranchiseOrderSection(
                             state = state,
@@ -2127,9 +2039,9 @@ private fun DesktopLayout(
                             modifier = Modifier.fillMaxWidth(),
                         )
 
-                        Spacer(Modifier.height(24.dp))
+                        Spacer(Modifier.height(20.dp))
                         AnimeThemesSection(state = state, onExpand = onExpandThemes, modifier = Modifier.fillMaxWidth())
-                        Spacer(Modifier.height(30.dp))
+                        Spacer(Modifier.height(24.dp))
 
                         val episodesPerPage = 100
                         val totalEpisodes = state.episodes.size
@@ -2156,61 +2068,67 @@ private fun DesktopLayout(
                             val pageGroups = (1..totalEpisodes step episodesPerPage).toList()
                             val displayGroups = if (isAscending) pageGroups else pageGroups.reversed()
 
+                            Text(
+                                text = "Episodes",
+                                color = AppColors.text,
+                                fontSize = 17.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                letterSpacing = (-0.2).sp,
+                                modifier = Modifier.padding(bottom = 12.dp),
+                            )
+
                             Row(
-                                modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                                modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    // Search bar
-                                    androidx.compose.foundation.text.BasicTextField(
-                                        value = searchQuery,
-                                        onValueChange = { searchQuery = it },
-                                        textStyle = androidx.compose.ui.text.TextStyle(
-                                            color = Color.White,
-                                            fontSize = 15.sp
-                                        ),
-                                        cursorBrush = androidx.compose.ui.graphics.SolidColor(AppColors.text),
-                                        modifier = Modifier
-                                            .width(220.dp)
-                                            .clip(RoundedCornerShape(32.dp))
-                                            .background(AppColors.surfaceVariant)
-                                            .padding(horizontal = 16.dp, vertical = 10.dp),
-                                        decorationBox = { innerTextField ->
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                            ) {
-                                                Icon(
-                                                    Icons.Default.Search,
-                                                    contentDescription = "Search",
-                                                    tint = AppColors.textMuted,
-                                                    modifier = Modifier.size(18.dp)
-                                                )
-                                                Box(modifier = Modifier.weight(1f)) {
-                                                    if (searchQuery.isEmpty()) {
-                                                        Text(
-                                                            "Search episodes...",
-                                                            color = AppColors.textMuted,
-                                                            fontSize = 15.sp
-                                                        )
-                                                    }
-                                                    innerTextField()
-                                                }
-                                                if (searchQuery.isNotEmpty()) {
-                                                    Icon(
-                                                        Icons.Default.Clear,
-                                                        contentDescription = "Clear",
-                                                        tint = AppColors.textMuted,
-                                                        modifier = Modifier.size(16.dp).clickable { searchQuery = "" }
+                                // Search bar
+                                androidx.compose.foundation.text.BasicTextField(
+                                    value = searchQuery,
+                                    onValueChange = { searchQuery = it },
+                                    textStyle = androidx.compose.ui.text.TextStyle(
+                                        color = Color.White,
+                                        fontSize = 14.sp
+                                    ),
+                                    cursorBrush = androidx.compose.ui.graphics.SolidColor(AppColors.text),
+                                    modifier = Modifier
+                                        .width(200.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(Color.White.copy(alpha = 0.08f))
+                                        .border(0.5.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(10.dp))
+                                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                                    decorationBox = { innerTextField ->
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Icon(
+                                                Icons.Default.Search,
+                                                contentDescription = "Search",
+                                                tint = AppColors.textMuted,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                            Box(modifier = Modifier.weight(1f)) {
+                                                if (searchQuery.isEmpty()) {
+                                                    Text(
+                                                        "Search episodes",
+                                                        color = AppColors.textMuted,
+                                                        fontSize = 14.sp
                                                     )
                                                 }
+                                                innerTextField()
+                                            }
+                                            if (searchQuery.isNotEmpty()) {
+                                                Icon(
+                                                    Icons.Default.Clear,
+                                                    contentDescription = "Clear",
+                                                    tint = AppColors.textMuted,
+                                                    modifier = Modifier.size(14.dp).clickable { searchQuery = "" }
+                                                )
                                             }
                                         }
-                                    )
+                                    }
+                                )
 
                                     // Episode Chunks Dropdown
                                     Box(modifier = Modifier.wrapContentSize(Alignment.TopStart)) {
@@ -2221,26 +2139,27 @@ private fun DesktopLayout(
 
                                         Box(
                                             Modifier
-                                                .clip(RoundedCornerShape(32.dp))
-                                                .background(AppColors.surfaceVariant)
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .background(Color.White.copy(alpha = 0.08f))
+                                                .border(0.5.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(10.dp))
                                                 .clickable { chunkExpanded = true }
-                                                .padding(horizontal = 20.dp, vertical = 10.dp)
+                                                .padding(horizontal = 14.dp, vertical = 9.dp)
                                         ) {
                                             Row(
                                                 verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                                             ) {
                                                 Text(
                                                     text = currentText,
-                                                    color = Color.White,
-                                                    fontSize = 15.sp,
+                                                    color = Color.White.copy(alpha = 0.9f),
+                                                    fontSize = 13.sp,
                                                     fontWeight = FontWeight.Medium
                                                 )
                                                 Icon(
                                                     imageVector = if (chunkExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
                                                     contentDescription = "Expand",
-                                                    tint = Color.White,
-                                                    modifier = Modifier.size(18.dp)
+                                                    tint = AppColors.textMuted,
+                                                    modifier = Modifier.size(16.dp)
                                                 )
                                             }
                                         }
@@ -2310,32 +2229,40 @@ private fun DesktopLayout(
                                         }
                                     }
 
-                                } // Close inner Row
+                                Spacer(Modifier.weight(1f))
 
                                 Box(
                                     Modifier
-                                        .clip(RoundedCornerShape(32.dp))
-                                        .background(if (isPremiumUser) AppColors.accent else AppColors.surfaceVariant)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(
+                                            if (isPremiumUser) Color.White
+                                            else Color.White.copy(alpha = 0.08f)
+                                        )
+                                        .border(
+                                            0.5.dp,
+                                            Color.White.copy(alpha = if (isPremiumUser) 0f else 0.08f),
+                                            RoundedCornerShape(10.dp),
+                                        )
                                         .clickable(enabled = isPremiumUser && state.episodes.isNotEmpty()) {
                                             onDownloadSeason(state.episodes)
                                         }
-                                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                                        .padding(horizontal = 12.dp, vertical = 9.dp)
                                 ) {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
                                         Icon(
                                             if (isPremiumUser) Icons.Default.Download else Icons.Default.Lock,
                                             contentDescription = null,
-                                            tint = if (isPremiumUser) AppColors.onAccent else AppColors.textMuted,
-                                            modifier = Modifier.size(17.dp),
+                                            tint = if (isPremiumUser) Color.Black else AppColors.textMuted,
+                                            modifier = Modifier.size(15.dp),
                                         )
                                         Text(
-                                            if (isPremiumUser) "Download Batch (${state.episodes.size})" else "Premium Batch",
-                                            color = if (isPremiumUser) AppColors.onAccent else AppColors.textMuted,
-                                            fontSize = 14.sp,
-                                            fontWeight = FontWeight.Bold,
+                                            if (isPremiumUser) "Batch (${state.episodes.size})" else "Premium Batch",
+                                            color = if (isPremiumUser) Color.Black else AppColors.textMuted,
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.Medium,
                                             maxLines = 1,
                                         )
                                     }
@@ -2347,26 +2274,27 @@ private fun DesktopLayout(
 
                                     Box(
                                         Modifier
-                                            .clip(RoundedCornerShape(32.dp))
-                                            .background(AppColors.surfaceVariant)
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(Color.White.copy(alpha = 0.08f))
+                                            .border(0.5.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(10.dp))
                                             .clickable { expanded = true }
-                                            .padding(horizontal = 16.dp, vertical = 10.dp)
+                                            .padding(horizontal = 12.dp, vertical = 9.dp)
                                     ) {
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                                         ) {
                                             Text(
                                                 text = if (isAscending) "Oldest" else "Newest",
-                                                color = Color.White,
-                                                fontSize = 14.sp,
+                                                color = Color.White.copy(alpha = 0.9f),
+                                                fontSize = 13.sp,
                                                 fontWeight = FontWeight.Medium
                                             )
                                             Icon(
                                                 imageVector = if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
                                                 contentDescription = "Expand",
-                                                tint = Color.White,
-                                                modifier = Modifier.size(18.dp)
+                                                tint = AppColors.textMuted,
+                                                modifier = Modifier.size(16.dp)
                                             )
                                         }
                                     }
@@ -2570,14 +2498,15 @@ private fun DesktopEpisodeCard(
     onClick: () -> Unit,
     onDownloadClick: () -> Unit = {},
 ) {
+    val shape = RoundedCornerShape(12.dp)
     Box(
         modifier = modifier
-            .width(300.dp)
-            .aspectRatio(16f / 9.5f)
-            .clip(RoundedCornerShape(12.dp))
-            .tvFocusableClick(shape = RoundedCornerShape(12.dp), onClick = onClick)
+            .width(260.dp)
+            .aspectRatio(16f / 9f)
+            .clip(shape)
+            .border(0.5.dp, Color.White.copy(alpha = 0.1f), shape)
+            .tvFocusableClick(shape = shape, onClick = onClick)
     ) {
-        // Thumbnail
         AsyncImage(
             model = thumbnail,
             contentDescription = "Episode ${episode.number}",
@@ -2585,153 +2514,94 @@ private fun DesktopEpisodeCard(
             modifier = Modifier.fillMaxSize()
         )
 
-        // Gradient overlay for bottom section text readability
         Box(
             Modifier.fillMaxSize().background(
                 Brush.verticalGradient(
                     0.0f to Color.Transparent,
-                    0.2f to Color.Transparent,
-                    0.6f to Color.Black.copy(alpha = 0.7f),
-                    1.0f to Color.Black.copy(alpha = 0.95f)
+                    0.45f to Color.Transparent,
+                    0.75f to Color.Black.copy(alpha = 0.55f),
+                    1.0f to Color.Black.copy(alpha = 0.88f)
                 )
             )
         )
 
-        // Filler/Recap Badge
-        if (episode.filler == true || episode.recap == true) {
-            Box(
-                Modifier
-                    .align(Alignment.TopStart)
-                    .background(Color.Black.copy(alpha = 0.75f), RoundedCornerShape(bottomEnd = 12.dp))
-                    .padding(horizontal = 8.dp, vertical = 4.dp)
-            ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (episode.filler == true) {
-                        Text("FILLER", color = Color(0xFFFF9800), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    }
-                    if (episode.recap == true) {
-                        Text("RECAP", color = Color(0xFF2196F3), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
-        }
-
-        // Download Button
         IconButton(
             onClick = onDownloadClick,
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .padding(4.dp)
-                .size(32.dp)
-                .background(Color.Black.copy(alpha = 0.5f), CircleShape)
+                .padding(6.dp)
+                .size(28.dp)
+                .background(Color.Black.copy(alpha = 0.45f), CircleShape)
         ) {
             Icon(
                 Icons.Default.Download,
                 contentDescription = "Download",
-                tint = Color.White,
-                modifier = Modifier.size(18.dp)
+                tint = Color.White.copy(alpha = 0.9f),
+                modifier = Modifier.size(14.dp)
             )
         }
 
-        // Bottom Info Match to Screenshot exactly
         Column(
             modifier = Modifier
                 .align(Alignment.BottomStart)
                 .fillMaxWidth()
-                .padding(12.dp)
+                .padding(horizontal = 12.dp, vertical = 10.dp)
         ) {
-            Box(
-                Modifier
-                    .background(Color.Black.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
-                    .padding(horizontal = 8.dp, vertical = 2.dp)
+            val progress = episodeProgress
+            val hasDetailedProgress = progress != null
+            val progressPercent = if (progress != null && progress.duration > 0) {
+                (progress.currentTime / progress.duration).coerceIn(0.0, 1.0)
+            } else 0.0
+            val statusLabel = when {
+                hasDetailedProgress && progressPercent >= 0.9 -> "Watched"
+                hasDetailedProgress && progressPercent > 0.0 -> "In progress"
+                !hasDetailedProgress && watchedEpisode != null && episode.number < watchedEpisode -> "Watched"
+                !hasDetailedProgress && watchedEpisode != null && episode.number == watchedEpisode ->
+                    if ((currentProgressSeconds ?: 0.0) > 0.0) "In progress" else "Last watched"
+                episode.filler == true -> "Filler"
+                episode.recap == true -> "Recap"
+                else -> null
+            }
+
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+                Text(
+                    "Episode ${episode.number}",
+                    color = Color.White.copy(alpha = 0.7f),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                )
+                if (statusLabel != null) {
+                    Text("·", color = Color.White.copy(alpha = 0.35f), fontSize = 11.sp)
                     Text(
-                        "EPISODE ${episode.number}",
-                        color = Color.White.copy(alpha = 0.9f),
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.Bold
+                        statusLabel,
+                        color = Color.White.copy(alpha = 0.55f),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
                     )
-
-                    val progress = episodeProgress
-                    val hasDetailedProgress = progress != null
-                    val progressPercent = if (progress != null && progress.duration > 0) {
-                        (progress.currentTime / progress.duration).coerceIn(0.0, 1.0)
-                    } else 0.0
-
-                    when {
-                        hasDetailedProgress && progressPercent >= 0.9 -> {
-                            Text("WATCHED", color = Color(0xFF66BB6A), fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                        }
-
-                        hasDetailedProgress && progressPercent > 0.0 -> {
-                            Text(
-                                "IN PROGRESS",
-                                color = Color(0xFFFFD54F),
-                                fontSize = 8.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-
-                        !hasDetailedProgress && watchedEpisode != null && episode.number < watchedEpisode -> {
-                            Text("WATCHED", color = Color(0xFF66BB6A), fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                        }
-
-                        !hasDetailedProgress && watchedEpisode != null && episode.number == watchedEpisode -> {
-                            Text(
-                                if ((currentProgressSeconds ?: 0.0) > 0.0) "IN PROGRESS" else "LAST WATCHED",
-                                color = Color(0xFFFFD54F),
-                                fontSize = 8.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-
-                    if (episode.filler == true) {
-                        Text("FILLER", color = Color(0xFFFF9800), fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                    }
-                    if (episode.recap == true) {
-                        Text("RECAP", color = Color(0xFF2196F3), fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                    }
                 }
             }
 
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(3.dp))
 
             val title = episode.title ?: episode.titles?.filterNotNull()?.firstOrNull() ?: "Episode ${episode.number}"
             Text(
                 text = title,
-                color = AppColors.text,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
+                color = Color.White,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
 
-            Spacer(Modifier.height(4.dp))
-
-            // Description equivalent text (or skip if empty)
-            Text(
-                text = "Watch episode ${episode.number} right now.",
-                color = AppColors.textDim,
-                fontSize = 11.sp,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                lineHeight = 14.sp
-            )
-
-            Spacer(Modifier.height(4.dp))
-
-            // Date (ago) at bottom right logically
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                Text(episode.ago ?: "", color = AppColors.textMuted, fontSize = 10.sp)
+            if (!episode.ago.isNullOrBlank()) {
+                Spacer(Modifier.height(2.dp))
+                Text(episode.ago, color = Color.White.copy(alpha = 0.4f), fontSize = 10.sp)
             }
         }
 
-        // Red progress bar at the very bottom
         if (episodeProgress != null && episodeProgress.duration > 0 && episodeProgress.currentTime > 0) {
             val progressPercentValue =
                 (episodeProgress.currentTime / episodeProgress.duration).toFloat().coerceIn(0f, 1f)
@@ -2740,9 +2610,9 @@ private fun DesktopEpisodeCard(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .height(3.dp),
-                color = Color.Red,
-                trackColor = Color.Transparent
+                    .height(2.dp),
+                color = AppColors.accent,
+                trackColor = Color.White.copy(alpha = 0.15f)
             )
         }
     }

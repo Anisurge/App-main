@@ -189,7 +189,7 @@ actual class ExtensionRuntime actual constructor() {
     actual fun logs(): List<String> = logLines.toList()
 
     actual suspend fun setCookies(url: String, cookieString: String) {
-        log("[Desktop] setCookies not supported without WebView")
+        log("[Desktop] setCookies not supported without WebView — extension cookie auth may fail")
     }
 
     actual suspend fun setUserAgent(url: String, userAgent: String) {
@@ -197,12 +197,20 @@ actual class ExtensionRuntime actual constructor() {
     }
 
     actual suspend fun getCookies(url: String): String? {
-        log("[Desktop] getCookies not supported without WebView")
+        log("[Desktop] getCookies not supported without WebView — returning empty")
         return null
     }
 
     actual fun openCloudflareBypass(url: String) {
-        log("[Desktop] Cloudflare bypass not supported ($url)")
+        // Open the challenge URL in the system browser so the user can complete it
+        // (desktop has no in-app WebView). Streaming still won't inject cookies back
+        // into the extension host until CEF lands.
+        log("[Desktop] Cloudflare: opening system browser for $url (no in-app bypass)")
+        runCatching {
+            com.r3ap3redit.anisurgex.platform.openUrl(url)
+        }.onFailure {
+            log("[Desktop] Cloudflare: could not open browser: ${it.message}")
+        }
     }
 
     private fun startRuntime() {

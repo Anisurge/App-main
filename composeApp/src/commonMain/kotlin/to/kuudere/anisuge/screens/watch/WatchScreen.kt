@@ -284,101 +284,14 @@ fun WatchScreen(
                 .padding(paddingValues)
         ) {
             if (isLoading && !useAndroidWatchPage) {
-                Box(Modifier.fillMaxSize().background(Color.Black)) {
-                    Column(
-                        modifier = Modifier.align(Alignment.Center),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        // High-Performance Dual-Circle Loader (Psychologically feels faster)
-                        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(70.dp)) {
-                            val infiniteTransition = rememberInfiniteTransition()
-
-                            val rotateCW by infiniteTransition.animateFloat(
-                                initialValue = 0f,
-                                targetValue = 360f,
-                                animationSpec = infiniteRepeatable(
-                                    animation = tween(800, easing = LinearEasing)
-                                ),
-                                label = "OuterRotate"
-                            )
-                            val rotateCCW by infiniteTransition.animateFloat(
-                                initialValue = 360f,
-                                targetValue = 0f,
-                                animationSpec = infiniteRepeatable(
-                                    animation = tween(600, easing = LinearEasing)
-                                ),
-                                label = "InnerRotate"
-                            )
-
-                            // Outer Circle (Clockwise)
-                            CircularProgressIndicator(
-                                progress = { 0.75f },
-                                modifier = Modifier.size(60.dp).graphicsLayer { rotationZ = rotateCW },
-                                color = Color.White,
-                                strokeWidth = 2.dp,
-                                trackColor = Color.White.copy(alpha = 0.1f),
-                                strokeCap = StrokeCap.Round
-                            )
-
-                            // Inner Circle (Counter-Clockwise)
-                            CircularProgressIndicator(
-                                progress = { 0.6f },
-                                modifier = Modifier.size(35.dp).graphicsLayer { rotationZ = rotateCCW },
-                                color = Color.White.copy(alpha = 0.6f),
-                                strokeWidth = 2.dp,
-                                trackColor = Color.White.copy(alpha = 0.05f),
-                                strokeCap = StrokeCap.Round
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(24.dp))
-
-                        // Dynamic Loading Steps (Perceived Progress)
-                        loadingMessage?.let { msg ->
-                            Text(
-                                text = msg.uppercase(),
-                                color = Color.White,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.alpha(0.8f)
-                            )
-                            Spacer(modifier = Modifier.height(8.dp))
-                            // Subtle progress detail
-                            Text(
-                                text = "INITIALIZING SECURE PLAYBACK PIPELINE",
-                                color = Color.Gray,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Light,
-                                modifier = Modifier.alpha(0.5f)
-                            )
-                        }
-                    }
-
-                    // Back button for mobile/desktop while loading
-                    IconButton(
-                        onClick = handleBack,
-                        modifier = Modifier
-                            .align(Alignment.TopStart)
-                            .windowInsetsPadding(WindowInsets.safeDrawing)
-                            .padding(16.dp)
-                    ) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
-                            tint = Color.White,
-                            modifier = Modifier.size(28.dp)
-                        )
-                    }
-
-                    com.r3ap3redit.anisurgex.platform.DraggableWindowArea(
-                        modifier = Modifier.fillMaxWidth().height(48.dp).align(Alignment.TopStart)
-                    ) { }
-
-                    com.r3ap3redit.anisurgex.platform.WindowManagementButtons(
-                        onClose = onExit,
-                        modifier = Modifier.align(Alignment.TopEnd).padding(16.dp)
-                    )
-                }
+                WatchLoadingChrome(
+                    message = loadingMessage ?: "Loading…",
+                    detail = "Preparing playback",
+                    onBack = handleBack,
+                    onExit = onExit,
+                    showSettings = false,
+                    onSettings = {},
+                )
             } else if (useAndroidWatchPage) {
                 AndroidWatchPageLayout(
                     uiState = uiState,
@@ -472,7 +385,83 @@ fun ActionButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: S
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
+/** Apple TV–style loading chrome for episode/stream fetch (matches redesigned player). */
+@Composable
+private fun WatchLoadingChrome(
+    message: String,
+    detail: String,
+    onBack: () -> Unit,
+    onExit: () -> Unit,
+    showSettings: Boolean,
+    onSettings: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(modifier.fillMaxSize().background(Color.Black)) {
+        Column(
+            Modifier.align(Alignment.Center),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(32.dp),
+                color = Color.White.copy(alpha = 0.9f),
+                strokeWidth = 2.dp,
+                trackColor = Color.White.copy(alpha = 0.12f),
+                strokeCap = StrokeCap.Round,
+            )
+            Spacer(Modifier.height(20.dp))
+            Text(
+                text = message.trim().lowercase().replaceFirstChar { it.uppercase() }
+                    .removeSuffix("...").removeSuffix("…").trimEnd() + "…",
+                color = Color.White.copy(alpha = 0.9f),
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+                letterSpacing = (-0.1).sp,
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = detail,
+                color = Color.White.copy(alpha = 0.4f),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Normal,
+            )
+        }
+
+        com.r3ap3redit.anisurgex.platform.DraggableWindowArea(
+            modifier = Modifier.fillMaxWidth().height(48.dp).align(Alignment.TopStart),
+        ) { }
+
+        Row(
+            Modifier
+                .align(Alignment.TopStart)
+                .fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(horizontal = 10.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = onBack, modifier = Modifier.size(36.dp)) {
+                Icon(
+                    Icons.Default.Close,
+                    contentDescription = "Close",
+                    tint = Color.White.copy(alpha = 0.92f),
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+            Spacer(Modifier.weight(1f))
+            if (showSettings) {
+                IconButton(onClick = onSettings, modifier = Modifier.size(36.dp)) {
+                    Icon(
+                        Icons.Default.Settings,
+                        contentDescription = "Settings",
+                        tint = Color.White.copy(alpha = 0.55f),
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+            com.r3ap3redit.anisurgex.platform.WindowManagementButtons(onClose = onExit)
+        }
+    }
+}
+
 @Composable
 fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: String = "") {
     val activeWatchLang = uiState.targetLang ?: if (uiState.defaultLang) "dub" else "sub"
@@ -482,23 +471,20 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
     Column(
         Modifier
             .fillMaxSize()
-            .background(AppColors.background)
+            .background(Color(0xFF0C0C0E))
     ) {
-        // Removed bulky gray header - using floating close button instead
-
-        // Content
         Box(Modifier.fillMaxSize()) {
-            // Close button overlay
             IconButton(
                 onClick = { viewModel.toggleSidePanel(null) },
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(8.dp)
-                    .size(32.dp)
-                    .background(Color.Black.copy(alpha = 0.5f), CircleShape)
+                    .padding(10.dp)
+                    .size(30.dp)
+                    .background(Color.White.copy(alpha = 0.08f), CircleShape)
+                    .border(0.5.dp, Color.White.copy(alpha = 0.1f), CircleShape)
                     .zIndex(10f)
             ) {
-                Icon(Icons.Default.Close, null, tint = Color.LightGray, modifier = Modifier.size(20.dp))
+                Icon(Icons.Default.Close, null, tint = Color.White.copy(alpha = 0.7f), modifier = Modifier.size(16.dp))
             }
 
             AnimatedContent(
@@ -606,31 +592,33 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                                     text = title,
                                                     color = Color.White,
                                                     fontSize = titleSize,
-                                                    fontWeight = FontWeight.Bold,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    letterSpacing = (-0.3).sp,
                                                     maxLines = 3,
                                                     overflow = TextOverflow.Ellipsis
                                                 )
-                                                Spacer(Modifier.height(16.dp))
+                                                Spacer(Modifier.height(14.dp))
 
                                                 Box(
                                                     Modifier
-                                                        .clip(RoundedCornerShape(8.dp))
-                                                        .background(AppColors.surfaceVariant)
+                                                        .clip(RoundedCornerShape(999.dp))
+                                                        .background(Color.White.copy(alpha = 0.1f))
+                                                        .border(0.5.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(999.dp))
                                                         .clickable { showWatchlistSheet = true }
-                                                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                                                        .padding(horizontal = 14.dp, vertical = 8.dp)
                                                 ) {
                                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                                         Icon(
                                                             if (episodeData?.folder != null) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                                                             null,
-                                                            tint = AppColors.text,
-                                                            modifier = Modifier.size(16.dp)
+                                                            tint = Color.White.copy(alpha = 0.9f),
+                                                            modifier = Modifier.size(15.dp)
                                                         )
-                                                        Spacer(Modifier.width(8.dp))
+                                                        Spacer(Modifier.width(6.dp))
                                                         Text(
                                                             text = watchlistButtonLabel,
-                                                            color = AppColors.text,
-                                                            fontSize = 14.sp,
+                                                            color = Color.White.copy(alpha = 0.9f),
+                                                            fontSize = 13.sp,
                                                             fontWeight = FontWeight.Medium,
                                                             maxLines = 1,
                                                             overflow = TextOverflow.Ellipsis
@@ -654,18 +642,18 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                                     Box(
                                                         modifier = Modifier
                                                             .clip(RoundedCornerShape(999.dp))
-                                                            .background(AppColors.surface)
+                                                            .background(Color.White.copy(alpha = 0.06f))
                                                             .border(
-                                                                width = 1.dp,
-                                                                color = AppColors.border,
+                                                                width = 0.5.dp,
+                                                                color = Color.White.copy(alpha = 0.1f),
                                                                 shape = RoundedCornerShape(999.dp)
                                                             )
-                                                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                                                            .padding(horizontal = 10.dp, vertical = 5.dp)
                                                     ) {
                                                         Text(
                                                             text = chip,
-                                                            color = AppColors.text,
-                                                            fontSize = 12.sp,
+                                                            color = Color.White.copy(alpha = 0.75f),
+                                                            fontSize = 11.sp,
                                                             fontWeight = FontWeight.Medium,
                                                         )
                                                     }
@@ -870,38 +858,39 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                                                 (posRoot.y - outerBoxOffset.y).toInt()
                                                             )
                                                         }
-                                                        .clip(RoundedCornerShape(10.dp))
+                                                        .clip(RoundedCornerShape(14.dp))
                                                         .border(
-                                                            1.dp,
-                                                            AppColors.border,
-                                                            RoundedCornerShape(10.dp)
+                                                            0.5.dp,
+                                                            Color.White.copy(alpha = 0.1f),
+                                                            RoundedCornerShape(14.dp)
                                                         )
-                                                        .background(AppColors.surface)
+                                                        .background(Color.White.copy(alpha = 0.05f))
                                                         .clickable(enabled = searchQuery.isBlank() && pageGroups.size > 1) {
                                                             isPageDropdownExpanded = !isPageDropdownExpanded
                                                         }
-                                                        .padding(horizontal = 16.dp, vertical = 14.dp)
+                                                        .padding(horizontal = 14.dp, vertical = 12.dp)
                                                 ) {
                                                     Row(
                                                         Modifier.fillMaxWidth(),
                                                         horizontalArrangement = Arrangement.SpaceBetween,
                                                         verticalAlignment = Alignment.CenterVertically
                                                     ) {
-                                                        Column {
+                                                        Column(Modifier.weight(1f)) {
                                                             val end =
                                                                 (currentPageStart + episodesPerPage - 1).coerceAtMost(
                                                                     totalEpisodes
                                                                 )
                                                             Text(
-                                                                text = if (searchQuery.isBlank()) "Episodes $currentPageStart - $end" else "Search results",
+                                                                text = if (searchQuery.isBlank()) "Episodes $currentPageStart–$end" else "Search results",
                                                                 color = Color.White,
                                                                 fontSize = 15.sp,
-                                                                fontWeight = FontWeight.SemiBold
+                                                                fontWeight = FontWeight.SemiBold,
+                                                                letterSpacing = (-0.2).sp,
                                                             )
-                                                            Spacer(Modifier.height(4.dp))
+                                                            Spacer(Modifier.height(3.dp))
                                                             Text(
-                                                                text = if (searchQuery.isBlank()) "$totalEpisodes total episodes" else "${visibleEpisodes.size} matching episodes",
-                                                                color = Color.Gray,
+                                                                text = if (searchQuery.isBlank()) "$totalEpisodes total episodes" else "${visibleEpisodes.size} matching",
+                                                                color = Color.White.copy(alpha = 0.42f),
                                                                 fontSize = 12.sp
                                                             )
                                                         }
@@ -911,10 +900,10 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                                             Box(
                                                                 modifier = Modifier
                                                                     .padding(start = 8.dp)
-                                                                    .clip(RoundedCornerShape(6.dp))
-                                                                    .background(Color(0xFF333333))
+                                                                    .clip(RoundedCornerShape(999.dp))
+                                                                    .background(Color.White.copy(alpha = 0.1f))
                                                                     .clickable { viewModel.switchAudioLang(if (activeWatchLang.lowercase() == "dub") "sub" else "dub") }
-                                                                    .padding(horizontal = 8.dp, vertical = 3.dp),
+                                                                    .padding(horizontal = 9.dp, vertical = 4.dp),
                                                             ) {
                                                                 Row(
                                                                     verticalAlignment = Alignment.CenterVertically,
@@ -922,14 +911,14 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                                                 ) {
                                                                     Text(
                                                                         text = langLabel,
-                                                                        color = Color.White,
+                                                                        color = Color.White.copy(alpha = 0.9f),
                                                                         fontSize = 10.sp,
-                                                                        fontWeight = FontWeight.Bold,
+                                                                        fontWeight = FontWeight.SemiBold,
                                                                     )
                                                                     Icon(
                                                                         Icons.Default.KeyboardArrowDown,
                                                                         contentDescription = "Switch sub/dub",
-                                                                        tint = Color.White.copy(alpha = 0.7f),
+                                                                        tint = Color.White.copy(alpha = 0.55f),
                                                                         modifier = Modifier.size(14.dp),
                                                                     )
                                                                 }
@@ -940,7 +929,7 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                                             Icon(
                                                                 imageVector = if (isPageDropdownExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
                                                                 contentDescription = "Select range",
-                                                                tint = Color.White
+                                                                tint = Color.White.copy(alpha = 0.55f)
                                                             )
                                                         }
                                                     }
@@ -948,7 +937,7 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
 
                                                 Row(
                                                     Modifier.fillMaxWidth(),
-                                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                                                     verticalAlignment = Alignment.CenterVertically
                                                 ) {
                                                     OutlinedTextField(
@@ -959,20 +948,20 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                                                 isPageDropdownExpanded = false
                                                             }
                                                         },
-                                                        modifier = Modifier.weight(1f).height(50.dp),
+                                                        modifier = Modifier.weight(1f).height(44.dp),
                                                         placeholder = {
                                                             Text(
-                                                                "Search episode...",
-                                                                color = Color.White.copy(alpha = 0.4f),
-                                                                fontSize = 14.sp
+                                                                "Search episodes",
+                                                                color = Color.White.copy(alpha = 0.35f),
+                                                                fontSize = 13.sp
                                                             )
                                                         },
                                                         leadingIcon = {
                                                             Icon(
                                                                 Icons.Default.Search,
                                                                 null,
-                                                                tint = Color.White.copy(alpha = 0.4f),
-                                                                modifier = Modifier.size(20.dp)
+                                                                tint = Color.White.copy(alpha = 0.35f),
+                                                                modifier = Modifier.size(18.dp)
                                                             )
                                                         },
                                                         trailingIcon = {
@@ -981,41 +970,41 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                                                     Icon(
                                                                         Icons.Default.Clear,
                                                                         null,
-                                                                        tint = Color.White.copy(alpha = 0.5f),
-                                                                        modifier = Modifier.size(18.dp)
+                                                                        tint = Color.White.copy(alpha = 0.45f),
+                                                                        modifier = Modifier.size(16.dp)
                                                                     )
                                                                 }
                                                             }
                                                         },
                                                         colors = OutlinedTextFieldDefaults.colors(
-                                                            focusedBorderColor = Color.White.copy(alpha = 0.2f),
-                                                            unfocusedBorderColor = Color.White.copy(alpha = 0.1f),
-                                                            focusedContainerColor = Color.Black,
-                                                            unfocusedContainerColor = Color.Black,
+                                                            focusedBorderColor = Color.White.copy(alpha = 0.14f),
+                                                            unfocusedBorderColor = Color.White.copy(alpha = 0.08f),
+                                                            focusedContainerColor = Color.White.copy(alpha = 0.04f),
+                                                            unfocusedContainerColor = Color.White.copy(alpha = 0.04f),
                                                             focusedTextColor = Color.White,
                                                             unfocusedTextColor = Color.White,
                                                             cursorColor = Color.White
                                                         ),
-                                                        shape = RoundedCornerShape(10.dp),
+                                                        shape = RoundedCornerShape(12.dp),
                                                         singleLine = true
                                                     )
 
                                                     IconButton(
                                                         onClick = { isAscending = !isAscending },
                                                         modifier = Modifier
-                                                            .size(50.dp)
-                                                            .clip(RoundedCornerShape(10.dp))
+                                                            .size(44.dp)
+                                                            .clip(RoundedCornerShape(12.dp))
                                                             .border(
-                                                                1.dp,
-                                                                AppColors.border,
-                                                                RoundedCornerShape(10.dp)
+                                                                0.5.dp,
+                                                                Color.White.copy(alpha = 0.1f),
+                                                                RoundedCornerShape(12.dp)
                                                             )
-                                                            .background(AppColors.surface)
+                                                            .background(Color.White.copy(alpha = 0.05f))
                                                     ) {
                                                         Icon(
                                                             imageVector = if (isAscending) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
                                                             contentDescription = if (isAscending) "Ascending" else "Descending",
-                                                            tint = Color.White
+                                                            tint = Color.White.copy(alpha = 0.8f)
                                                         )
                                                     }
                                                 }
@@ -1043,16 +1032,16 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                             Row(
                                                 Modifier
                                                     .fillMaxWidth()
-                                                    .clip(RoundedCornerShape(10.dp))
+                                                    .clip(RoundedCornerShape(12.dp))
                                                     .background(
-                                                        if (isSelected) AppColors.surfaceVariant
-                                                        else AppColors.surface
+                                                        if (isSelected) Color.White.copy(alpha = 0.1f)
+                                                        else Color.White.copy(alpha = 0.04f)
                                                     )
                                                     .then(
                                                         if (isSelected) Modifier.border(
-                                                            1.dp,
-                                                            AppColors.border,
-                                                            RoundedCornerShape(10.dp)
+                                                            0.5.dp,
+                                                            Color.White.copy(alpha = 0.18f),
+                                                            RoundedCornerShape(12.dp)
                                                         ) else Modifier
                                                     )
                                                     .clickable { viewModel.onEpisodeSelected(episode.number) }
@@ -2599,115 +2588,15 @@ fun WatchVideoPlayer(
     val focusRequester = remember { FocusRequester() }
 
     if (uiState.isLoadingVideo) {
-        Box(modifier = modifier.background(Color.Black)) {
-            Column(
-                modifier = Modifier.align(Alignment.Center),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                // High-Performance Dual-Circle Loader (Consistency)
-                Box(contentAlignment = Alignment.Center, modifier = Modifier.size(70.dp)) {
-                    val infiniteTransition = rememberInfiniteTransition()
-
-                    val rotateCW by infiniteTransition.animateFloat(
-                        initialValue = 0f,
-                        targetValue = 360f,
-                        animationSpec = infiniteRepeatable(
-                            animation = tween(800, easing = LinearEasing)
-                        ),
-                        label = "OuterRotate"
-                    )
-                    val rotateCCW by infiniteTransition.animateFloat(
-                        initialValue = 360f,
-                        targetValue = 0f,
-                        animationSpec = infiniteRepeatable(
-                            animation = tween(600, easing = LinearEasing)
-                        ),
-                        label = "InnerRotate"
-                    )
-
-                    // Outer Circle
-                    CircularProgressIndicator(
-                        progress = { 0.75f },
-                        modifier = Modifier.size(60.dp).graphicsLayer { rotationZ = rotateCW },
-                        color = Color.White,
-                        strokeWidth = 2.dp,
-                        trackColor = Color.White.copy(alpha = 0.1f),
-                        strokeCap = StrokeCap.Round
-                    )
-
-                    // Inner Circle
-                    CircularProgressIndicator(
-                        progress = { 0.6f },
-                        modifier = Modifier.size(35.dp).graphicsLayer { rotationZ = rotateCCW },
-                        color = Color.White.copy(alpha = 0.6f),
-                        strokeWidth = 2.dp,
-                        trackColor = Color.White.copy(alpha = 0.05f),
-                        strokeCap = StrokeCap.Round
-                    )
-                }
-
-                uiState.loadingMessage?.let { msg ->
-                    Spacer(modifier = Modifier.height(24.dp))
-                    Text(
-                        text = msg.uppercase(),
-                        color = Color.White,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.alpha(0.8f)
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = "ESTABLISHING SECURE STREAMING TUNNEL",
-                        color = Color.Gray,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Light,
-                        modifier = Modifier.alpha(0.5f)
-                    )
-                }
-            }
-
-            // Always allow back while loading video
-            IconButton(
-                onClick = onBack,
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .windowInsetsPadding(WindowInsets.safeDrawing)
-                    .padding(16.dp)
-            ) {
-                Icon(
-                    Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Back",
-                    tint = Color.White,
-                    modifier = Modifier.size(28.dp)
-                )
-            }
-
-            com.r3ap3redit.anisurgex.platform.DraggableWindowArea(
-                modifier = Modifier.fillMaxWidth().height(48.dp).align(Alignment.TopStart)
-            ) { }
-
-            // Single top-end row: settings gear + window chrome must not stack with
-            // separate Alignment.TopEnd paddings (gear was overlapping − □ × on Linux).
-            Row(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .windowInsetsPadding(WindowInsets.safeDrawing)
-                    .padding(top = 8.dp, end = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconButton(onClick = { viewModel.toggleSettingsOverlay() }) {
-                    Icon(
-                        Icons.Default.Settings,
-                        contentDescription = "Settings",
-                        tint = Color.White,
-                        modifier = Modifier.size(26.dp),
-                    )
-                }
-                com.r3ap3redit.anisurgex.platform.WindowManagementButtons(
-                    onClose = onExit,
-                )
-            }
-
+        Box(modifier = modifier) {
+            WatchLoadingChrome(
+                message = uiState.loadingMessage ?: "Fetching stream…",
+                detail = "Connecting to server",
+                onBack = onBack,
+                onExit = onExit,
+                showSettings = true,
+                onSettings = { viewModel.toggleSettingsOverlay() },
+            )
             AnimatedWatchSettingsOverlay(visible = uiState.showSettingsOverlay) {
                 val servers = uiState.servers
                 SettingsOverlay(
@@ -2985,7 +2874,14 @@ fun WatchVideoPlayer(
             )
 
             LaunchedEffect(uiState.playerEnhancements) {
-                playerState.enhancements = uiState.playerEnhancements
+                // Assign a fresh sanitized copy so mpv always sees a value change
+                val next = uiState.playerEnhancements.sanitized()
+                playerState.enhancements = next
+                playerState.brightness = next.brightness.toDouble()
+                println(
+                    "[Watch] enhancements → preset=${next.colorPreset} " +
+                        "sat=${next.saturation} bri=${next.brightness}",
+                )
             }
 
             LaunchedEffect(uiState.playerUtilities) {
@@ -3349,14 +3245,16 @@ fun WatchVideoPlayer(
             val currentEp = uiState.episodeData?.episodes?.find { it.number == uiState.currentEpisodeNumber }
             val animeTitle = episodeData?.title?.resolveDisplayTitle()?.takeIf { it.isNotBlank() }
                 ?: uiState.offlineTitle
-            val title = buildString {
-                if (animeTitle != null) append(animeTitle)
-                if (currentEp != null || uiState.offlinePath != null) {
-                    if (isNotEmpty()) append(" • ")
-                    append("Episode ${uiState.currentEpisodeNumber}")
-                    currentEp?.titles?.firstOrNull()?.let { epTitle ->
-                        if (epTitle.isNotEmpty()) append(" - $epTitle")
-                    }
+            val epTitle = currentEp?.titles?.firstOrNull()?.takeIf { it.isNotBlank() }
+            // Apple TV style: bold title = episode name (or anime), meta = Episode N · anime
+            val title = epTitle ?: animeTitle.orEmpty()
+            val metaLine = buildString {
+                append("Episode ${uiState.currentEpisodeNumber}")
+                if (animeTitle != null && epTitle != null) {
+                    append(" · ")
+                    append(animeTitle)
+                } else if (animeTitle != null && epTitle == null) {
+                    // title already is anime; keep meta short
                 }
             }
 
@@ -3767,6 +3665,7 @@ fun WatchVideoPlayer(
                     introMarker = skipIntro,
                     outroMarker = skipOutro,
                     title = title,
+                    metaLine = metaLine,
                     isFullscreen = uiState.isFullscreen,
                     onFullscreenToggle = onFullscreenToggle,
                     onBack = onBack,
@@ -3855,6 +3754,7 @@ fun WatchVideoPlayer(
                     showFullscreenButton = showFullscreenButton && !tvSimple,
                     compactControls = if (tvSimple) false else compactControls,
                     tvSimple = tvSimple,
+                    keepChromeVisible = uiState.showSettingsOverlay,
                     modifier = Modifier.fillMaxSize()
                 )
 

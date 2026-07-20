@@ -117,36 +117,64 @@ actual fun SyncFullscreen(isFullscreen: Boolean) {
 actual fun SyncCursorHidden(hidden: Boolean) {
     val window = LocalWindowScope.current.window
     val defaultCursor = remember { Cursor.getDefaultCursor() }
+    // Transparent cursor kept only for rare callers that still pass hidden=true;
+    // player UI always passes false so the pointer stays usable over menus.
     val transparentCursor = remember {
         val img = BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB)
         Toolkit.getDefaultToolkit().createCustomCursor(img, java.awt.Point(0, 0), "transparent")
     }
 
     fun applyCursorRecursively(container: java.awt.Container, cursor: Cursor) {
-        container.cursor = cursor
-        for (child in container.components) {
-            child.cursor = cursor
-            if (child is java.awt.Container) applyCursorRecursively(child, cursor)
+        try {
+            container.cursor = cursor
+            if (container is javax.swing.RootPaneContainer) {
+                container.rootPane?.cursor = cursor
+                container.contentPane?.cursor = cursor
+                container.glassPane?.cursor = cursor
+            }
+            for (child in container.components) {
+                child.cursor = cursor
+                if (child is java.awt.Container) applyCursorRecursively(child, cursor)
+            }
+        } catch (_: Exception) {
         }
     }
 
-    // Re-apply when [hidden] flips AND on first composition. Linux (esp. Wayland + Skia)
-    // often loses the restore if we only set the top-level window once.
-    DisposableEffect(hidden, window) {
-        val cursor = if (hidden) transparentCursor else defaultCursor
+    fun apply(cursor: Cursor) {
         EventQueue.invokeLater {
-            applyCursorRecursively(window, cursor)
-            // Second pass: Skia layer can be recreated a frame later.
-            EventQueue.invokeLater { applyCursorRecursively(window, cursor) }
-        }
-        onDispose {
-            // Always restore when leaving the player composition — never leave a
-            // transparent cursor stuck after navigation (common Fedora report).
-            EventQueue.invokeLater {
-                applyCursorRecursively(window, defaultCursor)
-                EventQueue.invokeLater { applyCursorRecursively(window, defaultCursor) }
+            try {
+                window.cursor = cursor
+                applyCursorRecursively(window, cursor)
+                EventQueue.invokeLater {
+                    window.cursor = cursor
+                    applyCursorRecursively(window, cursor)
+                }
+            } catch (_: Exception) {
             }
         }
+    }
+
+    // Always restore default on enter/leave so a stuck transparent cursor from an
+    // older session/build cannot survive into settings sheets.
+    DisposableEffect(hidden, window) {
+        apply(if (hidden) transparentCursor else defaultCursor)
+        onDispose {
+            apply(defaultCursor)
+        }
+    }
+
+    LaunchedEffect(hidden, window) {
+        // Force-visible path: keep re-asserting default so Skia/AWT cannot leave a
+        // blank pointer after chrome auto-hide or overlay open.
+        if (!hidden) {
+            apply(defaultCursor)
+            kotlinx.coroutines.delay(50)
+            apply(defaultCursor)
+            kotlinx.coroutines.delay(200)
+            apply(defaultCursor)
+            return@LaunchedEffect
+        }
+        apply(transparentCursor)
     }
 }
 

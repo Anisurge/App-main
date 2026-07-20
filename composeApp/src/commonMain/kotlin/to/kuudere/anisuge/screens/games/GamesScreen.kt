@@ -112,6 +112,7 @@ fun GamesScreen(
     viewModel: GamesViewModel,
     onBack: () -> Unit,
     onBuyBerries: () -> Unit = {},
+    onExit: () -> Unit = {},
 ) {
     val state = viewModel.state
     var selectedGame by remember { mutableStateOf<GameKind?>(null) }
@@ -132,6 +133,7 @@ fun GamesScreen(
             },
             onRefresh = { viewModel.loadStatus() },
             onBuyBerries = onBuyBerries,
+            onExit = onExit,
         )
 
         state.error?.let { error ->
@@ -179,6 +181,7 @@ private fun GamesHeader(
     onBack: () -> Unit,
     onRefresh: () -> Unit,
     onBuyBerries: () -> Unit,
+    onExit: () -> Unit = {},
 ) {
     Row(
         modifier = Modifier
@@ -189,7 +192,7 @@ private fun GamesHeader(
         IconButton(onClick = onBack) {
             Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Color.White)
         }
-        Column {
+        Column(Modifier.weight(1f)) {
             Text(
                 selectedGame?.title ?: "Games",
                 color = Color.White,
@@ -204,10 +207,12 @@ private fun GamesHeader(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        Spacer(Modifier.weight(1f))
         BalancePill(state.status?.coins ?: 0)
         IconButton(onClick = onRefresh) {
             Icon(Icons.Default.PlayArrow, "Refresh", tint = Color.White.copy(alpha = 0.8f))
+        }
+        if (com.r3ap3redit.anisurgex.platform.isDesktopPlatform) {
+            com.r3ap3redit.anisurgex.platform.WindowManagementButtons(onClose = onExit)
         }
     }
 }

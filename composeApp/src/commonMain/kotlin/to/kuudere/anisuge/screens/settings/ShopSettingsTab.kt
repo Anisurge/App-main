@@ -1,12 +1,15 @@
 package com.r3ap3redit.anisurgex.screens.settings
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -18,9 +21,13 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -43,10 +50,13 @@ import com.r3ap3redit.anisurgex.data.models.StickerMessage
 import com.r3ap3redit.anisurgex.ui.ProfileAvatar
 import com.r3ap3redit.anisurgex.ui.StickerMedia
 
-private val BG_CARD: Color get() = AppColors.surfaceVariant
+private val BG_CARD: Color get() = AppColors.surface
+private val BG_HOVER: Color get() = AppColors.surfaceVariant
+private val BORDER: Color get() = AppColors.border
 private val TEXT: Color get() = AppColors.text
 private val MUTED: Color get() = AppColors.textMuted
 private val ACCENT: Color get() = AppColors.accent
+private val SHOP_CARD_R = 16.dp
 
 @Composable
 fun ShopSettingsTab(
@@ -88,7 +98,8 @@ fun ShopSettingsTab(
     }
 
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(minSize = 168.dp),
+        // Wider min keeps 3–5 columns on desktop instead of 8 cramped tiles
+        columns = GridCells.Adaptive(minSize = 200.dp),
         state = gridState,
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = 24.dp),
@@ -171,76 +182,61 @@ private fun ShopHeader(
 ) {
     val isStickers = kind == "sticker"
     Column(modifier = Modifier.fillMaxWidth()) {
-        Text(
-            if (isStickers) "Sticker Store" else "Store",
-            color = TEXT,
-            fontSize = 22.sp,
-            fontWeight = FontWeight.Bold,
-        )
-        Text(
-            if (isStickers) {
-                "Buy stickers for Community Chat, episode comments, and Surge2Gether."
-            } else {
-                "Animated profile frames — spend Berries from Settings → Berries tab."
+        SettingsPageHeader(
+            title = if (isStickers) "Stickers" else "Store",
+            subtitle = if (isStickers) "For chat and comments" else "Frames for profile and chat",
+            trailing = {
+                IconButton(
+                    onClick = onRefresh,
+                    enabled = !isRefreshing,
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .border(0.5.dp, BORDER, RoundedCornerShape(10.dp))
+                        .background(BG_CARD),
+                ) {
+                    if (isRefreshing) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            color = ACCENT,
+                            strokeWidth = 2.dp,
+                        )
+                    } else {
+                        Icon(
+                            Icons.Default.Refresh,
+                            contentDescription = "Refresh store",
+                            tint = MUTED,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
             },
-            color = MUTED,
-            fontSize = 12.sp,
-            lineHeight = 17.sp,
-            modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
         )
+
         Row(
-            modifier = Modifier.padding(bottom = 14.dp),
+            modifier = Modifier.padding(bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            BerryIcon(size = 22.dp)
+            BerryIcon(size = 18.dp)
             Text(
-                "Balance: ${formatBerries(balance)} Berries",
+                "${formatBerries(balance)} Berries",
                 color = ShopBerryGoldDim,
-                fontSize = 14.sp,
+                fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
             )
         }
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            val frameSelected = !isStickers
-            val frameColors = ButtonDefaults.buttonColors(
-                containerColor = if (frameSelected) ACCENT else BG_CARD,
-                contentColor = TEXT,
-                disabledContainerColor = ACCENT,
-                disabledContentColor = TEXT,
-            )
-            val stickerColors = ButtonDefaults.buttonColors(
-                containerColor = if (isStickers) ACCENT else BG_CARD,
-                contentColor = TEXT,
-                disabledContainerColor = ACCENT,
-                disabledContentColor = TEXT,
-            )
-            Button(
-                onClick = { onKindChange("avatar_frame") },
-                modifier = Modifier.weight(1f),
-                colors = frameColors,
-            ) {
-                Text("Frames", maxLines = 1)
-            }
-            Button(
-                onClick = { onKindChange("sticker") },
-                modifier = Modifier.weight(1f),
-                colors = stickerColors,
-            ) {
-                Text("Stickers", maxLines = 1)
-            }
-        }
-        OutlinedButton(
-            onClick = onRefresh,
-            enabled = !isRefreshing,
+
+        SettingsSegmentControl(
+            options = listOf(
+                "avatar_frame" to "Frames",
+                "sticker" to "Stickers",
+            ),
+            selectedKey = if (isStickers) "sticker" else "avatar_frame",
+            onSelect = onKindChange,
             modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text("Refresh store", maxLines = 1)
-        }
-        Spacer(Modifier.height(8.dp))
+        )
+        Spacer(Modifier.height(12.dp))
     }
 }
 
@@ -259,16 +255,21 @@ private fun ShopLoadMoreFooter(
     ) {
         if (isLoading) {
             CircularProgressIndicator(
-                color = Color.White,
-                modifier = Modifier.size(28.dp),
+                color = ACCENT,
+                modifier = Modifier.size(22.dp),
                 strokeWidth = 2.dp,
             )
         } else {
-            OutlinedButton(
-                onClick = onLoadMore,
-                modifier = Modifier.fillMaxWidth(),
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .border(0.5.dp, BORDER, RoundedCornerShape(10.dp))
+                    .clickable(onClick = onLoadMore)
+                    .padding(vertical = 10.dp),
+                contentAlignment = Alignment.Center,
             ) {
-                Text("Load more")
+                Text("Load more", color = MUTED, fontSize = 13.sp, fontWeight = FontWeight.Medium)
             }
         }
         if (total > 0) {
@@ -305,8 +306,9 @@ private fun ShopItemCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(SHOP_CARD_R))
             .background(BG_CARD)
+            .border(0.5.dp, BORDER, RoundedCornerShape(SHOP_CARD_R))
             .padding(14.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

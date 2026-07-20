@@ -83,8 +83,55 @@ internal interface LibMpv : Library {
                 println("[LibMpv] loaded system libmpv via short name 'mpv'")
                 return it
             }
+            // Windows short names (shinchiro builds ship libmpv-2.dll; docs often say mpv-2.dll)
+            for (short in listOf("mpv-2", "libmpv-2", "libmpv", "mpv")) {
+                tryLoad(short)?.let {
+                    println("[LibMpv] loaded system libmpv via short name '$short'")
+                    return it
+                }
+            }
 
             val osName = System.getProperty("os.name").lowercase()
+
+            // 1a. Windows: next to the app (jpackage layout), PATH dirs, and common install spots.
+            if ("win" in osName) {
+                val winCandidates = buildList {
+                    // jpackage: app/ + app/runtime/bin/ + cwd
+                    System.getProperty("compose.application.resources.dir")?.let { add(java.io.File(it, "mpv-2.dll").absolutePath) }
+                    val appHome = System.getProperty("java.home")
+                    if (appHome != null) {
+                        add(java.io.File(appHome, "bin/mpv-2.dll").absolutePath)
+                        add(java.io.File(appHome, "../app/mpv-2.dll").absolutePath)
+                        add(java.io.File(appHome, "../app/lib/mpv-2.dll").absolutePath)
+                    }
+                    System.getProperty("user.dir")?.let {
+                        add(java.io.File(it, "mpv-2.dll").absolutePath)
+                        add(java.io.File(it, "app/mpv-2.dll").absolutePath)
+                        add(java.io.File(it, "native/mpv-2.dll").absolutePath)
+                    }
+                    System.getenv("PATH")
+                        ?.split(';', ignoreCase = false)
+                        ?.filter { it.isNotBlank() }
+                        ?.forEach { dir ->
+                            add(java.io.File(dir, "mpv-2.dll").absolutePath)
+                            add(java.io.File(dir, "mpv.dll").absolutePath)
+                        }
+                    System.getenv("ProgramFiles")?.let {
+                        add("$it/mpv/mpv-2.dll")
+                        add("$it/Anisurge/mpv-2.dll")
+                        add("$it/AniSurgeX/mpv-2.dll")
+                    }
+                }
+                for (path in winCandidates.distinct()) {
+                    if (java.io.File(path).isFile) {
+                        tryLoad(path)?.let {
+                            println("[LibMpv] loaded Windows libmpv from $path")
+                            return it
+                        }
+                    }
+                }
+                println("[LibMpv] no Windows mpv-2.dll found beside app — place native/mpv-2.dll in resources")
+            }
 
             // 1b. Linux: distro packages rarely expose unversioned libmpv.so to the dynamic
             // linker without -devel. Probe common absolute paths used by Fedora/RHEL/Debian/
@@ -153,10 +200,10 @@ internal interface LibMpv : Library {
             }
 
             // 2. Try extracting bundled binary from resources
-            val libName = when {
-                "linux" in osName -> "libmpv.so.2"
-                "win" in osName -> "mpv-2.dll"
-                "mac" in osName -> "libmpv.dylib"
+            val preferredNames = when {
+                "linux" in osName -> listOf("libmpv.so.2", "libmpv.so")
+                "win" in osName -> listOf("mpv-2.dll", "libmpv-2.dll", "mpv.dll", "libmpv.dll")
+                "mac" in osName -> listOf("libmpv.dylib", "libmpv.2.dylib")
                 else -> {
                     println("[LibMpv] unsupported OS for bundled libmpv: $osName")
                     return null
@@ -202,17 +249,19 @@ internal interface LibMpv : Library {
                         ?.filter { it.isFile && isNativeLib(it.name) }
                         ?.forEach { lib -> lib.copyTo(java.io.File(tmpDir, lib.name), overwrite = true) }
                 } else {
-                    extractEntry("$nativePrefix$libName")
+                    preferredNames.forEach { extractEntry("$nativePrefix$it") }
                 }
 
-                val primary = java.io.File(tmpDir, libName)
-                if (!primary.isFile) {
-                    println("[LibMpv] bundled $libName not found under resources/native/ (tmp=$tmpDir)")
-                    return null
+                for (libName in preferredNames) {
+                    val primary = java.io.File(tmpDir, libName)
+                    if (!primary.isFile) continue
+                    tryLoad(primary.absolutePath)?.let {
+                        println("[LibMpv] loaded bundled libmpv from ${primary.absolutePath}")
+                        return it
+                    }
                 }
-                tryLoad(primary.absolutePath)?.also {
-                    println("[LibMpv] loaded bundled libmpv from ${primary.absolutePath}")
-                }
+                println("[LibMpv] bundled lib not found under resources/native/ (tmp=$tmpDir names=$preferredNames)")
+                null
             } catch (e: Exception) {
                 println("[LibMpv] bundled load failed: ${e.message}")
                 null
@@ -220,8 +269,12 @@ internal interface LibMpv : Library {
         }
 
         private fun tryLoad(name: String): LibMpv? = try {
+            @Suppress("UNCHECKED_CAST")
             Native.load(name, LibMpv::class.java) as LibMpv
         } catch (e: UnsatisfiedLinkError) {
+            println("[LibMpv] tryLoad('$name') failed: ${e.message}")
+            null
+        } catch (e: Exception) {
             println("[LibMpv] tryLoad('$name') failed: ${e.message}")
             null
         }

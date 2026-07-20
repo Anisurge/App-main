@@ -83,7 +83,23 @@ fun List<ServerInfo>.excludingHidden(hiddenIds: Set<String>): List<ServerInfo> =
     if (hiddenIds.isEmpty()) this else filterNot { hiddenIds.hidesServer(it.id) }
 
 fun List<ServerInfo>.excludingUnsupportedPlatformServers(): List<ServerInfo> =
-    if (!isDesktopPlatform) this else filterNot { it.playerType == PlayerType.WEBVIEW }
+    if (!isDesktopPlatform) {
+        this
+    } else {
+        // Desktop has no iframe/WebView player — hide Megaplay / Aniko / flix-if style sources.
+        filterNot { server ->
+            server.playerType == PlayerType.WEBVIEW ||
+                server.id.equals("megaplay", ignoreCase = true) ||
+                (
+                    server.id.contains("flix", ignoreCase = true) &&
+                        (
+                            server.id.contains("-if", ignoreCase = true) ||
+                                server.id.contains("iframe", ignoreCase = true) ||
+                                server.label.contains("iframe", ignoreCase = true)
+                            )
+                    )
+        }
+    }
 
 /** Split catalog `sub_dub` rows into separate Sub vs Dub stream source ids (`base` and `base-dub`) for UI and priority. */
 fun ServerInfo.expandToSelectable(): List<ServerInfo> = when (type) {

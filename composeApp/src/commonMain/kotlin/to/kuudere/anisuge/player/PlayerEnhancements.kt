@@ -222,3 +222,36 @@ fun PlayerEnhancementSettings.mpvProperties(): Map<String, String> = buildMap {
         }
     }
 }
+
+/**
+ * FFmpeg/libavfilter chain for color controls.
+ * Desktop uses `vo=libmpv` + software SW render — mpv equalizer props often do nothing there;
+ * an `eq` video filter always affects decoded frames before SW presentation.
+ *
+ * Ranges map from our UI (-100…100) to filter units.
+ */
+fun PlayerEnhancementSettings.colorVideoFilter(): String? {
+    val safe = sanitized()
+    val needsEq = safe.brightness != 0 || safe.contrast != 0 ||
+        safe.saturation != 0 || safe.gamma != 0
+    val needsHue = safe.hue != 0
+    if (!needsEq && !needsHue) return null
+
+    val parts = mutableListOf<String>()
+    if (needsEq) {
+        // brightness: -1…1, contrast/sat/gamma: 1.0 is neutral
+        val b = (safe.brightness / 100.0).coerceIn(-1.0, 1.0)
+        val c = (1.0 + safe.contrast / 100.0).coerceIn(0.0, 3.0)
+        val s = (1.0 + safe.saturation / 100.0).coerceIn(0.0, 3.0)
+        val g = (1.0 + safe.gamma / 100.0).coerceIn(0.1, 10.0)
+        fun fmt(v: Double) = ((v * 1000).toInt() / 1000.0).toString()
+        parts += "eq=brightness=${fmt(b)}:contrast=${fmt(c)}:saturation=${fmt(s)}:gamma=${fmt(g)}"
+    }
+    if (needsHue) {
+        // UI -100…100 → approx -180…180 degrees
+        val degrees = (safe.hue * 1.8).coerceIn(-180.0, 180.0)
+        fun fmt(v: Double) = ((v * 10).toInt() / 10.0).toString()
+        parts += "hue=h=${fmt(degrees)}"
+    }
+    return parts.joinToString(",")
+}

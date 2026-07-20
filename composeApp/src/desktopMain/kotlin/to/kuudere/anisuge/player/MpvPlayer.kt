@@ -73,14 +73,32 @@ internal class MpvPlayer(
         settings: PlayerEnhancementSettings,
     ) {
         val safe = settings.sanitized()
+        println(
+            "[MpvPlayer] applyEnhancements preset=${safe.colorPreset} " +
+                "b=${safe.brightness} c=${safe.contrast} s=${safe.saturation} g=${safe.gamma} h=${safe.hue} " +
+                "shader=${safe.shaderPreset}",
+        )
         safe.mpvProperties().forEach { (property, value) ->
             val result = mpv.mpv_set_property_string(handle, property, value)
             if (result < 0) println("[MpvPlayer] rejected enhancement $property=$value ($result)")
         }
+        // Desktop SW path: equalizer props are often ignored; force color via video filter.
+        val colorVf = safe.colorVideoFilter()
+        val vfResult = if (colorVf != null) {
+            mpv.mpv_set_property_string(handle, "vf", colorVf)
+        } else {
+            // Clear previous eq/hue filters when reset to natural
+            mpv.mpv_set_property_string(handle, "vf", "")
+        }
+        println("[MpvPlayer] vf=${colorVf ?: "(cleared)"} → $vfResult")
+
         val preset = ShaderPreset.fromId(safe.shaderPreset)
         val separator = if (System.getProperty("os.name").lowercase().contains("win")) ";" else ":"
         val paths = ensureDesktopShaderFiles(preset).joinToString(separator)
-        mpv.mpv_set_property_string(handle, "glsl-shaders", paths)
+        val shaderResult = mpv.mpv_set_property_string(handle, "glsl-shaders", paths)
+        if (shaderResult < 0) {
+            println("[MpvPlayer] rejected glsl-shaders ($shaderResult) paths=$paths")
+        }
     }
 
     private fun applyUtilities(
@@ -455,6 +473,9 @@ internal class MpvPlayer(
                         LibMpv.MPV_EVENT_FILE_LOADED -> {
                             isSeeking = false
                             fileLoaded = true
+                            // Equalizer/vf can be ignored before a file is open — re-apply now.
+                            lastSentEnhancements = null
+                            lastSentUtilities = null
                             withContext(Dispatchers.Main) {
                                 state.isPlaying = true
                                 state.isBuffering = false
@@ -620,11 +641,6 @@ internal class MpvPlayer(
                     lastSentVolume = state.volume
                 }
 
-                if (state.brightness != lastSentBrightness) {
-                    mpv.mpv_set_property_string(handle, "brightness", state.brightness.toInt().toString())
-                    lastSentBrightness = state.brightness
-                }
-
                 if (state.isMuted != lastSentMute) {
                     mpv.mpv_set_option_string(handle, "mute", if (state.isMuted) "yes" else "no")
                     lastSentMute = state.isMuted
@@ -663,9 +679,13 @@ internal class MpvPlayer(
                     lastSentSubtitleSize = state.subtitleSize
                 }
 
+                // Color/visual enhancements (always use full enhancement state — never overwrite
+                // with gesture brightness, which fights grayscale / visual sliders).
                 if (state.enhancements != lastSentEnhancements) {
                     applyEnhancements(mpv, handle, state.enhancements)
                     lastSentEnhancements = state.enhancements
+                    // Keep gesture brightness channel aligned with active enhancement brightness
+                    lastSentBrightness = state.enhancements.brightness.toDouble()
                 }
 
                 if (state.utilities != lastSentUtilities) {

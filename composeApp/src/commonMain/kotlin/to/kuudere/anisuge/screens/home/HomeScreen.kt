@@ -383,7 +383,7 @@ fun HomeScreen(
                         showLogoutConfirm = true
                     },
                 )
-                Box(Modifier.width(1.dp).fillMaxHeight().background(Color.White.copy(alpha = 0.05f)))
+                Box(Modifier.width(1.dp).fillMaxHeight().background(AppColors.border))
             }
 
             if (isDesktop) {
@@ -781,11 +781,11 @@ private fun HomeContent(
 
                     com.r3ap3redit.anisurgex.platform.WindowManagementButtons(
                         onClose = onExit,
-                        modifier = Modifier.align(Alignment.TopEnd).padding(16.dp)
+                        modifier = Modifier.align(Alignment.TopEnd).padding(12.dp)
                     )
                 }
 
-                Spacer(Modifier.height(24.dp))
+                Spacer(Modifier.height(8.dp))
 
                 val orderedRows = state.layout.rows.filter { it.visible }.map { it.id }
                 val nonEmptyRows = orderedRows.filter { state.hasDataForRow(it) }
@@ -801,7 +801,7 @@ private fun HomeContent(
                                     onWatchClick = onWatchClick,
                                     onRemove = onRemoveContinueItem,
                                 )
-                                Spacer(Modifier.height(24.dp))
+                                Spacer(Modifier.height(20.dp))
                             }
 
                             RowId.LATEST_EPISODES -> AnimeSection(
@@ -871,7 +871,7 @@ private fun HomeContent(
                     }
                 }
 
-                Spacer(Modifier.height(if (isDesktopPlatform) 48.dp else 156.dp))
+                Spacer(Modifier.height(if (isDesktopPlatform) 56.dp else 156.dp))
             }
         }
     }
@@ -879,7 +879,11 @@ private fun HomeContent(
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val isDesktop = maxWidth >= 1024.dp
         if (isDesktop) {
-            Box(Modifier.fillMaxSize()) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(AppColors.background),
+            ) {
                 innerContent()
             }
         } else {
@@ -958,19 +962,20 @@ private fun HeroCarousel(
     val density = LocalDensity.current
     val windowSize = LocalWindowInfo.current.containerSize
     val screenHeightDp = with(density) { windowSize.height.toDp() }
-    val carouselHeight = screenHeightDp * 0.62f
+    // Slightly shorter hero — more content above the fold (Apple TV / macOS feel)
+    val carouselHeight = screenHeightDp * 0.54f
 
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val isDesktop = maxWidth >= 1024.dp
         val isLargeDevice = maxWidth >= 1300.dp
 
-        val posterWidth = if (isLargeDevice) 240.dp else 160.dp
-        val bannerWidth = if (isLargeDevice) 360.dp else 240.dp
-        val titleSize = if (isLargeDevice) 44.sp else 32.sp
-        val titleLineHeight = if (isLargeDevice) 52.sp else 40.sp
-        val paddingAmount = if (isLargeDevice) 64.dp else 40.dp
-        val rowSpacing = if (isLargeDevice) 40.dp else 24.dp
-        val descLines = if (isLargeDevice) 4 else 3
+        val posterWidth = if (isLargeDevice) 200.dp else 148.dp
+        val bannerWidth = if (isLargeDevice) 320.dp else 220.dp
+        val titleSize = if (isLargeDevice) 36.sp else 28.sp
+        val titleLineHeight = if (isLargeDevice) 42.sp else 34.sp
+        val paddingAmount = if (isLargeDevice) 48.dp else 32.dp
+        val rowSpacing = if (isLargeDevice) 32.dp else 20.dp
+        val descLines = if (isLargeDevice) 3 else 2
 
         if (!isDesktop) {
             if (expandedCarousel) {
@@ -993,8 +998,13 @@ private fun HeroCarousel(
                 )
             }
         } else {
-            // ── Desktop: full-bleed hero ─────────────────────────────────
+            // ── Desktop: macOS / Apple TV style hero ─────────────────────
             val bgColor = AppColors.background
+            val isLightTheme = !AppColors.isDark
+            // On light theme, text over art needs a dark readability scrim so labels stay white.
+            val heroText = if (isLightTheme) Color.White else Color.White
+            val heroMuted = Color.White.copy(alpha = if (isLightTheme) 0.72f else 0.55f)
+            val heroDim = Color.White.copy(alpha = if (isLightTheme) 0.65f else 0.58f)
             Box(
                 Modifier
                     .fillMaxWidth()
@@ -1004,10 +1014,10 @@ private fun HeroCarousel(
                 AnimatedContent(
                     targetState = currentIndex,
                     transitionSpec = {
-                        (fadeIn(animationSpec = tween(400)) + slideInHorizontally(
-                            animationSpec = tween(400),
-                            initialOffsetX = { 200 })) togetherWith
-                                fadeOut(animationSpec = tween(400))
+                        (fadeIn(animationSpec = tween(320)) + slideInHorizontally(
+                            animationSpec = tween(320),
+                            initialOffsetX = { 80 })) togetherWith
+                                fadeOut(animationSpec = tween(240))
                     },
                     modifier = Modifier.fillMaxSize()
                 ) { targetIndex ->
@@ -1022,22 +1032,39 @@ private fun HeroCarousel(
                             modifier = Modifier.fillMaxSize(),
                         )
 
-                        // Slide continues...
-
-
+                        // Theme-aware scrims: light mode uses a dark left/bottom wash so
+                        // white type stays readable, then fades into light background.
                         Box(
                             Modifier.fillMaxSize().drawWithCache {
-                                val verticalGradient = Brush.verticalGradient(
-                                    0.3f to Color.Transparent,
-                                    0.7f to bgColor.copy(alpha = 0.5f),
-                                    0.95f to bgColor.copy(alpha = 0.98f),
-                                    1.0f to bgColor
-                                )
-                                val horizontalGradient = Brush.horizontalGradient(
-                                    0.0f to bgColor.copy(alpha = 0.9f),
-                                    0.5f to bgColor.copy(alpha = 0.4f),
-                                    1.0f to bgColor.copy(alpha = 0.1f)
-                                )
+                                val verticalGradient = if (isLightTheme) {
+                                    Brush.verticalGradient(
+                                        0.2f to Color.Transparent,
+                                        0.55f to Color.Black.copy(alpha = 0.35f),
+                                        0.78f to Color.Black.copy(alpha = 0.55f),
+                                        0.92f to bgColor.copy(alpha = 0.88f),
+                                        1.0f to bgColor,
+                                    )
+                                } else {
+                                    Brush.verticalGradient(
+                                        0.15f to Color.Transparent,
+                                        0.55f to bgColor.copy(alpha = 0.35f),
+                                        0.82f to bgColor.copy(alpha = 0.88f),
+                                        1.0f to bgColor,
+                                    )
+                                }
+                                val horizontalGradient = if (isLightTheme) {
+                                    Brush.horizontalGradient(
+                                        0.0f to Color.Black.copy(alpha = 0.72f),
+                                        0.4f to Color.Black.copy(alpha = 0.35f),
+                                        0.75f to Color.Transparent,
+                                    )
+                                } else {
+                                    Brush.horizontalGradient(
+                                        0.0f to bgColor.copy(alpha = 0.72f),
+                                        0.45f to bgColor.copy(alpha = 0.28f),
+                                        1.0f to Color.Transparent,
+                                    )
+                                }
                                 onDrawBehind {
                                     drawRect(brush = horizontalGradient, size = size)
                                     drawRect(brush = verticalGradient, size = size)
@@ -1049,11 +1076,15 @@ private fun HeroCarousel(
                             Modifier
                                 .align(Alignment.BottomStart)
                                 .fillMaxWidth()
-                                .padding(start = paddingAmount, bottom = paddingAmount, end = paddingAmount),
+                                .padding(
+                                    start = paddingAmount,
+                                    bottom = paddingAmount + 28.dp,
+                                    end = paddingAmount,
+                                ),
                             horizontalArrangement = Arrangement.spacedBy(rowSpacing),
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalAlignment = Alignment.Bottom
                         ) {
-                            // Left: Vertical Poster
+                            // Poster — continuous corner radius
                             AsyncImage(
                                 model = if (animItem.imageUrl.startsWith("http")) animItem.imageUrl else "https://api.reanime.to/img/poster/${animItem.imageUrl}",
                                 contentDescription = animItem.resolveDisplayTitle(),
@@ -1061,121 +1092,134 @@ private fun HeroCarousel(
                                 modifier = Modifier
                                     .width(posterWidth)
                                     .aspectRatio(0.7f)
-                                    .clip(RoundedCornerShape(12.dp))
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(16.dp))
                             )
 
-                            // Middle: Text Info
-                            Column(Modifier.weight(1f)) {
+                            Column(Modifier.weight(1f).padding(bottom = 4.dp)) {
                                 Text(
                                     text = animItem.resolveDisplayTitle(),
-                                    color = Color.White,
+                                    color = heroText,
                                     fontSize = titleSize,
-                                    fontWeight = FontWeight.Bold,
+                                    fontWeight = FontWeight.SemiBold,
+                                    letterSpacing = (-0.4).sp,
                                     lineHeight = titleLineHeight,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
 
-                                Spacer(Modifier.height(16.dp))
+                                Spacer(Modifier.height(10.dp))
 
-                                // Meta Row
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    val genresText = animItem.genres.take(4).joinToString(" • ")
-                                    if (!genresText.isNullOrEmpty()) {
-                                        Text(
-                                            genresText,
-                                            color = Color.White,
-                                            fontSize = 14.sp,
-                                            fontWeight = FontWeight.Medium
-                                        )
-                                    }
-
-                                    if (animItem.malScore != null && animItem.malScore > 0) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Icon(
-                                                Icons.Outlined.BookmarkBorder,
-                                                contentDescription = "Score",
-                                                tint = Color.White.copy(alpha = 0.6f),
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                            Spacer(Modifier.width(4.dp))
-                                            Text(
-                                                animItem.malScore.toString(),
-                                                color = Color.White,
-                                                fontSize = 14.sp,
-                                                fontWeight = FontWeight.Medium
-                                            )
-                                        }
-                                    }
-                                }
-
-                                Spacer(Modifier.height(24.dp))
-
-                                Text(
-                                    text = stripHtmlTags(animItem.description).replace("\n", " ")
-                                        .replace("  ", " ").trim(),
-                                    color = Color.White.copy(alpha = 0.7f),
-                                    fontSize = 15.sp,
-                                    lineHeight = 24.sp,
-                                    maxLines = descLines,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-
-                                Spacer(Modifier.height(32.dp))
-
-                                // Preview / Buttons
                                 Row(
                                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
+                                    val genresText = animItem.genres.take(4).joinToString("  ·  ")
+                                    if (!genresText.isNullOrEmpty()) {
+                                        Text(
+                                            genresText,
+                                            color = heroMuted,
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f, fill = false),
+                                        )
+                                    }
+
+                                    if (animItem.malScore != null && animItem.malScore > 0) {
+                                        Text(
+                                            "★ ${animItem.malScore}",
+                                            color = heroMuted,
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.Medium,
+                                        )
+                                    }
+                                }
+
+                                Spacer(Modifier.height(14.dp))
+
+                                Text(
+                                    text = stripHtmlTags(animItem.description).replace("\n", " ")
+                                        .replace("  ", " ").trim(),
+                                    color = heroDim,
+                                    fontSize = 14.sp,
+                                    lineHeight = 21.sp,
+                                    maxLines = descLines,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+
+                                Spacer(Modifier.height(20.dp))
+
+                                // Frosted material actions
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Button(
+                                        onClick = { onWatchClick(animItem, preferredWatchLang, 1) },
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = Color.White,
+                                            contentColor = Color.Black
+                                        ),
+                                        shape = RoundedCornerShape(12.dp),
+                                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
+                                        elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
+                                    ) {
+                                        Icon(
+                                            Icons.Default.PlayArrow,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(Modifier.width(6.dp))
+                                        Text("Watch", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                    }
+
                                     Button(
                                         onClick = { onAnimeClick(animItem) },
                                         colors = ButtonDefaults.buttonColors(
-                                            containerColor = Color.White.copy(alpha = 0.15f),
+                                            containerColor = Color.White.copy(alpha = 0.14f),
                                             contentColor = Color.White
                                         ),
-                                        shape = RoundedCornerShape(24.dp),
-                                        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp)
+                                        shape = RoundedCornerShape(12.dp),
+                                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                                        elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
                                     ) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Icon(
-                                                Icons.Outlined.Info,
-                                                contentDescription = "Info",
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                            Spacer(Modifier.width(8.dp))
-                                            Text("Info", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                                        }
+                                        Icon(
+                                            Icons.Outlined.Info,
+                                            contentDescription = "Info",
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(Modifier.width(6.dp))
+                                        Text("Info", fontSize = 14.sp, fontWeight = FontWeight.Medium)
                                     }
 
                                     Box(
                                         modifier = Modifier
-                                            .size(46.dp)
-                                            .clip(CircleShape)
-                                            .background(Color.White.copy(alpha = 0.15f))
+                                            .size(40.dp)
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(Color.White.copy(alpha = 0.12f))
+                                            .border(1.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(12.dp))
                                             .clickable { onWatchlistClick(animItem) },
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
                                             Icons.Default.Add,
                                             contentDescription = "Watchlist",
-                                            tint = Color.White,
-                                            modifier = Modifier.size(22.dp)
+                                            tint = Color.White.copy(alpha = 0.9f),
+                                            modifier = Modifier.size(20.dp)
                                         )
                                     }
                                 }
                             }
 
-                            // Right: Episode Landscape Thumbnail
+                            // Episode preview card
                             Box(
                                 modifier = Modifier
                                     .width(bannerWidth)
                                     .aspectRatio(16f / 9f)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .border(1.dp, Color.White.copy(alpha = 0.2f), RoundedCornerShape(12.dp))
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(14.dp))
                                     .clickable { onWatchClick(animItem, preferredWatchLang, 1) }
                             ) {
                                 AsyncImage(
@@ -1185,88 +1229,82 @@ private fun HeroCarousel(
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier.fillMaxSize()
                                 )
-                                // Gradient Overlay for Text Visibility and Darker overall tint
                                 Box(
                                     Modifier.fillMaxSize().background(
                                         Brush.verticalGradient(
                                             colors = listOf(
-                                                Color.Black.copy(alpha = 0.2f),
-                                                Color.Black.copy(alpha = 0.95f)
+                                                Color.Transparent,
+                                                Color.Black.copy(alpha = 0.55f)
                                             ),
-                                            startY = 0f
                                         )
                                     )
                                 )
 
-                                // Centered Play Button
                                 Box(
                                     modifier = Modifier
                                         .align(Alignment.Center)
-                                        .size(56.dp)
+                                        .size(48.dp)
                                         .clip(CircleShape)
-                                        .background(Color.Black.copy(alpha = 0.4f)),
+                                        .background(Color.White.copy(alpha = 0.92f)),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
                                         Icons.Default.PlayArrow,
                                         contentDescription = "Play",
-                                        tint = Color.White,
-                                        modifier = Modifier.size(32.dp)
-                                            .offset(x = 2.dp) // Offset slightly so triangle appears centered
+                                        tint = Color.Black,
+                                        modifier = Modifier
+                                            .size(26.dp)
+                                            .offset(x = 1.dp)
                                     )
                                 }
-                                Column(
-                                    Modifier.align(Alignment.BottomStart).padding(20.dp)
-                                ) {
-
-                                    Text(
-                                        "Episode 1" + if (animItem.epCount != null && animItem.epCount!! > 0) " / ${animItem.epCount}" else "",
-                                        color = Color.White.copy(alpha = 0.7f),
-                                        fontSize = 14.sp
-                                    )
-                                }
-
-                                // Time badge bottom right
-                                Box(
-                                    Modifier
-                                        .align(Alignment.BottomEnd)
-                                        .padding(end = 16.dp, bottom = 16.dp)
-                                ) {
-                                    Text("24m", color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp)
-                                }
+                                Text(
+                                    "Episode 1" + if (animItem.epCount != null && animItem.epCount!! > 0) "  ·  ${animItem.epCount}" else "",
+                                    color = Color.White.copy(alpha = 0.85f),
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    modifier = Modifier
+                                        .align(Alignment.BottomStart)
+                                        .padding(start = 14.dp, bottom = 12.dp),
+                                )
                             }
                         }
                     }
                 }
 
                 Row(
-                    Modifier.align(Alignment.BottomEnd).padding(end = paddingAmount, bottom = paddingAmount),
+                    Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(end = paddingAmount, bottom = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     CarouselNavBtn(Icons.AutoMirrored.Filled.ArrowBack) {
                         currentIndex = (currentIndex - 1 + items.size) % items.size
                     }
-                    Spacer(Modifier.width(12.dp))
                     CarouselNavBtn(Icons.AutoMirrored.Filled.ArrowForward) {
                         currentIndex = (currentIndex + 1) % items.size
                     }
                 }
 
-                // Dot Indicators
+                // Apple-style slim page indicator
                 Row(
-                    Modifier.align(Alignment.BottomCenter).padding(bottom = paddingAmount + 18.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 18.dp),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     items.forEachIndexed { index, _ ->
                         val isSelected = index == currentIndex
-                        val width = animateDpAsState(if (isSelected) 24.dp else 8.dp).value
-                        val color =
-                            animateColorAsState(if (isSelected) Color.White else Color.White.copy(alpha = 0.3f)).value
+                        val width = animateDpAsState(if (isSelected) 16.dp else 5.dp, tween(220)).value
+                        val color = animateColorAsState(
+                            if (isSelected) Color.White else Color.White.copy(alpha = 0.28f),
+                            tween(220),
+                        ).value
                         Box(
                             Modifier
-                                .height(8.dp)
+                                .height(4.dp)
                                 .width(width)
-                                .clip(CircleShape)
+                                .clip(RoundedCornerShape(2.dp))
                                 .background(color)
                                 .clickable { currentIndex = index }
                         )
@@ -1736,8 +1774,8 @@ private fun ContinueWatchingRow(
     val preferredWatchLang = rememberPreferredWatchLang()
     LazyRow(
         state = listState,
-        contentPadding = PaddingValues(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(horizontal = 20.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
         modifier = Modifier.draggable(
             orientation = Orientation.Horizontal,
             state = rememberDraggableState { delta ->
@@ -1755,10 +1793,19 @@ private fun ContinueWatchingRow(
                 ?: preferredWatchLang
             val server = item.server
             val episode = item.displayEpisode.coerceAtLeast(1)
+            val cardScale by animateFloatAsState(
+                if (hovered) 1.02f else 1f,
+                tween(160),
+                label = "cw_scale",
+            )
 
             Column(
                 Modifier
-                    .width(190.dp)
+                    .width(200.dp)
+                    .graphicsLayer {
+                        scaleX = cardScale
+                        scaleY = cardScale
+                    }
                     .hoverable(inter)
                     .clickable { onWatchClick(animeId, lang, episode, server, item.progress) }
             ) {
@@ -1766,7 +1813,12 @@ private fun ContinueWatchingRow(
                     Modifier
                         .fillMaxWidth()
                         .aspectRatio(16f / 9f)
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(12.dp))
+                        .border(
+                            1.dp,
+                            Color.White.copy(alpha = if (hovered) 0.16f else 0.08f),
+                            RoundedCornerShape(12.dp),
+                        )
                 ) {
                     AsyncImage(
                         model = item.imageUrl,
@@ -1774,86 +1826,99 @@ private fun ContinueWatchingRow(
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize(),
                     )
-                    // Progress bar
                     val progress =
                         if (item.duration > 0) (item.progress / item.duration).toFloat().coerceIn(0f, 1f) else 0f
+                    // Track
                     Box(
                         Modifier
                             .align(Alignment.BottomStart)
                             .fillMaxWidth()
                             .height(3.dp)
-                            .background(Color.White.copy(alpha = 0.3f))
+                            .background(Color.White.copy(alpha = 0.18f))
                     ) {
                         Box(
                             Modifier
                                 .fillMaxWidth(progress)
                                 .fillMaxSize()
-                                .background(Color(0xFFE50914))
+                                .background(AppColors.accent)
                         )
                     }
-                    // Hover play and delete overlay
                     if (hovered) {
                         Box(
-                            Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)),
+                            Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.38f)),
                         ) {
                             Box(
-                                Modifier.align(Alignment.Center)
-                                    .background(Color.White, CircleShape)
-                                    .padding(12.dp)
+                                Modifier
+                                    .align(Alignment.Center)
+                                    .size(40.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.White),
+                                contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
                                     Icons.Default.PlayArrow, null,
-                                    tint = Color.Gray,
-                                    modifier = Modifier.size(24.dp)
+                                    tint = Color.Black,
+                                    modifier = Modifier.size(22.dp).offset(x = 1.dp)
                                 )
                             }
-                            // Delete button placeholder
                             Box(
-                                Modifier.align(Alignment.TopEnd)
+                                Modifier
+                                    .align(Alignment.TopEnd)
                                     .padding(8.dp)
-                                    .background(Color.Black.copy(alpha = 0.7f), RoundedCornerShape(8.dp))
-                                    .clickable { onRemove(item) }
-                                    .padding(6.dp)
+                                    .size(28.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.Black.copy(alpha = 0.55f))
+                                    .clickable { onRemove(item) },
+                                contentAlignment = Alignment.Center,
                             ) {
-                                Text("X", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                Icon(
+                                    Icons.Default.Close,
+                                    contentDescription = "Remove",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(14.dp),
+                                )
                             }
                         }
                     }
 
-                    // Bottom Left Episode badge
-                    Box(
+                    Row(
                         Modifier
                             .align(Alignment.BottomStart)
-                            .padding(bottom = 8.dp, start = 8.dp)
-                            .background(Color.Black.copy(alpha = 0.7f), RoundedCornerShape(4.dp))
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
-                    ) {
-                        Text("EP $episode", color = Color.White, fontSize = 12.sp)
-                    }
-
-                    // Bottom Right Time badge
-                    Box(
-                        Modifier
-                            .align(Alignment.BottomEnd)
-                            .padding(bottom = 8.dp, end = 8.dp)
-                            .background(Color.Black.copy(alpha = 0.7f), RoundedCornerShape(4.dp))
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            "${formatDuration(item.progress)}/${formatDuration(item.duration)}",
+                            "EP $episode",
                             color = Color.White,
-                            fontSize = 12.sp
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(Color.Black.copy(alpha = 0.5f))
+                                .padding(horizontal = 7.dp, vertical = 3.dp),
+                        )
+                        Text(
+                            "${formatDuration(item.progress)}/${formatDuration(item.duration)}",
+                            color = Color.White.copy(alpha = 0.9f),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(Color.Black.copy(alpha = 0.5f))
+                                .padding(horizontal = 7.dp, vertical = 3.dp),
                         )
                     }
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(
                     item.resolveDisplayTitle(),
-                    color = Color.White,
-                    fontSize = 14.sp,
+                    color = AppColors.text.copy(alpha = 0.92f),
+                    fontSize = 13.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    fontWeight = FontWeight.Medium
+                    fontWeight = FontWeight.Medium,
                 )
             }
         }
@@ -1875,15 +1940,15 @@ private fun AnimeSection(
 ) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val isXlScreen = maxWidth >= 1280.dp
-        val cardWidth = if (compact) (if (isXlScreen) 110.dp else 102.dp) else (if (isXlScreen) 200.dp else 155.dp)
+        val cardWidth = if (compact) (if (isXlScreen) 112.dp else 104.dp) else (if (isXlScreen) 168.dp else 148.dp)
         Column {
             SectionHeader(title = title, onViewMore = if (showViewMore) onViewMoreClick else null)
             val listState = rememberLazyListState()
             val coroutineScope = rememberCoroutineScope()
             LazyRow(
                 state = listState,
-                contentPadding = PaddingValues(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(horizontal = 20.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.draggable(
                     orientation = Orientation.Horizontal,
                     state = rememberDraggableState { delta ->
@@ -1904,7 +1969,7 @@ private fun AnimeSection(
                     )
                 }
             }
-            Spacer(Modifier.height(28.dp))
+            Spacer(Modifier.height(24.dp))
         }
     }
 }
@@ -1915,35 +1980,40 @@ private fun AnimeSection(
 @Composable
 private fun SectionHeader(title: String, onViewMore: (() -> Unit)?) {
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 12.dp),
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp)
+            .padding(top = 8.dp, bottom = 12.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Box(
-                Modifier
-                    .width(3.dp)
-                    .height(20.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(AppColors.accent)
-            )
-            Text(title, color = AppColors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        }
+        Text(
+            title,
+            color = AppColors.text,
+            fontSize = 17.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = (-0.2).sp,
+        )
         if (onViewMore != null) {
             Row(
                 Modifier
-                    .clip(RoundedCornerShape(6.dp))
+                    .clip(RoundedCornerShape(8.dp))
                     .clickable { onViewMore() }
                     .padding(horizontal = 8.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.dp)
+                horizontalArrangement = Arrangement.spacedBy(3.dp)
             ) {
-                Text("See all", color = AppColors.accent, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                Text(
+                    "See All",
+                    color = AppColors.textMuted,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                )
                 Icon(
                     Icons.AutoMirrored.Filled.ArrowForward,
                     contentDescription = null,
-                    tint = AppColors.accent,
-                    modifier = Modifier.size(14.dp)
+                    tint = AppColors.textMuted,
+                    modifier = Modifier.size(13.dp)
                 )
             }
         }
@@ -1996,14 +2066,19 @@ private fun MalScoreBadge(score: Double) {
 
 @Composable
 private fun CarouselNavBtn(icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
+    val inter = remember { MutableInteractionSource() }
+    val hovered by inter.collectIsHoveredAsState()
     Box(
         Modifier
-            .size(44.dp)
-            .background(Color.White.copy(alpha = 0.1f), CircleShape)
+            .size(36.dp)
+            .hoverable(inter)
+            .clip(CircleShape)
+            .background(Color.Black.copy(alpha = if (hovered) 0.45f else 0.32f))
+            .border(1.dp, Color.White.copy(alpha = 0.22f), CircleShape)
             .clickable(onClick = onClick),
         Alignment.Center,
     ) {
-        Icon(icon, null, tint = Color.White, modifier = Modifier.size(20.dp))
+        Icon(icon, null, tint = Color.White.copy(alpha = 0.95f), modifier = Modifier.size(16.dp))
     }
 }
 
@@ -2317,7 +2392,8 @@ private fun MinimalisticSectionHeader(title: String, onMore: (() -> Unit)? = nul
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 12.dp),
+            .padding(horizontal = 20.dp)
+            .padding(top = 8.dp, bottom = 12.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -2325,12 +2401,13 @@ private fun MinimalisticSectionHeader(title: String, onMore: (() -> Unit)? = nul
             title,
             color = AppColors.text,
             fontSize = 17.sp,
-            fontWeight = FontWeight.SemiBold
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = (-0.2).sp,
         )
         if (onMore != null) {
             Text(
-                "See all",
-                color = AppColors.accent,
+                "See All",
+                color = AppColors.textMuted,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Medium,
                 modifier = Modifier.clickable { onMore() }.padding(4.dp)
@@ -2544,7 +2621,7 @@ private fun SmallBadge(text: String, color: Color = Color.White) {
     }
 }
 
-// ── Sidebar ────────────────────────────────────────────────────────────────
+// ── Sidebar (desktop Windows / Linux rail) ────────────────────────────────
 
 @Composable
 private fun AnisugSidebar(
@@ -2568,109 +2645,147 @@ private fun AnisugSidebar(
     // When Community Chat overlays the main pane, highlight chat — not the last AnisugTab.
     fun tabSelected(tab: AnisugTab) = !isLiveChatSelected && selectedTab == tab
 
+    val downloadTasks by DownloadManager.tasks.collectAsState()
+    val finishedDownloadCount = remember(downloadTasks) {
+        DownloadManager.countFinishedDownloads(downloadTasks)
+    }
+
+    data class SidebarEntry(
+        val selected: Boolean,
+        val icon: androidx.compose.ui.graphics.vector.ImageVector,
+        val label: String,
+        val selectedTint: Color = Color.White,
+        val badgeCount: Int = 0,
+        val badgeColor: Color = AppColors.accent,
+        val onClick: () -> Unit,
+    )
+
+    val primaryEntries = listOf(
+        SidebarEntry(tabSelected(AnisugTab.Home), Icons.Outlined.Home, "Home") {
+            onTabSelect(AnisugTab.Home, null)
+        },
+        SidebarEntry(tabSelected(AnisugTab.Search), Icons.Default.Search, "Search") {
+            onTabSelect(AnisugTab.Search, null)
+        },
+        SidebarEntry(tabSelected(AnisugTab.Bookmarks), Icons.Outlined.Bookmarks, "Watchlist") {
+            onTabSelect(AnisugTab.Bookmarks, null)
+        },
+        SidebarEntry(tabSelected(AnisugTab.Calendar), Icons.Outlined.CalendarToday, "Schedule") {
+            onTabSelect(AnisugTab.Calendar, null)
+        },
+        SidebarEntry(
+            tabSelected(AnisugTab.Downloads),
+            Icons.Outlined.Download,
+            "Downloads",
+            badgeCount = finishedDownloadCount,
+        ) { onTabSelect(AnisugTab.Downloads, null) },
+    )
+    val socialEntries = listOf(
+        SidebarEntry(
+            isLiveChatSelected,
+            Icons.Default.ChatBubbleOutline,
+            "Chat",
+            badgeCount = chatUnreadCount,
+            badgeColor = Color(0xFFE50914),
+        ) { onLiveChatClick() },
+        SidebarEntry(
+            false,
+            Icons.Default.Notifications,
+            "News",
+            badgeCount = announcementUnreadCount,
+            badgeColor = Color(0xFFE50914),
+        ) { onAnnouncementsClick() },
+        SidebarEntry(false, Icons.Outlined.Group, "W2G") { onW2gClick() },
+    )
+    val moreEntries = listOf(
+        SidebarEntry(false, Icons.Default.AutoAwesome, "Surge AI") { onAiChatClick() },
+        SidebarEntry(false, Icons.Filled.Star, "Games") { onGamesClick() },
+        SidebarEntry(tabSelected(AnisugTab.Settings), Icons.Outlined.Settings, "Settings") {
+            onTabSelect(AnisugTab.Settings, null)
+        },
+    )
+    val allEntries = primaryEntries + socialEntries + moreEntries
+    val sidebarFocus = remember { List(allEntries.size) { FocusRequester() } }
+
+    // Theme-aware icon rail (light: surface, dark: near-black)
     DraggableWindowArea(
         modifier = Modifier
-            .width(80.dp)
+            .width(68.dp)
             .fillMaxHeight()
     ) {
-        Column(
+        val railBg = if (AppColors.isDark) Color(0xFF0C0C0E) else AppColors.surface
+        Box(
             Modifier
                 .fillMaxSize()
-                .background(AppColors.background),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween
+                .background(railBg),
         ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Spacer(Modifier.height(32.dp))
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .padding(vertical = 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
                 ProfileAvatar(
                     url = avatarUrl,
                     frameUrl = avatarFrameUrl,
                     outerFrameUrl = avatarOuterFrameUrl,
-                    avatarSize = 36.dp,
+                    avatarSize = 30.dp,
                     showBundledTestFrame = false,
-                    modifier = Modifier.clickable { onTabSelect(AnisugTab.Settings, SettingsTab.Profile) },
+                    modifier = Modifier
+                        .padding(bottom = 16.dp)
+                        .clickable { onTabSelect(AnisugTab.Settings, SettingsTab.Profile) },
                     contentDescription = strings.userAvatar,
                 )
-                Spacer(Modifier.height(48.dp))
-
-                val downloadTasks by DownloadManager.tasks.collectAsState()
-                val finishedDownloadCount = remember(downloadTasks) {
-                    DownloadManager.countFinishedDownloads(downloadTasks)
-                }
-                // Main nav + actions — vertical D-pad / keyboard chain
-                data class SidebarEntry(
-                    val selected: Boolean,
-                    val icon: androidx.compose.ui.graphics.vector.ImageVector,
-                    val selectedTint: Color = Color.White,
-                    val badgeCount: Int = 0,
-                    val badgeColor: Color = Color(0xFFBF80FF),
-                    val onClick: () -> Unit,
-                )
-                val sidebarEntries = listOf(
-                    SidebarEntry(tabSelected(AnisugTab.Calendar), Icons.Outlined.CalendarToday) {
-                        onTabSelect(AnisugTab.Calendar, null)
-                    },
-                    SidebarEntry(
-                        tabSelected(AnisugTab.Home),
-                        Icons.Outlined.Home,
-                        selectedTint = Color.White,
-                    ) { onTabSelect(AnisugTab.Home, null) },
-                    SidebarEntry(tabSelected(AnisugTab.Search), Icons.Default.Search) {
-                        onTabSelect(AnisugTab.Search, null)
-                    },
-                    SidebarEntry(tabSelected(AnisugTab.Bookmarks), Icons.Outlined.Bookmarks) {
-                        onTabSelect(AnisugTab.Bookmarks, null)
-                    },
-                    SidebarEntry(
-                        tabSelected(AnisugTab.Downloads),
-                        Icons.Outlined.Download,
-                        badgeCount = finishedDownloadCount,
-                    ) { onTabSelect(AnisugTab.Downloads, null) },
-                    SidebarEntry(
-                        isLiveChatSelected,
-                        Icons.Default.ChatBubbleOutline,
-                        badgeCount = chatUnreadCount,
-                        badgeColor = Color(0xFFE50914),
-                    ) { onLiveChatClick() },
-                    SidebarEntry(
-                        false,
-                        Icons.Default.Notifications,
-                        badgeCount = announcementUnreadCount,
-                        badgeColor = Color(0xFFE50914),
-                    ) { onAnnouncementsClick() },
-                    SidebarEntry(false, Icons.Filled.Star) { onGamesClick() },
-                    SidebarEntry(false, Icons.Default.AutoAwesome) { onAiChatClick() },
-                    SidebarEntry(false, Icons.Outlined.Group) { onW2gClick() },
-                    SidebarEntry(tabSelected(AnisugTab.Settings), Icons.Outlined.Settings) {
-                        onTabSelect(AnisugTab.Settings, null)
-                    },
-                )
-                val sidebarFocus = remember { List(sidebarEntries.size) { FocusRequester() } }
 
                 Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .focusGroup(),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.focusGroup(),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
-                    sidebarEntries.forEachIndexed { index, entry ->
+                    var idx = 0
+                    fun entryFocus(): Modifier {
+                        val i = idx++
+                        return Modifier.navFocusChain(i, sidebarFocus, horizontal = false)
+                    }
+                    (primaryEntries + socialEntries + moreEntries).forEachIndexed { i, entry ->
+                        if (i == primaryEntries.size || i == primaryEntries.size + socialEntries.size) {
+                            Box(
+                                Modifier
+                                    .padding(vertical = 8.dp)
+                                    .width(20.dp)
+                                    .height(1.dp)
+                                    .background(AppColors.border),
+                            )
+                        }
                         SidebarIcon(
                             icon = entry.icon,
+                            label = entry.label,
                             isSelected = entry.selected,
-                            selectedTint = entry.selectedTint,
                             badgeCount = entry.badgeCount,
                             badgeColor = entry.badgeColor,
-                            modifier = Modifier.navFocusChain(index, sidebarFocus, horizontal = false),
+                            modifier = entryFocus(),
                             onClick = entry.onClick,
                         )
                     }
                 }
-            }
 
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Spacer(Modifier.height(8.dp))
                 val uriHandler = LocalUriHandler.current
                 DonateButton(onClick = { uriHandler.openUri("https://anisurge.lol/donate") })
+                Spacer(Modifier.height(2.dp))
                 LogoutButton(isLoggingOut = isLoggingOut, onLogout = onLogout)
-                Spacer(Modifier.height(32.dp))
             }
+            Box(
+                Modifier
+                    .align(Alignment.CenterEnd)
+                    .fillMaxHeight()
+                    .width(1.dp)
+                    .background(AppColors.border),
+            )
         }
     }
 }
@@ -2678,48 +2793,61 @@ private fun AnisugSidebar(
 @Composable
 private fun SidebarIcon(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
     isSelected: Boolean,
-    selectedTint: Color = Color.White,
-    defaultTint: Color = Color.Gray.copy(alpha = 0.4f),
     badgeCount: Int = 0,
-    badgeColor: Color = Color(0xFFBF80FF),
+    badgeColor: Color = AppColors.accent,
     modifier: Modifier = Modifier,
     onClick: () -> Unit = {},
 ) {
+    val inter = remember { MutableInteractionSource() }
+    val hovered by inter.collectIsHoveredAsState()
+    val muted = AppColors.text.copy(alpha = if (AppColors.isDark) 0.38f else 0.45f)
+    val active = AppColors.accent
+    val hover = AppColors.text.copy(alpha = 0.85f)
     val animatedTint by animateColorAsState(
-        targetValue = if (isSelected) selectedTint else defaultTint,
-        animationSpec = tween(durationMillis = 200)
+        targetValue = when {
+            isSelected -> active
+            hovered -> hover
+            else -> muted
+        },
+        animationSpec = tween(durationMillis = 140),
+        label = "sidebar_tint",
     )
     val animatedBg by animateColorAsState(
-        targetValue = if (isSelected) Color.White.copy(alpha = 0.07f) else Color.Transparent,
-        animationSpec = tween(durationMillis = 200)
+        targetValue = when {
+            isSelected -> AppColors.accent.copy(alpha = if (AppColors.isDark) 0.16f else 0.12f)
+            hovered -> AppColors.text.copy(alpha = if (AppColors.isDark) 0.06f else 0.05f)
+            else -> Color.Transparent
+        },
+        animationSpec = tween(durationMillis = 140),
+        label = "sidebar_bg",
     )
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally
+    Box(
+        modifier
+            .size(40.dp)
+            .hoverable(inter)
+            .clip(RoundedCornerShape(12.dp))
+            .background(animatedBg)
+            .tvFocusableClick(shape = RoundedCornerShape(12.dp), onClick = onClick),
+        contentAlignment = Alignment.Center,
     ) {
-        Box(
-            modifier
-                .size(48.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(animatedBg)
-                .tvFocusableClick(shape = RoundedCornerShape(12.dp), onClick = onClick),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(icon, contentDescription = null, tint = animatedTint, modifier = Modifier.size(22.dp))
-            DownloadCountBadge(
-                count = badgeCount,
-                badgeColor = badgeColor,
-                modifier = Modifier.align(Alignment.TopEnd).offset(x = 2.dp, y = 2.dp)
+        Icon(
+            icon,
+            contentDescription = label,
+            tint = animatedTint,
+            modifier = Modifier.size(19.dp),
+        )
+        if (badgeCount > 0) {
+            Box(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .offset(x = (-5).dp, y = 5.dp)
+                    .size(6.dp)
+                    .clip(CircleShape)
+                    .background(badgeColor),
             )
         }
-        // Active dot indicator
-        Box(
-            Modifier
-                .size(4.dp)
-                .clip(CircleShape)
-                .background(if (isSelected) Color.White.copy(alpha = 0.6f) else Color.Transparent)
-        )
-        Spacer(Modifier.height(8.dp))
     }
 }
 
@@ -2730,40 +2858,35 @@ private fun LogoutButton(isLoggingOut: Boolean, onLogout: () -> Unit) {
     val hovered by inter.collectIsHoveredAsState()
 
     val bgColor by animateColorAsState(
-        if (hovered && !isLoggingOut) Color.White.copy(alpha = 0.07f) else Color.Transparent,
-        tween(200)
+        if (hovered && !isLoggingOut) Color(0xFFE50914).copy(alpha = 0.14f) else Color.Transparent,
+        tween(160),
+        label = "logout_bg",
     )
-    val iconAlpha by animateFloatAsState(if (isLoggingOut) 0f else 1f, tween(200))
-    val spinnerAlpha by animateFloatAsState(if (isLoggingOut) 1f else 0f, tween(200))
+    val iconAlpha by animateFloatAsState(if (isLoggingOut) 0f else 1f, tween(160), label = "logout_icon")
+    val spinnerAlpha by animateFloatAsState(if (isLoggingOut) 1f else 0f, tween(160), label = "logout_spin")
 
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(
-            Modifier
-                .size(48.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(bgColor)
-                .hoverable(inter)
-                .clickable(enabled = !isLoggingOut, onClick = onLogout),
-            contentAlignment = Alignment.Center,
-        ) {
-            // Icon fades out when logging out
-            Icon(
-                Icons.AutoMirrored.Filled.ExitToApp,
-                contentDescription = strings.logout,
-                tint = Color(0xFFE50914).copy(alpha = iconAlpha),
-                modifier = Modifier.size(22.dp),
+    Box(
+        Modifier
+            .size(42.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(bgColor)
+            .hoverable(inter)
+            .clickable(enabled = !isLoggingOut, onClick = onLogout),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            Icons.AutoMirrored.Filled.ExitToApp,
+            contentDescription = strings.logout,
+            tint = Color(0xFFE50914).copy(alpha = iconAlpha),
+            modifier = Modifier.size(18.dp),
+        )
+        if (spinnerAlpha > 0f) {
+            CircularProgressIndicator(
+                color = AppColors.text.copy(alpha = spinnerAlpha),
+                strokeWidth = 2.dp,
+                modifier = Modifier.size(16.dp),
             )
-            // Spinner fades in when logging out
-            if (spinnerAlpha > 0f) {
-                CircularProgressIndicator(
-                    color = Color.White.copy(alpha = spinnerAlpha),
-                    strokeWidth = 2.dp,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
         }
-        Box(Modifier.size(4.dp).clip(CircleShape).background(Color.Transparent))
-        Spacer(Modifier.height(8.dp))
     }
 }
 
@@ -2773,29 +2896,26 @@ private fun DonateButton(onClick: () -> Unit) {
     val hovered by inter.collectIsHoveredAsState()
 
     val bgColor by animateColorAsState(
-        if (hovered) Color.White.copy(alpha = 0.07f) else Color.Transparent,
-        tween(200)
+        if (hovered) Color(0xFFE91E63).copy(alpha = 0.14f) else Color.Transparent,
+        tween(160),
+        label = "donate_bg",
     )
 
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(
-            Modifier
-                .size(48.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(bgColor)
-                .hoverable(inter)
-                .clickable(onClick = onClick),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                Icons.Default.Favorite,
-                contentDescription = "Donate",
-                tint = Color(0xFFE91E63),
-                modifier = Modifier.size(22.dp),
-            )
-        }
-        Box(Modifier.size(4.dp).clip(CircleShape).background(Color.Transparent))
-        Spacer(Modifier.height(8.dp))
+    Box(
+        Modifier
+            .size(42.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(bgColor)
+            .hoverable(inter)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            Icons.Default.Favorite,
+            contentDescription = "Donate",
+            tint = Color(0xFFE91E63),
+            modifier = Modifier.size(18.dp),
+        )
     }
 }
 

@@ -1,18 +1,40 @@
 MPV Native Libraries Required
 =============================
 
-Desktop playback uses libmpv. Without it the player shows a black screen
-(or an install hint) and nothing will stream.
+Desktop playback uses libmpv. Without it the player shows an install hint
+(and nothing will stream).
 
-Windows
--------
-Place the following file in this directory (or next to the app):
-- mpv-2.dll
+Windows (required for shipping)
+-------------------------------
+Place the following under resources before packaging (gitignored; ~113 MB):
 
-Download:
-https://sourceforge.net/projects/mpv-player-windows/files/libmpv/
+  mpv-2.dll
 
-Extract the archive and copy mpv-2.dll here. The app extracts it at runtime.
+Download (libmpv Windows builds / shinchiro):
+  https://sourceforge.net/projects/mpv-player-windows/files/libmpv/
+
+Extract the archive and copy mpv-2.dll into:
+
+  composeApp/src/desktopMain/resources/native/mpv-2.dll
+
+The large DLL is NOT packed into the app JAR (keeps Linux packages small).
+Ship it with the Windows portable / installer instead:
+
+  From Linux/Fedora (cross-build portable zip + Temurin JRE + skiko-windows):
+    ./gradlew :composeApp:createWindowsPortableZip \
+      -PappVersion=0.18.5 -PappBuildNumber=143
+
+  On Windows (native jpackage .exe + host portable zip):
+    gradlew packageExe createPortableZip \
+      -PappVersion=0.18.5 -PappBuildNumber=143
+
+The app probes at runtime:
+  - next to AniSurgeX.bat / AniSurgeX.exe / portable zip root
+  - app/ and app/native/ (portable layout)
+  - app/ and app/lib/ (jpackage layout)
+  - PATH / bundled extract under temp
+
+Without this DLL on Windows, video playback cannot start.
 
 Linux
 -----
@@ -30,8 +52,8 @@ such as /usr/lib64/libmpv.so.2 automatically.
     sudo pacman -S mpv
 
 Optional: place libmpv.so.2 (and its deps) in this native/ folder to bundle
-it with the app. Note that a full self-contained bundle also needs libass,
-ffmpeg/libav*, and other soname deps — distro packages are much simpler.
+it with the app. A full self-contained bundle also needs libass, ffmpeg/libav*,
+etc. — distro packages are much simpler.
 
 macOS
 -----
@@ -41,9 +63,22 @@ The loader probes Homebrew paths:
   /opt/homebrew/lib/libmpv.dylib
   /usr/local/lib/libmpv.dylib
 
+FFmpeg (downloads / remux)
+--------------------------
+Optional bundled tools for download remux:
+
+  Windows:  native/ffmpeg.exe
+  Linux:    native/ffmpeg
+
+If missing, the app falls back to system ffmpeg / JAVE when available.
+
+Desktop limitations
+-------------------
+- No iframe/WebView embed player (Megaplay / Aniko embed etc. auto-skipped).
+- No in-app Cloudflare challenge UI (opens system browser only).
+- DASH (.mpd) episode downloads are not supported yet.
+
 Notes
 -----
-- The app works without libmpv, but video playback will not function.
-- On Fedora, `mpv-libs` is enough; you do not need the full `mpv` GUI package.
-- If you only install mpv-devel, you get libmpv.so; runtime packages usually
-  ship libmpv.so.2 only — both are supported.
+- Prefer shipping a new portable ZIP/MSI after player or shell fixes.
+- EV code signing reduces Windows SmartScreen false positives (see signing/WINDOWS_SIGNING.md).

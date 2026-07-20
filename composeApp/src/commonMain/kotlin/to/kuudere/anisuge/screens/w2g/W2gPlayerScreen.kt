@@ -32,18 +32,23 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.FullscreenExit
 import androidx.compose.material.icons.filled.EmojiEmotions
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.Verified
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -111,6 +116,7 @@ fun W2gPlayerScreen(
     viewModel: W2gViewModel,
     userId: String?,
     onBack: () -> Unit,
+    onExit: () -> Unit = {},
 ) {
     val state by viewModel.state.collectAsState()
     val scope = rememberCoroutineScope()
@@ -180,70 +186,125 @@ fun W2gPlayerScreen(
         }
     }
 
+    // Desktop: always dock chat as a side rail. Phone: sheet unless fullscreen.
+    val useSideChat = state.chatSheetOpen && (
+        isFullscreen || com.r3ap3redit.anisurgex.platform.isDesktopPlatform
+    )
+
     Scaffold(
         topBar = {
             if (!isFullscreen) {
-                TopAppBar(
-                    title = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                state.roomDetail?.roomName ?: "Room",
-                                color = Color.White,
-                                fontSize = 16.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Spacer(Modifier.width(4.dp))
-                            IconButton(
-                                onClick = {
-                                    copyToClipboard(inviteCode)
-                                },
-                                modifier = Modifier.size(24.dp),
-                            ) {
+                com.r3ap3redit.anisurgex.platform.DraggableWindowArea(
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    TopAppBar(
+                        title = {
+                            Column {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        state.roomDetail?.roomName ?: "Room",
+                                        color = AppColors.text,
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.widthIn(max = 220.dp),
+                                    )
+                                    Spacer(Modifier.width(2.dp))
+                                    IconButton(
+                                        onClick = { copyToClipboard(inviteCode) },
+                                        modifier = Modifier.size(28.dp),
+                                    ) {
+                                        Icon(
+                                            Icons.Outlined.ContentCopy,
+                                            "Copy invite code",
+                                            tint = AppColors.textMuted,
+                                            modifier = Modifier.size(15.dp),
+                                        )
+                                    }
+                                }
+                                state.roomDetail?.animeTitle?.takeIf { it.isNotBlank() }?.let { anime ->
+                                    Text(
+                                        anime,
+                                        color = AppColors.textDim,
+                                        fontSize = 11.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                        },
+                        navigationIcon = {
+                            IconButton(onClick = { requestLeaveRoom() }) {
                                 Icon(
-                                    Icons.Outlined.ContentCopy,
-                                    "Copy invite code",
-                                    tint = Color.Gray,
-                                    modifier = Modifier.size(16.dp),
+                                    Icons.AutoMirrored.Filled.ArrowBack,
+                                    "Back",
+                                    tint = AppColors.text,
                                 )
                             }
-                        }
-                    },
-                    navigationIcon = {
-                        IconButton(onClick = {
-                            requestLeaveRoom()
-                        }) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
-                        }
-                    },
-                    actions = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (state.isConnected) {
-                                Box(
-                                    Modifier
-                                        .size(8.dp)
-                                        .clip(CircleShape)
-                                        .background(Color(0xFF4CAF50))
-                                )
-                                Spacer(Modifier.width(6.dp))
-                                Text("Live", color = Color(0xFF4CAF50), fontSize = 12.sp)
-                                Spacer(Modifier.width(12.dp))
+                        },
+                        actions = {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                if (state.isConnected) {
+                                    Row(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(999.dp))
+                                            .background(Color(0xFF4CAF50).copy(alpha = 0.12f))
+                                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Box(
+                                            Modifier
+                                                .size(7.dp)
+                                                .clip(CircleShape)
+                                                .background(Color(0xFF4CAF50)),
+                                        )
+                                        Spacer(Modifier.width(5.dp))
+                                        Text("Live", color = Color(0xFF75D37A), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                    }
+                                }
+                                Row(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(AppColors.surfaceVariant)
+                                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Icon(Icons.Outlined.Group, null, tint = AppColors.textMuted, modifier = Modifier.size(15.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("${state.members.size}", color = AppColors.textMuted, fontSize = 12.sp)
+                                }
+                                IconButton(
+                                    onClick = { viewModel.setChatSheetOpen(!state.chatSheetOpen) },
+                                ) {
+                                    Icon(
+                                        Icons.Outlined.ChatBubbleOutline,
+                                        contentDescription = "Room chat",
+                                        tint = if (state.chatSheetOpen) AppColors.accent else AppColors.text,
+                                    )
+                                }
+                                if (com.r3ap3redit.anisurgex.platform.isDesktopPlatform) {
+                                    // − □ × always top-right of the room (not over the video)
+                                    com.r3ap3redit.anisurgex.platform.WindowManagementButtons(
+                                        onClose = onExit,
+                                    )
+                                }
                             }
-                            Icon(Icons.Outlined.Group, null, tint = Color.Gray, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("${state.members.size}", color = Color.Gray, fontSize = 14.sp)
-                            Spacer(Modifier.width(12.dp))
-                        }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = AppColors.background,
-                    ),
-                )
+                        },
+                        colors = TopAppBarDefaults.topAppBarColors(
+                            containerColor = AppColors.surface,
+                            titleContentColor = AppColors.text,
+                        ),
+                    )
+                }
             }
         },
         containerColor = AppColors.background,
     ) { padding ->
-        val showSideChat = isFullscreen && state.chatSheetOpen
+        val showSideChat = useSideChat
 
         BoxWithConstraints(
             modifier = Modifier
@@ -252,8 +313,8 @@ fun W2gPlayerScreen(
         ) {
             val sideChatWidth = when {
                 maxWidth < 560.dp -> maxWidth * 0.46f
-                maxWidth < 840.dp -> maxWidth * 0.40f
-                else -> 340.dp
+                maxWidth < 840.dp -> maxWidth * 0.38f
+                else -> 360.dp
             }
 
             Row(Modifier.fillMaxSize()) {
@@ -262,13 +323,36 @@ fun W2gPlayerScreen(
                         .fillMaxHeight()
                         .weight(1f),
                 ) {
-                    // Player area
+                    // Host strip sits ABOVE the player so it is never pushed off-screen
+                    // by a full-width 16:9 video on desktop.
+                    if (!isFullscreen && state.isHost) {
+                        val detail = state.roomDetail
+                        HostControlBar(
+                            hasAnime = !detail?.animeId.isNullOrBlank(),
+                            animeId = detail?.animeId.orEmpty(),
+                            episodeNumber = detail?.episodeNumber ?: 1,
+                            server = detail?.server ?: "suzu",
+                            language = detail?.language,
+                            quality = detail?.quality,
+                            availableServers = state.availableServers,
+                            onPickAnime = { viewModel.openHostPicker() },
+                            onChangeEpisode = { animeId, ep, server, lang, quality ->
+                                viewModel.changeEpisode(animeId, ep, server, lang, quality)
+                            },
+                            onServerChange = { viewModel.changeServer(it) },
+                            onLanguageChange = { viewModel.changeLanguage(it) },
+                        )
+                    }
+
+                    // Player area — use weight when windowed so host chrome always fits
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .then(
                                 if (isFullscreen) Modifier.weight(1f)
-                                else Modifier.aspectRatio(16f / 9f)
+                                else Modifier
+                                    .weight(1f)
+                                    .fillMaxWidth()
                             )
                             .background(Color.Black),
                         contentAlignment = Alignment.Center,
@@ -320,18 +404,22 @@ fun W2gPlayerScreen(
                                 W2gPlayerControls(
                                     playerState = videoState,
                                     streamingData = null,
-                                    title = state.roomDetail?.animeTitle ?: "",
+                                    // Avoid duplicate title — room chrome already shows anime when windowed.
+                                    title = if (isFullscreen) (state.roomDetail?.animeTitle ?: "") else "",
                                     isFullscreen = isFullscreen,
                                     showMediaControls = state.isHost,
                                     showFullscreenButton = true,
                                     showLibraryActions = false,
                                     compactControls = !isFullscreen,
+                                    // Keep host transport visible while room chat is open (side panel reflow).
+                                    keepChromeVisible = state.chatSheetOpen,
                                     onFullscreenToggle = { isFullscreen = !isFullscreen },
                                     onBack = {},
                                     onChatClick = {
-                                        viewModel.setChatSheetOpen(true)
+                                        viewModel.setChatSheetOpen(!state.chatSheetOpen)
                                     },
                                     onSettingsClick = {},
+                                    onExit = onExit,
                                     onPlayPause = if (state.isHost) { shouldPlay ->
                                         hostShouldPlay = shouldPlay
                                         if (shouldPlay) viewModel.play(videoState.position)
@@ -409,221 +497,189 @@ fun W2gPlayerScreen(
                                 }
                             }
                         } else {
+                            // No stream yet — lobby / loading / error (never pure black + false errors).
+                            val hasAnime = !animeId.isNullOrBlank()
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
-                                modifier = Modifier.padding(horizontal = 16.dp),
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(horizontal = 28.dp),
+                                verticalArrangement = Arrangement.Center,
                             ) {
-                                if (animeId != null) {
-                                    Text(
-                                        "${state.roomDetail?.animeTitle ?: animeId} \u2014 Ep ${state.roomDetail?.episodeNumber ?: 1}",
-                                        color = Color.White,
-                                        fontSize = 16.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    Spacer(Modifier.height(8.dp))
-                                    // Server info — clickable dropdown for host
-                                    if (state.isHost && state.availableServers.isNotEmpty()) {
-                                        var serverMenuOpen by remember { mutableStateOf(false) }
-                                        val currentSrvId = (state.roomDetail?.server ?: "suzu").let {
-                                            if (it.endsWith(
-                                                    "-dub",
-                                                    true
-                                                )
-                                            ) it.dropLast(4) else it
-                                        }
-                                        val currentServerLabel = state.availableServers.firstOrNull {
-                                            it.id.equals(currentSrvId, true) || it.id.equals(
-                                                state.roomDetail?.server ?: "suzu", true
-                                            )
-                                        }?.label?.let { lbl ->
-                                            lbl.removeSuffix(" (Sub)").removeSuffix(" (Dub)").trim().ifBlank { lbl }
-                                        }
-                                            ?: currentSrvId
-
-                                        Box {
-                                            Row(
-                                                modifier = Modifier.clickable { serverMenuOpen = true },
-                                                verticalAlignment = Alignment.CenterVertically,
-                                            ) {
-                                                Text(
-                                                    currentServerLabel,
-                                                    color = AppColors.accent,
-                                                    fontSize = 14.sp,
-                                                    fontWeight = FontWeight.Medium,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis,
-                                                )
-                                                Spacer(Modifier.width(4.dp))
-                                                Icon(
-                                                    Icons.Default.KeyboardArrowDown,
-                                                    contentDescription = "Change server",
-                                                    tint = AppColors.accent,
-                                                    modifier = Modifier.size(16.dp),
-                                                )
-                                            }
-                                            DropdownMenu(
-                                                expanded = serverMenuOpen,
-                                                onDismissRequest = { serverMenuOpen = false },
-                                            ) {
-                                                Text(
-                                                    "Change Server",
-                                                    color = Color.Gray,
-                                                    fontSize = 11.sp,
-                                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                                                )
-                                                state.availableServers.forEach { srv ->
-                                                    DropdownMenuItem(
-                                                        text = {
-                                                            Text(
-                                                                srv.label,
-                                                                color = if (srv.id == (state.roomDetail?.server
-                                                                        ?: "suzu")
-                                                                ) AppColors.accent else Color.White,
-                                                                fontWeight = if (srv.id == (state.roomDetail?.server
-                                                                        ?: "suzu")
-                                                                ) FontWeight.Bold else FontWeight.Normal,
-                                                            )
-                                                        },
-                                                        onClick = {
-                                                            serverMenuOpen = false
-                                                            if (srv.id != (state.roomDetail?.server ?: "suzu")) {
-                                                                viewModel.changeServer(srv.id)
-                                                            }
-                                                        }
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    } else {
+                                when {
+                                    state.isLoadingPlayback -> {
+                                        CircularProgressIndicator(color = AppColors.accent, strokeWidth = 2.dp)
+                                        Spacer(Modifier.height(14.dp))
                                         Text(
-                                            if (state.isLoadingPlayback) "Loading stream..."
-                                            else "${state.roomDetail?.server ?: "suzu"} \u00b7 ${state.roomDetail?.language ?: "sub"} \u00b7 auto",
-                                            color = Color.Gray,
+                                            state.loadingMessage ?: "Loading stream…",
+                                            color = AppColors.textMuted,
+                                            fontSize = 13.sp,
+                                        )
+                                    }
+                                    // Stream errors only make sense when an anime was chosen
+                                    state.error != null && hasAnime -> {
+                                        Text(
+                                            state.error ?: "Playback error",
+                                            color = Color(0xFFFFB74D),
                                             fontSize = 14.sp,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
+                                            fontWeight = FontWeight.Medium,
+                                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                                         )
+                                        Spacer(Modifier.height(14.dp))
+                                        if (state.isHost) {
+                                            Button(
+                                                onClick = { viewModel.openHostPicker() },
+                                                colors = ButtonDefaults.buttonColors(containerColor = AppColors.accent),
+                                                shape = RoundedCornerShape(999.dp),
+                                            ) { Text("Pick another anime") }
+                                            Spacer(Modifier.height(6.dp))
+                                            TextButton(
+                                                onClick = {
+                                                    viewModel.changeEpisode(
+                                                        animeId = animeId.orEmpty(),
+                                                        episodeNumber = state.roomDetail?.episodeNumber ?: 1,
+                                                        server = state.roomDetail?.server ?: "suzu",
+                                                        language = state.roomDetail?.language,
+                                                        quality = state.roomDetail?.quality,
+                                                        animeTitle = state.roomDetail?.animeTitle,
+                                                        animePoster = state.roomDetail?.animePoster,
+                                                        anilistId = state.roomDetail?.anilistId,
+                                                        malId = state.roomDetail?.malId,
+                                                    )
+                                                },
+                                            ) { Text("Retry stream", color = AppColors.textMuted) }
+                                        }
                                     }
-                                } else if (state.isHost) {
-                                    Button(
-                                        onClick = { viewModel.openHostPicker() },
-                                        colors = ButtonDefaults.buttonColors(containerColor = AppColors.accent),
-                                    ) {
-                                        Icon(Icons.Default.PlayArrow, null, Modifier.size(18.dp))
-                                        Spacer(Modifier.width(6.dp))
-                                        Text("Search Anime to Watch")
-                                    }
-                                } else {
-                                    Text(
-                                        state.error ?: "Waiting for host to pick an anime...",
-                                        color = if (state.error != null) Color.Red else Color.Gray,
-                                        fontSize = 16.sp,
-                                    )
-                                }
-                                Spacer(Modifier.height(12.dp))
-                                if (state.isConnected) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Box(
-                                            Modifier
-                                                .size(8.dp)
-                                                .clip(CircleShape)
-                                                .background(Color(0xFF4CAF50))
-                                        )
-                                        Spacer(Modifier.width(6.dp))
-                                        Text("Connected", color = Color(0xFF4CAF50), fontSize = 12.sp)
-                                    }
-                                } else {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Box(
-                                            Modifier
-                                                .size(8.dp)
-                                                .clip(CircleShape)
-                                                .background(Color(0xFFFFA500))
-                                        )
-                                        Spacer(Modifier.width(6.dp))
+                                    hasAnime -> {
                                         Text(
-                                            state.loadingMessage ?: "Connecting...",
-                                            color = Color(0xFFFFA500),
-                                            fontSize = 12.sp
+                                            "${state.roomDetail?.animeTitle ?: animeId} — Ep ${state.roomDetail?.episodeNumber ?: 1}",
+                                            color = Color.White,
+                                            fontSize = 16.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                        )
+                                        Spacer(Modifier.height(8.dp))
+                                        Text(
+                                            listOfNotNull(
+                                                state.roomDetail?.server,
+                                                state.roomDetail?.language,
+                                            ).joinToString(" · ").ifBlank { "Preparing stream…" },
+                                            color = AppColors.textMuted,
+                                            fontSize = 13.sp,
                                         )
                                     }
+                                    state.isHost -> {
+                                        // Empty room lobby — host must pick anime first
+                                        Box(
+                                            Modifier
+                                                .size(64.dp)
+                                                .clip(CircleShape)
+                                                .background(AppColors.accent.copy(alpha = 0.16f)),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Icon(
+                                                Icons.Default.PlayArrow,
+                                                null,
+                                                tint = AppColors.accent,
+                                                modifier = Modifier.size(32.dp),
+                                            )
+                                        }
+                                        Spacer(Modifier.height(16.dp))
+                                        Text(
+                                            "You're the host",
+                                            color = Color.White,
+                                            fontSize = 18.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                        )
+                                        Spacer(Modifier.height(6.dp))
+                                        Text(
+                                            "Pick an anime to start the watch party.",
+                                            color = AppColors.textMuted,
+                                            fontSize = 13.sp,
+                                        )
+                                        Spacer(Modifier.height(18.dp))
+                                        Button(
+                                            onClick = { viewModel.openHostPicker() },
+                                            colors = ButtonDefaults.buttonColors(containerColor = AppColors.accent),
+                                            shape = RoundedCornerShape(999.dp),
+                                            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp),
+                                        ) {
+                                            Icon(Icons.Default.PlayArrow, null, Modifier.size(18.dp))
+                                            Spacer(Modifier.width(8.dp))
+                                            Text("Choose anime", fontWeight = FontWeight.SemiBold)
+                                        }
+                                    }
+                                    else -> {
+                                        Text(
+                                            "Waiting for host to pick an anime…",
+                                            color = AppColors.textMuted,
+                                            fontSize = 14.sp,
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.height(16.dp))
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Box(
+                                        Modifier
+                                            .size(7.dp)
+                                            .clip(CircleShape)
+                                            .background(
+                                                if (state.isConnected) Color(0xFF4CAF50) else Color(0xFFFFA500),
+                                            ),
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        if (state.isConnected) "Connected"
+                                        else (state.loadingMessage ?: "Connecting…"),
+                                        color = if (state.isConnected) Color(0xFF75D37A) else Color(0xFFFFA500),
+                                        fontSize = 12.sp,
+                                    )
                                 }
                             }
                         }
                     }
 
-                    // Host controls, members, and now-playing info (only when not fullscreen)
-                    if (!isFullscreen) {
-                        val detail = state.roomDetail
-                        if (state.isHost && detail?.animeId != null) {
-                            RoomControls(
-                                animeId = detail.animeId,
-                                episodeNumber = detail.episodeNumber ?: 1,
-                                server = detail.server ?: "suzu",
-                                language = detail.language,
-                                quality = detail.quality,
-                                availableServers = state.availableServers,
-                                onChangeAnime = { viewModel.openHostPicker() },
-                                onChangeEpisode = { animeId, ep, server, lang, quality ->
-                                    viewModel.changeEpisode(animeId, ep, server, lang, quality)
-                                },
-                                onServerChange = { viewModel.changeServer(it) },
-                                onLanguageChange = { viewModel.changeLanguage(it) },
-                            )
-                        }
-
-                        // Members row
-                        if (state.members.isNotEmpty()) {
-                            Spacer(Modifier.height(8.dp))
+                    // Compact members row under player (host controls are above player)
+                    if (!isFullscreen && state.members.isNotEmpty()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(AppColors.surface)
+                                .padding(horizontal = 14.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
                             Text(
-                                "Members (${state.members.size})",
-                                color = Color.White,
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 14.sp,
-                                modifier = Modifier.padding(horizontal = 16.dp),
+                                "In room",
+                                color = AppColors.textDim,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium,
                             )
-                            Spacer(Modifier.height(4.dp))
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                state.members.forEach { member ->
-                                    Column(
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        modifier = Modifier.width(56.dp),
-                                    ) {
-                                        ProfileAvatar(
-                                            url = member.avatarUrl,
-                                            avatarSize = 40.dp,
-                                            contentDescription = member.username ?: "Member",
-                                            backgroundColor = Color.White.copy(alpha = 0.1f),
-                                            playVideo = false,
-                                        )
-                                        Text(
-                                            member.username ?: "User",
-                                            color = Color.Gray,
-                                            fontSize = 10.sp,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                    }
+                            state.members.take(8).forEach { member ->
+                                ProfileAvatar(
+                                    url = member.avatarUrl,
+                                    avatarSize = 28.dp,
+                                    contentDescription = member.username ?: "Member",
+                                    backgroundColor = Color.White.copy(alpha = 0.08f),
+                                    playVideo = false,
+                                )
+                            }
+                            if (state.members.size > 8) {
+                                Text(
+                                    "+${state.members.size - 8}",
+                                    color = AppColors.textMuted,
+                                    fontSize = 11.sp,
+                                )
+                            }
+                            Spacer(Modifier.weight(1f))
+                            if (state.isHost) {
+                                TextButton(onClick = { viewModel.openHostPicker() }) {
+                                    Text("Change anime", color = AppColors.accent, fontSize = 12.sp)
                                 }
                             }
                         }
-
-                        Spacer(Modifier.height(16.dp))
-                        NowPlayingCard(
-                            room = state.roomDetail,
-                            isHost = state.isHost,
-                            isLoadingPlayback = state.isLoadingPlayback,
-                            error = state.error,
-                            onPickAnime = { viewModel.openHostPicker() },
-                            onChatClick = { viewModel.setChatSheetOpen(true) },
-                        )
                     }
                 }
 
@@ -632,138 +688,28 @@ fun W2gPlayerScreen(
                         modifier = Modifier
                             .width(sideChatWidth)
                             .fillMaxHeight()
-                            .background(AppColors.background)
+                            .background(AppColors.surface)
+                            .border(width = 1.dp, color = AppColors.border),
                     ) {
-                        Column(Modifier.fillMaxSize()) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(start = 12.dp, top = 8.dp, end = 8.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    "Room Chat",
-                                    color = Color.White,
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
-                                IconButton(
-                                    onClick = { viewModel.setChatSheetOpen(false) },
-                                    modifier = Modifier.size(36.dp),
-                                ) {
-                                    Text(
-                                        text = "X",
-                                        color = Color.White.copy(alpha = 0.86f),
-                                        fontSize = 18.sp,
-                                        fontWeight = FontWeight.Bold,
-                                    )
+                        RoomChatPanel(
+                            chatMessages = state.chatMessages,
+                            chatListState = chatListState,
+                            hostUserId = state.roomDetail?.hostUserId,
+                            chatInput = chatInput,
+                            onChatInputChange = { chatInput = it },
+                            onSend = {
+                                if (chatInput.isNotBlank()) {
+                                    viewModel.sendMessage(chatInput.trim())
+                                    chatInput = ""
                                 }
-                            }
-                            Spacer(Modifier.height(8.dp))
-                            LazyColumn(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 12.dp),
-                                state = chatListState,
-                                verticalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                items(state.chatMessages, key = { it.id }) { msg ->
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .background(Color.White.copy(alpha = 0.03f))
-                                            .padding(8.dp),
-                                    ) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Text(
-                                                msg.username ?: "User",
-                                                color = AppColors.accent,
-                                                fontSize = 12.sp,
-                                                fontWeight = FontWeight.SemiBold,
-                                            )
-                                            if (msg.userId == state.roomDetail?.hostUserId) {
-                                                Spacer(Modifier.width(4.dp))
-                                                Icon(
-                                                    Icons.Outlined.Verified,
-                                                    null,
-                                                    tint = AppColors.accent,
-                                                    modifier = Modifier.size(12.dp),
-                                                )
-                                            }
-                                        }
-                                        Text(
-                                            msg.body,
-                                            color = Color.White,
-                                            fontSize = 14.sp,
-                                        )
-                                        msg.sticker?.let { sticker ->
-                                            Spacer(Modifier.height(6.dp))
-                                            StickerInline(sticker = sticker)
-                                        }
-                                    }
-                                }
-                            }
-
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                OutlinedTextField(
-                                    value = chatInput,
-                                    onValueChange = { chatInput = it },
-                                    placeholder = { Text("Type a message...", color = Color.Gray) },
-                                    modifier = Modifier.weight(1f),
-                                    singleLine = true,
-                                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                                    keyboardActions = KeyboardActions(onSend = {
-                                        if (chatInput.isNotBlank()) {
-                                            viewModel.sendMessage(chatInput.trim())
-                                            chatInput = ""
-                                        }
-                                    }),
-                                    colors = OutlinedTextFieldDefaults.colors(
-                                        focusedTextColor = Color.White,
-                                        unfocusedTextColor = Color.White,
-                                        focusedBorderColor = AppColors.accent,
-                                        unfocusedBorderColor = Color.Gray,
-                                        cursorColor = AppColors.accent,
-                                    ),
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                IconButton(
-                                    onClick = {
-                                        sideStickerPickerOpen = true
-                                        viewModel.loadStickers()
-                                    },
-                                ) {
-                                    Icon(
-                                        Icons.Default.EmojiEmotions,
-                                        "Stickers",
-                                        tint = AppColors.accent,
-                                    )
-                                }
-                                Spacer(Modifier.width(4.dp))
-                                IconButton(
-                                    onClick = {
-                                        if (chatInput.isNotBlank()) {
-                                            viewModel.sendMessage(chatInput.trim())
-                                            chatInput = ""
-                                        }
-                                    },
-                                ) {
-                                    Icon(
-                                        Icons.AutoMirrored.Outlined.Send,
-                                        "Send",
-                                        tint = AppColors.accent,
-                                    )
-                                }
-                            }
-                        }
+                            },
+                            onOpenStickers = {
+                                sideStickerPickerOpen = true
+                                viewModel.loadStickers()
+                            },
+                            onClose = { viewModel.setChatSheetOpen(false) },
+                            modifier = Modifier.fillMaxSize(),
+                        )
                     }
                 }
             }
@@ -794,10 +740,12 @@ fun W2gPlayerScreen(
         )
     }
 
-    if (state.chatSheetOpen && !isFullscreen) {
+    // Phone/tablet: modal sheet. Desktop uses side panel above.
+    if (state.chatSheetOpen && !useSideChat) {
         ChatSheet(
             chatMessages = state.chatMessages,
             chatListState = chatListState,
+            hostUserId = state.roomDetail?.hostUserId,
             stickers = state.stickers,
             isLoadingStickers = state.isLoadingStickers,
             stickerError = state.stickerError,
@@ -1058,6 +1006,165 @@ private fun w2gPosterUrl(raw: String?): String? {
 }
 
 @Composable
+private fun HostControlBar(
+    hasAnime: Boolean,
+    animeId: String,
+    episodeNumber: Int,
+    server: String,
+    language: String?,
+    quality: String?,
+    availableServers: List<ServerInfo>,
+    onPickAnime: () -> Unit,
+    onChangeEpisode: (String, Int, String, String?, String?) -> Unit,
+    onServerChange: (String) -> Unit,
+    onLanguageChange: (String) -> Unit,
+) {
+    var serverMenuExpanded by remember { mutableStateOf(false) }
+    var langMenuExpanded by remember { mutableStateOf(false) }
+    val currentServerId = server.let { if (it.endsWith("-dub", ignoreCase = true)) it.dropLast(4) else it }
+    val currentServerLabel = availableServers.firstOrNull {
+        it.id.equals(currentServerId, true) || it.id.equals(server, true)
+    }?.label?.let { lbl ->
+        lbl.removeSuffix(" (Sub)").removeSuffix(" (Dub)").trim().ifBlank { lbl }
+    } ?: currentServerId
+    val baseServers = availableServers
+        .filter { !it.id.endsWith("-dub", ignoreCase = true) }
+        .map { srv ->
+            val cl = srv.label.removeSuffix(" (Sub)").removeSuffix(" (Dub)").trim()
+            srv.copy(
+                label = cl.ifBlank { srv.label },
+                id = if (srv.id.endsWith("-dub", true)) srv.id.dropLast(4) else srv.id,
+            )
+        }
+        .distinctBy { it.id.lowercase() }
+
+    // Single dense toolbar — always fully on-screen under the top app bar
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(AppColors.surface)
+            .border(width = 1.dp, color = AppColors.border)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            "HOST",
+            color = AppColors.onAccent,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier
+                .clip(RoundedCornerShape(6.dp))
+                .background(AppColors.accent)
+                .padding(horizontal = 7.dp, vertical = 4.dp),
+        )
+
+        if (!hasAnime) {
+            Text("Pick a show to start", color = AppColors.textMuted, fontSize = 13.sp, modifier = Modifier.weight(1f))
+            Button(
+                onClick = onPickAnime,
+                colors = ButtonDefaults.buttonColors(containerColor = AppColors.accent),
+                shape = RoundedCornerShape(999.dp),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                modifier = Modifier.height(32.dp),
+            ) {
+                Text("Choose anime", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            }
+            return@Row
+        }
+
+        // Episode prev / next
+        IconButton(
+            onClick = { onChangeEpisode(animeId, (episodeNumber - 1).coerceAtLeast(1), server, language, quality) },
+            modifier = Modifier.size(32.dp),
+        ) {
+            Text("−", color = AppColors.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        }
+        Text(
+            "Ep $episodeNumber",
+            color = AppColors.text,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+        IconButton(
+            onClick = { onChangeEpisode(animeId, episodeNumber + 1, server, language, quality) },
+            modifier = Modifier.size(32.dp),
+        ) {
+            Text("+", color = AppColors.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        }
+
+        // Audio
+        Box {
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color.White.copy(alpha = 0.06f))
+                    .clickable { langMenuExpanded = true }
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text((language ?: "sub").uppercase(), color = AppColors.text, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                Icon(Icons.Default.KeyboardArrowDown, null, tint = AppColors.textDim, modifier = Modifier.size(14.dp))
+            }
+            DropdownMenu(expanded = langMenuExpanded, onDismissRequest = { langMenuExpanded = false }) {
+                listOf("sub", "dub").forEach { lang ->
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                lang.uppercase(),
+                                color = if (lang == (language ?: "sub")) AppColors.accent else AppColors.text,
+                            )
+                        },
+                        onClick = {
+                            langMenuExpanded = false
+                            if (lang != (language ?: "sub")) onLanguageChange(lang)
+                        },
+                    )
+                }
+            }
+        }
+
+        // Server
+        if (baseServers.isNotEmpty()) {
+            Box {
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Color.White.copy(alpha = 0.06f))
+                        .clickable { serverMenuExpanded = true }
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(currentServerLabel, color = AppColors.text, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                    Icon(Icons.Default.KeyboardArrowDown, null, tint = AppColors.textDim, modifier = Modifier.size(14.dp))
+                }
+                DropdownMenu(expanded = serverMenuExpanded, onDismissRequest = { serverMenuExpanded = false }) {
+                    baseServers.forEach { srv ->
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    srv.label,
+                                    color = if (srv.id == currentServerId) AppColors.accent else AppColors.text,
+                                )
+                            },
+                            onClick = {
+                                serverMenuExpanded = false
+                                if (srv.id != currentServerId) onServerChange(srv.id)
+                            },
+                        )
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.weight(1f))
+        TextButton(onClick = onPickAnime) {
+            Text("Change anime", color = AppColors.accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
+@Composable
 private fun RoomControls(
     animeId: String,
     episodeNumber: Int,
@@ -1082,12 +1189,22 @@ private fun RoomControls(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(16.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .clip(RoundedCornerShape(14.dp))
             .background(Color.White.copy(alpha = 0.05f))
+            .border(1.dp, AppColors.border, RoundedCornerShape(14.dp))
             .padding(12.dp),
     ) {
-        Text("Host Controls", color = AppColors.accent, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("Host controls", color = AppColors.accent, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+            TextButton(onClick = onChangeAnime, contentPadding = PaddingValues(horizontal = 8.dp)) {
+                Text("Change anime", color = AppColors.accent, fontSize = 12.sp)
+            }
+        }
         Spacer(Modifier.height(8.dp))
 
         // Audio + Server side-by-side in one line to save space
@@ -1490,11 +1607,223 @@ private fun W2gSelectedAnimeSummary(anime: AnimeItem, onChangeAnime: () -> Unit)
     }
 }
 
+@Composable
+private fun RoomChatPanel(
+    chatMessages: List<W2gChatMessage>,
+    chatListState: androidx.compose.foundation.lazy.LazyListState,
+    hostUserId: String?,
+    chatInput: String,
+    onChatInputChange: (String) -> Unit,
+    onSend: () -> Unit,
+    onOpenStickers: () -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier.background(AppColors.surface)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column {
+                Text(
+                    "Room Chat",
+                    color = AppColors.text,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    if (chatMessages.isEmpty()) "Say hi to the room"
+                    else "${chatMessages.size} messages",
+                    color = AppColors.textDim,
+                    fontSize = 11.sp,
+                )
+            }
+            IconButton(onClick = onClose, modifier = Modifier.size(36.dp)) {
+                Icon(Icons.Default.Close, "Close chat", tint = AppColors.textMuted)
+            }
+        }
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(AppColors.border),
+        )
+
+        if (chatMessages.isEmpty()) {
+            Box(
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(24.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(
+                        Modifier
+                            .size(52.dp)
+                            .clip(CircleShape)
+                            .background(AppColors.accent.copy(alpha = 0.14f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            Icons.Outlined.ChatBubbleOutline,
+                            null,
+                            tint = AppColors.accent,
+                            modifier = Modifier.size(24.dp),
+                        )
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        "No messages yet",
+                        color = AppColors.text,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 14.sp,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Reactions and spoilers welcome — keep it fun.",
+                        color = AppColors.textMuted,
+                        fontSize = 12.sp,
+                    )
+                }
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                state = chatListState,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                items(chatMessages, key = { it.id }) { msg ->
+                    W2gChatMessageBubble(
+                        msg = msg,
+                        isHost = msg.userId == hostUserId,
+                    )
+                }
+            }
+        }
+
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(AppColors.border),
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            OutlinedTextField(
+                value = chatInput,
+                onValueChange = onChatInputChange,
+                placeholder = {
+                    Text("Message the room…", color = AppColors.textDim, fontSize = 13.sp)
+                },
+                modifier = Modifier.weight(1f),
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                keyboardActions = KeyboardActions(onSend = { onSend() }),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = AppColors.text,
+                    unfocusedTextColor = AppColors.text,
+                    focusedBorderColor = AppColors.accent,
+                    unfocusedBorderColor = AppColors.border,
+                    cursorColor = AppColors.accent,
+                    focusedContainerColor = AppColors.surfaceVariant.copy(alpha = 0.5f),
+                    unfocusedContainerColor = AppColors.surfaceVariant.copy(alpha = 0.35f),
+                ),
+            )
+            IconButton(
+                onClick = onOpenStickers,
+                modifier = Modifier
+                    .size(42.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(AppColors.accent.copy(alpha = 0.12f)),
+            ) {
+                Icon(Icons.Default.EmojiEmotions, "Stickers", tint = AppColors.accent, modifier = Modifier.size(20.dp))
+            }
+            IconButton(
+                onClick = onSend,
+                enabled = chatInput.isNotBlank(),
+                modifier = Modifier
+                    .size(42.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(
+                        if (chatInput.isNotBlank()) AppColors.accent
+                        else AppColors.surfaceVariant,
+                    ),
+            ) {
+                Icon(
+                    Icons.AutoMirrored.Outlined.Send,
+                    "Send",
+                    tint = if (chatInput.isNotBlank()) AppColors.onAccent else AppColors.textDim,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun W2gChatMessageBubble(
+    msg: W2gChatMessage,
+    isHost: Boolean,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(AppColors.surfaceVariant.copy(alpha = 0.65f))
+            .border(1.dp, AppColors.border, RoundedCornerShape(12.dp))
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                msg.username ?: "User",
+                color = AppColors.accent,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+            if (isHost) {
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    "HOST",
+                    color = AppColors.onAccent,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(AppColors.accent)
+                        .padding(horizontal = 5.dp, vertical = 1.dp),
+                )
+            }
+        }
+        if (msg.body.isNotBlank()) {
+            Spacer(Modifier.height(3.dp))
+            Text(msg.body, color = AppColors.text, fontSize = 14.sp, lineHeight = 19.sp)
+        }
+        msg.sticker?.let { sticker ->
+            Spacer(Modifier.height(6.dp))
+            StickerInline(sticker = sticker)
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ChatSheet(
     chatMessages: List<W2gChatMessage>,
     chatListState: androidx.compose.foundation.lazy.LazyListState,
+    hostUserId: String?,
     stickers: List<Sticker>,
     isLoadingStickers: Boolean,
     stickerError: String?,
@@ -1538,115 +1867,38 @@ private fun ChatSheet(
             onDismiss()
         },
         sheetState = sheetState,
-        containerColor = AppColors.background,
+        containerColor = AppColors.surface,
+        dragHandle = {
+            Box(
+                Modifier
+                    .padding(vertical = 10.dp)
+                    .width(40.dp)
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(Color.White.copy(alpha = 0.2f)),
+            )
+        },
     ) {
-        BoxWithConstraints(
+        RoomChatPanel(
+            chatMessages = chatMessages,
+            chatListState = chatListState,
+            hostUserId = hostUserId,
+            chatInput = chatInput,
+            onChatInputChange = { chatInput = it },
+            onSend = {
+                onSend(chatInput)
+                chatInput = ""
+            },
+            onOpenStickers = {
+                stickerPickerOpen = true
+                onLoadStickers()
+            },
+            onClose = onDismiss,
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = 420.dp)
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 28.dp),
-        ) {
-            val sheetHeight = (maxHeight * 0.86f).coerceAtMost(400.dp)
-
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(sheetHeight),
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text("Room Chat", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                    IconButton(
-                        onClick = onDismiss,
-                        modifier = Modifier.size(36.dp),
-                    ) {
-                        Text(
-                            text = "X",
-                            color = Color.White.copy(alpha = 0.86f),
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
-
-                LazyColumn(
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
-                    state = chatListState,
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    items(chatMessages, key = { it.id }) { msg ->
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(Color.White.copy(alpha = 0.03f))
-                                .padding(8.dp),
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    msg.username ?: "User",
-                                    color = AppColors.accent,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
-                            }
-                            if (msg.body.isNotBlank()) {
-                                Text(msg.body, color = Color.White, fontSize = 14.sp)
-                            }
-                            msg.sticker?.let { sticker ->
-                                Spacer(Modifier.height(6.dp))
-                                StickerInline(sticker = sticker)
-                            }
-                        }
-                    }
-                }
-
-                Spacer(Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    OutlinedTextField(
-                        value = chatInput,
-                        onValueChange = { chatInput = it },
-                        placeholder = { Text("Type a message...", color = Color.Gray) },
-                        modifier = Modifier.weight(1f),
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                        keyboardActions = KeyboardActions(onSend = {
-                            onSend(chatInput)
-                            chatInput = ""
-                        }),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = Color.White,
-                            unfocusedTextColor = Color.White,
-                            focusedBorderColor = AppColors.accent,
-                            unfocusedBorderColor = Color.Gray,
-                            cursorColor = AppColors.accent,
-                        ),
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    IconButton(onClick = {
-                        stickerPickerOpen = true
-                        onLoadStickers()
-                    }) {
-                        Icon(Icons.Default.EmojiEmotions, "Stickers", tint = AppColors.accent)
-                    }
-                    Spacer(Modifier.width(4.dp))
-                    IconButton(onClick = {
-                        onSend(chatInput)
-                        chatInput = ""
-                    }) {
-                        Icon(Icons.AutoMirrored.Outlined.Send, "Send", tint = AppColors.accent)
-                    }
-                }
-            }
-        }
+                .heightIn(min = 320.dp, max = 480.dp)
+                .padding(bottom = 12.dp),
+        )
     }
 }
 

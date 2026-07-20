@@ -25,6 +25,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -44,47 +45,34 @@ fun SessionsTab(
     // Do not use verticalScroll here — SettingsScreen already wraps tab content in a
     // scrollable Column (nested scroll = infinite max height crash).
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+        modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    "Sessions",
-                    color = AppColors.text,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-                Text(
-                    "Devices signed into your account. Location is approximate from IP — never GPS.",
-                    color = AppColors.text.copy(alpha = 0.65f),
-                    fontSize = 13.sp,
-                )
-            }
-            IconButton(onClick = onRefresh, enabled = !isLoading) {
-                if (isLoading) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(22.dp),
-                        strokeWidth = 2.dp,
-                        color = AppColors.accent,
-                    )
-                } else {
-                    Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = AppColors.accent)
+        SettingsPageHeader(
+            title = "Sessions",
+            subtitle = "Devices signed in. Location is approximate from IP — never GPS.",
+            trailing = {
+                IconButton(onClick = onRefresh, enabled = !isLoading) {
+                    if (isLoading) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(22.dp),
+                            strokeWidth = 2.dp,
+                            color = AppColors.accent,
+                        )
+                    } else {
+                        Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = AppColors.accent)
+                    }
                 }
-            }
-        }
+            },
+        )
 
         if (!isLoading && sessions.isEmpty()) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(AppColors.surface, RoundedCornerShape(14.dp))
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(AppColors.surface)
+                    .border(0.5.dp, AppColors.border, RoundedCornerShape(16.dp))
                     .padding(20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -146,16 +134,15 @@ private fun SessionDeviceCard(
     isRevoking: Boolean,
     onRevoke: () -> Unit,
 ) {
+    val shape = RoundedCornerShape(12.dp)
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(AppColors.surface, RoundedCornerShape(14.dp))
-            .then(
-                if (session.current) {
-                    Modifier.border(1.dp, AppColors.accent.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
-                } else {
-                    Modifier
-                },
+            .background(AppColors.surface, shape)
+            .border(
+                0.5.dp,
+                if (session.current) AppColors.accent.copy(alpha = 0.55f) else AppColors.border,
+                shape,
             )
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),

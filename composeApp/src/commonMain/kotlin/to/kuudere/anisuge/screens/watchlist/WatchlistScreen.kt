@@ -104,19 +104,17 @@ fun WatchlistScreen(
                     modifier = modifier
                 ) {
                     if (isDesktop) {
-                        // Desktop layout: search bar and clear icon
+                        // Desktop: pill search + quiet clear
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            // Search field
                             Box(
                                 modifier = Modifier
-                                    .height(44.dp)
+                                    .height(42.dp)
                                     .weight(1f)
-                                    .background(Color.White.copy(alpha = 0.03f), RoundedCornerShape(8.dp))
-                                    .border(1.dp, AppColors.border, RoundedCornerShape(8.dp))
+                                    .background(Color.White.copy(alpha = 0.04f), RoundedCornerShape(999.dp))
                                     .padding(horizontal = 16.dp),
                                 contentAlignment = Alignment.CenterStart
                             ) {
@@ -127,10 +125,10 @@ fun WatchlistScreen(
                                     Icon(
                                         Icons.Default.Search,
                                         contentDescription = null,
-                                        tint = Color.Gray,
-                                        modifier = Modifier.size(20.dp)
+                                        tint = AppColors.textDim,
+                                        modifier = Modifier.size(18.dp)
                                     )
-                                    Spacer(Modifier.width(12.dp))
+                                    Spacer(Modifier.width(10.dp))
                                     androidx.compose.foundation.text.BasicTextField(
                                         value = searchQuery,
                                         onValueChange = { searchQuery = it },
@@ -139,11 +137,11 @@ fun WatchlistScreen(
                                             fontSize = 14.sp
                                         ),
                                         singleLine = true,
-                                        cursorBrush = androidx.compose.ui.graphics.SolidColor(AppColors.text),
+                                        cursorBrush = androidx.compose.ui.graphics.SolidColor(AppColors.accent),
                                         modifier = Modifier.weight(1f),
                                         decorationBox = { innerTextField ->
                                             if (searchQuery.isEmpty()) {
-                                                Text("Search list", color = Color.Gray, fontSize = 14.sp)
+                                                Text("Search", color = AppColors.textDim, fontSize = 14.sp)
                                             }
                                             innerTextField()
                                         }
@@ -151,30 +149,27 @@ fun WatchlistScreen(
                                 }
                             }
 
-                            // Trash icon
-                            Box(
-                                modifier = Modifier
-                                    .size(44.dp)
-                                    .border(1.dp, AppColors.border, RoundedCornerShape(8.dp))
-                                    .background(Color.Transparent),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                IconButton(onClick = {
+                            IconButton(
+                                onClick = {
                                     searchQuery = ""
                                     expandedFilters = false
                                     viewModel.resetAllFilters()
-                                }) {
-                                    Icon(Icons.Default.Delete, contentDescription = "Clear", tint = Color.Gray)
-                                }
+                                },
+                                modifier = Modifier
+                                    .size(42.dp)
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(Color.White.copy(alpha = 0.04f)),
+                            ) {
+                                Icon(Icons.Default.Delete, contentDescription = "Clear", tint = AppColors.textDim, modifier = Modifier.size(18.dp))
                             }
                         }
 
-                        Spacer(Modifier.height(16.dp))
+                        Spacer(Modifier.height(12.dp))
 
-                        // Second row: Advanced filters grid
+                        // Filters — quieter spacing
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(16.dp)
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             AdvancedFilterDropdown(
                                 label = "Genre",
@@ -604,49 +599,41 @@ private fun LibraryFolderTabs(
     modifier: Modifier = Modifier,
 ) {
     val scrollState = rememberScrollState()
-    Column(modifier = modifier) {
-        Row(
-            modifier = Modifier
-                .then(
-                    if (isDesktop) {
-                        Modifier.fillMaxWidth().padding(horizontal = 24.dp)
-                    } else {
-                        Modifier.horizontalScroll(scrollState).padding(horizontal = 24.dp)
-                    }
-                )
-                .height(48.dp),
-            horizontalArrangement = if (isDesktop) Arrangement.SpaceBetween else Arrangement.spacedBy(30.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            libraryFolderTabs.forEach { tab ->
-                val selected = selectedKey == tab.key
-                Column(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(4.dp))
-                        .clickable { onFolderSelected(tab.key) }
-                        .padding(horizontal = 2.dp, vertical = 5.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text(
-                        text = tab.label,
-                        color = if (selected) AppColors.text else AppColors.textMuted,
-                        fontSize = if (isDesktop) 15.sp else 16.sp,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Box(
-                        modifier = Modifier
-                            .width(if (selected) 30.dp else 1.dp)
-                            .height(2.dp)
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(if (selected) AppColors.accent else Color.Transparent)
-                    )
+    Row(
+        modifier = modifier
+            .then(
+                if (isDesktop) {
+                    Modifier.fillMaxWidth().padding(horizontal = 24.dp)
+                } else {
+                    Modifier.horizontalScroll(scrollState).padding(horizontal = 20.dp)
                 }
+            )
+            .height(44.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        libraryFolderTabs.forEach { tab ->
+            val selected = selectedKey == tab.key
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(
+                        if (selected) AppColors.accent.copy(alpha = 0.16f)
+                        else Color.White.copy(alpha = 0.04f),
+                    )
+                    .clickable { onFolderSelected(tab.key) }
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+            ) {
+                Text(
+                    text = tab.label,
+                    color = if (selected) AppColors.accent else AppColors.textMuted,
+                    fontSize = 13.sp,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
-        HorizontalDivider(color = AppColors.border.copy(alpha = 0.75f), thickness = 1.dp)
     }
 }
 

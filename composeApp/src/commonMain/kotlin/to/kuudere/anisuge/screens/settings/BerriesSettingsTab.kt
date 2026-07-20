@@ -42,18 +42,9 @@ fun BerriesSettingsTab(
             .fillMaxWidth()
             .padding(bottom = 24.dp),
     ) {
-        Text(
-            "Berries",
-            color = TEXT,
-            fontSize = 22.sp,
-            fontWeight = FontWeight.Bold,
-        )
-        Text(
-            "Anisurge currency for profile frames. Earn by watching and checking in, or redeem promo codes.",
-            color = ShopBerryMuted,
-            fontSize = 12.sp,
-            lineHeight = 17.sp,
-            modifier = Modifier.padding(top = 4.dp, bottom = 20.dp),
+        SettingsPageHeader(
+            title = "Berries",
+            subtitle = "Earn by watching and checking in, or redeem promo codes. Cosmetic-only currency.",
         )
 
         BerriesBalanceCard(
@@ -85,14 +76,15 @@ fun BerriesSettingsTab(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
+                .clip(RoundedCornerShape(16.dp))
                 .background(BG_CARD)
+                .border(0.5.dp, AppColors.border, RoundedCornerShape(16.dp))
                 .padding(16.dp),
         ) {
             Text(
                 "Redeem code",
                 color = TEXT,
-                fontSize = 16.sp,
+                fontSize = 15.sp,
                 fontWeight = FontWeight.SemiBold,
             )
             Text(
@@ -148,14 +140,15 @@ private fun BuyPremiumCard(onBuyPremium: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(16.dp))
             .background(BG_CARD)
+            .border(0.5.dp, AppColors.border, RoundedCornerShape(16.dp))
             .padding(16.dp),
     ) {
         Text(
             "Buy Berries",
             color = TEXT,
-            fontSize = 16.sp,
+            fontSize = 15.sp,
             fontWeight = FontWeight.SemiBold,
         )
         Text(
@@ -167,7 +160,8 @@ private fun BuyPremiumCard(onBuyPremium: () -> Unit) {
         )
         Button(
             onClick = onBuyPremium,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().height(40.dp),
+            shape = RoundedCornerShape(11.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = ShopBerryGoldDim,
                 contentColor = Color.Black,
@@ -175,7 +169,7 @@ private fun BuyPremiumCard(onBuyPremium: () -> Unit) {
                 disabledContentColor = ShopBerryMuted,
             ),
         ) {
-            Text("Buy Berries", fontWeight = FontWeight.Bold)
+            Text("Buy Berries", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
         }
         Spacer(Modifier.height(8.dp))
         Text(

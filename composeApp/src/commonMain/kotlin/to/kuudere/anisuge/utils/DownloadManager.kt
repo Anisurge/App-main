@@ -664,7 +664,10 @@ object DownloadManager {
                 val epDir = workDir
 
                 if (m3u8Url.contains(".mpd", ignoreCase = true)) {
-                    abortDownload(taskId, "DASH (.mpd) download not supported yet")
+                    abortDownload(
+                        taskId,
+                        "DASH (.mpd) downloads are not supported yet. Try another quality or server (HLS .m3u8 / progressive MP4).",
+                    )
                     return@launch
                 }
 

@@ -58,11 +58,13 @@ fun NotificationsTab(
     }
 
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(16.dp),
+        modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        SettingsPageHeader(
+            title = strings.notifications,
+            subtitle = "Episode alerts and reminder timing",
+        )
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(

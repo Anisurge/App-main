@@ -100,16 +100,15 @@ fun LevelSettingsTab(
     }
 
     Column(modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text("Level", color = TEXT, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.weight(1f))
-            IconButton(onClick = onRefresh) {
-                Icon(Icons.Default.Refresh, "Refresh", tint = MUTED)
-            }
-        }
+        SettingsPageHeader(
+            title = "Level",
+            subtitle = "XP, ranks, perks, and leaderboard",
+            trailing = {
+                IconButton(onClick = onRefresh) {
+                    Icon(Icons.Default.Refresh, "Refresh", tint = MUTED)
+                }
+            },
+        )
 
         if (user == null) {
             Box(Modifier.fillMaxWidth().padding(top = 40.dp), contentAlignment = Alignment.Center) {
@@ -161,19 +160,19 @@ private fun LevelProgressCard(user: com.r3ap3redit.anisurgex.data.models.UserPro
         colors = CardDefaults.cardColors(containerColor = BG_CARD),
         shape = RoundedCornerShape(16.dp),
     ) {
-        Column(modifier = Modifier.padding(24.dp)) {
+        Column(modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
-                    modifier = Modifier.size(48.dp).clip(CircleShape).background(XP_COLOR.copy(alpha = 0.15f)),
+                    modifier = Modifier.size(44.dp).clip(CircleShape).background(XP_COLOR.copy(alpha = 0.15f)),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text("${user.level}", color = XP_COLOR, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text("${user.level}", color = XP_COLOR, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 }
-                Spacer(Modifier.width(16.dp))
+                Spacer(Modifier.width(14.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Level ${user.level}", color = XP_COLOR, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text("Level ${user.level}", color = XP_COLOR, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                     Text(title, color = TEXT, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                    Text("${user.xp} XP", color = MUTED, fontSize = 13.sp)
+                    Text("${user.xp} XP", color = MUTED, fontSize = 12.sp)
                 }
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     LevelRankTag(
@@ -220,20 +219,20 @@ private fun RankRoadmapCard(currentLevel: Int) {
         colors = CardDefaults.cardColors(containerColor = BG_CARD),
         shape = RoundedCornerShape(16.dp),
     ) {
-        Column(modifier = Modifier.padding(24.dp)) {
-            Text("Rank Roadmap", color = TEXT, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(6.dp))
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text("Rank Roadmap", color = TEXT, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(4.dp))
             Text(
                 "Bronze 1–19 · Silver 20–39 · Gold 40–49 · Diamond 50+",
                 color = MUTED,
                 fontSize = 12.sp,
             )
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(12.dp))
             rankRoadmap().forEach { (minLevel, title) ->
                 val unlocked = currentLevel >= minLevel
                 val tier = RankTier.fromLevel(minLevel)
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     LevelRankTag(
@@ -242,16 +241,16 @@ private fun RankRoadmapCard(currentLevel: Int) {
                         showTitle = false,
                         compact = true,
                     )
-                    Spacer(Modifier.width(10.dp))
+                    Spacer(Modifier.width(8.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             title,
                             color = if (unlocked) TEXT else MUTED,
-                            fontSize = 14.sp,
+                            fontSize = 13.sp,
                             fontWeight = if (unlocked) FontWeight.SemiBold else FontWeight.Normal,
                         )
                         Text(
-                            "Unlocks at level $minLevel",
+                            "Level $minLevel",
                             color = MUTED,
                             fontSize = 11.sp,
                         )
@@ -259,7 +258,7 @@ private fun RankRoadmapCard(currentLevel: Int) {
                     Text(
                         if (unlocked) "✓" else "·",
                         color = if (unlocked) DAILY_COLOR else MUTED,
-                        fontSize = 14.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                     )
                 }
@@ -275,9 +274,9 @@ private fun HowToGainXpCard() {
         colors = CardDefaults.cardColors(containerColor = BG_CARD),
         shape = RoundedCornerShape(16.dp),
     ) {
-        Column(modifier = Modifier.padding(24.dp)) {
-            Text("How to Earn XP", color = TEXT, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(16.dp))
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text("How to earn XP", color = TEXT, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(12.dp))
             XP_SOURCES.forEach { (icon, title, sub) -> XpSourceRow(icon, title, sub) }
         }
     }
@@ -310,9 +309,9 @@ private fun PerksCard(currentLevel: Int) {
         colors = CardDefaults.cardColors(containerColor = BG_CARD),
         shape = RoundedCornerShape(16.dp),
     ) {
-        Column(modifier = Modifier.padding(24.dp)) {
-            Text("Unlocks & Perks", color = TEXT, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(16.dp))
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text("Unlocks & perks", color = TEXT, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(12.dp))
             PERKS.forEach { perk ->
                 val unlocked = currentLevel >= perk.level
                 Row(
@@ -366,7 +365,7 @@ private fun LeaderboardCard(
         colors = CardDefaults.cardColors(containerColor = BG_CARD),
         shape = RoundedCornerShape(16.dp),
     ) {
-        Column(modifier = Modifier.padding(24.dp)) {
+        Column(modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     Icons.Default.EmojiEvents,
@@ -375,11 +374,11 @@ private fun LeaderboardCard(
                     modifier = Modifier.size(22.dp)
                 )
                 Spacer(Modifier.width(8.dp))
-                Text("Top Levels", color = TEXT, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text("Top levels", color = TEXT, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
             }
             Spacer(Modifier.height(16.dp))
             if (isLoading && leaderboard.isEmpty()) {
-                Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(color = XP_COLOR, modifier = Modifier.size(24.dp))
                 }
             } else if (leaderboard.isEmpty()) {
@@ -475,7 +474,7 @@ private fun NameColorCard(
         colors = CardDefaults.cardColors(containerColor = BG_CARD),
         shape = RoundedCornerShape(16.dp),
     ) {
-        Column(modifier = Modifier.padding(24.dp)) {
+        Column(modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     Icons.Default.Palette,
@@ -484,7 +483,7 @@ private fun NameColorCard(
                     modifier = Modifier.size(22.dp),
                 )
                 Spacer(Modifier.width(8.dp))
-                Text("Chat Name Color", color = TEXT, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text("Chat name color", color = TEXT, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.weight(1f))
                 if (currentColor != null) {
                     Text(

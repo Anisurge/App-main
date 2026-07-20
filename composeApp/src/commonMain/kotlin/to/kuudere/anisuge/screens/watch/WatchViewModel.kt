@@ -765,6 +765,16 @@ class WatchViewModel(
 
         // ── WebView / iframe server path ─────────────────────────────────────
         if (isMegaplay || meta?.playerType == com.r3ap3redit.anisurgex.data.models.PlayerType.WEBVIEW) {
+            // Desktop has no CEF/WebView embed player — never open the stub black screen.
+            // Skip to the next MPV-capable server in fallback priority (Windows/Linux/macOS).
+            if (com.r3ap3redit.anisurgex.platform.isDesktopPlatform) {
+                println("[WatchVM] skip WEBVIEW server=$serverName on desktop — auto next")
+                DebugCaptureManager.log("WatchVM", "skip webview on desktop server=$serverName", "warn")
+                failedAutoServersThisEpisode.add(serverName.lowercase())
+                val resumeAt = currState.savedWatchPosition.coerceAtLeast(0.0)
+                tryNextServerAfterPlaybackFailure(resumeAt)
+                return
+            }
             _uiState.update {
                 it.copy(
                     isLoadingVideo = true,
@@ -1468,7 +1478,12 @@ class WatchViewModel(
 
     fun setSessionPlayerEnhancements(settings: PlayerEnhancementSettings) {
         hasSessionEnhancementOverride = true
-        _uiState.update { it.copy(playerEnhancements = settings.sanitized()) }
+        val safe = settings.sanitized()
+        _uiState.update { it.copy(playerEnhancements = safe) }
+        // Persist so next episode / relaunch keeps the choice (session override still wins while open)
+        viewModelScope.launch {
+            runCatching { settingsStore.setPlayerEnhancements(safe) }
+        }
     }
 
     fun setSessionPlayerUtilities(settings: PlayerUtilitySettings) {

@@ -33,6 +33,7 @@ import androidx.compose.ui.window.WindowScope
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowState
 import androidx.compose.ui.zIndex
+import java.awt.EventQueue
 import java.awt.Frame
 import java.awt.GraphicsEnvironment
 import java.awt.Point
@@ -43,13 +44,41 @@ val LocalWindowScope = staticCompositionLocalOf<WindowScope> {
     error("LocalWindowScope not provided")
 }
 
-/** Last floating (normal) bounds so restore after maximize is reliable on Linux. */
+/** Last floating (normal) bounds so restore after maximize is reliable. */
 private var savedFloatingBounds: Rectangle? = null
+
+/**
+ * True when we maximized via work-area bounds without Compose [WindowPlacement.Maximized].
+ * Compose Maximized + AWT MAXIMIZED_BOTH fight on Windows/Wine (wrong size, console strip).
+ */
+private var workAreaMaximized: Boolean = false
 
 private fun AwtWindow.asFrame(): Frame? = this as? Frame
 
-/** True if the window is maximized via Compose placement *or* AWT extended state (Linux often desyncs these). */
+private fun isWindowsOs(): Boolean =
+    System.getProperty("os.name").orEmpty().lowercase().contains("win")
+
+/** Screen work area (full screen minus taskbar/dock insets). */
+private fun workAreaBounds(): Rectangle {
+    val ge = GraphicsEnvironment.getLocalGraphicsEnvironment()
+    val gc = ge.defaultScreenDevice.defaultConfiguration
+    val screen = gc.bounds
+    val insets = try {
+        java.awt.Toolkit.getDefaultToolkit().getScreenInsets(gc)
+    } catch (_: Exception) {
+        java.awt.Insets(0, 0, 0, 0)
+    }
+    return Rectangle(
+        screen.x + insets.left,
+        screen.y + insets.top,
+        (screen.width - insets.left - insets.right).coerceAtLeast(400),
+        (screen.height - insets.top - insets.bottom).coerceAtLeast(300),
+    )
+}
+
+/** True if the window is maximized via Compose placement *or* AWT extended state *or* work-area max. */
 internal fun isWindowMaximized(window: AwtWindow, windowState: WindowState): Boolean {
+    if (workAreaMaximized) return true
     if (windowState.placement == WindowPlacement.Maximized) return true
     if (windowState.placement == WindowPlacement.Fullscreen) return true
     val frame = window.asFrame() ?: return false
@@ -57,69 +86,160 @@ internal fun isWindowMaximized(window: AwtWindow, windowState: WindowState): Boo
 }
 
 internal fun saveFloatingBounds(window: AwtWindow) {
+    // Don't save fullscreen/maximized as "floating"
+    if (workAreaMaximized) return
+    val frame = window.asFrame()
+    if (frame != null && (frame.extendedState and Frame.MAXIMIZED_BOTH) == Frame.MAXIMIZED_BOTH) {
+        return
+    }
+    if (windowStatePlacementIsMax(window)) return
     if (window.width > 0 && window.height > 0) {
         savedFloatingBounds = Rectangle(window.x, window.y, window.width, window.height)
     }
 }
 
+private fun windowStatePlacementIsMax(window: AwtWindow): Boolean {
+    // Best-effort: if already work-area sized, don't overwrite floating snapshot
+    val wa = workAreaBounds()
+    return window.width >= wa.width - 8 &&
+        window.height >= wa.height - 8 &&
+        kotlin.math.abs(window.x - wa.x) <= 8 &&
+        kotlin.math.abs(window.y - wa.y) <= 8
+}
+
 /**
- * Restore to a normal floating window. Uses AWT + Compose state so Linux/Wayland
- * doesn't leave placement=Maximized while the frame is already free-floating.
+ * Restore to a normal floating window. Uses AWT + Compose state so WMs don't leave
+ * placement=Maximized while the frame is already free-floating.
  */
 internal fun restoreFloatingWindow(window: AwtWindow, windowState: WindowState) {
     val frame = window.asFrame()
     val bounds = savedFloatingBounds
+    workAreaMaximized = false
     try {
         if (frame != null) {
+            // Clear iconified + maximized bits
             frame.extendedState = Frame.NORMAL
         }
     } catch (_: Exception) {
     }
-    // Prefer AWT pixel bounds — do not map raw pixels into Compose Dp (breaks HiDPI).
+    // Always Floating — never leave Compose "Maximized" stuck (fights AWT bounds).
     windowState.placement = WindowPlacement.Floating
     windowState.isMinimized = false
-    if (bounds != null && bounds.width > 200 && bounds.height > 150) {
+    val target = if (bounds != null && bounds.width > 200 && bounds.height > 150) {
+        bounds
+    } else {
+        // Fallback default size if we never captured floating bounds
+        Rectangle(80, 80, 1280, 800)
+    }
+    try {
+        EventQueue.invokeLater {
+            try {
+                if (frame != null) frame.extendedState = Frame.NORMAL
+                window.setBounds(target)
+                window.revalidate()
+            } catch (_: Exception) {
+            }
+        }
+    } catch (_: Exception) {
         try {
-            window.setBounds(bounds)
+            window.setBounds(target)
         } catch (_: Exception) {
         }
     }
 }
 
 /**
- * Maximize using AWT extended state (works for undecorated frames on Linux)
- * and keep Compose WindowState in sync.
+ * Maximize for undecorated frames.
+ *
+ * Windows / Wine: do **not** set Compose [WindowPlacement.Maximized] — it desyncs size
+ * with the host WM (partial screen + console strip). Instead fill the monitor work area
+ * with explicit bounds and keep placement Floating, tracking [workAreaMaximized].
+ *
+ * Linux: work-area bounds + MAXIMIZED_BOTH (WM-friendly for undecorated frames).
  */
 internal fun maximizeWindow(window: AwtWindow, windowState: WindowState) {
     saveFloatingBounds(window)
+    // Exit player/Compose fullscreen first — max on top of Fullscreen desyncs chrome.
+    if (windowState.placement == WindowPlacement.Fullscreen) {
+        windowState.placement = WindowPlacement.Floating
+    }
+    windowState.isMinimized = false
     val frame = window.asFrame()
+    val area = workAreaBounds()
     try {
         if (frame != null) {
-            // Prefer screen-work-area maximize for undecorated windows (more reliable than
-            // MAXIMIZED_BOTH alone on some Linux WMs).
-            val ge = GraphicsEnvironment.getLocalGraphicsEnvironment()
-            val screen = ge.defaultScreenDevice.defaultConfiguration.bounds
-            val insets = try {
-                java.awt.Toolkit.getDefaultToolkit().getScreenInsets(ge.defaultScreenDevice.defaultConfiguration)
-            } catch (_: Exception) {
-                java.awt.Insets(0, 0, 0, 0)
+            // Un-iconify if needed
+            if ((frame.extendedState and Frame.ICONIFIED) != 0) {
+                frame.extendedState = frame.extendedState and Frame.ICONIFIED.inv()
             }
-            frame.extendedState = Frame.MAXIMIZED_BOTH
-            // Some undecorated frames need an explicit bounds set after extendedState.
+        }
+
+        if (isWindowsOs()) {
+            // Work-area maximize only. Avoid MAXIMIZED_BOTH + Compose Maximized (Wine/DWM).
+            workAreaMaximized = true
+            windowState.placement = WindowPlacement.Floating
+            EventQueue.invokeLater {
+                try {
+                    frame?.extendedState = Frame.NORMAL
+                    window.setBounds(area)
+                    window.revalidate()
+                    // Second pass: some hosts apply wrong size on first setBounds
+                    EventQueue.invokeLater {
+                        try {
+                            window.setBounds(area)
+                        } catch (_: Exception) {
+                        }
+                    }
+                } catch (_: Exception) {
+                }
+            }
+        } else {
+            workAreaMaximized = true
             try {
-                frame.setBounds(
-                    screen.x + insets.left,
-                    screen.y + insets.top,
-                    screen.width - insets.left - insets.right,
-                    screen.height - insets.top - insets.bottom,
-                )
+                frame?.extendedState = Frame.MAXIMIZED_BOTH
             } catch (_: Exception) {
+            }
+            try {
+                window.setBounds(area)
+            } catch (_: Exception) {
+            }
+            // Keep Floating so Compose doesn't re-apply a second "maximized" size.
+            windowState.placement = WindowPlacement.Floating
+        }
+    } catch (_: Exception) {
+        try {
+            window.setBounds(area)
+            workAreaMaximized = true
+            windowState.placement = WindowPlacement.Floating
+        } catch (_: Exception) {
+        }
+    }
+}
+
+internal fun minimizeWindow(window: AwtWindow, windowState: WindowState) {
+    windowState.isMinimized = true
+    val frame = window.asFrame() ?: return
+    try {
+        EventQueue.invokeLater {
+            try {
+                // Preserve maximized bit so restore-from-taskbar returns maximized.
+                val state = frame.extendedState
+                frame.extendedState = state or Frame.ICONIFIED
+                // Windows undecorated: also use legacy setState as fallback.
+                if (isWindowsOs()) {
+                    try {
+                        @Suppress("DEPRECATION")
+                        frame.state = Frame.ICONIFIED
+                    } catch (_: Exception) {
+                    }
+                }
+            } catch (_: Exception) {
+                windowState.isMinimized = true
             }
         }
     } catch (_: Exception) {
+        windowState.isMinimized = true
     }
-    windowState.placement = WindowPlacement.Maximized
-    windowState.isMinimized = false
 }
 
 internal fun toggleMaximizeWindow(window: AwtWindow, windowState: WindowState) {
@@ -144,7 +264,7 @@ actual fun DraggableWindowArea(
             detectDragGestures(
                 onDragStart = { _ ->
                     // If still "maximized" in state but user starts dragging, snap out of
-                    // maximize first so free-move matches actual window mode (Linux bug).
+                    // maximize first so free-move matches actual window mode.
                     if (isWindowMaximized(window, windowState)) {
                         val mouse = java.awt.MouseInfo.getPointerInfo()?.location
                         restoreFloatingWindow(window, windowState)
@@ -198,8 +318,7 @@ actual fun DraggableWindowArea(
  * Custom window chrome for undecorated desktop windows.
  *
  * Always draws a dark pill behind the icons so − □ × remain visible on black
- * empty states, hero banners, and light artwork (Fedora/Linux screenshots showed
- * bare white icons vanishing into the background).
+ * empty states, hero banners, and light artwork.
  */
 @Composable
 actual fun WindowManagementButtons(
@@ -209,7 +328,11 @@ actual fun WindowManagementButtons(
     val windowState = LocalWindowState.current
     val window = LocalWindowScope.current.window
     val iconTint = Color.White.copy(alpha = 0.92f)
-    val maximized = isWindowMaximized(window, windowState)
+    // Force recomposition after chrome actions (AWT state alone won't).
+    var chromeEpoch by remember { mutableStateOf(0) }
+    val maximized = remember(chromeEpoch, windowState.placement, windowState.isMinimized) {
+        isWindowMaximized(window, windowState)
+    }
 
     // Compact chrome — large 34dp buttons looked oversized next to page UI.
     Row(
@@ -227,14 +350,8 @@ actual fun WindowManagementButtons(
         // Minimize → taskbar only (never used for un-maximize).
         IconButton(
             onClick = {
-                try {
-                    windowState.isMinimized = true
-                    window.asFrame()?.let { frame ->
-                        frame.extendedState = frame.extendedState or Frame.ICONIFIED
-                    }
-                } catch (_: Exception) {
-                    windowState.isMinimized = true
-                }
+                minimizeWindow(window, windowState)
+                chromeEpoch++
             },
             modifier = Modifier.size(26.dp)
         ) {
@@ -260,6 +377,7 @@ actual fun WindowManagementButtons(
                     }
                 }
                 toggleMaximizeWindow(window, windowState)
+                chromeEpoch++
             },
             modifier = Modifier.size(26.dp)
         ) {

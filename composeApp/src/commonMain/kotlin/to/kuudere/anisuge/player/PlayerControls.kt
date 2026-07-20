@@ -62,6 +62,8 @@ fun PlayerControls(
     introMarker: SkipData? = null,
     outroMarker: SkipData? = null,
     title: String = "",
+    /** Small meta above title (Apple TV style), e.g. "Episode 3". */
+    metaLine: String = "",
     isFullscreen: Boolean = false,
     onFullscreenToggle: () -> Unit = {},
     onBack: () -> Unit = {},
@@ -95,11 +97,21 @@ fun PlayerControls(
      * Hides cast, lock, comments, sync, PiP, watchlist, captions row clutter.
      */
     tvSimple: Boolean = false,
+    /**
+     * When true (e.g. Server/Captions/Quality sheet open), chrome and cursor stay visible.
+     */
+    keepChromeVisible: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
-    val hideDelayMillis = if (tvSimple) 3500L else 1500L
+    // Desktop: slightly longer idle before chrome hides so the bottom bar is usable.
+    // TV lean: longer still. Phone/tablet: snappy 1.5s.
+    val hideDelayMillis = when {
+        tvSimple -> 3500L
+        com.r3ap3redit.anisurgex.platform.isDesktopPlatform -> 3500L
+        else -> 1500L
+    }
     val simple = tvSimple
-    val pointerMoveThrottleMillis = 250L
+    val pointerMoveThrottleMillis = 200L
     var controlsVisible by remember { mutableStateOf(true) }
     var isSeeking by remember { mutableStateOf(false) }
     var seekValue by remember { mutableStateOf(0f) }
@@ -112,7 +124,8 @@ fun PlayerControls(
     val isLoading =
         playerState.isBuffering || (!playerState.isPlaying && playerState.duration <= 0.0) || expectedPosition != null
 
-    fun shouldKeepControlsVisible(): Boolean = playerState.isLocked || isSeeking || isLoading
+    fun shouldKeepControlsVisible(): Boolean =
+        playerState.isLocked || isSeeking || isLoading || keepChromeVisible
     fun recordInteraction(forceShow: Boolean = true) {
         lastInteractionAt = Clock.System.now().toEpochMilliseconds()
         if (forceShow) controlsVisible = true
@@ -160,8 +173,18 @@ fun PlayerControls(
         recordInteraction(forceShow = false)
     }
 
+    // Settings/Server/Captions sheets: always show chrome + cursor.
+    LaunchedEffect(keepChromeVisible) {
+        if (keepChromeVisible) {
+            controlsVisible = true
+            recordInteraction(forceShow = true)
+        } else {
+            recordInteraction(forceShow = false)
+        }
+    }
+
     // Single auto-hide owner with final-state guards.
-    LaunchedEffect(lastInteractionAt, playerState.isLocked, isSeeking, isLoading) {
+    LaunchedEffect(lastInteractionAt, playerState.isLocked, isSeeking, isLoading, keepChromeVisible) {
         if (shouldKeepControlsVisible()) {
             controlsVisible = true
             return@LaunchedEffect
@@ -211,12 +234,16 @@ fun PlayerControls(
                 awaitPointerEventScope {
                     while (true) {
                         val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Main)
-                        if (event.type == androidx.compose.ui.input.pointer.PointerEventType.Move) {
+                        if (event.type == androidx.compose.ui.input.pointer.PointerEventType.Move ||
+                            event.type == androidx.compose.ui.input.pointer.PointerEventType.Enter
+                        ) {
                             val now = Clock.System.now().toEpochMilliseconds()
                             if (now < suppressPointerWakeUntil) continue
                             if (now - lastPointerMoveWakeAt >= pointerMoveThrottleMillis) {
                                 lastPointerMoveWakeAt = now
-                                recordInteraction(forceShow = !controlsVisible)
+                                // Always re-show chrome on mouse activity (cursor visibility
+                                // follows controlsVisible + fullscreen via SyncCursorHidden).
+                                recordInteraction(forceShow = true)
                             }
                         }
                     }
@@ -368,9 +395,12 @@ fun PlayerControls(
                 )
             }
     ) {
-        // Desktop-only: hide the OS cursor when controls are hidden.
+        // Desktop: never hide the OS cursor. Auto-hiding chrome is fine, but a
+        // transparent AWT cursor sticks under settings sheets (Server/Captions) and
+        // leaves the user editing menus with an invisible pointer.
+        // (Phone/TV do not use SyncCursorHidden.)
         com.r3ap3redit.anisurgex.platform.SyncCursorHidden(
-            hidden = com.r3ap3redit.anisurgex.platform.isDesktopPlatform && !controlsVisible
+            hidden = false
         )
 
         // Double Tap Seek Animation Overlay
@@ -380,122 +410,180 @@ fun PlayerControls(
             counter = doubleTapCounter
         )
 
+        // macOS player chrome tokens
+        val chromeIcon = Color.White.copy(alpha = 0.92f)
+        val chromeIconMuted = Color.White.copy(alpha = 0.55f)
+        val chromeIconDisabled = Color.White.copy(alpha = 0.22f)
+
         AnimatedVisibility(
             visible = playerState.indicatorText != null,
-            enter = fadeIn(),
-            exit = fadeOut(),
-            modifier = Modifier.align(Alignment.Center).padding(bottom = 64.dp)
+            enter = fadeIn(tween(120)),
+            exit = fadeOut(tween(180)),
+            modifier = Modifier.align(Alignment.Center).padding(bottom = 72.dp)
         ) {
             Box(
-                Modifier.background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(24.dp))
-                    .padding(horizontal = 24.dp, vertical = 12.dp)
+                Modifier
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color.Black.copy(alpha = 0.55f))
+                    .border(0.5.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(12.dp))
+                    .padding(horizontal = 18.dp, vertical = 10.dp)
             ) {
                 Text(
                     text = playerState.indicatorText ?: "",
                     color = Color.White,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 20.sp
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 14.sp,
+                    letterSpacing = (-0.1).sp,
                 )
             }
         }
 
         AnimatedVisibility(
             visible = controlsVisible,
-            enter = fadeIn(),
-            exit = fadeOut(),
+            enter = fadeIn(tween(160)),
+            exit = fadeOut(tween(220)),
             modifier = Modifier.fillMaxSize()
         ) {
             Box(Modifier.fillMaxSize()) {
-                // Top gradient + title bar (Only show if not locked)
+                val duration = playerState.duration
+                val activePosition =
+                    if (isSeeking) seekValue.toDouble() else expectedPosition ?: playerState.position
+                val progress =
+                    if (duration > 0) (activePosition / duration).toFloat().coerceIn(0f, 1f) else 0f
+                val remaining = (duration - activePosition).coerceAtLeast(0.0)
+                val introRange = introMarker ?: streamingData?.intro
+                val outroRange = outroMarker ?: streamingData?.outro
+                val showPlayIcon = if (castSession.isCasting) {
+                    !playerState.isPlaying
+                } else {
+                    playerState.pauseRequested || !playerState.isPlaying
+                }
+
+                // ── Top bar (Apple TV: close left, volume/settings right) ──
                 if (!playerState.isLocked) {
                     Box(
                         Modifier
                             .fillMaxWidth()
-                            .wrapContentHeight()
+                            .align(Alignment.TopCenter)
                             .background(
                                 Brush.verticalGradient(
-                                    colors = listOf(Color.Black.copy(alpha = 0.8f), Color.Transparent)
+                                    listOf(
+                                        Color.Black.copy(alpha = 0.55f),
+                                        Color.Transparent,
+                                    )
                                 )
                             )
-                            .align(Alignment.TopCenter)
-                            .padding(bottom = 24.dp)
+                            .then(if (isFullscreen) Modifier.windowInsetsPadding(WindowInsets.safeDrawing) else Modifier)
                     ) {
                         com.r3ap3redit.anisurgex.platform.DraggableWindowArea(
-                            modifier = Modifier.fillMaxWidth().wrapContentHeight()
+                            modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
                                 Modifier
                                     .fillMaxWidth()
-                                    .then(if (isFullscreen) Modifier.windowInsetsPadding(WindowInsets.safeDrawing) else Modifier)
-                                    .padding(horizontal = 8.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                IconButton(onClick = onBack) {
+                                IconButton(
+                                    onClick = onBack,
+                                    modifier = Modifier.size(40.dp),
+                                ) {
                                     Icon(
-                                        Icons.AutoMirrored.Filled.ArrowBack,
-                                        contentDescription = "Back",
-                                        tint = Color.White,
-                                        modifier = Modifier.size(28.dp)
+                                        Icons.Default.Close,
+                                        contentDescription = "Close",
+                                        tint = chromeIcon,
+                                        modifier = Modifier.size(22.dp),
                                     )
                                 }
-                                if (title.isNotEmpty()) {
-                                    Text(
-                                        text = title,
-                                        color = Color.White,
-                                        fontSize = 16.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f).padding(horizontal = 12.dp)
-                                    )
-                                } else {
-                                    Spacer(Modifier.weight(1f))
-                                }
+                                Spacer(Modifier.weight(1f))
+
+                                // Compact volume control (desktop-friendly)
                                 if (!simple) {
-                                    IconButton(onClick = onCaptionsClick) {
-                                        Icon(
-                                            getCCIcon(),
-                                            contentDescription = "Captions",
-                                            tint = Color.White,
-                                            modifier = Modifier.size(26.dp)
-                                        )
-                                    }
-                                    if (castManager?.isAvailable == true && onCastClick != null) {
-                                        IconButton(onClick = {
-                                            onCastClick(); recordInteraction(forceShow = false)
-                                        }) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(999.dp))
+                                            .background(Color.White.copy(alpha = 0.08f))
+                                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                                    ) {
+                                        // Mini volume track
+                                        Box(
+                                            Modifier
+                                                .width(72.dp)
+                                                .height(20.dp)
+                                                .pointerInput(playerState.volume, playerState.isMuted) {
+                                                    detectTapGestures { offset ->
+                                                        val v = (offset.x / size.width * 100.0)
+                                                            .coerceIn(0.0, 100.0)
+                                                        playerState.volume = v
+                                                        playerState.isMuted = v <= 0.5
+                                                        recordInteraction(forceShow = false)
+                                                    }
+                                                }
+                                                .pointerInput(Unit) {
+                                                    detectDragGestures { change, _ ->
+                                                        change.consume()
+                                                        val v = (change.position.x / size.width * 100.0)
+                                                            .coerceIn(0.0, 100.0)
+                                                        playerState.volume = v
+                                                        playerState.isMuted = v <= 0.5
+                                                        recordInteraction(forceShow = false)
+                                                    }
+                                                },
+                                            contentAlignment = Alignment.CenterStart,
+                                        ) {
+                                            val vol = if (playerState.isMuted) 0f
+                                            else (playerState.volume / 100.0).toFloat().coerceIn(0f, 1f)
+                                            Canvas(Modifier.fillMaxWidth().height(3.dp)) {
+                                                val corner = CornerRadius(size.height / 2f)
+                                                drawRoundRect(
+                                                    Color.White.copy(alpha = 0.22f),
+                                                    size = size,
+                                                    cornerRadius = corner,
+                                                )
+                                                drawRoundRect(
+                                                    Color.White,
+                                                    size = Size(size.width * vol, size.height),
+                                                    cornerRadius = corner,
+                                                )
+                                            }
+                                            Box(Modifier.fillMaxWidth(vol).wrapContentWidth(Alignment.End)) {
+                                                Box(
+                                                    Modifier
+                                                        .size(10.dp)
+                                                        .background(Color.White, CircleShape)
+                                                )
+                                            }
+                                        }
+                                        IconButton(
+                                            onClick = {
+                                                playerState.isMuted = !playerState.isMuted
+                                                recordInteraction(forceShow = false)
+                                            },
+                                            modifier = Modifier.size(28.dp),
+                                        ) {
                                             Icon(
-                                                if (castSession.isConnected || castSession.isCasting) {
-                                                    Icons.Default.CastConnected
-                                                } else {
-                                                    Icons.Default.Cast
-                                                },
-                                                contentDescription = if (castSession.isCasting) {
-                                                    "Stop casting"
-                                                } else {
-                                                    "Cast"
-                                                },
-                                                tint = if (castSession.isCasting || castSession.isConnected) {
-                                                    Color(0xFF42A5F5)
-                                                } else {
-                                                    Color.White
-                                                },
-                                                modifier = Modifier.size(26.dp)
+                                                if (playerState.isMuted) Icons.AutoMirrored.Filled.VolumeOff
+                                                else Icons.AutoMirrored.Filled.VolumeUp,
+                                                contentDescription = "Mute",
+                                                tint = chromeIcon,
+                                                modifier = Modifier.size(18.dp),
                                             )
                                         }
                                     }
+                                    Spacer(Modifier.width(4.dp))
                                 }
-                                IconButton(onClick = onSettingsClick) {
+
+                                IconButton(onClick = onSettingsClick, modifier = Modifier.size(36.dp)) {
                                     Icon(
                                         Icons.Default.Settings,
                                         contentDescription = "Settings",
-                                        tint = Color.White,
-                                        modifier = Modifier.size(26.dp)
+                                        tint = chromeIconMuted,
+                                        modifier = Modifier.size(18.dp),
                                     )
                                 }
-
                                 if (!simple) {
-                                    // Already in a Row with settings — keep chrome after gear with no extra TopEnd stack.
                                     com.r3ap3redit.anisurgex.platform.WindowManagementButtons(
                                         onClose = onExit,
                                     )
@@ -505,479 +593,439 @@ fun PlayerControls(
                     }
                 }
 
-                // Center Loading Indicator (High-Performance Dual-Circle)
-                if (isLoading) {
-                    Box(contentAlignment = Alignment.Center, modifier = Modifier.align(Alignment.Center).size(60.dp)) {
-                        val infiniteTransition = rememberInfiniteTransition()
+                // ── Center transport (Apple TV: ±10 + large play/pause) ──
+                if (!playerState.isLocked) {
+                    if (isLoading) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.align(Alignment.Center),
+                        ) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(32.dp),
+                                color = Color.White.copy(alpha = 0.9f),
+                                strokeWidth = 2.dp,
+                                trackColor = Color.White.copy(alpha = 0.12f),
+                                strokeCap = StrokeCap.Round,
+                            )
+                        }
+                    } else {
+                        Row(
+                            Modifier.align(Alignment.Center),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(36.dp),
+                        ) {
+                            IconButton(
+                                onClick = {
+                                    val nPos = (playerState.position - 10).coerceAtLeast(0.0)
+                                    playerState.seekTarget = nPos
+                                    expectedPosition = nPos
+                                    recordInteraction(forceShow = false)
+                                },
+                                modifier = Modifier.size(52.dp),
+                            ) {
+                                Icon(
+                                    Icons.Default.Replay10,
+                                    contentDescription = "Back 10s",
+                                    tint = chromeIcon,
+                                    modifier = Modifier.size(34.dp),
+                                )
+                            }
 
-                        val rotateCW by infiniteTransition.animateFloat(
-                            initialValue = 0f,
-                            targetValue = 360f,
-                            animationSpec = infiniteRepeatable(
-                                animation = tween(800, easing = LinearEasing)
-                            ),
-                            label = "OuterRotate"
-                        )
-                        val rotateCCW by infiniteTransition.animateFloat(
-                            initialValue = 360f,
-                            targetValue = 0f,
-                            animationSpec = infiniteRepeatable(
-                                animation = tween(600, easing = LinearEasing)
-                            ),
-                            label = "InnerRotate"
-                        )
+                            // Large bare play/pause (not a filled pill)
+                            Box(
+                                Modifier
+                                    .size(56.dp)
+                                    .clickable {
+                                        if (castSession.isCasting) {
+                                            playerState.pauseRequested = playerState.isPlaying
+                                        } else {
+                                            playerState.pauseRequested = !playerState.isPaused
+                                        }
+                                        recordInteraction(forceShow = false)
+                                    },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    if (showPlayIcon) Icons.Default.PlayArrow else Icons.Default.Pause,
+                                    contentDescription = if (showPlayIcon) "Play" else "Pause",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(48.dp),
+                                )
+                            }
 
-                        // Outer Circle
-                        CircularProgressIndicator(
-                            progress = { 0.75f },
-                            modifier = Modifier.size(48.dp).graphicsLayer { rotationZ = rotateCW },
-                            color = Color.White,
-                            strokeWidth = 2.dp,
-                            trackColor = Color.White.copy(alpha = 0.1f),
-                            strokeCap = StrokeCap.Round
-                        )
-
-                        // Inner Circle
-                        CircularProgressIndicator(
-                            progress = { 0.6f },
-                            modifier = Modifier.size(28.dp).graphicsLayer { rotationZ = rotateCCW },
-                            color = Color.White.copy(alpha = 0.6f),
-                            strokeWidth = 2.dp,
-                            trackColor = Color.White.copy(alpha = 0.05f),
-                            strokeCap = StrokeCap.Round
-                        )
+                            IconButton(
+                                onClick = {
+                                    val nPos = (playerState.position + 10).coerceAtMost(duration.coerceAtLeast(0.0))
+                                    playerState.seekTarget = nPos
+                                    expectedPosition = nPos
+                                    recordInteraction(forceShow = false)
+                                },
+                                modifier = Modifier.size(52.dp),
+                            ) {
+                                Icon(
+                                    Icons.Default.Forward10,
+                                    contentDescription = "Forward 10s",
+                                    tint = chromeIcon,
+                                    modifier = Modifier.size(34.dp),
+                                )
+                            }
+                        }
                     }
                 }
 
-                // Bottom Controls Area
+                // ── Bottom chrome (title · scrubber · chips) ──
                 Box(
                     Modifier
                         .fillMaxWidth()
                         .align(Alignment.BottomCenter)
                         .background(
                             Brush.verticalGradient(
-                                colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.9f))
+                                listOf(
+                                    Color.Transparent,
+                                    Color.Black.copy(alpha = 0.5f),
+                                    Color.Black.copy(alpha = 0.88f),
+                                )
                             )
                         )
                         .then(if (isFullscreen) Modifier.windowInsetsPadding(WindowInsets.safeDrawing) else Modifier)
                 ) {
                     if (playerState.isLocked) {
-                        // Only show Lock button if locked
                         Row(
-                            Modifier.fillMaxWidth().padding(32.dp),
-                            horizontalArrangement = Arrangement.Start
+                            Modifier.fillMaxWidth().padding(24.dp),
+                            horizontalArrangement = Arrangement.Start,
                         ) {
                             IconButton(
                                 onClick = { playerState.isLocked = false; recordInteraction(forceShow = false) },
-                                modifier = Modifier.size(56.dp).background(Color.Black.copy(alpha = 0.5f), CircleShape)
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .background(Color.White.copy(alpha = 0.12f), CircleShape)
+                                    .border(0.5.dp, Color.White.copy(alpha = 0.15f), CircleShape),
                             ) {
-                                Icon(Icons.Default.Lock, null, tint = Color.White, modifier = Modifier.size(32.dp))
+                                Icon(Icons.Default.Lock, null, tint = Color.White, modifier = Modifier.size(20.dp))
                             }
                         }
                     } else {
-                        Column(Modifier.fillMaxWidth().padding(bottom = 0.dp)) {
-                            // 1. Progress Bar Row
-                            val duration = playerState.duration
-                            val activePosition =
-                                if (isSeeking) seekValue.toDouble() else expectedPosition ?: playerState.position
-                            val progress =
-                                if (duration > 0) (activePosition / duration).toFloat().coerceIn(0f, 1f) else 0f
-                            val introRange = introMarker ?: streamingData?.intro
-                            val outroRange = outroMarker ?: streamingData?.outro
-
+                        Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp)
+                                .padding(bottom = 16.dp, top = 20.dp),
+                        ) {
+                            // Title row + trailing utilities
                             Row(
-                                Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                                Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.Bottom,
                             ) {
-                                Text(
-                                    text = formatDuration(activePosition),
-                                    color = Color.White,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-
-                                Spacer(Modifier.width(12.dp))
-
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(28.dp)
-                                        .pointerInput(duration) {
-                                            detectTapGestures(
-                                                onTap = { offset ->
-                                                    if (duration <= 0) return@detectTapGestures
-                                                    val tapValue =
-                                                        ((offset.x / size.width) * duration).coerceIn(0.0, duration)
-                                                    playerState.seekTarget = tapValue
-                                                    expectedPosition = tapValue
-                                                    recordInteraction(forceShow = false)
-                                                }
-                                            )
-                                        }
-                                        .pointerInput(duration) {
-                                            detectDragGestures(
-                                                onDragStart = { offset ->
-                                                    if (duration <= 0) return@detectDragGestures
-                                                    isSeeking = true
-                                                    controlsVisible = true
-                                                    recordInteraction(forceShow = false)
-                                                    seekValue = ((offset.x / size.width) * duration).toFloat()
-                                                        .coerceIn(0f, duration.toFloat())
-                                                },
-                                                onDrag = { change, _ ->
-                                                    if (duration <= 0) return@detectDragGestures
-                                                    seekValue = ((change.position.x / size.width) * duration).toFloat()
-                                                        .coerceIn(0f, duration.toFloat())
-                                                },
-                                                onDragEnd = {
-                                                    if (duration > 0) {
-                                                        playerState.seekTarget = seekValue.toDouble()
-                                                        expectedPosition = seekValue.toDouble()
-                                                        isSeeking = false
-                                                        recordInteraction(forceShow = false)
-                                                    }
-                                                },
-                                                onDragCancel = {
-                                                    isSeeking = false; recordInteraction(forceShow = false)
-                                                }
-                                            )
-                                        },
-                                    contentAlignment = Alignment.CenterStart
+                                Column(Modifier.weight(1f).padding(end = 16.dp)) {
+                                    if (metaLine.isNotBlank()) {
+                                        Text(
+                                            metaLine,
+                                            color = Color.White.copy(alpha = 0.55f),
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        Spacer(Modifier.height(2.dp))
+                                    }
+                                    if (title.isNotBlank()) {
+                                        Text(
+                                            title,
+                                            color = Color.White,
+                                            fontSize = 22.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            letterSpacing = (-0.3).sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                }
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(2.dp),
                                 ) {
-                                    val bufferedProgress =
-                                        if (duration > 0) (playerState.bufferedPosition / duration).toFloat()
-                                            .coerceIn(0f, 1f) else 0f
-                                    Canvas(Modifier.fillMaxWidth().height(3.dp)) {
-                                        val w = size.width
-                                        val h = size.height
-                                        val corner = CornerRadius(4.dp.toPx())
-
-                                        drawRoundRect(
-                                            Color.White.copy(alpha = 0.25f),
-                                            size = size,
-                                            cornerRadius = corner
-                                        )
-                                        if (bufferedProgress > progress) {
-                                            drawRoundRect(
-                                                Color.White.copy(alpha = 0.5f),
-                                                size = Size(w * bufferedProgress, h),
-                                                cornerRadius = corner
-                                            )
-                                        }
-
-                                        fun drawSkipSpan(startSec: Double, endSec: Double, color: Color) {
-                                            if (duration <= 0) return
-                                            val endClamped = endSec.coerceAtMost(duration)
-                                            val startClamped = startSec.coerceIn(0.0, endClamped)
-                                            val x0 = ((startClamped / duration).toFloat() * w).coerceIn(0f, w)
-                                            val x1 = ((endClamped / duration).toFloat() * w).coerceIn(0f, w)
-                                            if (x1 > x0) drawRect(color, Offset(x0, 0f), Size(x1 - x0, h))
-                                        }
-
-                                        drawRoundRect(Color.White, size = Size(w * progress, h), cornerRadius = corner)
-
-                                        // Draw skip regions on top so outro at end of timeline stays visible
-                                        if (introRange?.start != null && introRange.end != null) {
-                                            drawSkipSpan(
-                                                introRange.start,
-                                                introRange.end,
-                                                Color.Yellow.copy(alpha = 0.9f)
-                                            )
-                                        }
-                                        if (outroRange?.start != null && outroRange.end != null) {
-                                            drawSkipSpan(
-                                                outroRange.start,
-                                                outroRange.end,
-                                                Color(0xFFFF8A80).copy(alpha = 0.9f)
-                                            )
-                                        }
-
-                                        streamingData?.chapters?.forEach { ch ->
-                                            if (ch.start_time != null && ch.start_time > 0 && duration > 0) {
-                                                val x = (ch.start_time / duration).toFloat() * w
-                                                if (x > 1f && x < w - 1f) {
-                                                    drawRect(
-                                                        Color.Black.copy(alpha = 0.8f),
-                                                        Offset(x - 1.dp.toPx(), 0f),
-                                                        Size(2.dp.toPx(), h)
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                    Box(Modifier.fillMaxWidth(progress).wrapContentWidth(Alignment.End)) {
-                                        Box(Modifier.size(10.dp).background(Color.White, CircleShape))
-                                    }
-                                }
-
-                                Spacer(Modifier.width(12.dp))
-
-                                Text(
-                                    text = formatDuration(duration),
-                                    color = Color.White.copy(alpha = 0.8f),
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-
-                            // 2. Control Row
-                            Row(
-                                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 0.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                // Left actions: Lock, Volume, Watchlist (stripped on TV)
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    if (!compactControls && !simple) {
-                                        IconButton(onClick = {
-                                            playerState.isLocked = true; recordInteraction(forceShow = false)
-                                        }, modifier = Modifier.size(36.dp)) {
-                                            Icon(
-                                                Icons.Default.LockOpen,
-                                                null,
-                                                tint = Color.White,
-                                                modifier = Modifier.size(20.dp)
-                                            )
-                                        }
-                                    }
                                     if (!simple) {
-                                        IconButton(onClick = {
-                                            playerState.isMuted = !playerState.isMuted; recordInteraction(forceShow = false)
-                                        }, modifier = Modifier.size(38.dp)) {
+                                        IconButton(onClick = onCaptionsClick, modifier = Modifier.size(34.dp)) {
                                             Icon(
-                                                if (playerState.isMuted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
-                                                null,
-                                                tint = Color.White,
-                                                modifier = Modifier.size(24.dp)
-                                            )
-                                        }
-                                    }
-                                    if (!simple && pipManager?.isAvailable == true && !pipManager.isActive) {
-                                        IconButton(
-                                            onClick = {
-                                                pipManager.requestPip(16, 9)
-                                                recordInteraction(forceShow = false)
-                                            },
-                                            modifier = Modifier.size(40.dp)
-                                        ) {
-                                            Icon(
-                                                getPictureInPictureIcon(),
-                                                contentDescription = "Picture in picture",
-                                                tint = Color.White,
-                                                modifier = Modifier.size(24.dp)
-                                            )
-                                        }
-                                    }
-                                    if (!compactControls && !simple) {
-                                        IconButton(onClick = {
-                                            if (!isOffline) onWatchlistClick(); recordInteraction(
-                                            forceShow = false
-                                        )
-                                        }, modifier = Modifier.size(38.dp), enabled = !isOffline) {
-                                            Icon(
-                                                if (isInWatchlist) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
-                                                null,
-                                                tint = if (isOffline) Color.Gray else Color.White,
-                                                modifier = Modifier.size(22.dp)
-                                            )
-                                        }
-                                    }
-                                }
-
-                                Spacer(Modifier.weight(1f))
-
-                                // Main Playback controls
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    IconButton(onClick = {
-                                        val nPos = (playerState.position - 10).coerceAtLeast(0.0)
-                                        playerState.seekTarget = nPos; expectedPosition = nPos; recordInteraction(
-                                        forceShow = false
-                                    )
-                                    }, modifier = Modifier.size(40.dp)) {
-                                        Icon(
-                                            Icons.Default.Replay10,
-                                            null,
-                                            tint = Color.White,
-                                            modifier = Modifier.size(24.dp)
-                                        )
-                                    }
-                                    // TV always shows prev/next even when compact would hide them
-                                    if (!compactControls || simple) {
-                                        IconButton(
-                                            onClick = { onPrevEpisode(); recordInteraction(forceShow = false) },
-                                            enabled = playerState.hasPrevEpisode,
-                                            modifier = Modifier.size(40.dp)
-                                        ) {
-                                            Icon(
-                                                Icons.Default.SkipPrevious,
-                                                null,
-                                                tint = if (playerState.hasPrevEpisode) Color.White else Color.Gray,
-                                                modifier = Modifier.size(26.dp)
-                                            )
-                                        }
-                                    }
-
-                                    // BIG PLAY BUTTON
-                                    val showPlayIcon = if (castSession.isCasting) {
-                                        !playerState.isPlaying
-                                    } else {
-                                        playerState.pauseRequested || !playerState.isPlaying
-                                    }
-                                    Box(
-                                        Modifier.size(54.dp).padding(4.dp).clip(CircleShape).background(Color.White)
-                                            .clickable {
-                                                if (castSession.isCasting) {
-                                                    // Toggle relative to remote playing state.
-                                                    playerState.pauseRequested = playerState.isPlaying
-                                                } else {
-                                                    playerState.pauseRequested = !playerState.isPaused
-                                                }
-                                                recordInteraction(forceShow = false)
-                                            },
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            if (showPlayIcon) Icons.Default.PlayArrow else Icons.Default.Pause,
-                                            null,
-                                            tint = Color.Black,
-                                            modifier = Modifier.size(32.dp)
-                                        )
-                                    }
-
-                                    if (!compactControls || simple) {
-                                        IconButton(
-                                            onClick = { onNextEpisode(); recordInteraction(forceShow = false) },
-                                            enabled = playerState.hasNextEpisode,
-                                            modifier = Modifier.size(40.dp)
-                                        ) {
-                                            Icon(
-                                                Icons.Default.SkipNext,
-                                                null,
-                                                tint = if (playerState.hasNextEpisode) Color.White else Color.Gray,
-                                                modifier = Modifier.size(26.dp)
-                                            )
-                                        }
-                                    }
-                                    IconButton(onClick = {
-                                        val nPos = (playerState.position + 10).coerceAtMost(duration)
-                                        playerState.seekTarget = nPos; expectedPosition = nPos; recordInteraction(
-                                        forceShow = false
-                                    )
-                                    }, modifier = Modifier.size(40.dp)) {
-                                        Icon(
-                                            Icons.Default.Forward10,
-                                            null,
-                                            tint = Color.White,
-                                            modifier = Modifier.size(24.dp)
-                                        )
-                                    }
-                                }
-
-                                Spacer(Modifier.weight(1f))
-
-                                // Right actions: Info, Episodes, Comments, Fullscreen/PiP.
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    if (showLibraryActions && !simple) {
-                                        IconButton(
-                                            onClick = { if (!isOffline) onInfoClick(); recordInteraction(forceShow = false) },
-                                            modifier = Modifier.size(38.dp),
-                                            enabled = !isOffline
-                                        ) {
-                                            Icon(
-                                                Icons.Default.Info,
-                                                null,
-                                                tint = if (isOffline) Color.Gray else Color.White,
-                                                modifier = Modifier.size(22.dp)
-                                            )
-                                        }
-                                    }
-                                    // Episodes stay available on TV (simple) for list navigation
-                                    if (showLibraryActions || simple) {
-                                        IconButton(onClick = {
-                                            if (!isOffline) onEpisodesClick(); recordInteraction(
-                                            forceShow = false
-                                        )
-                                        }, modifier = Modifier.size(38.dp), enabled = !isOffline) {
-                                            Icon(
-                                                Icons.AutoMirrored.Filled.FormatListBulleted,
-                                                null,
-                                                tint = if (isOffline) Color.Gray else Color.White,
-                                                modifier = Modifier.size(22.dp)
+                                                getCCIcon(),
+                                                contentDescription = "Captions",
+                                                tint = chromeIconMuted,
+                                                modifier = Modifier.size(18.dp),
                                             )
                                         }
                                     }
                                     if (!isOffline && !simple) {
-                                        IconButton(onClick = {
-                                            onCommentsClick(); recordInteraction(forceShow = false)
-                                        }, modifier = Modifier.size(40.dp)) {
+                                        IconButton(
+                                            onClick = { onCommentsClick(); recordInteraction(forceShow = false) },
+                                            modifier = Modifier.size(34.dp),
+                                        ) {
                                             Icon(
                                                 Icons.Default.ChatBubbleOutline,
                                                 contentDescription = "Comments",
-                                                tint = Color.White,
-                                                modifier = Modifier.size(22.dp)
+                                                tint = chromeIconMuted,
+                                                modifier = Modifier.size(17.dp),
                                             )
                                         }
                                     }
-                                    // MAL Sync button
-                                    if (onSyncMALClick != null && !simple) {
+                                    if (!compactControls && !simple) {
                                         IconButton(
-                                            onClick = { onSyncMALClick.invoke(); recordInteraction(forceShow = false) },
-                                            modifier = Modifier.size(38.dp),
-                                            enabled = !isOffline && !isSyncingMAL
+                                            onClick = {
+                                                if (!isOffline) onWatchlistClick()
+                                                recordInteraction(forceShow = false)
+                                            },
+                                            modifier = Modifier.size(34.dp),
+                                            enabled = !isOffline,
                                         ) {
-                                            if (isSyncingMAL) {
-                                                CircularProgressIndicator(
-                                                    modifier = Modifier.size(18.dp),
-                                                    color = Color.White,
-                                                    strokeWidth = 2.dp,
-                                                    progress = { 0.7f }
-                                                )
-                                            } else {
-                                                Icon(
-                                                    Icons.Default.Sync,
-                                                    "Sync to MAL",
-                                                    tint = if (isOffline) Color.Gray else Color.White,
-                                                    modifier = Modifier.size(20.dp)
-                                                )
-                                            }
+                                            Icon(
+                                                if (isInWatchlist) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
+                                                contentDescription = "Watchlist",
+                                                tint = if (isOffline) chromeIconDisabled else chromeIconMuted,
+                                                modifier = Modifier.size(17.dp),
+                                            )
                                         }
                                     }
-                                    // AniList Sync button
-                                    if (onSyncAniListClick != null && !simple) {
+                                    if (castManager?.isAvailable == true && onCastClick != null && !simple) {
                                         IconButton(
-                                            onClick = { onSyncAniListClick.invoke(); recordInteraction(forceShow = false) },
-                                            modifier = Modifier.size(38.dp),
-                                            enabled = !isOffline && !isSyncingAniList
+                                            onClick = {
+                                                onCastClick()
+                                                recordInteraction(forceShow = false)
+                                            },
+                                            modifier = Modifier.size(34.dp),
                                         ) {
-                                            if (isSyncingAniList) {
-                                                CircularProgressIndicator(
-                                                    modifier = Modifier.size(18.dp),
-                                                    color = Color.White,
-                                                    strokeWidth = 2.dp,
-                                                    progress = { 0.7f }
-                                                )
-                                            } else {
-                                                Icon(
-                                                    Icons.Default.Sync,
-                                                    "Sync to AniList",
-                                                    tint = if (isOffline) Color.Gray else Color.White,
-                                                    modifier = Modifier.size(20.dp)
-                                                )
-                                            }
+                                            Icon(
+                                                if (castSession.isConnected || castSession.isCasting) {
+                                                    Icons.Default.CastConnected
+                                                } else {
+                                                    Icons.Default.Cast
+                                                },
+                                                contentDescription = "Cast",
+                                                tint = if (castSession.isCasting || castSession.isConnected) {
+                                                    Color(0xFF64D2FF)
+                                                } else {
+                                                    chromeIconMuted
+                                                },
+                                                modifier = Modifier.size(17.dp),
+                                            )
                                         }
                                     }
                                     if (showFullscreenButton) {
                                         IconButton(
-                                            onClick = { onFullscreenToggle(); recordInteraction(forceShow = false) },
-                                            modifier = Modifier.size(40.dp)
+                                            onClick = {
+                                                onFullscreenToggle()
+                                                recordInteraction(forceShow = false)
+                                            },
+                                            modifier = Modifier.size(34.dp),
                                         ) {
                                             Icon(
                                                 if (isFullscreen) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,
-                                                null,
-                                                tint = Color.White,
-                                                modifier = Modifier.size(26.dp)
+                                                contentDescription = "Fullscreen",
+                                                tint = chromeIcon,
+                                                modifier = Modifier.size(18.dp),
                                             )
                                         }
+                                    }
+                                }
+                            }
+
+                            Spacer(Modifier.height(12.dp))
+
+                            // Full-width scrubber
+                            val thumbSize = if (isSeeking) 12.dp else 9.dp
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(28.dp)
+                                    .pointerInput(duration) {
+                                        detectTapGestures(
+                                            onTap = { offset ->
+                                                if (duration <= 0) return@detectTapGestures
+                                                val tapValue =
+                                                    ((offset.x / size.width) * duration).coerceIn(0.0, duration)
+                                                playerState.seekTarget = tapValue
+                                                expectedPosition = tapValue
+                                                recordInteraction(forceShow = false)
+                                            },
+                                        )
+                                    }
+                                    .pointerInput(duration) {
+                                        detectDragGestures(
+                                            onDragStart = { offset ->
+                                                if (duration <= 0) return@detectDragGestures
+                                                isSeeking = true
+                                                controlsVisible = true
+                                                recordInteraction(forceShow = false)
+                                                seekValue = ((offset.x / size.width) * duration).toFloat()
+                                                    .coerceIn(0f, duration.toFloat())
+                                            },
+                                            onDrag = { change, _ ->
+                                                if (duration <= 0) return@detectDragGestures
+                                                seekValue = ((change.position.x / size.width) * duration).toFloat()
+                                                    .coerceIn(0f, duration.toFloat())
+                                            },
+                                            onDragEnd = {
+                                                if (duration > 0) {
+                                                    playerState.seekTarget = seekValue.toDouble()
+                                                    expectedPosition = seekValue.toDouble()
+                                                    isSeeking = false
+                                                    recordInteraction(forceShow = false)
+                                                }
+                                            },
+                                            onDragCancel = {
+                                                isSeeking = false
+                                                recordInteraction(forceShow = false)
+                                            },
+                                        )
+                                    },
+                                contentAlignment = Alignment.CenterStart,
+                            ) {
+                                val bufferedProgress =
+                                    if (duration > 0) (playerState.bufferedPosition / duration).toFloat()
+                                        .coerceIn(0f, 1f) else 0f
+                                val trackH = if (isSeeking) 4.dp else 3.dp
+                                Canvas(Modifier.fillMaxWidth().height(trackH)) {
+                                    val w = size.width
+                                    val h = size.height
+                                    val corner = CornerRadius(h / 2f)
+                                    drawRoundRect(
+                                        Color.White.copy(alpha = 0.18f),
+                                        size = size,
+                                        cornerRadius = corner,
+                                    )
+                                    if (bufferedProgress > progress) {
+                                        drawRoundRect(
+                                            Color.White.copy(alpha = 0.32f),
+                                            size = Size(w * bufferedProgress, h),
+                                            cornerRadius = corner,
+                                        )
+                                    }
+                                    fun drawSkipSpan(startSec: Double, endSec: Double, color: Color) {
+                                        if (duration <= 0) return
+                                        val endClamped = endSec.coerceAtMost(duration)
+                                        val startClamped = startSec.coerceIn(0.0, endClamped)
+                                        val x0 = ((startClamped / duration).toFloat() * w).coerceIn(0f, w)
+                                        val x1 = ((endClamped / duration).toFloat() * w).coerceIn(0f, w)
+                                        if (x1 > x0) drawRect(color, Offset(x0, 0f), Size(x1 - x0, h))
+                                    }
+                                    drawRoundRect(
+                                        Color.White,
+                                        size = Size(w * progress, h),
+                                        cornerRadius = corner,
+                                    )
+                                    if (introRange?.start != null && introRange.end != null) {
+                                        drawSkipSpan(
+                                            introRange.start,
+                                            introRange.end,
+                                            Color(0xFFFFD60A).copy(alpha = 0.7f),
+                                        )
+                                    }
+                                    if (outroRange?.start != null && outroRange.end != null) {
+                                        drawSkipSpan(
+                                            outroRange.start,
+                                            outroRange.end,
+                                            Color(0xFFFF9F0A).copy(alpha = 0.65f),
+                                        )
+                                    }
+                                    streamingData?.chapters?.forEach { ch ->
+                                        if (ch.start_time != null && ch.start_time > 0 && duration > 0) {
+                                            val x = (ch.start_time / duration).toFloat() * w
+                                            if (x > 1f && x < w - 1f) {
+                                                drawRect(
+                                                    Color.White.copy(alpha = 0.5f),
+                                                    Offset(x - 0.5.dp.toPx(), 0f),
+                                                    Size(1.dp.toPx(), h),
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                                Box(Modifier.fillMaxWidth(progress).wrapContentWidth(Alignment.End)) {
+                                    Box(Modifier.size(thumbSize).background(Color.White, CircleShape))
+                                }
+                            }
+
+                            // Times under bar: elapsed · remaining
+                            Row(
+                                Modifier.fillMaxWidth().padding(top = 2.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(
+                                    formatDuration(activePosition),
+                                    color = Color.White.copy(alpha = 0.55f),
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Medium,
+                                )
+                                Text(
+                                    if (duration > 0) "-${formatDuration(remaining)}" else "00:00",
+                                    color = Color.White.copy(alpha = 0.45f),
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Medium,
+                                )
+                            }
+
+                            Spacer(Modifier.height(12.dp))
+
+                            // Outline chips (Info / Episodes / prev-next when needed)
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                if (showLibraryActions && !simple) {
+                                    OutlinedPlayerChip(
+                                        label = "Info",
+                                        enabled = !isOffline,
+                                        onClick = {
+                                            if (!isOffline) onInfoClick()
+                                            recordInteraction(forceShow = false)
+                                        },
+                                    )
+                                }
+                                if (showLibraryActions || simple) {
+                                    OutlinedPlayerChip(
+                                        label = "Episodes",
+                                        enabled = !isOffline,
+                                        onClick = {
+                                            if (!isOffline) onEpisodesClick()
+                                            recordInteraction(forceShow = false)
+                                        },
+                                    )
+                                }
+                                if ((!compactControls || simple) && !simple) {
+                                    if (playerState.hasPrevEpisode) {
+                                        OutlinedPlayerChip(
+                                            label = "Previous",
+                                            enabled = true,
+                                            onClick = {
+                                                onPrevEpisode()
+                                                recordInteraction(forceShow = false)
+                                            },
+                                        )
+                                    }
+                                    if (playerState.hasNextEpisode) {
+                                        OutlinedPlayerChip(
+                                            label = "Next Episode",
+                                            enabled = true,
+                                            onClick = {
+                                                onNextEpisode()
+                                                recordInteraction(forceShow = false)
+                                            },
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.weight(1f))
+                                if (!compactControls && !simple) {
+                                    IconButton(
+                                        onClick = {
+                                            playerState.isLocked = true
+                                            recordInteraction(forceShow = false)
+                                        },
+                                        modifier = Modifier.size(32.dp),
+                                    ) {
+                                        Icon(
+                                            Icons.Default.LockOpen,
+                                            contentDescription = "Lock",
+                                            tint = chromeIconMuted,
+                                            modifier = Modifier.size(16.dp),
+                                        )
                                     }
                                 }
                             }
@@ -986,6 +1034,35 @@ fun PlayerControls(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun OutlinedPlayerChip(
+    label: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    Box(
+        Modifier
+            .clip(RoundedCornerShape(999.dp))
+            .border(
+                1.dp,
+                Color.White.copy(alpha = if (enabled) 0.35f else 0.12f),
+                RoundedCornerShape(999.dp),
+            )
+            .then(
+                if (enabled) Modifier.clickable(onClick = onClick)
+                else Modifier
+            )
+            .padding(horizontal = 14.dp, vertical = 7.dp),
+    ) {
+        Text(
+            label,
+            color = Color.White.copy(alpha = if (enabled) 0.9f else 0.3f),
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Medium,
+        )
     }
 }
 

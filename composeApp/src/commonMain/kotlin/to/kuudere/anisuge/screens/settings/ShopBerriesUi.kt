@@ -1,6 +1,7 @@
 package com.r3ap3redit.anisurgex.screens.settings
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -105,7 +106,7 @@ internal fun BerriesBalanceCard(
                     colors = listOf(ShopBerryPanel, Color(0xFF2A2210)),
                 ),
             )
-            .padding(horizontal = 18.dp, vertical = 16.dp),
+            .padding(horizontal = 14.dp, vertical = 12.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -115,26 +116,26 @@ internal fun BerriesBalanceCard(
                 Text(
                     "Your balance",
                     color = ShopBerryMuted,
-                    fontSize = 12.sp,
+                    fontSize = 11.sp,
                     fontWeight = FontWeight.Medium,
                 )
                 Text(
                     formatBerries(balance),
                     color = ShopBerryGold,
-                    fontSize = 32.sp,
+                    fontSize = 28.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 2.dp),
+                    modifier = Modifier.padding(top = 1.dp),
                 )
                 Text(
                     if (balance == 1) "Berry" else "Berries",
                     color = ShopBerryGoldDim,
-                    fontSize = 13.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
                 )
             }
-            BerryIcon(size = 56.dp, color = ShopBerryGold.copy(alpha = 0.9f))
+            BerryIcon(size = 40.dp, color = ShopBerryGold.copy(alpha = 0.9f))
         }
 
         Text(
@@ -155,11 +156,12 @@ internal fun BerriesBalanceCard(
         }
 
         if (onClaimDaily != null) {
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(10.dp))
             Button(
                 onClick = onClaimDaily,
                 enabled = canClaimDaily && !isClaimingDaily,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().height(38.dp),
+                shape = RoundedCornerShape(10.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = Color(0xFFE50914),
                     disabledContainerColor = Color(0xFF3A3A3A),
@@ -191,14 +193,15 @@ internal fun EarnBerriesTipsCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(Color(0xFF141414))
+            .clip(RoundedCornerShape(16.dp))
+            .background(AppColors.surface)
+            .border(0.5.dp, AppColors.border, RoundedCornerShape(16.dp))
             .padding(16.dp),
     ) {
         Text(
             "How to earn Berries",
-            color = Color.White,
-            fontSize = 16.sp,
+            color = AppColors.text,
+            fontSize = 15.sp,
             fontWeight = FontWeight.SemiBold,
         )
         Spacer(Modifier.height(12.dp))

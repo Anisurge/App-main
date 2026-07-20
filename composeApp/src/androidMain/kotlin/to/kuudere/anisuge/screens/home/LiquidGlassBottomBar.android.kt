@@ -46,6 +46,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.ui.navFocusChain
 import com.r3ap3redit.anisurgex.ui.tvFocusableClick
 import dev.chrisbanes.haze.HazeState
@@ -143,13 +144,25 @@ private fun BlurPillSurface(
                 .hazeEffect(
                     state = hazeState,
                     style = HazeStyle(
-                        tints = listOf(HazeTint(Color.Black.copy(alpha = 0.20f))),
+                        tints = listOf(
+                            HazeTint(
+                                if (AppColors.isDark) Color.Black.copy(alpha = 0.20f)
+                                else Color.White.copy(alpha = 0.4f),
+                            ),
+                        ),
                         blurRadius = 20.dp,
                         noiseFactor = 0.04f,
                     )
                 )
-                .background(Color(0xFF141414).copy(alpha = 0.55f))
-                .border(1.dp, Color.White.copy(alpha = 0.10f), navShape)
+                .background(
+                    if (AppColors.isDark) Color(0xFF141414).copy(alpha = 0.55f)
+                    else AppColors.surface.copy(alpha = 0.9f),
+                )
+                .border(
+                    1.dp,
+                    if (AppColors.isDark) Color.White.copy(alpha = 0.10f) else AppColors.border,
+                    navShape,
+                )
                 .padding(horizontal = 4.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             content = content
@@ -163,8 +176,16 @@ private fun BlurPillSurface(
                 .height(56.dp)
                 .then(Modifier.fillMaxWidth(1f / tabCount))
                 .clip(pillShape)
-                .background(Color.White.copy(alpha = 0.12f))
-                .border(1.dp, Color.White.copy(alpha = 0.18f), pillShape)
+                .background(
+                    if (AppColors.isDark) Color.White.copy(alpha = 0.12f)
+                    else AppColors.accent.copy(alpha = 0.12f),
+                )
+                .border(
+                    1.dp,
+                    if (AppColors.isDark) Color.White.copy(alpha = 0.18f)
+                    else AppColors.accent.copy(alpha = 0.22f),
+                    pillShape,
+                )
         )
     }
 }
@@ -177,8 +198,10 @@ internal fun RowScope.BlurNavIcon(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
+    val selectedTint = if (AppColors.isDark) Color.White else AppColors.accent
+    val idleTint = AppColors.text.copy(alpha = if (AppColors.isDark) 0.48f else 0.45f)
     val animatedTint by animateColorAsState(
-        targetValue = if (isSelected) Color.White else Color.White.copy(alpha = 0.48f),
+        targetValue = if (isSelected) selectedTint else idleTint,
         animationSpec = tween(durationMillis = 200)
     )
     val animatedScale by animateFloatAsState(

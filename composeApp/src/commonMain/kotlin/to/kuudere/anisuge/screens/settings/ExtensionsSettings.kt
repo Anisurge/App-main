@@ -307,10 +307,15 @@ fun ExtensionsSettings(
     }
 
     Column(modifier = modifier.fillMaxWidth().fillMaxHeight()) {
+        SettingsPageHeader(
+            title = "Extensions",
+            subtitle = "Install and manage third-party stream sources",
+            modifier = Modifier.padding(horizontal = 4.dp),
+        )
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 0.dp, vertical = 2.dp),
             placeholder = { Text("Search extensions", color = AppColors.textMuted) },
             singleLine = true,
             leadingIcon = { Icon(Icons.Default.Search, null, tint = AppColors.textMuted) },
@@ -321,7 +326,7 @@ fun ExtensionsSettings(
                     }
                 }
             } else null,
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(14.dp),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = AppColors.accent,
                 unfocusedBorderColor = AppColors.border,
@@ -330,9 +335,11 @@ fun ExtensionsSettings(
                 unfocusedTextColor = AppColors.text,
                 focusedPlaceholderColor = AppColors.textMuted,
                 unfocusedPlaceholderColor = AppColors.textMuted,
+                focusedContainerColor = AppColors.surface,
+                unfocusedContainerColor = AppColors.surface,
             ),
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(10.dp))
 
         val filtered = available.filter { source ->
             val matchesQuery = query.isBlank() || source.name.contains(query, ignoreCase = true) ||

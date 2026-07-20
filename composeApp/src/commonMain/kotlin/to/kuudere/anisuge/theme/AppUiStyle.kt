@@ -49,7 +49,7 @@ object AppUiMetrics {
         internal set
     var navPillRadius by mutableStateOf(28.dp)
         internal set
-    var settingsTitleSize by mutableStateOf(42)
+    var settingsTitleSize by mutableStateOf(22)
         internal set
     var elevatedCards by mutableStateOf(false)
         internal set
@@ -74,7 +74,7 @@ fun bundleForStyle(style: AppUiStyle): UiStyleBundle = when (style) {
         cardRadius = 12.dp,
         sheetRadius = 24.dp,
         navPillRadius = 28.dp,
-        settingsTitleSize = 42,
+        settingsTitleSize = 22,
         elevatedCards = false,
     )
     AppUiStyle.Dantotsu -> UiStyleBundle(
@@ -84,7 +84,7 @@ fun bundleForStyle(style: AppUiStyle): UiStyleBundle = when (style) {
         cardRadius = 16.dp,
         sheetRadius = 20.dp,
         navPillRadius = 40.dp,
-        settingsTitleSize = 28,
+        settingsTitleSize = 22,
         elevatedCards = true,
     )
     AppUiStyle.ReDantotsu -> UiStyleBundle(
@@ -94,7 +94,7 @@ fun bundleForStyle(style: AppUiStyle): UiStyleBundle = when (style) {
         cardRadius = 24.dp,
         sheetRadius = 28.dp,
         navPillRadius = 40.dp,
-        settingsTitleSize = 32,
+        settingsTitleSize = 22,
         elevatedCards = false,
     )
 }

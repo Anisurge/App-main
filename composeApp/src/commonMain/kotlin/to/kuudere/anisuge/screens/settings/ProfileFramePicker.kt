@@ -35,27 +35,44 @@ fun ProfileFramePickerSection(
     selectedItemId: String?,
     isSaving: Boolean,
     isLoadingOwned: Boolean = false,
+    /** When false, only the chip row (parent SettingCard supplies title/chrome). */
+    showChrome: Boolean = true,
     onSelectFrame: (BffShopItem?) -> Unit,
 ) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(AppColors.surface)
-            .padding(16.dp),
+            .then(
+                if (showChrome) {
+                    Modifier
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(AppColors.surface)
+                        .border(0.5.dp, AppColors.border, RoundedCornerShape(16.dp))
+                        .padding(16.dp)
+                } else {
+                    Modifier
+                },
+            ),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text("Animated frames", color = AppColors.text, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-        Text(
-            "Tap a frame to equip — saves instantly for profile and chat.",
-            color = AppColors.textMuted,
-            fontSize = 11.sp,
-            lineHeight = 16.sp,
-        )
+        if (showChrome) {
+            Text(
+                "Animated frames",
+                color = AppColors.text,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 15.sp,
+            )
+            Text(
+                "Tap a frame to equip — saves instantly for profile and chat.",
+                color = AppColors.textMuted,
+                fontSize = 12.sp,
+                lineHeight = 16.sp,
+            )
+        }
 
         if (isLoadingOwned && ownedFrames.isEmpty()) {
             CircularProgressIndicator(
-                color = AppColors.text,
+                color = AppColors.accent,
                 modifier = Modifier
                     .size(28.dp)
                     .align(Alignment.CenterHorizontally),
@@ -75,7 +92,7 @@ fun ProfileFramePickerSection(
 
         LazyRow(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
-            contentPadding = PaddingValues(vertical = 4.dp),
+            contentPadding = PaddingValues(vertical = 2.dp),
         ) {
             item(key = "none") {
                 FramePickChip(
@@ -88,7 +105,7 @@ fun ProfileFramePickerSection(
                         Modifier
                             .size(48.dp)
                             .clip(CircleShape)
-                            .background(AppColors.border),
+                            .background(AppColors.surfaceVariant),
                     )
                 }
             }
@@ -115,7 +132,7 @@ fun ProfileFramePickerSection(
 
         if (isSaving) {
             CircularProgressIndicator(
-                color = AppColors.text,
+                color = AppColors.accent,
                 modifier = Modifier.size(20.dp).align(Alignment.CenterHorizontally),
                 strokeWidth = 2.dp,
             )
@@ -136,19 +153,20 @@ private fun FramePickChip(
         modifier = Modifier
             .clip(RoundedCornerShape(12.dp))
             .border(
-                width = if (selected) 2.dp else 1.dp,
+                width = if (selected) 2.dp else 0.5.dp,
                 color = if (selected) AppColors.accent else AppColors.border,
                 shape = RoundedCornerShape(12.dp),
             )
-            .background(AppColors.surface)
+            .background(AppColors.surfaceVariant.copy(alpha = if (AppColors.isDark) 0.55f else 0.4f))
             .clickable(enabled = !isSaving, onClick = onClick)
-            .padding(10.dp),
+            .padding(horizontal = 10.dp, vertical = 10.dp),
     ) {
         preview()
         Text(
             label,
-            color = AppColors.text,
+            color = if (selected) AppColors.text else AppColors.textMuted,
             fontSize = 10.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
             maxLines = 1,
             modifier = Modifier.padding(top = 6.dp),
         )

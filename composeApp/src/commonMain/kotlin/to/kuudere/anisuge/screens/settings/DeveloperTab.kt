@@ -1,18 +1,17 @@
 package com.r3ap3redit.anisurgex.screens.settings
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -26,6 +25,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -35,10 +35,9 @@ import com.r3ap3redit.anisurgex.platform.AppVersion
 import com.r3ap3redit.anisurgex.platform.AppBuildNumber
 import com.r3ap3redit.anisurgex.platform.PlatformName
 
-private val TEXT = Color(0xFFE0E0E0)
-private val MUTED = Color(0xFF888888)
-private val BORDER = Color(0xFF2A2A2A)
-private val BG = Color(0xFF000000)
+private val TEXT: Color get() = AppColors.text
+private val MUTED: Color get() = AppColors.textMuted
+private val BORDER: Color get() = AppColors.border
 
 @Composable
 fun DeveloperTab(
@@ -72,20 +71,12 @@ fun DeveloperTab(
     }
 
     Column(
-        modifier = Modifier.fillMaxWidth().padding(16.dp),
+        modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(
-            text = "Debug Session Capture",
-            color = TEXT,
-            fontSize = 18.sp,
-            fontWeight = FontWeight.Bold,
-        )
-
-        Text(
-            text = "When enabled, the app will capture logs, user actions, and device information. Disable to submit the captured data to the developer.",
-            color = MUTED,
-            fontSize = 13.sp,
+        SettingsPageHeader(
+            title = "Developer",
+            subtitle = "Capture logs and submit a debug session to help fix issues",
         )
 
         // Capture toggle card
@@ -156,12 +147,10 @@ fun DeveloperTab(
             }
         }
 
-        Spacer(Modifier.height(16.dp))
-
         Text(
             text = "Debugging Tips",
             color = TEXT,
-            fontSize = 14.sp,
+            fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold,
         )
         Text(
@@ -187,9 +176,9 @@ private fun DebugFeedbackDialog(
 ) {
     AlertDialog(
         onDismissRequest = { if (!isSubmitting) onDismiss() },
-        containerColor = Color(0xFF0C0C0C),
-        titleContentColor = Color.White,
-        textContentColor = Color.White,
+        containerColor = AppColors.surface,
+        titleContentColor = AppColors.text,
+        textContentColor = AppColors.text,
         title = { Text("Submit Debug Session", fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -213,8 +202,8 @@ private fun DebugFeedbackDialog(
                         focusedLabelColor = AppColors.accent,
                         unfocusedLabelColor = MUTED,
                         cursorColor = AppColors.accent,
-                        focusedTextColor = Color.White,
-                        unfocusedTextColor = Color.White,
+                        focusedTextColor = AppColors.text,
+                        unfocusedTextColor = AppColors.text,
                     ),
                 )
 
@@ -232,8 +221,8 @@ private fun DebugFeedbackDialog(
                         focusedLabelColor = AppColors.accent,
                         unfocusedLabelColor = MUTED,
                         cursorColor = AppColors.accent,
-                        focusedTextColor = Color.White,
-                        unfocusedTextColor = Color.White,
+                        focusedTextColor = AppColors.text,
+                        unfocusedTextColor = AppColors.text,
                     ),
                 )
 
@@ -251,8 +240,8 @@ private fun DebugFeedbackDialog(
                         focusedLabelColor = AppColors.accent,
                         unfocusedLabelColor = MUTED,
                         cursorColor = AppColors.accent,
-                        focusedTextColor = Color.White,
-                        unfocusedTextColor = Color.White,
+                        focusedTextColor = AppColors.text,
+                        unfocusedTextColor = AppColors.text,
                     ),
                 )
 
@@ -302,21 +291,16 @@ private fun SettingsCard(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    Box(
+    Column(
         modifier = modifier
-            .padding(vertical = 4.dp)
-            .then(
-                Modifier.fillMaxWidth()
-            ),
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(AppColors.surface)
+            .border(0.5.dp, BORDER, RoundedCornerShape(12.dp))
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            content()
-        }
+        content()
     }
 }
 

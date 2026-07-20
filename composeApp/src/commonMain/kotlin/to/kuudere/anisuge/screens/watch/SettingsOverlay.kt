@@ -62,6 +62,16 @@ private val settingsPopSpring = spring<Float>(
     stiffness = Spring.StiffnessHigh
 )
 
+// macOS / Apple TV settings sheet tokens
+private val SettingsPanel = Color(0xF01C1C1E)
+private val SettingsPanelSolid = Color(0xFF1C1C1E)
+private val SettingsHairline = Color.White.copy(alpha = 0.08f)
+private val SettingsLabel = Color.White.copy(alpha = 0.94f)
+private val SettingsSecondary = Color.White.copy(alpha = 0.42f)
+private val SettingsIcon = Color.White.copy(alpha = 0.78f)
+private val SettingsHover = Color.White.copy(alpha = 0.08f)
+private val SettingsRowRadius = 12.dp
+
 @Composable
 fun AnimatedWatchSettingsOverlay(
     visible: Boolean,
@@ -112,13 +122,14 @@ fun SettingsOverlay(
     var pendingHeavyShader by remember { mutableStateOf<ShaderPreset?>(null) }
     val enhancementsSupported = isAndroidPlatform || isDesktopPlatform
     val scrimAlpha by animateFloatAsState(
-        targetValue = if (isSubtitleSizeDragging && currentPage == SettingsMenuPage.SUBTITLES) 0.12f else 0.7f,
+        targetValue = if (isSubtitleSizeDragging && currentPage == SettingsMenuPage.SUBTITLES) 0.1f else 0.55f,
         animationSpec = tween(durationMillis = 150)
     )
     val panelAlpha by animateFloatAsState(
-        targetValue = if (isSubtitleSizeDragging && currentPage == SettingsMenuPage.SUBTITLES) 0.18f else 1f,
+        targetValue = if (isSubtitleSizeDragging && currentPage == SettingsMenuPage.SUBTITLES) 0.22f else 1f,
         animationSpec = tween(durationMillis = 150)
     )
+    val sheetShape = RoundedCornerShape(20.dp)
 
     Box(
         modifier = Modifier
@@ -151,19 +162,16 @@ fun SettingsOverlay(
         }
         Box(
             modifier = Modifier
-                .padding(horizontal = 16.dp)
-                .widthIn(max = 400.dp)
+                .padding(horizontal = 20.dp)
+                .widthIn(max = 380.dp)
                 .fillMaxWidth()
-                .graphicsLayer {
-                    scaleX = 1f
-                    scaleY = 1f
-                }
-                .clip(RoundedCornerShape(AppUiMetrics.sheetRadius))
-                .background(Color.Black.copy(alpha = panelAlpha))
-                .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(AppUiMetrics.sheetRadius))
+                .graphicsLayer { alpha = panelAlpha }
+                .clip(sheetShape)
+                .background(SettingsPanelSolid)
+                .border(0.5.dp, SettingsHairline, sheetShape)
                 .clickable(enabled = false, onClick = {}) // block touch propagation
                 .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(vertical = 12.dp)
+                .padding(vertical = 8.dp)
                 .animateContentSize(animationSpec = tween(durationMillis = 110))
         ) {
             AnimatedContent(
@@ -199,45 +207,46 @@ fun SettingsOverlay(
                 when (page) {
                     SettingsMenuPage.MAIN -> {
                         Column(modifier = Modifier.fillMaxWidth()) {
-                            // Top Drag Handle indicator
+                            // Grabber + close
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(start = 16.dp, end = 10.dp, top = 4.dp, bottom = 8.dp),
+                                    .padding(start = 14.dp, end = 8.dp, top = 2.dp, bottom = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
-                                Spacer(Modifier.size(32.dp))
+                                Spacer(Modifier.size(28.dp))
                                 Box(
                                     modifier = Modifier
-                                        .width(40.dp)
+                                        .width(36.dp)
                                         .height(4.dp)
                                         .clip(RoundedCornerShape(2.dp))
-                                        .background(Color.DarkGray),
+                                        .background(Color.White.copy(alpha = 0.22f)),
                                 )
                                 IconButton(
                                     onClick = onDismiss,
-                                    modifier = Modifier.size(32.dp),
+                                    modifier = Modifier.size(28.dp),
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Close,
                                         contentDescription = "Close settings",
-                                        tint = Color.White.copy(alpha = 0.86f),
-                                        modifier = Modifier.size(20.dp),
+                                        tint = SettingsSecondary,
+                                        modifier = Modifier.size(16.dp),
                                     )
                                 }
                             }
 
                             Column(
-                                modifier = Modifier.fillMaxWidth().heightIn(max = 260.dp)
+                                modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp)
                                     .verticalScroll(rememberScrollState())
+                                    .padding(bottom = 6.dp)
                             ) {
                                 // 1. Server
                                 if (servers.isNotEmpty()) {
                                     val currentServerLabel =
                                         servers.find { it.id == uiState.currentServer }?.label ?: uiState.currentServer
                                     SettingsMenuItem(
-                                        icon = { Icon(getServerIcon(), contentDescription = null, tint = Color.White) },
+                                        icon = { Icon(getServerIcon(), contentDescription = null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
                                         title = "Server",
                                         subtitle = currentServerLabel,
                                         onClick = { currentPage = SettingsMenuPage.SERVER }
@@ -247,7 +256,7 @@ fun SettingsOverlay(
                                 // 2. Quality
                                 if (uiState.availableQualities.size > 1 || (servers.isNotEmpty() && uiState.availableQualities.isNotEmpty())) {
                                     SettingsMenuItem(
-                                        icon = { Icon(getSignalIcon(), contentDescription = null, tint = Color.White) },
+                                        icon = { Icon(getSignalIcon(), contentDescription = null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
                                         title = "Quality",
                                         subtitle = uiState.currentQuality,
                                         onClick = { currentPage = SettingsMenuPage.QUALITY }
@@ -263,7 +272,8 @@ fun SettingsOverlay(
                                             Icon(
                                                 getLanguagesIcon(),
                                                 contentDescription = null,
-                                                tint = Color.White
+                                                tint = SettingsIcon,
+                                                modifier = Modifier.size(20.dp),
                                             )
                                         },
                                         title = "Audio Track",
@@ -280,10 +290,11 @@ fun SettingsOverlay(
                                         Icon(
                                             Icons.Default.PlayCircleFilled,
                                             contentDescription = null,
-                                            tint = Color.White
+                                            tint = SettingsIcon,
+                                            modifier = Modifier.size(20.dp),
                                         )
                                     },
-                                    title = "Playback settings",
+                                    title = "Playback",
                                     subtitle = if (isAutoplayOn) "On" else "Off",
                                     onClick = { currentPage = SettingsMenuPage.AUTOPLAY }
                                 )
@@ -302,19 +313,20 @@ fun SettingsOverlay(
                                             Icon(
                                                 getClosedCaptionIcon(),
                                                 contentDescription = null,
-                                                tint = Color.White
+                                                tint = SettingsIcon,
+                                                modifier = Modifier.size(20.dp),
                                             )
                                         },
                                         title = "Captions",
-                                        subtitle = "$currentLabel • ${uiState.subtitleSize}%",
+                                        subtitle = "$currentLabel · ${uiState.subtitleSize}%",
                                         onClick = { currentPage = SettingsMenuPage.SUBTITLES }
                                     )
                                 }
 
                                 // 6. Playback speed
                                 SettingsMenuItem(
-                                    icon = { Icon(getGaugeIcon(), contentDescription = null, tint = Color.White) },
-                                    title = "Playback speed",
+                                    icon = { Icon(getGaugeIcon(), contentDescription = null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
+                                    title = "Speed",
                                     subtitle = if (uiState.playbackSpeed == 1.0) "Normal" else "${uiState.playbackSpeed}x",
                                     onClick = { currentPage = SettingsMenuPage.SPEED }
                                 )
@@ -325,14 +337,15 @@ fun SettingsOverlay(
                                         Icon(
                                             Icons.Default.AspectRatio,
                                             contentDescription = null,
-                                            tint = Color.White
+                                            tint = SettingsIcon,
+                                            modifier = Modifier.size(20.dp),
                                         )
                                     },
-                                    title = "Screen mode",
+                                    title = "Screen",
                                     subtitle = when (uiState.videoScaleMode) {
-                                        "Zoom" -> "Screen fill"
+                                        "Zoom" -> "Fill"
                                         "Stretch" -> "Stretch"
-                                        else -> "Screen fit"
+                                        else -> "Fit"
                                     },
                                     onClick = { currentPage = SettingsMenuPage.SCALE }
                                 )
@@ -344,7 +357,8 @@ fun SettingsOverlay(
                                             Icon(
                                                 Icons.Default.AutoFixHigh,
                                                 contentDescription = null,
-                                                tint = Color.White,
+                                                tint = SettingsIcon,
+                                                modifier = Modifier.size(20.dp),
                                             )
                                         },
                                         title = "Enhancements",
@@ -356,10 +370,11 @@ fun SettingsOverlay(
                                             Icon(
                                                 Icons.Default.Build,
                                                 contentDescription = null,
-                                                tint = Color.White,
+                                                tint = SettingsIcon,
+                                                modifier = Modifier.size(20.dp),
                                             )
                                         },
-                                        title = "Player utilities",
+                                        title = "Utilities",
                                         subtitle = "${uiState.playerUtilities.doubleTapSeekSeconds}s seek",
                                         onClick = { currentPage = SettingsMenuPage.UTILITIES },
                                     )
@@ -410,7 +425,8 @@ fun SettingsOverlay(
                                                     Icon(
                                                         getBookmarkIcon(data.folder != null),
                                                         contentDescription = null,
-                                                        tint = Color.White
+                                                        tint = SettingsIcon,
+                                                        modifier = Modifier.size(20.dp),
                                                     )
                                                 }
                                             },
@@ -424,7 +440,7 @@ fun SettingsOverlay(
                                     }
                                 }
 
-                                Spacer(Modifier.height(8.dp))
+                                Spacer(Modifier.height(4.dp))
                             }
                         }
                     }
@@ -683,40 +699,75 @@ fun SettingsOverlay(
                         Column(modifier = Modifier.fillMaxWidth()) {
                             SubMenuHeader("Enhancements", { currentPage = SettingsMenuPage.MAIN }, onDismiss)
                             Column(
-                                modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp)
+                                modifier = Modifier.fillMaxWidth().heightIn(max = 340.dp)
                                     .verticalScroll(rememberScrollState()),
                             ) {
+                                val shader = ShaderPreset.fromId(uiState.playerEnhancements.shaderPreset)
                                 SettingsMenuItem(
-                                    icon = { Icon(Icons.Default.Visibility, null, tint = Color.White) },
+                                    icon = {
+                                        Icon(
+                                            Icons.Default.Visibility,
+                                            null,
+                                            tint = SettingsIcon,
+                                            modifier = Modifier.size(20.dp),
+                                        )
+                                    },
                                     title = "Shaders",
-                                    subtitle = ShaderPreset.fromId(uiState.playerEnhancements.shaderPreset).cost.label,
+                                    subtitle = if (shader == ShaderPreset.OFF) "Off" else shader.label
+                                        .removePrefix("Anime4K: ")
+                                        .take(22),
                                     onClick = { currentPage = SettingsMenuPage.SHADERS },
                                 )
                                 SettingsMenuItem(
-                                    icon = { Icon(Icons.Default.Palette, null, tint = Color.White) },
+                                    icon = {
+                                        Icon(
+                                            Icons.Default.Palette,
+                                            null,
+                                            tint = SettingsIcon,
+                                            modifier = Modifier.size(20.dp),
+                                        )
+                                    },
                                     title = "Color presets",
                                     subtitle = ColorPreset.fromId(uiState.playerEnhancements.colorPreset).label,
                                     onClick = { currentPage = SettingsMenuPage.COLOR_PRESETS },
                                 )
                                 SettingsMenuItem(
-                                    icon = { Icon(Icons.Default.Tune, null, tint = Color.White) },
+                                    icon = {
+                                        Icon(
+                                            Icons.Default.Tune,
+                                            null,
+                                            tint = SettingsIcon,
+                                            modifier = Modifier.size(20.dp),
+                                        )
+                                    },
                                     title = "Visual",
-                                    subtitle = "Color controls",
+                                    subtitle = "Brightness · contrast",
                                     onClick = { currentPage = SettingsMenuPage.VISUAL },
                                 )
                                 SettingsMenuItem(
-                                    icon = { Icon(Icons.Default.SettingsSuggest, null, tint = Color.White) },
+                                    icon = {
+                                        Icon(
+                                            Icons.Default.SettingsSuggest,
+                                            null,
+                                            tint = SettingsIcon,
+                                            modifier = Modifier.size(20.dp),
+                                        )
+                                    },
                                     title = "Advanced",
-                                    subtitle = "mpv rendering",
+                                    subtitle = "Rendering",
                                     onClick = { currentPage = SettingsMenuPage.ADVANCED },
                                 )
+                                Spacer(Modifier.height(8.dp))
                                 TextButton(
                                     onClick = { onPlayerEnhancementsChanged(PlayerEnhancementSettings.DEFAULT) },
                                     modifier = Modifier.align(Alignment.CenterHorizontally),
+                                    colors = ButtonDefaults.textButtonColors(
+                                        contentColor = SettingsSecondary,
+                                    ),
                                 ) {
-                                    Icon(Icons.Default.RestartAlt, null)
-                                    Spacer(Modifier.width(8.dp))
-                                    Text("Reset session")
+                                    Icon(Icons.Default.RestartAlt, null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Reset session", fontSize = 13.sp)
                                 }
                             }
                         }
@@ -1118,8 +1169,8 @@ private fun Double.formatOneDecimal(): String =
 private fun UtilityDelaySlider(label: String, value: Double, onValueChange: (Double) -> Unit) {
     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(label, color = Color.White, fontSize = 14.sp)
-            Text("${signedDelay(value)}s", color = Color.Gray, fontSize = 13.sp)
+            Text(label, color = SettingsLabel, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            Text("${signedDelay(value)}s", color = SettingsSecondary, fontSize = 13.sp)
         }
         Slider(
             value = value.toFloat(),
@@ -1128,8 +1179,8 @@ private fun UtilityDelaySlider(label: String, value: Double, onValueChange: (Dou
             steps = 199,
             colors = SliderDefaults.colors(
                 thumbColor = Color.White,
-                activeTrackColor = AppColors.accent,
-                inactiveTrackColor = Color.White.copy(alpha = 0.18f),
+                activeTrackColor = Color.White,
+                inactiveTrackColor = Color.White.copy(alpha = 0.16f),
             ),
         )
     }
@@ -1144,8 +1195,8 @@ private fun UtilityIntSlider(
 ) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(label, color = Color.White, fontSize = 14.sp)
-            Text(value.toString(), color = Color.Gray, fontSize = 13.sp)
+            Text(label, color = SettingsLabel, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            Text(value.toString(), color = SettingsSecondary, fontSize = 13.sp)
         }
         Slider(
             value = value.toFloat(),
@@ -1154,8 +1205,8 @@ private fun UtilityIntSlider(
             steps = (range.last - range.first - 1).coerceAtLeast(0),
             colors = SliderDefaults.colors(
                 thumbColor = Color.White,
-                activeTrackColor = AppColors.accent,
-                inactiveTrackColor = Color.White.copy(alpha = 0.18f),
+                activeTrackColor = Color.White,
+                inactiveTrackColor = Color.White.copy(alpha = 0.16f),
             ),
         )
     }
@@ -1165,8 +1216,8 @@ private fun UtilityIntSlider(
 private fun EnhancementSlider(label: String, value: Int, onValueChange: (Int) -> Unit) {
     Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(label, color = Color.White, fontSize = 14.sp)
-            Text(value.toString(), color = Color.Gray, fontSize = 13.sp)
+            Text(label, color = SettingsLabel, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            Text(value.toString(), color = SettingsSecondary, fontSize = 13.sp)
         }
         Slider(
             value = value.toFloat(),
@@ -1174,8 +1225,8 @@ private fun EnhancementSlider(label: String, value: Int, onValueChange: (Int) ->
             valueRange = -100f..100f,
             colors = SliderDefaults.colors(
                 thumbColor = Color.White,
-                activeTrackColor = AppColors.accent,
-                inactiveTrackColor = Color.White.copy(alpha = 0.18f),
+                activeTrackColor = Color.White,
+                inactiveTrackColor = Color.White.copy(alpha = 0.16f),
             ),
         )
     }
@@ -1184,7 +1235,7 @@ private fun EnhancementSlider(label: String, value: Int, onValueChange: (Int) ->
 @Composable
 private fun EnhancementToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
     ToggleMenuItem(
-        icon = { Icon(Icons.Default.Tune, null, tint = Color.White) },
+        icon = { Icon(Icons.Default.Tune, null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
         title = label,
         isChecked = checked,
         onToggle = onCheckedChange,
@@ -1206,26 +1257,34 @@ private fun EnhancementChoice(
     values: Map<String, String>,
     onSelected: (String) -> Unit,
 ) {
+    // Inline expand — DropdownMenu is unreliable inside the scaled settings overlay on desktop
     var expanded by remember { mutableStateOf(false) }
-    Box {
+    Column(Modifier.fillMaxWidth()) {
         SettingsMenuItem(
-            icon = { Icon(Icons.Default.Tune, null, tint = Color.White) },
+            icon = { Icon(Icons.Default.Tune, null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
             title = label,
             subtitle = values[selected] ?: selected,
-            onClick = { expanded = true },
+            onClick = { expanded = !expanded },
         )
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            values.forEach { (key, displayLabel) ->
-                DropdownMenuItem(
-                    text = { Text(displayLabel) },
-                    leadingIcon = if (key == selected) {
-                        { Icon(Icons.Default.Check, null) }
-                    } else null,
-                    onClick = {
-                        onSelected(key)
-                        expanded = false
-                    },
-                )
+        AnimatedVisibility(visible = expanded) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(start = 12.dp, end = 12.dp, bottom = 6.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color.White.copy(alpha = 0.04f))
+                    .padding(vertical = 4.dp),
+            ) {
+                values.forEach { (key, displayLabel) ->
+                    SubMenuItem(
+                        title = displayLabel,
+                        isSelected = key == selected,
+                        onClick = {
+                            onSelected(key)
+                            expanded = false
+                        },
+                    )
+                }
             }
         }
     }
@@ -1241,45 +1300,53 @@ private fun SettingsMenuItem(
     val interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
     val bgColor by animateColorAsState(
-        targetValue = if (isHovered) Color.White.copy(alpha = 0.12f) else Color.Transparent,
-        animationSpec = tween(durationMillis = 200)
+        targetValue = if (isHovered) SettingsHover else Color.Transparent,
+        animationSpec = tween(durationMillis = 140)
     )
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 2.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .padding(horizontal = 10.dp, vertical = 1.dp)
+            .clip(RoundedCornerShape(SettingsRowRadius))
             .background(bgColor)
             .clickable(
                 interactionSource = interactionSource,
-                indication = ripple(color = Color.White),
+                indication = ripple(color = Color.White.copy(alpha = 0.25f)),
                 onClick = onClick
             )
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 12.dp),
+                .padding(horizontal = 12.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            icon()
-            Spacer(modifier = Modifier.width(16.dp))
-            Text(title, color = Color.White, fontSize = 16.sp, maxLines = 1, modifier = Modifier.weight(1f))
+            Box(Modifier.size(22.dp), contentAlignment = Alignment.Center) { icon() }
+            Spacer(modifier = Modifier.width(12.dp))
+            Text(
+                title,
+                color = SettingsLabel,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                modifier = Modifier.weight(1f),
+            )
             Text(
                 subtitle,
-                color = Color.Gray,
-                fontSize = 14.sp,
+                color = SettingsSecondary,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Normal,
                 maxLines = 1,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                modifier = Modifier.widthIn(max = 150.dp),
+                modifier = Modifier.widthIn(max = 148.dp),
             )
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(4.dp))
             Icon(
                 Icons.AutoMirrored.Filled.KeyboardArrowRight,
                 contentDescription = null,
-                tint = Color.Gray,
-                modifier = Modifier.size(24.dp)
+                tint = SettingsSecondary.copy(alpha = 0.7f),
+                modifier = Modifier.size(18.dp)
             )
         }
     }
@@ -1290,7 +1357,7 @@ private fun SubMenuHeader(title: String, onBack: () -> Unit, onClose: () -> Unit
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 12.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         IconButton(
@@ -1300,17 +1367,18 @@ private fun SubMenuHeader(title: String, onBack: () -> Unit, onClose: () -> Unit
             Icon(
                 Icons.AutoMirrored.Filled.ArrowBack,
                 contentDescription = "Back",
-                tint = Color.White,
-                modifier = Modifier.size(24.dp)
+                tint = SettingsLabel,
+                modifier = Modifier.size(18.dp)
             )
         }
         Text(
             title,
-            color = Color.White,
-            fontSize = 18.sp,
-            fontWeight = FontWeight.Bold,
+            color = SettingsLabel,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = (-0.2).sp,
             modifier = Modifier
-                .padding(start = 12.dp)
+                .padding(start = 4.dp)
                 .weight(1f)
         )
         IconButton(
@@ -1320,8 +1388,8 @@ private fun SubMenuHeader(title: String, onBack: () -> Unit, onClose: () -> Unit
             Icon(
                 Icons.Default.Close,
                 contentDescription = "Close settings",
-                tint = Color.White.copy(alpha = 0.86f),
-                modifier = Modifier.size(20.dp),
+                tint = SettingsSecondary,
+                modifier = Modifier.size(16.dp),
             )
         }
     }
@@ -1336,19 +1404,23 @@ private fun SubMenuItem(
     val interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
     val bgColor by animateColorAsState(
-        targetValue = if (isHovered) Color.White.copy(alpha = 0.12f) else Color.Transparent,
-        animationSpec = tween(durationMillis = 200)
+        targetValue = when {
+            isSelected -> Color.White.copy(alpha = 0.1f)
+            isHovered -> SettingsHover
+            else -> Color.Transparent
+        },
+        animationSpec = tween(durationMillis = 140)
     )
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 2.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .padding(horizontal = 10.dp, vertical = 1.dp)
+            .clip(RoundedCornerShape(SettingsRowRadius))
             .background(bgColor)
             .clickable(
                 interactionSource = interactionSource,
-                indication = ripple(color = Color.White),
+                indication = ripple(color = Color.White.copy(alpha = 0.25f)),
                 onClick = onClick
             )
     ) {
@@ -1362,14 +1434,20 @@ private fun SubMenuItem(
                 Icon(
                     Icons.Default.Check,
                     contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(24.dp)
+                    tint = SettingsLabel,
+                    modifier = Modifier.size(18.dp)
                 )
-                Spacer(modifier = Modifier.width(16.dp))
+                Spacer(modifier = Modifier.width(12.dp))
             } else {
-                Spacer(modifier = Modifier.width(40.dp))
+                Spacer(modifier = Modifier.width(30.dp))
             }
-            Text(title, color = Color.White, fontSize = 16.sp, maxLines = 1)
+            Text(
+                title,
+                color = if (isSelected) SettingsLabel else SettingsLabel.copy(alpha = 0.88f),
+                fontSize = 15.sp,
+                fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal,
+                maxLines = 1,
+            )
         }
     }
 }
@@ -1384,42 +1462,49 @@ private fun ToggleMenuItem(
     val interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
     val bgColor by animateColorAsState(
-        targetValue = if (isHovered) Color.White.copy(alpha = 0.12f) else Color.Transparent,
-        animationSpec = tween(durationMillis = 200)
+        targetValue = if (isHovered) SettingsHover else Color.Transparent,
+        animationSpec = tween(durationMillis = 140)
     )
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 2.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .padding(horizontal = 10.dp, vertical = 1.dp)
+            .clip(RoundedCornerShape(SettingsRowRadius))
             .background(bgColor)
             .clickable(
                 interactionSource = interactionSource,
-                indication = ripple(color = Color.White),
+                indication = ripple(color = Color.White.copy(alpha = 0.25f)),
                 onClick = { onToggle(!isChecked) }
             )
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 12.dp),
+                .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            icon()
-            Spacer(modifier = Modifier.width(16.dp))
-            Text(title, color = Color.White, fontSize = 16.sp, maxLines = 1, modifier = Modifier.weight(1f))
+            Box(Modifier.size(22.dp), contentAlignment = Alignment.Center) { icon() }
+            Spacer(modifier = Modifier.width(12.dp))
+            Text(
+                title,
+                color = SettingsLabel,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                modifier = Modifier.weight(1f),
+            )
             Switch(
                 checked = isChecked,
                 onCheckedChange = { onToggle(it) },
-                modifier = Modifier.scale(0.8f),
+                modifier = Modifier.scale(0.78f),
                 colors = SwitchDefaults.colors(
-                    uncheckedThumbColor = Color(0xFF999999),
-                    uncheckedTrackColor = Color(0xFF222222),
-                    uncheckedBorderColor = Color(0xFF444444),
+                    uncheckedThumbColor = Color(0xFFE5E5EA),
+                    uncheckedTrackColor = Color(0xFF39393D),
+                    uncheckedBorderColor = Color.Transparent,
                     checkedThumbColor = Color.White,
-                    checkedTrackColor = AppColors.accent.copy(alpha = 0.7f),
-                    checkedBorderColor = Color.Transparent
+                    checkedTrackColor = Color(0xFF34C759),
+                    checkedBorderColor = Color.Transparent,
                 )
             )
         }

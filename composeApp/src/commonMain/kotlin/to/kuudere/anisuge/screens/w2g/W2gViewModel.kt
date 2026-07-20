@@ -176,6 +176,10 @@ class W2gViewModel(
         )
     }
 
+    /**
+     * Streaming uses AniList id (`batch_scrape&anilistId=`). Search rows often omit
+     * `anilist_id`, so we resolve via details → watch endpoint → numeric slug.
+     */
     private suspend fun resolveStreamingIds(
         animeId: String?,
         anilistId: Int?,
@@ -188,25 +192,57 @@ class W2gViewModel(
         }
 
         val slug = animeId?.takeIf { it.isNotBlank() }
-        val details = slug?.let {
-            runCatching { infoService.getAnimeDetails(it) }.getOrNull()
+        if (slug == null) {
+            println("[W2gVM] resolveStreamingIds: no animeId/anilistId")
+            return W2gResolvedIds(null, directMalId)
         }
-        val resolvedAnilistId = details?.anilistId?.takeIf { it > 0 }
-            ?: slug?.toIntOrNull()?.takeIf { it > 0 }
-        val resolvedMalId = directMalId ?: details?.malId?.takeIf { it > 0 }
+
+        // 1) /anime/{slug} details (canonical anilist_id)
+        val details = runCatching {
+            infoService.getAnimeDetails(slug, includeEpisodes = false)
+        }.getOrNull()
+        var resolvedAnilistId = details?.anilistId?.takeIf { it > 0 }
+        var resolvedMalId = directMalId ?: details?.malId?.takeIf { it > 0 }
+
+        // 2) /watch/{slug} — nested anime often carries anilist_id when details are thin
+        if (resolvedAnilistId == null) {
+            val watch = runCatching { infoService.getWatchInfo(slug) }.getOrNull()
+            resolvedAnilistId = watch?.anilistId?.takeIf { it > 0 }
+                ?: watch?.anime?.anilistId?.takeIf { it > 0 }
+            if (resolvedMalId == null) {
+                resolvedMalId = watch?.malId?.takeIf { it > 0 }
+                    ?: watch?.anime?.malId?.takeIf { it > 0 }
+            }
+        }
+
+        // 3) Numeric slug as AniList id (some catalog rows use id as anime_id)
+        if (resolvedAnilistId == null) {
+            resolvedAnilistId = slug.toIntOrNull()?.takeIf { it > 0 }
+        }
+
+        println(
+            "[W2gVM] resolveStreamingIds slug=$slug " +
+                "anilist=$resolvedAnilistId mal=$resolvedMalId " +
+                "detailsAl=${details?.anilistId}",
+        )
         return W2gResolvedIds(resolvedAnilistId, resolvedMalId)
     }
 
     private suspend fun loadPlaybackFor(room: W2gRoomDetail?) {
-        val animeId = room?.animeId
+        val animeId = room?.animeId?.takeIf { it.isNotBlank() }
         val initialAnilistId = room?.anilistId
         val initialMalId = room?.malId
-        val episode = room?.episodeNumber
+        val episode = room?.episodeNumber?.takeIf { it > 0 }
         val server = room?.server?.takeIf { it.isNotBlank() }
         val language = room?.language
         val roomStreamUrl = room?.streamUrl?.takeIf { it.isNotBlank() }
-        if (episode == null || server == null) {
-            _state.value = _state.value.copy(playbackSource = null, isLoadingPlayback = false)
+        // Fresh rooms have no anime yet — do not attempt stream resolve or set a fake error.
+        if (animeId == null || episode == null || server == null) {
+            _state.value = _state.value.copy(
+                playbackSource = null,
+                isLoadingPlayback = false,
+                error = null,
+            )
             return
         }
 
@@ -216,7 +252,14 @@ class W2gViewModel(
             val nonHostSubtitles = if (nonHostIds.anilistId != null) {
                 val apiSource = if (server.endsWith("-dub", ignoreCase = true)) server.dropLast(4) else server
                 val subResponse =
-                    runCatching { infoService.getVideoStream(nonHostIds.anilistId, episode, apiSource) }.getOrNull()
+                    runCatching {
+                        infoService.getVideoStream(
+                            nonHostIds.anilistId,
+                            episode,
+                            apiSource,
+                            nonHostIds.malId,
+                        )
+                    }.getOrNull()
                 val wantsDub = server.endsWith("-dub", ignoreCase = true) || language == "dub"
                 val subSection = (if (wantsDub) subResponse?.dub else subResponse?.sub)
                     ?.takeIf { it.streams.isNotEmpty() }
@@ -255,8 +298,9 @@ class W2gViewModel(
         }
 
         val apiSource = if (server.endsWith("-dub", ignoreCase = true)) server.dropLast(4) else server
+        val malForStream = resolvedIds.malId
         val response = runCatching {
-            var result = infoService.getVideoStream(anilistId, episode, apiSource)
+            var result = infoService.getVideoStream(anilistId, episode, apiSource, malForStream)
             if (
                 result == null ||
                 (result.sub?.streams.isNullOrEmpty() && result.dub?.streams.isNullOrEmpty())
@@ -266,7 +310,9 @@ class W2gViewModel(
                     apiSource.equals("anitaku-2", ignoreCase = true) -> "anitaku"
                     else -> null
                 }
-                if (fallback != null) result = infoService.getVideoStream(anilistId, episode, fallback)
+                if (fallback != null) {
+                    result = infoService.getVideoStream(anilistId, episode, fallback, malForStream)
+                }
             }
             result
         }.getOrNull()
@@ -438,6 +484,23 @@ class W2gViewModel(
                 error = null,
             ),
         )
+        // Prefetch AniList id — search hits often omit anilist_id until /anime details.
+        if ((anime.anilistId == null || anime.anilistId <= 0) && anime.animeId.isNotBlank()) {
+            viewModelScope.launch {
+                val resolved = resolveStreamingIds(anime.animeId, anime.anilistId, anime.malId)
+                val al = resolved.anilistId ?: return@launch
+                val current = _state.value.hostPicker.selectedAnime
+                if (current?.animeId != anime.animeId) return@launch
+                _state.value = _state.value.copy(
+                    hostPicker = _state.value.hostPicker.copy(
+                        selectedAnime = current.copy(
+                            anilistId = al,
+                            malId = resolved.malId ?: current.malId,
+                        ),
+                    ),
+                )
+            }
+        }
     }
 
     fun clearHostAnimeSelection() {
@@ -539,21 +602,24 @@ class W2gViewModel(
                 anilistId,
                 resolvedIds.malId,
             )
-            if (!state.value.isConnected && inviteCode != null) {
-                roomService.updateRoom(
-                    inviteCode,
-                    W2gRoomUpdateRequest(
-                        animeId = anime.animeId,
-                        episodeNumber = episode,
-                        server = server,
-                        language = language,
-                        quality = "auto",
-                        animeTitle = anime.displayTitle,
-                        animePoster = anime.imageUrl,
-                        anilistId = anilistId,
-                        malId = resolvedIds.malId,
-                    ),
-                )
+            // Always persist IDs on the room so guests / rejoin can resolve streams.
+            if (inviteCode != null) {
+                viewModelScope.launch {
+                    roomService.updateRoom(
+                        inviteCode,
+                        W2gRoomUpdateRequest(
+                            animeId = anime.animeId,
+                            episodeNumber = episode,
+                            server = server,
+                            language = language,
+                            quality = "auto",
+                            animeTitle = anime.displayTitle,
+                            animePoster = anime.imageUrl,
+                            anilistId = anilistId,
+                            malId = resolvedIds.malId,
+                        ),
+                    )
+                }
             }
         }
     }
@@ -604,9 +670,14 @@ class W2gViewModel(
                 playerState = room.playerState ?: W2gPlayerState(),
                 isHost = isCurrentUserHost(room.hostUserId),
                 error = null,
+                playbackSource = null,
+                isLoadingPlayback = false,
                 availableServers = servers,
             )
-            loadPlaybackFor(room)
+            // Only resolve a stream when the room already has an anime (rejoin / hot-start).
+            if (!room.animeId.isNullOrBlank() && (room.episodeNumber ?: 0) > 0) {
+                loadPlaybackFor(room)
+            }
             loadRooms()
         } else {
             clearActiveRoom(error = "Failed to create room")

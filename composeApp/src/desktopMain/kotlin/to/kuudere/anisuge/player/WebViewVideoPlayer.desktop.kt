@@ -1,7 +1,9 @@
 package com.r3ap3redit.anisurgex.player
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -17,9 +19,9 @@ import androidx.compose.ui.unit.dp
 /**
  * Desktop stub for iframe/embed player.
  *
- * True WebView support on Compose Desktop requires a CEF or JavaFX WebView integration
- * which is planned for a future release. For now this surface shows an informational
- * message and marks the state as errored so the user can switch to a different server.
+ * True WebView support on Compose Desktop requires a CEF or JavaFX WebView integration.
+ * WatchViewModel already auto-skips WEBVIEW servers on desktop and fails over to MPV sources.
+ * This surface is a last-resort guard if an embed URL still reaches the UI.
  */
 @Composable
 actual fun WebViewVideoPlayerSurface(
@@ -32,7 +34,9 @@ actual fun WebViewVideoPlayerSurface(
     LaunchedEffect(embedUrl) {
         state.isBuffering = false
         state.isPlaying = false
-        state.error = "Iframe servers are not yet supported on Desktop. Switch to a different server."
+        state.error =
+            "Embed/iframe servers are not available on desktop. " +
+                "Open the server menu and pick Suzu, AnimePahe, or another direct stream."
     }
 
     Box(
@@ -41,12 +45,24 @@ actual fun WebViewVideoPlayerSurface(
             .background(Color.Black),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = "Iframe playback is not yet supported on Desktop.\nPlease select a different server.",
-            color = Color.White.copy(alpha = 0.7f),
-            style = MaterialTheme.typography.bodyMedium,
-            textAlign = TextAlign.Center,
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier.padding(32.dp),
-        )
+        ) {
+            Text(
+                text = "Embed servers need a browser player",
+                color = Color.White,
+                style = MaterialTheme.typography.titleMedium,
+                textAlign = TextAlign.Center,
+            )
+            Text(
+                text = "Desktop Anisurge plays direct streams only (mpv).\n" +
+                    "Switch server in the player menu — Megaplay / iframe sources are hidden on desktop.",
+                color = Color.White.copy(alpha = 0.7f),
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center,
+            )
+        }
     }
 }

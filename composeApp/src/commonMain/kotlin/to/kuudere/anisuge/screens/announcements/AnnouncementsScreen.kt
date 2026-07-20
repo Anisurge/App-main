@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -186,8 +187,12 @@ fun AnnouncementsScreen(
                 else -> {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                            horizontal = if (com.r3ap3redit.anisurgex.platform.isDesktopPlatform) 32.dp else 16.dp,
+                            vertical = 12.dp,
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         items(state.announcements, key = { it.id }) { announcement ->
                             AnnouncementCard(
@@ -195,15 +200,19 @@ fun AnnouncementsScreen(
                                 onUpvote = { viewModel.toggleUpvote(announcement.id) },
                                 onPollVote = { optionId -> viewModel.votePoll(announcement.id, optionId) },
                                 onOpenUrl = { url -> runCatching { uriHandler.openUri(url) } },
+                                modifier = Modifier.widthIn(max = 720.dp).fillMaxWidth(),
                             )
                         }
                         if (state.hasMore) {
                             item {
-                                OutlinedButton(
+                                TextButton(
                                     onClick = viewModel::loadMore,
-                                    modifier = Modifier.fillMaxWidth(),
+                                    modifier = Modifier.fillMaxWidth().widthIn(max = 720.dp),
                                 ) {
-                                    Text(if (state.isLoading) "Loading…" else "Load more")
+                                    Text(
+                                        if (state.isLoading) "Loading…" else "Load more",
+                                        color = AppColors.accent,
+                                    )
                                 }
                             }
                         }
@@ -230,127 +239,119 @@ private fun AnnouncementCard(
     onUpvote: () -> Unit,
     onPollVote: (String) -> Unit,
     onOpenUrl: (String) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    Surface(
-        color = AppColors.surface,
-        shape = RoundedCornerShape(18.dp),
-        tonalElevation = 2.dp,
-        modifier = Modifier
-            .fillMaxWidth()
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color.White.copy(alpha = 0.03f))
             .border(
                 1.dp,
-                if (announcement.pinned) AppColors.accent.copy(alpha = 0.55f) else AppColors.border,
-                RoundedCornerShape(18.dp),
-            ),
+                if (announcement.pinned) AppColors.accent.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.06f),
+                RoundedCornerShape(16.dp),
+            )
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                ProfileAvatar(
-                    url = announcement.author.avatarUrl,
-                    avatarSize = 36.dp,
-                    contentDescription = announcement.author.username,
-                )
-                Column(Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(
-                            announcement.title,
-                            color = AppColors.text,
-                            fontSize = 18.sp,
-                            lineHeight = 22.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false),
-                        )
-                        if (announcement.pinned) {
-                            Icon(Icons.Default.PushPin, contentDescription = "Pinned", tint = AppColors.accent, modifier = Modifier.size(16.dp))
-                        }
-                    }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            ProfileAvatar(
+                url = announcement.author.avatarUrl,
+                avatarSize = 34.dp,
+                contentDescription = announcement.author.username,
+            )
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        "by ${announcement.author.username} • ${formatAnnouncementDate(announcement.publishedAt ?: announcement.createdAt)}",
-                        color = AppColors.textMuted,
-                        fontSize = 12.sp,
-                        maxLines = 1,
+                        announcement.title,
+                        color = AppColors.text,
+                        fontSize = 16.sp,
+                        lineHeight = 20.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
                     )
+                    if (announcement.pinned) {
+                        Icon(Icons.Default.PushPin, contentDescription = "Pinned", tint = AppColors.accent, modifier = Modifier.size(14.dp))
+                    }
+                    if (!announcement.read) {
+                        Box(
+                            Modifier
+                                .size(7.dp)
+                                .clip(CircleShape)
+                                .background(AppColors.accent),
+                        )
+                    }
                 }
-                if (announcement.status != "published") {
-                    Text(
-                        announcement.status.uppercase(),
-                        color = AppColors.accent,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(AppColors.accent.copy(alpha = 0.14f))
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
-                    )
-                }
-            }
-
-            MarkdownText(announcement.body)
-
-            announcement.media.imageUrl?.takeIf { it.isNotBlank() }?.let { url ->
-                AsyncImage(
-                    model = url,
-                    contentDescription = announcement.title,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 160.dp, max = 320.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Color.Black.copy(alpha = 0.2f))
-                        .clickable { onOpenUrl(url) },
+                Text(
+                    "${announcement.author.username} · ${formatAnnouncementDate(announcement.publishedAt ?: announcement.createdAt)}",
+                    color = AppColors.textDim,
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
+        }
 
-            announcement.media.videoUrl?.takeIf { it.isNotBlank() }?.let { url ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Color.White.copy(alpha = 0.06f))
-                        .border(1.dp, AppColors.border, RoundedCornerShape(12.dp))
-                        .clickable { onOpenUrl(url) }
-                        .padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Icon(Icons.Default.PlayCircle, contentDescription = null, tint = AppColors.accent, modifier = Modifier.size(30.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text("Video", color = AppColors.text, fontWeight = FontWeight.SemiBold)
-                        Text(url, color = AppColors.textMuted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    Icon(Icons.Default.Link, contentDescription = null, tint = AppColors.textMuted, modifier = Modifier.size(18.dp))
+        MarkdownText(announcement.body)
+
+        announcement.media.imageUrl?.takeIf { it.isNotBlank() }?.let { url ->
+            AsyncImage(
+                model = url,
+                contentDescription = announcement.title,
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 140.dp, max = 280.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color.Black.copy(alpha = 0.25f))
+                    .clickable { onOpenUrl(url) },
+            )
+        }
+
+        announcement.media.videoUrl?.takeIf { it.isNotBlank() }?.let { url ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color.White.copy(alpha = 0.04f))
+                    .clickable { onOpenUrl(url) }
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Icon(Icons.Default.PlayCircle, contentDescription = null, tint = AppColors.accent, modifier = Modifier.size(26.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Watch video", color = AppColors.text, fontWeight = FontWeight.Medium, fontSize = 13.sp)
+                    Text(url, color = AppColors.textDim, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
+        }
 
-            announcement.poll?.takeIf { it.options.isNotEmpty() }?.let { poll ->
-                AnnouncementPollView(poll = poll, onVote = onPollVote)
-            }
+        announcement.poll?.takeIf { it.options.isNotEmpty() }?.let { poll ->
+            AnnouncementPollView(poll = poll, onVote = onPollVote)
+        }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedButton(onClick = onUpvote) {
-                    Icon(
-                        Icons.Default.Favorite,
-                        contentDescription = null,
-                        tint = if (announcement.upvoted) Color(0xFFFF5A7D) else AppColors.textMuted,
-                        modifier = Modifier.size(18.dp),
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(
+                        if (announcement.upvoted) Color(0xFFFF5A7D).copy(alpha = 0.14f)
+                        else Color.White.copy(alpha = 0.05f),
                     )
-                    Spacer(Modifier.width(6.dp))
-                    Text("${announcement.upvoteCount}", color = AppColors.text)
-                }
-                if (!announcement.read) {
-                    Text(
-                        "NEW",
-                        color = Color.White,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(Color(0xFFE50914))
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
-                    )
-                }
+                    .clickable(onClick = onUpvote)
+                    .padding(horizontal = 12.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    Icons.Default.Favorite,
+                    contentDescription = null,
+                    tint = if (announcement.upvoted) Color(0xFFFF5A7D) else AppColors.textDim,
+                    modifier = Modifier.size(15.dp),
+                )
+                Spacer(Modifier.width(6.dp))
+                Text("${announcement.upvoteCount}", color = AppColors.text, fontSize = 13.sp)
             }
         }
     }

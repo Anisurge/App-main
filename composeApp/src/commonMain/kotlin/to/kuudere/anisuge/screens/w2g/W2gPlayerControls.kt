@@ -83,11 +83,15 @@ fun W2gPlayerControls(
     showFullscreenButton: Boolean = com.r3ap3redit.anisurgex.platform.isDesktopPlatform,
     compactControls: Boolean = false,
     showMediaControls: Boolean = true,
+    /** When true (room chat open), keep transport chrome visible so host controls don't vanish. */
+    keepChromeVisible: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
-    val hideDelayMillis = 1500L
-    val pointerMoveThrottleMillis = 250L
-    val controlsPinned = !isFullscreen
+    val hideDelayMillis =
+        if (com.r3ap3redit.anisurgex.platform.isDesktopPlatform) 4000L else 2500L
+    val pointerMoveThrottleMillis = 180L
+    // Pin chrome when windowed, when chat is open, or while host is scrubbing/loading.
+    val controlsPinned = !isFullscreen || keepChromeVisible
     var controlsVisible by remember { mutableStateOf(true) }
     var isSeeking by remember { mutableStateOf(false) }
     var seekValue by remember { mutableStateOf(0f) }
@@ -99,10 +103,18 @@ fun W2gPlayerControls(
     val isLoading =
         playerState.isBuffering || (!playerState.isPlaying && playerState.duration <= 0.0) || expectedPosition != null
 
-    fun shouldKeepControlsVisible(): Boolean = controlsPinned || isSeeking || isLoading
+    fun shouldKeepControlsVisible(): Boolean =
+        controlsPinned || isSeeking || isLoading || keepChromeVisible
     fun recordInteraction(forceShow: Boolean = true) {
         lastInteractionAt = Clock.System.now().toEpochMilliseconds()
         if (forceShow) controlsVisible = true
+    }
+
+    LaunchedEffect(keepChromeVisible) {
+        if (keepChromeVisible) {
+            controlsVisible = true
+            recordInteraction(forceShow = true)
+        }
     }
 
     // Clear expected position when actual catches up
@@ -142,7 +154,7 @@ fun W2gPlayerControls(
     }
 
     // Single auto-hide owner with final-state guards.
-    LaunchedEffect(lastInteractionAt, playerState.isLocked, isSeeking, isLoading) {
+    LaunchedEffect(lastInteractionAt, playerState.isLocked, isSeeking, isLoading, keepChromeVisible, controlsPinned) {
         if (shouldKeepControlsVisible()) {
             controlsVisible = true
             return@LaunchedEffect
@@ -196,11 +208,15 @@ fun W2gPlayerControls(
                 awaitPointerEventScope {
                     while (true) {
                         val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Main)
-                        if (event.type == androidx.compose.ui.input.pointer.PointerEventType.Move) {
+                        if (event.type == androidx.compose.ui.input.pointer.PointerEventType.Move ||
+                            event.type == androidx.compose.ui.input.pointer.PointerEventType.Enter ||
+                            event.type == androidx.compose.ui.input.pointer.PointerEventType.Press
+                        ) {
                             val now = Clock.System.now().toEpochMilliseconds()
                             if (now - lastPointerMoveWakeAt >= pointerMoveThrottleMillis) {
                                 lastPointerMoveWakeAt = now
-                                recordInteraction(forceShow = !controlsVisible)
+                                // Always re-show chrome — host transport must not depend on chat being open.
+                                recordInteraction(forceShow = true)
                             }
                         }
                     }
@@ -359,10 +375,8 @@ fun W2gPlayerControls(
                 )
             }
     ) {
-        // Desktop-only: hide the OS cursor when controls are hidden.
-        com.r3ap3redit.anisurgex.platform.SyncCursorHidden(
-            hidden = com.r3ap3redit.anisurgex.platform.isDesktopPlatform && !controlsPinned && !controlsVisible
-        )
+        // Desktop: never hide OS cursor (invisible pointer + settings sheets = bad UX).
+        com.r3ap3redit.anisurgex.platform.SyncCursorHidden(hidden = false)
 
         // Double Tap Seek Animation Overlay
         DoubleTapSeekOverlay(
@@ -417,27 +431,38 @@ fun W2gPlayerControls(
                             Row(
                                 Modifier
                                     .fillMaxWidth()
-                                    .then(if (isFullscreen) Modifier.windowInsetsPadding(WindowInsets.safeDrawing) else Modifier)
-                                    .padding(horizontal = 8.dp, vertical = 12.dp),
+                                    // Fullscreen: hug the top edge so − □ × sit in the true title strip.
+                                    .then(
+                                        if (isFullscreen) Modifier.windowInsetsPadding(WindowInsets.safeDrawing)
+                                        else Modifier
+                                    )
+                                    .padding(
+                                        horizontal = 8.dp,
+                                        vertical = if (isFullscreen) 6.dp else 10.dp,
+                                    ),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 if (title.isNotEmpty()) {
                                     Text(
                                         text = title,
                                         color = Color.White,
-                                        fontSize = 16.sp,
+                                        fontSize = 15.sp,
                                         fontWeight = FontWeight.Medium,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f).padding(horizontal = 12.dp)
+                                        modifier = Modifier.weight(1f).padding(horizontal = 8.dp)
                                     )
                                 } else {
                                     Spacer(Modifier.weight(1f))
                                 }
 
-                                com.r3ap3redit.anisurgex.platform.WindowManagementButtons(
-                                    onClose = onExit
-                                )
+                                // Only when the player owns the full window — otherwise TopAppBar
+                                // holds − □ × so they never float mid-video over the room chrome.
+                                if (isFullscreen && com.r3ap3redit.anisurgex.platform.isDesktopPlatform) {
+                                    com.r3ap3redit.anisurgex.platform.WindowManagementButtons(
+                                        onClose = onExit
+                                    )
+                                }
                             }
                         }
                     }

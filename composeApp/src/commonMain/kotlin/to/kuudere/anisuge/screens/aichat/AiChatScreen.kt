@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -132,32 +133,38 @@ fun AiChatScreen(
                 onExit = onExit,
             )
 
-            // ── Messages List ─────────────────────────────────────────────────
-            LazyColumn(
-                modifier = Modifier
+            // ── Messages List (centered column on wide desktop) ───────────────
+            val contentMax = if (com.r3ap3redit.anisurgex.platform.isDesktopPlatform) 720.dp else 2000.dp
+            Box(
+                Modifier
                     .weight(1f)
                     .fillMaxWidth(),
-                state = listState,
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                contentAlignment = Alignment.TopCenter,
             ) {
-                // Welcome message when empty
-                if (state.messages.isEmpty() && !state.streaming) {
-                    item {
-                        WelcomeCard(onSuggestionClick = { suggestion ->
-                            viewModel.sendMessage(suggestion)
-                        })
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = contentMax),
+                    state = listState,
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    if (state.messages.isEmpty() && !state.streaming) {
+                        item {
+                            WelcomeCard(onSuggestionClick = { suggestion ->
+                                viewModel.sendMessage(suggestion)
+                            })
+                        }
                     }
-                }
 
-                items(state.messages, key = { it.id }) { msg ->
-                    MessageBubble(msg = msg, onAnimeClick = onAnimeClick)
-                }
+                    items(state.messages, key = { it.id }) { msg ->
+                        MessageBubble(msg = msg, onAnimeClick = onAnimeClick)
+                    }
 
-                // Streaming bubble
-                if (state.streaming) {
-                    item(key = "streaming") {
-                        StreamingBubble(text = state.streamingText)
+                    if (state.streaming) {
+                        item(key = "streaming") {
+                            StreamingBubble(text = state.streamingText)
+                        }
                     }
                 }
             }
@@ -526,72 +533,73 @@ private fun StreamingBubble(text: String) {
     }
 }
 
-// ── Welcome Card ──────────────────────────────────────────────────────────────
+// ── Welcome (minimal) ─────────────────────────────────────────────────────────
 
 @Composable
 private fun WelcomeCard(onSuggestionClick: (String) -> Unit) {
-    Box(
+    val suggestions = listOf(
+        "Recommend something similar to what I'm watching",
+        "What's trending in anime right now?",
+        "I finished my current show. What next?",
+        "Tell me about a classic 90s anime",
+    )
+
+    Column(
         Modifier
             .fillMaxWidth()
-            .padding(vertical = 24.dp),
-        contentAlignment = Alignment.Center,
+            .padding(top = 48.dp, bottom = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(
-                Modifier
-                    .size(72.dp)
-                    .background(
-                        Brush.linearGradient(listOf(AiAccent, AiAccentLight)),
-                        CircleShape,
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    Icons.Default.AutoAwesome,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(36.dp),
-                )
-            }
-            Spacer(Modifier.height(16.dp))
-            Text(
-                "Hey! I'm Surge AI ✨",
-                color = TextPrimary,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold,
+        Box(
+            Modifier
+                .size(56.dp)
+                .background(AiAccent.copy(alpha = 0.18f), CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                Icons.Default.AutoAwesome,
+                contentDescription = null,
+                tint = AiAccentLight,
+                modifier = Modifier.size(26.dp),
             )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                "I know your watchlist and what you're watching.\nAsk me for recommendations, discuss anime,\nor get help navigating Anisurge.",
-                color = TextSecondary,
-                fontSize = 13.sp,
-                textAlign = TextAlign.Center,
-                lineHeight = 20.sp,
-            )
-            Spacer(Modifier.height(20.dp))
+        }
+        Spacer(Modifier.height(16.dp))
+        Text(
+            "Surge AI",
+            color = TextPrimary,
+            fontSize = 20.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            "Recommendations, watchlist help, and anime Q&A.",
+            color = TextSecondary,
+            fontSize = 13.sp,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.widthIn(max = 360.dp),
+        )
+        Spacer(Modifier.height(28.dp))
 
-            // Suggestion chips
-            val suggestions = listOf(
-                "Recommend something similar to what I'm watching",
-                "What's trending in anime right now?",
-                "I finished my current show. What next?",
-                "Tell me about a classic 90s anime",
-            )
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                suggestions.forEach { suggestion ->
-                    Box(
-                        Modifier
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(AiAccent.copy(alpha = 0.12f))
-                            .clickable { onSuggestionClick(suggestion) }
-                            .padding(horizontal = 14.dp, vertical = 8.dp)
-                    ) {
-                        Text(
-                            text = suggestion,
-                            color = AiAccentLight,
-                            fontSize = 13.sp,
-                        )
-                    }
+        Column(
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth(),
+        ) {
+            suggestions.forEach { prompt ->
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(Color.White.copy(alpha = 0.04f))
+                        .clickable { onSuggestionClick(prompt) }
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                ) {
+                    Text(
+                        prompt,
+                        color = TextPrimary.copy(alpha = 0.9f),
+                        fontSize = 13.sp,
+                        maxLines = 2,
+                        lineHeight = 18.sp,
+                    )
                 }
             }
         }
@@ -607,12 +615,14 @@ private fun AiChatInput(
     enabled: Boolean,
     onSend: () -> Unit,
 ) {
+    val contentMax = if (com.r3ap3redit.anisurgex.platform.isDesktopPlatform) 720.dp else 2000.dp
     Column(
         Modifier
             .fillMaxWidth()
             .background(TopBarBg)
             .imePadding()
-            .windowInsetsPadding(WindowInsets.navigationBars)
+            .windowInsetsPadding(WindowInsets.navigationBars),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
             Modifier
@@ -623,9 +633,10 @@ private fun AiChatInput(
         Row(
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .widthIn(max = contentMax)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.Bottom,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             OutlinedTextField(
                 value = value,
@@ -633,7 +644,7 @@ private fun AiChatInput(
                 modifier = Modifier.weight(1f),
                 placeholder = {
                     Text(
-                        "Ask me anything...",
+                        "Ask about anime, your watchlist, or what to watch next…",
                         color = TextSecondary,
                         fontSize = 14.sp,
                     )
@@ -645,7 +656,7 @@ private fun AiChatInput(
                     imeAction = ImeAction.Send,
                 ),
                 keyboardActions = KeyboardActions(onSend = { onSend() }),
-                shape = RoundedCornerShape(24.dp),
+                shape = RoundedCornerShape(18.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = TextPrimary,
                     unfocusedTextColor = TextPrimary,
@@ -654,7 +665,7 @@ private fun AiChatInput(
                     cursorColor = AiAccentLight,
                     disabledBorderColor = Color.White.copy(alpha = 0.06f),
                     disabledTextColor = TextSecondary,
-                    focusedContainerColor = Color.White.copy(alpha = 0.04f),
+                    focusedContainerColor = Color.White.copy(alpha = 0.05f),
                     unfocusedContainerColor = Color.White.copy(alpha = 0.04f),
                 ),
                 textStyle = MaterialTheme.typography.bodyMedium.copy(
@@ -663,7 +674,6 @@ private fun AiChatInput(
                 ),
             )
 
-            // Send button
             Box(
                 Modifier
                     .size(48.dp)
@@ -672,7 +682,12 @@ private fun AiChatInput(
                         if (enabled && value.isNotBlank())
                             Brush.linearGradient(listOf(AiAccent, AiAccentLight))
                         else
-                            Brush.linearGradient(listOf(Color.White.copy(alpha = 0.07f), Color.White.copy(alpha = 0.07f)))
+                            Brush.linearGradient(
+                                listOf(
+                                    Color.White.copy(alpha = 0.07f),
+                                    Color.White.copy(alpha = 0.07f),
+                                ),
+                            ),
                     ),
                 contentAlignment = Alignment.Center,
             ) {

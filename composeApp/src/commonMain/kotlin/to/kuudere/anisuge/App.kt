@@ -933,6 +933,7 @@ fun App(
                             onBuyBerries = {
                                 settingsVm.startBerryPurchase(uriHandler::openUri)
                             },
+                            onExit = onAppExit,
                         )
                     }
 
@@ -972,6 +973,7 @@ fun App(
                             viewModel = w2gVm,
                             userId = currentUserProfile?.effectiveId,
                             onBack = { navController.popBackStack() },
+                            onExit = onAppExit,
                         )
                     }
 

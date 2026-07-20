@@ -63,6 +63,7 @@ import com.r3ap3redit.anisurgex.theme.AppColors
 private val CardShape = RoundedCornerShape(16.dp)
 private val ButtonShape = RoundedCornerShape(12.dp)
 private val FieldShape = RoundedCornerShape(12.dp)
+private val IconBadgeShape = RoundedCornerShape(12.dp)
 
 @Composable
 fun SecurityTab(
@@ -97,26 +98,13 @@ fun SecurityTab(
 
     // Parent Settings already scrolls — no nested verticalScroll.
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        // Header
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(
-                "Security",
-                color = AppColors.text,
-                fontSize = 22.sp,
-                fontWeight = FontWeight.Bold,
-            )
-            Text(
-                "Protect this device and your account. Both features are optional.",
-                color = AppColors.textMuted,
-                fontSize = 13.sp,
-                lineHeight = 18.sp,
-            )
-        }
+        SettingsPageHeader(
+            title = "Security",
+            subtitle = "Device lock and two-factor authentication — both optional",
+        )
 
         // ── Device lock ───────────────────────────────────────────────────
         SectionHeader(icon = Icons.Default.Fingerprint, title = "Device lock")
@@ -541,12 +529,12 @@ private fun ToggleRow(
     ) {
         Box(
             modifier = Modifier
-                .size(40.dp)
-                .clip(CircleShape)
-                .background(AppColors.accent.copy(alpha = 0.14f)),
+                .size(36.dp)
+                .clip(IconBadgeShape)
+                .background(AppColors.accent.copy(alpha = if (AppColors.isDark) 0.22f else 0.14f)),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(icon, contentDescription = null, tint = AppColors.accent, modifier = Modifier.size(20.dp))
+            Icon(icon, contentDescription = null, tint = AppColors.accent, modifier = Modifier.size(18.dp))
         }
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
