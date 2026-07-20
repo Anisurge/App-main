@@ -1,5 +1,6 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import org.gradle.api.tasks.bundling.Zip
+import java.io.File
 import java.util.Properties
 
 val keystorePropertiesFile = rootProject.file("key.properties")
@@ -685,10 +686,18 @@ tasks.register("createWindowsPortableZip") {
                 into(resourcesDir)
             }
         }
-        // Single copy at zip root — LibMpv probes next to AniSurgeX.exe / user.dir
+        // All native Windows libs at zip root + app/ (LibMpv probes next to AniSurgeX.exe / user.dir)
+        val nativeDir = project.file("src/desktopMain/resources/native")
+        val winNatives = nativeDir.listFiles { f ->
+            f.isFile && (f.name.endsWith(".dll", ignoreCase = true) || f.name.equals("ffmpeg.exe", ignoreCase = true))
+        }?.toList().orEmpty().ifEmpty { listOf(mpvDll) }
         copy {
-            from(mpvDll)
+            from(winNatives)
             into(stage)
+        }
+        copy {
+            from(winNatives)
+            into(appDir)
         }
 
         // Native PE launcher (cross-built on Linux via zig). jpackage packageExe still
@@ -815,9 +824,86 @@ tasks.register("createWindowsPortableZip") {
 }
 
 // Keep ~113MB mpv-2.dll out of the desktop JAR (Linux DEB/RPM/AppImage bloat).
-// Windows portable copies it from source; LibMpv also probes zip-root / app/.
+// Windows jpackage MSI/EXE/portable must still get the DLLs next to AniSurgeX.exe —
+// see injectWindowsNativeLibs below (createDistributable / package*).
 tasks.matching { it.name == "desktopProcessResources" }.configureEach {
     (this as? org.gradle.language.jvm.tasks.ProcessResources)?.exclude("native/**/*.dll", "native/**/*.so", "native/**/*.dylib")
+}
+
+/**
+ * Copy libmpv (+ companion DLLs / ffmpeg.exe) into the Windows jpackage app image.
+ *
+ * CI downloads them into `src/desktopMain/resources/native/` before package, but
+ * [desktopProcessResources] excludes them from the JAR so Linux packages stay lean.
+ * Without this inject step, MSI/EXE/portable zip ship with no player (Video player unavailable).
+ */
+fun Project.injectWindowsNativeLibs(appImageRoot: File) {
+    if (!appImageRoot.isDirectory) return
+    val nativeDir = file("src/desktopMain/resources/native")
+    if (!nativeDir.isDirectory) {
+        logger.warn("[injectWindowsNativeLibs] missing $nativeDir — Windows builds need mpv-2.dll (see native/README.txt)")
+        return
+    }
+    val dlls = nativeDir.listFiles { f ->
+        f.isFile && (f.name.endsWith(".dll", ignoreCase = true) || f.name.equals("ffmpeg.exe", ignoreCase = true))
+    }.orEmpty()
+    if (dlls.isEmpty()) {
+        logger.warn("[injectWindowsNativeLibs] no DLLs in $nativeDir — playback will fail on Windows")
+        return
+    }
+    // jpackage layout: AniSurgeX/AniSurgeX.exe + AniSurgeX/app/ + AniSurgeX/runtime/
+    copy {
+        from(dlls)
+        into(appImageRoot)
+    }
+    // Also under app/ and app/resources (LibMpv probes java.home/../app and resources.dir)
+    val appDir = appImageRoot.resolve("app")
+    if (appDir.isDirectory) {
+        copy {
+            from(dlls)
+            into(appDir)
+        }
+        val resourcesDir = appDir.resolve("resources")
+        resourcesDir.mkdirs()
+        copy {
+            from(dlls)
+            into(resourcesDir)
+        }
+    }
+    val names = dlls.map { it.name }.sorted().joinToString(", ")
+    logger.lifecycle("[injectWindowsNativeLibs] copied ${dlls.size} native file(s) into ${appImageRoot.name}: $names")
+}
+
+// After createDistributable (and package tasks that rebuild the image), inject Windows natives.
+tasks.matching {
+    it.name == "createDistributable" ||
+        it.name == "packageMsi" ||
+        it.name == "packageExe" ||
+        it.name == "packageReleaseMsi" ||
+        it.name == "packageReleaseExe"
+}.configureEach {
+    doLast {
+        val osName = System.getProperty("os.name").lowercase()
+        if ("win" !in osName) return@doLast
+        val roots = listOf(
+            layout.buildDirectory.get().asFile.resolve("compose/binaries/main/app/AniSurgeX"),
+            layout.buildDirectory.get().asFile.resolve("compose/binaries/main/app/Anisurge"),
+        )
+        roots.filter { it.isDirectory }.forEach { project.injectWindowsNativeLibs(it) }
+    }
+}
+
+// Portable zip is built from the app image — ensure natives are present before zipping.
+tasks.named("createPortableZip").configure {
+    doFirst {
+        val osName = System.getProperty("os.name").lowercase()
+        if ("win" !in osName) return@doFirst
+        val roots = listOf(
+            layout.buildDirectory.get().asFile.resolve("compose/binaries/main/app/AniSurgeX"),
+            layout.buildDirectory.get().asFile.resolve("compose/binaries/main/app/Anisurge"),
+        )
+        roots.filter { it.isDirectory }.forEach { project.injectWindowsNativeLibs(it) }
+    }
 }
 
 val linux = System.getProperty("os.name").lowercase().let { "linux" in it }

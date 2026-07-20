@@ -6573,25 +6573,28 @@ private fun ProfileTab(
             Box(modifier = Modifier.fillMaxWidth().height(200.dp), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = AppColors.accent, strokeWidth = 2.dp)
             }
-        } else if (uiState.errorMessage != null && uiState.userProfile == null) {
-            Box(modifier = Modifier.fillMaxWidth().height(200.dp), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(uiState.errorMessage, color = MUTED, textAlign = TextAlign.Center)
-                    Spacer(Modifier.height(16.dp))
-                    Button(
-                        onClick = onRetry,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = AppColors.accent,
-                            contentColor = AppColors.onAccent,
-                        ),
-                    ) {
-                        Text("Retry")
+        } else if (!uiState.isSignedIn || uiState.userProfile == null) {
+            // Prefer signed-out CTA over raw BFF host / transport error strings.
+            if (uiState.errorMessage != null && uiState.isSignedIn) {
+                Box(modifier = Modifier.fillMaxWidth().height(200.dp), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(uiState.errorMessage, color = MUTED, textAlign = TextAlign.Center)
+                        Spacer(Modifier.height(16.dp))
+                        Button(
+                            onClick = onRetry,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = AppColors.accent,
+                                contentColor = AppColors.onAccent,
+                            ),
+                        ) {
+                            Text("Retry")
+                        }
                     }
                 }
-            }
-        } else if (uiState.userProfile == null) {
-            Box(modifier = Modifier.fillMaxWidth().height(200.dp), contentAlignment = Alignment.Center) {
-                Text("Please log in to view your profile", color = MUTED)
+            } else {
+                Box(modifier = Modifier.fillMaxWidth().height(200.dp), contentAlignment = Alignment.Center) {
+                    Text("Please log in to view your profile", color = MUTED)
+                }
             }
         } else if (uiState.showProfileAccount) {
             ProfileAccountSection(
@@ -6834,8 +6837,25 @@ private fun MobileProfileContent(
         Box(modifier = Modifier.fillMaxWidth().height(200.dp), contentAlignment = Alignment.Center) {
             CircularProgressIndicator(color = Color.White)
         }
-    } else if (uiState.userProfile != null) {
-        val user = uiState.userProfile
+    } else if (!uiState.isSignedIn || uiState.userProfile == null) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 48.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                if (uiState.isSignedIn && uiState.errorMessage != null) {
+                    Text(uiState.errorMessage, color = MUTED, textAlign = TextAlign.Center)
+                    Spacer(Modifier.height(16.dp))
+                    Button(onClick = onRetry) { Text("Retry") }
+                } else {
+                    Text("Please log in to view your profile", color = MUTED)
+                }
+            }
+        }
+    } else {
+        val user = uiState.userProfile!!
         Column(modifier = Modifier.fillMaxWidth()) {
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -6969,15 +6989,6 @@ private fun MobileProfileContent(
                 }
             }
 
-        }
-    } else {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 48.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text("Failed to load profile", color = Color(0xFFBF80FF))
         }
     }
 }

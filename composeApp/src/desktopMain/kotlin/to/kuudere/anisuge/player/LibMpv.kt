@@ -3,6 +3,7 @@ package com.r3ap3redit.anisurgex.player
 import com.sun.jna.Library
 import com.sun.jna.Native
 import com.sun.jna.Pointer
+import java.io.File
 
 @com.sun.jna.Structure.FieldOrder("type", "data")
 open class mpv_render_param : com.sun.jna.Structure() {
@@ -94,32 +95,55 @@ internal interface LibMpv : Library {
             val osName = System.getProperty("os.name").lowercase()
 
             // 1a. Windows: next to the app (jpackage layout), PATH dirs, and common install spots.
+            // CI injects mpv-2.dll (and companion DLLs) next to AniSurgeX.exe, under app/, and app/resources/.
             if ("win" in osName) {
+                val dllNames = listOf("mpv-2.dll", "libmpv-2.dll", "mpv.dll", "libmpv.dll")
+                fun File.withDlls(): List<String> = dllNames.map { resolve(it).absolutePath }
                 val winCandidates = buildList {
-                    // jpackage: app/ + app/runtime/bin/ + cwd
-                    System.getProperty("compose.application.resources.dir")?.let { add(java.io.File(it, "mpv-2.dll").absolutePath) }
-                    val appHome = System.getProperty("java.home")
-                    if (appHome != null) {
-                        add(java.io.File(appHome, "bin/mpv-2.dll").absolutePath)
-                        add(java.io.File(appHome, "../app/mpv-2.dll").absolutePath)
-                        add(java.io.File(appHome, "../app/lib/mpv-2.dll").absolutePath)
+                    System.getProperty("compose.application.resources.dir")?.let { res ->
+                        addAll(java.io.File(res).withDlls())
                     }
-                    System.getProperty("user.dir")?.let {
-                        add(java.io.File(it, "mpv-2.dll").absolutePath)
-                        add(java.io.File(it, "app/mpv-2.dll").absolutePath)
-                        add(java.io.File(it, "native/mpv-2.dll").absolutePath)
+                    val appHome = System.getProperty("java.home") // …/runtime
+                    if (appHome != null) {
+                        val home = java.io.File(appHome)
+                        addAll(home.resolve("bin").withDlls())
+                        addAll(home.resolve("..").withDlls()) // next to runtime/ = app image root
+                        addAll(home.resolve("../app").withDlls())
+                        addAll(home.resolve("../app/resources").withDlls())
+                        addAll(home.resolve("../app/lib").withDlls())
+                    }
+                    // jpackage / portable: working directory is often the install root
+                    System.getProperty("user.dir")?.let { dir ->
+                        val d = java.io.File(dir)
+                        addAll(d.withDlls())
+                        addAll(d.resolve("app").withDlls())
+                        addAll(d.resolve("app/resources").withDlls())
+                        addAll(d.resolve("native").withDlls())
+                    }
+                    // Code source of our classes (…/app/*.jar) → app dir and parent (install root)
+                    runCatching {
+                        val codeSource = LibMpv::class.java.protectionDomain?.codeSource?.location
+                        val jarOrDir = codeSource?.toURI()?.let { java.io.File(it) }
+                        val appJarDir = jarOrDir?.parentFile // …/app
+                        if (appJarDir != null) {
+                            addAll(appJarDir.withDlls())
+                            addAll(appJarDir.resolve("resources").withDlls())
+                            appJarDir.parentFile?.let { addAll(it.withDlls()) }
+                        }
                     }
                     System.getenv("PATH")
                         ?.split(';', ignoreCase = false)
                         ?.filter { it.isNotBlank() }
-                        ?.forEach { dir ->
-                            add(java.io.File(dir, "mpv-2.dll").absolutePath)
-                            add(java.io.File(dir, "mpv.dll").absolutePath)
-                        }
+                        ?.forEach { dir -> addAll(java.io.File(dir).withDlls()) }
                     System.getenv("ProgramFiles")?.let {
-                        add("$it/mpv/mpv-2.dll")
-                        add("$it/Anisurge/mpv-2.dll")
-                        add("$it/AniSurgeX/mpv-2.dll")
+                        addAll(java.io.File("$it/mpv").withDlls())
+                        addAll(java.io.File("$it/Anisurge").withDlls())
+                        addAll(java.io.File("$it/AniSurgeX").withDlls())
+                    }
+                    System.getenv("LOCALAPPDATA")?.let {
+                        // per-user jpackage install default
+                        addAll(java.io.File("$it/AniSurgeX").withDlls())
+                        addAll(java.io.File("$it/Programs/AniSurgeX").withDlls())
                     }
                 }
                 for (path in winCandidates.distinct()) {
@@ -130,7 +154,7 @@ internal interface LibMpv : Library {
                         }
                     }
                 }
-                println("[LibMpv] no Windows mpv-2.dll found beside app — place native/mpv-2.dll in resources")
+                println("[LibMpv] no Windows mpv-2.dll found beside app — reinstall or place mpv-2.dll next to AniSurgeX.exe")
             }
 
             // 1b. Linux: distro packages rarely expose unversioned libmpv.so to the dynamic

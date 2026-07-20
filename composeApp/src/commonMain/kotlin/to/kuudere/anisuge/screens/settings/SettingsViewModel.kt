@@ -1546,6 +1546,20 @@ class SettingsViewModel(
     // Profile
     fun loadUserProfile() {
         viewModelScope.launch {
+            // Guest / no session: never surface raw hostnames or BFF transport errors.
+            if (authService.authState.value !is SessionCheckResult.Valid) {
+                _uiState.update {
+                    it.copy(
+                        isLoadingProfile = false,
+                        isOffline = false,
+                        userProfile = null,
+                        isSignedIn = false,
+                        // Clear prior BFF errors so Profile shows "Please log in", not a snackbar host.
+                        errorMessage = null,
+                    )
+                }
+                return@launch
+            }
             _uiState.update { it.copy(isLoadingProfile = true, isOffline = false) }
             bffMeService.fetchMe().fold(
                 onSuccess = { profile ->
@@ -1555,6 +1569,7 @@ class SettingsViewModel(
                             shopCoins = profile.coins,
                             isLoadingProfile = false,
                             isOffline = false,
+                            errorMessage = null,
                             usernameDraft = if (it.showProfileAccount) it.usernameDraft else profile.username.orEmpty(),
                             bioDraft = if (it.showProfileAccount) it.bioDraft else profile.bio.orEmpty(),
                             websiteDraft = if (it.showProfileAccount) it.websiteDraft else profile.website.orEmpty(),
@@ -1566,12 +1581,22 @@ class SettingsViewModel(
                     }
                 },
                 onFailure = { e ->
+                    val offline = e.isNetworkError()
+                    val notSignedIn = e.message?.contains("Not signed in", ignoreCase = true) == true
                     _uiState.update {
                         it.copy(
                             isLoadingProfile = false,
-                            isOffline = e.isNetworkError(),
-                            errorMessage = if (e.isNetworkError()) null else (e.message
-                                ?: "Failed to load user profile"),
+                            isOffline = offline,
+                            // Offline → OfflineState UI; guest → login prompt; else human message.
+                            errorMessage = when {
+                                offline || notSignedIn -> null
+                                else -> e.message?.takeIf { msg ->
+                                    // Never flash bare hostnames in the Profile pane / snackbar.
+                                    !msg.matches(Regex("""(?i)^([a-z0-9-]+\.)+[a-z]{2,}$"""))
+                                } ?: "Failed to load user profile"
+                            },
+                            userProfile = if (notSignedIn) null else it.userProfile,
+                            isSignedIn = if (notSignedIn) false else it.isSignedIn,
                         )
                     }
                 },
