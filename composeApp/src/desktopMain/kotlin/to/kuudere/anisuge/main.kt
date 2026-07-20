@@ -1,13 +1,17 @@
 package com.r3ap3redit.anisurgex
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import com.r3ap3redit.anisurgex.platform.LocalWindowScope
 import com.r3ap3redit.anisurgex.platform.LocalWindowState
+import com.r3ap3redit.anisurgex.platform.centerWindowOnScreen
 import anisurge.composeapp.generated.resources.Res
 import anisurge.composeapp.generated.resources.logo
 import org.jetbrains.compose.resources.painterResource
@@ -55,7 +59,12 @@ fun main() = application {
         exitApplication()
     }
 
-    val windowState = rememberWindowState(size = DpSize(1280.dp, 800.dp))
+    // Start floating and centered — not maximized/fullscreen. Hard-coded (0,0) on
+    // multi-monitor / high-DPI Windows looks like a full-screen strip shifted right.
+    val windowState = rememberWindowState(
+        position = WindowPosition.Aligned(Alignment.Center),
+        size = DpSize(1280.dp, 800.dp),
+    )
     Window(
         onCloseRequest = ::exitWithCleanup,
         title = "Anisurge",
@@ -70,6 +79,16 @@ fun main() = application {
             window.contentPane.background = java.awt.Color(0x0A, 0x0A, 0x0A)
             window.background = java.awt.Color(0x0A, 0x0A, 0x0A)
         } catch (_: Exception) {
+        }
+        // Second pass: AWT center on the monitor that hosts the window (DPI-safe).
+        LaunchedEffect(Unit) {
+            try {
+                // Prefer pixel size already applied by Compose; fall back to defaults.
+                val w = window.width.takeIf { it > 100 } ?: 1280
+                val h = window.height.takeIf { it > 100 } ?: 800
+                centerWindowOnScreen(window, w, h)
+            } catch (_: Exception) {
+            }
         }
         CompositionLocalProvider(
             LocalWindowScope provides this,

@@ -58,22 +58,51 @@ private fun AwtWindow.asFrame(): Frame? = this as? Frame
 private fun isWindowsOs(): Boolean =
     System.getProperty("os.name").orEmpty().lowercase().contains("win")
 
-/** Screen work area (full screen minus taskbar/dock insets). */
-private fun workAreaBounds(): Rectangle {
-    val ge = GraphicsEnvironment.getLocalGraphicsEnvironment()
-    val gc = ge.defaultScreenDevice.defaultConfiguration
+/**
+ * Screen work area (full display bounds minus taskbar/dock insets).
+ *
+ * Prefer the [window]'s current [java.awt.GraphicsConfiguration] so multi-monitor
+ * and Windows per-monitor DPI don't maximize onto the wrong screen or offset
+ * the frame to the right of the usable area.
+ */
+private fun workAreaBounds(window: AwtWindow? = null): Rectangle {
+    val gc = try {
+        window?.graphicsConfiguration
+    } catch (_: Exception) {
+        null
+    } ?: GraphicsEnvironment.getLocalGraphicsEnvironment().defaultScreenDevice.defaultConfiguration
+
     val screen = gc.bounds
     val insets = try {
         java.awt.Toolkit.getDefaultToolkit().getScreenInsets(gc)
     } catch (_: Exception) {
         java.awt.Insets(0, 0, 0, 0)
     }
+    // Guard against bogus insets (some hosts report full-screen insets under DPI).
+    val left = insets.left.coerceIn(0, screen.width / 4)
+    val right = insets.right.coerceIn(0, screen.width / 4)
+    val top = insets.top.coerceIn(0, screen.height / 4)
+    val bottom = insets.bottom.coerceIn(0, screen.height / 4)
     return Rectangle(
-        screen.x + insets.left,
-        screen.y + insets.top,
-        (screen.width - insets.left - insets.right).coerceAtLeast(400),
-        (screen.height - insets.top - insets.bottom).coerceAtLeast(300),
+        screen.x + left,
+        screen.y + top,
+        (screen.width - left - right).coerceAtLeast(400),
+        (screen.height - top - bottom).coerceAtLeast(300),
     )
+}
+
+/** Center a floating window on the monitor that contains [window] (or primary). */
+internal fun centerWindowOnScreen(window: AwtWindow, width: Int = window.width, height: Int = window.height) {
+    val area = workAreaBounds(window)
+    val w = width.coerceAtLeast(400).coerceAtMost(area.width)
+    val h = height.coerceAtLeast(300).coerceAtMost(area.height)
+    val x = area.x + (area.width - w) / 2
+    val y = area.y + (area.height - h) / 2
+    try {
+        window.setBounds(x, y, w, h)
+        window.revalidate()
+    } catch (_: Exception) {
+    }
 }
 
 /** True if the window is maximized via Compose placement *or* AWT extended state *or* work-area max. */
@@ -100,7 +129,7 @@ internal fun saveFloatingBounds(window: AwtWindow) {
 
 private fun windowStatePlacementIsMax(window: AwtWindow): Boolean {
     // Best-effort: if already work-area sized, don't overwrite floating snapshot
-    val wa = workAreaBounds()
+    val wa = workAreaBounds(window)
     return window.width >= wa.width - 8 &&
         window.height >= wa.height - 8 &&
         kotlin.math.abs(window.x - wa.x) <= 8 &&
@@ -128,8 +157,16 @@ internal fun restoreFloatingWindow(window: AwtWindow, windowState: WindowState) 
     val target = if (bounds != null && bounds.width > 200 && bounds.height > 150) {
         bounds
     } else {
-        // Fallback default size if we never captured floating bounds
-        Rectangle(80, 80, 1280, 800)
+        // Fallback: centered 1280×800 on the current monitor work area
+        val area = workAreaBounds(window)
+        val w = 1280.coerceAtMost(area.width)
+        val h = 800.coerceAtMost(area.height)
+        Rectangle(
+            area.x + (area.width - w) / 2,
+            area.y + (area.height - h) / 2,
+            w,
+            h,
+        )
     }
     try {
         EventQueue.invokeLater {
@@ -165,7 +202,8 @@ internal fun maximizeWindow(window: AwtWindow, windowState: WindowState) {
     }
     windowState.isMinimized = false
     val frame = window.asFrame()
-    val area = workAreaBounds()
+    // Use the monitor the window is currently on (fixes multi-monitor + DPI offset-to-right).
+    val area = workAreaBounds(window)
     try {
         if (frame != null) {
             // Un-iconify if needed
@@ -174,19 +212,23 @@ internal fun maximizeWindow(window: AwtWindow, windowState: WindowState) {
             }
         }
 
+        // Always keep Compose placement Floating — Maximized desyncs size with AWT/DWM.
+        workAreaMaximized = true
+        windowState.placement = WindowPlacement.Floating
+
         if (isWindowsOs()) {
-            // Work-area maximize only. Avoid MAXIMIZED_BOTH + Compose Maximized (Wine/DWM).
-            workAreaMaximized = true
-            windowState.placement = WindowPlacement.Floating
+            // Explicit work-area bounds for the *current* GC. Avoid MAXIMIZED_BOTH on
+            // undecorated frames (DWM/Wine often leave a strip or wrong offset).
             EventQueue.invokeLater {
                 try {
                     frame?.extendedState = Frame.NORMAL
-                    window.setBounds(area)
+                    // Re-query after EDT hop — GC may update after NORMAL.
+                    val live = workAreaBounds(window)
+                    window.setBounds(live)
                     window.revalidate()
-                    // Second pass: some hosts apply wrong size on first setBounds
                     EventQueue.invokeLater {
                         try {
-                            window.setBounds(area)
+                            window.setBounds(workAreaBounds(window))
                         } catch (_: Exception) {
                         }
                     }
@@ -194,7 +236,6 @@ internal fun maximizeWindow(window: AwtWindow, windowState: WindowState) {
                 }
             }
         } else {
-            workAreaMaximized = true
             try {
                 frame?.extendedState = Frame.MAXIMIZED_BOTH
             } catch (_: Exception) {
@@ -203,12 +244,10 @@ internal fun maximizeWindow(window: AwtWindow, windowState: WindowState) {
                 window.setBounds(area)
             } catch (_: Exception) {
             }
-            // Keep Floating so Compose doesn't re-apply a second "maximized" size.
-            windowState.placement = WindowPlacement.Floating
         }
     } catch (_: Exception) {
         try {
-            window.setBounds(area)
+            window.setBounds(workAreaBounds(window))
             workAreaMaximized = true
             windowState.placement = WindowPlacement.Floating
         } catch (_: Exception) {
@@ -271,10 +310,12 @@ actual fun DraggableWindowArea(
                         // Place window so the cursor stays near the title strip.
                         if (mouse != null) {
                             try {
-                                val w = window.width.coerceAtLeast(400)
-                                val x = (mouse.x - w / 2).coerceAtLeast(0)
-                                val y = (mouse.y - 20).coerceAtLeast(0)
-                                window.setLocation(x, y)
+                                val area = workAreaBounds(window)
+                                val w = window.width.coerceAtLeast(400).coerceAtMost(area.width)
+                                val h = window.height.coerceAtLeast(300).coerceAtMost(area.height)
+                                val x = (mouse.x - w / 2).coerceIn(area.x, area.x + area.width - w)
+                                val y = (mouse.y - 20).coerceIn(area.y, area.y + area.height - h)
+                                window.setBounds(x, y, w, h)
                             } catch (_: Exception) {
                             }
                         }
