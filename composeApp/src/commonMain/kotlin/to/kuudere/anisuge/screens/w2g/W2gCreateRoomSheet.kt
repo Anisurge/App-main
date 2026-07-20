@@ -1,5 +1,7 @@
 package com.r3ap3redit.anisurgex.screens.w2g
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -7,6 +9,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Group
@@ -31,7 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -69,6 +72,16 @@ fun W2gCreateRoomSheet(
         },
         sheetState = sheetState,
         containerColor = AppColors.surface,
+        dragHandle = {
+            Box(
+                Modifier
+                    .padding(vertical = 10.dp)
+                    .width(36.dp)
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(AppColors.border),
+            )
+        },
     ) {
         Column(
             modifier = Modifier
@@ -103,7 +116,7 @@ fun W2gCreateRoomSheet(
                 },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
-                shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(12.dp),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                 colors = createRoomFieldColors(),
             )
@@ -134,7 +147,7 @@ fun W2gCreateRoomSheet(
                 },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
-                shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(12.dp),
                 visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
                 colors = createRoomFieldColors(),
@@ -170,7 +183,7 @@ fun W2gCreateRoomSheet(
                     }
                 },
                 modifier = Modifier.fillMaxWidth().height(48.dp),
-                shape = androidx.compose.foundation.shape.RoundedCornerShape(999.dp),
+                shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = AppColors.accent,
                     contentColor = AppColors.onAccent,
@@ -199,11 +212,11 @@ private fun createRoomFieldColors() = OutlinedTextFieldDefaults.colors(
     unfocusedTextColor = AppColors.text,
     focusedLabelColor = AppColors.accent,
     unfocusedLabelColor = AppColors.textMuted,
-    focusedBorderColor = Color.Transparent,
-    unfocusedBorderColor = Color.Transparent,
+    focusedBorderColor = AppColors.accent,
+    unfocusedBorderColor = AppColors.border,
     focusedSupportingTextColor = AppColors.textDim,
     unfocusedSupportingTextColor = AppColors.textDim,
     cursorColor = AppColors.accent,
-    focusedContainerColor = Color.White.copy(alpha = 0.05f),
-    unfocusedContainerColor = Color.White.copy(alpha = 0.04f),
+    focusedContainerColor = AppColors.surfaceVariant.copy(alpha = 0.5f),
+    unfocusedContainerColor = AppColors.surfaceVariant.copy(alpha = 0.3f),
 )

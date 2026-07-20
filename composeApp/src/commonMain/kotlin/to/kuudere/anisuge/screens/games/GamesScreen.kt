@@ -186,30 +186,32 @@ private fun GamesHeader(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 8.dp),
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(onClick = onBack) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Color.White)
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = AppColors.text)
         }
+        Spacer(Modifier.width(4.dp))
         Column(Modifier.weight(1f)) {
             Text(
                 selectedGame?.title ?: "Games",
-                color = Color.White,
+                color = AppColors.text,
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
             )
             Text(
                 selectedGame?.subtitle ?: "Win and wager cosmetic Berries",
-                color = Color.White.copy(alpha = 0.55f),
+                color = AppColors.textMuted,
                 fontSize = 12.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
         BalancePill(state.status?.coins ?: 0)
+        Spacer(Modifier.width(6.dp))
         IconButton(onClick = onRefresh) {
-            Icon(Icons.Default.PlayArrow, "Refresh", tint = Color.White.copy(alpha = 0.8f))
+            Icon(Icons.Default.PlayArrow, "Refresh", tint = AppColors.textMuted, modifier = Modifier.size(20.dp))
         }
         if (com.r3ap3redit.anisurgex.platform.isDesktopPlatform) {
             com.r3ap3redit.anisurgex.platform.WindowManagementButtons(onClose = onExit)
@@ -219,19 +221,17 @@ private fun GamesHeader(
 
 @Composable
 private fun BalancePill(coins: Int) {
-    Box(
+    Row(
         modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
-            .background(Color(0x22FFFFFF))
-            .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(8.dp))
-            .padding(horizontal = 12.dp, vertical = 7.dp),
+            .clip(RoundedCornerShape(999.dp))
+            .background(AppColors.surfaceVariant.copy(alpha = 0.6f))
+            .border(1.dp, Color(0xFFFBBF24).copy(alpha = 0.35f), RoundedCornerShape(999.dp))
+            .padding(horizontal = 14.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Text(
-            "$BELI_SYMBOL${formatBerries(coins)}",
-            color = Color(0xFFFFD166),
-            fontWeight = FontWeight.Bold,
-            fontSize = 15.sp,
-        )
+        Text(BELI_SYMBOL, color = Color(0xFFFBBF24), fontWeight = FontWeight.Black, fontSize = 15.sp)
+        Text(formatBerries(coins), color = AppColors.text, fontWeight = FontWeight.Bold, fontSize = 14.sp)
     }
 }
 
@@ -249,7 +249,7 @@ private fun MessageBand(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(text, color = color, fontSize = 13.sp, modifier = Modifier.weight(1f))
-        TextButton(onClick = onDismiss) { Text("OK", color = color) }
+        TextButton(onClick = onDismiss) { Text("OK", color = color, fontWeight = FontWeight.Bold) }
     }
 }
 
@@ -263,7 +263,7 @@ private fun GamesLobby(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         StatsStrip(state)
@@ -279,11 +279,11 @@ private fun StatsStrip(state: GamesUiState) {
     val status = state.status
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        StatTile("Earned", "${BELI_SYMBOL}${formatBerries(status?.totalEarned ?: 0)}", Color(0xFF81C784), Modifier.weight(1f))
-        StatTile("Lost", "${BELI_SYMBOL}${formatBerries(status?.totalLost ?: 0)}", Color(0xFFE57373), Modifier.weight(1f))
-        StatTile("Best", "${status?.bestStreak ?: 0}", Color(0xFFFFD166), Modifier.weight(1f))
+        StatTile("Earned", "${BELI_SYMBOL}${formatBerries(status?.totalEarned ?: 0)}", Color(0xFF4ADE80), Modifier.weight(1f))
+        StatTile("Lost", "${BELI_SYMBOL}${formatBerries(status?.totalLost ?: 0)}", Color(0xFFF87171), Modifier.weight(1f))
+        StatTile("Best Streak", "${status?.bestStreak ?: 0}", Color(0xFFFBBF24), Modifier.weight(1f))
     }
 }
 
@@ -292,27 +292,40 @@ private fun BuyBerriesCard(onBuyBerries: () -> Unit) {
     Surface(
         modifier = Modifier
             .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
             .clickable(onClick = onBuyBerries),
-        color = Color(0x22FFD166),
-        shape = RoundedCornerShape(8.dp),
+        color = AppColors.surfaceVariant.copy(alpha = 0.6f),
+        shape = RoundedCornerShape(16.dp),
     ) {
         Row(
             modifier = Modifier
-                .border(1.dp, Color(0xFFFFD166).copy(alpha = 0.35f), RoundedCornerShape(8.dp))
-                .padding(14.dp),
+                .border(1.dp, Color(0xFFFBBF24).copy(alpha = 0.35f), RoundedCornerShape(16.dp))
+                .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("Need more Berries?", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                Text("Open the official checkout tied to your Anisurge account.", color = Color.White.copy(alpha = 0.62f), fontSize = 12.sp)
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFFFBBF24).copy(alpha = 0.16f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(BELI_SYMBOL, color = Color(0xFFFBBF24), fontSize = 20.sp, fontWeight = FontWeight.Black)
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("Need more Berries?", color = AppColors.text, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Text("Open checkout to top up cosmetic currency.", color = AppColors.textMuted, fontSize = 12.sp)
             }
             Button(
                 onClick = onBuyBerries,
-                shape = RoundedCornerShape(8.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFD166)),
+                shape = RoundedCornerShape(10.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color(0xFFFBBF24),
+                    contentColor = Color(0xFF18181B),
+                ),
             ) {
-                Text("Buy Berries", color = Color.Black, fontWeight = FontWeight.Bold)
+                Text("Buy Berries", fontWeight = FontWeight.Bold, fontSize = 13.sp)
             }
         }
     }
@@ -321,16 +334,21 @@ private fun BuyBerriesCard(onBuyBerries: () -> Unit) {
 @Composable
 private fun StatTile(label: String, value: String, color: Color, modifier: Modifier = Modifier) {
     Surface(
-        modifier = modifier.height(72.dp),
-        color = Color(0x14FFFFFF),
-        shape = RoundedCornerShape(8.dp),
+        modifier = modifier.height(76.dp),
+        color = AppColors.surfaceVariant.copy(alpha = 0.6f),
+        shape = RoundedCornerShape(14.dp),
     ) {
-        Column(
-            modifier = Modifier.padding(10.dp),
-            verticalArrangement = Arrangement.Center,
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .border(1.dp, AppColors.border, RoundedCornerShape(14.dp))
+                .padding(12.dp),
         ) {
-            Text(label, color = Color.White.copy(alpha = 0.55f), fontSize = 11.sp)
-            Text(value, color = color, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Column(verticalArrangement = Arrangement.Center, modifier = Modifier.fillMaxSize()) {
+                Text(label, color = AppColors.textDim, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                Spacer(Modifier.height(2.dp))
+                Text(value, color = color, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            }
         }
     }
 }
@@ -340,19 +358,24 @@ private fun ActiveSessionsStrip(state: GamesUiState) {
     val active = state.status?.activeSessions.orEmpty()
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        color = Color(0x10FFFFFF),
-        shape = RoundedCornerShape(8.dp),
+        color = AppColors.surfaceVariant.copy(alpha = 0.4f),
+        shape = RoundedCornerShape(14.dp),
     ) {
-        Column(Modifier.padding(12.dp)) {
+        Column(
+            modifier = Modifier
+                .border(1.dp, AppColors.border, RoundedCornerShape(14.dp))
+                .padding(14.dp),
+        ) {
             Text(
-                if (active.isEmpty()) "No active rounds" else "${active.size} active server round${if (active.size == 1) "" else "s"}",
-                color = Color.White,
+                if (active.isEmpty()) "No active rounds" else "${active.size} active round${if (active.size == 1) "" else "s"}",
+                color = AppColors.text,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 14.sp,
             )
+            Spacer(Modifier.height(2.dp))
             Text(
                 "Skill rounds pay Berries; paused luck games are hidden while they are tuned.",
-                color = Color.White.copy(alpha = 0.55f),
+                color = AppColors.textMuted,
                 fontSize = 12.sp,
             )
         }
@@ -362,10 +385,10 @@ private fun ActiveSessionsStrip(state: GamesUiState) {
 @Composable
 private fun ResponsiveGameGrid(onSelect: (GameKind) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val columns = if (maxWidth < 620.dp) 2 else 3
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        val columns = if (maxWidth < 640.dp) 2 else 3
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             visibleGames.chunked(columns).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
                     row.forEach { game ->
                         GameCard(game = game, modifier = Modifier.weight(1f), onClick = { onSelect(game) })
                     }
@@ -380,32 +403,33 @@ private fun ResponsiveGameGrid(onSelect: (GameKind) -> Unit) {
 private fun GameCard(game: GameKind, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Surface(
         modifier = modifier
-            .height(142.dp)
+            .height(146.dp)
+            .clip(RoundedCornerShape(16.dp))
             .clickable(onClick = onClick),
-        color = Color(0x14FFFFFF),
-        shape = RoundedCornerShape(8.dp),
+        color = AppColors.surfaceVariant.copy(alpha = 0.6f),
+        shape = RoundedCornerShape(16.dp),
     ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .border(1.dp, game.accent.copy(alpha = 0.3f), RoundedCornerShape(8.dp))
-                .padding(12.dp),
+                .border(1.dp, game.accent.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
+                .padding(14.dp),
         ) {
             Box(
                 modifier = Modifier
-                    .size(34.dp)
+                    .size(38.dp)
                     .clip(CircleShape)
-                    .background(game.accent.copy(alpha = 0.22f)),
+                    .background(game.accent.copy(alpha = 0.16f)),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(game.title.take(1), color = game.accent, fontWeight = FontWeight.Black)
+                Text(game.title.take(1), color = game.accent, fontWeight = FontWeight.Black, fontSize = 16.sp)
             }
             Column(
                 modifier = Modifier.align(Alignment.BottomStart),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
-                Text(game.title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 2)
-                Text(game.subtitle, color = Color.White.copy(alpha = 0.55f), fontSize = 11.sp, maxLines = 2)
+                Text(game.title, color = AppColors.text, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(game.subtitle, color = AppColors.textMuted, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
     }

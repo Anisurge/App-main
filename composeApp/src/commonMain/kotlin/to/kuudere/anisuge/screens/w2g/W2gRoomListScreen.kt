@@ -24,19 +24,19 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Clear
-import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material.icons.outlined.Link
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Tv
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
@@ -56,7 +56,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -183,7 +182,7 @@ fun W2gRoomListScreen(
                 .padding(horizontal = if (com.r3ap3redit.anisurgex.platform.isDesktopPlatform) 40.dp else 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            // Minimal search
+            // Search bar matching HomeScreen / Watchlist
             OutlinedTextField(
                 value = state.searchQuery,
                 onValueChange = viewModel::updateSearchQuery,
@@ -207,11 +206,11 @@ fun W2gRoomListScreen(
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = AppColors.text,
                     unfocusedTextColor = AppColors.text,
-                    focusedBorderColor = Color.Transparent,
+                    focusedBorderColor = AppColors.accent.copy(alpha = 0.5f),
                     unfocusedBorderColor = Color.Transparent,
                     cursorColor = AppColors.accent,
-                    focusedContainerColor = Color.White.copy(alpha = 0.05f),
-                    unfocusedContainerColor = Color.White.copy(alpha = 0.04f),
+                    focusedContainerColor = AppColors.surfaceVariant.copy(alpha = 0.6f),
+                    unfocusedContainerColor = AppColors.surfaceVariant.copy(alpha = 0.4f),
                 ),
             )
 
@@ -290,7 +289,7 @@ fun W2gRoomListScreen(
                     joinError = null
                 }
             },
-            title = { Text("Enter Room Password", color = AppColors.text) },
+            title = { Text("Enter room password", color = AppColors.text, fontWeight = FontWeight.SemiBold) },
             text = {
                 Column {
                     Text(
@@ -307,19 +306,20 @@ fun W2gRoomListScreen(
                             joinPassword = it
                             joinError = null
                         },
-                        label = { Text("Password") },
+                        placeholder = { Text("Password", color = AppColors.textDim) },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
                         visualTransformation = PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedTextColor = AppColors.text,
                             unfocusedTextColor = AppColors.text,
-                            focusedLabelColor = AppColors.accent,
-                            unfocusedLabelColor = AppColors.textMuted,
                             focusedBorderColor = AppColors.accent,
                             unfocusedBorderColor = AppColors.border,
                             cursorColor = AppColors.accent,
+                            focusedContainerColor = AppColors.surfaceVariant.copy(alpha = 0.5f),
+                            unfocusedContainerColor = AppColors.surfaceVariant.copy(alpha = 0.3f),
                         ),
                     )
                     joinError?.let {
@@ -338,9 +338,10 @@ fun W2gRoomListScreen(
                         }
                     },
                     enabled = !isJoiningRoom,
-                    colors = ButtonDefaults.buttonColors(containerColor = AppColors.accent),
+                    shape = RoundedCornerShape(999.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = AppColors.accent, contentColor = AppColors.onAccent),
                 ) {
-                    Text(if (isJoiningRoom) "Joining..." else "Join")
+                    Text(if (isJoiningRoom) "Joining…" else "Join", fontWeight = FontWeight.Medium)
                 }
             },
             dismissButton = {
@@ -356,6 +357,7 @@ fun W2gRoomListScreen(
                 }
             },
             containerColor = AppColors.surface,
+            shape = RoundedCornerShape(20.dp),
         )
     }
 }
@@ -375,7 +377,8 @@ private fun JoinByCodeRow(
                 .fillMaxWidth()
                 .height(48.dp)
                 .clip(RoundedCornerShape(999.dp))
-                .background(Color.White.copy(alpha = 0.04f))
+                .background(AppColors.surfaceVariant.copy(alpha = 0.4f))
+                .border(width = 1.dp, color = AppColors.border, shape = RoundedCornerShape(999.dp))
                 .padding(start = 16.dp, end = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -399,9 +402,9 @@ private fun JoinByCodeRow(
                 onClick = onJoin,
                 enabled = value.isNotBlank() && !isJoining,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = if (value.isNotBlank()) AppColors.accent else Color.White.copy(alpha = 0.08f),
+                    containerColor = if (value.isNotBlank()) AppColors.accent else AppColors.surfaceVariant.copy(alpha = 0.5f),
                     contentColor = if (value.isNotBlank()) AppColors.onAccent else AppColors.textDim,
-                    disabledContainerColor = Color.White.copy(alpha = 0.06f),
+                    disabledContainerColor = AppColors.surfaceVariant.copy(alpha = 0.3f),
                 ),
                 shape = RoundedCornerShape(999.dp),
                 contentPadding = PaddingValues(horizontal = 18.dp),
@@ -517,7 +520,7 @@ private fun EmptyRoomsState(
                 Icon(Icons.Outlined.PlayArrow, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(
-                    if (isSearching) "Create room" else "Create room",
+                    "Create room",
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 14.sp,
                 )
@@ -545,7 +548,7 @@ private fun RoomCard(
             modifier = Modifier
                 .size(64.dp)
                 .clip(RoundedCornerShape(10.dp))
-                .background(Color.White.copy(alpha = 0.1f)),
+                .background(AppColors.surface.copy(alpha = 0.8f)),
             contentAlignment = Alignment.Center,
         ) {
             val poster = room.animePoster
@@ -616,7 +619,7 @@ private fun MetaPill(text: String) {
         fontSize = 11.sp,
         modifier = Modifier
             .clip(RoundedCornerShape(6.dp))
-            .background(Color.White.copy(alpha = 0.06f))
+            .background(AppColors.surfaceVariant)
             .padding(horizontal = 8.dp, vertical = 3.dp),
     )
 }
