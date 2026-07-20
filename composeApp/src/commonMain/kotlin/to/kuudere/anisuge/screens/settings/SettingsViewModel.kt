@@ -105,7 +105,7 @@ data class SettingsUiState(
     val playerEnhancements: PlayerEnhancementSettings = PlayerEnhancementSettings.DEFAULT,
     val playerUtilities: PlayerUtilitySettings = PlayerUtilitySettings.DEFAULT,
     val floatingBottomNav: Boolean = true,
-    val liquidGlassBottomNav: Boolean = false,
+    val liquidGlassBottomNav: Boolean = true,
     val expandedHeroCarousel: Boolean = false,
     val quickActionMenu: Boolean = true,
     // Dantotsu / extra UI design tweaks

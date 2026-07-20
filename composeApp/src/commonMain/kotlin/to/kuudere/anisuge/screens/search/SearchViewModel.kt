@@ -2,6 +2,7 @@ package com.r3ap3redit.anisurgex.screens.search
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,7 +36,10 @@ class SearchViewModel(private val searchService: SearchService) : ViewModel() {
     private val _uiState = MutableStateFlow(SearchUiState())
     val uiState: StateFlow<SearchUiState> = _uiState.asStateFlow()
 
-    private var searchJob: Job? = null
+    /** Debounce for keyword typing only. */
+    private var debounceJob: Job? = null
+    /** In-flight network search (fresh or load-more). */
+    private var requestJob: Job? = null
 
     init {
         search()
@@ -51,7 +55,7 @@ class SearchViewModel(private val searchService: SearchService) : ViewModel() {
         selectedSort: String? = "Popularity",
         selectedCountry: String? = null,
     ) {
-        searchJob?.cancel()
+        debounceJob?.cancel()
         _uiState.value = _uiState.value.copy(
             keyword = keyword,
             selectedGenres = selectedGenres,
@@ -67,8 +71,8 @@ class SearchViewModel(private val searchService: SearchService) : ViewModel() {
 
     fun onKeywordChange(keyword: String) {
         _uiState.value = _uiState.value.copy(keyword = keyword)
-        searchJob?.cancel()
-        searchJob = viewModelScope.launch {
+        debounceJob?.cancel()
+        debounceJob = viewModelScope.launch {
             delay(500)
             search()
         }
@@ -129,21 +133,44 @@ class SearchViewModel(private val searchService: SearchService) : ViewModel() {
         search()
     }
 
-    fun search(loadMore: Boolean = false) = viewModelScope.launch {
-        val state = _uiState.value
+    fun search(loadMore: Boolean = false) {
         if (loadMore) {
-            if (state.isLoadingMore || !state.hasMore) return@launch
+            val state = _uiState.value
+            // Block while a fresh search is in flight (default hasMore=true would otherwise
+            // re-fetch offset 0 and append a duplicate first page).
+            if (state.isLoading || state.isLoadingMore || !state.hasMore || state.results.isEmpty()) {
+                return
+            }
+            val offset = state.currentOffset
+            // Claim the load-more slot synchronously so concurrent scroll events cannot race.
             _uiState.value = state.copy(isLoadingMore = true)
+            requestJob = viewModelScope.launch {
+                performSearch(loadMore = true, offset = offset)
+            }
         } else {
-            _uiState.value = state.copy(isLoading = true, results = emptyList(), currentOffset = 0, total = 0)
+            debounceJob?.cancel()
+            requestJob?.cancel()
+            _uiState.value = _uiState.value.copy(
+                isLoading = true,
+                isLoadingMore = false,
+                results = emptyList(),
+                currentOffset = 0,
+                total = 0,
+                hasMore = true,
+            )
+            requestJob = viewModelScope.launch {
+                performSearch(loadMore = false, offset = 0)
+            }
         }
+    }
 
+    private suspend fun performSearch(loadMore: Boolean, offset: Int) {
         val currentState = _uiState.value
         try {
             val response = searchService.search(
                 q = currentState.keyword.ifBlank { null },
                 limit = 20,
-                offset = if (loadMore) currentState.currentOffset else 0,
+                offset = offset,
                 format = SearchFiltersMapper.formatForApi(currentState.selectedType),
                 status = currentState.selectedStatus?.takeIf { it.isNotBlank() },
                 genre = SearchFiltersMapper.genresForApi(currentState.selectedGenres),
@@ -155,10 +182,20 @@ class SearchViewModel(private val searchService: SearchService) : ViewModel() {
 
             if (response != null) {
                 val newItems = response.results
-                val nextOffset = (if (loadMore) currentState.currentOffset else 0) + newItems.size
+                val merged = if (loadMore) {
+                    val existing = _uiState.value.results
+                    val seen = existing.mapTo(HashSet()) { it.animeId.ifBlank { it.activeSlug } }
+                    existing + newItems.filter { item ->
+                        val id = item.animeId.ifBlank { item.activeSlug }
+                        id.isNotBlank() && seen.add(id)
+                    }
+                } else {
+                    newItems
+                }
+                val nextOffset = offset + newItems.size
                 val total = response.total
                 _uiState.value = _uiState.value.copy(
-                    results = if (loadMore) _uiState.value.results + newItems else newItems,
+                    results = merged,
                     isLoading = false,
                     isLoadingMore = false,
                     isOffline = false,
@@ -173,6 +210,8 @@ class SearchViewModel(private val searchService: SearchService) : ViewModel() {
                     isOffline = false,
                 )
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             _uiState.value = _uiState.value.copy(
                 isLoading = false,

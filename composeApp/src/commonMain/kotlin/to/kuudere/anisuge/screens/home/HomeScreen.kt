@@ -143,6 +143,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateSetOf
 import androidx.compose.runtime.remember
@@ -150,6 +151,8 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.ui.Alignment
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -452,21 +455,42 @@ fun HomeScreen(
             } else {
                 // Mobile: Glass layout with overlapping bars
                 val density = LocalDensity.current
-                var topBarHeightPx by remember { mutableStateOf(with(density) { 76.dp.roundToPx() }) }
-                var bottomBarHeightPx by remember { mutableStateOf(with(density) { 80.dp.roundToPx() }) }
+                var topBarHeightPx by remember { mutableIntStateOf(with(density) { 76.dp.roundToPx() }) }
+                var bottomBarHeightPx by remember { mutableIntStateOf(with(density) { 80.dp.roundToPx() }) }
                 val topBarHeight = with(density) { topBarHeightPx.toDp() }
                 val bottomBarHeight = with(density) { bottomBarHeightPx.toDp() }
                 val useFloatingBottomBar = settingsState.floatingBottomNav
+                // Home hero draws under the top chrome; black→transparent scrim only after scroll.
+                var homeScrollPx by remember { mutableIntStateOf(0) }
+                val isHomeTab = currentTab == AnisugTab.Home
+                LaunchedEffect(currentTab) {
+                    if (!isHomeTab) homeScrollPx = 0
+                }
+                // 0 at top of home (no black strip), 1 once user has scrolled the feed up.
+                val targetScrim = if (isHomeTab) {
+                    (homeScrollPx / 96f).coerceIn(0f, 1f)
+                } else {
+                    1f
+                }
+                val topScrimProgress by animateFloatAsState(
+                    targetValue = targetScrim,
+                    animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+                    label = "home_top_scrim",
+                )
 
                 Box(Modifier.weight(1f).fillMaxHeight()) {
-                    // Content — padded so both bars never overlap it
+                    // Content draws under floating chrome so Haze can blur real pixels through the
+                    // liquid dock (Image 116). Do NOT reserve a bottom pad here — that left a solid
+                    // black band under the pill with nothing to blur. Scroll lists keep their own
+                    // end spacers so the last rows stay reachable above the dock.
                     Box(
                         Modifier
                             .fillMaxSize()
                             .hazeSource(state = hazeState)
                             .padding(
-                                top = topBarHeight,
-                                bottom = if (useFloatingBottomBar) 72.dp else bottomBarHeight
+                                top = if (isHomeTab) 0.dp else topBarHeight,
+                                // Full-height bar only: reserve space. Floating liquid dock: 0.
+                                bottom = if (useFloatingBottomBar) 0.dp else bottomBarHeight,
                             )
                     ) {
                         AnimatedContent(
@@ -512,12 +536,13 @@ fun HomeScreen(
                                 },
                                 onExit = onExit,
                                 onOpenLayoutEditor = onOpenLayoutEditor,
-                                initialSettingsTab = initialSettingsTab
+                                initialSettingsTab = initialSettingsTab,
+                                onHomeScrollOffsetChange = { homeScrollPx = it },
                             )
                         }
                     }
 
-                    // Top Bar — measured so content knows how tall it is
+                    // Top Bar — measured so non-home tabs know how tall it is
                     MobileTopBar(
                         avatarUrl = homeState.userProfile?.effectiveAvatar,
                         avatarFrameUrl = homeState.userProfile?.equippedFrameUrl,
@@ -540,6 +565,7 @@ fun HomeScreen(
                         announcementUnreadCount = announcementUnreadCount,
                         useQuickActionMenu = settingsState.quickActionMenu,
                         hazeState = hazeState,
+                        scrimProgress = topScrimProgress,
                         modifier = Modifier
                             .align(Alignment.TopCenter)
                             .onGloballyPositioned { topBarHeightPx = it.size.height }
@@ -624,6 +650,7 @@ private fun TabContent(
     onExit: () -> Unit,
     onOpenLayoutEditor: () -> Unit,
     initialSettingsTab: SettingsTab?,
+    onHomeScrollOffsetChange: (Int) -> Unit = {},
 ) {
     Box(Modifier.fillMaxSize()) {
         com.r3ap3redit.anisurgex.platform.DraggableWindowArea(
@@ -683,7 +710,8 @@ private fun TabContent(
                                 onViewNewOnAppMore = onViewNewOnAppMore,
                                 onExit = onExit,
                                 onOpenLayoutEditor = onOpenLayoutEditor,
-                                onRemoveContinueItem = { homeViewModel.removeContinueItem(it) }
+                                onRemoveContinueItem = { homeViewModel.removeContinueItem(it) },
+                                onScrollOffsetChange = onHomeScrollOffsetChange,
                             )
                         }
                     }
@@ -737,6 +765,7 @@ private fun HomeContent(
     onExit: () -> Unit = {},
     onOpenLayoutEditor: () -> Unit = {},
     onRemoveContinueItem: (ContinueWatchingItem) -> Unit = {},
+    onScrollOffsetChange: (Int) -> Unit = {},
 ) {
     val scrollState = rememberScrollState()
     val strings = LocalAppStrings.current
@@ -745,6 +774,14 @@ private fun HomeContent(
     val useMinimalistic = design == "minimalistic"
     val useExpandedCarousel = design == "expanded"
     val useNeo = design == "neo"
+
+    // Classic design uses this Column scroll; other designs report via their own callbacks.
+    LaunchedEffect(useMinimalistic, useNeo, scrollState) {
+        if (useMinimalistic || useNeo) return@LaunchedEffect
+        snapshotFlow { scrollState.value }
+            .distinctUntilChanged()
+            .collect { onScrollOffsetChange(it) }
+    }
 
     val innerContent: @Composable () -> Unit = {
         if (useMinimalistic) {
@@ -755,6 +792,7 @@ private fun HomeContent(
                 onViewContinueWatchingMore = onViewContinueWatchingMore,
                 onRemoveContinueItem = onRemoveContinueItem,
                 showScore = showScoreBadges,
+                onScrollOffsetChange = onScrollOffsetChange,
             )
         } else if (useNeo) {
             NeoHomeContent(
@@ -764,6 +802,7 @@ private fun HomeContent(
                 onViewContinueWatchingMore = onViewContinueWatchingMore,
                 onRemoveContinueItem = onRemoveContinueItem,
                 showScore = showScoreBadges,
+                onScrollOffsetChange = onScrollOffsetChange,
             )
         } else {
             Column(Modifier.fillMaxSize().verticalScroll(scrollState)) {
@@ -2233,10 +2272,17 @@ private fun MinimalisticHomeContent(
     onViewContinueWatchingMore: () -> Unit = {},
     onRemoveContinueItem: (ContinueWatchingItem) -> Unit = {},
     showScore: Boolean = true,
+    onScrollOffsetChange: (Int) -> Unit = {},
 ) {
     val strings = LocalAppStrings.current
     val scrollState = rememberScrollState()
     val preferredWatchLang = rememberPreferredWatchLang()
+
+    LaunchedEffect(scrollState) {
+        snapshotFlow { scrollState.value }
+            .distinctUntilChanged()
+            .collect { onScrollOffsetChange(it) }
+    }
 
     Column(
         Modifier
@@ -3164,6 +3210,8 @@ private fun MobileTopBar(
     announcementUnreadCount: Int = 0,
     useQuickActionMenu: Boolean = true,
     hazeState: HazeState,
+    /** 0 = fully clear over hero (no black strip); 1 = black→transparent readability scrim. */
+    scrimProgress: Float = 1f,
     modifier: Modifier = Modifier,
 ) {
     var quickMenuExpanded by remember { mutableStateOf(false) }
@@ -3171,27 +3219,34 @@ private fun MobileTopBar(
     val finishedDownloadCount = remember(downloadTasks) {
         DownloadManager.countFinishedDownloads(downloadTasks)
     }
+    val p = scrimProgress.coerceIn(0f, 1f)
+    // Soft black → transparent wash (only after scroll on Home; always on other tabs).
+    val scrimBrush = Brush.verticalGradient(
+        colors = listOf(
+            Color.Black.copy(alpha = 0.82f * p),
+            Color.Black.copy(alpha = 0.48f * p),
+            Color.Black.copy(alpha = 0.14f * p),
+            Color.Transparent,
+        )
+    )
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        Color.Black.copy(alpha = 0.88f),
-                        Color.Black.copy(alpha = 0.58f),
-                        Color.Black.copy(alpha = 0.18f),
-                        Color.Transparent
+            .background(scrimBrush)
+            .then(
+                if (p > 0.08f) {
+                    Modifier.hazeEffect(
+                        state = hazeState,
+                        style = HazeStyle(
+                            tints = listOf(HazeTint(Color.Black.copy(alpha = 0.28f * p))),
+                            blurRadius = 36.dp,
+                            noiseFactor = 0.03f,
+                        )
                     )
-                )
-            )
-            .hazeEffect(
-                state = hazeState,
-                style = HazeStyle(
-                    tints = listOf(HazeTint(Color.Black.copy(alpha = 0.35f))),
-                    blurRadius = 36.dp,
-                    noiseFactor = 0.04f
-                )
+                } else {
+                    Modifier
+                }
             )
             .pointerInput(Unit) { /* Consume clicks to prevent pass-through */ }
             .windowInsetsPadding(WindowInsets.statusBars)
@@ -3461,18 +3516,35 @@ private fun AnisugBottomBar(
         return
     }
 
-    val navShape = RoundedCornerShape(com.r3ap3redit.anisurgex.theme.AppUiMetrics.navPillRadius)
+    // Fallback floating pill (desktop / when platform LiquidGlass actual is a no-op)
+    val navShape = if (liquidGlass) {
+        RoundedCornerShape(percent = 50)
+    } else {
+        RoundedCornerShape(com.r3ap3redit.anisurgex.theme.AppUiMetrics.navPillRadius)
+    }
     val navMaterial = if (liquidGlass) {
         Modifier
             .hazeEffect(
                 state = hazeState,
                 style = HazeStyle(
                     tints = listOf(
-                        HazeTint(Color.Transparent)
+                        HazeTint(Color.White.copy(alpha = 0.06f)),
+                        HazeTint(Color.Black.copy(alpha = 0.30f)),
                     ),
-                    blurRadius = 5.dp,
-                    noiseFactor = 0f
+                    blurRadius = 40.dp,
+                    noiseFactor = 0.02f,
                 )
+            )
+            .background(Color.White.copy(alpha = if (AppColors.isDark) 0.08f else 0.55f))
+            .border(
+                width = 1.dp,
+                brush = Brush.verticalGradient(
+                    listOf(
+                        Color.White.copy(alpha = 0.36f),
+                        Color.White.copy(alpha = 0.08f),
+                    )
+                ),
+                shape = navShape,
             )
     } else {
         Modifier
@@ -3519,12 +3591,12 @@ private fun AnisugBottomBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .widthIn(max = 420.dp)
-                .height(if (liquidGlass) 64.dp else 62.dp)
+                .widthIn(max = if (liquidGlass) 400.dp else 420.dp)
+                .height(if (liquidGlass) 58.dp else 62.dp)
                 .clip(navShape)
                 .then(navMaterial)
                 .focusGroup()
-                .padding(horizontal = if (liquidGlass) 12.dp else 10.dp),
+                .padding(horizontal = if (liquidGlass) 8.dp else 10.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -4386,10 +4458,23 @@ private fun NeoHomeContent(
     onViewContinueWatchingMore: () -> Unit = {},
     onRemoveContinueItem: (ContinueWatchingItem) -> Unit = {},
     showScore: Boolean = true,
+    onScrollOffsetChange: (Int) -> Unit = {},
 ) {
     val preferredWatchLang = rememberPreferredWatchLang()
+    val listState = rememberLazyListState()
+    LaunchedEffect(listState) {
+        snapshotFlow {
+            // Approximate total scroll so scrim can appear after the user moves the feed.
+            val index = listState.firstVisibleItemIndex
+            val offset = listState.firstVisibleItemScrollOffset
+            if (index <= 0) offset else offset + index * 400
+        }
+            .distinctUntilChanged()
+            .collect { onScrollOffsetChange(it) }
+    }
     LazyColumn(
-        modifier = Modifier.fillMaxSize()
+        modifier = Modifier.fillMaxSize(),
+        state = listState,
     ) {
         // Immersive Neo Hero - premium, different from others
         if (state.latestAired.isNotEmpty() || state.trendingWeek.isNotEmpty()) {
@@ -4506,7 +4591,8 @@ private fun NeoHomeContent(
             }
         }
 
-        item(key = "neo-bottom-spacer") { Spacer(Modifier.height(80.dp)) }
+        // Clearance so last shelf can scroll above the floating liquid dock
+        item(key = "neo-bottom-spacer") { Spacer(Modifier.height(120.dp)) }
     }
 }
 

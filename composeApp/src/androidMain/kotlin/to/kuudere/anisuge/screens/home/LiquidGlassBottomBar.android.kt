@@ -15,13 +15,13 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -39,7 +39,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
@@ -54,6 +56,10 @@ import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeEffect
 
+/**
+ * Liquid OS–style floating dock: stadium glass capsule, strong backdrop blur,
+ * specular rim, soft frosted tile behind the selected tab.
+ */
 @Composable
 actual fun LiquidGlassBottomBar(
     selectedTab: AnisugTab,
@@ -77,7 +83,7 @@ actual fun LiquidGlassBottomBar(
         modifier = modifier
             .fillMaxWidth()
             .windowInsetsPadding(WindowInsets.navigationBars)
-            .padding(horizontal = 20.dp, vertical = 12.dp),
+            .padding(horizontal = 18.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center
     ) {
         BlurPillSurface(
@@ -86,7 +92,7 @@ actual fun LiquidGlassBottomBar(
             hazeState = hazeState,
             modifier = Modifier
                 .fillMaxWidth()
-                .widthIn(max = 420.dp)
+                .widthIn(max = 400.dp)
                 .focusGroup()
         ) {
             tabs.forEachIndexed { index, item ->
@@ -110,83 +116,128 @@ private fun BlurPillSurface(
     modifier: Modifier = Modifier,
     content: @Composable RowScope.() -> Unit,
 ) {
-    val navShape = RoundedCornerShape(30.dp)
-    val pillShape = RoundedCornerShape(22.dp)
+    // True stadium capsule (Liquid Glass dock)
+    val navShape = RoundedCornerShape(percent = 50)
+    // Soft squircle under the active icon
+    val tileShape = RoundedCornerShape(16.dp)
+    val isDark = AppColors.isDark
 
-    val transition = updateTransition(targetState = selectedIndex, label = "blurNav")
+    val transition = updateTransition(targetState = selectedIndex, label = "liquidDock")
     val density = LocalDensity.current
 
     BoxWithConstraints(
-        modifier = modifier,
+        modifier = modifier.shadow(
+            elevation = 18.dp,
+            shape = navShape,
+            ambientColor = Color.Black.copy(alpha = 0.35f),
+            spotColor = Color.Black.copy(alpha = 0.28f),
+            clip = false,
+        ),
         contentAlignment = Alignment.CenterStart
     ) {
-        val tabWidth = with(density) {
-            (constraints.maxWidth.toFloat() - 8.dp.toPx()) / tabCount
-        }
+        val rowPadPx = with(density) { 6.dp.toPx() }
+        val tabWidthPx = (constraints.maxWidth.toFloat() - rowPadPx * 2f) / tabCount
+        val tileInsetPx = with(density) { 4.dp.toPx() }
         val isLtr = LocalLayoutDirection.current == LayoutDirection.Ltr
         val animatedIndex by transition.animateFloat(
-            transitionSpec = { spring(dampingRatio = 0.78f, stiffness = 520f) },
-            label = "blurNavIndex"
+            transitionSpec = { spring(dampingRatio = 0.82f, stiffness = 480f) },
+            label = "liquidDockIndex"
         ) { it.toFloat() }
-        val selectedOffsetPx by remember(animatedIndex, tabWidth, isLtr) {
+        val selectedOffsetPx by remember(animatedIndex, tabWidthPx, isLtr, rowPadPx, tileInsetPx) {
             derivedStateOf {
-                if (isLtr) animatedIndex * tabWidth else constraints.maxWidth - ((animatedIndex + 1f) * tabWidth)
+                if (isLtr) {
+                    rowPadPx + animatedIndex * tabWidthPx + tileInsetPx
+                } else {
+                    constraints.maxWidth - rowPadPx - (animatedIndex + 1f) * tabWidthPx + tileInsetPx
+                }
             }
         }
         val selectedOffsetDp = with(density) { selectedOffsetPx.toDp() }
+        val tileWidthDp = with(density) { (tabWidthPx - tileInsetPx * 2f).toDp() }
 
-        // ── Outer pill container with 20% blur ─────────────────────────
-        Row(
+        // ── Outer glass capsule ──────────────────────────────────────────
+        Box(
             modifier = Modifier
-                .height(64.dp)
+                .height(58.dp)
                 .fillMaxWidth()
                 .clip(navShape)
                 .hazeEffect(
                     state = hazeState,
                     style = HazeStyle(
+                        // Keep tints light so poster art shows through (Liquid OS dock).
                         tints = listOf(
                             HazeTint(
-                                if (AppColors.isDark) Color.Black.copy(alpha = 0.20f)
-                                else Color.White.copy(alpha = 0.4f),
+                                if (isDark) Color.White.copy(alpha = 0.10f)
+                                else Color.White.copy(alpha = 0.28f),
+                            ),
+                            HazeTint(
+                                if (isDark) Color.Black.copy(alpha = 0.18f)
+                                else Color.White.copy(alpha = 0.18f),
                             ),
                         ),
-                        blurRadius = 20.dp,
-                        noiseFactor = 0.04f,
+                        blurRadius = 48.dp,
+                        noiseFactor = 0.015f,
                     )
                 )
+                // Very light fill — heavy fill read as a solid black strip over empty padding.
                 .background(
-                    if (AppColors.isDark) Color(0xFF141414).copy(alpha = 0.55f)
-                    else AppColors.surface.copy(alpha = 0.9f),
+                    if (isDark) Color.White.copy(alpha = 0.06f)
+                    else Color.White.copy(alpha = 0.42f),
                 )
                 .border(
-                    1.dp,
-                    if (AppColors.isDark) Color.White.copy(alpha = 0.10f) else AppColors.border,
-                    navShape,
+                    width = 1.dp,
+                    brush = Brush.verticalGradient(
+                        colors = if (isDark) {
+                            listOf(
+                                Color.White.copy(alpha = 0.38f),
+                                Color.White.copy(alpha = 0.10f),
+                                Color.White.copy(alpha = 0.04f),
+                            )
+                        } else {
+                            listOf(
+                                Color.White.copy(alpha = 0.85f),
+                                Color.White.copy(alpha = 0.35f),
+                                Color.Black.copy(alpha = 0.06f),
+                            )
+                        }
+                    ),
+                    shape = navShape,
                 )
-                .padding(horizontal = 4.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            content = content
-        )
+        ) {
+            // Soft frosted tile (drawn first so icons sit on top)
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .offset(x = selectedOffsetDp)
+                    .height(44.dp)
+                    .width(tileWidthDp)
+                    .clip(tileShape)
+                    .background(
+                        if (isDark) Color.White.copy(alpha = 0.14f)
+                        else Color.Black.copy(alpha = 0.08f),
+                    )
+                    .border(
+                        width = 1.dp,
+                        brush = Brush.verticalGradient(
+                            listOf(
+                                Color.White.copy(alpha = if (isDark) 0.16f else 0.45f),
+                                Color.White.copy(alpha = if (isDark) 0.04f else 0.12f),
+                            )
+                        ),
+                        shape = tileShape,
+                    )
+            )
 
-        // Indicator is decorative only — must not intercept focus/clicks
-        Box(
-            modifier = Modifier
-                .padding(horizontal = 4.dp)
-                .offset(x = selectedOffsetDp)
-                .height(56.dp)
-                .then(Modifier.fillMaxWidth(1f / tabCount))
-                .clip(pillShape)
-                .background(
-                    if (AppColors.isDark) Color.White.copy(alpha = 0.12f)
-                    else AppColors.accent.copy(alpha = 0.12f),
-                )
-                .border(
-                    1.dp,
-                    if (AppColors.isDark) Color.White.copy(alpha = 0.18f)
-                    else AppColors.accent.copy(alpha = 0.22f),
-                    pillShape,
-                )
-        )
+            // Icons (receive clicks)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(58.dp)
+                    .padding(horizontal = 6.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                content = content
+            )
+        }
     }
 }
 
@@ -198,30 +249,36 @@ internal fun RowScope.BlurNavIcon(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    val selectedTint = if (AppColors.isDark) Color.White else AppColors.accent
-    val idleTint = AppColors.text.copy(alpha = if (AppColors.isDark) 0.48f else 0.45f)
+    val isDark = AppColors.isDark
+    val selectedTint = if (isDark) Color.White else Color.Black.copy(alpha = 0.88f)
+    val idleTint = if (isDark) Color.White.copy(alpha = 0.62f) else Color.Black.copy(alpha = 0.42f)
     val animatedTint by animateColorAsState(
         targetValue = if (isSelected) selectedTint else idleTint,
-        animationSpec = tween(durationMillis = 200)
+        animationSpec = tween(durationMillis = 200),
+        label = "liquidDockIconTint",
     )
     val animatedScale by animateFloatAsState(
-        targetValue = if (isSelected) 1.12f else 1f,
-        animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing)
+        targetValue = if (isSelected) 1.08f else 1f,
+        animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+        label = "liquidDockIconScale",
     )
 
     Box(
         modifier = modifier
             .weight(1f)
-            .height(56.dp)
-            .graphicsLayer { scaleX = animatedScale; scaleY = animatedScale }
-            .tvFocusableClick(shape = RoundedCornerShape(22.dp), onClick = onClick),
+            .height(48.dp)
+            .graphicsLayer {
+                scaleX = animatedScale
+                scaleY = animatedScale
+            }
+            .tvFocusableClick(shape = RoundedCornerShape(16.dp), onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
             tint = animatedTint,
-            modifier = Modifier.size(22.dp)
+            modifier = Modifier.size(23.dp)
         )
     }
 }

@@ -70,7 +70,8 @@ fun bundleForStyle(style: AppUiStyle): UiStyleBundle = when (style) {
     AppUiStyle.Anisurge -> UiStyleBundle(
         themeId = AppThemeId.Default,
         floatingBottomNav = true,
-        liquidGlassBottomNav = false,
+        // Match Liquid OS floating dock (blur content under the pill, not a solid black bar).
+        liquidGlassBottomNav = true,
         cardRadius = 12.dp,
         sheetRadius = 24.dp,
         navPillRadius = 28.dp,

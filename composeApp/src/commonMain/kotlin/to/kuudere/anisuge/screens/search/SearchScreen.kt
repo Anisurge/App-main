@@ -60,8 +60,9 @@ fun SearchScreen(
     val strings = LocalAppStrings.current
     val scrollState = rememberLazyGridState()
 
-    // Infinite scroll listener
-    LaunchedEffect(scrollState) {
+    // Infinite scroll listener — only when a page is fully loaded and more exists.
+    LaunchedEffect(scrollState, state.isLoading, state.isLoadingMore, state.hasMore, state.results.size) {
+        if (state.isLoading || state.isLoadingMore || !state.hasMore || state.results.isEmpty()) return@LaunchedEffect
         snapshotFlow { scrollState.layoutInfo }.collect { layoutInfo ->
             val lastVisibleItem = layoutInfo.visibleItemsInfo.lastOrNull()
             if (lastVisibleItem != null && lastVisibleItem.index >= layoutInfo.totalItemsCount - 5) {
@@ -159,7 +160,10 @@ fun SearchScreen(
                             }
                         }
                     } else {
-                        items(state.results) { anime ->
+                        items(
+                            items = state.results,
+                            key = { it.animeId.ifBlank { it.activeSlug } },
+                        ) { anime ->
                             com.r3ap3redit.anisurgex.ui.AnimeCard(
                                 item = anime,
                                 modifier = Modifier.fillMaxWidth().animateItem(),
