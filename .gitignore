@@ -63,8 +63,13 @@ composeApp/src/desktopMain/resources/native/linux/
 
 /ref/
 /App-fl/
-# Staged jpackage app-resources (built by prepare*AppResources; not for git)
+# Staged jpackage app-resources binaries (built by prepare*AppResources; not for git)
+# Keep packaging/app-resources/README.md tracked; ignore staged payloads only.
 composeApp/packaging/app-resources/windows/**
-!composeApp/packaging/app-resources/windows/.gitkeep
+!composeApp/packaging/app-resources/windows/
 composeApp/packaging/app-resources/linux/**
-!composeApp/packaging/app-resources/linux/.gitkeep
+!composeApp/packaging/app-resources/linux/
+!composeApp/packaging/app-resources/linux/mpv/
+composeApp/packaging/app-resources/linux/mpv/**
+composeApp/packaging/app-resources/common/**
+!composeApp/packaging/app-resources/README.md

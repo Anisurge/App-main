@@ -1,4 +1,6 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import org.gradle.api.file.DuplicatesStrategy
+import org.gradle.api.tasks.AbstractCopyTask
 import org.gradle.api.tasks.bundling.Zip
 import java.io.File
 import java.util.Properties
@@ -484,6 +486,8 @@ compose.desktop {
             // Official jpackage extra files — MSI/setup.exe/deb/rpm/AppImage all include these.
             // Populated by prepareWindowsAppResources / prepareLinuxAppResources before package.
             // Runtime path: System.getProperty("compose.application.resources.dir")
+            // Layout: packaging/app-resources/{common,windows,linux}/ — do NOT put .gitkeep in
+            // multiple platform dirs (Compose merges them and fails on duplicate .gitkeep).
             appResourcesRootDir.set(project.layout.projectDirectory.dir("packaging/app-resources"))
 
             if (onLinux) {
@@ -1160,9 +1164,10 @@ tasks.register("prepareLinuxAppResources") {
 
         copy {
             from(srcLinux) {
-                exclude("README.txt")
+                exclude("README.txt", "README.md", "**/.gitkeep")
             }
             into(outDir)
+            duplicatesStrategy = DuplicatesStrategy.EXCLUDE
         }
         val count = outDir.listFiles()?.size ?: 0
         val mb = outDir.walkTopDown().filter { it.isFile }.sumOf { it.length() } / (1024 * 1024)
@@ -1182,6 +1187,25 @@ tasks.matching {
         "prepareAppImageDir", "buildLinuxAppImage", "createPortableZip",
     )
 }.configureEach {
+    val osName = System.getProperty("os.name").lowercase()
+    when {
+        "win" in osName -> dependsOn("prepareWindowsAppResources")
+        "linux" in osName -> dependsOn("prepareLinuxAppResources")
+    }
+}
+
+// Compose merges common/ + linux|windows/ into one tree. Duplicate empty .gitkeep names
+// fail the build (Gradle 8 Copy defaults). Prefer EXCLUDE for any leftover collisions.
+// Also declare dependency on our staging tasks (Gradle 8 validation requires it).
+tasks.configureEach {
+    if (name != "prepareAppResources" && !name.contains("prepareAppResources", ignoreCase = true)) {
+        return@configureEach
+    }
+    if (this is AbstractCopyTask) {
+        duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+        exclude("**/.gitkeep")
+        exclude("**/README.md")
+    }
     val osName = System.getProperty("os.name").lowercase()
     when {
         "win" in osName -> dependsOn("prepareWindowsAppResources")
