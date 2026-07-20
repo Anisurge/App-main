@@ -3,14 +3,17 @@ package com.r3ap3redit.anisurgex.player
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -459,7 +462,7 @@ fun PlayerControls(
                     playerState.pauseRequested || !playerState.isPlaying
                 }
 
-                // ── Top bar (Apple TV: close left, volume/settings right) ──
+                // ── Top bar (Apple TV: liquid glass close left, volume/settings right) ──
                 if (!playerState.isLocked) {
                     Box(
                         Modifier
@@ -468,7 +471,8 @@ fun PlayerControls(
                             .background(
                                 Brush.verticalGradient(
                                     listOf(
-                                        Color.Black.copy(alpha = 0.55f),
+                                        Color.Black.copy(alpha = 0.70f),
+                                        Color.Black.copy(alpha = 0.25f),
                                         Color.Transparent,
                                     )
                                 )
@@ -481,31 +485,61 @@ fun PlayerControls(
                             Row(
                                 Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                    .padding(horizontal = 16.dp, vertical = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                IconButton(
-                                    onClick = onBack,
-                                    modifier = Modifier.size(40.dp),
+                                // Apple TV Liquid Glass Close Button
+                                Box(
+                                    modifier = Modifier
+                                        .size(38.dp)
+                                        .clip(CircleShape)
+                                        .background(Color.White.copy(alpha = 0.12f))
+                                        .border(
+                                            BorderStroke(
+                                                width = 1.dp,
+                                                brush = Brush.verticalGradient(
+                                                    listOf(
+                                                        Color.White.copy(alpha = 0.38f),
+                                                        Color.White.copy(alpha = 0.08f)
+                                                    )
+                                                )
+                                            ),
+                                            shape = CircleShape
+                                        )
+                                        .clickable(onClick = onBack),
+                                    contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
                                         Icons.Default.Close,
                                         contentDescription = "Close",
                                         tint = chromeIcon,
-                                        modifier = Modifier.size(22.dp),
+                                        modifier = Modifier.size(20.dp),
                                     )
                                 }
+
                                 Spacer(Modifier.weight(1f))
 
-                                // Compact volume control (desktop-friendly)
+                                // Compact volume control (Apple Glass Pill)
                                 if (!simple) {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(999.dp))
-                                            .background(Color.White.copy(alpha = 0.08f))
-                                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                                            .background(Color.White.copy(alpha = 0.12f))
+                                            .border(
+                                                BorderStroke(
+                                                    width = 1.dp,
+                                                    brush = Brush.verticalGradient(
+                                                        listOf(
+                                                            Color.White.copy(alpha = 0.28f),
+                                                            Color.White.copy(alpha = 0.06f)
+                                                        )
+                                                    )
+                                                ),
+                                                shape = RoundedCornerShape(999.dp)
+                                            )
+                                            .padding(horizontal = 12.dp, vertical = 5.dp),
                                     ) {
                                         // Mini volume track
                                         Box(
@@ -561,25 +595,44 @@ fun PlayerControls(
                                                 playerState.isMuted = !playerState.isMuted
                                                 recordInteraction(forceShow = false)
                                             },
-                                            modifier = Modifier.size(28.dp),
+                                            modifier = Modifier.size(26.dp),
                                         ) {
                                             Icon(
                                                 if (playerState.isMuted) Icons.AutoMirrored.Filled.VolumeOff
                                                 else Icons.AutoMirrored.Filled.VolumeUp,
                                                 contentDescription = "Mute",
                                                 tint = chromeIcon,
-                                                modifier = Modifier.size(18.dp),
+                                                modifier = Modifier.size(17.dp),
                                             )
                                         }
                                     }
-                                    Spacer(Modifier.width(4.dp))
+                                    Spacer(Modifier.width(6.dp))
                                 }
 
-                                IconButton(onClick = onSettingsClick, modifier = Modifier.size(36.dp)) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(38.dp)
+                                        .clip(CircleShape)
+                                        .background(Color.White.copy(alpha = 0.12f))
+                                        .border(
+                                            BorderStroke(
+                                                width = 1.dp,
+                                                brush = Brush.verticalGradient(
+                                                    listOf(
+                                                        Color.White.copy(alpha = 0.35f),
+                                                        Color.White.copy(alpha = 0.08f)
+                                                    )
+                                                )
+                                            ),
+                                            shape = CircleShape
+                                        )
+                                        .clickable(onClick = onSettingsClick),
+                                    contentAlignment = Alignment.Center
+                                ) {
                                     Icon(
                                         Icons.Default.Settings,
                                         contentDescription = "Settings",
-                                        tint = chromeIconMuted,
+                                        tint = chromeIcon,
                                         modifier = Modifier.size(18.dp),
                                     )
                                 }
@@ -593,7 +646,7 @@ fun PlayerControls(
                     }
                 }
 
-                // ── Center transport (Apple TV: ±10 + large play/pause) ──
+                // ── Center transport (Apple TV: ±10 + large liquid glass play/pause) ──
                 if (!playerState.isLocked) {
                     if (isLoading) {
                         Box(
@@ -601,10 +654,10 @@ fun PlayerControls(
                             modifier = Modifier.align(Alignment.Center),
                         ) {
                             CircularProgressIndicator(
-                                modifier = Modifier.size(32.dp),
-                                color = Color.White.copy(alpha = 0.9f),
-                                strokeWidth = 2.dp,
-                                trackColor = Color.White.copy(alpha = 0.12f),
+                                modifier = Modifier.size(36.dp),
+                                color = Color.White.copy(alpha = 0.95f),
+                                strokeWidth = 2.5.dp,
+                                trackColor = Color.White.copy(alpha = 0.15f),
                                 strokeCap = StrokeCap.Round,
                             )
                         }
@@ -612,29 +665,60 @@ fun PlayerControls(
                         Row(
                             Modifier.align(Alignment.Center),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(36.dp),
+                            horizontalArrangement = Arrangement.spacedBy(32.dp),
                         ) {
-                            IconButton(
-                                onClick = {
-                                    val nPos = (playerState.position - 10).coerceAtLeast(0.0)
-                                    playerState.seekTarget = nPos
-                                    expectedPosition = nPos
-                                    recordInteraction(forceShow = false)
-                                },
-                                modifier = Modifier.size(52.dp),
+                            // Replay 10s Liquid Glass Circle
+                            Box(
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.White.copy(alpha = 0.12f))
+                                    .border(
+                                        BorderStroke(
+                                            width = 1.dp,
+                                            brush = Brush.verticalGradient(
+                                                listOf(
+                                                    Color.White.copy(alpha = 0.35f),
+                                                    Color.White.copy(alpha = 0.08f)
+                                                )
+                                            )
+                                        ),
+                                        shape = CircleShape
+                                    )
+                                    .clickable {
+                                        val nPos = (playerState.position - 10).coerceAtLeast(0.0)
+                                        playerState.seekTarget = nPos
+                                        expectedPosition = nPos
+                                        recordInteraction(forceShow = false)
+                                    },
+                                contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     Icons.Default.Replay10,
                                     contentDescription = "Back 10s",
                                     tint = chromeIcon,
-                                    modifier = Modifier.size(34.dp),
+                                    modifier = Modifier.size(28.dp),
                                 )
                             }
 
-                            // Large bare play/pause (not a filled pill)
+                            // Apple TV Large Play/Pause Liquid Glass Button
                             Box(
-                                Modifier
-                                    .size(56.dp)
+                                modifier = Modifier
+                                    .size(64.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.White.copy(alpha = 0.18f))
+                                    .border(
+                                        BorderStroke(
+                                            width = 1.2.dp,
+                                            brush = Brush.verticalGradient(
+                                                listOf(
+                                                    Color.White.copy(alpha = 0.50f),
+                                                    Color.White.copy(alpha = 0.12f)
+                                                )
+                                            )
+                                        ),
+                                        shape = CircleShape
+                                    )
                                     .clickable {
                                         if (castSession.isCasting) {
                                             playerState.pauseRequested = playerState.isPlaying
@@ -649,24 +733,41 @@ fun PlayerControls(
                                     if (showPlayIcon) Icons.Default.PlayArrow else Icons.Default.Pause,
                                     contentDescription = if (showPlayIcon) "Play" else "Pause",
                                     tint = Color.White,
-                                    modifier = Modifier.size(48.dp),
+                                    modifier = Modifier.size(36.dp),
                                 )
                             }
 
-                            IconButton(
-                                onClick = {
-                                    val nPos = (playerState.position + 10).coerceAtMost(duration.coerceAtLeast(0.0))
-                                    playerState.seekTarget = nPos
-                                    expectedPosition = nPos
-                                    recordInteraction(forceShow = false)
-                                },
-                                modifier = Modifier.size(52.dp),
+                            // Forward 10s Liquid Glass Circle
+                            Box(
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.White.copy(alpha = 0.12f))
+                                    .border(
+                                        BorderStroke(
+                                            width = 1.dp,
+                                            brush = Brush.verticalGradient(
+                                                listOf(
+                                                    Color.White.copy(alpha = 0.35f),
+                                                    Color.White.copy(alpha = 0.08f)
+                                                )
+                                            )
+                                        ),
+                                        shape = CircleShape
+                                    )
+                                    .clickable {
+                                        val nPos = (playerState.position + 10).coerceAtMost(duration.coerceAtLeast(0.0))
+                                        playerState.seekTarget = nPos
+                                        expectedPosition = nPos
+                                        recordInteraction(forceShow = false)
+                                    },
+                                contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     Icons.Default.Forward10,
                                     contentDescription = "Forward 10s",
                                     tint = chromeIcon,
-                                    modifier = Modifier.size(34.dp),
+                                    modifier = Modifier.size(28.dp),
                                 )
                             }
                         }
@@ -719,21 +820,22 @@ fun PlayerControls(
                                 Column(Modifier.weight(1f).padding(end = 16.dp)) {
                                     if (metaLine.isNotBlank()) {
                                         Text(
-                                            metaLine,
+                                            metaLine.uppercase(),
                                             color = Color.White.copy(alpha = 0.55f),
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.Medium,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            letterSpacing = 1.2.sp,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                         )
-                                        Spacer(Modifier.height(2.dp))
+                                        Spacer(Modifier.height(3.dp))
                                     }
                                     if (title.isNotBlank()) {
                                         Text(
                                             title,
                                             color = Color.White,
-                                            fontSize = 22.sp,
-                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = 20.sp,
+                                            fontWeight = FontWeight.Bold,
                                             letterSpacing = (-0.3).sp,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
@@ -1043,25 +1145,43 @@ private fun OutlinedPlayerChip(
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
+    val inter = remember { MutableInteractionSource() }
+    val hovered by inter.collectIsHoveredAsState()
+
+    val bgAlpha by animateFloatAsState(
+        targetValue = if (hovered && enabled) 0.22f else if (enabled) 0.12f else 0.04f,
+        animationSpec = tween(160),
+        label = "chip_bg"
+    )
+
     Box(
         Modifier
             .clip(RoundedCornerShape(999.dp))
+            .background(Color.White.copy(alpha = bgAlpha))
             .border(
-                1.dp,
-                Color.White.copy(alpha = if (enabled) 0.35f else 0.12f),
-                RoundedCornerShape(999.dp),
+                BorderStroke(
+                    width = 1.dp,
+                    brush = Brush.verticalGradient(
+                        listOf(
+                            Color.White.copy(alpha = if (enabled) 0.38f else 0.10f),
+                            Color.White.copy(alpha = if (enabled) 0.10f else 0.03f)
+                        )
+                    )
+                ),
+                shape = RoundedCornerShape(999.dp),
             )
+            .hoverable(inter)
             .then(
                 if (enabled) Modifier.clickable(onClick = onClick)
                 else Modifier
             )
-            .padding(horizontal = 14.dp, vertical = 7.dp),
+            .padding(horizontal = 16.dp, vertical = 7.dp),
     ) {
         Text(
             label,
-            color = Color.White.copy(alpha = if (enabled) 0.9f else 0.3f),
+            color = Color.White.copy(alpha = if (enabled) 0.95f else 0.35f),
             fontSize = 13.sp,
-            fontWeight = FontWeight.Medium,
+            fontWeight = FontWeight.SemiBold,
         )
     }
 }

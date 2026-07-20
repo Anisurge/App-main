@@ -21,8 +21,34 @@ Extract the archive and copy the player DLL as:
 
   composeApp/src/desktopMain/resources/native/mpv-2.dll
 
-The large DLL is NOT packed into the app JAR (keeps Linux packages small).
-Ship it with the Windows portable / installer instead:
+Linux (required for shipping — same idea as Windows mpv-2.dll)
+--------------------------------------------------------------
+CI runs scripts/bundle-linux-libmpv.sh into:
+
+  composeApp/src/desktopMain/resources/native/linux/
+
+That directory is gitignored. Local packaging without it fails unless you pass
+-PallowMissingLibmpv=true (debug only).
+
+  # Fedora
+  sudo dnf install mpv-libs patchelf
+  ./scripts/bundle-linux-libmpv.sh
+
+  # Debian/Ubuntu
+  sudo apt install libmpv2 patchelf
+  ./scripts/bundle-linux-libmpv.sh
+
+Gradle prepareLinuxAppResources + injectLinuxNativeLibs put the tree at
+lib/mpv/ and lib/app/resources/mpv/ inside deb/rpm/AppImage/portable zip, and
+wrap the jpackage binary launcher so LD_LIBRARY_PATH includes lib/mpv.
+
+A correct Linux package is typically 250MB+ (not ~150MB). If the player says
+"Video player unavailable" / dnf install mpv-libs, the build was shipped without
+the bundle — rebuild with the steps above.
+
+Windows (DLL is NOT packed into the app JAR — keeps Linux packages small)
+------------------------------------------------------------------------
+Ship mpv-2.dll with the Windows portable / installer instead:
 
   From Linux/Fedora (cross-build portable zip + Temurin JRE + skiko-windows):
     ./gradlew :composeApp:createWindowsPortableZip \

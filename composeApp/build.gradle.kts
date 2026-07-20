@@ -526,6 +526,38 @@ compose.desktop {
     }
 }
 
+// Local ./gradlew run / runRelease: use bundled native/linux so playback works without
+// `dnf install mpv-libs`. Release packages inject the same tree into lib/mpv/.
+if ("linux" in System.getProperty("os.name").lowercase()) {
+    val linuxMpvBundle = project.file("src/desktopMain/resources/native/linux")
+    tasks.withType<JavaExec>().configureEach {
+        if (name == "run" || name == "runRelease" || name == "runDistributable" || name == "runReleaseDistributable") {
+            doFirst {
+                if (linuxMpvBundle.isDirectory &&
+                    (linuxMpvBundle.resolve("libmpv.so.2").exists() ||
+                        linuxMpvBundle.listFiles()?.any { it.name.startsWith("libmpv.so") } == true)
+                ) {
+                    val existing = environment["LD_LIBRARY_PATH"]?.toString()
+                        ?: System.getenv("LD_LIBRARY_PATH").orEmpty()
+                    environment(
+                        "LD_LIBRARY_PATH",
+                        if (existing.isBlank()) linuxMpvBundle.absolutePath
+                        else "${linuxMpvBundle.absolutePath}:$existing",
+                    )
+                    logger.lifecycle(
+                        "[run] LD_LIBRARY_PATH includes bundled libmpv: ${linuxMpvBundle.absolutePath}",
+                    )
+                } else {
+                    logger.warn(
+                        "[run] no native/linux libmpv bundle — run scripts/bundle-linux-libmpv.sh " +
+                            "or install mpv-libs for desktop playback",
+                    )
+                }
+            }
+        }
+    }
+}
+
 tasks.register<Zip>("createPortableZip") {
     val osName = System.getProperty("os.name").lowercase()
     val platform = when {
@@ -937,11 +969,18 @@ fun Project.injectWindowsNativeLibs(appImageRoot: File) {
     }
 }
 
+/** Allow local debug packages without libmpv: -PallowMissingLibmpv=true */
+fun Project.allowMissingLibmpv(): Boolean =
+    findProperty("allowMissingLibmpv")?.toString()?.equals("true", ignoreCase = true) == true
+
 /**
  * Copy bundled Linux libmpv tree into `lib/mpv/` and ensure launchers export LD_LIBRARY_PATH.
  *
  * Source: `src/desktopMain/resources/native/linux/` produced by
  * `scripts/bundle-linux-libmpv.sh` (CI / local) before packaging.
+ *
+ * Fails the build when the bundle is missing (unless -PallowMissingLibmpv=true).
+ * Silent skip previously shipped ~150MB packages with no player.
  */
 fun Project.injectLinuxNativeLibs(appImageRoot: File) {
     if (!appImageRoot.isDirectory) return
@@ -956,11 +995,15 @@ fun Project.injectLinuxNativeLibs(appImageRoot: File) {
         } == true
     }
     if (libDir == null) {
-        logger.warn(
+        val msg =
             "[injectLinuxNativeLibs] no bundled libmpv under native/linux or app-resources — " +
-                "run scripts/bundle-linux-libmpv.sh before packaging (system mpv-libs still works)",
-        )
-        return
+                "run scripts/bundle-linux-libmpv.sh (apt install libmpv2 / dnf install mpv-libs). " +
+                "Override with -PallowMissingLibmpv=true only for debug builds."
+        if (allowMissingLibmpv()) {
+            logger.warn(msg)
+            return
+        }
+        error(msg)
     }
     val files = libDir.walkTopDown().filter { f ->
         f.isFile && (
@@ -971,10 +1014,14 @@ fun Project.injectLinuxNativeLibs(appImageRoot: File) {
             )
     }.toList()
     if (files.none { it.name.startsWith("libmpv") }) {
-        logger.warn("[injectLinuxNativeLibs] $libDir has no libmpv.so* — skip")
-        return
+        val msg = "[injectLinuxNativeLibs] $libDir has no libmpv.so*"
+        if (allowMissingLibmpv()) {
+            logger.warn(msg)
+            return
+        }
+        error(msg)
     }
-    // jpackage image: lib/mpv (launcher LD_LIBRARY_PATH)
+    // jpackage image: lib/mpv (launcher LD_LIBRARY_PATH + JNA absolute path)
     val dest = appImageRoot.resolve("lib/mpv")
     dest.mkdirs()
     copy {
@@ -982,6 +1029,12 @@ fun Project.injectLinuxNativeLibs(appImageRoot: File) {
             exclude("README.txt")
         }
         into(dest)
+        // Shared objects must be readable/executable for the dynamic linker
+        fileMode = 0b111101101 // 0755
+    }
+    dest.walkTopDown().filter { it.isFile }.forEach { f ->
+        f.setReadable(true, false)
+        f.setExecutable(true, false)
     }
     // Also under app/resources/mpv (compose.application.resources.dir layout)
     val appDir = appImageRoot.resolve("lib/app")
@@ -993,6 +1046,11 @@ fun Project.injectLinuxNativeLibs(appImageRoot: File) {
                 exclude("README.txt")
             }
             into(res)
+            fileMode = 0b111101101
+        }
+        res.walkTopDown().filter { it.isFile }.forEach { f ->
+            f.setReadable(true, false)
+            f.setExecutable(true, false)
         }
     }
     patchLinuxLaunchersForMpv(appImageRoot, dest)
@@ -1000,71 +1058,124 @@ fun Project.injectLinuxNativeLibs(appImageRoot: File) {
     logger.lifecycle(
         "[injectLinuxNativeLibs] copied ${files.size} libs → lib/mpv (${mb} MB) in ${appImageRoot.name}",
     )
+    // Sanity: libmpv must exist after inject
+    require(
+        dest.resolve("libmpv.so.2").exists() ||
+            dest.listFiles()?.any { it.name.startsWith("libmpv.so") } == true,
+    ) {
+        "[injectLinuxNativeLibs] lib/mpv missing libmpv after copy from $libDir"
+    }
 }
 
-/** Prepend LD_LIBRARY_PATH for bundled libmpv to every jpackage bin launcher + AppRun. */
+/**
+ * Fix Linux launchers for bundled libmpv.
+ *
+ * Do **not** rename the jpackage ELF to `AniSurgeX.bin` and replace it with a shell script:
+ * - A broken trimIndent left leading spaces before `#!/bin/sh`, so the wrapper never ran.
+ * - jpackage resolves `lib/app/<exe-name>.cfg` from the real binary name → `AniSurgeX.bin.cfg` missing.
+ * - File managers show `.bin` as the "app" icon and the script as a text file.
+ *
+ * Instead: restore any prior `.bin` split, leave the ELF as `bin/AniSurgeX`, and rely on
+ * patchelf `$ORIGIN` + LibMpv absolute paths under `lib/mpv/`. AppRun still sets LD_LIBRARY_PATH
+ * for AppImage. Shell launchers (if any) get a correct shebang-safe LD_LIBRARY_PATH inject.
+ */
 fun Project.patchLinuxLaunchersForMpv(appImageRoot: File, @Suppress("UNUSED_PARAMETER") mpvDir: File) {
-    // Escape $ for shell — Kotlin string templates would otherwise eat them.
-    val injectBlock = """
-        # Bundled libmpv (AniSurgeX) — must be set before exec java
-        _ANI_ROOT="${'$'}(cd "${'$'}(dirname "${'$'}0")/.." && pwd)"
-        for _mpv in "${'$'}_ANI_ROOT/lib/mpv" "${'$'}_ANI_ROOT/lib/app/resources/mpv" "${'$'}_ANI_ROOT/lib/app/resources"; do
-          if [ -d "${'$'}_mpv" ]; then
-            export LD_LIBRARY_PATH="${'$'}_mpv${'$'}{LD_LIBRARY_PATH:+:${'$'}LD_LIBRARY_PATH}"
-          fi
-        done
-        unset _ANI_ROOT _mpv
-    """.trimIndent()
+    // Properly escaped for Gradle Kotlin (shell $ must not be eaten by string templates).
+    // Every line starts at column 0 so shebang patches stay valid.
+    val ldLibraryInject = buildString {
+        appendLine("# Bundled libmpv (AniSurgeX) — set before exec")
+        appendLine("""_ANI_ROOT="${'$'}(cd "${'$'}(dirname "${'$'}0")/.." && pwd)"""")
+        appendLine("""for _mpv in "${'$'}_ANI_ROOT/lib/mpv" "${'$'}_ANI_ROOT/lib/app/resources/mpv" "${'$'}_ANI_ROOT/lib/app/resources"; do""")
+        appendLine("""  if [ -d "${'$'}_mpv" ]; then""")
+        appendLine("""    export LD_LIBRARY_PATH="${'$'}_mpv${'$'}{LD_LIBRARY_PATH:+:${'$'}LD_LIBRARY_PATH}"""")
+        appendLine("  fi")
+        appendLine("done")
+        appendLine("unset _ANI_ROOT _mpv")
+    }
+
+    fun isElf(file: File): Boolean {
+        if (!file.isFile || file.length() < 4L) return false
+        return try {
+            file.inputStream().use { ins ->
+                val magic = ByteArray(4)
+                ins.read(magic) == 4 &&
+                    magic[0] == 0x7f.toByte() &&
+                    magic[1] == 'E'.code.toByte() &&
+                    magic[2] == 'L'.code.toByte() &&
+                    magic[3] == 'F'.code.toByte()
+            }
+        } catch (_: Exception) {
+            false
+        }
+    }
 
     fun patchShellScript(script: File) {
         if (!script.isFile || !script.canRead()) return
-        val text = script.readText()
-        if ("lib/mpv" in text || "_ANI_ROOT" in text) return
-        // Only patch shell scripts
-        if (!text.startsWith("#!") && !script.name.endsWith(".sh")) {
-            // jpackage sometimes emits a binary launcher — skip
-            val head = text.take(2)
-            if (head != "#!") return
+        val text = try {
+            script.readText()
+        } catch (_: Exception) {
+            return
         }
-        val patched = if (text.startsWith("#!")) {
-            val nl = text.indexOf('\n')
-            if (nl >= 0) text.substring(0, nl + 1) + injectBlock + "\n" + text.substring(nl + 1)
-            else injectBlock + "\n" + text
+        // Must start with shebang at column 0
+        if (!text.startsWith("#!")) return
+        if ("_ANI_ROOT" in text || "lib/mpv" in text) return
+        val nl = text.indexOf('\n')
+        val patched = if (nl >= 0) {
+            text.substring(0, nl + 1) + ldLibraryInject + "\n" + text.substring(nl + 1)
         } else {
-            injectBlock + "\n" + text
+            ldLibraryInject + "\n" + text
         }
         script.writeText(patched)
-        script.setExecutable(true)
-        logger.lifecycle("[injectLinuxNativeLibs] patched launcher ${script.name}")
+        script.setExecutable(true, false)
+        logger.lifecycle("[injectLinuxNativeLibs] patched shell launcher ${script.name}")
     }
 
     val binDir = appImageRoot.resolve("bin")
     if (binDir.isDirectory) {
-        binDir.listFiles()?.forEach { patchShellScript(it) }
+        // Undo previous broken Name + Name.bin split: restore ELF as the only launcher.
+        binDir.listFiles()?.filter { it.isFile && it.name.endsWith(".bin") }?.forEach { binSide ->
+            val mainName = binSide.name.removeSuffix(".bin")
+            val main = File(binDir, mainName)
+            if (isElf(binSide)) {
+                binSide.copyTo(main, overwrite = true)
+                main.setExecutable(true, false)
+                binSide.delete()
+                logger.lifecycle(
+                    "[injectLinuxNativeLibs] restored jpackage ELF $mainName (removed broken .bin wrapper)",
+                )
+            }
+        }
+        binDir.listFiles()?.filter { it.isFile }?.forEach { f ->
+            if (isElf(f)) {
+                f.setExecutable(true, false)
+            } else {
+                patchShellScript(f)
+            }
+        }
     }
 
-    // Always refresh AppRun with correct binary name + LD_LIBRARY_PATH
+    // Always refresh AppRun with correct binary name + LD_LIBRARY_PATH (AppImage only).
+    // Write with shebang at column 0 — never use trimIndent around #! with mixed inserts.
     val appRun = appImageRoot.resolve("AppRun")
     val appRunTemplate = project.file("linux-appimage/AppRun")
     if (appRunTemplate.isFile) {
         appRunTemplate.copyTo(appRun, overwrite = true)
-        appRun.setExecutable(true)
+        appRun.setExecutable(true, false)
         logger.lifecycle("[injectLinuxNativeLibs] wrote AppRun from linux-appimage/AppRun")
-    } else if (!appRun.isFile || "lib/mpv" !in appRun.readText()) {
-        appRun.writeText(
-            """
-            #!/bin/sh
-            SELF=${'$'}(dirname "${'$'}(readlink -f "${'$'}0")")
-            for d in "${'$'}SELF/lib/mpv" "${'$'}SELF/lib/app/resources/mpv"; do
-              [ -d "${'$'}d" ] && export LD_LIBRARY_PATH="${'$'}d${'$'}{LD_LIBRARY_PATH:+:${'$'}LD_LIBRARY_PATH}"
-            done
-            for bin in AniSurgeX Anisurge anisurgex; do
-              [ -x "${'$'}SELF/bin/${'$'}bin" ] && exec "${'$'}SELF/bin/${'$'}bin" "${'$'}@"
-            done
-            exit 1
-            """.trimIndent() + "\n",
-        )
-        appRun.setExecutable(true)
+    } else {
+        val body = buildString {
+            appendLine("#!/bin/sh")
+            appendLine("""SELF=${'$'}(dirname "${'$'}(readlink -f "${'$'}0")")""")
+            appendLine("""for d in "${'$'}SELF/lib/mpv" "${'$'}SELF/lib/app/resources/mpv"; do""")
+            appendLine("""  [ -d "${'$'}d" ] && export LD_LIBRARY_PATH="${'$'}d${'$'}{LD_LIBRARY_PATH:+:${'$'}LD_LIBRARY_PATH}"""")
+            appendLine("done")
+            appendLine("for bin in AniSurgeX Anisurge anisurgex; do")
+            appendLine("""  [ -x "${'$'}SELF/bin/${'$'}bin" ] && exec "${'$'}SELF/bin/${'$'}bin" "${'$'}@"""")
+            appendLine("done")
+            appendLine("exit 1")
+        }
+        appRun.writeText(body)
+        appRun.setExecutable(true, false)
     }
 }
 
@@ -1182,11 +1293,15 @@ tasks.register("prepareLinuxAppResources") {
             it.isFile && it.name.startsWith("libmpv")
         } == true
         if (!ready) {
-            logger.warn(
+            val msg =
                 "[prepareLinuxAppResources] no native/linux libmpv bundle — " +
-                    "run scripts/bundle-linux-libmpv.sh (apt/dnf install libmpv first)",
-            )
-            return@doLast
+                    "run scripts/bundle-linux-libmpv.sh (apt install libmpv2 / dnf install mpv-libs). " +
+                    "CI must install libmpv before packaging. Override: -PallowMissingLibmpv=true"
+            if (project.allowMissingLibmpv()) {
+                logger.warn(msg)
+                return@doLast
+            }
+            error(msg)
         }
 
         copy {
@@ -1201,6 +1316,13 @@ tasks.register("prepareLinuxAppResources") {
         logger.lifecycle("[prepareLinuxAppResources] staged $count files (${mb} MB) → $outDir")
         require(outDir.resolve("libmpv.so.2").exists() || outDir.listFiles()?.any { it.name.startsWith("libmpv") } == true) {
             "prepareLinuxAppResources: libmpv missing under $outDir"
+        }
+        // Empty/tiny stage is always a packaging bug (full codec tree is tens of MB)
+        if (mb < 5 && !project.allowMissingLibmpv()) {
+            error(
+                "prepareLinuxAppResources: staged only ${mb} MB under $outDir — " +
+                    "expected full libmpv+deps bundle (usually 50–160 MB). Re-run bundle-linux-libmpv.sh",
+            )
         }
     }
 }
@@ -1240,9 +1362,10 @@ tasks.configureEach {
     }
 }
 
-// Inject natives into the app image *before* jpackage packs MSI/EXE (doFirst),
-// and again after createDistributable (doLast). setup.exe was ~150MB without mpv
-// because inject only ran after packageExe had already frozen the payload.
+// Inject natives into the app image *before* jpackage packs MSI/EXE/deb (doFirst),
+// and again after createDistributable (doLast). setup.exe / Linux deb were ~150MB without
+// mpv because inject only ran after packaging had already frozen the payload — or
+// inject silently no-op'd when the libmpv bundle was missing.
 tasks.matching {
     it.name == "createDistributable" ||
         it.name == "packageMsi" ||
@@ -1266,8 +1389,35 @@ tasks.matching {
         val osName = System.getProperty("os.name").lowercase()
         val roots = project.desktopAppImageRoots().filter { it.isDirectory }
         when {
-            "win" in osName -> roots.forEach { project.injectWindowsNativeLibs(it) }
-            "linux" in osName -> roots.forEach { project.injectLinuxNativeLibs(it) }
+            "win" in osName -> {
+                if (roots.isEmpty()) {
+                    logger.warn("[injectWindowsNativeLibs] no app image root after ${name}")
+                }
+                roots.forEach { project.injectWindowsNativeLibs(it) }
+            }
+            "linux" in osName -> {
+                // createDistributable must leave a root; packaging without inject = no player
+                if (roots.isEmpty() && name == "createDistributable" && !project.allowMissingLibmpv()) {
+                    error(
+                        "[injectLinuxNativeLibs] createDistributable produced no app image under " +
+                            "compose/binaries/main/app — cannot inject libmpv",
+                    )
+                }
+                roots.forEach { project.injectLinuxNativeLibs(it) }
+                // Post-condition: at least one root has lib/mpv after inject
+                if (!project.allowMissingLibmpv() && roots.isNotEmpty()) {
+                    val ok = roots.any { r ->
+                        val mpv = r.resolve("lib/mpv")
+                        mpv.isDirectory && mpv.listFiles()?.any { it.name.startsWith("libmpv") } == true
+                    }
+                    if (!ok) {
+                        error(
+                            "[injectLinuxNativeLibs] after $name, no lib/mpv/libmpv.so* in app image. " +
+                                "Run scripts/bundle-linux-libmpv.sh before packaging.",
+                        )
+                    }
+                }
+            }
         }
     }
 }

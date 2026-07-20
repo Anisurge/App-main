@@ -20,11 +20,14 @@ mkdir -p "$OUT"
 find "$OUT" -mindepth 1 -maxdepth 1 ! -name 'README.txt' -exec rm -rf {} +
 
 find_libmpv() {
-  local c
+  local c p
   for c in \
     /usr/lib/x86_64-linux-gnu/libmpv.so.2 \
+    /usr/lib/x86_64-linux-gnu/libmpv.so \
     /usr/lib64/libmpv.so.2 \
+    /usr/lib64/libmpv.so \
     /usr/lib/libmpv.so.2 \
+    /usr/lib/libmpv.so \
     /lib/x86_64-linux-gnu/libmpv.so.2 \
     /lib64/libmpv.so.2
   do
@@ -34,12 +37,35 @@ find_libmpv() {
     fi
   done
   if command -v ldconfig >/dev/null 2>&1; then
-    local p
-    p="$(ldconfig -p 2>/dev/null | awk '/libmpv\.so\.2 / { print $NF; exit }' || true)"
+    p="$(ldconfig -p 2>/dev/null | awk '/libmpv\.so(\.2)? / { print $NF; exit }' || true)"
     if [[ -n "${p:-}" && -e "$p" ]]; then
       readlink -f "$p"
       return 0
     fi
+  fi
+  # Debian/Ubuntu: package may be libmpv2 / libmpv1 — locate via dpkg
+  if command -v dpkg >/dev/null 2>&1; then
+    for pkg in libmpv2 libmpv1 libmpv2t64 mpv; do
+      p="$(dpkg -L "$pkg" 2>/dev/null | grep -E '/libmpv\.so(\.[0-9]+)?$' | head -1 || true)"
+      if [[ -n "${p:-}" && -e "$p" ]]; then
+        readlink -f "$p"
+        return 0
+      fi
+    done
+  fi
+  # Fedora/RHEL
+  if command -v rpm >/dev/null 2>&1; then
+    p="$(rpm -ql mpv-libs 2>/dev/null | grep -E '/libmpv\.so(\.[0-9]+)?$' | head -1 || true)"
+    if [[ -n "${p:-}" && -e "$p" ]]; then
+      readlink -f "$p"
+      return 0
+    fi
+  fi
+  # Last resort: filesystem search in common multiarch dirs
+  p="$(find /usr/lib /usr/lib64 /lib /lib64 -maxdepth 3 \( -name 'libmpv.so.2' -o -name 'libmpv.so' \) 2>/dev/null | head -1 || true)"
+  if [[ -n "${p:-}" && -e "$p" ]]; then
+    readlink -f "$p"
+    return 0
   fi
   return 1
 }
@@ -54,8 +80,10 @@ fi
 echo "[bundle-linux-libmpv] source: $MPV_SO"
 
 # Skip only libc / toolchain / GPU drivers that MUST come from the host OS.
-# Audio helpers (openal, pulse, asound, …) are bundled when NEEDED so a bare
-# install without mpv-libs still loads. Samba / Python / OCR bloat is omitted.
+# Ship codecs + audio + small X helpers so a machine without mpv-libs still loads
+# libmpv (Ubuntu CI tree on Fedora/Arch/etc.).
+# Do NOT skip: libXpresent, libpulsecommon-*, libicu* — load fails without them
+# when they are DT_NEEDED of a bundled object.
 should_skip() {
   local base="$1"
   case "$base" in
@@ -65,20 +93,23 @@ should_skip() {
       return 0 ;;
     libgcc_s.so*|libstdc++.so*|libgomp.so*|libatomic.so*)
       return 0 ;;
-    # GPU / display stack — wrong vendor libs break hardware decode / GL
+    # GPU / display drivers — vendor-specific; always use host
     libGL.so*|libOpenGL.so*|libGLdispatch.so*|libGLX.so*|libEGL.so*|libGLES*)
       return 0 ;;
     libvulkan.so*|libdrm.so*|libgbm.so*|libglapi.so*|libnvidia*|libcuda*)
       return 0 ;;
-    libX11.so*|libXext.so*|libXrender.so*|libXrandr.so*|libXfixes.so*|libXi.so*|libXcursor.so*|libXss.so*|libXv.so*|libXpresent.so*|libXau.so*|libXdmcp.so*)
+    # Core X11/Wayland client libs are always on a desktop; keep host copies
+    # (do not skip libXpresent — often missing and tiny; bundle it).
+    libX11.so*|libXext.so*|libXrender.so*|libXrandr.so*|libXfixes.so*|libXi.so*|libXcursor.so*|libXss.so*|libXv.so*|libXau.so*|libXdmcp.so*)
       return 0 ;;
-    libxcb*.so*|libwayland-*.so*|libxkbcommon.so*)
+    libxcb.so*|libxcb-*.so*|libwayland-*.so*|libxkbcommon.so*)
       return 0 ;;
     libdbus-1.so*|libsystemd.so*|libudev.so*|libselinux.so*|libmount.so*|libblkid.so*|libuuid.so*)
       return 0 ;;
-    # Rarely required for HLS streaming; enormous transitive trees
-    libpython*.so*|libtesseract.so*|libleptonica.so*|libicudata.so*|libicui18n.so*|libicuuc.so*)
+    # Rarely required for HLS streaming; enormous / distro-coupled trees
+    libpython*.so*|libtesseract.so*|libleptonica.so*)
       return 0 ;;
+    # Keep libicu* (libass / subtitles often need them). Skip only huge data if ever listed alone.
     libflite*.so*|libsamba*|libsmb*|libndr*|libdcerpc*|libwbclient*|libtevent*|libtdb.so*|libtalloc.so*|libldb.so*|libgensec*|libsamdb*)
       return 0 ;;
   esac
@@ -88,7 +119,18 @@ should_skip() {
 resolve_soname() {
   local name="$1"
   local d p
-  for d in /usr/lib/x86_64-linux-gnu /lib/x86_64-linux-gnu /usr/lib64 /lib64 /usr/lib /lib; do
+  for d in \
+    /usr/lib/x86_64-linux-gnu \
+    /usr/lib/x86_64-linux-gnu/pulseaudio \
+    /lib/x86_64-linux-gnu \
+    /lib/x86_64-linux-gnu/pulseaudio \
+    /usr/lib64 \
+    /usr/lib64/pulseaudio \
+    /lib64 \
+    /usr/lib \
+    /usr/lib/pulseaudio \
+    /lib
+  do
     p="$d/$name"
     if [[ -e "$p" ]]; then
       readlink -f "$p"
@@ -101,6 +143,12 @@ resolve_soname() {
       readlink -f "$p"
       return 0
     fi
+  fi
+  # pulsecommon / spa plugins often live under private multiarch dirs
+  p="$(find /usr/lib /usr/lib64 /lib /lib64 -name "$name" 2>/dev/null | head -1 || true)"
+  if [[ -n "${p:-}" && -e "$p" ]]; then
+    readlink -f "$p"
+    return 0
   fi
   return 1
 }

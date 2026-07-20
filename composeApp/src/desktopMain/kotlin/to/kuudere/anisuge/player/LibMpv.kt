@@ -163,7 +163,7 @@ internal interface LibMpv : Library {
                 val soNames = listOf("libmpv.so.2", "libmpv.so", "libmpv.so.1")
                 fun File.withSos(): List<String> = soNames.map { resolve(it).absolutePath }
                 val linuxCandidates = buildList {
-                    // jpackage / AppImage: …/lib/mpv next to lib/runtime + lib/app
+                    // jpackage / AppImage / portable: …/lib/mpv next to lib/runtime + lib/app
                     System.getProperty("java.home")?.let { home ->
                         val h = File(home) // …/lib/runtime or …/runtime
                         addAll(h.resolve("../mpv").withSos())
@@ -172,6 +172,22 @@ internal interface LibMpv : Library {
                         addAll(h.resolve("../../lib/app/resources/mpv").withSos())
                         addAll(h.resolve("../../lib/app/resources/native").withSos())
                         addAll(h.resolve("../app/resources/mpv").withSos())
+                        // jpackage install root via runtime parent
+                        h.resolve("../..").takeIf { it.isDirectory }?.let { root ->
+                            addAll(root.resolve("lib/mpv").withSos())
+                            addAll(root.resolve("lib/app/resources/mpv").withSos())
+                        }
+                    }
+                    // Absolute path of the running process (works even when cwd is wrong)
+                    runCatching {
+                        val exe = File("/proc/self/exe").canonicalFile
+                        val binDir = exe.parentFile // …/bin
+                        val appRoot = binDir?.parentFile // app image root
+                        if (appRoot != null) {
+                            addAll(appRoot.resolve("lib/mpv").withSos())
+                            addAll(appRoot.resolve("lib/app/resources/mpv").withSos())
+                            addAll(appRoot.resolve("lib/app/resources").withSos())
+                        }
                     }
                     // compose appResourcesRootDir → packaging/app-resources/linux/mpv
                     System.getProperty("compose.application.resources.dir")?.let { res ->
@@ -196,6 +212,8 @@ internal interface LibMpv : Library {
                             addAll(jarDir.resolve("resources/native").withSos())
                             addAll(jarDir.resolve("../mpv").withSos())
                             jarDir.parentFile?.let { addAll(it.resolve("mpv").withSos()) }
+                            // …/lib/app → …/lib/mpv
+                            jarDir.parentFile?.resolve("mpv")?.let { addAll(it.withSos()) }
                         }
                     }
                     // Distro packages

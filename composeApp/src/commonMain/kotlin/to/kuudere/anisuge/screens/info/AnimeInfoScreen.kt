@@ -585,6 +585,131 @@ private fun JsonObject.stringValue(key: String): String? =
 private fun JsonObject.intValue(key: String): Int? =
     (this[key] as? JsonPrimitive)?.contentOrNull?.toIntOrNull()
 
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AnimeStatPillsRow(
+    anime: AnimeDetails,
+    modifier: Modifier = Modifier,
+) {
+    val ratingValue = ((anime.score ?: anime.malScore ?: 0)) / 20.0
+    val scoreText = if (ratingValue > 0.0) formatFloat(ratingValue * 2.0, 1) else null
+    val seasonStr = anime.season?.lowercase()?.replaceFirstChar { it.uppercase() }
+    val seasonLabel = if (seasonStr != null && anime.seasonYear != null) "$seasonStr ${anime.seasonYear}" else anime.year?.takeIf { it > 0 }?.toString()
+    val formatLabel = anime.format.takeIf { it.isNotBlank() }
+    val durationLabel = anime.duration?.takeIf { it > 0 }?.let { "${it}m" }
+    val statusLabel = anime.status.takeIf { it.isNotBlank() }?.replaceFirstChar { it.uppercase() }
+
+    FlowRow(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (scoreText != null) {
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(Color(0xFFFFD700).copy(alpha = 0.12f))
+                    .border(1.dp, Color(0xFFFFD700).copy(alpha = 0.35f), RoundedCornerShape(999.dp))
+                    .padding(horizontal = 10.dp, vertical = 5.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Icon(
+                        Icons.Default.Star,
+                        contentDescription = "Rating",
+                        tint = Color(0xFFFFD700),
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Text(
+                        scoreText,
+                        color = Color(0xFFFFD700),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
+
+        if (seasonLabel != null) {
+            GlassStatPill(icon = Icons.Default.CalendarToday, text = seasonLabel)
+        }
+
+        if (formatLabel != null) {
+            GlassStatPill(text = formatLabel)
+        }
+
+        if (durationLabel != null) {
+            GlassStatPill(icon = Icons.Default.Schedule, text = durationLabel)
+        }
+
+        if (statusLabel != null) {
+            val isReleasing = statusLabel.contains("Releasing", ignoreCase = true) || statusLabel.contains("Ongoing", ignoreCase = true)
+            val dotColor = if (isReleasing) Color(0xFF4CAF50) else Color(0xFF2196F3)
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(Color.White.copy(alpha = 0.08f))
+                    .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(999.dp))
+                    .padding(horizontal = 10.dp, vertical = 5.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(7.dp)
+                            .clip(CircleShape)
+                            .background(dotColor)
+                    )
+                    Text(
+                        statusLabel,
+                        color = Color.White.copy(alpha = 0.9f),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GlassStatPill(
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    text: String,
+) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(999.dp))
+            .background(Color.White.copy(alpha = 0.08f))
+            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(999.dp))
+            .padding(horizontal = 10.dp, vertical = 5.dp)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            if (icon != null) {
+                Icon(
+                    icon,
+                    contentDescription = null,
+                    tint = Color.White.copy(alpha = 0.7f),
+                    modifier = Modifier.size(13.dp)
+                )
+            }
+            Text(
+                text,
+                color = Color.White.copy(alpha = 0.9f),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium
+            )
+        }
+    }
+}
+
 @Composable
 private fun FranchiseOrderSection(
     state: AnimeInfoUiState,
@@ -789,21 +914,34 @@ private fun downloadThemeFile(url: String?, title: String, onStatus: (String) ->
 
 @Composable
 private fun ThemeCard(theme: AnimeThemeItem, onClick: () -> Unit, onDownload: () -> Unit) {
+    val shape = RoundedCornerShape(12.dp)
     Column(
         modifier = Modifier
             .width(220.dp)
-            .clip(RoundedCornerShape(8.dp))
+            .clip(shape)
             .background(AppColors.surface)
-            .border(1.dp, AppColors.border, RoundedCornerShape(8.dp))
+            .border(1.dp, Color.White.copy(alpha = 0.08f), shape)
             .clickable(onClick = onClick)
-            .padding(12.dp),
+            .padding(14.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(Icons.Default.PlayArrow, contentDescription = null, tint = AppColors.accent, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(6.dp))
+            Box(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(AppColors.accent.copy(alpha = 0.15f))
+                    .padding(4.dp)
+            ) {
+                Icon(
+                    Icons.Default.MusicNote,
+                    contentDescription = null,
+                    tint = AppColors.accent,
+                    modifier = Modifier.size(14.dp)
+                )
+            }
+            Spacer(Modifier.width(8.dp))
             Text(
                 text = "${theme.displayType} ${theme.sequence ?: ""}".trim(),
                 color = AppColors.text,
@@ -813,13 +951,13 @@ private fun ThemeCard(theme: AnimeThemeItem, onClick: () -> Unit, onDownload: ()
             )
             IconButton(
                 onClick = onDownload,
-                modifier = Modifier.size(24.dp),
+                modifier = Modifier.size(26.dp),
             ) {
                 Icon(
                     Icons.Default.Download,
                     contentDescription = "Download",
                     tint = AppColors.accent,
-                    modifier = Modifier.size(16.dp),
+                    modifier = Modifier.size(15.dp),
                 )
             }
         }
@@ -827,7 +965,7 @@ private fun ThemeCard(theme: AnimeThemeItem, onClick: () -> Unit, onDownload: ()
         Text(
             text = theme.songTitle,
             color = AppColors.text,
-            fontSize = 14.sp,
+            fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
@@ -1462,9 +1600,10 @@ private fun MobileLayout(
                             contentDescription = "Cover",
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
-                                .width(130.dp)
-                                .height(190.dp)
-                                .clip(RoundedCornerShape(8.dp))
+                                .width(135.dp)
+                                .height(200.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .border(1.dp, Color.White.copy(alpha = 0.15f), RoundedCornerShape(14.dp))
                                 .clickable { onPosterClick(coverImage) }
                         )
                         Spacer(Modifier.width(16.dp))
@@ -1476,129 +1615,106 @@ private fun MobileLayout(
                             Text(
                                 text = anime.resolveDisplayTitle(),
                                 color = Color.White,
-                                fontSize = 24.sp,
+                                fontSize = 22.sp,
                                 fontWeight = FontWeight.Bold,
+                                lineHeight = 28.sp,
                                 maxLines = if (showExpandedTitle) Int.MAX_VALUE else 2,
                                 overflow = if (showExpandedTitle) TextOverflow.Clip else TextOverflow.Ellipsis,
                                 modifier = Modifier.clickable { titleExpanded = !titleExpanded }
                             )
-                            Spacer(Modifier.height(8.dp))
-                            // Stars
-                            val ratingValue = ((anime.score ?: 0)) / 20.0
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                repeat(5) { i ->
-                                    if (i < ratingValue.toInt()) {
-                                        Icon(
-                                            Icons.Default.Star,
-                                            null,
-                                            tint = Color(0xFFFFD700),
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                    } else {
-                                        Icon(
-                                            Icons.Default.StarBorder,
-                                            null,
-                                            tint = Color(0xFFFFD700),
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                    }
-                                }
-                                if (ratingValue > 0.0) {
-                                    Spacer(Modifier.width(4.dp))
-                                    Text(
-                                        formatFloat(ratingValue * 2.0, 1),
-                                        color = AppColors.text,
-                                        fontSize = 12.sp
-                                    )
-                                }
-                            }
-                            Spacer(Modifier.height(8.dp))
-                            // Season & Format info
-                            val seasonStr = anime.season?.lowercase()?.replaceFirstChar { it.uppercase() }
-                            val seasonLabel = if (seasonStr != null && anime.seasonYear != null) {
-                                "$seasonStr ${anime.seasonYear}"
-                            } else null
-                            val formatLabel = anime.format.takeIf { it.isNotBlank() }
-                            val infoParts = listOfNotNull(seasonLabel, formatLabel)
-                            if (infoParts.isNotEmpty()) {
-                                Text(
-                                    text = infoParts.joinToString(" • "),
-                                    color = AppColors.textMuted,
-                                    fontSize = 13.sp
-                                )
-                                Spacer(Modifier.height(4.dp))
-                            }
-                            // Status - Genres
-                            Text(
-                                text = "${anime.status} • ${anime.genres.take(2).joinToString(" / ")}",
-                                color = AppColors.textMuted,
-                                fontSize = 13.sp
-                            )
-                            Spacer(Modifier.height(16.dp))
+                            Spacer(Modifier.height(10.dp))
+                            
+                            // Stats Pills (Rating, Season, Format, Duration, Status)
+                            AnimeStatPillsRow(anime = anime)
 
-                            // Play Movie button
+                            Spacer(Modifier.height(14.dp))
+
+                            // Play / Continue button
+                            val watchText = if (anime.watchProgress?.episode != null) {
+                                "Continue · Ep ${anime.watchProgress.episode}"
+                            } else {
+                                "Watch Now"
+                            }
                             Box(
                                 Modifier
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(AppColors.surface)
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(
+                                        Brush.horizontalGradient(
+                                            listOf(AppColors.accent, Color(0xFFFF5252))
+                                        )
+                                    )
                                     .clickable {
-                                        if (anime.watchProgress != null && anime.watchProgress.episode != null) {
+                                        if (anime.watchProgress?.episode != null) {
                                             onWatchEpisode(anime.watchProgress.episode)
                                         } else {
                                             onWatchNow()
                                         }
                                     }
-                                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                                contentAlignment = Alignment.Center
                             ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
                                     Icon(
                                         Icons.Default.PlayArrow,
-                                        null,
-                                        tint = AppColors.text,
-                                        modifier = Modifier.size(16.dp)
+                                        contentDescription = null,
+                                        tint = AppColors.onAccent,
+                                        modifier = Modifier.size(20.dp)
                                     )
-                                    Spacer(Modifier.width(8.dp))
-                                    val watchText =
-                                        if (anime.watchProgress != null && anime.watchProgress.episode != null) {
-                                            "Continue - EP ${anime.watchProgress.episode}"
-                                        } else {
-                                            "Watch Now"
-                                        }
                                     Text(
                                         watchText,
-                                        color = AppColors.text,
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.Medium
+                                        color = AppColors.onAccent,
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.Bold
                                     )
                                 }
                             }
                             watchedProgressSummary(anime)?.let { summary ->
-                                Spacer(Modifier.height(10.dp))
+                                Spacer(Modifier.height(8.dp))
                                 Text(
                                     text = summary,
                                     color = AppColors.textMuted,
-                                    fontSize = 12.sp,
-                                    lineHeight = 17.sp,
+                                    fontSize = 11.sp,
+                                    lineHeight = 16.sp,
                                 )
                             }
                         }
                     }
 
-                    Spacer(Modifier.height(16.dp))
+                    Spacer(Modifier.height(20.dp))
 
                     // Storyline
-                    Column(Modifier.padding(horizontal = 16.dp)) {
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(AppColors.surface)
+                            .border(1.dp, AppColors.border, RoundedCornerShape(14.dp))
+                            .padding(16.dp)
+                    ) {
                         var isExpanded by remember { mutableStateOf(false) }
 
-                        Text("Storyline", color = AppColors.text, fontSize = 20.sp, fontWeight = FontWeight.Normal)
-                        Spacer(Modifier.height(12.dp))
+                        Text("Storyline", color = AppColors.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(8.dp))
                         Text(
                             text = stripHtmlTags(anime.description),
                             color = AppColors.textMuted,
-                            fontSize = 14.sp,
-                            lineHeight = 22.sp,
+                            fontSize = 13.sp,
+                            lineHeight = 20.sp,
                             maxLines = if (isExpanded) Int.MAX_VALUE else 4,
                             overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.clickable { isExpanded = !isExpanded }
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = if (isExpanded) "Show less" else "Read more",
+                            color = AppColors.accent,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.clickable { isExpanded = !isExpanded }
                         )
                     }
@@ -1875,64 +1991,56 @@ private fun DesktopLayout(
 
                                 Spacer(Modifier.height(14.dp))
 
-                                // Compact meta line (macOS secondary label style)
-                                val metaParts = buildList {
-                                    anime.genres.take(3).forEach { add(it) }
-                                    anime.duration?.takeIf { it > 0 }?.let { add("${it}m") }
-                                    val seasonStr = anime.season?.lowercase()?.replaceFirstChar { it.uppercase() }
-                                    val year = anime.year
-                                    when {
-                                        seasonStr != null && anime.seasonYear != null ->
-                                            add("$seasonStr ${anime.seasonYear}")
-                                        year != null && year > 0 -> add(year.toString())
-                                    }
-                                    anime.score?.takeIf { it > 0 }?.let { add("★ $it") }
-                                        ?: anime.malScore?.takeIf { it > 0 }?.let { add("★ $it") }
-                                    if (anime.status.isNotBlank()) add(anime.status.replaceFirstChar { it.uppercase() })
-                                    anime.type?.takeIf { it.isNotBlank() }?.let { add(it) }
-                                }
-                                if (metaParts.isNotEmpty()) {
-                                    Text(
-                                        metaParts.joinToString("  ·  "),
-                                        color = Color.White.copy(alpha = 0.48f),
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
+                                // Modern Stat Pills (Rating, Season, Format, Duration, Status)
+                                AnimeStatPillsRow(anime = anime)
 
                                 Spacer(Modifier.height(20.dp))
 
                                 Row(
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Button(
-                                        onClick = {
-                                            if (anime.watchProgress != null && anime.watchProgress.episode != null) {
-                                                onWatchEpisode(anime.watchProgress.episode)
-                                            } else {
-                                                onWatchNow()
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(
+                                                Brush.horizontalGradient(
+                                                    listOf(AppColors.accent, Color(0xFFFF5252))
+                                                )
+                                            )
+                                            .clickable {
+                                                if (anime.watchProgress != null && anime.watchProgress.episode != null) {
+                                                    onWatchEpisode(anime.watchProgress.episode)
+                                                } else {
+                                                    onWatchNow()
+                                                }
                                             }
-                                        },
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = Color.White,
-                                            contentColor = Color.Black
-                                        ),
-                                        shape = RoundedCornerShape(12.dp),
-                                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
-                                        elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
+                                            .padding(horizontal = 24.dp, vertical = 12.dp),
+                                        contentAlignment = Alignment.Center
                                     ) {
-                                        Icon(Icons.Default.PlayArrow, null, modifier = Modifier.size(18.dp))
-                                        Spacer(Modifier.width(6.dp))
-                                        val watchText =
-                                            if (anime.watchProgress != null && anime.watchProgress.episode != null) {
-                                                "Continue · Ep ${anime.watchProgress.episode}"
-                                            } else {
-                                                "Watch Now"
-                                            }
-                                        Text(watchText, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Icon(
+                                                Icons.Default.PlayArrow,
+                                                contentDescription = null,
+                                                tint = AppColors.onAccent,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                            val watchText =
+                                                if (anime.watchProgress != null && anime.watchProgress.episode != null) {
+                                                    "Continue · Ep ${anime.watchProgress.episode}"
+                                                } else {
+                                                    "Watch Now"
+                                                }
+                                            Text(
+                                                watchText,
+                                                color = AppColors.onAccent,
+                                                fontSize = 15.sp,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
                                     }
 
                                     Box {
@@ -2498,13 +2606,24 @@ private fun DesktopEpisodeCard(
     onClick: () -> Unit,
     onDownloadClick: () -> Unit = {},
 ) {
-    val shape = RoundedCornerShape(12.dp)
+    val shape = RoundedCornerShape(14.dp)
+    val progress = episodeProgress
+    val hasDetailedProgress = progress != null && progress.duration > 0
+    val progressPercent = if (hasDetailedProgress) {
+        (progress.currentTime / progress.duration).coerceIn(0.0, 1.0)
+    } else if (watchedEpisode != null && episode.number == watchedEpisode && (currentProgressSeconds ?: 0.0) > 0.0) {
+        0.5 // Estimated mid-point progress for active continue episode
+    } else if (watchedEpisode != null && episode.number < watchedEpisode) {
+        1.0
+    } else 0.0
+
     Box(
         modifier = modifier
             .width(260.dp)
             .aspectRatio(16f / 9f)
             .clip(shape)
-            .border(0.5.dp, Color.White.copy(alpha = 0.1f), shape)
+            .background(AppColors.surface)
+            .border(1.dp, Color.White.copy(alpha = 0.08f), shape)
             .tvFocusableClick(shape = shape, onClick = onClick)
     ) {
         AsyncImage(
@@ -2517,27 +2636,64 @@ private fun DesktopEpisodeCard(
         Box(
             Modifier.fillMaxSize().background(
                 Brush.verticalGradient(
-                    0.0f to Color.Transparent,
+                    0.0f to Color.Black.copy(alpha = 0.15f),
                     0.45f to Color.Transparent,
-                    0.75f to Color.Black.copy(alpha = 0.55f),
-                    1.0f to Color.Black.copy(alpha = 0.88f)
+                    0.7f to Color.Black.copy(alpha = 0.6f),
+                    1.0f to Color.Black.copy(alpha = 0.92f)
                 )
             )
         )
 
+        // Center Play Icon Overlay
+        Box(
+            modifier = Modifier
+                .align(Alignment.Center)
+                .size(40.dp)
+                .clip(CircleShape)
+                .background(Color.Black.copy(alpha = 0.5f))
+                .border(1.dp, Color.White.copy(alpha = 0.3f), CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                Icons.Default.PlayArrow,
+                contentDescription = "Play",
+                tint = Color.White,
+                modifier = Modifier.size(22.dp)
+            )
+        }
+
+        // Top right download icon
         IconButton(
             onClick = onDownloadClick,
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .padding(6.dp)
-                .size(28.dp)
-                .background(Color.Black.copy(alpha = 0.45f), CircleShape)
+                .padding(8.dp)
+                .size(30.dp)
+                .background(Color.Black.copy(alpha = 0.5f), CircleShape)
+                .border(0.5.dp, Color.White.copy(alpha = 0.2f), CircleShape)
         ) {
             Icon(
                 Icons.Default.Download,
                 contentDescription = "Download",
                 tint = Color.White.copy(alpha = 0.9f),
-                modifier = Modifier.size(14.dp)
+                modifier = Modifier.size(15.dp)
+            )
+        }
+
+        // Top left episode number pill
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(8.dp)
+                .clip(RoundedCornerShape(6.dp))
+                .background(Color.Black.copy(alpha = 0.65f))
+                .padding(horizontal = 7.dp, vertical = 3.dp)
+        ) {
+            Text(
+                "EP ${episode.number}",
+                color = Color.White,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold
             )
         }
 
@@ -2547,44 +2703,21 @@ private fun DesktopEpisodeCard(
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp, vertical = 10.dp)
         ) {
-            val progress = episodeProgress
-            val hasDetailedProgress = progress != null
-            val progressPercent = if (progress != null && progress.duration > 0) {
-                (progress.currentTime / progress.duration).coerceIn(0.0, 1.0)
-            } else 0.0
             val statusLabel = when {
-                hasDetailedProgress && progressPercent >= 0.9 -> "Watched"
-                hasDetailedProgress && progressPercent > 0.0 -> "In progress"
-                !hasDetailedProgress && watchedEpisode != null && episode.number < watchedEpisode -> "Watched"
-                !hasDetailedProgress && watchedEpisode != null && episode.number == watchedEpisode ->
-                    if ((currentProgressSeconds ?: 0.0) > 0.0) "In progress" else "Last watched"
-                episode.filler == true -> "Filler"
-                episode.recap == true -> "Recap"
+                progressPercent >= 0.9 -> "WATCHED"
+                progressPercent > 0.0 -> "IN PROGRESS"
+                watchedEpisode != null && episode.number < watchedEpisode -> "WATCHED"
+                watchedEpisode != null && episode.number == watchedEpisode ->
+                    if ((currentProgressSeconds ?: 0.0) > 0.0) "IN PROGRESS" else "LAST WATCHED"
+                episode.filler == true -> "FILLER"
+                episode.recap == true -> "RECAP"
                 else -> null
             }
 
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    "Episode ${episode.number}",
-                    color = Color.White.copy(alpha = 0.7f),
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
-                )
-                if (statusLabel != null) {
-                    Text("·", color = Color.White.copy(alpha = 0.35f), fontSize = 11.sp)
-                    Text(
-                        statusLabel,
-                        color = Color.White.copy(alpha = 0.55f),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium,
-                    )
-                }
+            if (statusLabel != null) {
+                ProgressBadge(statusLabel)
+                Spacer(Modifier.height(4.dp))
             }
-
-            Spacer(Modifier.height(3.dp))
 
             val title = episode.title ?: episode.titles?.filterNotNull()?.firstOrNull() ?: "Episode ${episode.number}"
             Text(
@@ -2598,22 +2731,26 @@ private fun DesktopEpisodeCard(
 
             if (!episode.ago.isNullOrBlank()) {
                 Spacer(Modifier.height(2.dp))
-                Text(episode.ago, color = Color.White.copy(alpha = 0.4f), fontSize = 10.sp)
+                Text(episode.ago, color = Color.White.copy(alpha = 0.45f), fontSize = 10.sp)
             }
         }
 
-        if (episodeProgress != null && episodeProgress.duration > 0 && episodeProgress.currentTime > 0) {
-            val progressPercentValue =
-                (episodeProgress.currentTime / episodeProgress.duration).toFloat().coerceIn(0f, 1f)
-            LinearProgressIndicator(
-                progress = { progressPercentValue },
+        // Bottom progress bar indicator
+        if (progressPercent > 0.0) {
+            Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .height(2.dp),
-                color = AppColors.accent,
-                trackColor = Color.White.copy(alpha = 0.15f)
-            )
+                    .height(3.dp)
+                    .background(Color.White.copy(alpha = 0.15f))
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(progressPercent.toFloat())
+                        .height(3.dp)
+                        .background(Color(0xFFE50914))
+                )
+            }
         }
     }
 }

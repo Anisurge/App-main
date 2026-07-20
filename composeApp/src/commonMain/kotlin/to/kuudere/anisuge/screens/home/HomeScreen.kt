@@ -3049,20 +3049,101 @@ private fun DownloadCountBadge(
     val wide = count > 9
     Box(
         modifier = modifier
-            .height(12.dp)
-            .defaultMinSize(minWidth = if (wide) 14.dp else 12.dp)
-            .clip(RoundedCornerShape(6.dp))
+            .height(14.dp)
+            .defaultMinSize(minWidth = if (wide) 16.dp else 14.dp)
+            .clip(CircleShape)
             .background(badgeColor)
-            .padding(horizontal = if (wide) 2.dp else 0.dp),
+            .border(1.5.dp, Color(0xFF0D0D12), CircleShape)
+            .padding(horizontal = if (wide) 4.dp else 2.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = label,
-            color = Color.Black,
-            fontSize = 8.sp,
-            fontWeight = FontWeight.Bold,
-            lineHeight = 8.sp,
+            color = Color.White,
+            fontSize = 9.sp,
+            fontWeight = FontWeight.ExtraBold,
+            lineHeight = 9.sp,
             maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun HeaderIconButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+    isActive: Boolean = false,
+    badgeCount: Int = 0,
+    badgeColor: Color = Color(0xFFA855F7),
+    modifier: Modifier = Modifier,
+) {
+    val inter = remember { MutableInteractionSource() }
+    val hovered by inter.collectIsHoveredAsState()
+    
+    val bgAlpha by animateFloatAsState(
+        targetValue = when {
+            isActive -> 0.24f
+            hovered -> 0.16f
+            else -> 0.10f
+        },
+        animationSpec = tween(180),
+        label = "header_btn_bg"
+    )
+    val borderTopAlpha by animateFloatAsState(
+        targetValue = if (isActive || hovered) 0.45f else 0.22f,
+        animationSpec = tween(180),
+        label = "header_btn_border_top"
+    )
+    val borderBottomAlpha by animateFloatAsState(
+        targetValue = if (isActive || hovered) 0.15f else 0.06f,
+        animationSpec = tween(180),
+        label = "header_btn_border_bottom"
+    )
+    val iconTint by animateColorAsState(
+        targetValue = if (isActive) AppColors.accent else Color.White,
+        animationSpec = tween(180),
+        label = "header_btn_icon"
+    )
+
+    Box(
+        modifier = modifier.size(36.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .clip(CircleShape)
+                .background(Color.White.copy(alpha = bgAlpha))
+                .border(
+                    BorderStroke(
+                        width = 1.dp,
+                        brush = Brush.verticalGradient(
+                            listOf(
+                                Color.White.copy(alpha = borderTopAlpha),
+                                Color.White.copy(alpha = borderBottomAlpha)
+                            )
+                        )
+                    ),
+                    shape = CircleShape
+                )
+                .hoverable(inter)
+                .clickable(onClick = onClick),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = iconTint,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+        DownloadCountBadge(
+            count = badgeCount,
+            badgeColor = badgeColor,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .offset(x = 3.dp, y = (-2).dp)
         )
     }
 }
@@ -3090,16 +3171,26 @@ private fun MobileTopBar(
     val finishedDownloadCount = remember(downloadTasks) {
         DownloadManager.countFinishedDownloads(downloadTasks)
     }
+
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(Color.Black.copy(alpha = 0.4f))
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(
+                        Color.Black.copy(alpha = 0.88f),
+                        Color.Black.copy(alpha = 0.58f),
+                        Color.Black.copy(alpha = 0.18f),
+                        Color.Transparent
+                    )
+                )
+            )
             .hazeEffect(
                 state = hazeState,
                 style = HazeStyle(
-                    tints = listOf(HazeTint(Color.Black.copy(alpha = 0.85f))),
-                    blurRadius = 40.dp,
-                    noiseFactor = 0.15f
+                    tints = listOf(HazeTint(Color.Black.copy(alpha = 0.35f))),
+                    blurRadius = 36.dp,
+                    noiseFactor = 0.04f
                 )
             )
             .pointerInput(Unit) { /* Consume clicks to prevent pass-through */ }
@@ -3108,64 +3199,76 @@ private fun MobileTopBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 14.dp),
+                .padding(horizontal = 18.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Logo left
+            // Apple TV Minimalist Logo
             androidx.compose.foundation.Image(
                 painter = painterResource(Res.drawable.logo_txt),
-                contentDescription = "Anisuge",
-                modifier = Modifier.height(44.dp),
+                contentDescription = "Anisurge",
+                contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                modifier = Modifier.height(24.dp),
             )
 
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 if (useQuickActionMenu) {
-                    Box(modifier = Modifier.size(36.dp).zIndex(2f)) {
-                        IconButton(
+                    Box(modifier = Modifier.zIndex(2f)) {
+                        HeaderIconButton(
+                            icon = if (quickMenuExpanded) Icons.Default.Close else Icons.Default.Menu,
+                            contentDescription = if (quickMenuExpanded) "Close quick menu" else "Open quick menu",
+                            isActive = quickMenuExpanded,
                             onClick = { quickMenuExpanded = !quickMenuExpanded },
-                            modifier = Modifier.fillMaxSize(),
-                        ) {
-                            Icon(
-                                imageVector = if (quickMenuExpanded) Icons.Default.Close else Icons.Default.Menu,
-                                contentDescription = if (quickMenuExpanded) "Close quick menu" else "Open quick menu",
-                                tint = Color.White,
-                                modifier = Modifier.size(22.dp),
-                            )
-                        }
+                        )
 
                         DropdownMenu(
                             expanded = quickMenuExpanded,
                             onDismissRequest = { quickMenuExpanded = false },
-                            offset = DpOffset(x = (-144).dp, y = 6.dp),
+                            offset = DpOffset(x = (-160).dp, y = 10.dp),
                             modifier = Modifier
-                                .width(180.dp)
-                                .clip(RoundedCornerShape(20.dp))
-                                .background(Color.Black.copy(alpha = 0.42f))
+                                .width(216.dp)
+                                .clip(RoundedCornerShape(22.dp))
+                                .background(Color(0xFF14141E).copy(alpha = 0.92f))
+                                .border(
+                                    BorderStroke(
+                                        width = 1.dp,
+                                        brush = Brush.verticalGradient(
+                                            listOf(
+                                                Color.White.copy(alpha = 0.28f),
+                                                Color.White.copy(alpha = 0.08f)
+                                            )
+                                        )
+                                    ),
+                                    shape = RoundedCornerShape(22.dp)
+                                )
                                 .hazeEffect(
                                     state = hazeState,
                                     style = HazeStyle(
-                                        tints = listOf(HazeTint(Color.White.copy(alpha = 0.10f))),
-                                        blurRadius = 32.dp,
-                                        noiseFactor = 0.08f,
+                                        tints = listOf(HazeTint(Color.White.copy(alpha = 0.06f))),
+                                        blurRadius = 36.dp,
+                                        noiseFactor = 0.04f,
                                     )
                                 ),
                         ) {
                             Column(
-                                modifier = Modifier.padding(vertical = 10.dp),
-                                verticalArrangement = Arrangement.spacedBy(0.dp),
+                                modifier = Modifier.padding(vertical = 8.dp, horizontal = 6.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
                             ) {
-                                QuickMenuItem(
-                                    text = "games",
-                                    icon = Icons.Filled.Star,
-                                    onClick = {
-                                        quickMenuExpanded = false
-                                        onGamesClick()
-                                    },
+                                Text(
+                                    text = "QUICK ACTIONS",
+                                    color = Color.White.copy(alpha = 0.40f),
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    letterSpacing = 1.4.sp,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                                 )
                                 QuickMenuItem(
-                                    text = "surge ai",
+                                    text = "Surge AI",
                                     icon = Icons.Default.AutoAwesome,
+                                    isGradientIcon = true,
                                     onClick = {
                                         quickMenuExpanded = false
                                         onAiChatClick()
@@ -3180,18 +3283,28 @@ private fun MobileTopBar(
                                     },
                                 )
                                 QuickMenuItem(
-                                    text = "downloads",
+                                    text = "Games",
+                                    icon = Icons.Filled.Star,
+                                    onClick = {
+                                        quickMenuExpanded = false
+                                        onGamesClick()
+                                    },
+                                )
+                                QuickMenuItem(
+                                    text = "Downloads",
                                     icon = Icons.Outlined.Download,
                                     badgeCount = finishedDownloadCount,
+                                    badgeColor = Color(0xFFA855F7),
                                     onClick = {
                                         quickMenuExpanded = false
                                         onDownloadClick()
                                     },
                                 )
                                 QuickMenuItem(
-                                    text = "announcements",
+                                    text = "Announcements",
                                     icon = Icons.Default.Notifications,
                                     badgeCount = announcementUnreadCount,
+                                    badgeColor = Color(0xFFFF3B30),
                                     onClick = {
                                         quickMenuExpanded = false
                                         onAnnouncementsClick()
@@ -3201,78 +3314,60 @@ private fun MobileTopBar(
                         }
                     }
                 } else {
-                    Box(modifier = Modifier.size(36.dp)) {
-                        IconButton(
-                            onClick = onW2gClick,
-                            modifier = Modifier.fillMaxSize(),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Group,
-                                contentDescription = "Surge2Gether",
-                                tint = Color.White,
-                                modifier = Modifier.size(24.dp),
-                            )
-                        }
-                    }
-                    Box(modifier = Modifier.size(36.dp)) {
-                        IconButton(
-                            onClick = onDownloadClick,
-                            modifier = Modifier.fillMaxSize(),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Download,
-                                contentDescription = "Downloads",
-                                tint = Color.White,
-                                modifier = Modifier.size(24.dp),
-                            )
-                        }
-                        DownloadCountBadge(
-                            count = finishedDownloadCount,
-                            modifier = Modifier.align(Alignment.TopEnd).offset(x = (-1).dp, y = (-1).dp),
-                        )
-                    }
-                }
-                Box(modifier = Modifier.size(36.dp)) {
-                    IconButton(
-                        onClick = onLiveChatClick,
-                        modifier = Modifier.fillMaxSize(),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.ChatBubbleOutline,
-                            contentDescription = "Community chat",
-                            tint = Color.White,
-                            modifier = Modifier.size(24.dp),
-                        )
-                    }
-                    DownloadCountBadge(
-                        count = chatUnreadCount,
-                        badgeColor = Color(0xFFE50914),
-                        modifier = Modifier.align(Alignment.TopEnd).offset(x = (-1).dp, y = (-1).dp),
+                    HeaderIconButton(
+                        icon = Icons.Outlined.Group,
+                        contentDescription = "Surge2Gether",
+                        onClick = onW2gClick,
+                    )
+                    HeaderIconButton(
+                        icon = Icons.Outlined.Download,
+                        contentDescription = "Downloads",
+                        badgeCount = finishedDownloadCount,
+                        badgeColor = Color(0xFFA855F7),
+                        onClick = onDownloadClick,
                     )
                 }
 
-                ProfileAvatar(
-                    url = avatarUrl,
-                    frameUrl = avatarFrameUrl,
-                    outerFrameUrl = avatarOuterFrameUrl,
-                    avatarSize = 36.dp,
-                    showBundledTestFrame = false,
-                    contentDescription = "Profile",
-                    modifier = Modifier.clickable(onClick = onProfileClick),
+                HeaderIconButton(
+                    icon = Icons.Default.ChatBubbleOutline,
+                    contentDescription = "Community chat",
+                    badgeCount = chatUnreadCount,
+                    badgeColor = Color(0xFFFF3B30),
+                    onClick = onLiveChatClick,
                 )
+
+                // Apple Profile Avatar Button with Dual Liquid Glass Rim
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.08f))
+                        .border(
+                            BorderStroke(
+                                width = 1.2.dp,
+                                brush = Brush.linearGradient(
+                                    listOf(
+                                        Color.White.copy(alpha = 0.48f),
+                                        Color.White.copy(alpha = 0.12f)
+                                    )
+                                )
+                            ),
+                            shape = CircleShape
+                        )
+                        .clickable(onClick = onProfileClick),
+                    contentAlignment = Alignment.Center
+                ) {
+                    ProfileAvatar(
+                        url = avatarUrl,
+                        frameUrl = avatarFrameUrl,
+                        outerFrameUrl = avatarOuterFrameUrl,
+                        avatarSize = 33.dp,
+                        showBundledTestFrame = false,
+                        contentDescription = "Profile",
+                    )
+                }
             }
         }
-        // Gradient bottom separator
-        Box(
-            Modifier.fillMaxWidth().height(1.dp).background(
-                Brush.horizontalGradient(
-                    0f to Color.Transparent,
-                    0.2f to Color.White.copy(alpha = 0.07f),
-                    0.8f to Color.White.copy(alpha = 0.07f),
-                    1f to Color.Transparent
-                )
-            )
-        )
     }
 }
 
@@ -3281,37 +3376,70 @@ private fun QuickMenuItem(
     text: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     badgeCount: Int = 0,
+    badgeColor: Color = Color(0xFFA855F7),
+    isGradientIcon: Boolean = false,
     onClick: () -> Unit,
 ) {
+    val inter = remember { MutableInteractionSource() }
+    val hovered by inter.collectIsHoveredAsState()
+    val bgAlpha by animateFloatAsState(if (hovered) 0.12f else 0f, tween(160), label = "quick_item_bg")
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(42.dp)
+            .height(40.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color.White.copy(alpha = bgAlpha))
+            .hoverable(inter)
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp),
+            .padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Box(modifier = Modifier.size(20.dp)) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(18.dp).align(Alignment.Center),
-            )
-            DownloadCountBadge(
-                count = badgeCount,
-                modifier = Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-4).dp),
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.weight(1f)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(
+                        if (isGradientIcon) {
+                            Brush.linearGradient(
+                                colors = listOf(Color(0xFF8B5CF6), Color(0xFFEC4899))
+                            )
+                        } else {
+                            Brush.linearGradient(
+                                colors = listOf(Color.White.copy(alpha = 0.14f), Color.White.copy(alpha = 0.06f))
+                            )
+                        }
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+            Text(
+                text = text,
+                color = Color.White,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
-        Text(
-            text = text,
-            color = Color.White,
-            fontSize = 16.sp,
-            lineHeight = 18.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        if (badgeCount > 0) {
+            DownloadCountBadge(
+                count = badgeCount,
+                badgeColor = badgeColor,
+            )
+        }
     }
 }
 

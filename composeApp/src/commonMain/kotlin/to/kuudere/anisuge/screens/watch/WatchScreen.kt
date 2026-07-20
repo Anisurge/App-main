@@ -1,5 +1,6 @@
 package com.r3ap3redit.anisurgex.screens.watch
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -353,7 +354,26 @@ fun WatchScreen(
                                 shrinkTowards = Alignment.Start
                             ) + fadeOut(animationSpec = tween(100))
                         ) {
-                            Box(Modifier.width(sidePanelWidth).fillMaxHeight()) {
+                            Box(
+                                Modifier
+                                    .width(360.dp)
+                                    .fillMaxHeight()
+                                    .padding(vertical = 12.dp, horizontal = 12.dp)
+                                    .clip(RoundedCornerShape(22.dp))
+                                    .background(Color(0xFF13131F).copy(alpha = 0.94f))
+                                    .border(
+                                        BorderStroke(
+                                            width = 1.dp,
+                                            brush = Brush.verticalGradient(
+                                                listOf(
+                                                    Color.White.copy(alpha = 0.35f),
+                                                    Color.White.copy(alpha = 0.08f)
+                                                )
+                                            )
+                                        ),
+                                        shape = RoundedCornerShape(22.dp)
+                                    )
+                            ) {
                                 SidePanelContent(uiState, viewModel, animeId)
                             }
                         }
@@ -467,34 +487,145 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
     val activeWatchLang = uiState.targetLang ?: if (uiState.defaultLang) "dub" else "sub"
     val dubServers = uiState.servers.filter { com.r3ap3redit.anisurgex.extensions.isDubSelectableServerId(it.id) }
     val hasDubServers = dubServers.isNotEmpty()
+    val activePanel = uiState.activeSidePanel ?: "episodes"
 
     Column(
         Modifier
             .fillMaxSize()
-            .background(Color(0xFF0C0C0E))
+            .background(Color(0xFF13131F).copy(alpha = 0.94f))
     ) {
-        Box(Modifier.fillMaxSize()) {
-            IconButton(
-                onClick = { viewModel.toggleSidePanel(null) },
+        // Apple TV Header Bar with Segmented Tabs (Episodes / Info) + Liquid Glass Close
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            // Segmented Glass Tab Capsule
+            Row(
                 modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(10.dp)
-                    .size(30.dp)
-                    .background(Color.White.copy(alpha = 0.08f), CircleShape)
-                    .border(0.5.dp, Color.White.copy(alpha = 0.1f), CircleShape)
-                    .zIndex(10f)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(Color.White.copy(alpha = 0.08f))
+                    .border(
+                        BorderStroke(
+                            width = 1.dp,
+                            brush = Brush.verticalGradient(
+                                listOf(
+                                    Color.White.copy(alpha = 0.22f),
+                                    Color.White.copy(alpha = 0.05f)
+                                )
+                            )
+                        ),
+                        shape = RoundedCornerShape(999.dp)
+                    )
+                    .padding(3.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.Default.Close, null, tint = Color.White.copy(alpha = 0.7f), modifier = Modifier.size(16.dp))
+                // Episodes Tab
+                val isEpActive = activePanel == "episodes"
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(if (isEpActive) Color.White.copy(alpha = 0.18f) else Color.Transparent)
+                        .then(
+                            if (isEpActive) Modifier.border(
+                                BorderStroke(
+                                    width = 1.dp,
+                                    brush = Brush.verticalGradient(
+                                        listOf(
+                                            Color.White.copy(alpha = 0.40f),
+                                            Color.White.copy(alpha = 0.10f)
+                                        )
+                                    )
+                                ),
+                                shape = RoundedCornerShape(999.dp)
+                            ) else Modifier
+                        )
+                        .clickable { viewModel.toggleSidePanel("episodes") }
+                        .padding(horizontal = 16.dp, vertical = 6.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Episodes",
+                        color = Color.White.copy(alpha = if (isEpActive) 1f else 0.55f),
+                        fontSize = 12.sp,
+                        fontWeight = if (isEpActive) FontWeight.Bold else FontWeight.Medium,
+                    )
+                }
+
+                // Info Tab
+                val isInfoActive = activePanel == "info"
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(if (isInfoActive) Color.White.copy(alpha = 0.18f) else Color.Transparent)
+                        .then(
+                            if (isInfoActive) Modifier.border(
+                                BorderStroke(
+                                    width = 1.dp,
+                                    brush = Brush.verticalGradient(
+                                        listOf(
+                                            Color.White.copy(alpha = 0.40f),
+                                            Color.White.copy(alpha = 0.10f)
+                                        )
+                                    )
+                                ),
+                                shape = RoundedCornerShape(999.dp)
+                            ) else Modifier
+                        )
+                        .clickable { viewModel.toggleSidePanel("info") }
+                        .padding(horizontal = 16.dp, vertical = 6.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Info",
+                        color = Color.White.copy(alpha = if (isInfoActive) 1f else 0.55f),
+                        fontSize = 12.sp,
+                        fontWeight = if (isInfoActive) FontWeight.Bold else FontWeight.Medium,
+                    )
+                }
             }
 
+            // Apple TV Liquid Glass Close Button
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.12f))
+                    .border(
+                        BorderStroke(
+                            width = 1.dp,
+                            brush = Brush.verticalGradient(
+                                listOf(
+                                    Color.White.copy(alpha = 0.38f),
+                                    Color.White.copy(alpha = 0.08f)
+                                )
+                            )
+                        ),
+                        shape = CircleShape
+                    )
+                    .clickable { viewModel.toggleSidePanel(null) },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.Default.Close,
+                    contentDescription = "Close",
+                    tint = Color.White.copy(alpha = 0.90f),
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+        }
+
+        Box(Modifier.weight(1f).fillMaxWidth()) {
             AnimatedContent(
-                targetState = uiState.activeSidePanel,
+                targetState = activePanel,
                 transitionSpec = {
-                    fadeIn(animationSpec = tween(300)) togetherWith fadeOut(animationSpec = tween(300))
+                    fadeIn(animationSpec = tween(220)) togetherWith fadeOut(animationSpec = tween(220))
                 },
                 label = "SidePanelAnimation"
-            ) { activePanel ->
-                when (activePanel) {
+            ) { targetPanel ->
+                when (targetPanel) {
                     "info" -> {
                         val episodeData = uiState.episodeData
                         var showWatchlistSheet by remember { mutableStateOf(false) }
@@ -847,6 +978,7 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                     item {
                                         Box(Modifier.fillMaxWidth()) {
                                             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                                // Apple TV Range & Sub/Dub Header Box
                                                 Box(
                                                     Modifier
                                                         .fillMaxWidth()
@@ -858,13 +990,20 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                                                 (posRoot.y - outerBoxOffset.y).toInt()
                                                             )
                                                         }
-                                                        .clip(RoundedCornerShape(14.dp))
+                                                        .clip(RoundedCornerShape(16.dp))
+                                                        .background(Color.White.copy(alpha = 0.08f))
                                                         .border(
-                                                            0.5.dp,
-                                                            Color.White.copy(alpha = 0.1f),
-                                                            RoundedCornerShape(14.dp)
+                                                            BorderStroke(
+                                                                width = 1.dp,
+                                                                brush = Brush.verticalGradient(
+                                                                    listOf(
+                                                                        Color.White.copy(alpha = 0.30f),
+                                                                        Color.White.copy(alpha = 0.06f)
+                                                                    )
+                                                                )
+                                                            ),
+                                                            shape = RoundedCornerShape(16.dp)
                                                         )
-                                                        .background(Color.White.copy(alpha = 0.05f))
                                                         .clickable(enabled = searchQuery.isBlank() && pageGroups.size > 1) {
                                                             isPageDropdownExpanded = !isPageDropdownExpanded
                                                         }
@@ -884,14 +1023,15 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                                                 text = if (searchQuery.isBlank()) "Episodes $currentPageStart–$end" else "Search results",
                                                                 color = Color.White,
                                                                 fontSize = 15.sp,
-                                                                fontWeight = FontWeight.SemiBold,
+                                                                fontWeight = FontWeight.Bold,
                                                                 letterSpacing = (-0.2).sp,
                                                             )
                                                             Spacer(Modifier.height(3.dp))
                                                             Text(
                                                                 text = if (searchQuery.isBlank()) "$totalEpisodes total episodes" else "${visibleEpisodes.size} matching",
-                                                                color = Color.White.copy(alpha = 0.42f),
-                                                                fontSize = 12.sp
+                                                                color = Color.White.copy(alpha = 0.50f),
+                                                                fontSize = 12.sp,
+                                                                fontWeight = FontWeight.Medium
                                                             )
                                                         }
 
@@ -901,24 +1041,36 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                                                 modifier = Modifier
                                                                     .padding(start = 8.dp)
                                                                     .clip(RoundedCornerShape(999.dp))
-                                                                    .background(Color.White.copy(alpha = 0.1f))
+                                                                    .background(Color.White.copy(alpha = 0.12f))
+                                                                    .border(
+                                                                        BorderStroke(
+                                                                            width = 1.dp,
+                                                                            brush = Brush.verticalGradient(
+                                                                                listOf(
+                                                                                    Color.White.copy(alpha = 0.35f),
+                                                                                    Color.White.copy(alpha = 0.08f)
+                                                                                )
+                                                                            )
+                                                                        ),
+                                                                        shape = RoundedCornerShape(999.dp)
+                                                                    )
                                                                     .clickable { viewModel.switchAudioLang(if (activeWatchLang.lowercase() == "dub") "sub" else "dub") }
-                                                                    .padding(horizontal = 9.dp, vertical = 4.dp),
+                                                                    .padding(horizontal = 11.dp, vertical = 5.dp),
                                                             ) {
                                                                 Row(
                                                                     verticalAlignment = Alignment.CenterVertically,
-                                                                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                                                                 ) {
                                                                     Text(
                                                                         text = langLabel,
-                                                                        color = Color.White.copy(alpha = 0.9f),
-                                                                        fontSize = 10.sp,
-                                                                        fontWeight = FontWeight.SemiBold,
+                                                                        color = Color.White,
+                                                                        fontSize = 11.sp,
+                                                                        fontWeight = FontWeight.Bold,
                                                                     )
                                                                     Icon(
                                                                         Icons.Default.KeyboardArrowDown,
                                                                         contentDescription = "Switch sub/dub",
-                                                                        tint = Color.White.copy(alpha = 0.55f),
+                                                                        tint = Color.White.copy(alpha = 0.70f),
                                                                         modifier = Modifier.size(14.dp),
                                                                     )
                                                                 }
@@ -929,12 +1081,13 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                                             Icon(
                                                                 imageVector = if (isPageDropdownExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
                                                                 contentDescription = "Select range",
-                                                                tint = Color.White.copy(alpha = 0.55f)
+                                                                tint = Color.White.copy(alpha = 0.70f)
                                                             )
                                                         }
                                                     }
                                                 }
 
+                                                // Apple TV Search Row
                                                 Row(
                                                     Modifier.fillMaxWidth(),
                                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -952,7 +1105,7 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                                         placeholder = {
                                                             Text(
                                                                 "Search episodes",
-                                                                color = Color.White.copy(alpha = 0.35f),
+                                                                color = Color.White.copy(alpha = 0.40f),
                                                                 fontSize = 13.sp
                                                             )
                                                         },
@@ -960,7 +1113,7 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                                             Icon(
                                                                 Icons.Default.Search,
                                                                 null,
-                                                                tint = Color.White.copy(alpha = 0.35f),
+                                                                tint = Color.White.copy(alpha = 0.45f),
                                                                 modifier = Modifier.size(18.dp)
                                                             )
                                                         },
@@ -970,41 +1123,50 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                                                     Icon(
                                                                         Icons.Default.Clear,
                                                                         null,
-                                                                        tint = Color.White.copy(alpha = 0.45f),
+                                                                        tint = Color.White.copy(alpha = 0.60f),
                                                                         modifier = Modifier.size(16.dp)
                                                                     )
                                                                 }
                                                             }
                                                         },
                                                         colors = OutlinedTextFieldDefaults.colors(
-                                                            focusedBorderColor = Color.White.copy(alpha = 0.14f),
-                                                            unfocusedBorderColor = Color.White.copy(alpha = 0.08f),
-                                                            focusedContainerColor = Color.White.copy(alpha = 0.04f),
-                                                            unfocusedContainerColor = Color.White.copy(alpha = 0.04f),
+                                                            focusedBorderColor = Color.White.copy(alpha = 0.30f),
+                                                            unfocusedBorderColor = Color.White.copy(alpha = 0.12f),
+                                                            focusedContainerColor = Color.White.copy(alpha = 0.08f),
+                                                            unfocusedContainerColor = Color.White.copy(alpha = 0.05f),
                                                             focusedTextColor = Color.White,
                                                             unfocusedTextColor = Color.White,
                                                             cursorColor = Color.White
                                                         ),
-                                                        shape = RoundedCornerShape(12.dp),
+                                                        shape = RoundedCornerShape(14.dp),
                                                         singleLine = true
                                                     )
 
-                                                    IconButton(
-                                                        onClick = { isAscending = !isAscending },
+                                                    Box(
                                                         modifier = Modifier
                                                             .size(44.dp)
-                                                            .clip(RoundedCornerShape(12.dp))
+                                                            .clip(RoundedCornerShape(14.dp))
+                                                            .background(Color.White.copy(alpha = 0.06f))
                                                             .border(
-                                                                0.5.dp,
-                                                                Color.White.copy(alpha = 0.1f),
-                                                                RoundedCornerShape(12.dp)
+                                                                BorderStroke(
+                                                                    width = 1.dp,
+                                                                    brush = Brush.verticalGradient(
+                                                                        listOf(
+                                                                            Color.White.copy(alpha = 0.22f),
+                                                                            Color.White.copy(alpha = 0.05f)
+                                                                        )
+                                                                    )
+                                                                ),
+                                                                shape = RoundedCornerShape(14.dp)
                                                             )
-                                                            .background(Color.White.copy(alpha = 0.05f))
+                                                            .clickable { isAscending = !isAscending },
+                                                        contentAlignment = Alignment.Center
                                                     ) {
                                                         Icon(
                                                             imageVector = if (isAscending) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
                                                             contentDescription = if (isAscending) "Ascending" else "Descending",
-                                                            tint = Color.White.copy(alpha = 0.8f)
+                                                            tint = Color.White.copy(alpha = 0.85f),
+                                                            modifier = Modifier.size(20.dp)
                                                         )
                                                     }
                                                 }
@@ -1020,7 +1182,7 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                                     .padding(top = 48.dp),
                                                 contentAlignment = Alignment.Center
                                             ) {
-                                                Text("No matching episodes", color = Color.Gray)
+                                                Text("No matching episodes", color = Color.White.copy(alpha = 0.40f))
                                             }
                                         }
                                     } else {
@@ -1029,23 +1191,29 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                             val cover = uiState.episodeData?.anime?.coverImage?.bestUrl
                                             val thumbnail = uiState.thumbnails[episode.number.toString()] ?: cover
 
+                                            // Apple TV Glass Card Episode Item
                                             Row(
                                                 Modifier
                                                     .fillMaxWidth()
-                                                    .clip(RoundedCornerShape(12.dp))
+                                                    .clip(RoundedCornerShape(14.dp))
                                                     .background(
-                                                        if (isSelected) Color.White.copy(alpha = 0.1f)
-                                                        else Color.White.copy(alpha = 0.04f)
+                                                        if (isSelected) Color.White.copy(alpha = 0.14f)
+                                                        else Color.White.copy(alpha = 0.05f)
                                                     )
-                                                    .then(
-                                                        if (isSelected) Modifier.border(
-                                                            0.5.dp,
-                                                            Color.White.copy(alpha = 0.18f),
-                                                            RoundedCornerShape(12.dp)
-                                                        ) else Modifier
+                                                    .border(
+                                                        BorderStroke(
+                                                            width = if (isSelected) 1.2.dp else 1.dp,
+                                                            brush = Brush.verticalGradient(
+                                                                listOf(
+                                                                    Color.White.copy(alpha = if (isSelected) 0.48f else 0.14f),
+                                                                    Color.White.copy(alpha = if (isSelected) 0.10f else 0.03f)
+                                                                )
+                                                            )
+                                                        ),
+                                                        shape = RoundedCornerShape(14.dp)
                                                     )
                                                     .clickable { viewModel.onEpisodeSelected(episode.number) }
-                                                    .padding(8.dp),
+                                                    .padding(10.dp),
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
                                                 if (thumbnail != null) {
@@ -1053,33 +1221,30 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                                         model = thumbnail,
                                                         contentDescription = "Episode ${episode.number} Thumbnail",
                                                         modifier = Modifier
-                                                            .width(96.dp)
+                                                            .width(100.dp)
                                                             .aspectRatio(16f / 9f)
-                                                            .clip(RoundedCornerShape(6.dp)),
+                                                            .clip(RoundedCornerShape(10.dp)),
                                                         contentScale = ContentScale.Crop
                                                     )
                                                 } else {
-                                                    // Stylish gradient placeholder with episode number
                                                     Box(
                                                         modifier = Modifier
-                                                            .width(96.dp)
+                                                            .width(100.dp)
                                                             .aspectRatio(16f / 9f)
-                                                            .clip(RoundedCornerShape(6.dp))
+                                                            .clip(RoundedCornerShape(10.dp))
                                                             .background(
                                                                 Brush.linearGradient(
-                                                                    listOf(Color(0xFF1A1A2E), Color(0xFF16213E))
+                                                                    listOf(Color(0xFF1E1E2E), Color(0xFF161626))
                                                                 )
                                                             ),
                                                         contentAlignment = Alignment.Center
                                                     ) {
-                                                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                                            Text(
-                                                                text = "${episode.number}",
-                                                                color = Color.White.copy(alpha = 0.5f),
-                                                                fontSize = 20.sp,
-                                                                fontWeight = FontWeight.Bold
-                                                            )
-                                                        }
+                                                        Text(
+                                                            text = "${episode.number}",
+                                                            color = Color.White.copy(alpha = 0.5f),
+                                                            fontSize = 20.sp,
+                                                            fontWeight = FontWeight.Bold
+                                                        )
                                                     }
                                                 }
                                                 Spacer(Modifier.width(12.dp))
@@ -1087,8 +1252,8 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                                 Column(Modifier.weight(1f)) {
                                                     Text(
                                                         "Episode ${episode.number}",
-                                                        color = if (isSelected) AppColors.text else AppColors.textMuted,
-                                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                                        color = Color.White,
+                                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
                                                         fontSize = 14.sp
                                                     )
                                                     val title = episode.titles?.firstOrNull()
@@ -1096,7 +1261,7 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                                         Spacer(Modifier.height(3.dp))
                                                         Text(
                                                             title,
-                                                            color = if (isSelected) AppColors.textMuted else AppColors.textDim,
+                                                            color = Color.White.copy(alpha = if (isSelected) 0.70f else 0.45f),
                                                             fontSize = 12.sp,
                                                             maxLines = 2,
                                                             overflow = TextOverflow.Ellipsis
@@ -1109,16 +1274,18 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                                     Box(
                                                         Modifier
                                                             .size(28.dp)
-                                                            .background(
-                                                                AppColors.accent.copy(alpha = 0.15f),
-                                                                CircleShape
+                                                            .clip(CircleShape)
+                                                            .background(Color.White.copy(alpha = 0.20f))
+                                                            .border(
+                                                                BorderStroke(1.dp, Color.White.copy(alpha = 0.40f)),
+                                                                shape = CircleShape
                                                             ),
                                                         contentAlignment = Alignment.Center
                                                     ) {
                                                         Icon(
                                                             Icons.Default.PlayArrow,
                                                             null,
-                                                            tint = AppColors.accent,
+                                                            tint = Color.White,
                                                             modifier = Modifier.size(16.dp)
                                                         )
                                                     }
