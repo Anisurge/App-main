@@ -67,7 +67,27 @@ private fun readChatImage(uri: Uri, allowVideo: Boolean): ChatImagePick? {
         else -> mime
     }
 
-    val bytes = resolver.openInputStream(uri)?.use { it.readBytes() } ?: return null
+    // Cap full-file buffering — unlimited readBytes() OOM'd 512MB heaps on large gallery picks.
+    val maxRead = if (isProfileVideoMime(resolvedMime)) {
+        PROFILE_VIDEO_RAW_MAX_BYTES.toInt().coerceAtMost(
+            com.r3ap3redit.anisurgex.utils.CappedByteRead.MAX_CHAT_MEDIA_BYTES * 3,
+        )
+    } else {
+        com.r3ap3redit.anisurgex.utils.CappedByteRead.MAX_CHAT_MEDIA_BYTES
+    }
+    val bytes = resolver.openInputStream(uri)?.use { input ->
+        val out = java.io.ByteArrayOutputStream(minOf(maxRead, 256 * 1024))
+        val buf = ByteArray(16 * 1024)
+        var total = 0
+        while (total < maxRead) {
+            val r = input.read(buf, 0, minOf(buf.size, maxRead - total))
+            if (r < 0) break
+            out.write(buf, 0, r)
+            total += r
+        }
+        // Truncated by cap — reject rather than upload partial corrupt media.
+        if (input.read() != -1) null else out.toByteArray()
+    } ?: return null
     if (bytes.isEmpty()) return null
 
     if (isProfileVideoMime(resolvedMime)) {

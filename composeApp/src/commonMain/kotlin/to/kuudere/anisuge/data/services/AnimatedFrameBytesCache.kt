@@ -19,8 +19,10 @@ import com.r3ap3redit.anisurgex.utils.getCacheDirectory
 
 /** In-memory + disk cache for animated shop/chat frame bytes (APNG served as PNG). */
 object AnimatedFrameBytesCache {
-    private const val MAX_MEMORY_ENTRIES = 10
-    private const val MAX_MEMORY_BYTES = 5 * 1024 * 1024L // ~5MB raw compressed; decoded frames cost more
+    // Keep raw compressed bytes tiny — decoded APNG frames cost much more and OOM'd 512MB heaps.
+    private const val MAX_MEMORY_ENTRIES = 6
+    private const val MAX_MEMORY_BYTES = 2 * 1024 * 1024L // ~2MB compressed total in RAM
+    private val MAX_SINGLE_BYTES = com.r3ap3redit.anisurgex.utils.CappedByteRead.MAX_ANIMATED_FRAME_BYTES
     /** Shop catalog item ids only (UUID). Not chat `{userId}-ring` keys. */
     private val SHOP_ITEM_ID = Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
     @Volatile private var memoryBytes: Long = 0L
@@ -47,6 +49,8 @@ object AnimatedFrameBytesCache {
 
     private fun putMemory(url: String, bytes: ByteArray) {
         if (bytes.isEmpty()) return
+        // Oversized frames stay on disk only — never pin multi‑MB APNGs in the LRU.
+        if (bytes.size > MAX_SINGLE_BYTES) return
         synchronized(memoryLock) {
             val existing = memory[url]
             if (existing != null) {
@@ -137,6 +141,11 @@ object AnimatedFrameBytesCache {
                 }.getOrNull()?.takeIf { it.isNotEmpty() }
             } ?: return@withLock null
 
+            // Reject absurd payloads (corrupt / wrong content) so one download cannot OOM.
+            if (downloaded.size > MAX_SINGLE_BYTES * 3) {
+                return@withLock null
+            }
+
             putMemory(url, downloaded)
             withContext(Dispatchers.IO) {
                 writeDisk(url, downloaded)
@@ -148,6 +157,7 @@ object AnimatedFrameBytesCache {
 
     suspend fun store(url: String, bytes: ByteArray, itemId: String? = null) {
         if (bytes.isEmpty()) return
+        if (bytes.size > MAX_SINGLE_BYTES * 3) return
         putMemory(url, bytes)
         withContext(Dispatchers.IO) {
             writeDisk(url, bytes)
@@ -155,7 +165,7 @@ object AnimatedFrameBytesCache {
         }
     }
 
-    suspend fun prefetch(urls: List<String>, concurrency: Int = 3) {
+    suspend fun prefetch(urls: List<String>, concurrency: Int = 2) {
         prefetchEntries(
             urls.map { url -> url to null },
             concurrency = concurrency,
@@ -164,10 +174,11 @@ object AnimatedFrameBytesCache {
 
     /**
      * Prefetch for UI that will be shown soon (chat, comments, equipped). Warms memory LRU.
+     * Cap pending work so bulk chat lists cannot fan out dozens of concurrent downloads.
      */
     suspend fun prefetchEntries(
         entries: List<Pair<String, String?>>,
-        concurrency: Int = 3,
+        concurrency: Int = 2,
     ) {
         val pending = entries
             .mapNotNull { (rawUrl, itemId) ->
@@ -176,10 +187,11 @@ object AnimatedFrameBytesCache {
             }
             .distinctBy { it.first }
             .filter { (url, _) -> peekMemory(url) == null && readDisk(url) == null }
+            .take(12) // hard cap per batch
         if (pending.isEmpty()) return
 
         coroutineScope {
-            val gate = Semaphore(concurrency)
+            val gate = Semaphore(concurrency.coerceIn(1, 3))
             pending.map { (url, itemId) ->
                 async {
                     gate.withPermit { load(url, itemId = itemId) }
@@ -192,7 +204,7 @@ object AnimatedFrameBytesCache {
      * Warm only disk cache for bulk catalogs (shop store grid). Does not bloat memory LRU.
      * Displayed items will promote to memory via normal load() when rendered.
      */
-    suspend fun warmDiskOnly(entries: List<Pair<String, String?>>, concurrency: Int = 3) {
+    suspend fun warmDiskOnly(entries: List<Pair<String, String?>>, concurrency: Int = 2) {
         val pending = entries
             .mapNotNull { (rawUrl, itemId) ->
                 val url = rawUrl.trim()
@@ -200,10 +212,11 @@ object AnimatedFrameBytesCache {
             }
             .distinctBy { it.first }
             .filter { (url, _) -> readDisk(url) == null }
+            .take(40)
         if (pending.isEmpty()) return
 
         coroutineScope {
-            val gate = Semaphore(concurrency)
+            val gate = Semaphore(concurrency.coerceIn(1, 2))
             pending.map { (url, itemId) ->
                 async {
                     gate.withPermit {
@@ -212,7 +225,7 @@ object AnimatedFrameBytesCache {
                             val downloaded = withContext(Dispatchers.IO) {
                                 runCatching {
                                     AppComponent.httpClient.get(url).body<ByteArray>()
-                                }.getOrNull()?.takeIf { it.isNotEmpty() }
+                                }.getOrNull()?.takeIf { it.isNotEmpty() && it.size <= MAX_SINGLE_BYTES * 3 }
                             } ?: return@withLock
                             withContext(Dispatchers.IO) {
                                 writeDisk(url, downloaded)

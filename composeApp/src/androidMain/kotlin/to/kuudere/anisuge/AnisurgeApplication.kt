@@ -28,11 +28,16 @@ class AnisurgeApplication : Application() {
         // App lock only on cold start (see AppLockController.ensureLockedForNewProcess).
         // Do not lock on app switch / ProcessLifecycle onStop — that broke pickers and annoyed users.
 
-        // Initialize Coil with memory limits to prevent OOM on low-RAM devices (4GB budget phones)
-        // This addresses OOM crashes by reducing the default ~25% heap memory cache.
+        // Initialize Coil with memory limits to prevent OOM on low-RAM devices (4GB budget phones).
+        // Default Coil ~25% of heap + APNG caches + player buffers caused 512MB growth-limit OOMs.
         val activityManager = getSystemService(ActivityManager::class.java)
         val isLowRamDevice = activityManager?.isLowRamDevice ?: false
-        val memoryCachePercent = if (isLowRamDevice) 0.12 else 0.20
+        val memoryClassMb = activityManager?.memoryClass ?: 256
+        val memoryCachePercent = when {
+            isLowRamDevice || memoryClassMb <= 192 -> 0.08
+            memoryClassMb <= 256 -> 0.12
+            else -> 0.16
+        }
         val memoryCache = MemoryCache.Builder()
             .maxSizePercent(this, memoryCachePercent)
             .build()
@@ -46,7 +51,8 @@ class AnisurgeApplication : Application() {
         val appCtx = this
         registerComponentCallbacks(object : ComponentCallbacks2 {
             override fun onTrimMemory(level: Int) {
-                if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW ||
+                // Clear earlier and more often — UI_HIDDEN alone is not enough on 512MB heaps.
+                if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE ||
                     level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN
                 ) {
                     AnimatedFrameBytesCache.onLowMemory()

@@ -356,7 +356,9 @@ internal class LocalStreamProxy {
             // Forward real error status from upstream (e.g. 403/502 HTML from flixcloud IP-mismatch)
             // instead of forcing 200 + attempting rewrite on error body.
             if (status >= 400) {
-                val body = source.use { it.readBytes() }
+                val body = source.use {
+                    readBytesCapped(it, com.r3ap3redit.anisurgex.utils.CappedByteRead.MAX_ERROR_BODY_BYTES)
+                }
                 writeHeaders(
                     output,
                     status,
@@ -424,7 +426,18 @@ internal class LocalStreamProxy {
                         }
                     }
                 } else {
-                    val raw = source.use { it.readBytes() }
+                    // Prefer streaming strip when Content-Length known (no full-buffer path).
+                    // Only buffer when Range requires a full body — hard-capped to avoid OOM.
+                    val raw = source.use {
+                        readBytesCapped(
+                            it,
+                            com.r3ap3redit.anisurgex.utils.CappedByteRead.MAX_PROXY_SEGMENT_BYTES,
+                        )
+                    }
+                    if (raw.isEmpty() && connection.contentLengthLong > com.r3ap3redit.anisurgex.utils.CappedByteRead.MAX_PROXY_SEGMENT_BYTES) {
+                        writeStatus(output, 502, "Segment too large")
+                        return
+                    }
                     val payload = HlsPngTsStrip.stripPngTsWrapper(raw)
                     val slice = sliceForClientRange(payload, range)
                     val responseHeaders = buildSegmentResponseHeaders(
@@ -445,23 +458,39 @@ internal class LocalStreamProxy {
                 }
             } else if (needsFullFetch) {
                 // mewstream/lookaround: raw MPEG-TS behind fake extensions + broken Range.
-                val raw = source.use { it.readBytes() }
-                val slice = sliceForClientRange(raw, range)
-                val responseHeaders = buildSegmentResponseHeaders(
-                    upstreamStatus = status,
-                    clientRange = range,
-                    payloadSize = raw.size,
-                    upstreamAcceptRanges = "bytes",
-                )
-                writeHeaders(
-                    output,
-                    responseHeaders.status,
-                    responseHeaders.message,
-                    proxiedContentType(resolvedUrl, contentType),
-                    slice.size.toLong(),
-                    responseHeaders.extra,
-                )
-                output.write(slice)
+                // Cap buffer — multi-MB segments on low-RAM devices OOM'd (512MB heap).
+                val maxSeg = com.r3ap3redit.anisurgex.utils.CappedByteRead.MAX_PROXY_SEGMENT_BYTES
+                val contentLen = connection.contentLengthLong
+                if (contentLen > maxSeg) {
+                    // Stream through without buffering (range may be imperfect on these CDNs).
+                    writeHeaders(
+                        output,
+                        status,
+                        connection.responseMessage ?: "OK",
+                        proxiedContentType(resolvedUrl, contentType),
+                        contentLen,
+                        listOf("Accept-Ranges" to "bytes"),
+                    )
+                    source.use { it.copyTo(output) }
+                } else {
+                    val raw = source.use { readBytesCapped(it, maxSeg) }
+                    val slice = sliceForClientRange(raw, range)
+                    val responseHeaders = buildSegmentResponseHeaders(
+                        upstreamStatus = status,
+                        clientRange = range,
+                        payloadSize = raw.size,
+                        upstreamAcceptRanges = "bytes",
+                    )
+                    writeHeaders(
+                        output,
+                        responseHeaders.status,
+                        responseHeaders.message,
+                        proxiedContentType(resolvedUrl, contentType),
+                        slice.size.toLong(),
+                        responseHeaders.extra,
+                    )
+                    output.write(slice)
+                }
             } else {
                 val responseHeaders = listOfNotNull(
                     connection.getHeaderField("Content-Range")?.let { "Content-Range" to it },
@@ -897,6 +926,21 @@ internal class LocalStreamProxy {
             HlsPngTsStrip.isDisguisedTsCdnHost(url) -> "video/mp2t"
             else -> contentType.ifBlank { "application/octet-stream" }
         }
+    }
+
+    /** Read at most [maxBytes]; stops early so multi‑MB segments cannot OOM low-RAM devices. */
+    private fun readBytesCapped(source: java.io.InputStream, maxBytes: Int): ByteArray {
+        val out = java.io.ByteArrayOutputStream(minOf(maxBytes, 64 * 1024).coerceAtLeast(4096))
+        val buf = ByteArray(16 * 1024)
+        var total = 0
+        while (total < maxBytes) {
+            val toRead = minOf(buf.size, maxBytes - total)
+            val r = source.read(buf, 0, toRead)
+            if (r < 0) break
+            out.write(buf, 0, r)
+            total += r
+        }
+        return out.toByteArray()
     }
 
     private data class SegmentResponseHeaders(
