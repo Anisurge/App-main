@@ -132,8 +132,8 @@ fun rankStyle(tier: RankTier): RankStyle = when (tier) {
 }
 
 /**
- * Compact level tag for chat headers, profile sheets, leaderboard.
- * Gold: yellow + white sweep. Diamond: deep sky blue + soft glow.
+ * Compact level pill for chat headers, profile sheets, leaderboard.
+ * Modern rounded pill with tier-colored fill (gold/diamond keep subtle sweeps).
  */
 @Composable
 fun LevelRankTag(
@@ -148,60 +148,68 @@ fun LevelRankTag(
     val style = rankStyle(rankTier)
     val label = if (showTitle) {
         val title = rankTitleForLevel(level, rankTitle)
-        if (compact) "Lvl.$level · $title" else "Level $level · $title"
+        if (compact) "Lv $level · $title" else "Level $level · $title"
     } else {
-        if (compact) "Lvl.$level" else "Level $level"
+        if (compact) "Lv $level" else "Level $level"
     }
-    val shape = RoundedCornerShape(if (compact) 6.dp else 8.dp)
+    val shape = RoundedCornerShape(999.dp)
 
-    val bgBrush: Brush = if (style.useGoldSweep) {
-        val transition = rememberInfiniteTransition(label = "goldSweep")
-        val shift by transition.animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 2200, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart,
+    val bgBrush: Brush = when {
+        style.useGoldSweep -> {
+            val transition = rememberInfiniteTransition(label = "goldSweep")
+            val shift by transition.animateFloat(
+                initialValue = 0f,
+                targetValue = 1f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = 2400, easing = LinearEasing),
+                    repeatMode = RepeatMode.Restart,
+                ),
+                label = "goldSweepShift",
+            )
+            val start = shift * 1.4f - 0.2f
+            Brush.linearGradient(
+                colorStops = arrayOf(
+                    0f to Color(0xFFFFC107),
+                    start.coerceIn(0f, 1f) to Color(0xFFFFC107),
+                    (start + 0.12f).coerceIn(0f, 1f) to Color(0xFFFFFFFF),
+                    (start + 0.24f).coerceIn(0f, 1f) to Color(0xFFFFD54F),
+                    1f to Color(0xFFFFB300),
+                ),
+                start = Offset.Zero,
+                end = Offset(220f, 0f),
+            )
+        }
+        style.useDarkSweep -> {
+            val transition = rememberInfiniteTransition(label = "darkSweep")
+            val shift by transition.animateFloat(
+                initialValue = 0f,
+                targetValue = 1f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = 2400, easing = LinearEasing),
+                    repeatMode = RepeatMode.Restart,
+                ),
+                label = "darkSweepShift",
+            )
+            val start = shift * 1.4f - 0.2f
+            Brush.linearGradient(
+                colorStops = arrayOf(
+                    0f to Color(0xFF00BFFF),
+                    start.coerceIn(0f, 1f) to Color(0xFF00BFFF),
+                    (start + 0.12f).coerceIn(0f, 1f) to Color(0xFF001B3D),
+                    (start + 0.24f).coerceIn(0f, 1f) to Color(0xFF0099CC),
+                    1f to Color(0xFF00BFFF),
+                ),
+                start = Offset.Zero,
+                end = Offset(220f, 0f),
+            )
+        }
+        else -> Brush.horizontalGradient(
+            listOf(
+                style.background,
+                style.background.copy(alpha = 0.92f),
+                style.border.copy(alpha = 0.35f),
             ),
-            label = "goldSweepShift",
         )
-        val start = shift * 1.4f - 0.2f
-        Brush.linearGradient(
-            colorStops = arrayOf(
-                0f to Color(0xFFFFC107),
-                (start).coerceIn(0f, 1f) to Color(0xFFFFC107),
-                (start + 0.12f).coerceIn(0f, 1f) to Color(0xFFFFFFFF),
-                (start + 0.24f).coerceIn(0f, 1f) to Color(0xFFFFD54F),
-                1f to Color(0xFFFFC107),
-            ),
-            start = Offset.Zero,
-            end = Offset(220f, 0f),
-        )
-    } else if (style.useDarkSweep) {
-        val transition = rememberInfiniteTransition(label = "darkSweep")
-        val shift by transition.animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 2200, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart,
-            ),
-            label = "darkSweepShift",
-        )
-        val start = shift * 1.4f - 0.2f
-        Brush.linearGradient(
-            colorStops = arrayOf(
-                0f to Color(0xFF00BFFF),
-                (start).coerceIn(0f, 1f) to Color(0xFF00BFFF),
-                (start + 0.12f).coerceIn(0f, 1f) to Color(0xFF001B3D),
-                (start + 0.24f).coerceIn(0f, 1f) to Color(0xFF0099CC),
-                1f to Color(0xFF00BFFF),
-            ),
-            start = Offset.Zero,
-            end = Offset(220f, 0f),
-        )
-    } else {
-        Brush.linearGradient(listOf(style.background, style.background))
     }
 
     val textColor = if (style.useGoldSweep) Color(0xFF2A1A00) else style.text
@@ -209,8 +217,9 @@ fun LevelRankTag(
         color = textColor,
         fontSize = fontSize,
         fontWeight = FontWeight.Bold,
+        letterSpacing = 0.2.sp,
         shadow = style.glow?.let {
-            Shadow(color = it.copy(alpha = 0.85f), offset = Offset(0f, 0f), blurRadius = 10f)
+            Shadow(color = it.copy(alpha = 0.75f), offset = Offset(0f, 0f), blurRadius = 8f)
         },
     )
 
@@ -219,10 +228,10 @@ fun LevelRankTag(
             .then(
                 if (style.glow != null) {
                     Modifier.shadow(
-                        elevation = 8.dp,
+                        elevation = 6.dp,
                         shape = shape,
-                        ambientColor = style.glow.copy(alpha = 0.55f),
-                        spotColor = style.glow.copy(alpha = 0.75f),
+                        ambientColor = style.glow.copy(alpha = 0.4f),
+                        spotColor = style.glow.copy(alpha = 0.55f),
                     )
                 } else {
                     Modifier
@@ -230,10 +239,10 @@ fun LevelRankTag(
             )
             .clip(shape)
             .background(bgBrush, shape)
-            .border(1.dp, style.border.copy(alpha = 0.75f), shape)
+            .border(0.5.dp, style.border.copy(alpha = 0.55f), shape)
             .padding(
-                horizontal = if (compact) 5.dp else 10.dp,
-                vertical = if (compact) 2.dp else 4.dp,
+                horizontal = if (compact) 7.dp else 10.dp,
+                vertical = if (compact) 2.5.dp else 4.dp,
             ),
     ) {
         Text(text = label, style = textStyle, maxLines = 1)

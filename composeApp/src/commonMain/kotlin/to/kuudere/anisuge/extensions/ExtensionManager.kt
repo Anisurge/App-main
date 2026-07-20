@@ -107,6 +107,9 @@ class ExtensionManager(
 
     suspend fun addRepository(url: String, engine: ExtensionEngine) {
         require(url.startsWith("https://") || url.startsWith("http://")) { "Enter a valid HTTP repository URL" }
+        require(engine.isSupported()) {
+            "Only Anisurge (.asx) extension repositories are supported"
+        }
         val response = httpClient.get(url)
         require(response.status.isSuccess()) { "Repository returned HTTP ${response.status.value}" }
         parseRepository(response.bodyAsText(), url, engine)
@@ -127,10 +130,12 @@ class ExtensionManager(
         val response = httpClient.get(url)
         require(response.status.isSuccess()) { "Repository returned HTTP ${response.status.value}" }
         val body = response.bodyAsText()
-        val root = json.parseToJsonElement(body)
-        val engine = detectEngine(root, body)
+        // Only Anisurge `.asx` indexes are accepted.
+        val engine = ExtensionEngine.ANISURGE
         val sources = parseRepository(body, url, engine)
-        require(sources.isNotEmpty()) { "No extensions found in repository" }
+        require(sources.isNotEmpty()) {
+            "No Anisurge (.asx) extensions found. Only the Anisurge pack format is supported."
+        }
         store.update { current ->
             if (current.repositories.any { it.url == url && it.engine == engine }) current
             else current.copy(repositories = current.repositories + ExtensionRepository(url, engine))
@@ -144,23 +149,21 @@ class ExtensionManager(
         _error.value = null
         try {
             val config = store.configFlow.first()
-            val fetched = config.repositories.flatMap { repo ->
+            // Drop legacy foreign-engine repos from config so they stop refreshing.
+            val supportedRepos = config.repositories.filter { it.engine.isSupported() }
+            if (supportedRepos.size != config.repositories.size) {
+                store.update { it.copy(repositories = supportedRepos) }
+            }
+            val fetched = supportedRepos.flatMap { repo ->
                 runCatching {
                     val response = httpClient.get(repo.url)
                     if (!response.status.isSuccess()) emptyList()
-                    else parseRepository(response.bodyAsText(), repo.url, repo.engine)
+                    else parseRepository(response.bodyAsText(), repo.url, ExtensionEngine.ANISURGE)
                 }.getOrElse { emptyList() }
             }.distinctBy { "${it.engine.name}:${it.id}" }
             val installedById = normalizeInstalledIds(config.installedSourceIds)
-            val bridgePaths = installedLocalPaths(fetched, installedById)
-                .filterNot { it.endsWith(".asx", ignoreCase = true) || it.contains("/anisurge/") }
-            val loaded = if (runtime.state.value.ready) {
-                runtime.loadInstalledSources(bridgePaths)
-            } else {
-                emptyList()
-            }
+            // Foreign engine APK/JS/CS runtimes removed — only load .asx packs from disk.
             val asxLoaded = AsxPackStore.loadInstalledSources()
-            // Ensure disk packs are tracked as installed.
             val asxIds = asxLoaded.map { compositeSourceId(it) }
             if (asxIds.any { it !in installedById }) {
                 store.update { current ->
@@ -168,7 +171,7 @@ class ExtensionManager(
                 }
             }
             val mergedInstalled = installedById + asxIds
-            publishSources(fetched, loaded + asxLoaded, mergedInstalled)
+            publishSources(fetched, asxLoaded, mergedInstalled)
         } catch (e: Exception) {
             _error.value = e.message ?: "Extension refresh failed"
         } finally {
@@ -185,25 +188,17 @@ class ExtensionManager(
         _busy.value = true
         _error.value = null
         try {
-            if (source.isAnisurgePack() || source.artifactExtension() == "asx" ||
-                source.downloadUrl?.substringBefore('?')?.endsWith(".asx", ignoreCase = true) == true
-            ) {
-                installAsxPack(source)
-            } else {
-                if (!source.usesIntegratedScriptRuntime() && !runtime.state.value.ready) runtime.install()
-                val url = source.downloadUrl ?: error("Extension has no download URL")
-                val path = ExtensionPlatformFiles.stagingPathFor(source)
-                ExtensionPlatformFiles.ensureParentDirs(path)
-                ExtensionPlatformFiles.download(httpClient, url, path)
-                val installed = runtime.installExtension(path, source.installUsesAnimeDir())
-                if (!installed) {
-                    println("[ExtensionManager] installSourceInternal returned false for ${source.name}, trying fallback via folder scan")
-                }
-                val compositeId = compositeSourceId(source)
-                store.update { current ->
-                    current.copy(installedSourceIds = (current.installedSourceIds + compositeId).distinct())
-                }
+            val isAsx = source.isAnisurgePack() ||
+                source.artifactExtension() == "asx" ||
+                source.downloadUrl?.substringBefore('?')?.endsWith(".asx", ignoreCase = true) == true ||
+                source.engine == ExtensionEngine.ANISURGE
+            if (!isAsx) {
+                error(
+                    "Only Anisurge (.asx) extensions are supported. " +
+                        "${source.engine.displayName} packs were removed to reduce app size.",
+                )
             }
+            installAsxPack(source)
             republishInstalled()
         } catch (e: Exception) {
             _error.value = e.message ?: "Install failed"

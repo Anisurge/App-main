@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -185,6 +186,8 @@ private fun ShopHeader(
         SettingsPageHeader(
             title = if (isStickers) "Stickers" else "Store",
             subtitle = if (isStickers) "For chat and comments" else "Frames for profile and chat",
+            icon = Icons.Default.ShoppingBag,
+            iconColor = Color(0xFFEC4899),
             trailing = {
                 IconButton(
                     onClick = onRefresh,

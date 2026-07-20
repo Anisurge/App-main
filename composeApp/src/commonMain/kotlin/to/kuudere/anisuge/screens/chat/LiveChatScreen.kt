@@ -58,6 +58,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
@@ -66,6 +67,8 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.graphics.Brush
@@ -692,15 +695,23 @@ fun LiveChatScreen(
                             }
                         }
 
-                        // macOS Messages–style composer
+                        // Composer bar
                         Column(
                             Modifier
                                 .fillMaxWidth()
-                                .background(Color.Black.copy(alpha = 0.35f))
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(
+                                            Color.Transparent,
+                                            Color.Black.copy(alpha = 0.55f),
+                                            Color.Black.copy(alpha = 0.72f),
+                                        ),
+                                    ),
+                                )
                                 .graphicsLayer {
                                     translationY = -composerLift.toPx()
                                 }
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
                         ) {
                             if (state.cooldownSecondsLeft > 0) {
                                 Text(
@@ -736,10 +747,10 @@ fun LiveChatScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(22.dp))
-                                    .background(ChatSurfaceElevated.copy(alpha = 0.88f))
-                                    .border(0.5.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(22.dp))
-                                    .padding(start = 2.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
+                                    .clip(RoundedCornerShape(24.dp))
+                                    .background(Color(0xF222222A))
+                                    .border(0.5.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(24.dp))
+                                    .padding(start = 4.dp, end = 4.dp, top = 3.dp, bottom = 3.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(0.dp),
                             ) {
@@ -1316,10 +1327,10 @@ private fun ChatMessageRow(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             if (message.isStaff) {
-                                StaffBadge()
+                                com.r3ap3redit.anisurgex.ui.StaffBadge()
                             }
                             if (message.effectivePremium) {
-                                PremiumChatBadge()
+                                com.r3ap3redit.anisurgex.ui.ProBadge()
                             }
                             if (message.level >= 1) {
                                 com.r3ap3redit.anisurgex.ui.LevelRankTag(
@@ -1491,96 +1502,157 @@ private fun ModernMessageActionSheet(
     onDelete: (() -> Unit)?,
     onCopy: (() -> Unit)?,
 ) {
-    AlertDialog(
+    val sheetBg = Color(0xF01C1C22)
+    val pillBg = Color(0xF2282830)
+    Dialog(
         onDismissRequest = onDismiss,
-        title = null,
-        text = {
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            dismissOnBackPress = true,
+            dismissOnClickOutside = true,
+        ),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.58f))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onDismiss,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
             Column(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .widthIn(max = 340.dp)
+                    .padding(horizontal = 20.dp)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {},
+                    ),
+                horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                // Floating reaction picker (iMessage-style)
                 onReact?.let { react ->
-                    Text(
-                        "React",
-                        color = Color.White.copy(alpha = 0.5f),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Row(
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            .clip(RoundedCornerShape(28.dp))
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(Color(0xFF32323C), Color(0xFF22222A)),
+                                ),
+                            )
+                            .border(0.5.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(28.dp))
+                            .padding(horizontal = 12.dp, vertical = 12.dp),
                     ) {
-                        CHAT_REACTION_EMOJIS.forEach { emoji ->
-                            Box(
-                                modifier = Modifier
-                                    .size(44.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(Color.White.copy(alpha = 0.08f))
-                                    .clickable {
-                                        react(emoji)
-                                        onDismiss()
-                                    },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(emoji, fontSize = 22.sp)
+                        Text(
+                            "React",
+                            color = Color.White.copy(alpha = 0.45f),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = 0.6.sp,
+                            modifier = Modifier
+                                .align(Alignment.Start)
+                                .padding(start = 4.dp, bottom = 8.dp),
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            CHAT_REACTION_EMOJIS.forEach { emoji ->
+                                Box(
+                                    modifier = Modifier
+                                        .size(46.dp)
+                                        .clip(CircleShape)
+                                        .background(Color.White.copy(alpha = 0.08f))
+                                        .border(0.5.dp, Color.White.copy(alpha = 0.1f), CircleShape)
+                                        .clickable {
+                                            react(emoji)
+                                            onDismiss()
+                                        },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(emoji, fontSize = 24.sp)
+                                }
                             }
                         }
                     }
                 }
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    onReply?.let {
-                        ModernSheetAction(
-                            icon = Icons.AutoMirrored.Filled.Reply,
-                            label = "Reply",
-                            tint = AppColors.accent,
-                        ) {
-                            onDismiss()
-                            it()
+
+                // Actions card
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(sheetBg)
+                        .border(0.5.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(20.dp)),
+                ) {
+                    val actions = buildList {
+                        onReply?.let {
+                            add(
+                                Triple(Icons.AutoMirrored.Filled.Reply, "Reply", AppColors.accent) to {
+                                    onDismiss()
+                                    it()
+                                },
+                            )
+                        }
+                        onCopy?.let {
+                            add(
+                                Triple(Icons.Default.ContentCopy, "Copy text", Color.White) to {
+                                    onDismiss()
+                                    it()
+                                },
+                            )
+                        }
+                        onPin?.let {
+                            add(
+                                Triple(Icons.Default.PushPin, "Pin message", Color(0xFFBF80FF)) to {
+                                    onDismiss()
+                                    it()
+                                },
+                            )
+                        }
+                        onDelete?.let {
+                            add(
+                                Triple(Icons.Default.Delete, "Delete", Color(0xFFEF4444)) to {
+                                    onDismiss()
+                                    it()
+                                },
+                            )
                         }
                     }
-                    onCopy?.let {
+                    actions.forEachIndexed { index, (meta, action) ->
+                        val (icon, label, tint) = meta
                         ModernSheetAction(
-                            icon = Icons.Default.ContentCopy,
-                            label = "Copy text",
-                            tint = Color.White,
-                        ) {
-                            onDismiss()
-                            it()
-                        }
-                    }
-                    onPin?.let {
-                        ModernSheetAction(
-                            icon = Icons.Default.PushPin,
-                            label = "Pin message",
-                            tint = Color(0xFFBF80FF),
-                        ) {
-                            onDismiss()
-                            it()
-                        }
-                    }
-                    onDelete?.let {
-                        ModernSheetAction(
-                            icon = Icons.Default.Delete,
-                            label = "Delete",
-                            tint = Color(0xFFEF4444),
-                        ) {
-                            onDismiss()
-                            it()
-                        }
+                            icon = icon,
+                            label = label,
+                            tint = tint,
+                            showDivider = index < actions.lastIndex,
+                            onClick = action,
+                        )
                     }
                 }
+
+                // Close chip
+                TextButton(
+                    onClick = onDismiss,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(pillBg)
+                        .border(0.5.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(999.dp)),
+                ) {
+                    Text("Close", color = Color.White.copy(alpha = 0.75f), fontWeight = FontWeight.SemiBold)
+                }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Close", color = Color.White.copy(alpha = 0.65f))
-            }
-        },
-        containerColor = ChatSurfaceElevated,
-        shape = RoundedCornerShape(18.dp),
-    )
+        }
+    }
 }
 
 @Composable
@@ -1588,20 +1660,42 @@ private fun ModernSheetAction(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     label: String,
     tint: Color,
+    showDivider: Boolean = false,
     onClick: () -> Unit,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick)
-            .background(Color.White.copy(alpha = 0.05f))
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
-        Text(label, color = tint, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+    Column {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onClick)
+                .padding(horizontal = 14.dp, vertical = 13.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(tint.copy(alpha = 0.14f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
+            }
+            Text(
+                label,
+                color = Color.White.copy(alpha = 0.94f),
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        if (showDivider) {
+            HorizontalDivider(
+                color = Color.White.copy(alpha = 0.06f),
+                thickness = 0.5.dp,
+                modifier = Modifier.padding(start = 60.dp),
+            )
+        }
     }
 }
 
@@ -1614,13 +1708,13 @@ private fun ChatReactionRow(
 ) {
     if (reactions.isEmpty() && onAdd == null) return
     Row(
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .clip(RoundedCornerShape(999.dp))
-            .background(ChatSurfaceElevated.copy(alpha = 0.88f))
-            .border(1.dp, ChatHairline, RoundedCornerShape(999.dp))
-            .padding(horizontal = 3.dp, vertical = 2.dp),
+            .background(Color(0xE61C1C22))
+            .border(0.5.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(999.dp))
+            .padding(horizontal = 4.dp, vertical = 3.dp),
     ) {
         reactions.forEach { reaction ->
             val selected = reaction.reactedByMe
@@ -1629,12 +1723,12 @@ private fun ChatReactionRow(
                 modifier = Modifier
                     .clip(RoundedCornerShape(999.dp))
                     .background(
-                        if (selected) AppColors.accent.copy(alpha = 0.18f)
-                        else Color.Transparent,
+                        if (selected) AppColors.accent.copy(alpha = 0.22f)
+                        else Color.White.copy(alpha = 0.06f),
                     )
                     .border(
-                        1.dp,
-                        if (selected) AppColors.accent.copy(alpha = 0.45f)
+                        0.5.dp,
+                        if (selected) AppColors.accent.copy(alpha = 0.5f)
                         else Color.Transparent,
                         RoundedCornerShape(999.dp),
                     )
@@ -1642,16 +1736,16 @@ private fun ChatReactionRow(
                         if (canReact) Modifier.clickable { onToggle(reaction.emoji) }
                         else Modifier,
                     )
-                    .padding(horizontal = 7.dp, vertical = 3.dp),
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
             ) {
-                Text(reaction.emoji, fontSize = 13.sp)
+                Text(reaction.emoji, fontSize = 14.sp)
                 if (reaction.count > 0) {
-                    Spacer(Modifier.width(3.dp))
+                    Spacer(Modifier.width(4.dp))
                     Text(
                         reaction.count.toString(),
-                        color = Color.White.copy(alpha = if (selected) 0.9f else 0.65f),
+                        color = Color.White.copy(alpha = if (selected) 0.95f else 0.7f),
                         fontSize = 11.sp,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                     )
                 }
             }
@@ -1660,10 +1754,11 @@ private fun ChatReactionRow(
             Icon(
                 Icons.Default.AddReaction,
                 contentDescription = "Add reaction",
-                tint = Color.White.copy(alpha = 0.4f),
+                tint = Color.White.copy(alpha = 0.45f),
                 modifier = Modifier
-                    .size(26.dp)
+                    .size(28.dp)
                     .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.06f))
                     .clickable(onClick = onAdd)
                     .padding(5.dp),
             )
@@ -1679,9 +1774,16 @@ private fun ReplyComposerBanner(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(ChatSurfaceElevated.copy(alpha = 0.95f))
-            .border(1.dp, ChatHairline, RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(14.dp))
+            .background(
+                Brush.horizontalGradient(
+                    listOf(
+                        AppColors.accent.copy(alpha = 0.16f),
+                        Color(0xFF1C1C22).copy(alpha = 0.95f),
+                    ),
+                ),
+            )
+            .border(0.5.dp, AppColors.accent.copy(alpha = 0.28f), RoundedCornerShape(14.dp))
             .padding(start = 0.dp, end = 4.dp, top = 0.dp, bottom = 0.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(0.dp),
@@ -1689,7 +1791,7 @@ private fun ReplyComposerBanner(
         Box(
             Modifier
                 .width(3.dp)
-                .height(44.dp)
+                .height(48.dp)
                 .background(AppColors.accent),
         )
         Icon(
@@ -2003,37 +2105,7 @@ private fun formatChatImageBytes(bytes: Long): String =
         "${(bytes / 1024f).let { kotlin.math.round(it).toInt().coerceAtLeast(1) }} KB"
     }
 
-@Composable
-private fun PremiumChatBadge() {
-    Text(
-        text = "PRO",
-        color = ChatProGold,
-        fontSize = 9.sp,
-        fontWeight = FontWeight.Bold,
-        letterSpacing = 0.3.sp,
-        modifier = Modifier
-            .clip(RoundedCornerShape(999.dp))
-            .background(ChatProGold.copy(alpha = 0.14f))
-            .border(1.dp, ChatProGold.copy(alpha = 0.35f), RoundedCornerShape(999.dp))
-            .padding(horizontal = 6.dp, vertical = 1.dp),
-    )
-}
 
-@Composable
-private fun StaffBadge() {
-    Text(
-        text = "STAFF",
-        color = ChatStaffBlue,
-        fontSize = 9.sp,
-        fontWeight = FontWeight.Bold,
-        letterSpacing = 0.3.sp,
-        modifier = Modifier
-            .clip(RoundedCornerShape(999.dp))
-            .background(ChatStaffBlue.copy(alpha = 0.12f))
-            .border(1.dp, ChatStaffBlue.copy(alpha = 0.32f), RoundedCornerShape(999.dp))
-            .padding(horizontal = 6.dp, vertical = 1.dp),
-    )
-}
 
 
 

@@ -26,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -50,7 +51,9 @@ fun SessionsTab(
     ) {
         SettingsPageHeader(
             title = "Sessions",
-            subtitle = "Devices signed in. Location is approximate from IP — never GPS.",
+            subtitle = "Devices signed in · location from IP only",
+            icon = Icons.Default.Devices,
+            iconColor = Color(0xFF0EA5E9),
             trailing = {
                 IconButton(onClick = onRefresh, enabled = !isLoading) {
                     if (isLoading) {

@@ -77,7 +77,7 @@ configurations.all {
             }
             if (requested.group == "com.squareup.okhttp3" && requested.name.startsWith("okhttp")) {
                 useVersion(libs.versions.okhttp.get())
-                because("Aniyomi extensions require OkHttp 5.x (CacheControl.maxAge duration API)")
+                because("Align OkHttp artifacts to a single version")
             }
         }
     }
@@ -144,24 +144,11 @@ kotlin {
             implementation(libs.filekit.dialogs.compose)
             // Okio (path support for DataStore)
             implementation(libs.okio)
-
-            // -- CloudStream library transitive dependencies --
-            // kotlinx.coroutines.core, kotlinx.serialization.json, kotlinx.datetime already above
-            implementation("androidx.annotation:annotation:1.9.1")
-            implementation("com.fasterxml.jackson.module:jackson-module-kotlin:2.13.1")
+            // Lightweight HTML parsing (ASX pipelines / scrapers)
             implementation("org.jsoup:jsoup:1.19.1")
-            implementation("org.jetbrains.kotlinx:atomicfu:0.33.0")
-            implementation("com.fleeksoft.ksoup:ksoup:0.2.6")
-            implementation("io.ktor:ktor-http:3.1.1")
-            implementation("com.github.Blatzar:NiceHttp:0.4.18")
-            implementation("org.mozilla:rhino:1.8.1")
-            implementation("com.uwetrottmann.tmdb2:tmdb-java:2.13.0")
-            implementation("dev.whyoleg.cryptography:cryptography-core:0.6.0")
-            implementation("dev.whyoleg.cryptography:cryptography-provider-optimal:0.6.0")
-            implementation("me.xdrop:fuzzywuzzy:1.4.0")
-            // CloudStream jvmCommonMain extras
-            implementation("org.jetbrains.kotlin:kotlin-reflect:2.3.10")
-            implementation("com.github.teamnewpipe:NewPipeExtractor:v0.26.3")
+            // NOTE: CloudStream/Aniyomi extension runtimes and their heavy transitive
+            // deps (Rhino, Jackson, NewPipeExtractor, TMDB, cryptography, …) were removed
+            // to cut desktop package size. Only Anisurge `.asx` packs remain.
         }
 
         androidMain.dependencies {
@@ -201,9 +188,7 @@ kotlin {
             // QR generation and scanning for Android TV pairing
             implementation(libs.zxing.core)
             implementation(libs.zxing.android.embedded)
-
-            // CloudStream native plugin host (AAR)
-            implementation(files("libs/cloudstream-library-release.aar"))
+            // CloudStream AAR removed — ASX-only extensions.
         }
 
         desktopMain.dependencies {
@@ -223,10 +208,29 @@ kotlin {
             } else {
                 compileOnly(libs.dbus.java)
             }
-            implementation(libs.jave.all.deps)
-
-            // CloudStream native plugin host (JVM jar)
-            implementation(files("libs/cloudstream-library-jvm.jar"))
+            // JAVE: only ship FFmpeg native for the *target* OS (jave-all-deps pulls
+            // win32+win64+linux*+osx ≈ 190MB into every package).
+            implementation("ws.schild:jave-core:3.5.0")
+            val osName = System.getProperty("os.name").lowercase()
+            val osArch = System.getProperty("os.arch").lowercase()
+            val packagingWindows = gradle.startParameter.taskNames.any {
+                it.contains("WindowsPortable", ignoreCase = true) ||
+                    it.contains("packageMsi", ignoreCase = true) ||
+                    it.contains("packageExe", ignoreCase = true)
+            }
+            when {
+                packagingWindows || osName.contains("win") ->
+                    implementation("ws.schild:jave-nativebin-win64:3.5.0")
+                osName.contains("mac") || osName.contains("darwin") -> {
+                    if (osArch.contains("aarch64") || osArch.contains("arm")) {
+                        implementation("ws.schild:jave-nativebin-osxm1:3.5.0")
+                    } else {
+                        implementation("ws.schild:jave-nativebin-osx64:3.5.0")
+                    }
+                }
+                else -> implementation("ws.schild:jave-nativebin-linux64:3.5.0")
+            }
+            // CloudStream JVM host removed — ASX-only extensions.
         }
 
         commonTest.dependencies {

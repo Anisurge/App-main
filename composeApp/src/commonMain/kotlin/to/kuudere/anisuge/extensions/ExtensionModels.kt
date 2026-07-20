@@ -7,14 +7,28 @@ import com.r3ap3redit.anisurgex.data.models.SubtitleData
 
 @Serializable
 enum class ExtensionEngine(val displayName: String, val nativeRuntime: Boolean) {
-    ANIYOMI("Aniyomi", true),
-    CLOUDSTREAM("CloudStream", true),
-    MANGAYOMI("Mangayomi", true),
-    SORA("Sora", true),
+    /**
+     * Legacy foreign engines kept for deserializing old configs only.
+     * Install / runtime support has been removed — Anisurge ships **ASX only**.
+     */
+    @Deprecated("Removed — ASX only")
+    ANIYOMI("Aniyomi (unsupported)", false),
+    @Deprecated("Removed — ASX only")
+    CLOUDSTREAM("CloudStream (unsupported)", false),
+    @Deprecated("Removed — ASX only")
+    MANGAYOMI("Mangayomi (unsupported)", false),
+    @Deprecated("Removed — ASX only")
+    SORA("Sora (unsupported)", false),
     /** Always-on device scrapers shipped with the app (no APK/JS download). */
     BUILTIN("Built-in", true),
     /** Declarative Anisurge `.asx` packs (official + community). */
     ANISURGE("Anisurge", true),
+}
+
+/** Engines the app still installs and runs. */
+fun ExtensionEngine.isSupported(): Boolean = when (this) {
+    ExtensionEngine.ANISURGE, ExtensionEngine.BUILTIN -> true
+    else -> false
 }
 
 @Serializable
@@ -224,17 +238,9 @@ fun ExtensionSource.hasNumericBridgeId(): Boolean =
 fun ExtensionSource.bridgeSourceIdArg(): String = bridgeSourceId()
 
 fun ExtensionSource.isBridgeCapableOnPlatform(): Boolean {
-    if (!engine.nativeRuntime || !installed) return false
-    if (engine == ExtensionEngine.BUILTIN || engine == ExtensionEngine.ANISURGE) return true
-    if (!ExtensionPlatformFiles.isAndroid) return true
-    return when (engine) {
-        ExtensionEngine.ANIYOMI, ExtensionEngine.CLOUDSTREAM -> true
-        ExtensionEngine.MANGAYOMI, ExtensionEngine.SORA -> {
-            val ext = artifactExtension()
-            ext == "apk" || ext == "js" || ext == "dart"
-        }
-        ExtensionEngine.BUILTIN, ExtensionEngine.ANISURGE -> true
-    }
+    if (!installed) return false
+    // Foreign engines (Aniyomi / CloudStream / …) are no longer runnable.
+    return engine.isSupported()
 }
 
 fun ExtensionSource.isBuiltin(): Boolean = engine == ExtensionEngine.BUILTIN

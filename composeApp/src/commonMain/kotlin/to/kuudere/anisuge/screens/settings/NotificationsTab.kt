@@ -28,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.r3ap3redit.anisurgex.platform.isDesktopPlatform
 import com.r3ap3redit.anisurgex.utils.RequestNotificationPermission
@@ -64,6 +65,8 @@ fun NotificationsTab(
         SettingsPageHeader(
             title = strings.notifications,
             subtitle = "Episode alerts and reminder timing",
+            icon = Icons.Default.NotificationsActive,
+            iconColor = Color(0xFFF97316),
         )
         Card(
             modifier = Modifier.fillMaxWidth(),

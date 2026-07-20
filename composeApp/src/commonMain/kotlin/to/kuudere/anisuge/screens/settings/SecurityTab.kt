@@ -103,7 +103,9 @@ fun SecurityTab(
     ) {
         SettingsPageHeader(
             title = "Security",
-            subtitle = "Device lock and two-factor authentication — both optional",
+            subtitle = "Device lock and two-factor authentication",
+            icon = Icons.Default.Shield,
+            iconColor = Color(0xFFEF4444),
         )
 
         // ── Device lock ───────────────────────────────────────────────────

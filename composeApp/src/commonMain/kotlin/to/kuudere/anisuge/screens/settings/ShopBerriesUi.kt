@@ -100,13 +100,14 @@ internal fun BerriesBalanceCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(18.dp))
             .background(
-                Brush.horizontalGradient(
-                    colors = listOf(ShopBerryPanel, Color(0xFF2A2210)),
+                Brush.linearGradient(
+                    colors = listOf(Color(0xFF2A1F08), Color(0xFF1A1408), Color(0xFF12100A)),
                 ),
             )
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .border(0.5.dp, ShopBerryGold.copy(alpha = 0.28f), RoundedCornerShape(18.dp))
+            .padding(horizontal = 16.dp, vertical = 14.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),

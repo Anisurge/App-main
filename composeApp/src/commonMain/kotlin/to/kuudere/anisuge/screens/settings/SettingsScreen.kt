@@ -146,6 +146,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -200,10 +201,17 @@ private val BG_HOVER: Color get() = AppColors.surfaceVariant
 private val BORDER: Color get() = AppColors.border
 private val MUTED: Color get() = AppColors.textMuted
 private val TEXT: Color get() = AppColors.text
-private val SETTINGS_SIDEBAR_W = 248.dp
-private val SETTINGS_CONTENT_MAX = 760.dp
-private val SETTINGS_CARD_R = 14.dp
-private val SETTINGS_ICON_R = 10.dp
+private val SETTINGS_SIDEBAR_W = 260.dp
+private val SETTINGS_CONTENT_MAX = 680.dp
+private val SETTINGS_CARD_R = 16.dp
+private val SETTINGS_ICON_R = 11.dp
+/** Content pane (not pure black — elevated sheet feel). */
+private val SETTINGS_SHEET: Color
+    get() = if (AppColors.isDark) Color(0xFF0E0E12) else AppColors.surface
+private val SETTINGS_GROUP: Color
+    get() = if (AppColors.isDark) Color(0xFF16161C) else AppColors.surface
+private val SETTINGS_GROUP_BORDER: Color
+    get() = if (AppColors.isDark) Color(0x22FFFFFF) else AppColors.border
 
 /** Stable accent colours for nav / list icon badges (inspired by modern settings UIs). */
 private fun settingsIconColor(tab: SettingsTab): Color = when (tab) {
@@ -250,57 +258,80 @@ private fun settingsNavSubtitle(tab: SettingsTab): String = when (tab) {
     is SettingsTab.Connect -> "Linked accounts"
 }
 
-/** Shared page title block for every desktop settings tab. */
+/**
+ * Redesigned page header: large colored icon tile + title stack.
+ * Visually distinct from the old plain text titles.
+ */
 @Composable
 internal fun SettingsPageHeader(
     title: String,
     subtitle: String? = null,
     trailing: @Composable (() -> Unit)? = null,
-    /** Prefer leading back (left of title) so it never collides with window chrome. */
     onBack: (() -> Unit)? = null,
+    icon: ImageVector? = null,
+    iconColor: Color? = null,
     modifier: Modifier = Modifier,
 ) {
+    val tint = iconColor ?: AppColors.accent
     Row(
-        modifier = modifier.fillMaxWidth().padding(bottom = 12.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(bottom = 16.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(
-            Modifier.weight(1f).padding(end = if (trailing != null) 10.dp else 0.dp),
+            Modifier.weight(1f).padding(end = if (trailing != null) 12.dp else 0.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (onBack != null) {
                 IconButton(
                     onClick = onBack,
                     modifier = Modifier
-                        .padding(end = 6.dp)
-                        .size(32.dp)
-                        .clip(RoundedCornerShape(9.dp))
-                        .border(0.5.dp, BORDER, RoundedCornerShape(9.dp))
-                        .background(BG_CARD),
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(SETTINGS_GROUP)
+                        .border(0.5.dp, SETTINGS_GROUP_BORDER, RoundedCornerShape(12.dp)),
                 ) {
                     Icon(
                         Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = "Back",
                         tint = TEXT,
-                        modifier = Modifier.size(16.dp),
+                        modifier = Modifier.size(18.dp),
                     )
+                }
+            }
+            if (icon != null) {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(
+                            Brush.linearGradient(
+                                listOf(tint.copy(alpha = 0.35f), tint.copy(alpha = 0.12f)),
+                            ),
+                        )
+                        .border(0.5.dp, tint.copy(alpha = 0.35f), RoundedCornerShape(14.dp)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(icon, null, tint = tint, modifier = Modifier.size(22.dp))
                 }
             }
             Column(Modifier.weight(1f)) {
                 Text(
                     title,
                     color = TEXT,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = (-0.35).sp,
+                    fontSize = 26.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-0.6).sp,
                 )
                 if (!subtitle.isNullOrBlank()) {
                     Text(
                         subtitle,
                         color = MUTED,
-                        fontSize = 12.sp,
-                        lineHeight = 16.sp,
+                        fontSize = 13.sp,
+                        lineHeight = 17.sp,
                         modifier = Modifier.padding(top = 2.dp),
                     )
                 }
@@ -642,16 +673,11 @@ fun SettingsScreen(
                     )
 
                     val isShopTab = selectedTab is SettingsTab.Shop
-                    val contentPanelBg = if (AppColors.isDark) {
-                        BG.copy(alpha = 1f)
-                    } else {
-                        BG
-                    }
                     Box(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
-                            .background(contentPanelBg)
+                            .background(SETTINGS_SHEET)
                             .then(
                                 if (!isShopTab) Modifier.verticalScroll(rememberScrollState()) else Modifier,
                             ),
@@ -662,10 +688,10 @@ fun SettingsScreen(
                                 .fillMaxWidth()
                                 .then(if (isShopTab) Modifier.fillMaxSize() else Modifier)
                                 .widthIn(max = if (isShopTab) 1100.dp else SETTINGS_CONTENT_MAX)
-                                .padding(horizontal = 32.dp, vertical = 8.dp),
+                                .padding(horizontal = 36.dp, vertical = 12.dp),
                             horizontalAlignment = Alignment.Start,
                         ) {
-                            Spacer(modifier = Modifier.height(16.dp))
+                            Spacer(modifier = Modifier.height(20.dp))
                             highlightedSearchEntry?.takeIf { it.tab == selectedTab }?.let { entry ->
                                 SettingsSearchHighlight(
                                     entry = entry,
@@ -1025,7 +1051,7 @@ private fun Sidebar(
     fun groupItems(tabs: Set<SettingsTab>) = navItems.filter { it.tab in tabs }
 
     val railBg = if (AppColors.isDark) {
-        BG_CARD.copy(alpha = 0.98f)
+        Color(0xFF0A0A0E)
     } else {
         BG_HOVER.copy(alpha = 0.72f)
     }
@@ -2209,6 +2235,8 @@ private fun StatusTab(onOpenStatus: () -> Unit) {
         SettingsPageHeader(
             title = "Status",
             subtitle = "Live service health from status.anisurge.lol",
+            icon = Icons.Default.Info,
+            iconColor = settingsIconColor(SettingsTab.Status),
         )
 
         SettingCard(
@@ -2296,6 +2324,8 @@ private fun AppearanceTab(
         SettingsPageHeader(
             title = strings.appearance,
             subtitle = "Theme, titles, home layout, and navigation",
+            icon = Icons.Default.Visibility,
+            iconColor = settingsIconColor(SettingsTab.Appearance),
         )
 
         SettingCard(
@@ -2629,6 +2659,8 @@ private fun SyncTab(
         SettingsPageHeader(
             title = strings.sync,
             subtitle = "Link MAL and/or AniList to import lists and sync progress",
+            icon = Icons.Default.Sync,
+            iconColor = settingsIconColor(SettingsTab.Sync),
         )
 
         TrackingSection(
@@ -2818,6 +2850,8 @@ private fun BackupTab(
         SettingsPageHeader(
             title = "Backup & Restore",
             subtitle = "Portable copy of settings, watchlist, and watch progress",
+            icon = Icons.Default.Storage,
+            iconColor = settingsIconColor(SettingsTab.Backup),
         )
         if (!backupFiles.supported) {
             Text("Backup files are not supported on this platform yet.", color = MUTED)
@@ -3553,6 +3587,8 @@ private fun PreferencesTab(
         SettingsPageHeader(
             title = strings.preferences,
             subtitle = "Playback, language, downloads, and player options",
+            icon = Icons.Default.Settings,
+            iconColor = settingsIconColor(SettingsTab.Preferences),
         )
 
         SettingCard(
@@ -3808,39 +3844,50 @@ private fun SettingCard(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
-    // Minimal section: compact title, short caption, tight panel
-    Column(modifier = modifier.padding(bottom = 12.dp)) {
+    // iOS / modern grouped settings: SMALL CAPS header outside, single elevated group.
+    Column(modifier = modifier.padding(bottom = 18.dp)) {
         Text(
-            title,
-            color = TEXT,
-            fontSize = 13.sp,
+            title.uppercase(),
+            color = MUTED,
+            fontSize = 11.sp,
             fontWeight = FontWeight.SemiBold,
-            letterSpacing = (-0.1).sp,
+            letterSpacing = 0.8.sp,
+            modifier = Modifier.padding(start = 4.dp, bottom = 6.dp),
         )
         if (description.isNotBlank()) {
             Text(
                 description,
-                color = MUTED,
-                fontSize = 11.sp,
-                lineHeight = 15.sp,
+                color = MUTED.copy(alpha = 0.85f),
+                fontSize = 12.sp,
+                lineHeight = 16.sp,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 2.dp, bottom = 8.dp),
+                modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
             )
-        } else {
-            Spacer(Modifier.height(8.dp))
         }
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(SETTINGS_CARD_R))
-                .background(BG_CARD)
-                .border(0.5.dp, BORDER, RoundedCornerShape(SETTINGS_CARD_R))
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .background(SETTINGS_GROUP)
+                .border(0.5.dp, SETTINGS_GROUP_BORDER, RoundedCornerShape(SETTINGS_CARD_R))
+                .padding(horizontal = 4.dp, vertical = 4.dp),
         ) {
-            content()
+            Box(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                content()
+            }
         }
     }
+}
+
+/** Divider between rows inside a [SettingCard] group. */
+@Composable
+internal fun SettingsRowDivider() {
+    HorizontalDivider(
+        color = SETTINGS_GROUP_BORDER,
+        thickness = 0.5.dp,
+        modifier = Modifier.padding(start = 0.dp),
+    )
 }
 
 @Composable
@@ -4894,6 +4941,8 @@ private fun StorageTab(
         SettingsPageHeader(
             title = "Storage",
             subtitle = "Manage downloads, cache, and disk usage",
+            icon = Icons.Default.Storage,
+            iconColor = settingsIconColor(SettingsTab.Storage),
         )
 
         if (uiState.isLoadingStorage) {
@@ -5438,12 +5487,14 @@ private fun ServersTab(
     Column(modifier = Modifier.fillMaxWidth()) {
         SettingsPageHeader(
             title = "Servers",
-            subtitle = "Drag to set fallback order. Uncheck to hide. Sub/Dub share the same entry.",
+            subtitle = "Drag to set fallback order. Uncheck to hide.",
+            icon = Icons.Default.Dns,
+            iconColor = settingsIconColor(SettingsTab.Servers),
             trailing = {
                 OutlinedButton(
                     onClick = onReset,
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = MUTED),
-                    border = BorderStroke(0.5.dp, BORDER),
+                    border = BorderStroke(0.5.dp, SETTINGS_GROUP_BORDER),
                     shape = RoundedCornerShape(10.dp),
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
                 ) {
@@ -5775,7 +5826,7 @@ private fun ChangePfpButton(
     }
 }
 
-// ── Profile summary / account ────────────────────────────────────────────────────
+// ── Profile summary / account (hero redesign) ───────────────────────────────────
 @Composable
 private fun ProfileSummaryCard(
     user: com.r3ap3redit.anisurgex.data.models.UserProfile,
@@ -5785,15 +5836,21 @@ private fun ProfileSummaryCard(
     isUploadingPfp: Boolean = false,
     onChangePfp: (() -> Unit)? = null,
 ) {
-    // Avatar edit and "open account" are separate targets so Linux/desktop doesn't
-    // open Account when the user only wanted to change their photo.
-    Box(
+    val purple = Color(0xFFBF80FF)
+    Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(SETTINGS_CARD_R))
-            .background(BG_CARD)
-            .border(0.5.dp, BORDER, RoundedCornerShape(SETTINGS_CARD_R))
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .clip(RoundedCornerShape(20.dp))
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        purple.copy(alpha = if (AppColors.isDark) 0.22f else 0.14f),
+                        SETTINGS_GROUP,
+                    ),
+                ),
+            )
+            .border(0.5.dp, purple.copy(alpha = 0.28f), RoundedCornerShape(20.dp))
+            .padding(16.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -5802,7 +5859,7 @@ private fun ProfileSummaryCard(
             Box {
                 com.r3ap3redit.anisurgex.ui.ProfileAvatar(
                     url = user.effectiveAvatar,
-                    avatarSize = 56.dp,
+                    avatarSize = 72.dp,
                     frameUrl = user.equippedFrameUrl,
                     frameCacheKey = user.equippedFrameItemId,
                     showBundledTestFrame = false,
@@ -5814,138 +5871,141 @@ private fun ProfileSummaryCard(
                             .align(Alignment.BottomEnd)
                             .size(26.dp)
                             .clip(CircleShape)
-                            .background(BG_CARD)
-                            .border(1.dp, BORDER, CircleShape)
+                            .background(SETTINGS_GROUP)
+                            .border(1.dp, purple.copy(alpha = 0.5f), CircleShape)
                             .clickable(enabled = !isUploadingPfp, onClick = onChangePfp),
                         contentAlignment = Alignment.Center,
                     ) {
                         if (isUploadingPfp) {
                             CircularProgressIndicator(
                                 color = TEXT,
-                                modifier = Modifier.size(14.dp),
+                                modifier = Modifier.size(12.dp),
                                 strokeWidth = 1.5.dp,
                             )
                         } else {
                             Icon(
-                                imageVector = Icons.Default.Edit,
+                                Icons.Default.Edit,
                                 contentDescription = "Change photo",
-                                tint = TEXT,
-                                modifier = Modifier.size(14.dp),
+                                tint = purple,
+                                modifier = Modifier.size(13.dp),
                             )
                         }
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.width(16.dp))
+            Spacer(Modifier.width(14.dp))
 
-            Row(
+            Column(
                 modifier = Modifier
                     .weight(1f)
                     .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
-                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            user.displayName ?: user.username ?: "Anonymous",
-                            color = TEXT,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.weight(1f, fill = false),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        if (user.isPremium) {
-                            Spacer(modifier = Modifier.width(6.dp))
-                            ProBadge()
-                        }
-                        if (user.isEmailVerified == true) {
-                            Spacer(modifier = Modifier.width(6.dp))
-                            VerifiedBadge(size = 13.dp)
-                        }
-                    }
-                    user.username?.let {
-                        Text("@$it", color = MUTED, fontSize = 13.sp)
-                    }
-                    if (user.isPremium) {
-                        val expiry = user.premiumExpiresAt?.substringBefore("T")?.takeIf { it.isNotBlank() }
-                        Text(
-                            text = if (expiry != null) "Premium ends $expiry" else "Premium active",
-                            color = Color(0xFFFFD54F),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(top = 4.dp),
-                        )
-                    }
-                    if (!user.bio.isNullOrBlank()) {
-                        Text(
-                            user.bio,
-                            color = MUTED,
-                            fontSize = 12.sp,
-                            lineHeight = 16.sp,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(top = 5.dp),
-                        )
-                    }
-                    Row(
-                        modifier = Modifier.padding(top = 6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            "${user.coins} Berries",
-                            color = Color(0xFFFFD54F),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        user.website?.takeIf { it.isNotBlank() }?.let {
-                            Text(
-                                it.removePrefix("https://").removePrefix("http://"),
-                                color = MUTED,
-                                fontSize = 11.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                    user.joinDate?.let {
-                        Text(
-                            "Joined ${it.split("T").first()}",
-                            color = MUTED,
-                            fontSize = 11.sp,
-                            modifier = Modifier.padding(top = 4.dp),
-                        )
-                    }
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        "Level ${user.level} · ${com.r3ap3redit.anisurgex.ui.rankTitleForLevel(user.level, user.rankTitle)} · ${user.xp} XP",
-                        color = Color(0xFFBF80FF),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(top = 4.dp),
+                        user.displayName ?: user.username ?: "Anonymous",
+                        color = TEXT,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
                     )
-                    if (onClick != null) {
-                        Text(
-                            "Edit account",
-                            color = Color(0xFFBF80FF),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(top = 8.dp),
-                        )
+                    if (user.isPremium) {
+                        Spacer(Modifier.width(6.dp))
+                        ProBadge()
                     }
                 }
+                user.username?.let {
+                    Text("@$it", color = MUTED, fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp))
+                }
+                Text(
+                    "Level ${user.level} · ${com.r3ap3redit.anisurgex.ui.rankTitleForLevel(user.level, user.rankTitle)}",
+                    color = purple,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+            }
 
-                if (showChevron) {
+            if (showChevron && onClick != null) {
+                Box(
+                    Modifier
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(11.dp))
+                        .background(SETTINGS_GROUP)
+                        .border(0.5.dp, SETTINGS_GROUP_BORDER, RoundedCornerShape(11.dp))
+                        .clickable(onClick = onClick),
+                    contentAlignment = Alignment.Center,
+                ) {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                        contentDescription = null,
-                        tint = MUTED,
-                        modifier = Modifier.size(22.dp),
+                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        null,
+                        tint = TEXT,
+                        modifier = Modifier.size(20.dp),
                     )
                 }
             }
         }
+
+        Spacer(Modifier.height(14.dp))
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            ProfileStatChip(
+                label = "Berries",
+                value = formatBerries(user.coins),
+                accent = Color(0xFFFFD54F),
+                modifier = Modifier.weight(1f),
+            )
+            ProfileStatChip(
+                label = "XP",
+                value = "${user.xp}",
+                accent = purple,
+                modifier = Modifier.weight(1f),
+            )
+            ProfileStatChip(
+                label = "Joined",
+                value = user.joinDate?.split("T")?.first()?.takeLast(5) ?: "—",
+                accent = MUTED,
+                modifier = Modifier.weight(1f),
+            )
+        }
+
+        if (onClick != null) {
+            Spacer(Modifier.height(12.dp))
+            Button(
+                onClick = onClick,
+                modifier = Modifier.fillMaxWidth().height(40.dp),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = purple.copy(alpha = 0.2f),
+                    contentColor = purple,
+                ),
+            ) {
+                Text("Edit account", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProfileStatChip(
+    label: String,
+    value: String,
+    accent: Color,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color.Black.copy(alpha = if (AppColors.isDark) 0.28f else 0.04f))
+            .border(0.5.dp, SETTINGS_GROUP_BORDER, RoundedCornerShape(12.dp))
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+    ) {
+        Text(label.uppercase(), color = MUTED, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.5.sp)
+        Text(value, color = accent, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -6491,11 +6551,15 @@ private fun ProfileTab(
                 title = "Account",
                 subtitle = "Email, photo, and username stay on Anisurge only",
                 onBack = onCloseAccount,
+                icon = Icons.Default.Person,
+                iconColor = settingsIconColor(SettingsTab.Profile),
             )
         } else {
             SettingsPageHeader(
                 title = "Profile",
                 subtitle = "Account, photo, frames, and premium",
+                icon = Icons.Default.Person,
+                iconColor = settingsIconColor(SettingsTab.Profile),
             )
         }
 
@@ -6952,20 +7016,7 @@ private fun VerifiedBadge(size: Dp) {
 
 @Composable
 private fun ProBadge() {
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(4.dp))
-            .background(Color(0xFFFFD54F))
-            .padding(horizontal = 5.dp, vertical = 1.5.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = "PRO",
-            color = Color.Black,
-            fontSize = 9.sp,
-            fontWeight = FontWeight.Black,
-        )
-    }
+    com.r3ap3redit.anisurgex.ui.ProBadge()
 }
 
 @Composable
@@ -6989,6 +7040,8 @@ private fun DiscordRichPresenceTab(
         SettingsPageHeader(
             title = "Discord",
             subtitle = "Rich presence and channel account linking",
+            icon = Icons.Default.Link,
+            iconColor = settingsIconColor(SettingsTab.Discord),
         )
 
         DiscordOptionCard(

@@ -103,6 +103,8 @@ fun LevelSettingsTab(
         SettingsPageHeader(
             title = "Level",
             subtitle = "XP, ranks, perks, and leaderboard",
+            icon = Icons.Default.EmojiEvents,
+            iconColor = Color(0xFFEAB308),
             trailing = {
                 IconButton(onClick = onRefresh) {
                     Icon(Icons.Default.Refresh, "Refresh", tint = MUTED)

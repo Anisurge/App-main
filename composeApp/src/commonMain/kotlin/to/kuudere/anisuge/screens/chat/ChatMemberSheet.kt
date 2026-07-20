@@ -37,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.layout.ContentScale
@@ -50,9 +51,11 @@ import com.r3ap3redit.anisurgex.data.models.ChatMemberProfile
 import com.r3ap3redit.anisurgex.data.models.ChatMessage
 import com.r3ap3redit.anisurgex.data.models.ChatProfileLibraryItem
 import com.r3ap3redit.anisurgex.theme.AppColors
+import com.r3ap3redit.anisurgex.ui.BotBadge
 import com.r3ap3redit.anisurgex.ui.ChatDecoratedAvatar
 import com.r3ap3redit.anisurgex.ui.ChatUsernameLabel
 import com.r3ap3redit.anisurgex.ui.LevelRankTag
+import com.r3ap3redit.anisurgex.ui.ProBadge
 import com.r3ap3redit.anisurgex.ui.RankTier
 import com.r3ap3redit.anisurgex.ui.safeClearFocus
 
@@ -94,16 +97,16 @@ fun ChatMemberSheet(
             onDismiss()
         },
         sheetState = sheetState,
-        containerColor = AppColors.surface,
+        containerColor = Color(0xFF0E0E14),
         modifier = Modifier.fillMaxHeight(0.92f),
         dragHandle = {
             Box(
                 Modifier
-                    .padding(top = 8.dp, bottom = 4.dp)
-                    .width(42.dp)
+                    .padding(top = 10.dp, bottom = 6.dp)
+                    .width(40.dp)
                     .height(4.dp)
                     .clip(RoundedCornerShape(99.dp))
-                    .background(Color.White.copy(alpha = 0.28f)),
+                    .background(Color.White.copy(alpha = 0.22f)),
             )
         },
     ) {
@@ -111,9 +114,9 @@ fun ChatMemberSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .fillMaxHeight()
-                .padding(horizontal = 24.dp, vertical = 8.dp),
+                .padding(horizontal = 18.dp, vertical = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
                 ProfileHeader(member)
@@ -252,19 +255,32 @@ fun ChatMemberSheet(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ProfileHeader(member: ChatMemberProfile) {
+    val accent = Color(0xFFBF80FF)
     Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        accent.copy(alpha = 0.22f),
+                        Color(0xFF16161E),
+                        Color(0xFF121218),
+                    ),
+                ),
+            )
+            .border(0.5.dp, accent.copy(alpha = 0.28f), RoundedCornerShape(22.dp))
+            .padding(horizontal = 16.dp, vertical = 18.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         ChatDecoratedAvatar(
             avatarUrl = member.effectiveAvatarUrl,
             frameUrl = member.avatarFrameUrl,
             outerFrameUrl = member.avatarOuterUrl,
             userId = member.userId,
-            avatarSize = 80.dp,
+            avatarSize = 88.dp,
             contentDescription = member.username,
-            // Full cosmetics only on profile sheet (list rows stay static for scroll perf).
             playVideo = true,
             animateFrames = true,
         )
@@ -274,109 +290,148 @@ private fun ProfileHeader(member: ChatMemberProfile) {
             username = member.username,
             avatarUrl = member.effectiveAvatarUrl,
             isPremium = member.isPremium,
+            isBot = member.isBot,
             nameStyle = member.nameStyle,
         )
         ChatUsernameLabel(
             message = labelMessage,
             isMine = false,
-            fontSize = 20.sp,
+            fontSize = 22.sp,
             fontWeight = FontWeight.Bold,
         )
 
-        if (member.isBot) {
-            ProfileBadge("Anisurge AI Bot", Color(0xFFBF80FF), Color(0xFF241035))
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (member.isBot) BotBadge()
+            if (member.isPremium) ProBadge()
         }
+
         member.joinedAt?.let { joined ->
             Text(
                 text = "Joined ${formatJoinDate(joined)}",
-                color = Color.White.copy(alpha = 0.55f),
-                fontSize = 13.sp,
+                color = Color.White.copy(alpha = 0.5f),
+                fontSize = 12.sp,
             )
         }
 
-        // AniList / MAL profile links
         val hasAnilist = member.anilistId != null || member.anilistUsername != null
         val hasMal = member.malId != null || member.malUsername != null
         if (!member.isBot && (hasAnilist || hasMal)) {
             val uriHandler = LocalUriHandler.current
             Row(
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (hasAnilist) {
                     val userIdent = member.anilistId ?: member.anilistUsername
                     val anilistUrl = "https://anilist.co/user/$userIdent"
                     val label = member.anilistUsername?.let { "@$it" } ?: "AniList"
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(Color(0xFF0A1A2A))
-                            .clickable { uriHandler.openUri(anilistUrl) }
-                            .padding(horizontal = 10.dp, vertical = 4.dp),
-                    ) {
-                        Text(label, color = Color(0xFF3DB4F2), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                    }
+                    ProfileLinkChip(
+                        label = label,
+                        color = Color(0xFF3DB4F2),
+                        bg = Color(0xFF0A1A2A),
+                        onClick = { uriHandler.openUri(anilistUrl) },
+                    )
                 }
                 if (hasMal) {
                     val userIdent = member.malUsername ?: member.malId
                     val malUrl = "https://myanimelist.net/profile/$userIdent"
                     val label = member.malUsername?.let { "@$it" } ?: "MAL"
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(Color(0xFF0A1020))
-                            .clickable { uriHandler.openUri(malUrl) }
-                            .padding(horizontal = 10.dp, vertical = 4.dp),
-                    ) {
-                        Text(label, color = Color(0xFF2E51A2), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                    }
+                    ProfileLinkChip(
+                        label = label,
+                        color = Color(0xFF2E51A2),
+                        bg = Color(0xFF0A1020),
+                        onClick = { uriHandler.openUri(malUrl) },
+                    )
                 }
             }
         }
+
         if (!member.isBot) {
-            // FlowRow so long rank titles wrap cleanly instead of crushing the XP badge
-            // into a 1-character-wide column (digits stacking one-per-line).
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                ProfileBadge(formatBerries(member.coins), Color(0xFFFFB300), Color(0xFF2A2000))
-                ProfileBadge("${member.karmaPoints} karma", Color(0xFFFFD54F), Color(0xFF2A2200))
-                ProfileBadge(formatXp(member.xp), Color(0xFF4ADE80), Color(0xFF0A1A0A))
+                ProfileStatPill(
+                    label = "Berries",
+                    value = formatBerries(member.coins),
+                    color = Color(0xFFFFB300),
+                )
+                ProfileStatPill(
+                    label = "Karma",
+                    value = "${member.karmaPoints}",
+                    color = Color(0xFFFFD54F),
+                )
+                ProfileStatPill(
+                    label = "XP",
+                    value = formatXp(member.xp),
+                    color = Color(0xFF4ADE80),
+                )
                 LevelRankTag(
                     level = member.level,
                     rankTitle = member.rankTitle,
-                    rankTier = RankTier.fromApi(
-                        member.rankTier,
-                        member.level,
-                    ),
+                    rankTier = RankTier.fromApi(member.rankTier, member.level),
                     showTitle = true,
                     compact = false,
-                    fontSize = 12.sp,
+                    fontSize = 11.sp,
                 )
             }
-        }
-        if (member.isPremium) {
-            ProfileBadge("Premium", Color(0xFFFFD54F), Color(0xFF2A2200))
         }
     }
 }
 
 @Composable
-private fun ProfileBadge(text: String, color: Color, background: Color) {
-    Text(
-        text = text,
-        color = color,
-        fontSize = 12.sp,
-        fontWeight = FontWeight.SemiBold,
-        maxLines = 1,
-        softWrap = false,
-        overflow = TextOverflow.Ellipsis,
+private fun ProfileLinkChip(
+    label: String,
+    color: Color,
+    bg: Color,
+    onClick: () -> Unit,
+) {
+    Box(
         modifier = Modifier
-            .background(background, RoundedCornerShape(8.dp))
-            .padding(horizontal = 10.dp, vertical = 4.dp),
-    )
+            .clip(RoundedCornerShape(999.dp))
+            .background(bg)
+            .border(0.5.dp, color.copy(alpha = 0.35f), RoundedCornerShape(999.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 5.dp),
+    ) {
+        Text(label, color = color, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+private fun ProfileStatPill(
+    label: String,
+    value: String,
+    color: Color,
+) {
+    Column(
+        modifier = Modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(color.copy(alpha = 0.12f))
+            .border(0.5.dp, color.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            value,
+            color = color,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            label.uppercase(),
+            color = Color.White.copy(alpha = 0.45f),
+            fontSize = 9.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 0.4.sp,
+        )
+    }
 }
 
 @Composable
@@ -384,11 +439,11 @@ private fun ProfileStatsRow(member: ChatMemberProfile) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(Color.White.copy(alpha = 0.045f))
-            .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(14.dp))
-            .padding(12.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color(0xFF16161E))
+            .border(0.5.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
+            .padding(vertical = 14.dp, horizontal = 8.dp),
+        horizontalArrangement = Arrangement.SpaceEvenly,
     ) {
         ProfileMiniStat("Watchlist", member.watchlist.size.toString(), Modifier.weight(1f))
         ProfileMiniStat("Recent", member.watchHistory.size.toString(), Modifier.weight(1f))
@@ -402,18 +457,25 @@ private fun ProfileMiniStat(label: String, value: String, modifier: Modifier = M
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
         Text(
             value,
             color = Color.White,
-            fontSize = 16.sp,
+            fontSize = 17.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 1,
             softWrap = false,
             overflow = TextOverflow.Ellipsis,
         )
-        Text(label, color = Color.White.copy(alpha = 0.5f), fontSize = 10.sp, maxLines = 1)
+        Text(
+            label.uppercase(),
+            color = Color.White.copy(alpha = 0.42f),
+            fontSize = 9.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 0.4.sp,
+            maxLines = 1,
+        )
     }
 }
 
@@ -427,15 +489,21 @@ private fun ProfileAboutBlock(member: ChatMemberProfile) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(Color.White.copy(alpha = 0.035f))
-            .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color(0xFF16161E))
+            .border(0.5.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text("About", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        Text(
+            "ABOUT",
+            color = Color.White.copy(alpha = 0.45f),
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 0.7.sp,
+        )
         bio?.let {
-            Text(it, color = Color.White.copy(alpha = 0.72f), fontSize = 13.sp, lineHeight = 18.sp)
+            Text(it, color = Color.White.copy(alpha = 0.78f), fontSize = 13.sp, lineHeight = 18.sp)
         }
         website?.let {
             Text(
@@ -463,7 +531,7 @@ private fun ProfileSectionTitle(text: String, meta: String? = null) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 8.dp, bottom = 2.dp),
+            .padding(top = 6.dp, bottom = 2.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -472,11 +540,12 @@ private fun ProfileSectionTitle(text: String, meta: String? = null) {
             color = Color.White,
             fontSize = 15.sp,
             fontWeight = FontWeight.Bold,
+            letterSpacing = (-0.2).sp,
         )
         meta?.let {
             Text(
                 it,
-                color = Color.White.copy(alpha = 0.45f),
+                color = Color.White.copy(alpha = 0.4f),
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Medium,
             )

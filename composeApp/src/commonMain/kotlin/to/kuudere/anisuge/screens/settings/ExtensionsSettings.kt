@@ -116,12 +116,13 @@ private const val DeleteAnimDurationMs = 280L
 private fun extensionItemKey(source: ExtensionSource): String = "${source.engine.name}:${source.id}"
 
 private val EngineAccent = mapOf(
-    ExtensionEngine.ANIYOMI to Color(0xFF3F51B5),
-    ExtensionEngine.CLOUDSTREAM to Color(0xFF42A5F5),
-    ExtensionEngine.MANGAYOMI to Color(0xFFE53935),
-    ExtensionEngine.SORA to Color(0xFF8D6E63),
     ExtensionEngine.ANISURGE to Color(0xFF7C3AED),
     ExtensionEngine.BUILTIN to Color(0xFF14B8A6),
+    // Legacy engines (unsupported) — muted colors if old rows remain in state
+    ExtensionEngine.ANIYOMI to Color(0xFF6B7280),
+    ExtensionEngine.CLOUDSTREAM to Color(0xFF6B7280),
+    ExtensionEngine.MANGAYOMI to Color(0xFF6B7280),
+    ExtensionEngine.SORA to Color(0xFF6B7280),
 )
 
 @Composable
@@ -309,7 +310,9 @@ fun ExtensionsSettings(
     Column(modifier = modifier.fillMaxWidth().fillMaxHeight()) {
         SettingsPageHeader(
             title = "Extensions",
-            subtitle = "Install and manage third-party stream sources",
+            subtitle = "Anisurge .asx packs only (official + community)",
+            icon = Icons.Default.Extension,
+            iconColor = Color(0xFF7C3AED),
             modifier = Modifier.padding(horizontal = 4.dp),
         )
         OutlinedTextField(
@@ -935,11 +938,12 @@ private fun RepoManagementDialog(
     if (showWarning) {
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { showWarning = false },
-            title = { Text("Third-party extension warning") },
+            title = { Text("Anisurge extensions") },
             text = {
                 Text(
-                    "Extensions execute third-party code and may access provider websites. " +
-                            "Only add repositories you trust. Anisurge does not provide, review, or endorse their content.",
+                    "Only Anisurge .asx packs are supported. Foreign engines " +
+                        "(Aniyomi, CloudStream, Mangayomi, Sora) were removed to reduce app size. " +
+                        "Only add .asx index URLs you trust.",
                 )
             },
             confirmButton = {
@@ -1486,7 +1490,7 @@ private fun SortFilterDialog(
                         onClick = { selectedEngine = null },
                         label = { Text("All", fontSize = 12.sp) },
                     )
-                    ExtensionEngine.entries.forEach { value ->
+                    listOf(ExtensionEngine.ANISURGE, ExtensionEngine.BUILTIN).forEach { value ->
                         FilterChip(
                             selected = selectedEngine == value,
                             onClick = { selectedEngine = value },
