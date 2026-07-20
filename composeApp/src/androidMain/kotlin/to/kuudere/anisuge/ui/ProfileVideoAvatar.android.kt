@@ -143,7 +143,7 @@ actual fun ProfileVideoAvatar(
                 player.playWhenReady = true
             }
         },
-        onRelease = { clearFocusQuietly(it) },
+        onRelease = { clearFocusQuietly(view = it) },
         modifier = modifier,
     )
 }

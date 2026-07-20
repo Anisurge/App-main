@@ -123,7 +123,7 @@ private fun ApngImageDecoderOverlay(
             imageViewRef = view
             view.setImageDrawable(drawable)
         },
-        onRelease = { clearFocusQuietly(it) },
+        onRelease = { clearFocusQuietly(view = it) },
         modifier = modifier,
     )
 }

@@ -953,7 +953,7 @@ actual fun VideoPlayerSurface(
             modifier = modifier.background(Color.Black),
             onRelease = { host ->
                 // Drop focus before hierarchy removal (extra guard beyond non-focusable host).
-                com.r3ap3redit.anisurgex.ui.clearFocusQuietly(host)
+                com.r3ap3redit.anisurgex.ui.clearFocusQuietly(view = host)
             },
         )
     }

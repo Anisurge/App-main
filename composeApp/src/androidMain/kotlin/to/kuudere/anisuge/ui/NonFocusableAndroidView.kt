@@ -55,13 +55,13 @@ fun wrapNonFocusableForCompose(context: Context, child: View): FrameLayout {
 }
 
 /** Safe clear before AndroidView release (no-op if already unfocused). */
-fun View.clearFocusQuietly() {
+fun clearFocusQuietly(view: View) {
     runCatching {
-        if (hasFocus() || isFocused) {
-            clearFocus()
+        if (view.hasFocus() || view.isFocused) {
+            view.clearFocus()
         }
-        if (this is ViewGroup) {
-            focusedChild?.clearFocus()
+        if (view is ViewGroup) {
+            view.focusedChild?.clearFocus()
         }
     }
 }

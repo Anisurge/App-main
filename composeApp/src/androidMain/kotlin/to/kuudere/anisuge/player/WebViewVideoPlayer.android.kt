@@ -709,7 +709,7 @@ actual fun WebViewVideoPlayerSurface(
             factory = { webHost },
             modifier = Modifier.fillMaxSize(),
             onRelease = { host ->
-                com.r3ap3redit.anisurgex.ui.clearFocusQuietly(host)
+                com.r3ap3redit.anisurgex.ui.clearFocusQuietly(view = host)
             },
         )
     }

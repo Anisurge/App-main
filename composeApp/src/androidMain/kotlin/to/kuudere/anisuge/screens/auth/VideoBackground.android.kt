@@ -51,7 +51,7 @@ actual fun VideoBackground(
     AndroidView(
         factory = { videoHost },
         modifier = modifier,
-        onRelease = { com.r3ap3redit.anisurgex.ui.clearFocusQuietly(it) },
+        onRelease = { com.r3ap3redit.anisurgex.ui.clearFocusQuietly(view = it) },
     ) { host ->
         host.layoutParams = FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
