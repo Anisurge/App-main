@@ -1245,8 +1245,26 @@ tasks.register("prepareWindowsAppResources") {
 }
 
 /**
+ * True when [dir] contains a shippable libmpv soname (regular file or symlink).
+ * Accepts libmpv.so / libmpv.so.2 / libmpv.so.2.* — not only startsWith + isFile
+ * (broken isFile checks on some symlink edge cases left CI thinking the tree was empty).
+ */
+fun File.hasLinuxLibmpvBundle(): Boolean {
+    if (!isDirectory) return false
+    return listFiles()?.any { f ->
+        if (f.isDirectory) return@any false
+        val n = f.name
+        n == "libmpv.so" || n == "libmpv.so.2" || n.startsWith("libmpv.so.")
+    } == true
+}
+
+/**
  * Stage Linux libmpv tree into packaging/app-resources/linux/mpv for jpackage deb/rpm/AppImage.
  * Prefers CI output of scripts/bundle-linux-libmpv.sh (native/linux).
+ *
+ * CI must run the Bundle step (apt install libmpv2 + scripts/bundle-linux-libmpv.sh) before
+ * packaging. This task will attempt a best-effort local bundle if the tree is missing, but
+ * that only works when system libmpv is already installed on the agent.
  */
 tasks.register("prepareLinuxAppResources") {
     group = "compose desktop"
@@ -1264,39 +1282,57 @@ tasks.register("prepareLinuxAppResources") {
         },
     )
     outputs.dir(outDir)
+    // Always re-stage when packaging — avoid stale empty outputs from a prior failed/partial run.
+    outputs.upToDateWhen { false }
     doLast {
-        // Wipe previous stage
+        // Wipe previous stage only (never wipe srcLinux here — that is the CI/local bundle source).
         if (outDir.exists()) {
             outDir.deleteRecursively()
         }
         outDir.mkdirs()
-        // Ensure parent exists for the bundle script when CI/local has not created it yet.
         srcLinux.mkdirs()
 
-        val hasBundle = srcLinux.isDirectory && srcLinux.listFiles()?.any {
-            it.isFile && it.name.startsWith("libmpv")
-        } == true
-
+        var hasBundle = srcLinux.hasLinuxLibmpvBundle()
         if (!hasBundle) {
-            // Best-effort: run bundle script if system libmpv is present
+            // Best-effort: run bundle script if system libmpv is present (local / misconfigured CI).
             val script = rootProject.file("scripts/bundle-linux-libmpv.sh")
             if (script.isFile) {
-                logger.lifecycle("[prepareLinuxAppResources] running bundle-linux-libmpv.sh …")
-                exec {
+                logger.lifecycle(
+                    "[prepareLinuxAppResources] native/linux has no libmpv — " +
+                        "running scripts/bundle-linux-libmpv.sh (requires system libmpv) …",
+                )
+                val result = exec {
                     commandLine("bash", script.absolutePath, srcLinux.absolutePath)
                     isIgnoreExitValue = true
                 }
+                hasBundle = srcLinux.hasLinuxLibmpvBundle()
+                if (result.exitValue != 0 || !hasBundle) {
+                    val listing = srcLinux.listFiles()?.map { it.name }?.take(20)?.joinToString()
+                        ?: "(empty or unreadable)"
+                    logger.error(
+                        "[prepareLinuxAppResources] bundle-linux-libmpv.sh exit=${result.exitValue}; " +
+                            "srcLinux=${srcLinux.absolutePath} listing=$listing",
+                    )
+                }
+            } else {
+                logger.error("[prepareLinuxAppResources] missing ${script.absolutePath}")
             }
+        } else {
+            val mb = srcLinux.walkTopDown().filter { it.isFile }.sumOf { it.length() } / (1024 * 1024)
+            logger.lifecycle(
+                "[prepareLinuxAppResources] using existing native/linux bundle " +
+                    "(${srcLinux.listFiles()?.size ?: 0} entries, ${mb} MB)",
+            )
         }
 
-        val ready = srcLinux.isDirectory && srcLinux.listFiles()?.any {
-            it.isFile && it.name.startsWith("libmpv")
-        } == true
-        if (!ready) {
+        if (!srcLinux.hasLinuxLibmpvBundle()) {
             val msg =
                 "[prepareLinuxAppResources] no native/linux libmpv bundle — " +
-                    "run scripts/bundle-linux-libmpv.sh (apt install libmpv2 / dnf install mpv-libs). " +
-                    "CI must install libmpv before packaging. Override: -PallowMissingLibmpv=true"
+                    "run scripts/bundle-linux-libmpv.sh after installing libmpv " +
+                    "(apt install libmpv2 / dnf install mpv-libs). " +
+                    "CI must run the \"Bundle libmpv for Linux packages\" step before packaging " +
+                    "(re-running an old workflow_dispatch keeps the old YAML without that step — " +
+                    "start a new dispatch from App main). Override: -PallowMissingLibmpv=true"
             if (project.allowMissingLibmpv()) {
                 logger.warn(msg)
                 return@doLast
@@ -1314,8 +1350,8 @@ tasks.register("prepareLinuxAppResources") {
         val count = outDir.listFiles()?.size ?: 0
         val mb = outDir.walkTopDown().filter { it.isFile }.sumOf { it.length() } / (1024 * 1024)
         logger.lifecycle("[prepareLinuxAppResources] staged $count files (${mb} MB) → $outDir")
-        require(outDir.resolve("libmpv.so.2").exists() || outDir.listFiles()?.any { it.name.startsWith("libmpv") } == true) {
-            "prepareLinuxAppResources: libmpv missing under $outDir"
+        require(outDir.hasLinuxLibmpvBundle()) {
+            "prepareLinuxAppResources: libmpv missing under $outDir after copy"
         }
         // Empty/tiny stage is always a packaging bug (full codec tree is tens of MB)
         if (mb < 5 && !project.allowMissingLibmpv()) {
