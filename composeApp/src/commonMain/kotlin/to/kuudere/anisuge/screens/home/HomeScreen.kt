@@ -785,7 +785,7 @@ private fun HomeContent(
                     )
                 }
 
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(if (isDesktopPlatform) 8.dp else 2.dp))
 
                 val orderedRows = state.layout.rows.filter { it.visible }.map { it.id }
                 val nonEmptyRows = orderedRows.filter { state.hasDataForRow(it) }
@@ -1603,7 +1603,7 @@ private fun HeroCarouselExpanded(
 }
 
 
-// ── Default fan/poster carousel ───────────────────────────────────────────
+// ── Mobile hero carousel (immersive card, Netflix / Apple TV–style) ────────
 
 @Composable
 private fun FanCarousel(
@@ -1616,11 +1616,12 @@ private fun FanCarousel(
 ) {
     if (items.isEmpty()) return
     val preferredWatchLang = rememberPreferredWatchLang()
+    val bg = AppColors.background
 
     val startPage = (FAKE_PAGE_COUNT / 2) - ((FAKE_PAGE_COUNT / 2) % items.size) + currentIndex
     val pagerState = rememberPagerState(
         initialPage = startPage,
-        pageCount = { FAKE_PAGE_COUNT }
+        pageCount = { FAKE_PAGE_COUNT },
     )
 
     fun realIndex(fakePage: Int): Int = ((fakePage % items.size) + items.size) % items.size
@@ -1632,132 +1633,241 @@ private fun FanCarousel(
 
     androidx.compose.runtime.LaunchedEffect(Unit) {
         while (true) {
-            delay(4000)
+            delay(4500)
             if (!pagerState.isScrollInProgress && items.isNotEmpty()) {
                 pagerState.animateScrollToPage(pagerState.currentPage + 1)
             }
         }
     }
 
-    Column(
-        Modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        val windowSize = LocalWindowInfo.current.containerSize
-        val density = LocalDensity.current
-        val screenWidthDp = with(density) { windowSize.width.toDp() }
+    val density = LocalDensity.current
+    val windowSize = LocalWindowInfo.current.containerSize
+    val screenWidthDp = with(density) { windowSize.width.toDp() }
+    val screenHeightDp = with(density) { windowSize.height.toDp() }
+    // Tall enough to feel cinematic, short enough to leave room for rows + bottom nav
+    val heroHeight = (screenHeightDp * 0.52f).coerceIn(380.dp, 520.dp)
 
-        val cardWidth = screenWidthDp * 0.45f
-        val cardHeight = cardWidth * 1.5f
-        val hPadding = max(0.dp, (screenWidthDp - cardWidth) / 2)
-
-        HorizontalPager(
-            state = pagerState,
-            contentPadding = PaddingValues(horizontal = hPadding),
-            pageSpacing = 12.dp,
-            modifier = Modifier.fillMaxWidth().height(cardHeight)
-        ) { fakePage ->
-            val pageOffset = (
+    Column(Modifier.fillMaxWidth()) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(heroHeight)
+                .background(bg),
+        ) {
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier.fillMaxSize(),
+                beyondViewportPageCount = 1,
+            ) { fakePage ->
+                val item = items[realIndex(fakePage)]
+                val pageOffset = (
                     (pagerState.currentPage - fakePage) + pagerState.currentPageOffsetFraction
                     ).absoluteValue
-            val scale = 1f - (pageOffset.coerceIn(0f, 1f) * 0.15f)
-            val alpha = 1f - (pageOffset.coerceIn(0f, 1f) * 0.4f)
-            val item = items[realIndex(fakePage)]
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .graphicsLayer { scaleX = scale; scaleY = scale; this.alpha = alpha }
-                    .clip(RoundedCornerShape(12.dp))
-                    .clickable { if (fakePage == pagerState.currentPage) onAnimeClick(item) }
-            ) {
-                AsyncImage(
-                    model = if (item.imageUrl.startsWith("http")) item.imageUrl
-                    else "https://api.reanime.to/img/poster/${item.imageUrl}",
-                    contentDescription = item.resolveDisplayTitle(),
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
+                val banner = item.bannerUrl?.takeIf { it.isNotBlank() }
+                    ?: (if (item.imageUrl.startsWith("http")) item.imageUrl
+                    else "https://api.reanime.to/img/poster/${item.imageUrl}")
+                val poster = if (item.imageUrl.startsWith("http")) item.imageUrl
+                else "https://api.reanime.to/img/poster/${item.imageUrl}"
+
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            // Subtle parallax / dim for off-center pages
+                            alpha = 1f - (pageOffset.coerceIn(0f, 1f) * 0.25f)
+                        }
+                        .clickable {
+                            if (fakePage == pagerState.currentPage) onAnimeClick(item)
+                        },
+                ) {
+                    AsyncImage(
+                        model = banner,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    // Readability scrims
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .background(
+                                Brush.verticalGradient(
+                                    0.0f to Color.Black.copy(alpha = 0.35f),
+                                    0.28f to Color.Transparent,
+                                    0.55f to Color.Black.copy(alpha = 0.25f),
+                                    0.78f to Color.Black.copy(alpha = 0.72f),
+                                    1.0f to bg,
+                                ),
+                            ),
+                    )
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .background(
+                                Brush.horizontalGradient(
+                                    0.0f to Color.Black.copy(alpha = 0.45f),
+                                    0.55f to Color.Transparent,
+                                ),
+                            ),
+                    )
+
+                    // Bottom content stack
+                    Column(
+                        Modifier
+                            .align(Alignment.BottomStart)
+                            .fillMaxWidth()
+                            .padding(horizontal = 18.dp)
+                            .padding(bottom = 18.dp),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.Bottom,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
+                            AsyncImage(
+                                model = poster,
+                                contentDescription = item.resolveDisplayTitle(),
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .width(96.dp)
+                                    .aspectRatio(0.68f)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(14.dp)),
+                            )
+                            Column(Modifier.weight(1f).padding(bottom = 2.dp)) {
+                                Text(
+                                    text = item.resolveDisplayTitle(),
+                                    color = Color.White,
+                                    fontSize = 22.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = (-0.3).sp,
+                                    lineHeight = 26.sp,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Spacer(Modifier.height(6.dp))
+                                val type = item.type ?: "TV"
+                                val genres = item.genres.take(2).joinToString(" · ")
+                                val meta = buildString {
+                                    append(type)
+                                    if (genres.isNotEmpty()) append(" · ").append(genres)
+                                    if (item.malScore != null && item.malScore > 0) {
+                                        append("  ·  ★ ").append(item.malScore)
+                                    }
+                                }
+                                Text(
+                                    meta,
+                                    color = Color.White.copy(alpha = 0.72f),
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+
+                        Spacer(Modifier.height(14.dp))
+
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Button(
+                                onClick = { onWatchClick(item, preferredWatchLang, 1) },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color.White,
+                                    contentColor = Color.Black,
+                                ),
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(46.dp),
+                                contentPadding = PaddingValues(horizontal = 14.dp),
+                                elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
+                            ) {
+                                Icon(
+                                    Icons.Default.PlayArrow,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    "Watch",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.sp,
+                                )
+                            }
+                            Box(
+                                Modifier
+                                    .size(46.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(Color.White.copy(alpha = 0.14f))
+                                    .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(14.dp))
+                                    .clickable { onAnimeClick(item) },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    Icons.Outlined.Info,
+                                    contentDescription = "Info",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                            Box(
+                                Modifier
+                                    .size(46.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(Color.White.copy(alpha = 0.14f))
+                                    .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(14.dp))
+                                    .clickable { onWatchlistClick(item) },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    Icons.Outlined.BookmarkBorder,
+                                    contentDescription = "Watchlist",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                        }
+
+                        Spacer(Modifier.height(12.dp))
+
+                        // Page indicator
+                        val activeReal = realIndex(pagerState.currentPage)
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            for (i in items.indices) {
+                                val isActive = activeReal == i
+                                val dotWidth by animateDpAsState(
+                                    if (isActive) 18.dp else 5.dp,
+                                    tween(220),
+                                    label = "hero_dot_w",
+                                )
+                                val dotColor by animateColorAsState(
+                                    if (isActive) Color.White else Color.White.copy(alpha = 0.28f),
+                                    tween(220),
+                                    label = "hero_dot_c",
+                                )
+                                Box(
+                                    Modifier
+                                        .width(dotWidth)
+                                        .height(4.dp)
+                                        .clip(RoundedCornerShape(2.dp))
+                                        .background(dotColor),
+                                )
+                                if (i < items.size - 1) Spacer(Modifier.width(4.dp))
+                            }
+                        }
+                    }
+                }
             }
         }
-
-        Spacer(Modifier.height(20.dp))
-
-        val activeItem = items[realIndex(pagerState.currentPage)]
-
-        Text(
-            text = activeItem.resolveDisplayTitle(),
-            color = Color.White,
-            fontSize = 22.sp,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp)
-        )
-
-        Spacer(Modifier.height(6.dp))
-
-        val type = activeItem.type ?: "TV"
-        val genresStr = activeItem.genres.joinToString(", ")
-        val metaText = if (genresStr.isNotEmpty()) "$type  •  $genresStr" else type
-
-        Text(
-            text = metaText,
-            color = Color.Gray,
-            fontSize = 13.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp)
-        )
-
-        Spacer(Modifier.height(20.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.width(56.dp).clickable { onAnimeClick(activeItem) }.padding(vertical = 4.dp)
-            ) {
-                Icon(
-                    Icons.Outlined.Info,
-                    contentDescription = "Detail",
-                    tint = Color.White,
-                    modifier = Modifier.size(24.dp)
-                )
-                Spacer(Modifier.height(4.dp))
-                Text("Detail", color = Color.White, fontSize = 11.sp)
-            }
-
-            Button(
-                onClick = { onWatchClick(activeItem, preferredWatchLang, 1) },
-                colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
-                shape = RoundedCornerShape(8.dp),
-                modifier = Modifier.weight(1f).padding(horizontal = 8.dp).height(46.dp)
-            ) {
-                Icon(Icons.Default.PlayArrow, contentDescription = "Play", modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("WATCH NOW", fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, letterSpacing = 0.5.sp)
-            }
-
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.width(56.dp).clickable { onWatchlistClick(activeItem) }.padding(vertical = 4.dp)
-            ) {
-                Icon(
-                    Icons.Outlined.BookmarkBorder,
-                    contentDescription = "Add List",
-                    tint = Color.White,
-                    modifier = Modifier.size(24.dp)
-                )
-                Spacer(Modifier.height(4.dp))
-                Text("Add List", color = Color.White, fontSize = 11.sp)
-            }
-        }
-
-        Spacer(Modifier.height(24.dp))
+        // Soft handoff into feed
+        Spacer(Modifier.height(4.dp))
     }
 }
 
@@ -1772,18 +1882,19 @@ private fun ContinueWatchingRow(
     val listState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
     val preferredWatchLang = rememberPreferredWatchLang()
+    val mobile = !isDesktopPlatform
     LazyRow(
         state = listState,
-        contentPadding = PaddingValues(horizontal = 20.dp),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        contentPadding = PaddingValues(horizontal = if (mobile) 16.dp else 20.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (mobile) 12.dp else 14.dp),
         modifier = Modifier.draggable(
             orientation = Orientation.Horizontal,
             state = rememberDraggableState { delta ->
                 coroutineScope.launch {
                     listState.scrollBy(-delta)
                 }
-            }
-        )
+            },
+        ),
     ) {
         itemsIndexed(items) { _, item ->
             val inter = remember { MutableInteractionSource() }
@@ -1798,27 +1909,29 @@ private fun ContinueWatchingRow(
                 tween(160),
                 label = "cw_scale",
             )
+            val cardW = if (mobile) 168.dp else 200.dp
+            val corner = if (mobile) 14.dp else 12.dp
 
             Column(
                 Modifier
-                    .width(200.dp)
+                    .width(cardW)
                     .graphicsLayer {
                         scaleX = cardScale
                         scaleY = cardScale
                     }
                     .hoverable(inter)
-                    .clickable { onWatchClick(animeId, lang, episode, server, item.progress) }
+                    .clickable { onWatchClick(animeId, lang, episode, server, item.progress) },
             ) {
                 Box(
                     Modifier
                         .fillMaxWidth()
                         .aspectRatio(16f / 9f)
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(corner))
                         .border(
                             1.dp,
                             Color.White.copy(alpha = if (hovered) 0.16f else 0.08f),
-                            RoundedCornerShape(12.dp),
-                        )
+                            RoundedCornerShape(corner),
+                        ),
                 ) {
                     AsyncImage(
                         model = item.imageUrl,
@@ -1911,14 +2024,15 @@ private fun ContinueWatchingRow(
                         )
                     }
                 }
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(if (mobile) 7.dp else 8.dp))
                 Text(
                     item.resolveDisplayTitle(),
                     color = AppColors.text.copy(alpha = 0.92f),
-                    fontSize = 13.sp,
+                    fontSize = if (mobile) 12.sp else 13.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     fontWeight = FontWeight.Medium,
+                    lineHeight = 15.sp,
                 )
             }
         }
@@ -1982,26 +2096,30 @@ private fun SectionHeader(title: String, onViewMore: (() -> Unit)?) {
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp)
-            .padding(top = 8.dp, bottom = 12.dp),
+            .padding(horizontal = 16.dp)
+            .padding(top = 10.dp, bottom = 10.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             title,
             color = AppColors.text,
-            fontSize = 17.sp,
+            fontSize = if (isDesktopPlatform) 17.sp else 18.sp,
             fontWeight = FontWeight.SemiBold,
-            letterSpacing = (-0.2).sp,
+            letterSpacing = (-0.25).sp,
         )
         if (onViewMore != null) {
             Row(
                 Modifier
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(
+                        if (isDesktopPlatform) Color.Transparent
+                        else AppColors.surfaceVariant.copy(alpha = 0.55f),
+                    )
                     .clickable { onViewMore() }
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                    .padding(horizontal = if (isDesktopPlatform) 8.dp else 10.dp, vertical = 5.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
             ) {
                 Text(
                     "See All",
@@ -2013,7 +2131,7 @@ private fun SectionHeader(title: String, onViewMore: (() -> Unit)?) {
                     Icons.AutoMirrored.Filled.ArrowForward,
                     contentDescription = null,
                     tint = AppColors.textMuted,
-                    modifier = Modifier.size(13.dp)
+                    modifier = Modifier.size(13.dp),
                 )
             }
         }

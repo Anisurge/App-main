@@ -1083,7 +1083,19 @@ tasks.register("prepareWindowsAppResources") {
     description = "Stage single mpv-2.dll into packaging/app-resources/windows for jpackage"
     val nativeDir = project.file("src/desktopMain/resources/native")
     val outDir = project.file("packaging/app-resources/windows")
-    inputs.dir(nativeDir).optional()
+    // Do NOT use inputs.dir() on a path that may be missing — Gradle 8 fails validation
+    // even with optional() when the directory does not exist yet.
+    inputs.files(
+        provider {
+            if (nativeDir.isDirectory) {
+                project.fileTree(nativeDir) {
+                    include("*.dll", "ffmpeg.exe")
+                }
+            } else {
+                project.files()
+            }
+        },
+    )
     outputs.dir(outDir)
     doLast {
         outDir.mkdirs()
@@ -1092,6 +1104,10 @@ tasks.register("prepareWindowsAppResources") {
             it.name.endsWith(".dll", ignoreCase = true) || it.name.equals("ffmpeg.exe", ignoreCase = true)
         }?.forEach { it.delete() }
 
+        if (!nativeDir.isDirectory) {
+            logger.warn("[prepareWindowsAppResources] missing $nativeDir — MSI/setup will lack playback")
+            return@doLast
+        }
         val all = nativeDir.listFiles { f ->
             f.isFile && (f.name.endsWith(".dll", ignoreCase = true) || f.name.equals("ffmpeg.exe", ignoreCase = true))
         }.orEmpty().toList()
@@ -1126,7 +1142,16 @@ tasks.register("prepareLinuxAppResources") {
     description = "Stage bundled libmpv into packaging/app-resources/linux/mpv for jpackage"
     val srcLinux = project.file("src/desktopMain/resources/native/linux")
     val outDir = project.file("packaging/app-resources/linux/mpv")
-    inputs.dir(srcLinux).optional()
+    // Soft input: empty when native/linux does not exist yet (created by bundle script / doLast).
+    inputs.files(
+        provider {
+            if (srcLinux.isDirectory) {
+                project.fileTree(srcLinux)
+            } else {
+                project.files()
+            }
+        },
+    )
     outputs.dir(outDir)
     doLast {
         // Wipe previous stage
@@ -1134,6 +1159,8 @@ tasks.register("prepareLinuxAppResources") {
             outDir.deleteRecursively()
         }
         outDir.mkdirs()
+        // Ensure parent exists for the bundle script when CI/local has not created it yet.
+        srcLinux.mkdirs()
 
         val hasBundle = srcLinux.isDirectory && srcLinux.listFiles()?.any {
             it.isFile && it.name.startsWith("libmpv")
