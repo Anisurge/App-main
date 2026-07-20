@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -50,6 +51,7 @@ import coil3.compose.AsyncImage
 import com.r3ap3redit.anisurgex.data.models.ChatMemberProfile
 import com.r3ap3redit.anisurgex.data.models.ChatMessage
 import com.r3ap3redit.anisurgex.data.models.ChatProfileLibraryItem
+import com.r3ap3redit.anisurgex.platform.isDesktopPlatform
 import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.ui.BotBadge
 import com.r3ap3redit.anisurgex.ui.ChatDecoratedAvatar
@@ -91,6 +93,7 @@ fun ChatMemberSheet(
         runCatching { sheetState.expand() }
     }
 
+    val sheetFraction = if (isDesktopPlatform) 0.92f else 0.88f
     ModalBottomSheet(
         onDismissRequest = {
             focusManager.safeClearFocus(force = true)
@@ -98,7 +101,7 @@ fun ChatMemberSheet(
         },
         sheetState = sheetState,
         containerColor = Color(0xFF0E0E14),
-        modifier = Modifier.fillMaxHeight(0.92f),
+        modifier = Modifier.fillMaxHeight(sheetFraction),
         dragHandle = {
             Box(
                 Modifier
@@ -114,15 +117,17 @@ fun ChatMemberSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .fillMaxHeight()
-                .padding(horizontal = 18.dp, vertical = 6.dp),
+                .padding(horizontal = if (isDesktopPlatform) 18.dp else 14.dp, vertical = 6.dp)
+                .navigationBarsPadding(),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(if (isDesktopPlatform) 12.dp else 10.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 20.dp),
         ) {
             item {
-                ProfileHeader(member)
+                ProfileHeader(member, compact = !isDesktopPlatform)
             }
 
-            item { Spacer(Modifier.height(10.dp)) }
+            item { Spacer(Modifier.height(if (isDesktopPlatform) 10.dp else 4.dp)) }
 
             when {
                 member.isLoadingDetails -> item {
@@ -254,12 +259,15 @@ fun ChatMemberSheet(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ProfileHeader(member: ChatMemberProfile) {
+private fun ProfileHeader(
+    member: ChatMemberProfile,
+    compact: Boolean = false,
+) {
     val accent = Color(0xFFBF80FF)
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
+            .clip(RoundedCornerShape(if (compact) 18.dp else 22.dp))
             .background(
                 Brush.verticalGradient(
                     listOf(
@@ -269,17 +277,20 @@ private fun ProfileHeader(member: ChatMemberProfile) {
                     ),
                 ),
             )
-            .border(0.5.dp, accent.copy(alpha = 0.28f), RoundedCornerShape(22.dp))
-            .padding(horizontal = 16.dp, vertical = 18.dp),
+            .border(0.5.dp, accent.copy(alpha = 0.28f), RoundedCornerShape(if (compact) 18.dp else 22.dp))
+            .padding(
+                horizontal = if (compact) 14.dp else 16.dp,
+                vertical = if (compact) 14.dp else 18.dp,
+            ),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 10.dp),
     ) {
         ChatDecoratedAvatar(
             avatarUrl = member.effectiveAvatarUrl,
             frameUrl = member.avatarFrameUrl,
             outerFrameUrl = member.avatarOuterUrl,
             userId = member.userId,
-            avatarSize = 88.dp,
+            avatarSize = if (compact) 72.dp else 88.dp,
             contentDescription = member.username,
             playVideo = true,
             animateFrames = true,
@@ -296,7 +307,7 @@ private fun ProfileHeader(member: ChatMemberProfile) {
         ChatUsernameLabel(
             message = labelMessage,
             isMine = false,
-            fontSize = 22.sp,
+            fontSize = if (compact) 18.sp else 22.sp,
             fontWeight = FontWeight.Bold,
         )
 

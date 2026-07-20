@@ -20,25 +20,32 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Reply
@@ -72,6 +79,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -95,6 +103,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.FontStyle
@@ -102,6 +111,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.PaddingValues
+import com.r3ap3redit.anisurgex.platform.isDesktopPlatform
 import coil3.compose.AsyncImage
 import com.r3ap3redit.anisurgex.theme.AppColors
 import io.ktor.client.call.body
@@ -412,6 +422,8 @@ fun LiveChatScreen(
 
         Scaffold(
             modifier = Modifier.fillMaxSize(),
+            // Chat manages status/nav bars itself so the composer sits above gesture nav.
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
             topBar = {
                 LiveChatTopBar(
                     roomName = state.roomName.ifBlank { "Community" },
@@ -510,12 +522,16 @@ fun LiveChatScreen(
                 }
 
                 else -> {
-                    val isDesktopChat = com.r3ap3redit.anisurgex.platform.isDesktopPlatform
+                    val isDesktopChat = isDesktopPlatform
                     Box(
                         Modifier
                             .fillMaxSize()
                             .padding(padding)
-                            .imePadding(),
+                            .imePadding()
+                            .then(
+                                if (!isDesktopChat) Modifier.navigationBarsPadding()
+                                else Modifier,
+                            ),
                         contentAlignment = Alignment.TopCenter,
                     ) {
                     Column(
@@ -580,10 +596,13 @@ fun LiveChatScreen(
                                         state = listState,
                                         modifier = Modifier.fillMaxSize(),
                                         contentPadding = PaddingValues(
-                                            horizontal = if (isDesktopChat) 20.dp else 12.dp,
-                                            vertical = 12.dp,
+                                            horizontal = if (isDesktopChat) 20.dp else 10.dp,
+                                            // Extra bottom so last bubble clears the floating composer feel
+                                            vertical = if (isDesktopChat) 12.dp else 8.dp,
                                         ),
-                                        verticalArrangement = Arrangement.spacedBy(1.dp),
+                                        verticalArrangement = Arrangement.spacedBy(
+                                            if (isDesktopChat) 1.dp else 2.dp,
+                                        ),
                                     ) {
                                         if (state.isLoadingOlder || state.hasMoreOlder) {
                                             item(key = "load-older-header") {
@@ -695,7 +714,9 @@ fun LiveChatScreen(
                             }
                         }
 
-                        // Composer bar
+                        // Composer bar — denser on mobile so it doesn't eat half the screen
+                        val composerHPad = if (isDesktopChat) 14.dp else 10.dp
+                        val composerVPad = if (isDesktopChat) 12.dp else 8.dp
                         Column(
                             Modifier
                                 .fillMaxWidth()
@@ -704,14 +725,14 @@ fun LiveChatScreen(
                                         listOf(
                                             Color.Transparent,
                                             Color.Black.copy(alpha = 0.55f),
-                                            Color.Black.copy(alpha = 0.72f),
+                                            Color.Black.copy(alpha = 0.78f),
                                         ),
                                     ),
                                 )
                                 .graphicsLayer {
                                     translationY = -composerLift.toPx()
                                 }
-                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                                .padding(horizontal = composerHPad, vertical = composerVPad),
                         ) {
                             if (state.cooldownSecondsLeft > 0) {
                                 Text(
@@ -719,7 +740,7 @@ fun LiveChatScreen(
                                     color = ChatError.copy(alpha = 0.9f),
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Medium,
-                                    modifier = Modifier.padding(start = 12.dp, bottom = 6.dp),
+                                    modifier = Modifier.padding(start = 10.dp, bottom = 6.dp),
                                 )
                             }
                             state.replyingTo?.let { parent ->
@@ -727,7 +748,7 @@ fun LiveChatScreen(
                                     parent = parent,
                                     onCancel = viewModel::cancelReply,
                                 )
-                                Spacer(Modifier.height(8.dp))
+                                Spacer(Modifier.height(if (isDesktopChat) 8.dp else 6.dp))
                             }
                             if (shouldShowSurgeSuggestion(state.draft)) {
                                 SurgeMentionSuggestion(onClick = viewModel::insertSurgeMention)
@@ -747,10 +768,15 @@ fun LiveChatScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(24.dp))
+                                    .clip(RoundedCornerShape(if (isDesktopChat) 24.dp else 22.dp))
                                     .background(Color(0xF222222A))
-                                    .border(0.5.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(24.dp))
-                                    .padding(start = 4.dp, end = 4.dp, top = 3.dp, bottom = 3.dp),
+                                    .border(0.5.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(if (isDesktopChat) 24.dp else 22.dp))
+                                    .padding(
+                                        start = 2.dp,
+                                        end = 4.dp,
+                                        top = if (isDesktopChat) 3.dp else 2.dp,
+                                        bottom = if (isDesktopChat) 3.dp else 2.dp,
+                                    ),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(0.dp),
                             ) {
@@ -758,7 +784,7 @@ fun LiveChatScreen(
                                     IconButton(
                                         onClick = pickChatImage,
                                         enabled = !state.isSending && state.cooldownSecondsLeft == 0,
-                                        modifier = Modifier.size(36.dp),
+                                        modifier = Modifier.size(if (isDesktopChat) 36.dp else 34.dp),
                                     ) {
                                         Icon(
                                             Icons.Default.Image,
@@ -774,7 +800,7 @@ fun LiveChatScreen(
                                         viewModel.loadStickers()
                                     },
                                     enabled = !state.isSending && state.cooldownSecondsLeft == 0,
-                                    modifier = Modifier.size(36.dp),
+                                    modifier = Modifier.size(if (isDesktopChat) 36.dp else 34.dp),
                                 ) {
                                     Icon(
                                         Icons.Default.EmojiEmotions,
@@ -783,31 +809,36 @@ fun LiveChatScreen(
                                         modifier = Modifier.size(18.dp),
                                     )
                                 }
-                                OutlinedTextField(
-                                    value = state.draft,
-                                    onValueChange = viewModel::onDraftChange,
-                                    modifier = Modifier.weight(1f),
-                                    placeholder = {
+                                // BasicTextField avoids Material3 OutlinedTextField's large min height on phones
+                                val draftEnabled = !state.isSending
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = if (isDesktopChat) 40.dp else 36.dp)
+                                        .padding(horizontal = 6.dp, vertical = 8.dp),
+                                    contentAlignment = Alignment.CenterStart,
+                                ) {
+                                    if (state.draft.isEmpty()) {
                                         Text(
                                             if (state.replyingTo != null) "Reply…" else "Message",
                                             color = Color.White.copy(alpha = 0.28f),
                                             fontSize = 15.sp,
                                         )
-                                    },
-                                    colors = OutlinedTextFieldDefaults.colors(
-                                        focusedTextColor = ChatLabel,
-                                        unfocusedTextColor = ChatLabel,
-                                        cursorColor = ChatBubbleMine,
-                                        focusedBorderColor = Color.Transparent,
-                                        unfocusedBorderColor = Color.Transparent,
-                                        disabledBorderColor = Color.Transparent,
-                                        focusedContainerColor = Color.Transparent,
-                                        unfocusedContainerColor = Color.Transparent,
-                                    ),
-                                    shape = RoundedCornerShape(16.dp),
-                                    maxLines = 4,
-                                    enabled = !state.isSending,
-                                )
+                                    }
+                                    BasicTextField(
+                                        value = state.draft,
+                                        onValueChange = viewModel::onDraftChange,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        enabled = draftEnabled,
+                                        textStyle = TextStyle(
+                                            color = ChatLabel,
+                                            fontSize = 15.sp,
+                                            lineHeight = 20.sp,
+                                        ),
+                                        cursorBrush = SolidColor(ChatBubbleMine),
+                                        maxLines = 4,
+                                    )
+                                }
                                 val canSend = (state.draft.isNotBlank() || state.pendingImage != null) &&
                                         !state.isSending &&
                                         state.cooldownSecondsLeft == 0
@@ -815,7 +846,7 @@ fun LiveChatScreen(
                                     onClick = { viewModel.sendMessage() },
                                     enabled = canSend,
                                     modifier = Modifier
-                                        .size(34.dp)
+                                        .size(if (isDesktopChat) 34.dp else 32.dp)
                                         .clip(CircleShape)
                                         .graphicsLayer {
                                             scaleX = sendScale
@@ -898,21 +929,25 @@ private fun LiveChatTopBar(
         LiveChatConnectionState.Error -> "Reconnecting"
     }
 
-    // macOS toolbar — ultra-thin vibrancy strip
-    Column(Modifier.fillMaxWidth()) {
+    // Toolbar — safe under status bar on phones
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .statusBarsPadding(),
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(Color.Black.copy(alpha = 0.42f))
-                .padding(horizontal = 6.dp, vertical = 8.dp),
+                .padding(horizontal = 4.dp, vertical = if (isDesktopPlatform) 8.dp else 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = onBack, modifier = Modifier.size(36.dp)) {
+            IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) {
                 Icon(
                     Icons.AutoMirrored.Filled.ArrowBack,
                     contentDescription = "Back",
                     tint = ChatLabel,
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier.size(20.dp),
                 )
             }
             Column(
@@ -922,7 +957,7 @@ private fun LiveChatTopBar(
                 Text(
                     roomName,
                     color = ChatLabel,
-                    fontSize = 15.sp,
+                    fontSize = if (isDesktopPlatform) 15.sp else 16.sp,
                     fontWeight = FontWeight.SemiBold,
                     letterSpacing = (-0.2).sp,
                     maxLines = 1,
@@ -947,7 +982,7 @@ private fun LiveChatTopBar(
                     )
                 }
             }
-            Box(modifier = Modifier.size(36.dp)) {
+            Box(modifier = Modifier.size(40.dp)) {
                 IconButton(
                     onClick = onAnnouncementsClick,
                     modifier = Modifier.fillMaxSize(),
@@ -956,21 +991,21 @@ private fun LiveChatTopBar(
                         Icons.Default.Notifications,
                         contentDescription = "Announcements",
                         tint = ChatSecondary,
-                        modifier = Modifier.size(18.dp),
+                        modifier = Modifier.size(20.dp),
                     )
                 }
                 if (announcementUnreadCount > 0) {
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
-                            .padding(top = 4.dp, end = 4.dp)
-                            .size(7.dp)
+                            .padding(top = 6.dp, end = 6.dp)
+                            .size(8.dp)
                             .clip(CircleShape)
                             .background(ChatError),
                     )
                 }
             }
-            if (com.r3ap3redit.anisurgex.platform.isDesktopPlatform) {
+            if (isDesktopPlatform) {
                 com.r3ap3redit.anisurgex.platform.WindowManagementButtons(
                     onClose = onExit,
                 )
@@ -1294,11 +1329,9 @@ private fun ChatMessageRow(
                 Spacer(Modifier.size(8.dp))
             }
 
-            // iMessage-style: wider readable bubbles on desktop
-            val bubbleMaxWidth =
-                if (com.r3ap3redit.anisurgex.platform.isDesktopPlatform) 420.dp else 280.dp
-            val headerMaxWidth =
-                if (com.r3ap3redit.anisurgex.platform.isDesktopPlatform) 400.dp else 240.dp
+            // Phone: allow wider bubbles (was 280dp — too cramped on modern screens)
+            val bubbleMaxWidth = if (isDesktopPlatform) 420.dp else 320.dp
+            val headerMaxWidth = if (isDesktopPlatform) 400.dp else 300.dp
             Column(
                 modifier = Modifier.widthIn(max = bubbleMaxWidth),
                 horizontalAlignment = if (isMine) Alignment.End else Alignment.Start,
@@ -1311,26 +1344,26 @@ private fun ChatMessageRow(
                     Row(
                         modifier = Modifier
                             .widthIn(max = headerMaxWidth)
-                            .padding(bottom = 4.dp, start = 4.dp, end = 2.dp),
+                            .padding(bottom = 3.dp, start = 2.dp, end = 2.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         ChatUsernameLabel(
                             message = message,
                             isMine = isMine,
                             modifier = Modifier.weight(1f, fill = false),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
                         )
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(3.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             if (message.isStaff) {
-                                com.r3ap3redit.anisurgex.ui.StaffBadge()
+                                com.r3ap3redit.anisurgex.ui.StaffBadge(compact = true)
                             }
                             if (message.effectivePremium) {
-                                com.r3ap3redit.anisurgex.ui.ProBadge()
+                                com.r3ap3redit.anisurgex.ui.ProBadge(compact = true)
                             }
                             if (message.level >= 1) {
                                 com.r3ap3redit.anisurgex.ui.LevelRankTag(
@@ -1504,6 +1537,7 @@ private fun ModernMessageActionSheet(
 ) {
     val sheetBg = Color(0xF01C1C22)
     val pillBg = Color(0xF2282830)
+    val mobileSheet = !isDesktopPlatform
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
@@ -1520,13 +1554,16 @@ private fun ModernMessageActionSheet(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
                     onClick = onDismiss,
-                ),
-            contentAlignment = Alignment.Center,
+                )
+                .then(if (mobileSheet) Modifier.navigationBarsPadding() else Modifier),
+            contentAlignment = if (mobileSheet) Alignment.BottomCenter else Alignment.Center,
         ) {
             Column(
                 modifier = Modifier
-                    .widthIn(max = 340.dp)
-                    .padding(horizontal = 20.dp)
+                    .fillMaxWidth(if (mobileSheet) 1f else 0.92f)
+                    .widthIn(max = if (mobileSheet) 480.dp else 340.dp)
+                    .padding(horizontal = if (mobileSheet) 12.dp else 20.dp)
+                    .padding(bottom = if (mobileSheet) 12.dp else 0.dp)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -1714,6 +1751,7 @@ private fun ChatReactionRow(
             .clip(RoundedCornerShape(999.dp))
             .background(Color(0xE61C1C22))
             .border(0.5.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(999.dp))
+            .horizontalScroll(rememberScrollState())
             .padding(horizontal = 4.dp, vertical = 3.dp),
     ) {
         reactions.forEach { reaction ->
