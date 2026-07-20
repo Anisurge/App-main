@@ -20,7 +20,6 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -31,14 +30,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -1538,6 +1535,8 @@ private fun ModernMessageActionSheet(
     val sheetBg = Color(0xF01C1C22)
     val pillBg = Color(0xF2282830)
     val mobileSheet = !isDesktopPlatform
+    // Fixed compact width — never stretch full screen (was fillMaxWidth → giant empty bars).
+    val sheetMax = if (mobileSheet) 360.dp else 320.dp
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
@@ -1560,31 +1559,31 @@ private fun ModernMessageActionSheet(
         ) {
             Column(
                 modifier = Modifier
-                    .fillMaxWidth(if (mobileSheet) 1f else 0.92f)
-                    .widthIn(max = if (mobileSheet) 480.dp else 340.dp)
-                    .padding(horizontal = if (mobileSheet) 12.dp else 20.dp)
-                    .padding(bottom = if (mobileSheet) 12.dp else 0.dp)
+                    .widthIn(min = 280.dp, max = sheetMax)
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = if (mobileSheet) 16.dp else 0.dp)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                         onClick = {},
                     ),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                // Floating reaction picker (iMessage-style)
+                // Floating reaction picker (iMessage-style) — content-sized, emojis centered
                 onReact?.let { react ->
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(28.dp))
+                            .clip(RoundedCornerShape(22.dp))
                             .background(
                                 Brush.verticalGradient(
                                     listOf(Color(0xFF32323C), Color(0xFF22222A)),
                                 ),
                             )
-                            .border(0.5.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(28.dp))
+                            .border(0.5.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(22.dp))
                             .padding(horizontal = 12.dp, vertical = 12.dp),
                     ) {
                         Text(
@@ -1595,18 +1594,17 @@ private fun ModernMessageActionSheet(
                             letterSpacing = 0.6.sp,
                             modifier = Modifier
                                 .align(Alignment.Start)
-                                .padding(start = 4.dp, bottom = 8.dp),
+                                .padding(start = 2.dp, bottom = 8.dp),
                         )
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceEvenly,
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
                             CHAT_REACTION_EMOJIS.forEach { emoji ->
                                 Box(
                                     modifier = Modifier
-                                        .size(46.dp)
+                                        .size(40.dp)
                                         .clip(CircleShape)
                                         .background(Color.White.copy(alpha = 0.08f))
                                         .border(0.5.dp, Color.White.copy(alpha = 0.1f), CircleShape)
@@ -1616,7 +1614,7 @@ private fun ModernMessageActionSheet(
                                         },
                                     contentAlignment = Alignment.Center,
                                 ) {
-                                    Text(emoji, fontSize = 24.sp)
+                                    Text(emoji, fontSize = 22.sp)
                                 }
                             }
                         }
@@ -1627,9 +1625,9 @@ private fun ModernMessageActionSheet(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(20.dp))
+                        .clip(RoundedCornerShape(18.dp))
                         .background(sheetBg)
-                        .border(0.5.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(20.dp)),
+                        .border(0.5.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(18.dp)),
                 ) {
                     val actions = buildList {
                         onReply?.let {
@@ -1648,9 +1646,10 @@ private fun ModernMessageActionSheet(
                                 },
                             )
                         }
+                        // Pin / Delete only appear for staff (callers pass null for members).
                         onPin?.let {
                             add(
-                                Triple(Icons.Default.PushPin, "Pin message", Color(0xFFBF80FF)) to {
+                                Triple(Icons.Default.PushPin, "Pin for everyone", Color(0xFFBF80FF)) to {
                                     onDismiss()
                                     it()
                                 },
@@ -1677,7 +1676,6 @@ private fun ModernMessageActionSheet(
                     }
                 }
 
-                // Close chip
                 TextButton(
                     onClick = onDismiss,
                     modifier = Modifier
