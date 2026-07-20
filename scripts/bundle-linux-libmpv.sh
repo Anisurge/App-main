@@ -16,9 +16,6 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="${1:-$ROOT/composeApp/src/desktopMain/resources/native/linux}"
 mkdir -p "$OUT"
 
-# Wipe previous bundle (keep README if we write one after)
-find "$OUT" -mindepth 1 -maxdepth 1 ! -name 'README.txt' -exec rm -rf {} +
-
 find_libmpv() {
   local c p
   for c in \
@@ -70,14 +67,62 @@ find_libmpv() {
   return 1
 }
 
+# If libmpv is not on the host, try to install it (GitHub Actions ubuntu has passwordless sudo).
+# This keeps packaging working when CI forgets the dedicated "Bundle libmpv" step or only runs
+# packageDeb (older App workflow re-runs).
+try_install_libmpv() {
+  if command -v apt-get >/dev/null 2>&1; then
+    local SUDO=""
+    if [[ "$(id -u)" -ne 0 ]]; then
+      if command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; then
+        SUDO="sudo"
+      else
+        return 1
+      fi
+    fi
+    echo "[bundle-linux-libmpv] libmpv not found — installing via apt (libmpv2 / libmpv-dev / patchelf) …"
+    # Noninteractive for CI; ignore individual package failures if an alias exists.
+    export DEBIAN_FRONTEND=noninteractive
+    $SUDO apt-get update -qq
+    $SUDO apt-get install -y -qq \
+      libmpv2 libmpv-dev patchelf binutils \
+      || $SUDO apt-get install -y -qq libmpv2t64 libmpv-dev patchelf binutils \
+      || true
+    # Refresh linker cache so ldconfig -p sees the new SONAME
+    $SUDO ldconfig 2>/dev/null || true
+    return 0
+  fi
+  if command -v dnf >/dev/null 2>&1; then
+    local SUDO=""
+    if [[ "$(id -u)" -ne 0 ]]; then
+      if command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; then
+        SUDO="sudo"
+      else
+        return 1
+      fi
+    fi
+    echo "[bundle-linux-libmpv] libmpv not found — installing via dnf (mpv-libs / patchelf) …"
+    $SUDO dnf install -y mpv-libs patchelf binutils || true
+    return 0
+  fi
+  return 1
+}
+
 MPV_SO="$(find_libmpv || true)"
 if [[ -z "${MPV_SO:-}" ]]; then
-  echo "error: libmpv.so.2 not found. Install:" >&2
-  echo "  Debian/Ubuntu:  sudo apt install libmpv2" >&2
-  echo "  Fedora/RHEL:    sudo dnf install mpv-libs" >&2
+  try_install_libmpv || true
+  MPV_SO="$(find_libmpv || true)"
+fi
+if [[ -z "${MPV_SO:-}" ]]; then
+  echo "error: libmpv.so.2 not found after install attempt. Install manually:" >&2
+  echo "  Debian/Ubuntu:  sudo apt install libmpv2 libmpv-dev patchelf" >&2
+  echo "  Fedora/RHEL:    sudo dnf install mpv-libs patchelf" >&2
   exit 1
 fi
 echo "[bundle-linux-libmpv] source: $MPV_SO"
+
+# Only wipe after we know we can re-populate (avoid emptying a good tree on install failure)
+find "$OUT" -mindepth 1 -maxdepth 1 ! -name 'README.txt' -exec rm -rf {} +
 
 # Skip only libc / toolchain / GPU drivers that MUST come from the host OS.
 # Ship codecs + audio + small X helpers so a machine without mpv-libs still loads

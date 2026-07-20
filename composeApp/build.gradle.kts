@@ -1301,6 +1301,7 @@ tasks.register("prepareLinuxAppResources") {
                     "[prepareLinuxAppResources] native/linux has no libmpv — " +
                         "running scripts/bundle-linux-libmpv.sh (requires system libmpv) …",
                 )
+                // Script may apt-get install libmpv2 via passwordless sudo on GHA when missing.
                 val result = exec {
                     commandLine("bash", script.absolutePath, srcLinux.absolutePath)
                     isIgnoreExitValue = true
@@ -1313,6 +1314,14 @@ tasks.register("prepareLinuxAppResources") {
                         "[prepareLinuxAppResources] bundle-linux-libmpv.sh exit=${result.exitValue}; " +
                             "srcLinux=${srcLinux.absolutePath} listing=$listing",
                     )
+                    if (!project.allowMissingLibmpv() && result.exitValue != 0) {
+                        error(
+                            "[prepareLinuxAppResources] bundle-linux-libmpv.sh failed (exit ${result.exitValue}). " +
+                                "On CI the script auto-installs libmpv2 when sudo is available; " +
+                                "check apt/network logs above. Manual: apt install libmpv2 && " +
+                                "scripts/bundle-linux-libmpv.sh",
+                        )
+                    }
                 }
             } else {
                 logger.error("[prepareLinuxAppResources] missing ${script.absolutePath}")
