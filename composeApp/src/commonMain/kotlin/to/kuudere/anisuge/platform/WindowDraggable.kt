@@ -9,8 +9,16 @@ expect fun DraggableWindowArea(
     content: @Composable () -> Unit
 )
 
+/**
+ * Desktop frameless window chrome (− □ ×). No-op on Android/iOS.
+ *
+ * @param flat When true, render icon-only controls without the dark pill background.
+ *   Use on video player overlays so chrome doesn't look like a separate “window tab”
+ *   stacked on the black gradient bar.
+ */
 @Composable
 expect fun WindowManagementButtons(
     onClose: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    flat: Boolean = false,
 )

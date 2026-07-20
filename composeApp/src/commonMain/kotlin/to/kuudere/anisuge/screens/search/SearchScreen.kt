@@ -60,14 +60,34 @@ fun SearchScreen(
     val strings = LocalAppStrings.current
     val scrollState = rememberLazyGridState()
 
-    // Infinite scroll listener — only when a page is fully loaded and more exists.
-    LaunchedEffect(scrollState, state.isLoading, state.isLoadingMore, state.hasMore, state.results.size) {
-        if (state.isLoading || state.isLoadingMore || !state.hasMore || state.results.isEmpty()) return@LaunchedEffect
-        snapshotFlow { scrollState.layoutInfo }.collect { layoutInfo ->
-            val lastVisibleItem = layoutInfo.visibleItemsInfo.lastOrNull()
-            if (lastVisibleItem != null && lastVisibleItem.index >= layoutInfo.totalItemsCount - 5) {
-                viewModel.search(loadMore = true)
-            }
+    // Jump to top when filters change (not on load-more).
+    val filterEpoch = listOf(
+        state.keyword,
+        state.selectedGenres,
+        state.selectedSeason,
+        state.selectedYear,
+        state.selectedType,
+        state.selectedStatus,
+        state.selectedSort,
+        state.selectedCountry,
+    )
+    LaunchedEffect(filterEpoch) {
+        scrollState.scrollToItem(0)
+    }
+
+    // Stable infinite-scroll collector — do NOT restart on every page load (that
+    // thrashes when scrolling up/down near the end and can double-request pages).
+    LaunchedEffect(scrollState) {
+        snapshotFlow {
+            val info = scrollState.layoutInfo
+            val last = info.visibleItemsInfo.lastOrNull()?.index ?: -1
+            last to info.totalItemsCount
+        }.collect { (lastVisible, totalCount) ->
+            if (lastVisible < 0 || totalCount <= 0) return@collect
+            if (lastVisible < totalCount - 5) return@collect
+            val s = viewModel.uiState.value
+            if (s.isLoading || s.isLoadingMore || !s.hasMore || s.results.isEmpty()) return@collect
+            viewModel.search(loadMore = true)
         }
     }
 
@@ -112,7 +132,11 @@ fun SearchScreen(
 
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         Text(
-                            text = strings.resultsCount(state.results.size),
+                            // Prefer API total so multi-genre AND filters don't look "wrong"
+                            // when only the first page is loaded.
+                            text = strings.resultsCount(
+                                if (state.total > 0) state.total else state.results.size
+                            ),
                             color = AppColors.text,
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold,
@@ -162,7 +186,10 @@ fun SearchScreen(
                     } else {
                         items(
                             items = state.results,
-                            key = { it.animeId.ifBlank { it.activeSlug } },
+                            key = { anime ->
+                                anime.animeId.ifBlank { anime.activeSlug }
+                                    .ifBlank { "row-${anime.title.english}-${anime.hashCode()}" }
+                            },
                         ) { anime ->
                             com.r3ap3redit.anisurgex.ui.AnimeCard(
                                 item = anime,
@@ -200,14 +227,30 @@ private fun FilterSection(state: SearchUiState, viewModel: SearchViewModel) {
     }
 }
 
-// ─── Shared filter data (1:1 with Kuudere API) ──────────────────────────────
+// ─── Shared filter data (genres match Project-R /search facets) ─────────────
+// Only values returned by GET /search/facets/genres — extras like "Science Fiction"
+// or "Action & Adventure" barely match and make multi-select look broken.
 val KUUDERE_GENRES = listOf(
-    "Action", "Action & Adventure", "Adventure", "Animation", "Avant Garde",
-    "Award Winning", "Boys Love", "Comedy", "Drama", "Ecchi", "Erotica",
-    "Fantasy", "Girls Love", "Gourmet", "Hentai", "Horror", "Mahou Shoujo",
-    "Mecha", "Music", "Mystery", "Psychological", "Romance", "Sci-Fi",
-    "Sci-Fi & Fantasy", "Science Fiction", "Slice of Life", "Sports",
-    "Supernatural", "Suspense", "Thriller"
+    "Action",
+    "Adventure",
+    "Comedy",
+    "Drama",
+    "Ecchi",
+    "Fantasy",
+    "Hentai",
+    "Horror",
+    "Mahou Shoujo",
+    "Mecha",
+    "Music",
+    "Mystery",
+    "Psychological",
+    "Romance",
+    "Sci-Fi",
+    "Slice of Life",
+    "Sports",
+    "Supernatural",
+    "Suspense",
+    "Thriller",
 )
 private val KUUDERE_SORTS = listOf("Popularity", "Latest", "Score", "Year", "Episodes")
 private val KUUDERE_SEASONS = listOf("Winter", "Spring", "Summer", "Fall")
@@ -244,7 +287,8 @@ private fun LargeScreenFilterSection(state: SearchUiState, viewModel: SearchView
                 items = KUUDERE_GENRES,
                 icon = Icons.Default.Style,
                 modifier = Modifier.weight(1f),
-                multiSelect = true
+                multiSelect = true,
+                selectedItems = state.selectedGenres,
             ) {
                 if (it != null) viewModel.onGenreToggle(it) else viewModel.clearGenres()
             }
@@ -358,7 +402,8 @@ private fun SmallScreenFilterSection(state: SearchUiState, viewModel: SearchView
                         KUUDERE_GENRES,
                         Icons.Default.Style,
                         Modifier.weight(1f),
-                        multiSelect = true
+                        multiSelect = true,
+                        selectedItems = state.selectedGenres,
                     ) {
                         if (it != null) viewModel.onGenreToggle(it) else viewModel.clearGenres()
                     }
@@ -493,6 +538,8 @@ private fun KAdvancedFilterDropdown(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     modifier: Modifier = Modifier,
     multiSelect: Boolean = false,
+    /** Preferred multi-select source of truth (avoids split/join bugs). */
+    selectedItems: List<String> = emptyList(),
     onItemSelected: (String?) -> Unit
 ) {
     val strings = LocalAppStrings.current
@@ -500,7 +547,18 @@ private fun KAdvancedFilterDropdown(
     var triggerWidthPx by remember { mutableStateOf(0) }
     val density = LocalDensity.current
     val triggerWidthDp: Dp = with(density) { triggerWidthPx.toDp() }
-    val selectedItems = selected?.split(", ")?.filter { it.isNotBlank() } ?: emptyList()
+    val multiSelected = if (multiSelect) {
+        selectedItems.ifEmpty {
+            selected?.split(", ")?.map { it.trim() }?.filter { it.isNotBlank() }.orEmpty()
+        }
+    } else {
+        emptyList()
+    }
+    val displayText = when {
+        multiSelect && multiSelected.isNotEmpty() -> multiSelected.joinToString(", ")
+        !selected.isNullOrBlank() -> selected
+        else -> null
+    }
 
     Box(modifier = modifier) {
         // ── Trigger ────────────────────────────────────────────────────
@@ -520,14 +578,14 @@ private fun KAdvancedFilterDropdown(
                 Icon(icon, null, tint = Color.Gray, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(10.dp))
                 Text(
-                    text = selected ?: hint,
-                    color = if (selected == null) AppColors.textMuted else AppColors.text,
+                    text = displayText ?: hint,
+                    color = if (displayText == null) AppColors.textMuted else AppColors.text,
                     fontSize = 13.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
-                if (selected != null) {
+                if (displayText != null) {
                     IconButton(
                         onClick = {
                             onItemSelected(null)
@@ -564,6 +622,8 @@ private fun KAdvancedFilterDropdown(
             border = BorderStroke(1.dp, AppColors.border),
             shadowElevation = 8.dp,
             tonalElevation = 0.dp,
+            // Keep menu open while multi-selecting; don't steal scroll from parent grid.
+            properties = PopupProperties(focusable = true),
         ) {
             val fullItems = if (!multiSelect && !items.contains(hint) && hint.isNotEmpty()) {
                 listOf(hint) + items
@@ -574,7 +634,8 @@ private fun KAdvancedFilterDropdown(
             fullItems.forEach { item ->
                 val isHintItem = item == hint && !items.contains(hint)
                 val isSelected =
-                    if (multiSelect) selectedItems.contains(item) else (item == selected || (selected.isNullOrBlank() && (isHintItem || item == hint)))
+                    if (multiSelect) multiSelected.contains(item)
+                    else (item == selected || (selected.isNullOrBlank() && (isHintItem || item == hint)))
                 val interactionSource = remember { MutableInteractionSource() }
                 val isHovered by interactionSource.collectIsHoveredAsState()
 

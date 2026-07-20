@@ -460,7 +460,8 @@ fun W2gPlayerControls(
                                 // holds − □ × so they never float mid-video over the room chrome.
                                 if (isFullscreen && com.r3ap3redit.anisurgex.platform.isDesktopPlatform) {
                                     com.r3ap3redit.anisurgex.platform.WindowManagementButtons(
-                                        onClose = onExit
+                                        onClose = onExit,
+                                        flat = true,
                                     )
                                 }
                             }

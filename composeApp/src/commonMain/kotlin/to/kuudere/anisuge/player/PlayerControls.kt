@@ -519,8 +519,11 @@ fun PlayerControls(
 
                                 Spacer(Modifier.weight(1f))
 
-                                // Compact volume control (Apple Glass Pill)
-                                if (!simple) {
+                                // Volume: desktop always; phone only when fullscreen (hardware
+                                // keys cover volume in the compact in-page player).
+                                val showVolumeChrome = !simple &&
+                                    (!compactControls || com.r3ap3redit.anisurgex.platform.isDesktopPlatform)
+                                if (showVolumeChrome) {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -637,8 +640,11 @@ fun PlayerControls(
                                     )
                                 }
                                 if (!simple) {
+                                    // Flat chrome: no dark pill over the top gradient (reads as a
+                                    // separate “player tab” / fake minimizer next to Settings).
                                     com.r3ap3redit.anisurgex.platform.WindowManagementButtons(
                                         onClose = onExit,
+                                        flat = true,
                                     )
                                 }
                             }
@@ -809,32 +815,35 @@ fun PlayerControls(
                         Column(
                             Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 20.dp)
-                                .padding(bottom = 16.dp, top = 20.dp),
+                                .padding(horizontal = if (compactControls) 12.dp else 20.dp)
+                                .padding(
+                                    bottom = if (compactControls) 10.dp else 16.dp,
+                                    top = if (compactControls) 12.dp else 20.dp,
+                                ),
                         ) {
                             // Title row + trailing utilities
                             Row(
                                 Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.Bottom,
                             ) {
-                                Column(Modifier.weight(1f).padding(end = 16.dp)) {
+                                Column(Modifier.weight(1f).padding(end = if (compactControls) 8.dp else 16.dp)) {
                                     if (metaLine.isNotBlank()) {
                                         Text(
                                             metaLine.uppercase(),
                                             color = Color.White.copy(alpha = 0.55f),
-                                            fontSize = 11.sp,
+                                            fontSize = if (compactControls) 10.sp else 11.sp,
                                             fontWeight = FontWeight.Bold,
                                             letterSpacing = 1.2.sp,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                         )
-                                        Spacer(Modifier.height(3.dp))
+                                        Spacer(Modifier.height(if (compactControls) 2.dp else 3.dp))
                                     }
                                     if (title.isNotBlank()) {
                                         Text(
                                             title,
                                             color = Color.White,
-                                            fontSize = 20.sp,
+                                            fontSize = if (compactControls) 15.sp else 20.sp,
                                             fontWeight = FontWeight.Bold,
                                             letterSpacing = (-0.3).sp,
                                             maxLines = 1,
@@ -856,7 +865,9 @@ fun PlayerControls(
                                             )
                                         }
                                     }
-                                    if (!isOffline && !simple) {
+                                    // Compact mobile watch page already has a Comments action
+                                    // under the player — skip the duplicate in-player icon.
+                                    if (!isOffline && !simple && !compactControls) {
                                         IconButton(
                                             onClick = { onCommentsClick(); recordInteraction(forceShow = false) },
                                             modifier = Modifier.size(34.dp),

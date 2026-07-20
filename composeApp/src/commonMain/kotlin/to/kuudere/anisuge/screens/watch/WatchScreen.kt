@@ -479,7 +479,10 @@ private fun WatchLoadingChrome(
                     )
                 }
             }
-            com.r3ap3redit.anisurgex.platform.WindowManagementButtons(onClose = onExit)
+            com.r3ap3redit.anisurgex.platform.WindowManagementButtons(
+                onClose = onExit,
+                flat = true,
+            )
         }
     }
 }
@@ -1587,11 +1590,13 @@ private fun InlineServerSelector(
     }
     val visibleServers = if (activeLang == "dub") dubServers else subServers
 
+    val compactServerBar = com.r3ap3redit.anisurgex.platform.isAndroidPlatform &&
+        !com.r3ap3redit.anisurgex.platform.isAndroidTvPlatform
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .background(Color(0xFF1A1A1A))
-            .padding(top = 8.dp, bottom = 8.dp),
+            .padding(top = if (compactServerBar) 6.dp else 8.dp, bottom = if (compactServerBar) 6.dp else 8.dp),
     ) {
         if (visibleServers.isEmpty() && subServers.isEmpty() && dubServers.isEmpty()) return@Column
 
@@ -1604,7 +1609,7 @@ private fun InlineServerSelector(
                     servers = visibleServers,
                     currentServerId = currentServerId,
                     onServerSelected = onServerSelected,
-                    modifier = Modifier.weight(1f).padding(start = 12.dp),
+                    modifier = Modifier.weight(1f).padding(start = if (compactServerBar) 8.dp else 12.dp),
                 )
             } else {
                 Text(
@@ -1750,12 +1755,13 @@ private fun WatchEpisodeActionButton(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     modifier: Modifier = Modifier,
     progress: Float? = null,
+    compact: Boolean = false,
     onClick: () -> Unit,
 ) {
     val activeProgress = progress?.takeIf { it in 0f..1f && it < 1f }
     Box(
         modifier = modifier
-            .height(40.dp)
+            .height(if (compact) 36.dp else 40.dp)
             .clip(RoundedCornerShape(8.dp))
             .border(1.dp, AppColors.border, RoundedCornerShape(8.dp))
             .clickable(onClick = onClick),
@@ -1781,7 +1787,7 @@ private fun WatchEpisodeActionButton(
         Row(
             modifier = Modifier
                 .matchParentSize()
-                .padding(horizontal = 12.dp),
+                .padding(horizontal = if (compact) 10.dp else 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
         ) {
@@ -1789,13 +1795,13 @@ private fun WatchEpisodeActionButton(
                 imageVector = icon,
                 contentDescription = null,
                 tint = AppColors.accent,
-                modifier = Modifier.size(18.dp),
+                modifier = Modifier.size(if (compact) 16.dp else 18.dp),
             )
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(if (compact) 6.dp else 8.dp))
             Text(
                 text = label,
                 color = Color.White,
-                fontSize = 13.sp,
+                fontSize = if (compact) 12.sp else 13.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -2218,11 +2224,13 @@ private fun EpisodeListContent(
         val pos = coordinates.positionInRoot()
         outerBoxOffset = IntOffset(pos.x.toInt(), pos.y.toInt())
     }) {
+        val compactMobileList = com.r3ap3redit.anisurgex.platform.isAndroidPlatform &&
+            !com.r3ap3redit.anisurgex.platform.isAndroidTvPlatform
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             state = listState,
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(if (compactMobileList) 12.dp else 16.dp),
+            verticalArrangement = Arrangement.spacedBy(if (compactMobileList) 8.dp else 12.dp),
         ) {
             if (totalEpisodes == 0) {
                 item {
@@ -2381,7 +2389,12 @@ private fun EpisodeListHeader(
     onLangChange: ((String) -> Unit)? = null,
     showLangSelector: Boolean = false,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val compactMobile = com.r3ap3redit.anisurgex.platform.isAndroidPlatform &&
+        !com.r3ap3redit.anisurgex.platform.isAndroidTvPlatform
+    val headerGap = if (compactMobile) 6.dp else 8.dp
+    val searchHeight = if (compactMobile) 42.dp else 50.dp
+
+    Column(verticalArrangement = Arrangement.spacedBy(headerGap)) {
         if (onCommentsClick != null || onDownloadClick != null) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -2392,6 +2405,7 @@ private fun EpisodeListHeader(
                         label = "Comments",
                         icon = Icons.AutoMirrored.Filled.Comment,
                         modifier = Modifier.weight(1f),
+                        compact = compactMobile,
                         onClick = onClick,
                     )
                 }
@@ -2401,6 +2415,7 @@ private fun EpisodeListHeader(
                         icon = if (downloadButtonLabel == "Report") Icons.Default.ReportProblem else Icons.Default.Download,
                         modifier = Modifier.weight(1f),
                         progress = downloadProgress,
+                        compact = compactMobile,
                         onClick = onClick,
                     )
                 }
@@ -2437,7 +2452,7 @@ private fun EpisodeListHeader(
                 .border(1.dp, AppColors.border.copy(alpha = 0.65f), RoundedCornerShape(8.dp))
                 .background(AppColors.surface.copy(alpha = 0.85f))
                 .clickable(enabled = canPickRange) { onPageDropdownClick() }
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .padding(horizontal = 12.dp, vertical = if (compactMobile) 6.dp else 8.dp),
         ) {
             Row(
                 Modifier.fillMaxWidth(),
@@ -2505,18 +2520,18 @@ private fun EpisodeListHeader(
 
         Row(
             Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (compactMobile) 8.dp else 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = onSearchQueryChange,
-                modifier = Modifier.weight(1f).height(50.dp),
+                modifier = Modifier.weight(1f).height(searchHeight),
                 placeholder = {
                     Text(
                         "Search episode...",
                         color = Color.White.copy(alpha = 0.4f),
-                        fontSize = 14.sp,
+                        fontSize = if (compactMobile) 13.sp else 14.sp,
                     )
                 },
                 leadingIcon = {
@@ -2524,7 +2539,7 @@ private fun EpisodeListHeader(
                         Icons.Default.Search,
                         null,
                         tint = Color.White.copy(alpha = 0.4f),
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(if (compactMobile) 18.dp else 20.dp),
                     )
                 },
                 trailingIcon = {
@@ -2555,7 +2570,7 @@ private fun EpisodeListHeader(
             IconButton(
                 onClick = onSortClick,
                 modifier = Modifier
-                    .size(50.dp)
+                    .size(searchHeight)
                     .clip(RoundedCornerShape(10.dp))
                     .border(1.dp, AppColors.border, RoundedCornerShape(10.dp))
                     .background(AppColors.surface),

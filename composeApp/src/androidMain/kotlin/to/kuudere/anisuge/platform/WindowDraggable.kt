@@ -16,7 +16,8 @@ actual fun DraggableWindowArea(
 @Composable
 actual fun WindowManagementButtons(
     onClose: () -> Unit,
-    modifier: Modifier
+    modifier: Modifier,
+    flat: Boolean,
 ) {
     // No-op for Android
 }

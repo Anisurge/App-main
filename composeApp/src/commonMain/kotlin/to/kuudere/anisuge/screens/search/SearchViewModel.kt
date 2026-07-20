@@ -165,19 +165,30 @@ class SearchViewModel(private val searchService: SearchService) : ViewModel() {
     }
 
     private suspend fun performSearch(loadMore: Boolean, offset: Int) {
+        // Snapshot filters at request start so a late response never uses newer UI state.
         val currentState = _uiState.value
+        val pageLimit = 20
+        val keyword = currentState.keyword
+        val genres = currentState.selectedGenres.toList()
+        val type = currentState.selectedType
+        val status = currentState.selectedStatus
+        val season = currentState.selectedSeason
+        val year = currentState.selectedYear
+        val sort = currentState.selectedSort
+        val country = currentState.selectedCountry
+
         try {
             val response = searchService.search(
-                q = currentState.keyword.ifBlank { null },
-                limit = 20,
+                q = keyword.ifBlank { null },
+                limit = pageLimit,
                 offset = offset,
-                format = SearchFiltersMapper.formatForApi(currentState.selectedType),
-                status = currentState.selectedStatus?.takeIf { it.isNotBlank() },
-                genre = SearchFiltersMapper.genresForApi(currentState.selectedGenres),
-                season = SearchFiltersMapper.seasonForApi(currentState.selectedSeason),
-                year = SearchFiltersMapper.yearForApi(currentState.selectedYear),
-                sort = SearchFiltersMapper.sortForApi(currentState.selectedSort),
-                country = SearchFiltersMapper.countryForApi(currentState.selectedCountry),
+                format = SearchFiltersMapper.formatForApi(type),
+                status = status?.takeIf { it.isNotBlank() },
+                genre = SearchFiltersMapper.genresForApi(genres),
+                season = SearchFiltersMapper.seasonForApi(season),
+                year = SearchFiltersMapper.yearForApi(year),
+                sort = SearchFiltersMapper.sortForApi(sort),
+                country = SearchFiltersMapper.countryForApi(country),
             )
 
             if (response != null) {
@@ -190,17 +201,26 @@ class SearchViewModel(private val searchService: SearchService) : ViewModel() {
                         id.isNotBlank() && seen.add(id)
                     }
                 } else {
-                    newItems
+                    // Defensive: API can occasionally return duplicate rows in one page.
+                    val seen = HashSet<String>()
+                    newItems.filter { item ->
+                        val id = item.animeId.ifBlank { item.activeSlug }
+                        id.isNotBlank() && seen.add(id)
+                    }
                 }
                 val nextOffset = offset + newItems.size
                 val total = response.total
+                // Short / empty page means end of list (API total is sometimes slightly off).
+                val hasMore = newItems.isNotEmpty() &&
+                    newItems.size >= pageLimit &&
+                    nextOffset < total
                 _uiState.value = _uiState.value.copy(
                     results = merged,
                     isLoading = false,
                     isLoadingMore = false,
                     isOffline = false,
                     total = total,
-                    hasMore = nextOffset < total && newItems.isNotEmpty(),
+                    hasMore = hasMore,
                     currentOffset = nextOffset,
                 )
             } else {
@@ -208,6 +228,7 @@ class SearchViewModel(private val searchService: SearchService) : ViewModel() {
                     isLoading = false,
                     isLoadingMore = false,
                     isOffline = false,
+                    hasMore = false,
                 )
             }
         } catch (e: CancellationException) {

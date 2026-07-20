@@ -17,7 +17,8 @@ actual fun DraggableWindowArea(
 @Composable
 actual fun WindowManagementButtons(
     onClose: () -> Unit,
-    modifier: Modifier
+    modifier: Modifier,
+    flat: Boolean,
 ) {
     // iOS has no window chrome
 }

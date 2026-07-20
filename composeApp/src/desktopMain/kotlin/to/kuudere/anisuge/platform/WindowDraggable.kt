@@ -428,13 +428,14 @@ actual fun DraggableWindowArea(
 /**
  * Custom window chrome for undecorated desktop windows.
  *
- * Always draws a dark pill behind the icons so − □ × remain visible on black
- * empty states, hero banners, and light artwork.
+ * Default: dark pill so − □ × stay readable on light hero art.
+ * [flat]: bare icon cluster for video player chrome (no second black “tab” over the gradient).
  */
 @Composable
 actual fun WindowManagementButtons(
     onClose: () -> Unit,
-    modifier: Modifier
+    modifier: Modifier,
+    flat: Boolean,
 ) {
     val windowState = LocalWindowState.current
     val window = LocalWindowScope.current.window
@@ -445,32 +446,48 @@ actual fun WindowManagementButtons(
         isWindowMaximized(window, windowState)
     }
 
-    // Compact chrome — large 34dp buttons looked oversized next to page UI.
-    Row(
-        modifier = modifier
+    val rowModifier = if (flat) {
+        // Match player glass controls — no pill that reads as a separate window tab.
+        modifier
+            .zIndex(10f)
+            .padding(start = 4.dp)
+            .height(38.dp)
+    } else {
+        modifier
             .zIndex(10f)
             .padding(6.dp)
             .height(28.dp)
             .clip(RoundedCornerShape(8.dp))
             .background(Color(0xE6111111))
             .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(8.dp))
-            .padding(horizontal = 1.dp),
-        horizontalArrangement = Arrangement.spacedBy(0.dp),
+            .padding(horizontal = 1.dp)
+    }
+    val btnSize = if (flat) 34.dp else 26.dp
+    val iconSize = if (flat) 16.dp else 14.dp
+    val maxIconSize = if (flat) {
+        if (maximized) 14.dp else 15.dp
+    } else {
+        if (maximized) 12.dp else 13.dp
+    }
+
+    Row(
+        modifier = rowModifier,
+        horizontalArrangement = Arrangement.spacedBy(if (flat) 2.dp else 0.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Minimize → taskbar only (never used for un-maximize).
+        // Minimize → taskbar (window), not player PiP / mini-player.
         IconButton(
             onClick = {
                 minimizeWindow(window, windowState)
                 chromeEpoch++
             },
-            modifier = Modifier.size(26.dp)
+            modifier = Modifier.size(btnSize)
         ) {
             Icon(
                 Icons.Default.Remove,
-                contentDescription = "Minimize",
+                contentDescription = "Minimize window",
                 tint = iconTint,
-                modifier = Modifier.size(14.dp)
+                modifier = Modifier.size(iconSize)
             )
         }
 
@@ -490,27 +507,27 @@ actual fun WindowManagementButtons(
                 toggleMaximizeWindow(window, windowState)
                 chromeEpoch++
             },
-            modifier = Modifier.size(26.dp)
+            modifier = Modifier.size(btnSize)
         ) {
             Icon(
                 // Overlapping squares = restore; single square = maximize.
                 imageVector = if (maximized) Icons.Default.FilterNone else Icons.Default.CropSquare,
-                contentDescription = if (maximized) "Restore" else "Maximize",
+                contentDescription = if (maximized) "Restore window" else "Maximize window",
                 tint = iconTint,
-                modifier = Modifier.size(if (maximized) 12.dp else 13.dp)
+                modifier = Modifier.size(maxIconSize)
             )
         }
 
-        // Close
+        // Close app window
         IconButton(
             onClick = onClose,
-            modifier = Modifier.size(26.dp)
+            modifier = Modifier.size(btnSize)
         ) {
             Icon(
                 Icons.Default.Close,
-                contentDescription = "Close",
+                contentDescription = "Close window",
                 tint = iconTint,
-                modifier = Modifier.size(14.dp)
+                modifier = Modifier.size(iconSize)
             )
         }
     }
