@@ -1468,7 +1468,8 @@ private fun TvLayout(
                                 focusProps = {
                                     up = backFocus
                                     right = dubFocus
-                                    down = FocusRequester.Cancel
+                                    // Right panel is episodes — allow ↓ into the list
+                                    down = listFocus
                                 },
                                 onClick = { onLangSelected("sub") },
                                 modifier = Modifier.weight(1f).fillMaxHeight(),
@@ -1481,7 +1482,7 @@ private fun TvLayout(
                                     up = watchlistFocus
                                     left = subFocus
                                     right = watchFocus
-                                    down = FocusRequester.Cancel
+                                    down = listFocus
                                 },
                                 onClick = { onLangSelected("dub") },
                                 modifier = Modifier.weight(1f).fillMaxHeight(),
@@ -1496,7 +1497,8 @@ private fun TvLayout(
                                 left = dubFocus
                                 right = listFocus
                                 up = backFocus
-                                down = FocusRequester.Cancel
+                                // ↓ / → into episode list (was Cancel — blocked remote into EPs)
+                                down = listFocus
                             },
                             onClick = {
                                 if (continueEp != null) onWatchEpisode(continueEp)
@@ -1590,16 +1592,28 @@ private fun TvLayout(
                                 }
                             }
 
-                            val activeFirstVisibleIdx by remember { derivedStateOf { episodesState.firstVisibleItemIndex } }
+                            // One FocusRequester per visible EP so ↑/↓ walks the list.
+                            // Only first-visible had listFocus before → remote ↑/↓ could not change EPs.
+                            val epCount = visibleEpisodes.size
+                            val epFocuses = remember(epCount, selectedRangeIndex) {
+                                List(epCount.coerceAtLeast(1)) { FocusRequester() }
+                            }
+                            val rangeFocuses = remember(episodeRanges.size) {
+                                List(episodeRanges.size.coerceAtLeast(1)) { FocusRequester() }
+                            }
+                            // Entry from Watch/Sub/Dub: listFocus is applied on row 0 (same node as epFocuses[0]
+                            // cannot share two requesters — listFocus IS the first-row requester via focusRequester
+                            // swap: use listFocus for index 0, epFocuses[i] for i>0).
+                            fun epRequester(index: Int): FocusRequester =
+                                if (index == 0) listFocus else epFocuses[index.coerceIn(0, epFocuses.lastIndex)]
 
                             if (episodeRanges.isNotEmpty()) {
-                                val rangeFocuses = remember(episodeRanges.size) { List(episodeRanges.size) { FocusRequester() } }
                                 LazyRow(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
                                 ) {
                                     items(episodeRanges.size) { rIdx ->
-                                        val (range, label) = episodeRanges[rIdx]
+                                        val (_, label) = episodeRanges[rIdx]
                                         val isSelectedRange = rIdx == selectedRangeIndex
                                         val rShape = RoundedCornerShape(8.dp)
                                         var isRFocused by remember { mutableStateOf(false) }
@@ -1636,164 +1650,97 @@ private fun TvLayout(
                                         ) {
                                             Text(
                                                 text = label,
-                                                color = if (isRFocused) Color.Black else Color.White,
+                                                color = if (isRFocused && !isSelectedRange) Color.Black else Color.White,
                                                 fontSize = 12.sp,
                                                 fontWeight = FontWeight.Bold,
                                             )
                                         }
                                     }
                                 }
-                                LazyColumn(
-                                    state = episodesState,
-                                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                                    modifier = Modifier.fillMaxSize(),
-                                ) {
-                                    items(visibleEpisodes.size) { index ->
-                                        val ep = visibleEpisodes[index]
-                                        val title = ep.title ?: ep.titles?.filterNotNull()?.firstOrNull()
-                                        val watchedEp = anime.watchProgress?.episode
-                                        val progressSecs = anime.watchProgress?.currentTime
-                                        val isCurrent = watchedEp != null && ep.number == watchedEp
-                                        val epShape = RoundedCornerShape(14.dp)
-                                        val targetFocusIdx = activeFirstVisibleIdx.coerceIn(0, visibleEpisodes.lastIndex)
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .heightIn(min = 54.dp)
-                                                .clip(epShape)
-                                                .background(
-                                                    if (isCurrent) Color.White.copy(alpha = 0.16f)
-                                                    else Color.White.copy(alpha = 0.08f),
-                                                )
-                                                .tvFocusableClick(
-                                                    shape = epShape,
-                                                    focusRequester = if (index == targetFocusIdx) listFocus else null,
-                                                    focusProps = {
-                                                        left = watchFocus
-                                                        right = FocusRequester.Cancel
-                                                        if (index == visibleEpisodes.lastIndex) down = FocusRequester.Cancel
-                                                        if (index == 0) up = rangeFocuses[selectedRangeIndex.coerceIn(0, rangeFocuses.lastIndex)]
-                                                    },
-                                                    scaleOnFocus = 1.02f,
-                                                    onClick = { onWatchEpisode(ep.number) },
-                                                )
-                                                .padding(horizontal = 14.dp, vertical = 10.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                        ) {
-                                            Column(Modifier.weight(1f)) {
-                                                Row(
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                                ) {
-                                                    Text(
-                                                        "EP ${ep.number}",
-                                                        color = Color.White,
-                                                        fontWeight = FontWeight.ExtraBold,
-                                                        fontSize = 15.sp,
-                                                    )
-                                                    when {
-                                                        watchedEp != null && ep.number < watchedEp ->
-                                                            ProgressBadge("WATCHED")
-                                                        isCurrent -> ProgressBadge(
-                                                            if ((progressSecs ?: 0.0) > 0.0) "IN PROGRESS" else "LAST",
-                                                        )
+                            }
+
+                            LazyColumn(
+                                state = episodesState,
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.fillMaxSize(),
+                            ) {
+                                items(visibleEpisodes.size) { index ->
+                                    val ep = visibleEpisodes[index]
+                                    val title = ep.title ?: ep.titles?.filterNotNull()?.firstOrNull()
+                                    val watchedEp = anime.watchProgress?.episode
+                                    val progressSecs = anime.watchProgress?.currentTime
+                                    val isCurrent = watchedEp != null && ep.number == watchedEp
+                                    val epShape = RoundedCornerShape(14.dp)
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 54.dp)
+                                            .clip(epShape)
+                                            .background(
+                                                if (isCurrent) Color.White.copy(alpha = 0.16f)
+                                                else Color.White.copy(alpha = 0.08f),
+                                            )
+                                            .tvFocusableClick(
+                                                shape = epShape,
+                                                focusRequester = epRequester(index),
+                                                focusProps = {
+                                                    left = watchFocus
+                                                    right = FocusRequester.Cancel
+                                                    up = when {
+                                                        index > 0 -> epRequester(index - 1)
+                                                        episodeRanges.isNotEmpty() ->
+                                                            rangeFocuses[selectedRangeIndex.coerceIn(0, rangeFocuses.lastIndex)]
+                                                        else -> watchFocus
                                                     }
-                                                }
-                                                if (!title.isNullOrBlank()) {
-                                                    Text(
-                                                        title,
-                                                        color = Color.White.copy(alpha = 0.78f),
-                                                        fontSize = 12.sp,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis,
+                                                    down = if (index < visibleEpisodes.lastIndex) {
+                                                        epRequester(index + 1)
+                                                    } else {
+                                                        FocusRequester.Cancel
+                                                    }
+                                                },
+                                                scaleOnFocus = 1.02f,
+                                                onClick = { onWatchEpisode(ep.number) },
+                                            )
+                                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Column(Modifier.weight(1f)) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            ) {
+                                                Text(
+                                                    "EP ${ep.number}",
+                                                    color = Color.White,
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    fontSize = 15.sp,
+                                                )
+                                                when {
+                                                    watchedEp != null && ep.number < watchedEp ->
+                                                        ProgressBadge("WATCHED")
+                                                    isCurrent -> ProgressBadge(
+                                                        if ((progressSecs ?: 0.0) > 0.0) "IN PROGRESS" else "LAST",
                                                     )
                                                 }
                                             }
-                                            Icon(
-                                                Icons.Default.PlayArrow,
-                                                null,
-                                                tint = Color.White,
-                                                modifier = Modifier.size(20.dp),
-                                            )
+                                            if (!title.isNullOrBlank()) {
+                                                Text(
+                                                    title,
+                                                    color = Color.White.copy(alpha = 0.78f),
+                                                    fontSize = 12.sp,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                            }
                                         }
+                                        Icon(
+                                            Icons.Default.PlayArrow,
+                                            null,
+                                            tint = Color.White,
+                                            modifier = Modifier.size(20.dp),
+                                        )
                                     }
                                 }
-                            } else {
-                                     LazyColumn(
-                                         state = episodesState,
-                                         verticalArrangement = Arrangement.spacedBy(8.dp),
-                                         modifier = Modifier.fillMaxSize(),
-                                     ) {
-                                         items(visibleEpisodes.size) { index ->
-                                             val ep = visibleEpisodes[index]
-                                             val title = ep.title ?: ep.titles?.filterNotNull()?.firstOrNull()
-                                             val watchedEp = anime.watchProgress?.episode
-                                             val progressSecs = anime.watchProgress?.currentTime
-                                             val isCurrent = watchedEp != null && ep.number == watchedEp
-                                             val epShape = RoundedCornerShape(14.dp)
-                                             val targetFocusIdx = activeFirstVisibleIdx.coerceIn(0, visibleEpisodes.lastIndex)
-                                             Row(
-                                                 modifier = Modifier
-                                                     .fillMaxWidth()
-                                                     .heightIn(min = 54.dp)
-                                                     .clip(epShape)
-                                                     .background(
-                                                         if (isCurrent) Color.White.copy(alpha = 0.16f)
-                                                         else Color.White.copy(alpha = 0.08f),
-                                                     )
-                                                     .tvFocusableClick(
-                                                         shape = epShape,
-                                                         focusRequester = if (index == targetFocusIdx) listFocus else null,
-                                                         focusProps = {
-                                                             left = watchFocus
-                                                             right = FocusRequester.Cancel
-                                                             if (index == visibleEpisodes.lastIndex) down = FocusRequester.Cancel
-                                                             if (index == 0) up = backFocus
-                                                         },
-                                                         scaleOnFocus = 1.02f,
-                                                         onClick = { onWatchEpisode(ep.number) },
-                                                     )
-                                                     .padding(horizontal = 14.dp, vertical = 10.dp),
-                                                 verticalAlignment = Alignment.CenterVertically,
-                                             ) {
-                                                 Column(Modifier.weight(1f)) {
-                                                     Row(
-                                                         verticalAlignment = Alignment.CenterVertically,
-                                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                                     ) {
-                                                         Text(
-                                                             "EP ${ep.number}",
-                                                             color = Color.White,
-                                                             fontWeight = FontWeight.ExtraBold,
-                                                             fontSize = 15.sp,
-                                                         )
-                                                         when {
-                                                             watchedEp != null && ep.number < watchedEp ->
-                                                                 ProgressBadge("WATCHED")
-                                                             isCurrent -> ProgressBadge(
-                                                                 if ((progressSecs ?: 0.0) > 0.0) "IN PROGRESS" else "LAST",
-                                                             )
-                                                         }
-                                                     }
-                                                     if (!title.isNullOrBlank()) {
-                                                         Text(
-                                                             title,
-                                                             color = Color.White.copy(alpha = 0.78f),
-                                                             fontSize = 12.sp,
-                                                             maxLines = 1,
-                                                             overflow = TextOverflow.Ellipsis,
-                                                         )
-                                                     }
-                                                 Icon(
-                                                     Icons.Default.PlayArrow,
-                                                     null,
-                                                     tint = Color.White,
-                                                     modifier = Modifier.size(20.dp),
-                                                 )
-                                             }
-                                         }
-                                     }
-                                 }
                             }
                         }
                     }

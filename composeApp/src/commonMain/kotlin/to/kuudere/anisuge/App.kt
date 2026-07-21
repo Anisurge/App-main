@@ -676,6 +676,7 @@ fun App(
                                 homeViewModel = homeVm,
                                 searchViewModel = searchVm,
                                 watchlistViewModel = watchlistVm,
+                                scheduleViewModel = scheduleVm,
                                 onAnimeClick = { animeId -> navController.navigate(Screen.Info(animeId).route) },
                                 onWatchClick = { id, lang, ep, server, resumeAt ->
                                     navController.navigate(

@@ -10,6 +10,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -61,6 +62,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.FocusProperties
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import com.r3ap3redit.anisurgex.theme.AppColors
@@ -82,6 +87,7 @@ import kotlinx.datetime.toLocalDateTime
 import com.r3ap3redit.anisurgex.data.models.ScheduleAnime
 import com.r3ap3redit.anisurgex.i18n.LocalAppStrings
 import com.r3ap3redit.anisurgex.i18n.resolveDisplayTitle
+import com.r3ap3redit.anisurgex.platform.isAndroidTvPlatform
 import com.r3ap3redit.anisurgex.ui.OfflineState
 import com.r3ap3redit.anisurgex.ui.WatchlistBottomSheet
 import com.r3ap3redit.anisurgex.ui.tvFocusableClick
@@ -146,9 +152,12 @@ fun ScheduleScreen(
     onAnimeClick: (String) -> Unit,
     onExit: () -> Unit = {},
     useLegacyUi: Boolean = false,
+    /** TV shell entry focus — first day chip / filter when schedule loads. */
+    contentFocus: FocusRequester? = null,
 ) {
     val state by viewModel.uiState.collectAsState()
     val strings = LocalAppStrings.current
+    val isTv = isAndroidTvPlatform
     var watchlistAnime by remember { mutableStateOf<ScheduleAnime?>(null) }
     val visibleSchedule = remember(
         state.schedule,
@@ -158,7 +167,7 @@ fun ScheduleScreen(
         state.watchlistMalIds,
     ) { viewModel.visibleSchedule() }
 
-    Box(Modifier.fillMaxSize().background(BG)) {
+    Box(Modifier.fillMaxSize().background(BG).then(if (isTv) Modifier.focusGroup() else Modifier)) {
         watchlistAnime?.let { anime ->
             WatchlistBottomSheet(
                 currentFolder = null,
@@ -212,36 +221,87 @@ fun ScheduleScreen(
                 val listState = rememberLazyListState()
                 val coroutineScope = rememberCoroutineScope()
 
+                // Remote focus graph (TV): filter ↔ day chips ↔ release cards
+                // contentFocus (from TV rail) is bound to "All" filter — stable entry point.
+                val localFilterAll = remember { FocusRequester() }
+                val filterAllFocus = contentFocus ?: localFilterAll
+                val filterListFocus = remember { FocusRequester() }
+                val dayFocuses = remember(visibleDates.size) {
+                    List(visibleDates.size.coerceAtLeast(1)) { FocusRequester() }
+                }
+                val cardFocuses = remember(selectedDate, selectedEpisodes.size) {
+                    List(selectedEpisodes.size.coerceAtLeast(1)) { FocusRequester() }
+                }
+
+                LaunchedEffect(visibleDates, selectedDate, state.isLoading) {
+                    if (!isTv) return@LaunchedEffect
+                    if (visibleDates.isEmpty()) return@LaunchedEffect
+                    delay(160)
+                    val selectedIdx = visibleDates.indexOf(selectedDate).takeIf { it >= 0 } ?: 0
+                    runCatching {
+                        dayFocuses[selectedIdx.coerceIn(0, dayFocuses.lastIndex)].requestFocus()
+                    }.onFailure {
+                        runCatching { filterAllFocus.requestFocus() }
+                    }
+                }
+
                 BoxWithConstraints(Modifier.fillMaxSize()) {
                     val isCompact = maxWidth < 700.dp
                     val columns = when {
+                        isTv -> 2 // stable 2-col grid for D-pad left/right
                         maxWidth >= 1280.dp -> 3
                         maxWidth >= 760.dp -> 2
                         else -> 1
                     }
-                    val horizontalPadding = if (isCompact) 16.dp else 28.dp
-                    val bottomPadding = if (isCompact) 156.dp else 28.dp
+                    val horizontalPadding = when {
+                        isTv -> 8.dp
+                        isCompact -> 16.dp
+                        else -> 28.dp
+                    }
+                    val bottomPadding = when {
+                        isTv -> 36.dp
+                        isCompact -> 156.dp
+                        else -> 28.dp
+                    }
 
                     LazyColumn(
                         state = listState,
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier.fillMaxSize().focusGroup(),
                         contentPadding = PaddingValues(
                             start = horizontalPadding,
                             end = horizontalPadding,
-                            top = 20.dp,
+                            top = if (isTv) 8.dp else 20.dp,
                             bottom = bottomPadding,
                         ),
-                        verticalArrangement = Arrangement.spacedBy(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(if (isTv) 14.dp else 18.dp),
                     ) {
-                        item(key = "header") {
-                            ScheduleHeader(
-                                selectedDate = selectedDate,
-                                today = today,
-                                totalDays = visibleDates.size,
-                                totalEpisodes = visibleDates.sumOf { visibleSchedule[it].orEmpty().size },
-                                timezone = state.timezone,
-                                onExit = onExit,
-                            )
+                        if (!isTv) {
+                            item(key = "header") {
+                                ScheduleHeader(
+                                    selectedDate = selectedDate,
+                                    today = today,
+                                    totalDays = visibleDates.size,
+                                    totalEpisodes = visibleDates.sumOf { visibleSchedule[it].orEmpty().size },
+                                    timezone = state.timezone,
+                                    onExit = onExit,
+                                )
+                            }
+                        } else {
+                            item(key = "tv-header") {
+                                Column(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
+                                    Text(
+                                        "Release Schedule",
+                                        color = Color.White,
+                                        fontSize = 26.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                    )
+                                    Text(
+                                        "← → days  ·  ↑↓ cards  ·  OK open",
+                                        color = MUTED,
+                                        fontSize = 13.sp,
+                                    )
+                                }
+                            }
                         }
 
                         item(key = "filter") {
@@ -249,6 +309,9 @@ fun ScheduleScreen(
                                 myListOnly = state.myListOnly,
                                 loading = state.isLoadingWatchlist,
                                 onChange = viewModel::setMyListOnly,
+                                allFocus = if (isTv) filterAllFocus else null,
+                                listFocus = if (isTv) filterListFocus else null,
+                                downFocus = if (isTv) dayFocuses.firstOrNull() else null,
                             )
                         }
 
@@ -256,16 +319,33 @@ fun ScheduleScreen(
                             LazyRow(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 contentPadding = PaddingValues(vertical = 2.dp),
+                                modifier = Modifier.focusGroup(),
                             ) {
-                                items(visibleDates, key = { it }) { date ->
+                                itemsIndexed(visibleDates, key = { _, d -> d }) { index, date ->
                                     DayChip(
                                         date = date,
                                         today = today,
                                         count = visibleSchedule[date].orEmpty().size,
                                         selected = date == selectedDate,
+                                        focusRequester = if (isTv) dayFocuses.getOrNull(index) else null,
+                                        focusProps = if (isTv) {
+                                            {
+                                                if (index > 0) left = dayFocuses[index - 1]
+                                                if (index < dayFocuses.lastIndex) right = dayFocuses[index + 1]
+                                                up = filterAllFocus
+                                                down = if (selectedEpisodes.isNotEmpty()) {
+                                                    cardFocuses.first()
+                                                } else {
+                                                    FocusRequester.Cancel
+                                                }
+                                            }
+                                        } else null,
                                         onClick = {
                                             selectedDate = date
-                                            coroutineScope.launch { listState.animateScrollToItem(0) }
+                                            coroutineScope.launch {
+                                                // Keep day strip near top after selection
+                                                listState.animateScrollToItem(0)
+                                            }
                                         },
                                     )
                                 }
@@ -282,7 +362,7 @@ fun ScheduleScreen(
                                     Text(
                                         formatDateHeader(selectedDate, today),
                                         color = Color.White,
-                                        fontSize = if (isCompact) 24.sp else 30.sp,
+                                        fontSize = if (isCompact || isTv) 24.sp else 30.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                     )
                                     Text(
@@ -305,16 +385,46 @@ fun ScheduleScreen(
                             selectedEpisodes.chunked(columns).forEachIndexed { rowIndex, row ->
                                 item(key = "row-$selectedDate-$rowIndex") {
                                     Row(
-                                        modifier = Modifier.fillMaxWidth(),
+                                        modifier = Modifier.fillMaxWidth().focusGroup(),
                                         horizontalArrangement = Arrangement.spacedBy(14.dp),
                                     ) {
-                                        row.forEach { anime ->
+                                        row.forEachIndexed { colIndex, anime ->
+                                            val flatIndex = rowIndex * columns + colIndex
+                                            val cardFr = cardFocuses.getOrNull(flatIndex)
                                             ScheduleReleaseCard(
                                                 anime = anime,
                                                 onClick = { onAnimeClick(anime.activeSlug) },
                                                 onWatchlistClick = { watchlistAnime = anime },
                                                 modifier = Modifier.weight(1f),
-                                                compact = isCompact,
+                                                compact = isCompact || isTv,
+                                                focusRequester = if (isTv) cardFr else null,
+                                                focusProps = if (isTv) {
+                                                    {
+                                                        // Horizontal within row
+                                                        if (colIndex > 0) {
+                                                            left = cardFocuses[flatIndex - 1]
+                                                        }
+                                                        if (colIndex < row.lastIndex) {
+                                                            right = cardFocuses[flatIndex + 1]
+                                                        }
+                                                        // Vertical between rows
+                                                        val upIdx = flatIndex - columns
+                                                        val downIdx = flatIndex + columns
+                                                        up = if (upIdx >= 0) {
+                                                            cardFocuses[upIdx]
+                                                        } else {
+                                                            // Back to selected day chip
+                                                            val dayIdx = visibleDates.indexOf(selectedDate)
+                                                                .takeIf { it >= 0 } ?: 0
+                                                            dayFocuses.getOrElse(dayIdx) { dayFocuses.first() }
+                                                        }
+                                                        down = if (downIdx < selectedEpisodes.size) {
+                                                            cardFocuses[downIdx]
+                                                        } else {
+                                                            FocusRequester.Cancel
+                                                        }
+                                                    }
+                                                } else null,
                                             )
                                         }
                                         repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
@@ -341,15 +451,17 @@ fun ScheduleScreen(
                         }
                     }
 
-                    val showScrollTop by remember { derivedStateOf { listState.firstVisibleItemIndex > 1 } }
-                    AnimatedVisibility(
-                        visible = showScrollTop,
-                        enter = fadeIn(tween(200)),
-                        exit = fadeOut(tween(200)),
-                        modifier = Modifier.align(Alignment.BottomEnd).padding(24.dp),
-                    ) {
-                        ScrollToTopButton {
-                            coroutineScope.launch { listState.animateScrollToItem(0) }
+                    if (!isTv) {
+                        val showScrollTop by remember { derivedStateOf { listState.firstVisibleItemIndex > 1 } }
+                        AnimatedVisibility(
+                            visible = showScrollTop,
+                            enter = fadeIn(tween(200)),
+                            exit = fadeOut(tween(200)),
+                            modifier = Modifier.align(Alignment.BottomEnd).padding(24.dp),
+                        ) {
+                            ScrollToTopButton {
+                                coroutineScope.launch { listState.animateScrollToItem(0) }
+                            }
                         }
                     }
                 }
@@ -612,31 +724,44 @@ private fun DayChip(
     count: Int,
     selected: Boolean,
     onClick: () -> Unit,
+    focusRequester: FocusRequester? = null,
+    focusProps: (FocusProperties.() -> Unit)? = null,
 ) {
     val inter = remember { MutableInteractionSource() }
     val hovered by inter.collectIsHoveredAsState()
+    val shape = RoundedCornerShape(18.dp)
+    val (label, day) = formatDayChip(date, today)
     val bg by animateColorAsState(
         targetValue = when {
             selected -> Color.White
-            hovered -> Color.White.copy(alpha = 0.12f)
+            hovered -> Color.White.copy(alpha = 0.14f)
             else -> CARD
         },
         animationSpec = tween(180),
     )
     val border by animateColorAsState(
-        targetValue = if (selected) Color.White else Color.White.copy(alpha = if (hovered) 0.22f else 0.10f),
+        targetValue = when {
+            selected -> Color.White
+            hovered -> Color.White.copy(alpha = 0.22f)
+            else -> Color.White.copy(alpha = 0.10f)
+        },
         animationSpec = tween(180),
     )
-    val (label, day) = formatDayChip(date, today)
 
     Column(
         modifier = Modifier
             .widthIn(min = 82.dp)
-            .clip(RoundedCornerShape(18.dp))
+            .clip(shape)
             .background(bg)
-            .border(1.dp, border, RoundedCornerShape(18.dp))
+            .border(1.dp, border, shape)
             .hoverable(inter)
-            .clickable(onClick = onClick)
+            .tvFocusableClick(
+                shape = shape,
+                focusRequester = focusRequester,
+                focusProps = focusProps,
+                scaleOnFocus = 1.06f,
+                onClick = onClick,
+            )
             .padding(horizontal = 14.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -660,21 +785,30 @@ private fun ScheduleReleaseCard(
     onWatchlistClick: () -> Unit,
     modifier: Modifier = Modifier,
     compact: Boolean = false,
+    focusRequester: FocusRequester? = null,
+    focusProps: (FocusProperties.() -> Unit)? = null,
 ) {
     val strings = LocalAppStrings.current
     val inter = remember { MutableInteractionSource() }
     val hovered by inter.collectIsHoveredAsState()
     val bg by animateColorAsState(if (hovered) CARD_HOVER else CARD, tween(220, easing = FastOutSlowInEasing))
     val scale by animateFloatAsState(if (hovered) 1.012f else 1f, tween(220, easing = FastOutSlowInEasing))
+    val shape = RoundedCornerShape(22.dp)
 
     Column(
         modifier = modifier
             .graphicsLayer { scaleX = scale; scaleY = scale }
-            .clip(RoundedCornerShape(22.dp))
+            .clip(shape)
             .background(bg)
-            .border(1.dp, Color.White.copy(alpha = if (hovered) 0.22f else 0.10f), RoundedCornerShape(22.dp))
+            .border(1.dp, Color.White.copy(alpha = if (hovered) 0.22f else 0.10f), shape)
             .hoverable(inter)
-            .tvFocusableClick(shape = RoundedCornerShape(22.dp), onClick = onClick),
+            .tvFocusableClick(
+                shape = shape,
+                focusRequester = focusRequester,
+                focusProps = focusProps,
+                scaleOnFocus = 1.04f,
+                onClick = onClick,
+            ),
     ) {
         Box(
             modifier = Modifier
@@ -882,6 +1016,9 @@ private fun ScheduleFilter(
     myListOnly: Boolean,
     loading: Boolean,
     onChange: (Boolean) -> Unit,
+    allFocus: FocusRequester? = null,
+    listFocus: FocusRequester? = null,
+    downFocus: FocusRequester? = null,
 ) {
     Row(
         modifier = Modifier
@@ -890,16 +1027,35 @@ private fun ScheduleFilter(
             .padding(3.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        listOf(false to "All", true to "My List").forEach { (value, label) ->
+        listOf(
+            Triple(false, "All", allFocus),
+            Triple(true, "My List", listFocus),
+        ).forEach { (value, label, fr) ->
+            val selected = myListOnly == value
+            val shape = RoundedCornerShape(6.dp)
+            val tvProps: (FocusProperties.() -> Unit)? =
+                if (allFocus != null && listFocus != null) {
+                    {
+                        if (value) left = allFocus else right = listFocus
+                        if (downFocus != null) down = downFocus
+                    }
+                } else null
             Text(
                 label,
-                color = if (myListOnly == value) Color.Black else Color.White,
+                color = if (selected) Color.Black else Color.White,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(if (myListOnly == value) Color.White else Color.Transparent)
-                    .clickable(enabled = !loading || !value) { onChange(value) }
+                    .clip(shape)
+                    .background(if (selected) Color.White else Color.Transparent)
+                    .tvFocusableClick(
+                        enabled = !loading || !value,
+                        shape = shape,
+                        focusRequester = fr,
+                        focusProps = tvProps,
+                        scaleOnFocus = 1.05f,
+                        onClick = { onChange(value) },
+                    )
                     .padding(horizontal = 18.dp, vertical = 9.dp),
             )
         }

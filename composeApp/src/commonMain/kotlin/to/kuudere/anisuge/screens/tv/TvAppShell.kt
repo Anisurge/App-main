@@ -33,6 +33,7 @@ import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.Bookmarks
+import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -75,6 +76,8 @@ import com.r3ap3redit.anisurgex.data.models.RowId
 import com.r3ap3redit.anisurgex.i18n.resolveDisplayTitle
 import com.r3ap3redit.anisurgex.screens.home.HomeUiState
 import com.r3ap3redit.anisurgex.screens.home.HomeViewModel
+import com.r3ap3redit.anisurgex.screens.schedule.ScheduleScreen
+import com.r3ap3redit.anisurgex.screens.schedule.ScheduleViewModel
 import com.r3ap3redit.anisurgex.screens.search.SearchViewModel
 import com.r3ap3redit.anisurgex.screens.watchlist.WatchlistViewModel
 import com.r3ap3redit.anisurgex.theme.AppColors
@@ -86,6 +89,7 @@ import org.jetbrains.compose.resources.painterResource
 private enum class TvTab {
     Home,
     Search,
+    Schedule,
     Watchlist,
 }
 
@@ -94,6 +98,7 @@ fun TvAppShell(
     homeViewModel: HomeViewModel,
     searchViewModel: SearchViewModel,
     watchlistViewModel: WatchlistViewModel,
+    scheduleViewModel: ScheduleViewModel,
     onAnimeClick: (String) -> Unit,
     onWatchClick: (String, String, Int, String?, Double?) -> Unit,
     onLogout: () -> Unit,
@@ -110,6 +115,7 @@ fun TvAppShell(
 
     val homeRailFocus = remember { FocusRequester() }
     val searchRailFocus = remember { FocusRequester() }
+    val scheduleRailFocus = remember { FocusRequester() }
     val watchlistRailFocus = remember { FocusRequester() }
     val logoutRailFocus = remember { FocusRequester() }
     val contentFocus = remember { FocusRequester() }
@@ -120,9 +126,11 @@ fun TvAppShell(
         homeViewModel.refresh(force = true)
         homeViewModel.refreshContinueWatching()
         watchlistViewModel.refresh()
+        scheduleViewModel.refresh()
+        scheduleViewModel.refreshWatchlist()
     }
 
-    // Search / Watchlist: content entry is always mounted — park focus there on tab switch.
+    // Search / Schedule / Watchlist: content entry is always mounted — park focus there on tab switch.
     // Home waits for data (TvHomeTab LaunchedEffect) so we don't request an unbound requester.
     LaunchedEffect(currentTab) {
         if (currentTab == TvTab.Home) return@LaunchedEffect
@@ -177,6 +185,7 @@ fun TvAppShell(
                 onLogout = onLogout,
                 homeFocus = homeRailFocus,
                 searchFocus = searchRailFocus,
+                scheduleFocus = scheduleRailFocus,
                 watchlistFocus = watchlistRailFocus,
                 logoutFocus = logoutRailFocus,
                 contentFocus = contentFocus,
@@ -217,6 +226,18 @@ fun TvAppShell(
                         onAnimeClick = onAnimeClick,
                     )
 
+                    TvTab.Schedule -> {
+                        // Pass contentFocus into day chips — do NOT wrap in a focusable Box
+                        // (that trapped the remote and left schedule controls unfocusable).
+                        ScheduleScreen(
+                            viewModel = scheduleViewModel,
+                            onAnimeClick = onAnimeClick,
+                            onExit = { currentTab = TvTab.Home },
+                            useLegacyUi = false,
+                            contentFocus = contentFocus,
+                        )
+                    }
+
                     TvTab.Watchlist -> TvWatchlistTab(
                         state = watchlistState,
                         contentFocus = contentFocus,
@@ -237,6 +258,7 @@ private fun TvRail(
     onLogout: () -> Unit,
     homeFocus: FocusRequester,
     searchFocus: FocusRequester,
+    scheduleFocus: FocusRequester,
     watchlistFocus: FocusRequester,
     logoutFocus: FocusRequester,
     contentFocus: FocusRequester,
@@ -294,10 +316,22 @@ private fun TvRail(
                 focusRequester = searchFocus,
                 focusProps = {
                     up = homeFocus
-                    down = watchlistFocus
+                    down = scheduleFocus
                     right = contentFocus
                 },
                 onClick = { onTabSelected(TvTab.Search) },
+            )
+            TvRailIconButton(
+                label = "Schedule",
+                icon = Icons.Outlined.CalendarToday,
+                selected = currentTab == TvTab.Schedule,
+                focusRequester = scheduleFocus,
+                focusProps = {
+                    up = searchFocus
+                    down = watchlistFocus
+                    right = contentFocus
+                },
+                onClick = { onTabSelected(TvTab.Schedule) },
             )
             TvRailIconButton(
                 label = "List",
@@ -305,7 +339,7 @@ private fun TvRail(
                 selected = currentTab == TvTab.Watchlist,
                 focusRequester = watchlistFocus,
                 focusProps = {
-                    up = searchFocus
+                    up = scheduleFocus
                     down = logoutFocus
                     right = contentFocus
                 },
@@ -408,6 +442,7 @@ private fun TvHomeTab(
     // Content is ready — move D-pad from rail into first Featured / shelf card.
     val contentReady = state.latestAired.isNotEmpty() ||
         state.continueWatching.isNotEmpty() ||
+        state.newOnSite.isNotEmpty() ||
         state.trendingWeek.isNotEmpty()
     LaunchedEffect(contentReady) {
         if (!contentReady) return@LaunchedEffect
@@ -420,49 +455,63 @@ private fun TvHomeTab(
         verticalArrangement = Arrangement.spacedBy(TvTheme.contentGap),
         contentPadding = PaddingValues(bottom = 56.dp),
     ) {
-        // Prefer trending for Featured, fall back to latest.
+        // Featured = same source as desktop HeroCarousel (latest aired from /home).
+        // Previously used trendingWeek first, which looked like "random" anime vs phone/desktop.
         val heroPool = when {
-            state.trendingWeek.isNotEmpty() -> state.trendingWeek
             state.latestAired.isNotEmpty() -> state.latestAired
-            else -> state.newOnSite
+            state.newOnSite.isNotEmpty() -> state.newOnSite
+            state.trendingWeek.isNotEmpty() -> state.trendingWeek
+            else -> emptyList()
         }
-        val heroItems = heroPool.take(10)
+        val heroItems = heroPool.distinctBy { it.activeSlug }.take(8)
         val heroItem = heroItems.firstOrNull()
         if (heroItems.isNotEmpty()) {
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.Bottom,
-                    ) {
-                        Column {
-                            Text(
-                                "TODAY ON ANISURGE",
-                                color = AppColors.accent,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 1.6.sp,
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                "Featured",
-                                color = Color.White,
-                                fontSize = TvTheme.title,
-                                fontWeight = FontWeight.Bold,
-                            )
-                        }
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Column {
+                        Text(
+                            "LATEST ON ANISURGE",
+                            color = AppColors.accent,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.6.sp,
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            "Featured",
+                            color = Color.White,
+                            fontSize = TvTheme.title,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            "Same just-aired titles as desktop & phone home",
+                            color = Color.White.copy(alpha = 0.55f),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
                     }
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                        items(heroItems.size) { index ->
-                            val item = heroItems[index]
-                            TvHero(
-                                item = item,
-                                focusRequester = if (index == 0) contentFocus else null,
-                                leftEdge = index == 0,
-                                railFocus = railFocus,
-                                onClick = { onAnimeClick(item.activeSlug) },
-                            )
+                    // Primary wide hero (first latest) + strip of more latest
+                    TvHero(
+                        item = heroItems.first(),
+                        focusRequester = contentFocus,
+                        leftEdge = true,
+                        railFocus = railFocus,
+                        wide = true,
+                        onClick = { onAnimeClick(heroItems.first().activeSlug) },
+                    )
+                    if (heroItems.size > 1) {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                            items(heroItems.size - 1) { offset ->
+                                val item = heroItems[offset + 1]
+                                TvHero(
+                                    item = item,
+                                    focusRequester = null,
+                                    leftEdge = false,
+                                    railFocus = railFocus,
+                                    wide = false,
+                                    onClick = { onAnimeClick(item.activeSlug) },
+                                )
+                            }
                         }
                     }
                 }
@@ -473,6 +522,44 @@ private fun TvHomeTab(
         var firstShelf = true
         fun shelfFocus(): FocusRequester? =
             if (heroItem == null && firstShelf) contentFocus else null
+
+        // Always surface Continue Watching early (desktop puts layout order; TV prioritizes resume).
+        if (state.continueWatching.isNotEmpty() &&
+            visibleRows.none { it.id == RowId.CONTINUE_WATCHING }
+        ) {
+            item {
+                TvSectionLabel(
+                    text = "Continue Watching",
+                    onSeeAll = onViewContinueWatchingMore,
+                )
+            }
+            item {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(TvTheme.shelfGap)) {
+                    items(state.continueWatching.size) { index ->
+                        val item = state.continueWatching[index]
+                        val isEntry = index == 0 && heroItem == null && firstShelf
+                        TvContinueWatchingCard(
+                            item = item,
+                            focusRequester = if (isEntry) contentFocus else null,
+                            leftEdge = index == 0,
+                            railFocus = railFocus,
+                            onClick = {
+                                onWatchClick(
+                                    item.animeId,
+                                    item.language?.takeIf {
+                                        it.equals("sub", true) || it.equals("dub", true)
+                                    } ?: preferredWatchLang,
+                                    item.displayEpisode,
+                                    item.server,
+                                    item.progress,
+                                )
+                            },
+                        )
+                    }
+                }
+            }
+            firstShelf = false
+        }
 
         visibleRows.forEach { layoutRow ->
             when (layoutRow.id) {
@@ -510,6 +597,7 @@ private fun TvHomeTab(
                     }
                     firstShelf = false
                 }
+                // Latest already powers Featured — shelf still useful as poster strip
                 RowId.LATEST_EPISODES -> if (state.latestAired.isNotEmpty()) {
                     item {
                         TvAnimeShelf(
@@ -527,7 +615,7 @@ private fun TvHomeTab(
                 RowId.TRENDING_WEEK -> if (state.trendingWeek.isNotEmpty()) {
                     item {
                         TvAnimeShelf(
-                            title = "Trending",
+                            title = "Trending This Week",
                             items = state.trendingWeek,
                             focusRequester = shelfFocus(),
                             railFocus = railFocus,
@@ -655,16 +743,26 @@ private fun TvHero(
     focusRequester: FocusRequester?,
     leftEdge: Boolean,
     railFocus: FocusRequester,
+    wide: Boolean = false,
     onClick: () -> Unit,
 ) {
     val bannerUrl = item.bannerUrl ?: item.imageUrl
     val title = item.displayTitle.ifBlank { item.english.ifBlank { item.romaji.ifBlank { "Anime" } } }
     val shape = RoundedCornerShape(TvTheme.panelRadius)
+    val epLabel = item.episode?.episodeNumber?.takeIf { it > 0 }?.let { "EP $it" }
+        ?: item.epCount?.takeIf { it > 0 }?.let { "$it eps" }
+    val metaBits = buildList {
+        item.format.takeIf { it.isNotBlank() }?.let { add(it) }
+        item.status.takeIf { it.isNotBlank() }?.let { add(it) }
+        epLabel?.let { add(it) }
+    }.joinToString(" · ")
 
     Box(
         modifier = Modifier
-            .width(TvTheme.heroWidth)
-            .height(TvTheme.heroHeight)
+            .then(
+                if (wide) Modifier.fillMaxWidth().height(320.dp)
+                else Modifier.width(TvTheme.heroWidth).height(TvTheme.heroHeight)
+            )
             .clip(shape)
             .tvFocusableClick(
                 shape = shape,
@@ -673,7 +771,7 @@ private fun TvHero(
                 focusProps = if (leftEdge) {
                     { left = railFocus }
                 } else null,
-                scaleOnFocus = 1.04f,
+                scaleOnFocus = 1.03f,
                 onClick = onClick,
             ),
     ) {
@@ -692,19 +790,38 @@ private fun TvHero(
         Column(
             modifier = Modifier
                 .align(Alignment.BottomStart)
-                .padding(28.dp)
-                .widthIn(max = 480.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .padding(if (wide) 32.dp else 24.dp)
+                .widthIn(max = if (wide) 640.dp else 480.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            if (wide) {
+                Text(
+                    "JUST AIRED",
+                    color = AppColors.accent,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.4.sp,
+                )
+            }
             Text(
                 text = title,
                 color = Color.White,
-                fontSize = TvTheme.display,
+                fontSize = if (wide) 40.sp else TvTheme.display,
                 fontWeight = FontWeight.Bold,
-                lineHeight = 40.sp,
+                lineHeight = if (wide) 44.sp else 40.sp,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
+            if (metaBits.isNotBlank()) {
+                Text(
+                    metaBits,
+                    color = Color.White.copy(alpha = 0.78f),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             Row(
                 modifier = Modifier
                     .background(Color.White, RoundedCornerShape(TvTheme.pillRadius))
@@ -719,7 +836,7 @@ private fun TvHero(
                     modifier = Modifier.size(20.dp),
                 )
                 Text(
-                    "Open",
+                    if (wide) "Open details" else "Open",
                     color = Color.Black,
                     fontWeight = FontWeight.Bold,
                     fontSize = TvTheme.caption,
