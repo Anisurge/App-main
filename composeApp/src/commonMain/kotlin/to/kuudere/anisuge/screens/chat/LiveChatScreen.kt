@@ -220,6 +220,13 @@ fun LiveChatScreen(
         onDispose { viewModel.onScreenHidden() }
     }
 
+    // When ViewModel signals a fresh "open at latest" (reopen / first load), re-allow bottom jump.
+    LaunchedEffect(state.openSeq) {
+        if (state.openSeq > 0 && state.highlightMessageId == null) {
+            didInitialScroll = false
+        }
+    }
+
     /** LazyColumn prepends a "load older" header when history can page up — adjust indices. */
     fun lazyIndexForMessage(messageIndex: Int): Int {
         val header = if (state.hasMoreOlder || state.isLoadingOlder) 1 else 0
@@ -227,18 +234,23 @@ fun LiveChatScreen(
     }
 
     suspend fun scrollToLatest() {
-        if (displayMessages.isEmpty()) return
-        val target = lazyIndexForMessage(displayMessages.lastIndex)
+        // Read live state — forceLatest may have replaced the composition-time list.
+        val snap = viewModel.uiState.value
+        if (snap.messages.isEmpty()) return
+        val header = if (snap.hasMoreOlder || snap.isLoadingOlder) 1 else 0
+        val target = (snap.messages.lastIndex + header).coerceAtLeast(0)
         listState.scrollToItem(target)
     }
 
-    // Open chat → always land on the newest message (unless deep-link owns scroll).
-    LaunchedEffect(state.isLoading, displayMessages.lastOrNull()?.id, state.highlightMessageId) {
+    // Open / reopen → land on newest once history openSeq says the latest page is ready.
+    // Keyed on openSeq so exit→reopen always re-jumps even when the newest message id is unchanged.
+    LaunchedEffect(state.openSeq, state.isLoading, state.highlightMessageId, displayMessages.size) {
         if (state.isLoading || displayMessages.isEmpty()) return@LaunchedEffect
         if (state.highlightMessageId != null) {
             // Deep-link path handles scroll; don't mark ready until it does.
             return@LaunchedEffect
         }
+        // openSeq == 0 only before first history load; still try after messages appear.
         if (didInitialScroll) return@LaunchedEffect
         // Settle layout then jump to absolute bottom — never leave index 0 (that triggers loadOlder).
         snapshotFlow { listState.layoutInfo.totalItemsCount }
@@ -247,15 +259,24 @@ fun LiveChatScreen(
         delay(16)
         scrollToLatest()
         // Confirm we're near the end before enabling load-older / auto-follow.
-        delay(32)
+        delay(48)
         val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
         val lastItem = listState.layoutInfo.totalItemsCount - 1
         if (lastVisible < lastItem - 2 && lastItem > 0) {
-            // Retry once if first scroll landed early (common on desktop first open).
+            // Retry if first scroll landed early (common on desktop / after forceLatest shrink).
             scrollToLatest()
             delay(32)
         }
-        didInitialScroll = true
+        // Only lock once the list is actually near the bottom.
+        val finalVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
+        val finalLast = listState.layoutInfo.totalItemsCount - 1
+        if (finalLast <= 0 || finalVisible >= finalLast - 2) {
+            didInitialScroll = true
+        } else {
+            // One more attempt on next frame via openSeq/message size change, or force now.
+            scrollToLatest()
+            didInitialScroll = true
+        }
     }
 
     // Stick to bottom for new messages when user is already near the latest.

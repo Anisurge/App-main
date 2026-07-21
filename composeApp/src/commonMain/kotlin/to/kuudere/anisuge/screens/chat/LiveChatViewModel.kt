@@ -88,6 +88,14 @@ data class LiveChatUiState(
     val replyingTo: ChatMessage? = null,
     /** Deep-link / notification target to scroll+highlight once history is ready. */
     val highlightMessageId: String? = null,
+    /** Monotonic id for [highlightMessageId] so stale targets are not reused on reopen. */
+    val highlightRequestId: Int = 0,
+    /**
+     * Bumped when history is ready for a normal "open at latest" landing.
+     * Chat UI keys scroll-to-bottom on this so reopen after leave always re-jumps
+     * (not only when the newest message id changes).
+     */
+    val openSeq: Int = 0,
 )
 
 class LiveChatViewModel(
@@ -180,9 +188,17 @@ class LiveChatViewModel(
     private var isTyping: Boolean = false
     private var typingStopJob: Job? = null
     private val sentReadReceipts = mutableSetOf<String>()
+    /** Last highlight request we already landed on (or discarded on leave). */
+    private var lastConsumedHighlightRequestId: Int = 0
 
     companion object {
         private const val COOLDOWN_MS = 5_000L
+    }
+
+    /** True when [highlightMessageId] was requested and not yet consumed by scroll or leave. */
+    private fun hasFreshHighlight(state: LiveChatUiState = _uiState.value): Boolean {
+        val id = state.highlightMessageId
+        return !id.isNullOrBlank() && state.highlightRequestId > lastConsumedHighlightRequestId
     }
 
     /** Called when the chat screen enters composition (including return from back stack). */
@@ -206,12 +222,17 @@ class LiveChatViewModel(
                 )
             }
         }
-        // Deep-link highlight owns the open path; otherwise always land on latest.
-        val deepLinkHighlight = _uiState.value.highlightMessageId
-        if (!hasInitialized || _uiState.value.needsAuth || deepLinkHighlight != null) {
+        // Only a *fresh* deep-link/pin highlight owns the open path.
+        // Stale ids (already scrolled once, or left mid-flash) must not reload mid-history.
+        val freshHighlight = hasFreshHighlight()
+        if (!freshHighlight && _uiState.value.highlightMessageId != null) {
+            _uiState.update { it.copy(highlightMessageId = null) }
+        }
+        if (!hasInitialized || _uiState.value.needsAuth || freshHighlight) {
             start()
         } else {
-            // Returning to chat: pull latest page and clear "newer" gap flags so UI isn't stuck mid-history.
+            // Returning to chat: pull latest page and clear mid-history so UI never stays stuck
+            // on an old window the user scrolled into (or a leftover deep-link page).
             resumeSession(forceLatest = true)
         }
     }
@@ -227,6 +248,28 @@ class LiveChatViewModel(
         reconnectJob = null
         wsJob?.cancel()
         wsJob = null
+        // Stop any in-flight history page so reopen doesn't race with a mid-list prepend.
+        loadOlderJob?.cancel()
+        loadOlderJob = null
+        val reqAtHide = _uiState.value.highlightRequestId
+        val hadHighlight = !_uiState.value.highlightMessageId.isNullOrBlank()
+        _uiState.update { state ->
+            // Discard the highlight we left with, but do not clobber a newer request
+            // (notification can arrive in the same frame as dispose → navigate).
+            val clearStale =
+                hadHighlight &&
+                    state.highlightRequestId == reqAtHide &&
+                    !state.highlightMessageId.isNullOrBlank()
+            if (clearStale) {
+                lastConsumedHighlightRequestId = reqAtHide
+            }
+            state.copy(
+                highlightMessageId = if (clearStale) null else state.highlightMessageId,
+                isLoadingOlder = false,
+                isLoadingNewer = false,
+                hasMoreNewer = false,
+            )
+        }
         if (hasInitialized && !_uiState.value.needsAuth) {
             startBackgroundUnreadWatch()
         }
@@ -338,6 +381,7 @@ class LiveChatViewModel(
             detectStaffStatus(initialMessages)
 
             _uiState.update {
+                val landingLatest = targetId == null
                 it.copy(
                     isLoading = false,
                     roomName = room?.name ?: Screen.LiveChat.displayName,
@@ -353,6 +397,8 @@ class LiveChatViewModel(
                         else -> null
                     },
                     highlightMessageId = if (targetId != null && context == null) null else it.highlightMessageId,
+                    // Signal UI to jump to bottom for normal open (not mid-history deep-link).
+                    openSeq = if (landingLatest) it.openSeq + 1 else it.openSeq,
                 )
             }
 
@@ -364,10 +410,14 @@ class LiveChatViewModel(
     private fun resumeSession(forceLatest: Boolean = false) {
         viewModelScope.launch {
             reconnectJob?.cancel()
+            loadOlderJob?.cancel()
+            loadOlderJob = null
             _uiState.update {
                 it.copy(
                     error = null,
                     connectionState = LiveChatConnectionState.Connecting,
+                    isLoadingOlder = false,
+                    isLoadingNewer = false,
                 )
             }
             when (val auth = authService.checkSession()) {
@@ -385,6 +435,11 @@ class LiveChatViewModel(
                     }
                     return@launch
                 }
+            }
+            // If a fresh deep-link arrived mid-resume, hand off to full start with context.
+            if (hasFreshHighlight()) {
+                start()
+                return@launch
             }
             refreshRoomAndHistory(forceLatest = forceLatest)
             connectWebSocket()
@@ -422,6 +477,8 @@ class LiveChatViewModel(
                 hasMoreOlder = history?.hasMore ?: state.hasMoreOlder,
                 // Latest history page has no "newer" gap unless deep-link context.
                 hasMoreNewer = if (forceLatest || history != null) false else state.hasMoreNewer,
+                // Always re-signal bottom landing after a forced latest refresh.
+                openSeq = if (forceLatest) state.openSeq + 1 else state.openSeq,
             )
         }
     }
@@ -494,11 +551,22 @@ class LiveChatViewModel(
     /** Open chat to a specific message (notification / deep link). */
     fun requestHighlightMessage(messageId: String?) {
         val id = messageId?.trim()?.takeIf { it.isNotBlank() } ?: return
-        _uiState.update { it.copy(highlightMessageId = id) }
+        _uiState.update {
+            it.copy(
+                highlightMessageId = id,
+                highlightRequestId = it.highlightRequestId + 1,
+            )
+        }
     }
 
     fun clearHighlightMessage() {
-        _uiState.update { it.copy(highlightMessageId = null) }
+        _uiState.update { state ->
+            if (!state.highlightMessageId.isNullOrBlank()) {
+                lastConsumedHighlightRequestId =
+                    maxOf(lastConsumedHighlightRequestId, state.highlightRequestId)
+            }
+            state.copy(highlightMessageId = null)
+        }
     }
 
     fun sendMessage() {
