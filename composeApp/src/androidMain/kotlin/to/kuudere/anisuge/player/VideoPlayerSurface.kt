@@ -231,13 +231,7 @@ private fun ensureMpvAudioTrackSelected(state: VideoPlayerState): Int? {
         }
         state.audioTracks = aTracks
         if (aTracks.isEmpty()) {
-            Log.w("AnisugePlayer", "ensureAudio: no audio tracks (track-list/count=$count)")
-            // Blind force — HLS often exposes AAC as aid=1 before track-list fills.
-            if (!state.config.muted && !state.isMuted) {
-                runCatching { MPVLib.setPropertyString("aid", "1") }
-                runCatching { MPVLib.command(arrayOf("set", "aid", "1")) }
-                runCatching { MPVLib.command(arrayOf("set", "aid", "auto")) }
-            }
+            Log.w("AnisugePlayer", "ensureAudio: no audio tracks yet (track-list/count=$count)")
             return null
         }
         if (state.config.muted) return aTracks.firstOrNull()?.first
@@ -245,14 +239,12 @@ private fun ensureMpvAudioTrackSelected(state: VideoPlayerState): Int? {
         val preferred = state.selectedAudioTrack?.takeIf { id -> aTracks.any { it.first == id } }
             ?: aTracks.first().first
         val aidNow = MPVLib.getPropertyString("aid")
-        val codec = runCatching { MPVLib.getPropertyString("audio-codec") }.getOrNull()
-        val audioWorking = !codec.isNullOrBlank()
-        // Only force when demux has no track or user picked a different id.
-        // Re-forcing "auto" every second caused A/V stalls on mewstream/anikoto.
+        
+        // Only force aid when explicitly disabled ("no"/"false") or when user picked a different track.
+        // Do NOT trigger on temporary blank audio-codec during buffering — that resets the decoder mid-buffer!
         val needForce = aidNow.isNullOrBlank() ||
             aidNow.equals("no", ignoreCase = true) ||
             aidNow.equals("false", ignoreCase = true) ||
-            !audioWorking ||
             (state.selectedAudioTrack != null &&
                 aidNow.toIntOrNull() != null &&
                 aidNow.toIntOrNull() != preferred)
@@ -263,7 +255,7 @@ private fun ensureMpvAudioTrackSelected(state: VideoPlayerState): Int? {
             runCatching { MPVLib.setPropertyString("aid", preferred.toString()) }
             runCatching { MPVLib.setPropertyInt("aid", preferred) }
             runCatching { MPVLib.command(arrayOf("set", "aid", preferred.toString())) }
-            Log.i("AnisurgePlayer", "ensureAudio: aid=$preferred (was $aidNow) tracks=$aTracks codec=$codec")
+            Log.i("AnisurgePlayer", "ensureAudio: aid=$preferred (was $aidNow) tracks=$aTracks")
         }
         preferred
     } catch (e: Exception) {

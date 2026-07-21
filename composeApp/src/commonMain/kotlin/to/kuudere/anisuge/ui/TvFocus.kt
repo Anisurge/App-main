@@ -70,28 +70,16 @@ fun Modifier.tvFocusableClick(
         .scale(scale)
         .drawBehind {
             if (!focused || !enabled) return@drawBehind
-            val radius = when (shape) {
+            val r = when (shape) {
                 is RoundedCornerShape -> 14.dp.toPx()
                 else -> 14.dp.toPx()
             }
-            // Soft accent bloom under the white ring.
+            // Soft accent glow behind the focused element
             drawRoundRect(
                 color = glow,
-                topLeft = Offset(-6.dp.toPx(), -6.dp.toPx()),
-                size = Size(size.width + 12.dp.toPx(), size.height + 12.dp.toPx()),
-                cornerRadius = CornerRadius(radius + 6.dp.toPx()),
-            )
-            drawRoundRect(
-                color = ring.copy(alpha = 0.35f),
-                topLeft = Offset(-2.dp.toPx(), -2.dp.toPx()),
-                size = Size(size.width + 4.dp.toPx(), size.height + 4.dp.toPx()),
-                cornerRadius = CornerRadius(radius + 2.dp.toPx()),
-                style = Stroke(width = (borderWidth + 1.dp).toPx()),
-            )
-            drawRoundRect(
-                color = ring,
-                cornerRadius = CornerRadius(radius),
-                style = Stroke(width = borderWidth.toPx()),
+                topLeft = Offset(-4.dp.toPx(), -4.dp.toPx()),
+                size = Size(size.width + 8.dp.toPx(), size.height + 8.dp.toPx()),
+                cornerRadius = CornerRadius(r + 4.dp.toPx()),
             )
         }
         .border(
