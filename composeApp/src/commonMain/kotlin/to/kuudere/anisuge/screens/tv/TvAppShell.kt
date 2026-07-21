@@ -197,9 +197,7 @@ fun TvAppShell(
             Spacer(Modifier.width(TvTheme.contentGap))
 
             Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .focusGroup(),
+                modifier = Modifier.fillMaxSize(),
             ) {
                 when (currentTab) {
                     TvTab.Home -> TvHomeTab(
