@@ -1,5 +1,6 @@
 package com.r3ap3redit.anisurgex.player
 
+import android.graphics.PixelFormat
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import com.r3ap3redit.anisurgex.data.services.DebugCaptureManager
+import com.r3ap3redit.anisurgex.platform.isAndroidTvPlatform
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
@@ -128,6 +130,83 @@ private fun resetSharedMpvAudioForContent() {
     runCatching { MPVLib.command(arrayOf("set", "volume", "100")) }
     runCatching { MPVLib.setPropertyDouble("volume", 100.0) }
     runCatching { MPVLib.command(arrayOf("set", "aid", "auto")) }
+}
+
+/**
+ * Options only stick before [MPVLib.init]. After init (shared splash/watch core) we must use
+ * properties/commands — same class of bug as sticky mute. Prefer property + `set` command.
+ */
+private fun applyMpvRuntimeString(name: String, value: String) {
+    runCatching { MPVLib.setOptionString(name, value) }
+    runCatching { MPVLib.setPropertyString(name, value) }
+    runCatching { MPVLib.command(arrayOf("set", name, value)) }
+}
+
+/** Apply decode mode that survives the shared MPVLib lifecycle across screens. */
+private fun applyMpvHwdec(mode: String) {
+    val m = mode.ifBlank { "auto" }
+    applyMpvRuntimeString("hwdec", m)
+    // Copy-back is more reliable on flaky TV MediaCodec paths than pure surface zero-copy.
+    if (m == "auto" || m == "yes") {
+        // Prefer auto; if the device later fails open we fall back to software via recovery.
+    }
+    Log.i(
+        "AnisugePlayer",
+        "hwdec set=$m current=${runCatching { MPVLib.getPropertyString("hwdec") }.getOrNull()} " +
+            "active=${runCatching { MPVLib.getPropertyString("hwdec-current") }.getOrNull()}",
+    )
+}
+
+/** Ensure a video track is selected (HLS can open aid-only if vid stays "no"). */
+private fun ensureMpvVideoTrackSelected(): Int? {
+    return try {
+        val count = MPVLib.getPropertyInt("track-list/count") ?: 0
+        var firstVid: Int? = null
+        for (i in 0 until count) {
+            val type = MPVLib.getPropertyString("track-list/$i/type") ?: continue
+            if (type != "video") continue
+            val id = MPVLib.getPropertyInt("track-list/$i/id")
+                ?: MPVLib.getPropertyString("track-list/$i/id")?.toIntOrNull()
+                ?: continue
+            firstVid = firstVid ?: id
+        }
+        val vidNow = MPVLib.getPropertyString("vid")
+        val needForce = vidNow.isNullOrBlank() ||
+            vidNow.equals("no", ignoreCase = true) ||
+            vidNow.equals("false", ignoreCase = true)
+        if (needForce) {
+            val pick = firstVid?.toString() ?: "auto"
+            applyMpvRuntimeString("vid", pick)
+            Log.w("AnisugePlayer", "ensureVideo: vid was $vidNow → $pick (tracks video=${firstVid != null})")
+        }
+        firstVid
+    } catch (e: Exception) {
+        Log.w("AnisugePlayer", "ensureVideo failed: ${e.message}")
+        null
+    }
+}
+
+/**
+ * Reload the current file after fixing decode/output. Used when audio advances over a blank
+ * picture (classic MediaCodec + Surface / sticky hwdec on Android TV).
+ */
+private fun reloadMpvForVideoRecovery(url: String, resumeAt: Double, forceSoftware: Boolean) {
+    if (forceSoftware) {
+        applyMpvHwdec("no")
+    }
+    // Drop heavy GPU paths that black-out weak TV GLES stacks.
+    runCatching { MPVLib.setPropertyString("glsl-shaders", "") }
+    applyMpvRuntimeString("vf", "format=yuv420p")
+    applyMpvRuntimeString("vid", "auto")
+    applyMpvRuntimeString("vo", "gpu")
+    applyMpvRuntimeString("start", resumeAt.coerceAtLeast(0.0).toString())
+    MPVLib.command(arrayOf("stop"))
+    MPVLib.command(arrayOf("loadfile", url))
+    Log.w(
+        "AnisugePlayer",
+        "video recovery reload forceSw=$forceSoftware resume=$resumeAt " +
+            "hwdec=${runCatching { MPVLib.getPropertyString("hwdec") }.getOrNull()}",
+    )
 }
 
 /**
@@ -311,6 +390,8 @@ actual fun VideoPlayerSurface(
         val inner = SurfaceView(context).apply {
             isFocusable = false
             isFocusableInTouchMode = false
+            // RGBA surface is required on some TV SoCs; default format can leave frames undrawn.
+            holder.setFormat(PixelFormat.RGBA_8888)
             holder.addCallback(object : SurfaceHolder.Callback {
                 override fun surfaceCreated(holder: SurfaceHolder) {
                     // Cancel any pending delayed detach (from surfaceDestroyed or onDispose)
@@ -321,13 +402,18 @@ actual fun VideoPlayerSurface(
                     pendingDetachRunnable = null
 
                     MPVLib.attachSurface(holder.surface)
-                    MPVLib.setOptionString("force-window", "yes")
+                    applyMpvRuntimeString("force-window", "yes")
                     // Restore Video Output immediately — must be synchronous so mpv
                     // has the surface pointer before any internal reconfig fires.
                     // Previously this was inside a Dispatchers.IO coroutine, which
                     // created a race on orientation handoff (the surface was attached
                     // but vo=gpu hadn't been applied yet, causing "Missing surface pointer").
                     MPVLib.setPropertyString("vo", "gpu")
+                    // Apply hwdec at attach time (runtime property) so Anikoto's software
+                    // decode actually wins after splash already inited the shared core.
+                    applyMpvHwdec(state.config.hwdec)
+                    applyMpvRuntimeString("vf", "format=yuv420p")
+                    applyMpvRuntimeString("vid", "auto")
 
                     coroutineScope.launch(Dispatchers.IO) {
                         try {
@@ -346,13 +432,14 @@ actual fun VideoPlayerSurface(
                                 // file and would seek the new episode to the wrong timestamp.
                                 val startPos = state.config.startPosition
                                 if (startPos > 0.0) {
-                                    MPVLib.setOptionString("start", startPos.toString())
+                                    applyMpvRuntimeString("start", startPos.toString())
                                 } else {
-                                    MPVLib.setOptionString("start", "0")
+                                    applyMpvRuntimeString("start", "0")
                                 }
                                 lastMpvPlaybackUrl = resolvedUrl
                                 // Clear sticky mute from splash / prior item before open.
                                 applyMpvAudioOutput(state)
+                                applyMpvHwdec(state.config.hwdec)
                                 MPVLib.command(arrayOf<String>("loadfile", resolvedUrl))
                                 // FILE_LOADED will re-apply; also nudge immediately for reused instances.
                                 applyMpvAudioOutput(state)
@@ -365,6 +452,7 @@ actual fun VideoPlayerSurface(
                                 hydrateFromLoadedMpv(state, isSeeking.value)
                                 applyMpvAudioOutput(state)
                                 ensureMpvAudioTrackSelected(state)
+                                ensureMpvVideoTrackSelected()
                                 if (!state.isPaused) {
                                     MPVLib.setPropertyString("pause", "no")
                                 }
@@ -376,7 +464,9 @@ actual fun VideoPlayerSurface(
                 }
 
                 override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
-                    MPVLib.setPropertyString("android-surface-size", "${width}x${height}")
+                    if (width > 0 && height > 0) {
+                        MPVLib.setPropertyString("android-surface-size", "${width}x${height}")
+                    }
                     // While paused, mpv caches the last rendered frame at the previous surface
                     // dimensions — a bare video-redraw shows it stretched/cropped after a size
                     // change (e.g. fullscreen → inline). Force a fresh render by issuing a
@@ -471,13 +561,15 @@ actual fun VideoPlayerSurface(
         // Keep Android decoder setup close to Aniyomi/mpv-android defaults.
         // Forcing mediacodec-copy can produce audio-only black video on some
         // MediaTek/Helio devices; mpv's auto path plus a software retry is safer.
+        // CRITICAL: after shared-core init, setOptionString("hwdec") is a no-op — always
+        // apply via property/command so Anikoto's hwdec=no and TV recovery actually stick.
         MPVLib.setOptionString("profile", "fast")
-        MPVLib.setOptionString("hwdec", state.config.hwdec)
-        MPVLib.setOptionString("vf", "format=yuv420p")
-        MPVLib.setOptionString("vd-lavc-film-grain", "cpu")
+        applyMpvHwdec(state.config.hwdec)
+        applyMpvRuntimeString("vf", "format=yuv420p")
+        applyMpvRuntimeString("vd-lavc-film-grain", "cpu")
 
         // Fallback to software if hardware fails (crucial for problematic devices)
-        MPVLib.setOptionString("vd-lavc-software-fallback", "yes")
+        applyMpvRuntimeString("vd-lavc-software-fallback", "yes")
 
         val showOsc = if (state.config.showControls) "yes" else "no"
         MPVLib.setOptionString("osc", showOsc)
@@ -718,6 +810,11 @@ actual fun VideoPlayerSurface(
                                 }
                                 applyMpvAudioOutput(state)
                                 ensureMpvAudioTrackSelected(state)
+                                ensureMpvVideoTrackSelected()
+                                // Re-assert intended decode mode after FILE_LOADED (shared core).
+                                if (eid == MPVLib.MPV_EVENT_FILE_LOADED) {
+                                    applyMpvHwdec(state.config.hwdec)
+                                }
                                 // Late track discovery only — 2 light retries, never cycle tracks.
                                 if (eid == MPVLib.MPV_EVENT_FILE_LOADED) {
                                     repeat(2) { attempt ->
@@ -725,6 +822,7 @@ actual fun VideoPlayerSurface(
                                         if (!isActive) return@launch
                                         applyMpvAudioOutput(state)
                                         val aid = ensureMpvAudioTrackSelected(state)
+                                        ensureMpvVideoTrackSelected()
                                         val muteFlag = runCatching { MPVLib.getPropertyBoolean("mute") }.getOrNull()
                                         val codec = runCatching { MPVLib.getPropertyString("audio-codec") }.getOrNull()
                                         DebugCaptureManager.log(
@@ -760,29 +858,68 @@ actual fun VideoPlayerSurface(
                                 }
                                 state.allSubUrls = null
 
-                                if (state.config.hwdec != "no" && !retriedWithSoftwareDecode.value) {
+                                // Black picture + advancing audio is common on real TVs with
+                                // Anikoto/mewstream (MediaCodec surface attach fails, or sticky
+                                // hwdec=auto from splash ignores intended software decode).
+                                if (!retriedWithSoftwareDecode.value) {
                                     coroutineScope.launch(Dispatchers.IO) {
-                                        delay(3500)
+                                        val probeDelayMs = if (isAndroidTvPlatform) 2200L else 3200L
+                                        delay(probeDelayMs)
                                         if (!isActive || retriedWithSoftwareDecode.value) return@launch
                                         val currentPath = runCatching { MPVLib.getPropertyString("path") }.getOrNull()
                                         if (currentPath != resolvedUrl) return@launch
+                                        ensureMpvVideoTrackSelected()
                                         val before = runCatching { MPVLib.getPropertyDouble("time-pos") }.getOrNull() ?: 0.0
-                                        delay(1200)
+                                        delay(if (isAndroidTvPlatform) 1000L else 1200L)
+                                        if (!isActive || retriedWithSoftwareDecode.value) return@launch
                                         val after = runCatching { MPVLib.getPropertyDouble("time-pos") }.getOrNull() ?: before
                                         val videoHeight = runCatching { MPVLib.getPropertyInt("video-params/h") }.getOrNull() ?: 0
+                                        val videoWidth = runCatching { MPVLib.getPropertyInt("video-params/w") }.getOrNull() ?: 0
                                         val videoAspect = runCatching { MPVLib.getPropertyDouble("video-params/aspect") }.getOrNull() ?: 0.0
                                         val voConfigured = runCatching { MPVLib.getPropertyString("vo-configured") }.getOrNull()
-                                        val playbackAdvanced = after > before + 0.5
-                                        val noVideoOutput = videoHeight <= 0 && videoAspect <= 0.0 && voConfigured != "yes"
-                                        if (playbackAdvanced && noVideoOutput) {
+                                        val videoCodec = runCatching { MPVLib.getPropertyString("video-codec") }.getOrNull()
+                                        val audioCodec = runCatching { MPVLib.getPropertyString("audio-codec") }.getOrNull()
+                                        val vid = runCatching { MPVLib.getPropertyString("vid") }.getOrNull()
+                                        val hwdecCurrent = runCatching { MPVLib.getPropertyString("hwdec-current") }.getOrNull()
+                                        val playbackAdvanced = after > before + 0.4
+                                        val hasAudio = !audioCodec.isNullOrBlank()
+                                        val vidDisabled = vid.isNullOrBlank() ||
+                                            vid.equals("no", ignoreCase = true) ||
+                                            vid.equals("false", ignoreCase = true)
+                                        val noVideoParams = videoHeight <= 0 && videoWidth <= 0 && videoAspect <= 0.0
+                                        val noVideoCodec = videoCodec.isNullOrBlank()
+                                        val voMissing = voConfigured != null &&
+                                            !voConfigured.equals("yes", ignoreCase = true)
+                                        // Audio keeps moving while video never attached — blank TV picture.
+                                        val noVideoOutput = noVideoParams || noVideoCodec || vidDisabled ||
+                                            (voMissing && videoHeight <= 0)
+                                        val stillOnHwdec = !hwdecCurrent.isNullOrBlank() &&
+                                            !hwdecCurrent.equals("no", ignoreCase = true) &&
+                                            !hwdecCurrent.equals("false", ignoreCase = true)
+                                        // Also recover when intended software decode but sticky hwdec stayed on.
+                                        val stickyHwdecMismatch =
+                                            state.config.hwdec.equals("no", ignoreCase = true) && stillOnHwdec
+                                        if (playbackAdvanced && hasAudio &&
+                                            (noVideoOutput || stickyHwdecMismatch)
+                                        ) {
                                             retriedWithSoftwareDecode.value = true
                                             val resumeAt = after.coerceAtLeast(state.position).coerceAtLeast(0.0)
-                                            println("[VideoPlayerSurface] Video output missing while audio advances; retrying with hwdec=no")
-                                            MPVLib.command(arrayOf<String>("stop"))
-                                            MPVLib.setOptionString("hwdec", "no")
-                                            MPVLib.setOptionString("vf", "format=yuv420p")
-                                            MPVLib.setOptionString("start", resumeAt.toString())
-                                            MPVLib.command(arrayOf<String>("loadfile", resolvedUrl))
+                                            println(
+                                                "[VideoPlayerSurface] Blank video while audio advances " +
+                                                    "(h=$videoHeight codec=$videoCodec vid=$vid vo=$voConfigured " +
+                                                    "hwdec-cur=$hwdecCurrent sticky=$stickyHwdecMismatch) " +
+                                                    "→ software recovery",
+                                            )
+                                            DebugCaptureManager.log(
+                                                "VideoPlayer",
+                                                "blank_video_recovery pos=$resumeAt hwdec=$hwdecCurrent vid=$vid",
+                                                "warn",
+                                            )
+                                            reloadMpvForVideoRecovery(
+                                                url = resolvedUrl,
+                                                resumeAt = resumeAt,
+                                                forceSoftware = true,
+                                            )
                                         }
                                     }
                                 }

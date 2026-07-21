@@ -1086,11 +1086,33 @@ class WatchViewModel(
                             ?: "Auto"
 
                     // anikoto-m3 / aniko-sc: after master→ladder expand, play the concrete media
-                    // playlist (e.g. 1080p) instead of Auto master — more reliable A/V attach in mpv.
-                    com.r3ap3redit.anisurgex.utils.HlsPngTsStrip.isAnikotoFamilyServer(apiSource) ->
-                        qualities.firstOrNull { !it.first.equals("Auto", ignoreCase = true) }?.first
-                            ?: qualities.firstOrNull()?.first
-                            ?: "Auto"
+                    // playlist instead of Auto master — more reliable A/V attach in mpv.
+                    // Real TVs often blank-video on 1080p software decode; prefer 720p there.
+                    com.r3ap3redit.anisurgex.utils.HlsPngTsStrip.isAnikotoFamilyServer(apiSource) -> {
+                        val nonAuto = qualities.filter { !it.first.equals("Auto", ignoreCase = true) }
+                        fun labelHeight(label: String): Int {
+                            Regex("""(\d{3,4})""").find(label)?.groupValues?.getOrNull(1)?.toIntOrNull()
+                                ?.let { return it }
+                            return when {
+                                label.contains("1080", ignoreCase = true) -> 1080
+                                label.contains("720", ignoreCase = true) -> 720
+                                label.contains("480", ignoreCase = true) -> 480
+                                label.contains("360", ignoreCase = true) -> 360
+                                else -> Int.MAX_VALUE
+                            }
+                        }
+                        if (com.r3ap3redit.anisurgex.platform.isAndroidTvPlatform) {
+                            nonAuto.firstOrNull { labelHeight(it.first) in 481..720 }?.first
+                                ?: nonAuto.firstOrNull { labelHeight(it.first) in 360..720 }?.first
+                                ?: nonAuto.minByOrNull { labelHeight(it.first) }?.first
+                                ?: qualities.firstOrNull()?.first
+                                ?: "Auto"
+                        } else {
+                            nonAuto.firstOrNull()?.first
+                                ?: qualities.firstOrNull()?.first
+                                ?: "Auto"
+                        }
+                    }
 
                     else -> qualities.firstOrNull()?.first ?: "Auto"
                 }
