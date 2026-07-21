@@ -32,6 +32,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalFocusManager
 import com.r3ap3redit.anisurgex.ui.safeClearFocus
 import androidx.compose.ui.draw.alpha
@@ -69,10 +70,12 @@ import com.r3ap3redit.anisurgex.player.VideoPlayerSurface
 import com.r3ap3redit.anisurgex.player.rememberVideoPlayerState
 import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.i18n.resolveDisplayTitle
+import com.r3ap3redit.anisurgex.ui.AudioLangPickerDialog
 import com.r3ap3redit.anisurgex.ui.WatchlistBottomSheet
 import com.r3ap3redit.anisurgex.data.models.EpisodeItem
 import com.r3ap3redit.anisurgex.data.models.PlayerType
 import com.r3ap3redit.anisurgex.platform.isAndroidTvPlatform
+import com.r3ap3redit.anisurgex.ui.TvTheme
 import com.r3ap3redit.anisurgex.ui.tvFocusableClick
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -342,45 +345,17 @@ fun AnimeInfoScreen(
     }
 
     if (showLangPicker) {
-        AlertDialog(
-            onDismissRequest = { showLangPicker = false },
-            title = {
-                Text("Choose audio", fontWeight = FontWeight.Bold)
+        AudioLangPickerDialog(
+            episodeLabel = pendingWatchEpisode.toString(),
+            onSelectSub = {
+                showLangPicker = false
+                onWatchEpisode(pendingWatchSlug, "sub", pendingWatchEpisode)
             },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(
-                        "Select your preferred audio language for this episode.",
-                        color = AppColors.textMuted,
-                        fontSize = 14.sp,
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Button(
-                            onClick = {
-                                showLangPicker = false
-                                onWatchEpisode(pendingWatchSlug, "sub", pendingWatchEpisode)
-                            },
-                            modifier = Modifier.weight(1f).height(48.dp),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = AppColors.accent),
-                        ) {
-                            Text("Sub", fontWeight = FontWeight.Bold, color = AppColors.onAccent)
-                        }
-                        Button(
-                            onClick = {
-                                showLangPicker = false
-                                onWatchEpisode(pendingWatchSlug, "dub", pendingWatchEpisode)
-                            },
-                            modifier = Modifier.weight(1f).height(48.dp),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = AppColors.accent),
-                        ) {
-                            Text("Dub", fontWeight = FontWeight.Bold, color = AppColors.onAccent)
-                        }
-                    }
-                }
+            onSelectDub = {
+                showLangPicker = false
+                onWatchEpisode(pendingWatchSlug, "dub", pendingWatchEpisode)
             },
-            confirmButton = {},
+            onDismiss = { showLangPicker = false },
         )
     }
 
@@ -409,13 +384,26 @@ fun AnimeInfoScreen(
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val isDesktop = maxWidth >= 1024.dp
                 if (isAndroidTvPlatform) {
+                    // TV: Sub/Dub chosen on the info page — no modal dialog.
+                    var tvLang by remember(anime.activeSlug) { mutableStateOf(preferredWatchLang) }
+                    LaunchedEffect(preferredWatchLang) {
+                        // Keep in sync when user changes Settings default lang.
+                        tvLang = preferredWatchLang
+                    }
                     TvLayout(
                         anime = anime,
                         state = state,
+                        selectedLang = tvLang,
+                        onLangSelected = { tvLang = it },
                         onBack = onBack,
                         onWatchlistUpdate = { viewModel.updateWatchlist(it) },
-                        onWatchNow = { requestWatch(anime.activeSlug, 1) },
-                        onWatchEpisode = { epNum -> requestWatch(anime.activeSlug, epNum) },
+                        onWatchNow = {
+                            val ep = anime.watchProgress?.episode ?: 1
+                            onWatchEpisode(anime.activeSlug, tvLang, ep)
+                        },
+                        onWatchEpisode = { epNum ->
+                            onWatchEpisode(anime.activeSlug, tvLang, epNum)
+                        },
                         onPosterClick = { previewImageUrl = it },
                         showFullAnimeTitles = showFullAnimeTitles,
                     )
@@ -1212,6 +1200,8 @@ private suspend fun preflightBatchDownloadServer(
 private fun TvLayout(
     anime: AnimeDetails,
     state: AnimeInfoUiState,
+    selectedLang: String,
+    onLangSelected: (String) -> Unit,
     onBack: () -> Unit,
     onWatchlistUpdate: (String) -> Unit,
     onWatchNow: () -> Unit,
@@ -1220,283 +1210,505 @@ private fun TvLayout(
     showFullAnimeTitles: Boolean = false,
 ) {
     val episodesState = rememberLazyListState()
+    val backFocus = remember { FocusRequester() }
+    val watchlistFocus = remember { FocusRequester() }
+    val subFocus = remember { FocusRequester() }
+    val dubFocus = remember { FocusRequester() }
+    val watchFocus = remember { FocusRequester() }
+    val listFocus = remember { FocusRequester() }
+    var showSheet by remember { mutableStateOf(false) }
 
-    Row(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(AppColors.background)
-            .padding(horizontal = 34.dp, vertical = 26.dp),
-        horizontalArrangement = Arrangement.spacedBy(26.dp),
-    ) {
-        // Left: anime card + info (static)
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(100)
+        runCatching { watchFocus.requestFocus() }
+    }
+
+    val coverImage = anime.bestCoverImage()
+    val bannerUrl = anime.banner?.takeIf {
+        it.isNotBlank() && it != "null" && it.startsWith("http")
+    } ?: coverImage
+    val isDub = selectedLang.equals("dub", ignoreCase = true)
+    val continueEp = anime.watchProgress?.episode
+    val watchLabel = if (continueEp != null) "Continue EP $continueEp" else "Watch Now"
+    val langLabel = if (isDub) "Dub" else "Sub"
+
+    val seasonStr = anime.season?.lowercase()?.replaceFirstChar { it.uppercase() }
+    val seasonLabel = if (seasonStr != null && anime.seasonYear != null) {
+        "$seasonStr ${anime.seasonYear}"
+    } else null
+    val metaLine = buildList {
+        seasonLabel?.let { add(it) }
+        anime.format.takeIf { it.isNotBlank() }?.let { add(it) }
+        anime.status.takeIf { it.isNotBlank() }?.let { add(it) }
+        anime.duration?.takeIf { it > 0 }?.let { add("${it}m") }
+        val epCount = state.episodes.size.takeIf { it > 0 }
+            ?: anime.epCount.takeIf { it > 0 }
+        epCount?.let { add("$it eps") }
+    }.joinToString(" · ")
+    val genresLine = anime.genres.take(4).joinToString(" · ")
+    val desc = stripHtmlTags(anime.description).trim()
+
+    Box(modifier = Modifier.fillMaxSize().background(Color(0xFF050508))) {
+        AsyncImage(
+            model = bannerUrl,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize().blur(40.dp).alpha(0.28f),
+        )
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.horizontalGradient(
+                        0f to Color.Black.copy(alpha = 0.95f),
+                        0.55f to Color.Black.copy(alpha = 0.88f),
+                        1f to Color.Black.copy(alpha = 0.72f),
+                    )
+                )
+        )
+
         Column(
             modifier = Modifier
-                .weight(0.58f)
-                .fillMaxHeight(),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+                .fillMaxSize()
+                .padding(horizontal = 48.dp, vertical = 28.dp),
         ) {
+            // ── Top bar ───────────────────────────────────────────────────
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(
+                TvGlassChip(
+                    label = "Back",
+                    leading = {
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            null,
+                            tint = Color.White,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    },
+                    focusRequester = backFocus,
+                    focusProps = {
+                        down = subFocus
+                        right = watchlistFocus
+                    },
+                    onClick = onBack,
+                )
+                TvGlassChip(
+                    label = if (state.inWatchlist) "In List" else "Add to List",
+                    leading = {
+                        Icon(
+                            if (state.inWatchlist) Icons.Default.Check else Icons.Default.Add,
+                            null,
+                            tint = Color.White,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    },
+                    focusRequester = watchlistFocus,
+                    focusProps = {
+                        left = backFocus
+                        down = dubFocus
+                    },
+                    onClick = { showSheet = true },
+                )
+            }
+
+            Spacer(Modifier.height(20.dp))
+
+            // ── Main body ─────────────────────────────────────────────────
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(28.dp),
+            ) {
+                // Left: poster + info + actions
+                Column(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(AppColors.surface)
-                        .tvFocusableClick(shape = RoundedCornerShape(14.dp), onClick = onBack)
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                        .weight(0.55f)
+                        .fillMaxHeight(),
                 ) {
                     Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = AppColors.text)
-                        Text("Back", color = AppColors.text, fontWeight = FontWeight.SemiBold)
-                    }
-                }
-
-                Box {
-                    var showSheet by remember { mutableStateOf(false) }
-                    Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(AppColors.surface)
-                            .tvFocusableClick(shape = RoundedCornerShape(14.dp), onClick = { showSheet = true })
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(20.dp),
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        val posterShape = RoundedCornerShape(14.dp)
+                        AsyncImage(
+                            model = coverImage,
+                            contentDescription = "Cover",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .width(150.dp)
+                                .aspectRatio(2f / 3f)
+                                .clip(posterShape)
+                                .border(1.dp, Color.White.copy(alpha = 0.16f), posterShape)
+                                .clickable { onPosterClick(coverImage) },
+                        )
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Icon(
-                                if (state.inWatchlist) Icons.Default.Check else Icons.Default.Add,
-                                contentDescription = "Watchlist",
-                                tint = AppColors.text,
-                            )
                             Text(
-                                if (state.inWatchlist) "In Watchlist" else "Add Watchlist",
+                                text = anime.resolveDisplayTitle(),
                                 color = Color.White,
-                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 30.sp,
+                                fontWeight = FontWeight.Bold,
+                                lineHeight = 36.sp,
+                                maxLines = if (showFullAnimeTitles) 3 else 2,
+                                overflow = TextOverflow.Ellipsis,
                             )
+                            if (metaLine.isNotBlank()) {
+                                Text(
+                                    metaLine,
+                                    color = Color.White.copy(alpha = 0.55f),
+                                    fontSize = 14.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            if (genresLine.isNotBlank()) {
+                                Text(
+                                    genresLine,
+                                    color = Color.White.copy(alpha = 0.4f),
+                                    fontSize = 13.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            if (desc.isNotBlank()) {
+                                Text(
+                                    desc,
+                                    color = Color.White.copy(alpha = 0.72f),
+                                    fontSize = 14.sp,
+                                    lineHeight = 20.sp,
+                                    maxLines = 4,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            watchedProgressSummary(anime)?.let { summary ->
+                                Text(
+                                    summary,
+                                    color = Color.White.copy(alpha = 0.38f),
+                                    fontSize = 12.sp,
+                                )
+                            }
                         }
                     }
 
-                    if (showSheet) {
-                        WatchlistBottomSheet(
-                            currentFolder = state.folder,
-                            onSelect = { option ->
-                                showSheet = false
-                                onWatchlistUpdate(option)
-                            },
-                            onDismiss = { showSheet = false },
-                        )
-                    }
-                }
-            }
+                    Spacer(Modifier.height(16.dp))
 
-            Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                val coverImage = anime.bestCoverImage()
-                AsyncImage(
-                    model = coverImage,
-                    contentDescription = "Cover",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .width(240.dp)
-                        .aspectRatio(2f / 3f)
-                        .clip(RoundedCornerShape(18.dp))
-                        .border(1.dp, AppColors.border, RoundedCornerShape(18.dp))
-                        .clickable { onPosterClick(coverImage) },
-                )
-
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    var titleExpanded by remember { mutableStateOf(false) }
-                    val showExpandedTitle = showFullAnimeTitles || titleExpanded
-                    Text(
-                        text = anime.resolveDisplayTitle(),
-                        color = Color.White,
-                        fontSize = 34.sp,
-                        fontWeight = FontWeight.Bold,
-                        lineHeight = 38.sp,
-                        maxLines = if (showExpandedTitle) Int.MAX_VALUE else 2,
-                        overflow = if (showExpandedTitle) TextOverflow.Clip else TextOverflow.Ellipsis,
-                        modifier = Modifier.clickable { titleExpanded = !titleExpanded }
-                    )
-
-                    val seasonStr = anime.season?.lowercase()?.replaceFirstChar { it.uppercase() }
-                    val seasonLabel = if (seasonStr != null && anime.seasonYear != null) {
-                        "$seasonStr ${anime.seasonYear}"
-                    } else null
-                    val formatLabel = anime.format.takeIf { it.isNotBlank() }
-                    val meta = buildList {
-                        seasonLabel?.let { add(it) }
-                        formatLabel?.let { add(it) }
-                        anime.status.takeIf { it.isNotBlank() }?.let { add(it) }
-                        anime.type?.takeIf { it.isNotBlank() }?.let { add(it) }
-                        anime.duration?.takeIf { it > 0 }?.let { add("${it}m") }
-                    }.joinToString(" • ")
-
-                    if (meta.isNotBlank()) {
-                        Text(meta, color = AppColors.textMuted, fontSize = 15.sp)
-                    }
-
-                    val genres = anime.genres.take(3).joinToString(" • ")
-                    if (genres.isNotBlank()) {
-                        Text(
-                            genres,
-                            color = AppColors.textMuted,
-                            fontSize = 14.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-
-                    val desc = stripHtmlTags(anime.description).trim()
-                    if (desc.isNotBlank()) {
-                        Text(
-                            text = desc,
-                            color = AppColors.text,
-                            fontSize = 15.sp,
-                            lineHeight = 22.sp,
-                            maxLines = 6,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-
-                    val watchText =
-                        if (anime.watchProgress?.episode != null) "Continue • EP ${anime.watchProgress.episode}" else "Watch Now"
-                    Box(
+                    // Bottom action strip — always fully visible
+                    Row(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(18.dp))
-                            .background(AppColors.accent)
-                            .tvFocusableClick(
-                                shape = RoundedCornerShape(18.dp),
-                                onClick = {
-                                    val ep = anime.watchProgress?.episode
-                                    if (ep != null) onWatchEpisode(ep) else onWatchNow()
-                                },
-                            )
-                            .padding(horizontal = 18.dp, vertical = 12.dp),
+                            .fillMaxWidth()
+                            .height(56.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        // Sub | Dub
                         Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            modifier = Modifier
+                                .width(220.dp)
+                                .fillMaxHeight()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color.White.copy(alpha = 0.08f))
+                                .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(12.dp))
+                                .padding(3.dp),
+                            horizontalArrangement = Arrangement.spacedBy(3.dp),
                         ) {
-                            Icon(Icons.Default.PlayArrow, contentDescription = null, tint = AppColors.onAccent)
-                            Text(watchText, color = AppColors.onAccent, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                            TvAudioSegment(
+                                label = "Sub",
+                                selected = !isDub,
+                                focusRequester = subFocus,
+                                focusProps = {
+                                    up = backFocus
+                                    right = dubFocus
+                                    down = FocusRequester.Cancel
+                                },
+                                onClick = { onLangSelected("sub") },
+                                modifier = Modifier.weight(1f).fillMaxHeight(),
+                            )
+                            TvAudioSegment(
+                                label = "Dub",
+                                selected = isDub,
+                                focusRequester = dubFocus,
+                                focusProps = {
+                                    up = watchlistFocus
+                                    left = subFocus
+                                    right = watchFocus
+                                    down = FocusRequester.Cancel
+                                },
+                                onClick = { onLangSelected("dub") },
+                                modifier = Modifier.weight(1f).fillMaxHeight(),
+                            )
                         }
-                    }
-                    watchedProgressSummary(anime)?.let { summary ->
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            text = summary,
-                            color = AppColors.textMuted,
-                            fontSize = 13.sp,
-                            lineHeight = 18.sp,
-                        )
-                    }
-                }
-            }
-        }
 
-        // Right: episode list (only scrollable section)
-        Column(
-            modifier = Modifier
-                .weight(0.42f)
-                .fillMaxHeight()
-                .clip(RoundedCornerShape(18.dp))
-                .background(AppColors.surface)
-                .border(1.dp, AppColors.border, RoundedCornerShape(18.dp))
-                .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(
-                text = "Episodes",
-                color = Color.White,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold,
-            )
-
-            if (state.isLoadingEpisodes) {
-                Box(Modifier.fillMaxWidth().height(140.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = AppColors.accent, strokeWidth = 3.dp)
-                }
-            } else if (state.episodes.isEmpty()) {
-                Box(Modifier.fillMaxWidth().height(140.dp), contentAlignment = Alignment.Center) {
-                    Text("No episodes", color = AppColors.textMuted)
-                }
-            } else {
-                LazyColumn(
-                    state = episodesState,
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    contentPadding = PaddingValues(bottom = 10.dp),
-                ) {
-                    items(state.episodes.sortedBy { it.number }) { ep ->
-                        val title = ep.title ?: ep.titles?.filterNotNull()?.firstOrNull()
-                        val watchedEp = anime.watchProgress?.episode
-                        val progressSecs = anime.watchProgress?.currentTime
+                        // Watch — high-contrast CTA (inner fill so focus ring never hides label)
+                        val playShape = RoundedCornerShape(12.dp)
                         Box(
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(AppColors.surface)
+                                .weight(1f)
+                                .fillMaxHeight()
                                 .tvFocusableClick(
-                                    shape = RoundedCornerShape(14.dp),
-                                    onClick = { onWatchEpisode(ep.number) })
-                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                                    shape = playShape,
+                                    focusRequester = watchFocus,
+                                    focusProps = {
+                                        left = dubFocus
+                                        right = listFocus
+                                        up = backFocus
+                                    },
+                                    scaleOnFocus = 1.03f,
+                                    onClick = {
+                                        if (continueEp != null) onWatchEpisode(continueEp)
+                                        else onWatchNow()
+                                    },
+                                ),
+                            contentAlignment = Alignment.Center,
                         ) {
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .clip(playShape)
+                                    .background(Color(0xFFFFFFFF))
+                                    .padding(horizontal = 16.dp),
                                 verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center,
                             ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    ) {
-                                        Text(
-                                            text = "EP ${ep.number}",
-                                            color = AppColors.text,
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 15.sp,
-                                        )
-                                        when {
-                                            watchedEp != null && ep.number < watchedEp -> {
-                                                ProgressBadge("WATCHED")
-                                            }
-
-                                            watchedEp != null && ep.number == watchedEp -> {
-                                                ProgressBadge(
-                                                    if ((progressSecs ?: 0.0) > 0.0) "IN PROGRESS" else "LAST WATCHED",
-                                                )
-                                            }
-                                        }
-                                    }
-                                    if (!title.isNullOrBlank()) {
-                                        Text(
-                                            text = title,
-                                            color = AppColors.textMuted,
-                                            fontSize = 13.sp,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                    }
-                                }
                                 Icon(
                                     Icons.Default.PlayArrow,
                                     contentDescription = null,
-                                    tint = Color.White.copy(alpha = 0.9f)
+                                    tint = Color(0xFF000000),
+                                    modifier = Modifier.size(26.dp),
                                 )
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    "$watchLabel · $langLabel",
+                                    color = Color(0xFF000000),
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 16.sp,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Right: episodes panel
+                Column(
+                    modifier = Modifier
+                        .weight(0.45f)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(Color.White.copy(alpha = 0.07f))
+                        .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(18.dp))
+                        .padding(18.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            "Episodes",
+                            color = Color.White,
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(
+                                    if (isDub) Color(0xFF64D2FF).copy(alpha = 0.18f)
+                                    else Color(0xFFFFD60A).copy(alpha = 0.18f),
+                                )
+                                .padding(horizontal = 12.dp, vertical = 5.dp),
+                        ) {
+                            Text(
+                                if (isDub) "DUB" else "SUB",
+                                color = if (isDub) Color(0xFF64D2FF) else Color(0xFFFFD60A),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.sp,
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.height(12.dp))
+
+                    when {
+                        state.isLoadingEpisodes -> {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                CircularProgressIndicator(color = Color.White, strokeWidth = 2.5.dp)
+                            }
+                        }
+                        state.episodes.isEmpty() -> {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                Text("No episodes yet", color = Color.White.copy(alpha = 0.5f))
+                            }
+                        }
+                        else -> {
+                            val sorted = state.episodes.sortedBy { it.number }
+                            LaunchedEffect(continueEp, sorted.size) {
+                                val target = continueEp ?: return@LaunchedEffect
+                                val idx = sorted.indexOfFirst { it.number == target }
+                                if (idx >= 0) {
+                                    runCatching {
+                                        episodesState.scrollToItem(idx.coerceAtMost(sorted.lastIndex))
+                                    }
+                                }
+                            }
+                            LazyColumn(
+                                state = episodesState,
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.fillMaxSize(),
+                            ) {
+                                items(sorted.size) { index ->
+                                    val ep = sorted[index]
+                                    val title = ep.title ?: ep.titles?.filterNotNull()?.firstOrNull()
+                                    val watchedEp = anime.watchProgress?.episode
+                                    val progressSecs = anime.watchProgress?.currentTime
+                                    val isCurrent = watchedEp != null && ep.number == watchedEp
+                                    val epShape = RoundedCornerShape(12.dp)
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 54.dp)
+                                            .clip(epShape)
+                                            .background(
+                                                if (isCurrent) Color.White.copy(alpha = 0.14f)
+                                                else Color.White.copy(alpha = 0.05f),
+                                            )
+                                            .tvFocusableClick(
+                                                shape = epShape,
+                                                focusRequester = if (index == 0) listFocus else null,
+                                                focusProps = { left = watchFocus },
+                                                scaleOnFocus = 1.02f,
+                                                onClick = { onWatchEpisode(ep.number) },
+                                            )
+                                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Column(Modifier.weight(1f)) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            ) {
+                                                Text(
+                                                    "EP ${ep.number}",
+                                                    color = Color.White,
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontSize = 15.sp,
+                                                )
+                                                when {
+                                                    watchedEp != null && ep.number < watchedEp ->
+                                                        ProgressBadge("WATCHED")
+                                                    isCurrent -> ProgressBadge(
+                                                        if ((progressSecs ?: 0.0) > 0.0) "IN PROGRESS" else "LAST",
+                                                    )
+                                                }
+                                            }
+                                            if (!title.isNullOrBlank()) {
+                                                Text(
+                                                    title,
+                                                    color = Color.White.copy(alpha = 0.48f),
+                                                    fontSize = 12.sp,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                            }
+                                        }
+                                        Icon(
+                                            Icons.Default.PlayArrow,
+                                            null,
+                                            tint = Color.White.copy(alpha = 0.85f),
+                                            modifier = Modifier.size(20.dp),
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
                 }
             }
         }
+
+        if (showSheet) {
+            WatchlistBottomSheet(
+                currentFolder = state.folder,
+                onSelect = { option ->
+                    showSheet = false
+                    onWatchlistUpdate(option)
+                },
+                onDismiss = { showSheet = false },
+            )
+        }
+    }
+}
+
+@Composable
+private fun TvGlassChip(
+    label: String,
+    leading: @Composable (() -> Unit)? = null,
+    focusRequester: FocusRequester? = null,
+    focusProps: (androidx.compose.ui.focus.FocusProperties.() -> Unit)? = null,
+    onClick: () -> Unit,
+) {
+    val shape = RoundedCornerShape(999.dp)
+    Row(
+        modifier = Modifier
+            .height(42.dp)
+            .clip(shape)
+            .background(Color.White.copy(alpha = 0.12f))
+            .tvFocusableClick(
+                shape = shape,
+                focusRequester = focusRequester,
+                focusProps = focusProps,
+                scaleOnFocus = 1.04f,
+                onClick = onClick,
+            )
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        leading?.invoke()
+        Text(label, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+    }
+}
+
+@Composable
+private fun TvAudioSegment(
+    label: String,
+    selected: Boolean,
+    focusRequester: FocusRequester,
+    focusProps: (androidx.compose.ui.focus.FocusProperties.() -> Unit)? = null,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(9.dp)
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(if (selected) Color.White else Color.Transparent)
+            .tvFocusableClick(
+                shape = shape,
+                focusRequester = focusRequester,
+                focusProps = focusProps,
+                scaleOnFocus = 1.02f,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            label,
+            color = if (selected) Color.Black else Color.White.copy(alpha = 0.88f),
+            fontWeight = FontWeight.Bold,
+            fontSize = 15.sp,
+        )
     }
 }
 

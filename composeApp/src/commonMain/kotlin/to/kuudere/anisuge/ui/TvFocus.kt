@@ -1,5 +1,7 @@
 package com.r3ap3redit.anisurgex.ui
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
@@ -11,13 +13,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.FocusProperties
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -29,32 +37,66 @@ import androidx.compose.ui.unit.dp
 /**
  * Clickable that participates in D-pad / keyboard focus on all platforms.
  *
- * Focus ring only appears while focused — touch-only use is unchanged.
- * OK / Enter / DPAD_CENTER activates on a single press while focused
- * (avoids the common TV “white ring then need a second click” feel).
- *
- * Apply [focusRequester] / [focusProps] via this helper so they sit *before*
- * [focusable] — wrong order is a frequent reason Right-from-rail fails on TV.
+ * - Focus ring + lift scale while focused (10-foot readability).
+ * - OK / Enter / DPAD_CENTER activates on a single KeyDown.
+ * - Apply [focusRequester] / [focusProps] via this helper so they sit *before*
+ *   [focusable] — wrong order is a frequent reason Right-from-rail fails on TV.
  */
 fun Modifier.tvFocusableClick(
     enabled: Boolean = true,
-    shape: Shape = RoundedCornerShape(8.dp),
-    borderWidth: Dp = 2.dp,
-    focusColor: Color = Color.White.copy(alpha = 0.95f),
+    shape: Shape = RoundedCornerShape(TvTheme.cardRadius),
+    borderWidth: Dp = TvTheme.focusBorder,
+    focusColor: Color? = null,
+    glowColor: Color? = null,
+    scaleOnFocus: Float = TvTheme.focusScale,
     focusRequester: FocusRequester? = null,
     focusProps: (FocusProperties.() -> Unit)? = null,
     onClick: () -> Unit,
 ): Modifier = composed {
     var focused by remember { mutableStateOf(false) }
     val interactionSource = remember { MutableInteractionSource() }
+    val ring = focusColor ?: TvTheme.focusRingColor()
+    val glow = glowColor ?: TvTheme.focusGlowColor()
+    val scale by animateFloatAsState(
+        targetValue = if (focused && enabled) scaleOnFocus else 1f,
+        animationSpec = tween(TvTheme.focusAnimMs),
+        label = "tv_focus_scale",
+    )
 
     this
         .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
         .then(if (focusProps != null) Modifier.focusProperties(focusProps) else Modifier)
         .onFocusChanged { focused = it.isFocused }
+        .scale(scale)
+        .drawBehind {
+            if (!focused || !enabled) return@drawBehind
+            val radius = when (shape) {
+                is RoundedCornerShape -> 14.dp.toPx()
+                else -> 14.dp.toPx()
+            }
+            // Soft accent bloom under the white ring.
+            drawRoundRect(
+                color = glow,
+                topLeft = Offset(-6.dp.toPx(), -6.dp.toPx()),
+                size = Size(size.width + 12.dp.toPx(), size.height + 12.dp.toPx()),
+                cornerRadius = CornerRadius(radius + 6.dp.toPx()),
+            )
+            drawRoundRect(
+                color = ring.copy(alpha = 0.35f),
+                topLeft = Offset(-2.dp.toPx(), -2.dp.toPx()),
+                size = Size(size.width + 4.dp.toPx(), size.height + 4.dp.toPx()),
+                cornerRadius = CornerRadius(radius + 2.dp.toPx()),
+                style = Stroke(width = (borderWidth + 1.dp).toPx()),
+            )
+            drawRoundRect(
+                color = ring,
+                cornerRadius = CornerRadius(radius),
+                style = Stroke(width = borderWidth.toPx()),
+            )
+        }
         .border(
             width = if (focused) borderWidth else 0.dp,
-            color = if (focused) focusColor else Color.Transparent,
+            color = if (focused) ring else Color.Transparent,
             shape = shape,
         )
         .onPreviewKeyEvent { event ->

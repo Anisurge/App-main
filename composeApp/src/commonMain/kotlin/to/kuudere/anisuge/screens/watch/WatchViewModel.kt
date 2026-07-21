@@ -771,95 +771,106 @@ class WatchViewModel(
             }
         }
 
-        // ── WebView / iframe server path ─────────────────────────────────────
+        // ── WebView / iframe servers ─────────────────────────────────────────
+        // Use the in-app player (MPV/Exo) whenever possible so captions + settings work.
+        // Pure HTML embeds (Megaplay) only on phone; TV/Desktop auto-switch to a native source.
         if (isMegaplay || meta?.playerType == com.r3ap3redit.anisurgex.data.models.PlayerType.WEBVIEW) {
-            // Desktop has no CEF/WebView embed player — never open the stub black screen.
-            // Skip to the next MPV-capable server in fallback priority (Windows/Linux/macOS).
-            if (com.r3ap3redit.anisurgex.platform.isDesktopPlatform) {
-                println("[WatchVM] skip WEBVIEW server=$serverName on desktop — auto next")
-                DebugCaptureManager.log("WatchVM", "skip webview on desktop server=$serverName", "warn")
-                failedAutoServersThisEpisode.add(serverName.lowercase())
-                val resumeAt = currState.savedWatchPosition.coerceAtLeast(0.0)
-                tryNextServerAfterPlaybackFailure(resumeAt)
+            val preferNativeOnly =
+                com.r3ap3redit.anisurgex.platform.isDesktopPlatform ||
+                    com.r3ap3redit.anisurgex.platform.isAndroidTvPlatform
+
+            if (isMegaplay) {
+                if (preferNativeOnly) {
+                    println("[WatchVM] skip megaplay embed — auto next native server")
+                    failedAutoServersThisEpisode.add(serverName.lowercase())
+                    tryNextServerAfterPlaybackFailure(currState.savedWatchPosition.coerceAtLeast(0.0))
+                    return
+                }
+                val lang = if (isDub) "dub" else "sub"
+                val resume = currState.savedWatchPosition.coerceAtLeast(0.0).toInt()
+                val iframeUrl =
+                    "https://meg.anisurge.lol/mega/$anilistId/$episodeNum?category=$lang&start_at=$resume"
+                _uiState.update { state ->
+                    state.copy(
+                        isLoadingVideo = false,
+                        loadingMessage = null,
+                        embedUrl = iframeUrl,
+                        streamingData = com.r3ap3redit.anisurgex.data.models.StreamingData(embedUrl = iframeUrl),
+                        availableQualities = emptyList(),
+                        availableSubtitles = emptyList(),
+                        currentSubtitleUrl = null,
+                        offlinePath = null,
+                        currentServer = serverName,
+                    )
+                }
                 return
             }
-            _uiState.update {
-                it.copy(
-                    isLoadingVideo = true,
-                    currentServer = serverName,
-                    loadingMessage = "Fetching embed URL...",
-                )
-            }
+
+            // Non-megaplay: probe batch_scrape for real media URLs first.
+            var useNativePlayer = false
             try {
-                val iframeUrl = if (isMegaplay) {
-                    val lang = if (isDub) "dub" else "sub"
-                    val resume = currState.savedWatchPosition.coerceAtLeast(0.0).toInt()
-                    "https://meg.anisurge.lol/mega/$anilistId/$episodeNum?category=$lang&start_at=$resume"
+                val response = infoService.getVideoStream(anilistId, episodeNum, apiSource)
+                if (!coroutineContext.isActive || generation != streamLoadGeneration) return
+                val streamSection = if (isDub) response?.dub else response?.sub
+                    ?: response?.sub ?: response?.dub
+                val direct = streamSection?.streams.orEmpty().filter { stream ->
+                    isDirectPlayableMediaUrl(stream.url)
+                }
+                if (direct.isNotEmpty()) {
+                    println("[WatchVM] WEBVIEW server=$serverName → native player (${direct.size} streams)")
+                    DebugCaptureManager.log("WatchVM", "webview→native server=$serverName", "info")
+                    useNativePlayer = true
+                    // Fall through to MPV path (same getVideoStream will run again — acceptable).
+                } else if (preferNativeOnly) {
+                    println("[WatchVM] skip pure WEBVIEW server=$serverName — auto next")
+                    failedAutoServersThisEpisode.add(serverName.lowercase())
+                    tryNextServerAfterPlaybackFailure(currState.savedWatchPosition.coerceAtLeast(0.0))
+                    return
                 } else {
-                    val response = infoService.getVideoStream(anilistId, episodeNum, apiSource)
-                    if (!coroutineContext.isActive || generation != streamLoadGeneration) return
-                    val streamSection = if (isDub) response?.dub else response?.sub
-                        ?: response?.sub ?: response?.dub
-                    // Prefer an explicit embedUrl, then stream URL for iframe sources like Anikoto,
-                    // then episodeId (which many embed providers use as the iframe URL).
                     var embed = streamSection?.streams?.firstOrNull()?.embedUrl
                         ?: streamSection?.streams?.firstOrNull()?.url?.takeIf {
-                            it.startsWith(
-                                "http",
-                                ignoreCase = true
-                            )
+                            it.startsWith("http", ignoreCase = true) && !isDirectPlayableMediaUrl(it)
                         }
                         ?: streamSection?.episodeId?.takeIf { it.startsWith("http", ignoreCase = true) }
-
-                    // Flix (and flix-if) embed supports start_at, audio param, and autoplay.
-                    // - a=1 → English (dub), a=0 → Japanese (sub)
-                    // - autoplay=true → auto-play on load
                     if (embed != null) {
                         val lower = embed.lowercase()
                         if (lower.contains("flixcloud") || apiSource.contains("flix", ignoreCase = true)) {
-                            // Audio: dub=1, sub=0
                             embed += if (embed.contains("?")) "&a=${if (isDub) 1 else 0}" else "?a=${if (isDub) 1 else 0}"
                             embed += "&autoplay=true"
                             val r = currState.savedWatchPosition.coerceAtLeast(0.0).toInt()
-                            if (r > 0) {
-                                embed += "&start_at=$r"
-                            }
+                            if (r > 0) embed += "&start_at=$r"
                         }
+                        _uiState.update { state ->
+                            state.copy(
+                                isLoadingVideo = false,
+                                loadingMessage = null,
+                                embedUrl = embed,
+                                streamingData = com.r3ap3redit.anisurgex.data.models.StreamingData(embedUrl = embed),
+                                availableQualities = emptyList(),
+                                availableSubtitles = emptyList(),
+                                currentSubtitleUrl = null,
+                                offlinePath = null,
+                                currentServer = serverName,
+                            )
+                        }
+                        return
                     }
-                    embed
-                }
-                if (iframeUrl != null) {
-                    println("[WatchVM] webview server=$serverName embedUrl=$iframeUrl")
-                    DebugCaptureManager.log("WatchVM", "webview embed server=$serverName", "info")
-                    DebugCaptureManager.event("webview_loaded", "server=$serverName")
-                    _uiState.update { state ->
-                        state.copy(
-                            isLoadingVideo = false,
-                            loadingMessage = null,
-                            embedUrl = iframeUrl,
-                            streamingData = com.r3ap3redit.anisurgex.data.models.StreamingData(
-                                embedUrl = iframeUrl,
-                            ),
-                            availableQualities = emptyList(),
-                            availableSubtitles = emptyList(),
-                            currentSubtitleUrl = null,
-                            offlinePath = null,
-                        )
-                    }
-                } else {
-                    println("[WatchVM] webview server=$serverName — no embed URL found, falling back to mpv path")
-                    _uiState.update { it.copy(isLoadingVideo = false, loadingMessage = null, embedUrl = null) }
+                    failedAutoServersThisEpisode.add(serverName.lowercase())
+                    tryNextServerAfterPlaybackFailure(currState.savedWatchPosition.coerceAtLeast(0.0))
+                    return
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                println("[WatchVM] webview loadVideoStream error server=$serverName: ${e.message}")
-                DebugCaptureManager.log("WatchVM", "webview error server=$serverName: ${e.message}", "error")
-                if (generation == streamLoadGeneration) {
-                    _uiState.update { it.copy(isLoadingVideo = false, loadingMessage = null, embedUrl = null) }
+                println("[WatchVM] webview probe error server=$serverName: ${e.message}")
+                if (preferNativeOnly || !useNativePlayer) {
+                    failedAutoServersThisEpisode.add(serverName.lowercase())
+                    tryNextServerAfterPlaybackFailure(currState.savedWatchPosition.coerceAtLeast(0.0))
+                    return
                 }
             }
-            return
+            if (!useNativePlayer) return
+            // else: fall through to normal MPV path
         }
 
         // ── Normal mpv path — clear any stale embedUrl ───────────────────────
@@ -2336,6 +2347,34 @@ class WatchViewModel(
             } catch (e: Exception) {
                 e.printStackTrace()
             }
+        }
+    }
+
+    companion object {
+        /** True when URL looks like HLS/DASH/MP4 the native player can open. */
+        fun isDirectPlayableMediaUrl(url: String?): Boolean {
+            if (url.isNullOrBlank() || !url.startsWith("http", ignoreCase = true)) return false
+            val u = url.lowercase().substringBefore('?')
+            if (isHtmlPlayerPageUrl(url)) return false
+            return u.contains(".m3u8") ||
+                u.contains(".mpd") ||
+                u.endsWith(".mp4") ||
+                u.endsWith(".m4v") ||
+                u.contains("/hls/") ||
+                u.contains("playlist") ||
+                u.contains("master.m3u8") ||
+                u.contains("index.m3u8")
+        }
+
+        fun isHtmlPlayerPageUrl(url: String?): Boolean {
+            if (url.isNullOrBlank()) return false
+            val u = url.lowercase()
+            return u.contains("megaplay") ||
+                u.contains("meg.anisurge") ||
+                u.contains("flixcloud") ||
+                u.contains("/embed") ||
+                u.contains("player.html") ||
+                (u.contains("/e/") && !u.contains(".m3u8"))
         }
     }
 }

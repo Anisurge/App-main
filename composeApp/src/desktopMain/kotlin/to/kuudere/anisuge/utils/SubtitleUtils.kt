@@ -11,8 +11,11 @@ object SubtitleUtils {
      * Downloads and converts a subtitle URL to a local temp File.
      * The CALLER is responsible for deleting the file when done.
      * Do NOT use deleteOnExit() here — files must outlive short temp scopes on episode changes.
+     *
+     * [headers] must include stream Referer (e.g. megaplay.buzz) for anikoto-m3 / lostproject VTT —
+     * without it Cloudflare returns 403 HTML and captions never appear.
      */
-    fun prepareSubtitleFile(url: String): java.io.File? {
+    fun prepareSubtitleFile(url: String, headers: Map<String, String>? = null): java.io.File? {
         return try {
             val cleanUrl = url.lowercase().substringBefore('?')
             val ext = if (cleanUrl.endsWith(".sup") || url.lowercase().contains("format=sup")) ".sup" else ".ass"
@@ -23,9 +26,7 @@ object SubtitleUtils {
                 if (url.startsWith("file://")) {
                     java.io.File(java.net.URI(url)).copyTo(tmp, overwrite = true)
                 } else {
-                    val conn = java.net.URL(url).openConnection()
-                    conn.setRequestProperty("User-Agent", "Mozilla/5.0")
-                    conn.getInputStream().use { it.copyTo(tmp.outputStream()) }
+                    openUrlConnection(url, headers).getInputStream().use { it.copyTo(tmp.outputStream()) }
                 }
                 println("[SubtitleUtils] Prepared PGS subtitle → ${tmp.absolutePath}")
                 return tmp
@@ -34,9 +35,16 @@ object SubtitleUtils {
             val content = if (url.startsWith("file://")) {
                 java.io.File(java.net.URI(url)).readText()
             } else {
-                val conn = java.net.URL(url).openConnection()
-                conn.setRequestProperty("User-Agent", "Mozilla/5.0")
-                conn.getInputStream().bufferedReader().readText()
+                openUrlConnection(url, headers).getInputStream().bufferedReader().readText()
+            }
+
+            val head = content.trimStart().take(80)
+            if (head.startsWith("<!", ignoreCase = true) ||
+                head.contains("<html", ignoreCase = true)
+            ) {
+                println("[SubtitleUtils] got HTML error page (missing Referer?) for ${url.take(80)}")
+                tmp.delete()
+                return null
             }
 
             val format = detectFormat(url, content)
@@ -46,6 +54,15 @@ object SubtitleUtils {
                 SubtitleFormat.VTT -> vttToAss(content)
                 SubtitleFormat.PGS -> { tmp.delete(); return null }
                 SubtitleFormat.UNKNOWN -> { tmp.delete(); return null }
+            }
+
+            if (!assContent.contains("Dialogue:", ignoreCase = true) &&
+                format != SubtitleFormat.ASS
+            ) {
+                // Empty conversion (bad download) — don't load a blank track.
+                if (!assContent.lineSequence().any { it.startsWith("Dialogue:") }) {
+                    println("[SubtitleUtils] no dialogue cues after convert ($format)")
+                }
             }
 
             tmp.writeText(assContent)
@@ -58,7 +75,26 @@ object SubtitleUtils {
     }
 
     /** Convenience wrapper returning the absolute path (legacy callers). */
-    fun prepareSubtitle(url: String): String? = prepareSubtitleFile(url)?.absolutePath
+    fun prepareSubtitle(url: String, headers: Map<String, String>? = null): String? =
+        prepareSubtitleFile(url, headers)?.absolutePath
+
+    private fun openUrlConnection(url: String, headers: Map<String, String>?): java.net.URLConnection {
+        val conn = java.net.URL(url).openConnection()
+        val ua = headers?.entries?.firstOrNull { it.key.equals("User-Agent", ignoreCase = true) }?.value
+            ?: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+        conn.setRequestProperty("User-Agent", ua)
+        // lostproject / mewstream softsubs require stream Referer (megaplay.buzz). Do not invent Origin.
+        var referer = headers?.entries?.firstOrNull { it.key.equals("Referer", ignoreCase = true) }?.value
+        if (referer.isNullOrBlank() && url.contains("lostproject", ignoreCase = true)) {
+            referer = "https://megaplay.buzz/"
+        }
+        referer?.let { conn.setRequestProperty("Referer", it) }
+        headers?.entries?.firstOrNull { it.key.equals("Origin", ignoreCase = true) }?.value
+            ?.let { conn.setRequestProperty("Origin", it) }
+        conn.connectTimeout = 15_000
+        conn.readTimeout = 30_000
+        return conn
+    }
 
     private fun assHeader() = """[Script Info]
 ScriptType: v4.00+

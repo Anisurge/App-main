@@ -3,7 +3,6 @@ package com.r3ap3redit.anisurgex.screens.tv
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,8 +21,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.filled.PlayArrow
@@ -32,9 +34,7 @@ import androidx.compose.material.icons.outlined.Bookmarks
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -48,10 +48,21 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
@@ -64,30 +75,13 @@ import com.r3ap3redit.anisurgex.screens.search.SearchViewModel
 import com.r3ap3redit.anisurgex.screens.watchlist.WatchlistViewModel
 import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.ui.AnimeCard
+import com.r3ap3redit.anisurgex.ui.TvTheme
 import com.r3ap3redit.anisurgex.ui.tvFocusableClick
 
 private enum class TvTab {
     Home,
     Search,
     Watchlist,
-}
-
-/** Compact TV scale — phone-sized cards look huge on 10-foot UI density. */
-private object TvDimens {
-    val railWidth = 108.dp
-    val railBtnHeight = 44.dp
-    val contentPadH = 18.dp
-    val contentPadV = 12.dp
-    val heroWidth = 620.dp
-    val heroHeight = 200.dp
-    val continueWidth = 260.dp
-    val cardWidth = 128.dp
-    val shelfGap = 10.dp
-    val rowGap = 14.dp
-    val titleSp = 18.sp
-    val heroTitleSp = 22.sp
-    val bodySp = 12.sp
-    val hintSp = 11.sp
 }
 
 @Composable
@@ -98,6 +92,9 @@ fun TvAppShell(
     onAnimeClick: (String) -> Unit,
     onWatchClick: (String, String, Int, String?, Double?) -> Unit,
     onLogout: () -> Unit,
+    onViewContinueWatchingMore: () -> Unit = {},
+    onViewLatestEpisodesMore: () -> Unit = {},
+    onViewNewOnAppMore: () -> Unit = {},
 ) {
     val homeState by homeViewModel.uiState.collectAsState()
     val searchState by searchViewModel.uiState.collectAsState()
@@ -113,46 +110,74 @@ fun TvAppShell(
     val contentFocus = remember { FocusRequester() }
 
     LaunchedEffect(Unit) {
+        // Start on rail; content takes over once data is ready (see TvHomeTab).
         runCatching { homeRailFocus.requestFocus() }
         homeViewModel.refresh(force = true)
         homeViewModel.refreshContinueWatching()
         watchlistViewModel.refresh()
     }
 
-    Row(
+    // Search / Watchlist: content entry is always mounted — park focus there on tab switch.
+    // Home waits for data (TvHomeTab LaunchedEffect) so we don't request an unbound requester.
+    LaunchedEffect(currentTab) {
+        if (currentTab == TvTab.Home) return@LaunchedEffect
+        kotlinx.coroutines.delay(100)
+        runCatching { contentFocus.requestFocus() }
+    }
+
+    Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(AppColors.background),
+            .background(TvTheme.pageBackground()),
     ) {
-        TvRail(
-            currentTab = currentTab,
-            onTabSelected = { currentTab = it },
-            onLogout = onLogout,
-            homeFocus = homeRailFocus,
-            searchFocus = searchRailFocus,
-            watchlistFocus = watchlistRailFocus,
-            logoutFocus = logoutRailFocus,
-            contentFocus = contentFocus,
-        )
-
+        // Soft ambient vignette (Apple TV depth)
         Box(
-            modifier = Modifier
-                .width(1.dp)
-                .fillMaxHeight()
-                .background(AppColors.border),
+            Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.radialGradient(
+                        colors = listOf(
+                            AppColors.accent.copy(alpha = 0.06f),
+                            Color.Transparent,
+                        ),
+                        radius = 1400f,
+                    )
+                )
+        )
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        0f to Color.Black.copy(alpha = 0.15f),
+                        0.5f to Color.Transparent,
+                        1f to Color.Black.copy(alpha = 0.4f),
+                    )
+                )
         )
 
-        Column(
+        Row(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = TvDimens.contentPadH, vertical = TvDimens.contentPadV),
+                .padding(
+                    start = 20.dp,
+                    top = TvTheme.overscanV,
+                    bottom = TvTheme.overscanV,
+                    end = TvTheme.overscanH,
+                ),
         ) {
-            Text(
-                text = "White outline = focused · OK opens · ← back to menu · → into content",
-                color = AppColors.textMuted,
-                fontSize = TvDimens.hintSp,
-                modifier = Modifier.padding(bottom = 8.dp),
+            TvRail(
+                currentTab = currentTab,
+                onTabSelected = { currentTab = it },
+                onLogout = onLogout,
+                homeFocus = homeRailFocus,
+                searchFocus = searchRailFocus,
+                watchlistFocus = watchlistRailFocus,
+                logoutFocus = logoutRailFocus,
+                contentFocus = contentFocus,
             )
+
+            Spacer(Modifier.width(TvTheme.contentGap))
 
             Box(
                 modifier = Modifier
@@ -166,6 +191,9 @@ fun TvAppShell(
                         railFocus = homeRailFocus,
                         onAnimeClick = onAnimeClick,
                         onWatchClick = onWatchClick,
+                        onViewContinueWatchingMore = onViewContinueWatchingMore,
+                        onViewLatestEpisodesMore = onViewLatestEpisodesMore,
+                        onViewNewOnAppMore = onViewNewOnAppMore,
                     )
 
                     TvTab.Search -> TvSearchTab(
@@ -207,27 +235,29 @@ private fun TvRail(
 ) {
     Column(
         modifier = Modifier
-            .width(TvDimens.railWidth)
+            .width(TvTheme.railWidth)
             .fillMaxHeight()
-            .background(AppColors.background)
-            .padding(horizontal = 10.dp, vertical = 14.dp)
+            .clip(RoundedCornerShape(TvTheme.railRadius))
+            .background(TvTheme.glassFill())
+            .border(1.dp, TvTheme.glassBorder(), RoundedCornerShape(TvTheme.railRadius))
+            .padding(vertical = 20.dp, horizontal = 12.dp)
             .focusGroup(),
         verticalArrangement = Arrangement.SpaceBetween,
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Column(
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(TvTheme.railGap),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
-                text = "AniSuge",
-                color = AppColors.text,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(bottom = 8.dp),
+                text = "A",
+                color = AppColors.accent,
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Black,
+                modifier = Modifier.padding(bottom = 16.dp),
             )
 
-            // Right from ANY rail item jumps into content — not only Logout.
-            TvRailButton(
+            TvRailIconButton(
                 label = "Home",
                 icon = Icons.Outlined.Home,
                 selected = currentTab == TvTab.Home,
@@ -238,8 +268,7 @@ private fun TvRail(
                 },
                 onClick = { onTabSelected(TvTab.Home) },
             )
-
-            TvRailButton(
+            TvRailIconButton(
                 label = "Search",
                 icon = Icons.Default.Search,
                 selected = currentTab == TvTab.Search,
@@ -251,8 +280,7 @@ private fun TvRail(
                 },
                 onClick = { onTabSelected(TvTab.Search) },
             )
-
-            TvRailButton(
+            TvRailIconButton(
                 label = "List",
                 icon = Icons.Outlined.Bookmarks,
                 selected = currentTab == TvTab.Watchlist,
@@ -266,7 +294,7 @@ private fun TvRail(
             )
         }
 
-        TvRailButton(
+        TvRailIconButton(
             label = "Logout",
             icon = Icons.AutoMirrored.Outlined.Logout,
             selected = false,
@@ -281,35 +309,59 @@ private fun TvRail(
 }
 
 @Composable
-private fun TvRailButton(
+private fun TvRailIconButton(
     label: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     selected: Boolean,
     focusRequester: FocusRequester? = null,
     focusProps: (androidx.compose.ui.focus.FocusProperties.() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
-    val bgColor = if (selected) AppColors.surfaceVariant else Color.Transparent
-    val borderColor = if (selected) AppColors.border else Color.Transparent
+    var focused by remember { mutableStateOf(false) }
+    val shape = CircleShape
+    val bg = when {
+        focused -> Color.White.copy(alpha = 0.18f)
+        selected -> TvTheme.selectedFill()
+        else -> Color.Transparent
+    }
 
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(TvDimens.railBtnHeight)
-            .background(bgColor, RoundedCornerShape(10.dp))
-            .border(1.dp, borderColor, RoundedCornerShape(10.dp))
-            .tvFocusableClick(
-                shape = RoundedCornerShape(10.dp),
-                focusRequester = focusRequester,
-                focusProps = focusProps,
-                onClick = onClick,
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            modifier = Modifier
+                .size(TvTheme.railItemSize)
+                .clip(shape)
+                .background(bg, shape)
+                .onFocusChanged { focused = it.isFocused }
+                .tvFocusableClick(
+                    shape = shape,
+                    focusRequester = focusRequester,
+                    focusProps = focusProps,
+                    scaleOnFocus = 1.12f,
+                    onClick = onClick,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                icon,
+                contentDescription = label,
+                tint = when {
+                    focused -> Color.White
+                    selected -> AppColors.accent
+                    else -> AppColors.text.copy(alpha = 0.75f)
+                },
+                modifier = Modifier.size(TvTheme.railIcon),
             )
-            .padding(horizontal = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(icon, contentDescription = null, tint = AppColors.text, modifier = Modifier.size(18.dp))
-        Text(label, color = AppColors.text, fontSize = 13.sp)
+        }
+        if (focused || selected) {
+            Spacer(Modifier.height(6.dp))
+            Text(
+                label,
+                color = if (focused) Color.White else AppColors.textMuted,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+            )
+        }
     }
 }
 
@@ -320,37 +372,79 @@ private fun TvHomeTab(
     railFocus: FocusRequester,
     onAnimeClick: (String) -> Unit,
     onWatchClick: (String, String, Int, String?, Double?) -> Unit,
+    onViewContinueWatchingMore: () -> Unit = {},
+    onViewLatestEpisodesMore: () -> Unit = {},
+    onViewNewOnAppMore: () -> Unit = {},
 ) {
     val preferDub by com.r3ap3redit.anisurgex.AppComponent.settingsStore.defaultLangFlow.collectAsState(initial = false)
     val preferredWatchLang = if (preferDub) "dub" else "sub"
 
     if (state.isLoading && state.latestAired.isEmpty()) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(color = Color.White)
+            CircularProgressIndicator(color = Color.White.copy(alpha = 0.9f), strokeWidth = 2.5.dp)
         }
         return
     }
 
+    // Content is ready — move D-pad from rail into first Featured / shelf card.
+    val contentReady = state.latestAired.isNotEmpty() ||
+        state.continueWatching.isNotEmpty() ||
+        state.trendingWeek.isNotEmpty()
+    LaunchedEffect(contentReady) {
+        if (!contentReady) return@LaunchedEffect
+        kotlinx.coroutines.delay(120)
+        runCatching { contentFocus.requestFocus() }
+    }
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(TvDimens.rowGap),
-        contentPadding = PaddingValues(bottom = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(TvTheme.contentGap),
+        contentPadding = PaddingValues(bottom = 56.dp),
     ) {
-        val heroItems = state.latestAired.take(6)
+        // Prefer trending for Featured, fall back to latest.
+        val heroPool = when {
+            state.trendingWeek.isNotEmpty() -> state.trendingWeek
+            state.latestAired.isNotEmpty() -> state.latestAired
+            else -> state.newOnSite
+        }
+        val heroItems = heroPool.take(10)
         val heroItem = heroItems.firstOrNull()
         if (heroItems.isNotEmpty()) {
             item {
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    items(heroItems.size) { index ->
-                        val item = heroItems[index]
-                        TvHero(
-                            item = item,
-                            focusRequester = if (index == 0) contentFocus else null,
-                            railFocus = railFocus,
-                            onClick = { onAnimeClick(item.activeSlug) },
-                        )
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.Bottom,
+                    ) {
+                        Column {
+                            Text(
+                                "TODAY ON ANISURGE",
+                                color = AppColors.accent,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.6.sp,
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                "Featured",
+                                color = Color.White,
+                                fontSize = TvTheme.title,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                    }
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                        items(heroItems.size) { index ->
+                            val item = heroItems[index]
+                            TvHero(
+                                item = item,
+                                focusRequester = if (index == 0) contentFocus else null,
+                                leftEdge = index == 0,
+                                railFocus = railFocus,
+                                onClick = { onAnimeClick(item.activeSlug) },
+                            )
+                        }
                     }
                 }
             }
@@ -358,25 +452,27 @@ private fun TvHomeTab(
 
         val visibleRows = state.layout.rows.filter { it.visible && it.id in RowId.TV_SUPPORTED }
         var firstShelf = true
+        fun shelfFocus(): FocusRequester? =
+            if (heroItem == null && firstShelf) contentFocus else null
+
         visibleRows.forEach { layoutRow ->
             when (layoutRow.id) {
                 RowId.CONTINUE_WATCHING -> if (state.continueWatching.isNotEmpty()) {
                     item {
-                        Text(
-                            "Continue",
-                            color = Color.White,
-                            fontSize = TvDimens.titleSp,
-                            fontWeight = FontWeight.Bold,
+                        TvSectionLabel(
+                            text = "Continue Watching",
+                            onSeeAll = onViewContinueWatchingMore,
                         )
                     }
                     item {
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(TvDimens.shelfGap)) {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(TvTheme.shelfGap)) {
                             items(state.continueWatching.size) { index ->
                                 val item = state.continueWatching[index]
                                 val isEntry = index == 0 && heroItem == null && firstShelf
                                 TvContinueWatchingCard(
                                     item = item,
                                     focusRequester = if (isEntry) contentFocus else null,
+                                    leftEdge = index == 0,
                                     railFocus = railFocus,
                                     onClick = {
                                         onWatchClick(
@@ -398,19 +494,137 @@ private fun TvHomeTab(
                 RowId.LATEST_EPISODES -> if (state.latestAired.isNotEmpty()) {
                     item {
                         TvAnimeShelf(
-                            title = "Latest",
+                            title = "Latest Episodes",
                             items = state.latestAired,
-                            focusRequester = if (heroItem == null && firstShelf) contentFocus else null,
+                            focusRequester = shelfFocus(),
                             railFocus = railFocus,
                             showLatestLangBadge = true,
+                            onSeeAll = onViewLatestEpisodesMore,
                             onAnimeClick = onAnimeClick,
                         )
                     }
                     firstShelf = false
                 }
-                RowId.NEW_ON_APP, RowId.UPCOMING,
-                RowId.TRENDING_WEEK, RowId.NEW_SEASONS,
-                RowId.RECOMMENDED, RowId.HIDDEN_GEMS -> Unit
+                RowId.TRENDING_WEEK -> if (state.trendingWeek.isNotEmpty()) {
+                    item {
+                        TvAnimeShelf(
+                            title = "Trending",
+                            items = state.trendingWeek,
+                            focusRequester = shelfFocus(),
+                            railFocus = railFocus,
+                            onAnimeClick = onAnimeClick,
+                        )
+                    }
+                    firstShelf = false
+                }
+                RowId.NEW_SEASONS -> if (state.newSeasons.isNotEmpty()) {
+                    item {
+                        TvAnimeShelf(
+                            title = "New Seasons",
+                            items = state.newSeasons,
+                            focusRequester = shelfFocus(),
+                            railFocus = railFocus,
+                            onAnimeClick = onAnimeClick,
+                        )
+                    }
+                    firstShelf = false
+                }
+                RowId.NEW_ON_APP -> if (state.newOnSite.isNotEmpty()) {
+                    item {
+                        TvAnimeShelf(
+                            title = "New on Anisurge",
+                            items = state.newOnSite,
+                            focusRequester = shelfFocus(),
+                            railFocus = railFocus,
+                            onSeeAll = onViewNewOnAppMore,
+                            onAnimeClick = onAnimeClick,
+                        )
+                    }
+                    firstShelf = false
+                }
+                RowId.RECOMMENDED -> if (state.recommended.isNotEmpty()) {
+                    item {
+                        TvAnimeShelf(
+                            title = "Recommended",
+                            items = state.recommended,
+                            focusRequester = shelfFocus(),
+                            railFocus = railFocus,
+                            onAnimeClick = onAnimeClick,
+                        )
+                    }
+                    firstShelf = false
+                }
+                RowId.UPCOMING -> if (state.upcoming.isNotEmpty()) {
+                    item {
+                        TvAnimeShelf(
+                            title = "Upcoming",
+                            items = state.upcoming,
+                            focusRequester = shelfFocus(),
+                            railFocus = railFocus,
+                            onAnimeClick = onAnimeClick,
+                        )
+                    }
+                    firstShelf = false
+                }
+                RowId.HIDDEN_GEMS -> if (state.hiddenGems.isNotEmpty()) {
+                    item {
+                        TvAnimeShelf(
+                            title = "Hidden Gems",
+                            items = state.hiddenGems,
+                            focusRequester = shelfFocus(),
+                            railFocus = railFocus,
+                            onAnimeClick = onAnimeClick,
+                        )
+                    }
+                    firstShelf = false
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TvSectionLabel(
+    text: String,
+    onSeeAll: (() -> Unit)? = null,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 4.dp, end = 8.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text,
+            color = Color.White,
+            fontSize = TvTheme.section,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = (-0.3).sp,
+        )
+        if (onSeeAll != null) {
+            val shape = RoundedCornerShape(TvTheme.pillRadius)
+            Row(
+                modifier = Modifier
+                    .clip(shape)
+                    .background(Color.White.copy(alpha = 0.08f))
+                    .tvFocusableClick(shape = shape, onClick = onSeeAll)
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    "See all",
+                    color = Color.White.copy(alpha = 0.85f),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    "›",
+                    color = Color.White.copy(alpha = 0.85f),
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                )
             }
         }
     }
@@ -420,21 +634,27 @@ private fun TvHomeTab(
 private fun TvHero(
     item: AnimeItem,
     focusRequester: FocusRequester?,
+    leftEdge: Boolean,
     railFocus: FocusRequester,
     onClick: () -> Unit,
 ) {
     val bannerUrl = item.bannerUrl ?: item.imageUrl
     val title = item.displayTitle.ifBlank { item.english.ifBlank { item.romaji.ifBlank { "Anime" } } }
+    val shape = RoundedCornerShape(TvTheme.panelRadius)
 
     Box(
         modifier = Modifier
-            .width(TvDimens.heroWidth)
-            .height(TvDimens.heroHeight)
-            .clip(RoundedCornerShape(14.dp))
+            .width(TvTheme.heroWidth)
+            .height(TvTheme.heroHeight)
+            .clip(shape)
             .tvFocusableClick(
-                shape = RoundedCornerShape(14.dp),
+                shape = shape,
                 focusRequester = focusRequester,
-                focusProps = { left = railFocus },
+                // Only the first hero jumps left to the rail; others move between heroes.
+                focusProps = if (leftEdge) {
+                    { left = railFocus }
+                } else null,
+                scaleOnFocus = 1.04f,
                 onClick = onClick,
             ),
     ) {
@@ -444,57 +664,46 @@ private fun TvHero(
             modifier = Modifier.fillMaxSize(),
             contentScale = ContentScale.Crop,
         )
+        Box(Modifier.fillMaxSize().background(TvTheme.heroScrim()))
         Box(
-            modifier = Modifier
+            Modifier
                 .fillMaxSize()
-                .background(
-                    Brush.horizontalGradient(
-                        listOf(
-                            Color.Black.copy(alpha = 0.78f),
-                            Color.Black.copy(alpha = 0.35f),
-                            Color.Transparent,
-                        )
-                    )
-                )
+                .background(TvTheme.bottomFade())
         )
         Column(
             modifier = Modifier
                 .align(Alignment.BottomStart)
-                .padding(16.dp)
-                .widthIn(max = 420.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+                .padding(28.dp)
+                .widthIn(max = 480.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
                 text = title,
-                color = AppColors.text,
-                fontSize = TvDimens.heroTitleSp,
+                color = Color.White,
+                fontSize = TvTheme.display,
                 fontWeight = FontWeight.Bold,
-                lineHeight = 26.sp,
+                lineHeight = 40.sp,
                 maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
             Row(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier
+                    .background(Color.White, RoundedCornerShape(TvTheme.pillRadius))
+                    .padding(horizontal = 18.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Row(
-                    modifier = Modifier
-                        .background(AppColors.accent, RoundedCornerShape(999.dp))
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Icon(
-                        Icons.Default.PlayArrow,
-                        contentDescription = null,
-                        tint = AppColors.onAccent,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Text("Open", color = AppColors.onAccent, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
-                }
+                Icon(
+                    Icons.Default.PlayArrow,
+                    contentDescription = null,
+                    tint = Color.Black,
+                    modifier = Modifier.size(20.dp),
+                )
                 Text(
-                    text = "OK to open",
-                    color = AppColors.textMuted,
-                    fontSize = TvDimens.hintSp,
+                    "Open",
+                    color = Color.Black,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = TvTheme.caption,
                 )
             }
         }
@@ -505,30 +714,32 @@ private fun TvHero(
 private fun TvContinueWatchingCard(
     item: com.r3ap3redit.anisurgex.data.models.ContinueWatchingItem,
     focusRequester: FocusRequester? = null,
+    leftEdge: Boolean = false,
     railFocus: FocusRequester? = null,
     onClick: () -> Unit,
 ) {
     val title = item.resolveDisplayTitle()
     val progressFrac = if (item.duration > 0) (item.progress / item.duration).toFloat().coerceIn(0f, 1f) else 0f
+    val shape = RoundedCornerShape(TvTheme.cardRadius)
 
     Column(
         modifier = Modifier
-            .width(TvDimens.continueWidth)
+            .width(TvTheme.continueWidth)
             .tvFocusableClick(
-                shape = RoundedCornerShape(12.dp),
+                shape = shape,
                 focusRequester = focusRequester,
-                focusProps = if (railFocus != null) {
+                focusProps = if (leftEdge && railFocus != null) {
                     { left = railFocus }
                 } else null,
                 onClick = onClick,
             ),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(16f / 9f)
-                .clip(RoundedCornerShape(12.dp))
+                .height(TvTheme.continueHeight)
+                .clip(shape)
                 .background(AppColors.surface),
         ) {
             AsyncImage(
@@ -537,42 +748,41 @@ private fun TvContinueWatchingCard(
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop,
             )
-            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.16f)))
-
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.18f)))
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .fillMaxWidth()
                     .height(4.dp)
-                    .background(Color.White.copy(alpha = 0.20f)),
+                    .background(Color.White.copy(alpha = 0.18f)),
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth(progressFrac)
                         .height(4.dp)
-                        .background(AppColors.accent),
+                        .background(Color.White),
                 )
             }
-
             Text(
                 text = "EP ${item.displayEpisode}",
                 color = Color.White,
-                fontSize = 11.sp,
+                fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(start = 8.dp, bottom = 8.dp)
-                    .background(Color.Black.copy(alpha = 0.62f), RoundedCornerShape(8.dp))
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                    .align(Alignment.TopStart)
+                    .padding(10.dp)
+                    .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(8.dp))
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
             )
         }
 
         Text(
             text = title,
-            color = Color.White,
-            fontSize = 13.sp,
+            color = AppColors.text,
+            fontSize = TvTheme.body,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -584,32 +794,25 @@ private fun TvAnimeShelf(
     railFocus: FocusRequester,
     focusRequester: FocusRequester? = null,
     showLatestLangBadge: Boolean = false,
+    onSeeAll: (() -> Unit)? = null,
     onAnimeClick: (String) -> Unit,
 ) {
     if (items.isEmpty()) return
 
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(title, color = Color.White, fontSize = TvDimens.titleSp, fontWeight = FontWeight.Bold)
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(TvDimens.shelfGap)) {
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        TvSectionLabel(text = title, onSeeAll = onSeeAll)
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(TvTheme.shelfGap)) {
             items(items.size) { index ->
                 val anime = items[index]
                 AnimeCard(
                     item = anime,
                     compact = true,
-                    modifier = Modifier
-                        .width(TvDimens.cardWidth)
-                        .then(
-                            if (focusRequester != null && index == 0) {
-                                Modifier
-                                    .focusRequester(focusRequester)
-                                    .focusProperties { left = railFocus }
-                            } else if (index == 0) {
-                                Modifier.focusProperties { left = railFocus }
-                            } else {
-                                Modifier
-                            }
-                        ),
+                    modifier = Modifier.width(TvTheme.posterWidth),
                     showLatestLangBadge = showLatestLangBadge,
+                    focusRequester = if (index == 0) focusRequester else null,
+                    focusProps = if (index == 0) {
+                        { left = railFocus }
+                    } else null,
                     onClick = { onAnimeClick(anime.activeSlug) },
                 )
             }
@@ -627,55 +830,233 @@ private fun TvSearchTab(
     railFocus: FocusRequester,
     onAnimeClick: (String) -> Unit,
 ) {
+    val searchBtnFocus = remember { FocusRequester() }
+    val firstResultFocus = remember { FocusRequester() }
+    var fieldFocused by remember { mutableStateOf(false) }
+    val hasResults = state.results.isNotEmpty()
+
+    // After results arrive, park on first poster for one-click browse.
+    LaunchedEffect(state.results.firstOrNull()?.activeSlug, state.isLoading) {
+        if (!state.isLoading && hasResults) {
+            kotlinx.coroutines.delay(80)
+            // Keep field focused if user is still typing — only jump when results just loaded
+            // and field is empty of focus intent is to browse. Prefer leaving focus on field;
+            // ↓ from field uses firstResultFocus via focusProps.down.
+        }
+    }
+
     Column(modifier = Modifier.fillMaxSize()) {
-        Text("Search", color = Color.White, fontSize = TvDimens.titleSp, fontWeight = FontWeight.Bold)
-        Spacer(modifier = Modifier.height(8.dp))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.10f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Default.Search,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+            Column {
+                Text(
+                    "Search",
+                    color = Color.White,
+                    fontSize = TvTheme.title,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    "Type · OK search · ↓ results · ← rail",
+                    color = Color.White.copy(alpha = 0.4f),
+                    fontSize = 12.sp,
+                )
+            }
+        }
+        Spacer(Modifier.height(20.dp))
+
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            OutlinedTextField(
+            val fieldShape = RoundedCornerShape(18.dp)
+            BasicTextField(
                 value = query,
                 onValueChange = onQueryChange,
                 singleLine = true,
-                label = { Text("Title") },
+                textStyle = TextStyle(
+                    color = Color.White,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Medium,
+                ),
+                cursorBrush = SolidColor(Color.White),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { onSearch() }),
                 modifier = Modifier
                     .weight(1f)
+                    .height(58.dp)
                     .focusRequester(contentFocus)
-                    .focusProperties { left = railFocus },
+                    .focusProperties {
+                        left = railFocus
+                        right = searchBtnFocus
+                        if (hasResults) down = firstResultFocus
+                    }
+                    .onFocusChanged { fieldFocused = it.isFocused }
+                    .onPreviewKeyEvent { event ->
+                        if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                        when (event.key) {
+                            Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> {
+                                onSearch()
+                                true
+                            }
+                            else -> false
+                        }
+                    }
+                    .clip(fieldShape)
+                    .background(Color.White.copy(alpha = 0.10f), fieldShape)
+                    .border(
+                        width = if (fieldFocused) TvTheme.focusBorder else 1.dp,
+                        color = if (fieldFocused) TvTheme.focusRingColor() else Color.White.copy(alpha = 0.12f),
+                        shape = fieldShape,
+                    )
+                    .padding(horizontal = 20.dp),
+                decorationBox = { inner ->
+                    Row(
+                        Modifier.fillMaxSize(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Icon(
+                            Icons.Default.Search,
+                            contentDescription = null,
+                            tint = Color.White.copy(alpha = 0.45f),
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                            if (query.isEmpty()) {
+                                Text(
+                                    "Search titles, studios…",
+                                    color = Color.White.copy(alpha = 0.4f),
+                                    fontSize = 18.sp,
+                                )
+                            }
+                            inner()
+                        }
+                    }
+                },
             )
-            TextButton(
-                onClick = onSearch,
+            Box(
                 modifier = Modifier
-                    .height(48.dp)
-                    .tvFocusableClick(shape = RoundedCornerShape(8.dp), onClick = onSearch),
+                    .height(58.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(Color.White)
+                    .tvFocusableClick(
+                        shape = RoundedCornerShape(18.dp),
+                        focusRequester = searchBtnFocus,
+                        focusProps = {
+                            left = contentFocus
+                            if (hasResults) down = firstResultFocus
+                        },
+                        scaleOnFocus = 1.06f,
+                        onClick = onSearch,
+                    )
+                    .padding(horizontal = 30.dp),
+                contentAlignment = Alignment.Center,
             ) {
-                Text("Search")
+                Text(
+                    "Search",
+                    color = Color.Black,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp,
+                )
             }
         }
-        Spacer(modifier = Modifier.height(12.dp))
 
-        if (state.isLoading && state.results.isEmpty()) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = Color.White)
+        Spacer(Modifier.height(18.dp))
+
+        when {
+            state.isLoading && state.results.isEmpty() -> {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        CircularProgressIndicator(color = Color.White, strokeWidth = 2.5.dp)
+                        Spacer(Modifier.height(14.dp))
+                        Text("Searching…", color = Color.White.copy(alpha = 0.5f), fontSize = 14.sp)
+                    }
+                }
             }
-        } else {
-            LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = 120.dp),
-                modifier = Modifier.fillMaxSize(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                contentPadding = PaddingValues(bottom = 32.dp),
-            ) {
-                items(state.results.size) { index ->
-                    val anime = state.results[index]
-                    AnimeCard(
-                        item = anime,
-                        compact = true,
-                        modifier = Modifier.fillMaxWidth(),
-                        onClick = { onAnimeClick(anime.activeSlug) },
-                    )
+            state.results.isEmpty() -> {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(
+                            Icons.Default.Search,
+                            contentDescription = null,
+                            tint = Color.White.copy(alpha = 0.2f),
+                            modifier = Modifier.size(48.dp),
+                        )
+                        Spacer(Modifier.height(14.dp))
+                        Text(
+                            if (query.isBlank()) "Search your next watch" else "No matches for “$query”",
+                            color = Color.White.copy(alpha = 0.55f),
+                            fontSize = TvTheme.body,
+                            fontWeight = FontWeight.Medium,
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            if (query.isBlank()) "Use the remote keyboard, then press OK" else "Try another title",
+                            color = Color.White.copy(alpha = 0.35f),
+                            fontSize = 13.sp,
+                        )
+                    }
+                }
+            }
+            else -> {
+                Text(
+                    "${state.results.size} results",
+                    color = Color.White.copy(alpha = 0.45f),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(bottom = 12.dp),
+                )
+                val approxCols = 6
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(minSize = TvTheme.posterWidth),
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalArrangement = Arrangement.spacedBy(TvTheme.shelfGap),
+                    verticalArrangement = Arrangement.spacedBy(TvTheme.shelfGap),
+                    contentPadding = PaddingValues(bottom = 48.dp),
+                ) {
+                    items(state.results.size) { index ->
+                        val anime = state.results[index]
+                        val isFirstCol = index % approxCols == 0
+                        AnimeCard(
+                            item = anime,
+                            compact = true,
+                            modifier = Modifier.fillMaxWidth(),
+                            focusRequester = if (index == 0) firstResultFocus else null,
+                            focusProps = when {
+                                isFirstCol && index == 0 -> {
+                                    {
+                                        left = railFocus
+                                        up = contentFocus
+                                    }
+                                }
+                                isFirstCol -> {
+                                    { left = railFocus }
+                                }
+                                index < approxCols -> {
+                                    { up = contentFocus }
+                                }
+                                else -> null
+                            },
+                            onClick = { onAnimeClick(anime.activeSlug) },
+                        )
+                    }
                 }
             }
         }
@@ -698,67 +1079,176 @@ private fun TvWatchlistTab(
         "PAUSED" to "PAUSED",
         "DROPPED" to "DROPPED",
     )
+    val firstGridFocus = remember { FocusRequester() }
+    val folderRequesters = remember { List(folders.size) { FocusRequester() } }
+    val hasItems = state.items.isNotEmpty()
 
     Column(modifier = Modifier.fillMaxSize()) {
-        Text("Watchlist", color = Color.White, fontSize = TvDimens.titleSp, fontWeight = FontWeight.Bold)
-        Spacer(modifier = Modifier.height(8.dp))
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.10f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Outlined.Bookmarks,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+            Column {
+                Text(
+                    "My List",
+                    color = Color.White,
+                    fontSize = TvTheme.title,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    "← → folders · ↓ posters · ← rail",
+                    color = Color.White.copy(alpha = 0.4f),
+                    fontSize = 12.sp,
+                )
+            }
+            Spacer(Modifier.weight(1f))
+            if (hasItems) {
+                Text(
+                    "${state.items.size}",
+                    color = Color.White.copy(alpha = 0.5f),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier
+                        .background(Color.White.copy(alpha = 0.08f), RoundedCornerShape(999.dp))
+                        .padding(horizontal = 14.dp, vertical = 6.dp),
+                )
+            }
+        }
+        Spacer(Modifier.height(18.dp))
+
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             items(folders.size) { index ->
                 val (label, apiFolder) = folders[index]
-                val selected = state.selectedFolder.equals(label, ignoreCase = true)
+                val selected = state.selectedFolder.equals(label, ignoreCase = true) ||
+                    (label == "All lists" && state.selectedFolder.equals("All", ignoreCase = true))
+                val display = when (label) {
+                    "All lists" -> "All"
+                    else -> label.lowercase().replaceFirstChar { it.uppercase() }
+                }
+                val shape = RoundedCornerShape(TvTheme.pillRadius)
                 Text(
-                    text = label,
+                    text = display,
                     color = if (selected) Color.Black else Color.White,
-                    fontSize = 12.sp,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
                     modifier = Modifier
                         .background(
-                            if (selected) Color.White else Color.White.copy(alpha = 0.08f),
-                            RoundedCornerShape(999.dp),
+                            if (selected) Color.White else Color.White.copy(alpha = 0.10f),
+                            shape,
+                        )
+                        .border(
+                            width = if (selected) 0.dp else 1.dp,
+                            color = Color.White.copy(alpha = 0.12f),
+                            shape = shape,
                         )
                         .tvFocusableClick(
-                            shape = RoundedCornerShape(999.dp),
-                            focusRequester = if (index == 0) contentFocus else null,
-                            focusProps = if (index == 0) {
-                                { left = railFocus }
-                            } else null,
+                            shape = shape,
+                            focusRequester = if (index == 0) contentFocus else folderRequesters[index],
+                            focusProps = {
+                                when (index) {
+                                    0 -> {
+                                        left = railFocus
+                                        if (folders.size > 1) right = folderRequesters[1]
+                                        if (hasItems) down = firstGridFocus
+                                    }
+                                    else -> {
+                                        left = if (index == 1) contentFocus else folderRequesters[index - 1]
+                                        if (index < folders.lastIndex) right = folderRequesters[index + 1]
+                                        if (hasItems) down = firstGridFocus
+                                    }
+                                }
+                            },
+                            scaleOnFocus = 1.08f,
                         ) {
                             onFolderSelected(apiFolder)
                         }
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                        .padding(horizontal = 20.dp, vertical = 12.dp),
                 )
             }
         }
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(Modifier.height(22.dp))
 
-        if (state.isLoading && state.items.isEmpty()) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = Color.White)
+        when {
+            state.isLoading && state.items.isEmpty() -> {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = Color.White, strokeWidth = 2.5.dp)
+                }
             }
-            return
-        }
-
-        if (state.items.isEmpty()) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("No anime in this list", color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp)
+            state.items.isEmpty() -> {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(
+                            Icons.Outlined.Bookmarks,
+                            contentDescription = null,
+                            tint = Color.White.copy(alpha = 0.2f),
+                            modifier = Modifier.size(48.dp),
+                        )
+                        Spacer(Modifier.height(14.dp))
+                        Text(
+                            "Nothing in this list",
+                            color = Color.White.copy(alpha = 0.55f),
+                            fontSize = TvTheme.body,
+                            fontWeight = FontWeight.Medium,
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            "Add titles from anime info · Add to List",
+                            color = Color.White.copy(alpha = 0.35f),
+                            fontSize = 13.sp,
+                        )
+                    }
+                }
             }
-            return
-        }
-
-        LazyVerticalGrid(
-            columns = GridCells.Adaptive(minSize = 120.dp),
-            modifier = Modifier.fillMaxSize(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            contentPadding = PaddingValues(bottom = 32.dp),
-        ) {
-            items(state.items.size) { index ->
-                val anime = state.items[index]
-                AnimeCard(
-                    item = anime,
-                    compact = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    onClick = { onAnimeClick(anime.activeSlug) },
-                )
+            else -> {
+                val approxCols = 6
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(minSize = TvTheme.posterWidth),
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalArrangement = Arrangement.spacedBy(TvTheme.shelfGap),
+                    verticalArrangement = Arrangement.spacedBy(TvTheme.shelfGap),
+                    contentPadding = PaddingValues(bottom = 48.dp),
+                ) {
+                    items(state.items.size) { index ->
+                        val anime = state.items[index]
+                        val isFirstCol = index % approxCols == 0
+                        AnimeCard(
+                            item = anime,
+                            compact = true,
+                            modifier = Modifier.fillMaxWidth(),
+                            focusRequester = if (index == 0) firstGridFocus else null,
+                            focusProps = when {
+                                isFirstCol && index == 0 -> {
+                                    {
+                                        left = railFocus
+                                        up = contentFocus
+                                    }
+                                }
+                                isFirstCol -> {
+                                    { left = railFocus }
+                                }
+                                index < approxCols -> {
+                                    { up = contentFocus }
+                                }
+                                else -> null
+                            },
+                            onClick = { onAnimeClick(anime.activeSlug) },
+                        )
+                    }
+                }
             }
         }
     }

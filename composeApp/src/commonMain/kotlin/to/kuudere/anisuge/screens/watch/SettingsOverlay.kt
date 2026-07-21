@@ -47,7 +47,18 @@ import com.r3ap3redit.anisurgex.player.ShaderCost
 import com.r3ap3redit.anisurgex.player.ShaderPreset
 import com.r3ap3redit.anisurgex.player.PlayerUtilitySettings
 import com.r3ap3redit.anisurgex.platform.isAndroidPlatform
+import com.r3ap3redit.anisurgex.platform.isAndroidTvPlatform
 import com.r3ap3redit.anisurgex.platform.isDesktopPlatform
+import com.r3ap3redit.anisurgex.ui.TvTheme
+import com.r3ap3redit.anisurgex.ui.tvFocusableClick
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 
 enum class SettingsMenuPage {
     MAIN, SERVER, QUALITY, SUBTITLES, SPEED, SCALE, WATCHLIST, AUTOPLAY,
@@ -121,6 +132,16 @@ fun SettingsOverlay(
     var isSubtitleSizeDragging by remember { mutableStateOf(false) }
     var pendingHeavyShader by remember { mutableStateOf<ShaderPreset?>(null) }
     val enhancementsSupported = isAndroidPlatform || isDesktopPlatform
+    // Reused as the first focus target on whatever page is currently shown.
+    val pageFirstFocus = remember { FocusRequester() }
+    val headerBackFocus = remember { FocusRequester() }
+    LaunchedEffect(currentPage) {
+        if (!isAndroidTvPlatform) return@LaunchedEffect
+        // Wait for AnimatedContent to attach the new page's focusables.
+        kotlinx.coroutines.delay(140)
+        val ok = runCatching { pageFirstFocus.requestFocus() }.isSuccess
+        if (!ok) runCatching { headerBackFocus.requestFocus() }
+    }
     val scrimAlpha by animateFloatAsState(
         targetValue = if (isSubtitleSizeDragging && currentPage == SettingsMenuPage.SUBTITLES) 0.1f else 0.55f,
         animationSpec = tween(durationMillis = 150)
@@ -249,6 +270,7 @@ fun SettingsOverlay(
                                         icon = { Icon(getServerIcon(), contentDescription = null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
                                         title = "Server",
                                         subtitle = currentServerLabel,
+                                        focusRequester = pageFirstFocus,
                                         onClick = { currentPage = SettingsMenuPage.SERVER }
                                     )
                                 }
@@ -259,6 +281,7 @@ fun SettingsOverlay(
                                         icon = { Icon(getSignalIcon(), contentDescription = null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
                                         title = "Quality",
                                         subtitle = uiState.currentQuality,
+                                        focusRequester = if (servers.isEmpty()) pageFirstFocus else null,
                                         onClick = { currentPage = SettingsMenuPage.QUALITY }
                                     )
                                 }
@@ -296,6 +319,10 @@ fun SettingsOverlay(
                                     },
                                     title = "Playback",
                                     subtitle = if (isAutoplayOn) "On" else "Off",
+                                    // Fallback first focus when Server/Quality rows are absent.
+                                    focusRequester = if (servers.isEmpty() &&
+                                        uiState.availableQualities.size <= 1
+                                    ) pageFirstFocus else null,
                                     onClick = { currentPage = SettingsMenuPage.AUTOPLAY }
                                 )
 
@@ -450,13 +477,15 @@ fun SettingsOverlay(
                             SubMenuHeader(
                                 "Server",
                                 onBack = { currentPage = SettingsMenuPage.MAIN },
-                                onClose = onDismiss
+                                onClose = onDismiss,
+                                backFocusRequester = headerBackFocus,
                             )
                             LazyColumn(modifier = Modifier.heightIn(max = 260.dp).fillMaxWidth()) {
                                 items(servers) { server ->
                                     SubMenuItem(
                                         title = server.displayName,
                                         isSelected = server.id == uiState.currentServer,
+                                        focusRequester = if (server.id == servers.firstOrNull()?.id) pageFirstFocus else null,
                                         onClick = { onServerSelected(server.id); onDismiss() }
                                     )
                                 }
@@ -469,13 +498,15 @@ fun SettingsOverlay(
                             SubMenuHeader(
                                 "Quality",
                                 onBack = { currentPage = SettingsMenuPage.MAIN },
-                                onClose = onDismiss
+                                onClose = onDismiss,
+                                backFocusRequester = headerBackFocus,
                             )
                             LazyColumn(modifier = Modifier.heightIn(max = 260.dp).fillMaxWidth()) {
                                 items(uiState.availableQualities) { (quality, _) ->
                                     SubMenuItem(
                                         title = quality,
                                         isSelected = quality == uiState.currentQuality,
+                                        focusRequester = if (quality == uiState.availableQualities.firstOrNull()?.first) pageFirstFocus else null,
                                         onClick = { onQualitySelected(quality); onDismiss() }
                                     )
                                 }
@@ -489,7 +520,8 @@ fun SettingsOverlay(
                             SubMenuHeader(
                                 "Playback speed",
                                 onBack = { currentPage = SettingsMenuPage.MAIN },
-                                onClose = onDismiss
+                                onClose = onDismiss,
+                                backFocusRequester = headerBackFocus,
                             )
                             LazyColumn(modifier = Modifier.heightIn(max = 260.dp).fillMaxWidth()) {
                                 items(speeds) { speed ->
@@ -497,6 +529,7 @@ fun SettingsOverlay(
                                     SubMenuItem(
                                         title = titleStr,
                                         isSelected = speed == uiState.playbackSpeed,
+                                        focusRequester = if (speed == speeds.first()) pageFirstFocus else null,
                                         onClick = { onSpeedSelected(speed); onDismiss() }
                                     )
                                 }
@@ -510,13 +543,15 @@ fun SettingsOverlay(
                             SubMenuHeader(
                                 "Screen mode",
                                 onBack = { currentPage = SettingsMenuPage.MAIN },
-                                onClose = onDismiss
+                                onClose = onDismiss,
+                                backFocusRequester = headerBackFocus,
                             )
                             LazyColumn(modifier = Modifier.heightIn(max = 220.dp).fillMaxWidth()) {
                                 items(modes) { (mode, label) ->
                                     SubMenuItem(
                                         title = label,
                                         isSelected = mode == uiState.videoScaleMode,
+                                        focusRequester = if (mode == modes.first().first) pageFirstFocus else null,
                                         onClick = { onVideoScaleModeSelected(mode); onDismiss() }
                                     )
                                 }
@@ -529,7 +564,8 @@ fun SettingsOverlay(
                             SubMenuHeader(
                                 "Captions",
                                 onBack = { currentPage = SettingsMenuPage.MAIN },
-                                onClose = onDismiss
+                                onClose = onDismiss,
+                                backFocusRequester = headerBackFocus,
                             )
                             LazyColumn(modifier = Modifier.heightIn(max = 340.dp).fillMaxWidth()) {
                                 item {
@@ -557,19 +593,55 @@ fun SettingsOverlay(
                                             isSubtitleSizeDragging = isDraggingSubtitleSize
                                         }
 
-                                        Slider(
-                                            value = uiState.subtitleSize.toFloat(),
-                                            onValueChange = { onSubtitleSizeSelected(it.toInt()) },
-                                            valueRange = 60f..200f,
-                                            steps = 13,
-                                            interactionSource = subtitleSizeInteractionSource,
-                                            colors = SliderDefaults.colors(
-                                                thumbColor = Color.White,
-                                                activeTrackColor = AppColors.accent,
-                                                inactiveTrackColor = Color.White.copy(alpha = 0.18f)
-                                            ),
-                                            modifier = Modifier.fillMaxWidth()
-                                        )
+                                        if (!isAndroidTvPlatform) {
+                                            Slider(
+                                                value = uiState.subtitleSize.toFloat(),
+                                                onValueChange = { onSubtitleSizeSelected(it.toInt()) },
+                                                valueRange = 60f..200f,
+                                                steps = 13,
+                                                interactionSource = subtitleSizeInteractionSource,
+                                                colors = SliderDefaults.colors(
+                                                    thumbColor = Color.White,
+                                                    activeTrackColor = AppColors.accent,
+                                                    inactiveTrackColor = Color.White.copy(alpha = 0.18f)
+                                                ),
+                                                modifier = Modifier.fillMaxWidth()
+                                            )
+                                        } else {
+                                            // TV: size row is focusable; ← → steps 10%.
+                                            Box(
+                                                Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(top = 4.dp)
+                                                    .onPreviewKeyEvent { event ->
+                                                        if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                                                        when (event.key) {
+                                                            Key.DirectionLeft -> {
+                                                                onSubtitleSizeSelected((uiState.subtitleSize - 10).coerceIn(60, 200))
+                                                                true
+                                                            }
+                                                            Key.DirectionRight -> {
+                                                                onSubtitleSizeSelected((uiState.subtitleSize + 10).coerceIn(60, 200))
+                                                                true
+                                                            }
+                                                            else -> false
+                                                        }
+                                                    }
+                                                    .tvFocusableClick(
+                                                        shape = RoundedCornerShape(SettingsRowRadius),
+                                                        focusRequester = pageFirstFocus,
+                                                        scaleOnFocus = 1.02f,
+                                                        onClick = {},
+                                                    )
+                                                    .padding(vertical = 8.dp),
+                                            ) {
+                                                Text(
+                                                    "Size  ${uiState.subtitleSize}%  ·  ← →",
+                                                    color = SettingsSecondary,
+                                                    fontSize = 13.sp,
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                                 item {
@@ -613,13 +685,15 @@ fun SettingsOverlay(
                             SubMenuHeader(
                                 "Watchlist",
                                 onBack = { currentPage = SettingsMenuPage.MAIN },
-                                onClose = onDismiss
+                                onClose = onDismiss,
+                                backFocusRequester = headerBackFocus,
                             )
                             LazyColumn(modifier = Modifier.heightIn(max = 260.dp).fillMaxWidth()) {
                                 items(folders) { folder ->
                                     SubMenuItem(
                                         title = folder,
                                         isSelected = if (folder == "Remove") uiState.episodeData?.folder == null else folder == currentFolder,
+                                        focusRequester = if (folder == folders.first()) pageFirstFocus else null,
                                         onClick = { onWatchlistStatusSelected(folder); onDismiss() }
                                     )
                                 }
@@ -632,7 +706,8 @@ fun SettingsOverlay(
                             SubMenuHeader(
                                 "Playback settings",
                                 onBack = { currentPage = SettingsMenuPage.MAIN },
-                                onClose = onDismiss
+                                onClose = onDismiss,
+                                backFocusRequester = headerBackFocus,
                             )
                             LazyColumn(modifier = Modifier.heightIn(max = 260.dp).fillMaxWidth()) {
                                 item {
@@ -646,7 +721,8 @@ fun SettingsOverlay(
                                         },
                                         title = "Auto Play",
                                         isChecked = uiState.autoPlay,
-                                        onToggle = { onAutoPlayToggle(it) }
+                                        onToggle = { onAutoPlayToggle(it) },
+                                        focusRequester = pageFirstFocus,
                                     )
                                 }
                                 item {
@@ -697,7 +773,12 @@ fun SettingsOverlay(
 
                     SettingsMenuPage.ENHANCEMENTS -> {
                         Column(modifier = Modifier.fillMaxWidth()) {
-                            SubMenuHeader("Enhancements", { currentPage = SettingsMenuPage.MAIN }, onDismiss)
+                            SubMenuHeader(
+                                "Enhancements",
+                                { currentPage = SettingsMenuPage.MAIN },
+                                onDismiss,
+                                backFocusRequester = headerBackFocus,
+                            )
                             Column(
                                 modifier = Modifier.fillMaxWidth().heightIn(max = 340.dp)
                                     .verticalScroll(rememberScrollState()),
@@ -716,6 +797,7 @@ fun SettingsOverlay(
                                     subtitle = if (shader == ShaderPreset.OFF) "Off" else shader.label
                                         .removePrefix("Anime4K: ")
                                         .take(22),
+                                    focusRequester = pageFirstFocus,
                                     onClick = { currentPage = SettingsMenuPage.SHADERS },
                                 )
                                 SettingsMenuItem(
@@ -775,12 +857,19 @@ fun SettingsOverlay(
 
                     SettingsMenuPage.SHADERS -> {
                         Column(modifier = Modifier.fillMaxWidth()) {
-                            SubMenuHeader("Anime4K shaders", { currentPage = SettingsMenuPage.ENHANCEMENTS }, onDismiss)
+                            SubMenuHeader(
+                                "Anime4K shaders",
+                                { currentPage = SettingsMenuPage.ENHANCEMENTS },
+                                onDismiss,
+                                backFocusRequester = headerBackFocus,
+                            )
                             LazyColumn(modifier = Modifier.heightIn(max = 360.dp).fillMaxWidth()) {
                                 items(ShaderPreset.entries) { preset ->
+                                    val isFirst = preset == ShaderPreset.entries.first()
                                     SubMenuItem(
                                         title = "${preset.label}  •  ${preset.cost.label}",
                                         isSelected = preset.id == uiState.playerEnhancements.shaderPreset,
+                                        focusRequester = if (isFirst) pageFirstFocus else null,
                                         onClick = {
                                             if (preset.cost == ShaderCost.HEAVY || preset.cost == ShaderCost.VERY_HEAVY) {
                                                 pendingHeavyShader = preset
@@ -797,13 +886,20 @@ fun SettingsOverlay(
                     }
 
                     SettingsMenuPage.COLOR_PRESETS -> {
+                        val colorEntries = ColorPreset.entries.filter { it != ColorPreset.CUSTOM }
                         Column(modifier = Modifier.fillMaxWidth()) {
-                            SubMenuHeader("Color presets", { currentPage = SettingsMenuPage.ENHANCEMENTS }, onDismiss)
+                            SubMenuHeader(
+                                "Color presets",
+                                { currentPage = SettingsMenuPage.ENHANCEMENTS },
+                                onDismiss,
+                                backFocusRequester = headerBackFocus,
+                            )
                             LazyColumn(modifier = Modifier.heightIn(max = 340.dp).fillMaxWidth()) {
-                                items(ColorPreset.entries.filter { it != ColorPreset.CUSTOM }) { preset ->
+                                items(colorEntries) { preset ->
                                     SubMenuItem(
                                         title = preset.label,
                                         isSelected = preset.id == uiState.playerEnhancements.colorPreset,
+                                        focusRequester = if (preset == colorEntries.first()) pageFirstFocus else null,
                                         onClick = {
                                             onPlayerEnhancementsChanged(
                                                 uiState.playerEnhancements.withColorPreset(
@@ -820,13 +916,22 @@ fun SettingsOverlay(
                     SettingsMenuPage.VISUAL -> {
                         val value = uiState.playerEnhancements
                         Column(modifier = Modifier.fillMaxWidth()) {
-                            SubMenuHeader("Visual", { currentPage = SettingsMenuPage.ENHANCEMENTS }, onDismiss)
+                            SubMenuHeader(
+                                "Visual",
+                                { currentPage = SettingsMenuPage.ENHANCEMENTS },
+                                onDismiss,
+                                backFocusRequester = headerBackFocus,
+                            )
                             Column(
                                 modifier = Modifier.fillMaxWidth().heightIn(max = 380.dp)
                                     .verticalScroll(rememberScrollState())
                                     .padding(horizontal = 18.dp, vertical = 4.dp),
                             ) {
-                                EnhancementSlider("Brightness", value.brightness) {
+                                EnhancementSlider(
+                                    "Brightness",
+                                    value.brightness,
+                                    focusRequester = pageFirstFocus,
+                                ) {
                                     onPlayerEnhancementsChanged(
                                         value.copy(
                                             brightness = it,
@@ -873,12 +978,21 @@ fun SettingsOverlay(
                     SettingsMenuPage.ADVANCED -> {
                         val value = uiState.playerEnhancements
                         Column(modifier = Modifier.fillMaxWidth()) {
-                            SubMenuHeader("Advanced", { currentPage = SettingsMenuPage.ENHANCEMENTS }, onDismiss)
+                            SubMenuHeader(
+                                "Advanced",
+                                { currentPage = SettingsMenuPage.ENHANCEMENTS },
+                                onDismiss,
+                                backFocusRequester = headerBackFocus,
+                            )
                             Column(
                                 modifier = Modifier.fillMaxWidth().heightIn(max = 390.dp)
                                     .verticalScroll(rememberScrollState()),
                             ) {
-                                EnhancementToggle("Debanding", value.deband) {
+                                EnhancementToggle(
+                                    "Debanding",
+                                    value.deband,
+                                    focusRequester = pageFirstFocus,
+                                ) {
                                     onPlayerEnhancementsChanged(value.copy(deband = it))
                                 }
                                 EnhancementChoice(
@@ -962,7 +1076,12 @@ fun SettingsOverlay(
 
                     SettingsMenuPage.UTILITIES -> {
                         Column(modifier = Modifier.fillMaxWidth()) {
-                            SubMenuHeader("Player utilities", { currentPage = SettingsMenuPage.MAIN }, onDismiss)
+                            SubMenuHeader(
+                                "Player utilities",
+                                { currentPage = SettingsMenuPage.MAIN },
+                                onDismiss,
+                                backFocusRequester = headerBackFocus,
+                            )
                             Column(
                                 modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp)
                                     .verticalScroll(rememberScrollState()),
@@ -971,6 +1090,7 @@ fun SettingsOverlay(
                                     icon = { Icon(Icons.Default.Sync, null, tint = Color.White) },
                                     title = "Audio & subtitle sync",
                                     subtitle = "${signedDelay(uiState.playerUtilities.subtitleDelaySeconds)}s",
+                                    focusRequester = pageFirstFocus,
                                     onClick = { currentPage = SettingsMenuPage.AV_SYNC },
                                 )
                                 SettingsMenuItem(
@@ -1038,7 +1158,8 @@ fun SettingsOverlay(
                             SubMenuHeader(
                                 "Audio & subtitle sync",
                                 { currentPage = SettingsMenuPage.UTILITIES },
-                                onDismiss
+                                onDismiss,
+                                backFocusRequester = headerBackFocus,
                             )
                             Column(
                                 modifier = Modifier.fillMaxWidth().heightIn(max = 330.dp)
@@ -1064,12 +1185,22 @@ fun SettingsOverlay(
                     SettingsMenuPage.SUBTITLE_STYLE -> {
                         val value = uiState.playerUtilities
                         Column(modifier = Modifier.fillMaxWidth()) {
-                            SubMenuHeader("Subtitle style", { currentPage = SettingsMenuPage.UTILITIES }, onDismiss)
+                            SubMenuHeader(
+                                "Subtitle style",
+                                { currentPage = SettingsMenuPage.UTILITIES },
+                                onDismiss,
+                                backFocusRequester = headerBackFocus,
+                            )
                             Column(
                                 modifier = Modifier.fillMaxWidth().heightIn(max = 390.dp)
                                     .verticalScroll(rememberScrollState()),
                             ) {
-                                EnhancementChoice("Font", value.subtitleFont, PlayerUtilitySettings.fonts) {
+                                EnhancementChoice(
+                                    "Font",
+                                    value.subtitleFont,
+                                    PlayerUtilitySettings.fonts,
+                                    focusRequester = pageFirstFocus,
+                                ) {
                                     onPlayerUtilitiesChanged(value.copy(subtitleFont = it))
                                 }
                                 EnhancementChoice(
@@ -1109,12 +1240,18 @@ fun SettingsOverlay(
                     SettingsMenuPage.SLEEP_TIMER -> {
                         val timers = listOf<Int?>(null, 15, 30, 45, 60, 90)
                         Column(modifier = Modifier.fillMaxWidth()) {
-                            SubMenuHeader("Sleep timer", { currentPage = SettingsMenuPage.UTILITIES }, onDismiss)
+                            SubMenuHeader(
+                                "Sleep timer",
+                                { currentPage = SettingsMenuPage.UTILITIES },
+                                onDismiss,
+                                backFocusRequester = headerBackFocus,
+                            )
                             LazyColumn(modifier = Modifier.heightIn(max = 340.dp).fillMaxWidth()) {
                                 items(timers) { minutes ->
                                     SubMenuItem(
                                         title = minutes?.let { "$it minutes" } ?: "Off",
                                         isSelected = !uiState.sleepAfterEpisode && uiState.sleepTimerMinutes == minutes,
+                                        focusRequester = if (minutes == timers.first()) pageFirstFocus else null,
                                         onClick = {
                                             onSleepTimerChanged(minutes)
                                             onDismiss()
@@ -1137,12 +1274,20 @@ fun SettingsOverlay(
 
                     SettingsMenuPage.SEEK_DURATION -> {
                         Column(modifier = Modifier.fillMaxWidth()) {
-                            SubMenuHeader("Double-tap seek", { currentPage = SettingsMenuPage.UTILITIES }, onDismiss)
+                            SubMenuHeader(
+                                "Double-tap seek",
+                                { currentPage = SettingsMenuPage.UTILITIES },
+                                onDismiss,
+                                backFocusRequester = headerBackFocus,
+                            )
                             LazyColumn(modifier = Modifier.heightIn(max = 300.dp).fillMaxWidth()) {
                                 items(PlayerUtilitySettings.seekDurations) { seconds ->
                                     SubMenuItem(
                                         title = "$seconds seconds",
                                         isSelected = seconds == uiState.playerUtilities.doubleTapSeekSeconds,
+                                        focusRequester = if (seconds == PlayerUtilitySettings.seekDurations.first()) {
+                                            pageFirstFocus
+                                        } else null,
                                         onClick = {
                                             onPlayerUtilitiesChanged(
                                                 uiState.playerUtilities.copy(doubleTapSeekSeconds = seconds),
@@ -1213,32 +1358,101 @@ private fun UtilityIntSlider(
 }
 
 @Composable
-private fun EnhancementSlider(label: String, value: Int, onValueChange: (Int) -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+private fun EnhancementSlider(
+    label: String,
+    value: Int,
+    focusRequester: FocusRequester? = null,
+    onValueChange: (Int) -> Unit,
+) {
+    val isTv = isAndroidTvPlatform
+    val shape = RoundedCornerShape(SettingsRowRadius)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(vertical = 6.dp)
+            .then(
+                if (isTv) {
+                    // L/R nudge value; ↑↓ leave free for focus between sliders.
+                    Modifier
+                        .clip(shape)
+                        .onPreviewKeyEvent { event ->
+                            if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                            when (event.key) {
+                                Key.DirectionLeft -> {
+                                    onValueChange((value - 5).coerceIn(-100, 100))
+                                    true
+                                }
+                                Key.DirectionRight -> {
+                                    onValueChange((value + 5).coerceIn(-100, 100))
+                                    true
+                                }
+                                else -> false
+                            }
+                        }
+                        .tvFocusableClick(
+                            shape = shape,
+                            focusRequester = focusRequester,
+                            scaleOnFocus = 1.02f,
+                            onClick = { /* select only — adjust with ← → */ },
+                        )
+                } else Modifier
+            )
+            .padding(horizontal = if (isTv) 8.dp else 0.dp, vertical = if (isTv) 4.dp else 0.dp),
+    ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(label, color = SettingsLabel, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-            Text(value.toString(), color = SettingsSecondary, fontSize = 13.sp)
+            Text(
+                if (isTv) "$value  ·  ← →" else value.toString(),
+                color = SettingsSecondary,
+                fontSize = 13.sp,
+            )
         }
-        Slider(
-            value = value.toFloat(),
-            onValueChange = { onValueChange(it.toInt()) },
-            valueRange = -100f..100f,
-            colors = SliderDefaults.colors(
-                thumbColor = Color.White,
-                activeTrackColor = Color.White,
-                inactiveTrackColor = Color.White.copy(alpha = 0.16f),
-            ),
-        )
+        if (!isTv) {
+            Slider(
+                value = value.toFloat(),
+                onValueChange = { onValueChange(it.toInt()) },
+                valueRange = -100f..100f,
+                colors = SliderDefaults.colors(
+                    thumbColor = Color.White,
+                    activeTrackColor = Color.White,
+                    inactiveTrackColor = Color.White.copy(alpha = 0.16f),
+                ),
+            )
+        } else {
+            // Read-only track — value changes via D-pad L/R on the focused row.
+            val t = ((value + 100) / 200f).coerceIn(0f, 1f)
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp)
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(Color.White.copy(alpha = 0.16f)),
+            ) {
+                Box(
+                    Modifier
+                        .fillMaxWidth(t)
+                        .fillMaxHeight()
+                        .background(Color.White, RoundedCornerShape(2.dp)),
+                )
+            }
+        }
     }
 }
 
 @Composable
-private fun EnhancementToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+private fun EnhancementToggle(
+    label: String,
+    checked: Boolean,
+    focusRequester: FocusRequester? = null,
+    onCheckedChange: (Boolean) -> Unit,
+) {
     ToggleMenuItem(
         icon = { Icon(Icons.Default.Tune, null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
         title = label,
         isChecked = checked,
         onToggle = onCheckedChange,
+        focusRequester = focusRequester,
     )
 }
 
@@ -1247,14 +1461,16 @@ private fun EnhancementChoice(
     label: String,
     selected: String,
     values: List<String>,
+    focusRequester: FocusRequester? = null,
     onSelected: (String) -> Unit,
-) = EnhancementChoice(label, selected, values.associateWith { it }, onSelected)
+) = EnhancementChoice(label, selected, values.associateWith { it }, focusRequester, onSelected)
 
 @Composable
 private fun EnhancementChoice(
     label: String,
     selected: String,
     values: Map<String, String>,
+    focusRequester: FocusRequester? = null,
     onSelected: (String) -> Unit,
 ) {
     // Inline expand — DropdownMenu is unreliable inside the scaled settings overlay on desktop
@@ -1264,6 +1480,7 @@ private fun EnhancementChoice(
             icon = { Icon(Icons.Default.Tune, null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
             title = label,
             subtitle = values[selected] ?: selected,
+            focusRequester = focusRequester,
             onClick = { expanded = !expanded },
         )
         AnimatedVisibility(visible = expanded) {
@@ -1295,7 +1512,8 @@ private fun SettingsMenuItem(
     icon: @Composable () -> Unit,
     title: String,
     subtitle: String,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    focusRequester: androidx.compose.ui.focus.FocusRequester? = null,
 ) {
     val interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
@@ -1303,17 +1521,29 @@ private fun SettingsMenuItem(
         targetValue = if (isHovered) SettingsHover else Color.Transparent,
         animationSpec = tween(durationMillis = 140)
     )
+    val shape = RoundedCornerShape(SettingsRowRadius)
+    val isTv = com.r3ap3redit.anisurgex.platform.isAndroidTvPlatform
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 10.dp, vertical = 1.dp)
-            .clip(RoundedCornerShape(SettingsRowRadius))
+            .clip(shape)
             .background(bgColor)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = ripple(color = Color.White.copy(alpha = 0.25f)),
-                onClick = onClick
+            .then(
+                if (isTv) {
+                    Modifier.tvFocusableClick(
+                        shape = shape,
+                        focusRequester = focusRequester,
+                        onClick = onClick,
+                    )
+                } else {
+                    Modifier.clickable(
+                        interactionSource = interactionSource,
+                        indication = ripple(color = Color.White.copy(alpha = 0.25f)),
+                        onClick = onClick,
+                    )
+                }
             )
     ) {
         Row(
@@ -1353,23 +1583,52 @@ private fun SettingsMenuItem(
 }
 
 @Composable
-private fun SubMenuHeader(title: String, onBack: () -> Unit, onClose: () -> Unit) {
+private fun SubMenuHeader(
+    title: String,
+    onBack: () -> Unit,
+    onClose: () -> Unit,
+    backFocusRequester: FocusRequester? = null,
+) {
+    val isTv = isAndroidTvPlatform
+    val shape = RoundedCornerShape(999.dp)
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        IconButton(
-            onClick = onBack,
-            modifier = Modifier.size(32.dp)
-        ) {
-            Icon(
-                Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = "Back",
-                tint = SettingsLabel,
-                modifier = Modifier.size(18.dp)
-            )
+        if (isTv) {
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .tvFocusableClick(
+                        shape = shape,
+                        focusRequester = backFocusRequester,
+                        scaleOnFocus = 1.08f,
+                        borderWidth = TvTheme.focusBorder,
+                        onClick = onBack,
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "Back",
+                    tint = SettingsLabel,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        } else {
+            IconButton(
+                onClick = onBack,
+                modifier = Modifier.size(32.dp)
+            ) {
+                Icon(
+                    Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "Back",
+                    tint = SettingsLabel,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
         }
         Text(
             title,
@@ -1381,16 +1640,37 @@ private fun SubMenuHeader(title: String, onBack: () -> Unit, onClose: () -> Unit
                 .padding(start = 4.dp)
                 .weight(1f)
         )
-        IconButton(
-            onClick = onClose,
-            modifier = Modifier.size(32.dp),
-        ) {
-            Icon(
-                Icons.Default.Close,
-                contentDescription = "Close settings",
-                tint = SettingsSecondary,
-                modifier = Modifier.size(16.dp),
-            )
+        if (isTv) {
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .tvFocusableClick(
+                        shape = shape,
+                        scaleOnFocus = 1.08f,
+                        borderWidth = TvTheme.focusBorder,
+                        onClick = onClose,
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Default.Close,
+                    contentDescription = "Close settings",
+                    tint = SettingsSecondary,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+        } else {
+            IconButton(
+                onClick = onClose,
+                modifier = Modifier.size(32.dp),
+            ) {
+                Icon(
+                    Icons.Default.Close,
+                    contentDescription = "Close settings",
+                    tint = SettingsSecondary,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
         }
     }
 }
@@ -1399,10 +1679,13 @@ private fun SubMenuHeader(title: String, onBack: () -> Unit, onClose: () -> Unit
 private fun SubMenuItem(
     title: String,
     isSelected: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    focusRequester: FocusRequester? = null,
 ) {
     val interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
+    val isTv = isAndroidTvPlatform
+    val shape = RoundedCornerShape(SettingsRowRadius)
     val bgColor by animateColorAsState(
         targetValue = when {
             isSelected -> Color.White.copy(alpha = 0.1f)
@@ -1416,12 +1699,23 @@ private fun SubMenuItem(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 10.dp, vertical = 1.dp)
-            .clip(RoundedCornerShape(SettingsRowRadius))
+            .clip(shape)
             .background(bgColor)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = ripple(color = Color.White.copy(alpha = 0.25f)),
-                onClick = onClick
+            .then(
+                if (isTv) {
+                    Modifier.tvFocusableClick(
+                        shape = shape,
+                        focusRequester = focusRequester,
+                        scaleOnFocus = 1.02f,
+                        onClick = onClick,
+                    )
+                } else {
+                    Modifier.clickable(
+                        interactionSource = interactionSource,
+                        indication = ripple(color = Color.White.copy(alpha = 0.25f)),
+                        onClick = onClick
+                    )
+                }
             )
     ) {
         Row(
@@ -1457,10 +1751,13 @@ private fun ToggleMenuItem(
     icon: @Composable () -> Unit,
     title: String,
     isChecked: Boolean,
-    onToggle: (Boolean) -> Unit
+    onToggle: (Boolean) -> Unit,
+    focusRequester: FocusRequester? = null,
 ) {
     val interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
+    val isTv = isAndroidTvPlatform
+    val shape = RoundedCornerShape(SettingsRowRadius)
     val bgColor by animateColorAsState(
         targetValue = if (isHovered) SettingsHover else Color.Transparent,
         animationSpec = tween(durationMillis = 140)
@@ -1470,12 +1767,23 @@ private fun ToggleMenuItem(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 10.dp, vertical = 1.dp)
-            .clip(RoundedCornerShape(SettingsRowRadius))
+            .clip(shape)
             .background(bgColor)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = ripple(color = Color.White.copy(alpha = 0.25f)),
-                onClick = { onToggle(!isChecked) }
+            .then(
+                if (isTv) {
+                    Modifier.tvFocusableClick(
+                        shape = shape,
+                        focusRequester = focusRequester,
+                        scaleOnFocus = 1.02f,
+                        onClick = { onToggle(!isChecked) },
+                    )
+                } else {
+                    Modifier.clickable(
+                        interactionSource = interactionSource,
+                        indication = ripple(color = Color.White.copy(alpha = 0.25f)),
+                        onClick = { onToggle(!isChecked) }
+                    )
+                }
             )
     ) {
         Row(
@@ -1497,7 +1805,12 @@ private fun ToggleMenuItem(
             Switch(
                 checked = isChecked,
                 onCheckedChange = { onToggle(it) },
-                modifier = Modifier.scale(0.78f),
+                // Nested Switch focus steals D-pad from the row on TV — row OK toggles instead.
+                modifier = Modifier
+                    .scale(0.78f)
+                    .then(
+                        if (isTv) Modifier.focusProperties { canFocus = false } else Modifier
+                    ),
                 colors = SwitchDefaults.colors(
                     uncheckedThumbColor = Color(0xFFE5E5EA),
                     uncheckedTrackColor = Color(0xFF39393D),

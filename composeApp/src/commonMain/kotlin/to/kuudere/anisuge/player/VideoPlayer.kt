@@ -38,6 +38,11 @@ class VideoPlayerState(config: VideoPlayerConfig) {
     var subFileUrl      by mutableStateOf<String?>(null)  // single sub change at runtime
     var subFileName     by mutableStateOf<String?>(null)
     var allSubUrls      by mutableStateOf<List<Triple<String, String, Boolean>>?>(null) // (url, lang_name, isDefault)
+    /**
+     * Last softsub list pushed from the watch UI. Kept after [allSubUrls] is consumed so
+     * FILE_LOADED can re-apply captions after long buffer (anikoto-m3 / lostproject VTT).
+     */
+    var lastAppliedSubUrls by mutableStateOf<List<Triple<String, String, Boolean>>?>(null)
     var cycleAudio      by mutableStateOf(false)
     var selectedAudioTrack by mutableStateOf<Int?>(null)
     
@@ -66,6 +71,12 @@ class VideoPlayerState(config: VideoPlayerConfig) {
     // Signal from AWT canvas → Compose UI
     var canvasClicked   by mutableStateOf(0)
     var canvasPointerMoved by mutableStateOf(0L)
+
+    /**
+     * TV chrome focus landing when controls wake:
+     * 0 = Play (default), 1 = top row (Close/Settings), 2 = bottom row (Episodes/Next).
+     */
+    var tvChromeFocusHint by mutableStateOf(0)
     
     // Commands from UI → player
     var playbackSpeed   by mutableStateOf(config.speed)

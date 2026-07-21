@@ -23,7 +23,16 @@ enum class RowId(val storageId: String) {
         /** Case-sensitive lookup. Returns null for unknown ids. (Req 1.1, 1.3) */
         fun fromStorageId(id: String): RowId? = entries.firstOrNull { it.storageId == id }
 
-        /** TV-supported subset. (Req 9.1, 9.2) */
-        val TV_SUPPORTED: Set<RowId> = setOf(CONTINUE_WATCHING, LATEST_EPISODES)
+        /** TV-supported subset — lean shelves for 10-foot browsing. */
+        val TV_SUPPORTED: Set<RowId> = setOf(
+            CONTINUE_WATCHING,
+            LATEST_EPISODES,
+            TRENDING_WEEK,
+            NEW_SEASONS,
+            NEW_ON_APP,
+            RECOMMENDED,
+            UPCOMING,
+            HIDDEN_GEMS,
+        )
     }
 }

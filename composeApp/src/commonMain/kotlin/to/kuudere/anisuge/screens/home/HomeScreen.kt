@@ -790,6 +790,8 @@ private fun HomeContent(
                 onAnimeClick = onAnimeClick,
                 onWatchClick = onWatchClick,
                 onViewContinueWatchingMore = onViewContinueWatchingMore,
+                onViewLatestEpisodesMore = onViewLatestEpisodesMore,
+                onViewNewOnAppMore = onViewNewOnAppMore,
                 onRemoveContinueItem = onRemoveContinueItem,
                 showScore = showScoreBadges,
                 onScrollOffsetChange = onScrollOffsetChange,
@@ -800,6 +802,8 @@ private fun HomeContent(
                 onAnimeClick = onAnimeClick,
                 onWatchClick = onWatchClick,
                 onViewContinueWatchingMore = onViewContinueWatchingMore,
+                onViewLatestEpisodesMore = onViewLatestEpisodesMore,
+                onViewNewOnAppMore = onViewNewOnAppMore,
                 onRemoveContinueItem = onRemoveContinueItem,
                 showScore = showScoreBadges,
                 onScrollOffsetChange = onScrollOffsetChange,
@@ -2270,6 +2274,8 @@ private fun MinimalisticHomeContent(
     onAnimeClick: (String) -> Unit,
     onWatchClick: (String, String, Int, String?, Double?) -> Unit,
     onViewContinueWatchingMore: () -> Unit = {},
+    onViewLatestEpisodesMore: () -> Unit = {},
+    onViewNewOnAppMore: () -> Unit = {},
     onRemoveContinueItem: (ContinueWatchingItem) -> Unit = {},
     showScore: Boolean = true,
     onScrollOffsetChange: (Int) -> Unit = {},
@@ -2346,7 +2352,10 @@ private fun MinimalisticHomeContent(
 
         // Latest Episodes
         if (state.latestAired.isNotEmpty()) {
-            MinimalisticSectionHeader(title = strings.latestEpisodesTitle ?: "Latest episodes")
+            MinimalisticSectionHeader(
+                title = strings.latestEpisodesTitle ?: "Latest episodes",
+                onMore = onViewLatestEpisodesMore,
+            )
             MinimalisticMediaRow(
                 items = state.latestAired,
                 onItemClick = { onAnimeClick(it.activeSlug) },
@@ -2356,7 +2365,10 @@ private fun MinimalisticHomeContent(
 
         // New on App
         if (state.newOnSite.isNotEmpty()) {
-            MinimalisticSectionHeader(title = strings.newOnAppTitle ?: "New on Anisurge")
+            MinimalisticSectionHeader(
+                title = strings.newOnAppTitle ?: "New on Anisurge",
+                onMore = onViewNewOnAppMore,
+            )
             MinimalisticMediaRow(
                 items = state.newOnSite,
                 onItemClick = { onAnimeClick(it.activeSlug) },
@@ -4456,6 +4468,8 @@ private fun NeoHomeContent(
     onAnimeClick: (String) -> Unit,
     onWatchClick: (String, String, Int, String?, Double?) -> Unit,
     onViewContinueWatchingMore: () -> Unit = {},
+    onViewLatestEpisodesMore: () -> Unit = {},
+    onViewNewOnAppMore: () -> Unit = {},
     onRemoveContinueItem: (ContinueWatchingItem) -> Unit = {},
     showScore: Boolean = true,
     onScrollOffsetChange: (Int) -> Unit = {},
@@ -4547,7 +4561,9 @@ private fun NeoHomeContent(
 
         // Latest - use AnimeCard for better consistent premium UI (different from minimalistic's custom rows)
         if (state.latestAired.isNotEmpty()) {
-            item(key = "neo-latest-header") { NeoSectionHeader("Latest Releases") }
+            item(key = "neo-latest-header") {
+                NeoSectionHeader("Latest Releases", onMore = onViewLatestEpisodesMore)
+            }
             item(key = "neo-latest-row") {
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = 16.dp),
@@ -4571,7 +4587,9 @@ private fun NeoHomeContent(
 
         // New on App - use AnimeCard
         if (state.newOnSite.isNotEmpty()) {
-            item(key = "neo-new-header") { NeoSectionHeader("Fresh on App") }
+            item(key = "neo-new-header") {
+                NeoSectionHeader("Fresh on App", onMore = onViewNewOnAppMore)
+            }
             item(key = "neo-new-row") {
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = 16.dp),

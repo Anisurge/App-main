@@ -693,6 +693,15 @@ fun App(
                                         popUpTo(Screen.Home().route) { inclusive = true }
                                     }
                                 },
+                                onViewContinueWatchingMore = {
+                                    navController.navigate(Screen.ContinueWatching.route)
+                                },
+                                onViewLatestEpisodesMore = {
+                                    navController.navigate(Screen.Latest.route)
+                                },
+                                onViewNewOnAppMore = {
+                                    navController.navigate(Screen.NewOnApp.route)
+                                },
                             )
                         } else {
                             HomeScreen(

@@ -73,6 +73,9 @@ fun AnimeCard(
     compact: Boolean = false,
     /** Control visibility of score/rating badges. */
     showScore: Boolean = true,
+    /** TV: park focus + explicit D-pad neighbors via [tvFocusableClick]. */
+    focusRequester: androidx.compose.ui.focus.FocusRequester? = null,
+    focusProps: (androidx.compose.ui.focus.FocusProperties.() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
     val inter   = remember { MutableInteractionSource() }
@@ -99,7 +102,11 @@ fun AnimeCard(
                 scaleY = enterScale
             }
             .hoverable(inter)
-            .tvFocusableClick(onClick = onClick)
+            .tvFocusableClick(
+                focusRequester = focusRequester,
+                focusProps = focusProps,
+                onClick = onClick,
+            )
             .offset(y = -lift)
     ) {
         // ── .image-container ─────────────────────────────────────────────────

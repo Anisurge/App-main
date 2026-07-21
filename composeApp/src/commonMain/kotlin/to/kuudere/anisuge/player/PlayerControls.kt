@@ -25,8 +25,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusProperties
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -35,6 +41,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -42,11 +53,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.r3ap3redit.anisurgex.data.models.SkipData
 import com.r3ap3redit.anisurgex.data.models.StreamingData
+import com.r3ap3redit.anisurgex.ui.TvTheme
+import com.r3ap3redit.anisurgex.ui.tvFocusableClick
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.datetime.Clock
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.focusable
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
 import com.r3ap3redit.anisurgex.platform.CastManager
@@ -104,12 +118,18 @@ fun PlayerControls(
      * When true (e.g. Server/Captions/Quality sheet open), chrome and cursor stay visible.
      */
     keepChromeVisible: Boolean = false,
+    /**
+     * TV: surface focus target so chrome can return D-pad to the player after auto-hide.
+     */
+    playerFocusRequester: FocusRequester? = null,
+    /** TV: report chrome visibility so the surface stops stealing D-pad focus. */
+    onChromeVisibleChange: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     // Desktop: slightly longer idle before chrome hides so the bottom bar is usable.
     // TV lean: longer still. Phone/tablet: snappy 1.5s.
     val hideDelayMillis = when {
-        tvSimple -> 3500L
+        tvSimple -> 4000L
         com.r3ap3redit.anisurgex.platform.isDesktopPlatform -> 3500L
         else -> 1500L
     }
@@ -123,6 +143,57 @@ fun PlayerControls(
     var lastInteractionAt by remember { mutableStateOf(Clock.System.now().toEpochMilliseconds()) }
     var lastPointerMoveWakeAt by remember { mutableStateOf(0L) }
     var suppressPointerWakeUntil by remember { mutableStateOf(0L) }
+
+    // TV 10-foot focus targets (only attached when [simple]).
+    val frClose = remember { FocusRequester() }
+    val frSettings = remember { FocusRequester() }
+    val frSeekBack = remember { FocusRequester() }
+    val frPlay = remember { FocusRequester() }
+    val frSeekFwd = remember { FocusRequester() }
+    val frScrub = remember { FocusRequester() }
+    val frEpisodes = remember { FocusRequester() }
+    val frPrev = remember { FocusRequester() }
+    val frNext = remember { FocusRequester() }
+    var scrubFocused by remember { mutableStateOf(false) }
+
+    // Report chrome visibility to host (WatchScreen) so surface focus is not forced over buttons.
+    LaunchedEffect(controlsVisible, simple) {
+        if (simple) onChromeVisibleChange(controlsVisible)
+    }
+
+    // When chrome appears, land focus based on D-pad hint (↑ top / ↓ bottom / default Play).
+    // When it hides, return D-pad to the surface so OK / ← / → work without an extra press.
+    LaunchedEffect(
+        controlsVisible,
+        simple,
+        playerState.isLocked,
+        keepChromeVisible,
+        playerState.tvChromeFocusHint,
+    ) {
+        if (!simple) return@LaunchedEffect
+        delay(60)
+        when {
+            controlsVisible && !playerState.isLocked && !keepChromeVisible -> {
+                // 1 = top (Close → Settings), 2 = bottom (Episodes → Prev/Next), else Play
+                val target = when (playerState.tvChromeFocusHint) {
+                    1 -> frClose
+                    2 -> frEpisodes
+                    else -> frPlay
+                }
+                // Retry focus a few times — AnimatedVisibility may not have attached requesters yet.
+                var ok = false
+                repeat(4) { attempt ->
+                    if (ok) return@repeat
+                    delay(if (attempt == 0) 40L else 50L)
+                    ok = runCatching { target.requestFocus() }.isSuccess
+                }
+                if (!ok) runCatching { frPlay.requestFocus() }
+            }
+            !controlsVisible && !keepChromeVisible -> {
+                playerFocusRequester?.let { runCatching { it.requestFocus() } }
+            }
+        }
+    }
 
     val isLoading =
         playerState.isBuffering || (!playerState.isPlaying && playerState.duration <= 0.0) || expectedPosition != null
@@ -491,7 +562,7 @@ fun PlayerControls(
                                 // Apple TV Liquid Glass Close Button
                                 Box(
                                     modifier = Modifier
-                                        .size(38.dp)
+                                        .size(if (simple) 48.dp else 38.dp)
                                         .clip(CircleShape)
                                         .background(Color.White.copy(alpha = 0.12f))
                                         .border(
@@ -506,14 +577,28 @@ fun PlayerControls(
                                             ),
                                             shape = CircleShape
                                         )
-                                        .clickable(onClick = onBack),
+                                        .chromeActivate(
+                                            tv = simple,
+                                            focusRequester = frClose,
+                                            focusProps = {
+                                                // Top row: Close ←→ Settings (far ends of bar).
+                                                right = frSettings
+                                                down = frSeekBack
+                                                left = FocusRequester.Cancel
+                                                up = FocusRequester.Cancel
+                                            },
+                                            onClick = {
+                                                recordInteraction(forceShow = false)
+                                                onBack()
+                                            },
+                                        ),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
                                         Icons.Default.Close,
                                         contentDescription = "Close",
                                         tint = chromeIcon,
-                                        modifier = Modifier.size(20.dp),
+                                        modifier = Modifier.size(if (simple) 24.dp else 20.dp),
                                     )
                                 }
 
@@ -614,7 +699,7 @@ fun PlayerControls(
 
                                 Box(
                                     modifier = Modifier
-                                        .size(38.dp)
+                                        .size(if (simple) 48.dp else 38.dp)
                                         .clip(CircleShape)
                                         .background(Color.White.copy(alpha = 0.12f))
                                         .border(
@@ -629,14 +714,27 @@ fun PlayerControls(
                                             ),
                                             shape = CircleShape
                                         )
-                                        .clickable(onClick = onSettingsClick),
+                                        .chromeActivate(
+                                            tv = simple,
+                                            focusRequester = frSettings,
+                                            focusProps = {
+                                                left = frClose
+                                                down = frSeekFwd
+                                                right = FocusRequester.Cancel
+                                                up = FocusRequester.Cancel
+                                            },
+                                            onClick = {
+                                                recordInteraction(forceShow = false)
+                                                onSettingsClick()
+                                            },
+                                        ),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
                                         Icons.Default.Settings,
                                         contentDescription = "Settings",
                                         tint = chromeIcon,
-                                        modifier = Modifier.size(18.dp),
+                                        modifier = Modifier.size(if (simple) 22.dp else 18.dp),
                                     )
                                 }
                                 if (!simple) {
@@ -653,12 +751,14 @@ fun PlayerControls(
                 }
 
                 // ── Center transport (Apple TV: ±10 + large liquid glass play/pause) ──
+                // On TV always keep focus targets composed (even while buffering) so D-pad
+                // can reach −10 / Play / +10; spinner overlays the center when loading.
                 if (!playerState.isLocked) {
-                    if (isLoading) {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier.align(Alignment.Center),
-                        ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.align(Alignment.Center),
+                    ) {
+                        if (isLoading && !simple) {
                             CircularProgressIndicator(
                                 modifier = Modifier.size(36.dp),
                                 color = Color.White.copy(alpha = 0.95f),
@@ -666,115 +766,159 @@ fun PlayerControls(
                                 trackColor = Color.White.copy(alpha = 0.15f),
                                 strokeCap = StrokeCap.Round,
                             )
-                        }
-                    } else {
-                        Row(
-                            Modifier.align(Alignment.Center),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(32.dp),
-                        ) {
-                            // Replay 10s Liquid Glass Circle
-                            Box(
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .clip(CircleShape)
-                                    .background(Color.White.copy(alpha = 0.12f))
-                                    .border(
-                                        BorderStroke(
-                                            width = 1.dp,
-                                            brush = Brush.verticalGradient(
-                                                listOf(
-                                                    Color.White.copy(alpha = 0.35f),
-                                                    Color.White.copy(alpha = 0.08f)
-                                                )
-                                            )
-                                        ),
-                                        shape = CircleShape
-                                    )
-                                    .clickable {
-                                        val nPos = (playerState.position - 10).coerceAtLeast(0.0)
-                                        playerState.seekTarget = nPos
-                                        expectedPosition = nPos
-                                        recordInteraction(forceShow = false)
-                                    },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    Icons.Default.Replay10,
-                                    contentDescription = "Back 10s",
-                                    tint = chromeIcon,
-                                    modifier = Modifier.size(28.dp),
+                        } else {
+                            if (isLoading && simple) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier
+                                        .align(Alignment.Center)
+                                        .size(36.dp)
+                                        .offset(y = (-56).dp),
+                                    color = Color.White.copy(alpha = 0.95f),
+                                    strokeWidth = 2.5.dp,
+                                    trackColor = Color.White.copy(alpha = 0.15f),
+                                    strokeCap = StrokeCap.Round,
                                 )
                             }
-
-                            // Apple TV Large Play/Pause Liquid Glass Button
-                            Box(
-                                modifier = Modifier
-                                    .size(64.dp)
-                                    .clip(CircleShape)
-                                    .background(Color.White.copy(alpha = 0.18f))
-                                    .border(
-                                        BorderStroke(
-                                            width = 1.2.dp,
-                                            brush = Brush.verticalGradient(
-                                                listOf(
-                                                    Color.White.copy(alpha = 0.50f),
-                                                    Color.White.copy(alpha = 0.12f)
-                                                )
-                                            )
-                                        ),
-                                        shape = CircleShape
-                                    )
-                                    .clickable {
-                                        if (castSession.isCasting) {
-                                            playerState.pauseRequested = playerState.isPlaying
-                                        } else {
-                                            playerState.pauseRequested = !playerState.isPaused
-                                        }
-                                        recordInteraction(forceShow = false)
-                                    },
-                                contentAlignment = Alignment.Center,
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(if (simple) 40.dp else 32.dp),
                             ) {
-                                Icon(
-                                    if (showPlayIcon) Icons.Default.PlayArrow else Icons.Default.Pause,
-                                    contentDescription = if (showPlayIcon) "Play" else "Pause",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(36.dp),
-                                )
-                            }
-
-                            // Forward 10s Liquid Glass Circle
-                            Box(
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .clip(CircleShape)
-                                    .background(Color.White.copy(alpha = 0.12f))
-                                    .border(
-                                        BorderStroke(
-                                            width = 1.dp,
-                                            brush = Brush.verticalGradient(
-                                                listOf(
-                                                    Color.White.copy(alpha = 0.35f),
-                                                    Color.White.copy(alpha = 0.08f)
+                                // Replay 10s Liquid Glass Circle
+                                Box(
+                                    modifier = Modifier
+                                        .size(if (simple) 56.dp else 48.dp)
+                                        .clip(CircleShape)
+                                        .background(Color.White.copy(alpha = 0.12f))
+                                        .border(
+                                            BorderStroke(
+                                                width = 1.dp,
+                                                brush = Brush.verticalGradient(
+                                                    listOf(
+                                                        Color.White.copy(alpha = 0.35f),
+                                                        Color.White.copy(alpha = 0.08f)
+                                                    )
                                                 )
-                                            )
+                                            ),
+                                            shape = CircleShape
+                                        )
+                                        .chromeActivate(
+                                            tv = simple,
+                                            focusRequester = frSeekBack,
+                                            focusProps = {
+                                                right = frPlay
+                                                up = frClose
+                                                // TV: down → Episodes row (not scrub seek).
+                                                down = if (simple) frEpisodes else frScrub
+                                                left = FocusRequester.Cancel
+                                            },
+                                            onClick = {
+                                                val nPos = (playerState.position - 10).coerceAtLeast(0.0)
+                                                playerState.seekTarget = nPos
+                                                expectedPosition = nPos
+                                                recordInteraction(forceShow = false)
+                                            },
                                         ),
-                                        shape = CircleShape
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        Icons.Default.Replay10,
+                                        contentDescription = "Back 10s",
+                                        tint = chromeIcon,
+                                        modifier = Modifier.size(if (simple) 32.dp else 28.dp),
                                     )
-                                    .clickable {
-                                        val nPos = (playerState.position + 10).coerceAtMost(duration.coerceAtLeast(0.0))
-                                        playerState.seekTarget = nPos
-                                        expectedPosition = nPos
-                                        recordInteraction(forceShow = false)
-                                    },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    Icons.Default.Forward10,
-                                    contentDescription = "Forward 10s",
-                                    tint = chromeIcon,
-                                    modifier = Modifier.size(28.dp),
-                                )
+                                }
+
+                                // Apple TV Large Play/Pause Liquid Glass Button
+                                Box(
+                                    modifier = Modifier
+                                        .size(if (simple) 76.dp else 64.dp)
+                                        .clip(CircleShape)
+                                        .background(Color.White.copy(alpha = 0.18f))
+                                        .border(
+                                            BorderStroke(
+                                                width = 1.2.dp,
+                                                brush = Brush.verticalGradient(
+                                                    listOf(
+                                                        Color.White.copy(alpha = 0.50f),
+                                                        Color.White.copy(alpha = 0.12f)
+                                                    )
+                                                )
+                                            ),
+                                            shape = CircleShape
+                                        )
+                                        .chromeActivate(
+                                            tv = simple,
+                                            focusRequester = frPlay,
+                                            focusProps = {
+                                                left = frSeekBack
+                                                right = frSeekFwd
+                                                // Prefer Settings only from +10; Play goes to Close.
+                                                up = frClose
+                                                down = if (simple) frEpisodes else frScrub
+                                            },
+                                            onClick = {
+                                                if (castSession.isCasting) {
+                                                    playerState.pauseRequested = playerState.isPlaying
+                                                } else {
+                                                    playerState.pauseRequested = !playerState.isPaused
+                                                }
+                                                recordInteraction(forceShow = false)
+                                            },
+                                        ),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        if (showPlayIcon) Icons.Default.PlayArrow else Icons.Default.Pause,
+                                        contentDescription = if (showPlayIcon) "Play" else "Pause",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(if (simple) 42.dp else 36.dp),
+                                    )
+                                }
+
+                                // Forward 10s Liquid Glass Circle
+                                Box(
+                                    modifier = Modifier
+                                        .size(if (simple) 56.dp else 48.dp)
+                                        .clip(CircleShape)
+                                        .background(Color.White.copy(alpha = 0.12f))
+                                        .border(
+                                            BorderStroke(
+                                                width = 1.dp,
+                                                brush = Brush.verticalGradient(
+                                                    listOf(
+                                                        Color.White.copy(alpha = 0.35f),
+                                                        Color.White.copy(alpha = 0.08f)
+                                                    )
+                                                )
+                                            ),
+                                            shape = CircleShape
+                                        )
+                                        .chromeActivate(
+                                            tv = simple,
+                                            focusRequester = frSeekFwd,
+                                            focusProps = {
+                                                left = frPlay
+                                                up = frSettings
+                                                down = if (simple) frEpisodes else frScrub
+                                                right = FocusRequester.Cancel
+                                            },
+                                            onClick = {
+                                                val nPos = (playerState.position + 10)
+                                                    .coerceAtMost(duration.coerceAtLeast(0.0))
+                                                playerState.seekTarget = nPos
+                                                expectedPosition = nPos
+                                                recordInteraction(forceShow = false)
+                                            },
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        Icons.Default.Forward10,
+                                        contentDescription = "Forward 10s",
+                                        tint = chromeIcon,
+                                        modifier = Modifier.size(if (simple) 32.dp else 28.dp),
+                                    )
+                                }
                             }
                         }
                     }
@@ -942,12 +1086,31 @@ fun PlayerControls(
 
                             Spacer(Modifier.height(12.dp))
 
-                            // Full-width scrubber
-                            val thumbSize = if (isSeeking) 12.dp else 9.dp
+                            // Full-width scrubber (TV: focusable; ←/→ seek 10s while focused)
+                            val thumbSize = when {
+                                isSeeking || (simple && scrubFocused) -> 14.dp
+                                else -> 9.dp
+                            }
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(28.dp)
+                                    .height(if (simple) 36.dp else 28.dp)
+                                    .then(
+                                        if (simple) {
+                                            // TV: scrub is display-only for focus — seek via ±10 buttons
+                                            // or when chrome is hidden (surface ←/→). Avoid L/R seeking
+                                            // while trying to reach Episodes / Prev / Next.
+                                            Modifier
+                                                .focusRequester(frScrub)
+                                                .focusProperties {
+                                                    canFocus = false
+                                                    up = frPlay
+                                                    down = frEpisodes
+                                                }
+                                        } else {
+                                            Modifier
+                                        }
+                                    )
                                     .pointerInput(duration) {
                                         detectTapGestures(
                                             onTap = { offset ->
@@ -1079,7 +1242,7 @@ fun PlayerControls(
 
                             // Outline chips (Info / Episodes / prev-next when needed)
                             Row(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(if (simple) 12.dp else 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 if (showLibraryActions && !simple) {
@@ -1096,17 +1259,38 @@ fun PlayerControls(
                                     OutlinedPlayerChip(
                                         label = "Episodes",
                                         enabled = !isOffline,
+                                        tv = simple,
+                                        focusRequester = frEpisodes,
+                                        focusProps = {
+                                            // Bottom row: ←/→ between Episodes · Prev · Next (no seek).
+                                            up = frPlay
+                                            right = if (playerState.hasPrevEpisode) frPrev
+                                            else if (playerState.hasNextEpisode) frNext
+                                            else FocusRequester.Cancel
+                                            left = FocusRequester.Cancel
+                                            down = FocusRequester.Cancel
+                                        },
                                         onClick = {
                                             if (!isOffline) onEpisodesClick()
                                             recordInteraction(forceShow = false)
                                         },
                                     )
                                 }
-                                if ((!compactControls || simple) && !simple) {
+                                // Phone compact hides prev/next; TV simple always shows them.
+                                if ((!compactControls && !simple) || simple) {
                                     if (playerState.hasPrevEpisode) {
                                         OutlinedPlayerChip(
                                             label = "Previous",
                                             enabled = true,
+                                            tv = simple,
+                                            focusRequester = frPrev,
+                                            focusProps = {
+                                                left = frEpisodes
+                                                right = if (playerState.hasNextEpisode) frNext
+                                                else FocusRequester.Cancel
+                                                up = frPlay
+                                                down = FocusRequester.Cancel
+                                            },
                                             onClick = {
                                                 onPrevEpisode()
                                                 recordInteraction(forceShow = false)
@@ -1117,6 +1301,13 @@ fun PlayerControls(
                                         OutlinedPlayerChip(
                                             label = "Next Episode",
                                             enabled = true,
+                                            tv = simple,
+                                            focusRequester = frNext,
+                                            focusProps = {
+                                                left = if (playerState.hasPrevEpisode) frPrev else frEpisodes
+                                                up = frPlay
+                                                down = FocusRequester.Cancel
+                                            },
                                             onClick = {
                                                 onNextEpisode()
                                                 recordInteraction(forceShow = false)
@@ -1150,11 +1341,37 @@ fun PlayerControls(
     }
 }
 
+/**
+ * TV / touch activator for liquid-glass chrome circles.
+ * On TV: focus ring + OK/Enter; elsewhere: plain clickable.
+ */
+private fun Modifier.chromeActivate(
+    tv: Boolean,
+    focusRequester: FocusRequester? = null,
+    focusProps: (FocusProperties.() -> Unit)? = null,
+    shape: Shape = CircleShape,
+    onClick: () -> Unit,
+): Modifier = if (tv) {
+    tvFocusableClick(
+        shape = shape,
+        focusRequester = focusRequester,
+        focusProps = focusProps,
+        scaleOnFocus = 1.1f,
+        borderWidth = TvTheme.focusBorder,
+        onClick = onClick,
+    )
+} else {
+    clickable(onClick = onClick)
+}
+
 @Composable
 private fun OutlinedPlayerChip(
     label: String,
     enabled: Boolean,
     onClick: () -> Unit,
+    tv: Boolean = false,
+    focusRequester: FocusRequester? = null,
+    focusProps: (FocusProperties.() -> Unit)? = null,
 ) {
     val inter = remember { MutableInteractionSource() }
     val hovered by inter.collectIsHoveredAsState()
@@ -1164,10 +1381,11 @@ private fun OutlinedPlayerChip(
         animationSpec = tween(160),
         label = "chip_bg"
     )
+    val pill = RoundedCornerShape(999.dp)
 
     Box(
         Modifier
-            .clip(RoundedCornerShape(999.dp))
+            .clip(pill)
             .background(Color.White.copy(alpha = bgAlpha))
             .border(
                 BorderStroke(
@@ -1179,19 +1397,32 @@ private fun OutlinedPlayerChip(
                         )
                     )
                 ),
-                shape = RoundedCornerShape(999.dp),
+                shape = pill,
             )
             .hoverable(inter)
             .then(
-                if (enabled) Modifier.clickable(onClick = onClick)
-                else Modifier
+                when {
+                    !enabled -> Modifier
+                    tv -> Modifier.tvFocusableClick(
+                        enabled = true,
+                        shape = pill,
+                        focusRequester = focusRequester,
+                        focusProps = focusProps,
+                        scaleOnFocus = 1.06f,
+                        onClick = onClick,
+                    )
+                    else -> Modifier.clickable(onClick = onClick)
+                }
             )
-            .padding(horizontal = 16.dp, vertical = 7.dp),
+            .padding(
+                horizontal = if (tv) 20.dp else 16.dp,
+                vertical = if (tv) 10.dp else 7.dp,
+            ),
     ) {
         Text(
             label,
             color = Color.White.copy(alpha = if (enabled) 0.95f else 0.35f),
-            fontSize = 13.sp,
+            fontSize = if (tv) 15.sp else 13.sp,
             fontWeight = FontWeight.SemiBold,
         )
     }

@@ -75,6 +75,72 @@ private fun applyAndroidUtilities(settings: PlayerUtilitySettings) {
     }
 }
 
+/**
+ * Apply mute/volume via **properties** (runtime). [MPVLib.setOptionString] is pre-init only
+ * and is ignored after the shared mpv instance is initialized — which left some streams silent
+ * after a muted splash or a previous session.
+ */
+private fun applyMpvAudioOutput(state: VideoPlayerState) {
+    runCatching {
+        MPVLib.setPropertyString("mute", if (state.isMuted || state.config.muted) "yes" else "no")
+    }.onFailure { Log.w("AnisugePlayer", "mute property failed", it) }
+    runCatching {
+        MPVLib.setPropertyDouble("volume", state.volume.coerceIn(0.0, 130.0))
+    }.onFailure {
+        runCatching {
+            MPVLib.setPropertyString("volume", state.volume.toInt().coerceIn(0, 130).toString())
+        }
+    }
+}
+
+/**
+ * Some HLS masters expose audio as a separate rendition; mpv can open with aid=no / no track.
+ * Prefer the user's selected track, else the first available audio track.
+ * Returns the aid that was selected (or null if none).
+ */
+private fun ensureMpvAudioTrackSelected(state: VideoPlayerState): Int? {
+    return try {
+        val count = MPVLib.getPropertyInt("track-list/count") ?: 0
+        val aTracks = mutableListOf<Pair<Int, String>>()
+        for (i in 0 until count) {
+            val type = MPVLib.getPropertyString("track-list/$i/type") ?: continue
+            if (type != "audio") continue
+            val id = MPVLib.getPropertyInt("track-list/$i/id") ?: continue
+            val lang = MPVLib.getPropertyString("track-list/$i/lang") ?: "Audio $id"
+            val title = MPVLib.getPropertyString("track-list/$i/title")
+            val label = if (title != null) "$lang - $title" else lang
+            aTracks.add(id to label)
+        }
+        state.audioTracks = aTracks
+        if (aTracks.isEmpty()) {
+            Log.w("AnisugePlayer", "ensureAudio: no audio tracks in stream")
+            return null
+        }
+        if (state.config.muted) return aTracks.firstOrNull()?.first
+
+        val preferred = state.selectedAudioTrack?.takeIf { id -> aTracks.any { it.first == id } }
+            ?: aTracks.first().first
+        val aidNow = MPVLib.getPropertyString("aid")
+        val needForce = aidNow.isNullOrBlank() ||
+            aidNow.equals("no", ignoreCase = true) ||
+            aidNow.equals("false", ignoreCase = true) ||
+            aidNow.equals("auto", ignoreCase = true) ||
+            (aidNow.toIntOrNull() != null && aidNow.toIntOrNull() != preferred)
+        // Always set preferred when aid is off/auto; keep user selection in sync.
+        if (needForce || state.selectedAudioTrack == null) {
+            MPVLib.setPropertyInt("aid", preferred)
+            if (state.selectedAudioTrack == null) {
+                state.selectedAudioTrack = preferred
+            }
+            Log.i("AnisugePlayer", "ensureAudio: aid=$preferred (was $aidNow)")
+        }
+        preferred
+    } catch (e: Exception) {
+        Log.w("AnisugePlayer", "ensureAudio failed: ${e.message}")
+        null
+    }
+}
+
 private suspend fun captureAndroidScreenshot(
     context: android.content.Context,
     surfaceView: SurfaceView,
@@ -234,6 +300,8 @@ actual fun VideoPlayerSurface(
                                 }
                                 lastMpvPlaybackUrl = resolvedUrl
                                 MPVLib.command(arrayOf<String>("loadfile", resolvedUrl))
+                                // FILE_LOADED will re-apply; also nudge immediately for reused instances.
+                                applyMpvAudioOutput(state)
                             } else {
                                 // Already loaded correct file, just force a redraw.
                                 // The fullscreen/inline handoff creates a fresh Compose
@@ -241,6 +309,8 @@ actual fun VideoPlayerSurface(
                                 // for an already-loaded URL. Hydrate the new state from mpv
                                 // so controls do not sit on the loading spinner forever.
                                 hydrateFromLoadedMpv(state, isSeeking.value)
+                                applyMpvAudioOutput(state)
+                                ensureMpvAudioTrackSelected(state)
                                 if (!state.isPaused) {
                                     MPVLib.setPropertyString("pause", "no")
                                 }
@@ -447,9 +517,14 @@ actual fun VideoPlayerSurface(
         // Use safe decoding threads (auto usually handles this best with hwdec)
         MPVLib.setOptionString("vd-lavc-threads", "0")
 
-        if (state.config.muted) {
-            MPVLib.setOptionString("mute", "yes")
-        }
+        // Pre-init options (only effective before first MPVLib.init). Always set both
+        // so a previous muted splash session does not stick forever.
+        MPVLib.setOptionString("mute", if (state.config.muted || state.isMuted) "yes" else "no")
+        MPVLib.setOptionString(
+            "volume",
+            state.volume.toInt().coerceIn(0, 130).toString(),
+        )
+        MPVLib.setOptionString("aid", "auto")
         if (state.config.loop) {
             MPVLib.setOptionString("loop-file", "yes")
         }
@@ -557,19 +632,51 @@ actual fun VideoPlayerSurface(
                                     if (state.selectedSubtitleTrack == null && sTracks.isNotEmpty()) {
                                         state.selectedSubtitleTrack = sTracks.first().first
                                     }
-                                } else {
-                                    state.subtitleTracks = emptyList()
-                                    state.selectedSubtitleTrack = null
                                 }
+                                // Online: keep external softsubs (API VTT). Do NOT wipe
+                                // selectedSubtitleTrack — FILE_LOADED used to clear it and
+                                // left captions selected in UI but invisible in mpv.
                             } catch (e: Exception) {
                                 println("[VideoPlayerSurface] Error extracting tracks: ${e.message}")
                             }
 
+                            // Unmute + force audio track (some HLS masters leave aid=no until forced).
+                            coroutineScope.launch(Dispatchers.IO) {
+                                applyMpvAudioOutput(state)
+                                ensureMpvAudioTrackSelected(state)
+                                // Late track discovery (adaptive HLS / PNG+TS) — retry a few times.
+                                repeat(4) { attempt ->
+                                    delay(700L * (attempt + 1))
+                                    if (!isActive) return@launch
+                                    applyMpvAudioOutput(state)
+                                    val aid = ensureMpvAudioTrackSelected(state)
+                                    val mute = runCatching { MPVLib.getPropertyString("mute") }.getOrNull()
+                                    val codec = runCatching { MPVLib.getPropertyString("audio-codec") }.getOrNull()
+                                    DebugCaptureManager.log(
+                                        "VideoPlayer",
+                                        "audio retry#$attempt aid=$aid mute=$mute codec=$codec",
+                                        "info",
+                                    )
+                                    if (aid != null && mute != "yes" && !codec.isNullOrBlank()) return@launch
+                                }
+                            }
+
+                            // Always re-apply softsubs after open. Early allSubUrls pushes often
+                            // run before demux is ready (anikoto-m3 lostproject VTT + long buffer).
                             val pendingSubs = state.allSubUrls
-                            if (!pendingSubs.isNullOrEmpty()) {
+                            val lastSubs = state.lastAppliedSubUrls
+                            val subsToLoad = when {
+                                !pendingSubs.isNullOrEmpty() -> pendingSubs
+                                !lastSubs.isNullOrEmpty() -> lastSubs
+                                else -> null
+                            }
+                            if (!subsToLoad.isNullOrEmpty()) {
+                                state.lastAppliedSubUrls = subsToLoad
                                 val subHeaders = state.config.headers ?: emptyMap()
                                 coroutineScope.launch(Dispatchers.IO) {
-                                    addExternalSubtitles(state, pendingSubs, subHeaders)
+                                    delay(200)
+                                    if (!isActive) return@launch
+                                    addExternalSubtitles(state, subsToLoad, subHeaders)
                                 }
                             }
                             state.allSubUrls = null
@@ -731,9 +838,9 @@ actual fun VideoPlayerSurface(
         mediaSessionManager.notifyStateChanged()
     }
 
-    LaunchedEffect(state.isMuted) {
+    LaunchedEffect(state.isMuted, state.volume) {
         withContext(Dispatchers.IO) {
-            MPVLib.setOptionString("mute", if (state.isMuted) "yes" else "no")
+            applyMpvAudioOutput(state)
         }
     }
 
@@ -834,19 +941,25 @@ actual fun VideoPlayerSurface(
         }
     }
 
-    // Runtime sub change
+    // Runtime sub change (toggle Off → English, etc.)
     LaunchedEffect(state.subFileUrl) {
         state.subFileUrl?.let { sub ->
             if (sub == "NONE") {
                 withContext(Dispatchers.IO) {
                     MPVLib.setPropertyInt("sid", 0)
+                    MPVLib.setPropertyString("sub-visibility", "no")
                 }
             } else {
                 withContext(Dispatchers.IO) {
                     val subHeaders = state.config.headers ?: emptyMap()
+                    // Prefer select after a full re-add so toggle-off/on always works.
                     if (subAddExternal(sub, "select", subHeaders)) {
                         MPVLib.setPropertyString("sub-visibility", "yes")
+                        // sid=auto after select flag is more reliable than assuming track id 1.
+                        runCatching { MPVLib.setPropertyString("sid", "auto") }
                         refreshMpvSubtitleTracks(state)
+                    } else {
+                        Log.e(SUB_TAG, "runtime sub select failed: ${sub.take(80)}")
                     }
                 }
             }
@@ -855,14 +968,18 @@ actual fun VideoPlayerSurface(
     }
     // Runtime all-subs load — load API-provided subtitles regardless of isPlaying state.
     // These subs come from the API (not the MKV container), so we must add them explicitly.
-    // We no longer guard on isPlaying because the ViewModel may push subs before mpv
-    // fires FILE_LOADED (especially on fast connections). Sub-add is safe to call anytime
-    // after MPVLib.init().
+    // Cache on [lastAppliedSubUrls] so FILE_LOADED can re-apply after long buffer / late open.
     LaunchedEffect(state.allSubUrls) {
         state.allSubUrls?.let { subs ->
+            state.lastAppliedSubUrls = subs
             val subHeaders = state.config.headers ?: emptyMap()
             withContext(Dispatchers.IO) {
-                addExternalSubtitles(state, subs, subHeaders)
+                // Only attach early if media is already open; otherwise FILE_LOADED handles it.
+                if (state.hasLoadedMedia) {
+                    addExternalSubtitles(state, subs, subHeaders)
+                } else {
+                    Log.i(SUB_TAG, "defer ${subs.size} sub(s) until FILE_LOADED")
+                }
             }
             state.allSubUrls = null
         }
@@ -1090,12 +1207,20 @@ private fun addExternalSubtitles(
     headers: Map<String, String>,
 ) {
     if (subs.isEmpty()) return
-    Log.i(SUB_TAG, "Loading ${subs.size} embed/API subtitle(s)")
+    Log.i(
+        SUB_TAG,
+        "Loading ${subs.size} embed/API subtitle(s) headers=${headers.keys} " +
+            "referer=${headers.entries.firstOrNull { it.key.equals("Referer", true) }?.value?.take(40)}",
+    )
+    // Drop stale external tracks so re-select / episode change does not stack blanks.
+    runCatching { MPVLib.command(arrayOf("sub-remove")) }
     var anyAdded = false
+    var selected = false
     subs.forEach { (url, label, isDefault) ->
-        val flag = if (isDefault) "select" else "auto"
+        val flag = if (isDefault || !selected) "select" else "auto"
         if (subAddExternal(url, flag, headers)) {
             anyAdded = true
+            if (flag == "select") selected = true
         } else {
             Log.e(SUB_TAG, "failed: $label $url")
         }
@@ -1103,6 +1228,7 @@ private fun addExternalSubtitles(
     if (anyAdded) {
         try {
             MPVLib.setPropertyString("sub-visibility", "yes")
+            MPVLib.setPropertyString("sid", "auto")
         } catch (_: Exception) {
         }
     }

@@ -6,6 +6,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -152,6 +153,85 @@ internal class MpvPlayer(
                 "mute=${prop("mute")} volume=${prop("volume")} " +
                 "codec=${prop("audio-codec")} out=${prop("audio-params/format")}",
         )
+    }
+
+    /** Runtime mute/volume (properties — not pre-init options). Respects UI mute state. */
+    private fun ensureDesktopAudioAfterLoad(mpv: LibMpv, handle: Pointer) {
+        val wantMute = config.muted || state.isMuted
+        mpv.mpv_set_property_string(handle, "mute", if (wantMute) "yes" else "no")
+        mpv.mpv_set_property_string(
+            handle,
+            "volume",
+            state.volume.toInt().coerceIn(0, 130).toString(),
+        )
+    }
+
+    /**
+     * Collect tracks and force an audio track when aid is no/auto or missing.
+     * Some multi-rendition HLS masters play video-only until aid is set explicitly.
+     * @return forced or selected aid, or null if no audio tracks
+     */
+    private suspend fun ensureDesktopTracksAndAid(mpv: LibMpv, handle: Pointer): Int? {
+        val countPtr = mpv.mpv_get_property_string(handle, "track-list/count") ?: return null
+        val count = countPtr.getString(0).toIntOrNull() ?: 0
+        mpv.mpv_free(countPtr)
+        val aTracks = mutableListOf<Pair<Int, String>>()
+        val sTracks = mutableListOf<Pair<Int, String>>()
+        for (i in 0 until count) {
+            val typePtr = mpv.mpv_get_property_string(handle, "track-list/$i/type")
+            if (typePtr != null) {
+                val type = typePtr.getString(0)
+                mpv.mpv_free(typePtr)
+
+                val idPtr = mpv.mpv_get_property_string(handle, "track-list/$i/id")
+                val id = idPtr?.getString(0)?.toIntOrNull() ?: -1
+                if (idPtr != null) mpv.mpv_free(idPtr)
+                if (id == -1) continue
+
+                val langPtr = mpv.mpv_get_property_string(handle, "track-list/$i/lang")
+                val lang = langPtr?.getString(0)
+                    ?: (if (type == "audio") "Audio $id" else "Subtitle $id")
+                if (langPtr != null) mpv.mpv_free(langPtr)
+
+                val titlePtr = mpv.mpv_get_property_string(handle, "track-list/$i/title")
+                val title = titlePtr?.getString(0)
+                if (titlePtr != null) mpv.mpv_free(titlePtr)
+
+                val label = if (title != null) "$lang - $title" else lang
+
+                if (type == "audio") aTracks.add(id to label)
+                else if (type == "sub") sTracks.add(id to label)
+            }
+        }
+        withContext(Dispatchers.Main) {
+            state.audioTracks = aTracks
+            state.subtitleTracks = sTracks
+        }
+        if (aTracks.isEmpty()) {
+            println("[MpvPlayer] WARNING: no audio tracks in stream")
+            return null
+        }
+        if (config.muted) return aTracks.firstOrNull()?.first
+
+        val preferred = state.selectedAudioTrack
+            ?.takeIf { id -> aTracks.any { it.first == id } }
+            ?: aTracks.first().first
+        val aidPtr = mpv.mpv_get_property_string(handle, "aid")
+        val aidNow = aidPtr?.getString(0)
+        if (aidPtr != null) mpv.mpv_free(aidPtr)
+        val needForce = aidNow.isNullOrBlank() ||
+            aidNow.equals("no", ignoreCase = true) ||
+            aidNow.equals("false", ignoreCase = true) ||
+            aidNow.equals("auto", ignoreCase = true) ||
+            aidNow.toIntOrNull() != preferred
+        if (needForce) {
+            mpv.mpv_set_property_string(handle, "aid", preferred.toString())
+            println("[MpvPlayer] forced aid=$preferred (was $aidNow)")
+            withContext(Dispatchers.Main) {
+                if (state.selectedAudioTrack == null) state.selectedAudioTrack = preferred
+            }
+        }
+        return preferred
     }
 
     /**
@@ -435,7 +515,10 @@ internal class MpvPlayer(
         subAddJob = scope.launch(Dispatchers.IO) {
             val handle = ctx ?: return@launch  // handle may have been destroyed by now
             val newFile = try {
-                com.r3ap3redit.anisurgex.utils.SubtitleUtils.prepareSubtitleFile(url)
+                com.r3ap3redit.anisurgex.utils.SubtitleUtils.prepareSubtitleFile(
+                    url,
+                    config.headers,
+                )
             } catch (e: Exception) {
                 println("[MpvPlayer] setSubFile: prepareSubtitle failed: ${e.message}")
                 return@launch
@@ -450,6 +533,9 @@ internal class MpvPlayer(
             println("[MpvPlayer] sub-add -> ${newFile.absolutePath}")
             val r = lib?.mpv_command(handle, arrayOf("sub-add", newFile.absolutePath, "select", null))
             println("[MpvPlayer] sub-add result: $r")
+            // Ensure the new track is visible (sid can stay "no" after sub-remove).
+            lib?.mpv_set_property_string(handle, "sub-visibility", "yes")
+            lib?.mpv_set_property_string(handle, "sid", "auto")
 
             // Clean up previous temp file now that the new one is loaded
             val old = activeTempFile
@@ -605,17 +691,11 @@ internal class MpvPlayer(
                             // Equalizer/vf can be ignored before a file is open — re-apply now.
                             lastSentEnhancements = null
                             lastSentUtilities = null
-                            // Re-assert audio after open (some AOs init late / stay muted on fail-open).
-                            if (!config.muted) {
-                                mpv.mpv_set_property_string(handle, "mute", "no")
-                                mpv.mpv_set_property_string(
-                                    handle,
-                                    "volume",
-                                    state.volume.toInt().coerceIn(0, 130).toString(),
-                                )
-                                lastSentMute = false
-                                lastSentVolume = state.volume
-                            }
+                            // Re-assert audio after open (some AOs init late / stay muted on fail-open;
+                            // some HLS masters leave aid=no until forced).
+                            ensureDesktopAudioAfterLoad(mpv, handle)
+                            lastSentMute = config.muted || state.isMuted
+                            lastSentVolume = state.volume
                             logAudioState(mpv, handle, "FILE_LOADED")
                             withContext(Dispatchers.Main) {
                                 state.error = null
@@ -633,58 +713,21 @@ internal class MpvPlayer(
                                 }
                             }
 
-                            // Extract Tracks
+                            // Extract Tracks + force aid (and retry for late HLS audio renditions).
                             try {
-                                val countPtr = mpv.mpv_get_property_string(handle, "track-list/count")
-                                if (countPtr != null) {
-                                    val count = countPtr.getString(0).toIntOrNull() ?: 0
-                                    mpv.mpv_free(countPtr)
-                                    val aTracks = mutableListOf<Pair<Int, String>>()
-                                    val sTracks = mutableListOf<Pair<Int, String>>()
-                                    for (i in 0 until count) {
-                                        val typePtr = mpv.mpv_get_property_string(handle, "track-list/$i/type")
-                                        if (typePtr != null) {
-                                            val type = typePtr.getString(0)
-                                            mpv.mpv_free(typePtr)
-
-                                            val idPtr = mpv.mpv_get_property_string(handle, "track-list/$i/id")
-                                            val id = idPtr?.getString(0)?.toIntOrNull() ?: -1
-                                            if (idPtr != null) mpv.mpv_free(idPtr)
-                                            if (id == -1) continue
-
-                                            val langPtr = mpv.mpv_get_property_string(handle, "track-list/$i/lang")
-                                            val lang = langPtr?.getString(0)
-                                                ?: (if (type == "audio") "Audio $id" else "Subtitle $id")
-                                            if (langPtr != null) mpv.mpv_free(langPtr)
-
-                                            val titlePtr = mpv.mpv_get_property_string(handle, "track-list/$i/title")
-                                            val title = titlePtr?.getString(0)
-                                            if (titlePtr != null) mpv.mpv_free(titlePtr)
-
-                                            val label = if (title != null) "$lang - $title" else lang
-
-                                            if (type == "audio") aTracks.add(id to label)
-                                            else if (type == "sub") sTracks.add(id to label)
-                                        }
-                                    }
-                                    withContext(Dispatchers.Main) {
-                                        state.audioTracks = aTracks
-                                        state.subtitleTracks = sTracks
-                                    }
-                                    // If tracks exist but none selected, force first audio track.
-                                    if (aTracks.isNotEmpty() && !config.muted) {
-                                        val aidPtr = mpv.mpv_get_property_string(handle, "aid")
-                                        val aidNow = aidPtr?.getString(0)
-                                        if (aidPtr != null) mpv.mpv_free(aidPtr)
-                                        if (aidNow.isNullOrBlank() || aidNow == "no" || aidNow == "false") {
-                                            val first = aTracks.first().first
-                                            mpv.mpv_set_property_string(handle, "aid", first.toString())
-                                            println("[MpvPlayer] forced aid=$first (was $aidNow)")
-                                            lastSentAudioTrack = first
-                                        }
-                                    } else if (aTracks.isEmpty()) {
-                                        println("[MpvPlayer] WARNING: no audio tracks in stream")
-                                    }
+                                ensureDesktopTracksAndAid(mpv, handle)?.let { lastSentAudioTrack = it }
+                                // Adaptive playlists often expose audio after the first segments.
+                                for (attempt in 1..3) {
+                                    delay(700L * attempt)
+                                    ensureDesktopAudioAfterLoad(mpv, handle)
+                                    lastSentMute = config.muted || state.isMuted
+                                    lastSentVolume = state.volume
+                                    ensureDesktopTracksAndAid(mpv, handle)?.let { lastSentAudioTrack = it }
+                                    logAudioState(mpv, handle, "audio_retry#$attempt")
+                                    val codecPtr = mpv.mpv_get_property_string(handle, "audio-codec")
+                                    val codec = codecPtr?.getString(0)
+                                    if (codecPtr != null) mpv.mpv_free(codecPtr)
+                                    if (!codec.isNullOrBlank()) break
                                 }
                             } catch (e: Exception) {
                                 println("[MpvPlayer] Error extracting tracks: ${e.message}")
@@ -924,16 +967,20 @@ internal class MpvPlayer(
         subs: List<Triple<String, String, Boolean>>,
     ) {
         if (subs.isEmpty()) return
-        println("[MpvPlayer] applyExternalSubtitles: ${subs.size} track(s)")
+        println("[MpvPlayer] applyExternalSubtitles: ${subs.size} track(s) headers=${config.headers?.keys}")
         subAddJob?.cancel()
         activeTempFile?.delete()
         activeTempFile = null
         // Drop previously attached external subs so next-episode tracks don't stack/fail.
         runCatching { mpv.mpv_command(handle, arrayOf("sub-remove", null)) }
         subAddJob = scope.launch(Dispatchers.IO) {
+            var selectedAny = false
             subs.forEach { (url, _name, isDefault) ->
                 if (ctx == null) return@forEach
-                val newFile = com.r3ap3redit.anisurgex.utils.SubtitleUtils.prepareSubtitleFile(url)
+                val newFile = com.r3ap3redit.anisurgex.utils.SubtitleUtils.prepareSubtitleFile(
+                    url,
+                    config.headers,
+                )
                 if (newFile != null) {
                     val flag = if (isDefault) "select" else "auto"
                     val r = lib?.mpv_command(
@@ -941,14 +988,22 @@ internal class MpvPlayer(
                         arrayOf("sub-add", newFile.absolutePath, flag, null),
                     )
                     println("[MpvPlayer] sub-add [$flag] → $r ${newFile.absolutePath}")
-                    if (isDefault) {
+                    if (isDefault || !selectedAny) {
+                        selectedAny = true
                         val old = activeTempFile
                         activeTempFile = newFile
                         old?.delete()
+                    } else {
+                        // Keep non-default temp files until process exit; mpv holds the path.
                     }
                 } else {
                     println("[MpvPlayer] prepareSubtitle failed for ${url.take(80)}")
                 }
+            }
+            if (selectedAny) {
+                mpv.mpv_set_property_string(handle, "sub-visibility", "yes")
+                // Prefer explicit default; fall back to first external track.
+                mpv.mpv_set_property_string(handle, "sid", "auto")
             }
         }
     }

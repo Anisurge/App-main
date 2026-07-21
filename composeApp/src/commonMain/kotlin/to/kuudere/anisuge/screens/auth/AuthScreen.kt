@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -75,6 +76,7 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalFocusManager
 import kotlinx.coroutines.delay
@@ -104,8 +106,10 @@ import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.theme.Border
 import com.r3ap3redit.anisurgex.theme.Muted
 import com.r3ap3redit.anisurgex.ui.SafeRequestFocusEffect
+import com.r3ap3redit.anisurgex.ui.TvTheme
 import com.r3ap3redit.anisurgex.ui.safeClearFocus
 import com.r3ap3redit.anisurgex.ui.safeRequestFocus
+import com.r3ap3redit.anisurgex.ui.tvFocusableClick
 import kotlin.math.PI
 import kotlin.math.max
 import kotlin.math.sin
@@ -213,31 +217,169 @@ fun AuthScreen(
 @Composable
 private fun TvPasswordAuthLayout(state: AuthUiState, viewModel: AuthViewModel) {
     val focusManager = LocalFocusManager.current
+    val identifierFocus = remember { FocusRequester() }
+
     LaunchedEffect(state.mode) {
-        // TV should default to classic credential login (no QR pairing).
-        // If the user previously navigated to forgot/reset flows, force back to LOGIN on TV.
-        if (state.mode != AuthMode.LOGIN) {
+        // TV: classic credential login only (no QR pairing).
+        if (state.mode != AuthMode.LOGIN && state.mode != AuthMode.TOTP_CHALLENGE) {
             focusManager.safeClearFocus(force = true)
             viewModel.setMode(AuthMode.LOGIN)
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize().background(AppColors.background), contentAlignment = Alignment.Center) {
-        Column(
+    LaunchedEffect(Unit) {
+        delay(140)
+        runCatching { identifierFocus.requestFocus() }
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        // Same cinematic poster backdrop as desktop auth
+        coil3.compose.AsyncImage(
+            model = "https://artworks.thetvdb.com/banners/v4/series/424536/posters/64e6a8b95dfad.jpg",
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize(),
+        )
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.horizontalGradient(
+                        0f to Color.Black.copy(alpha = 0.88f),
+                        0.5f to Color.Black.copy(alpha = 0.72f),
+                        1f to Color.Black.copy(alpha = 0.55f),
+                    )
+                )
+        )
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        0f to Color.Black.copy(alpha = 0.35f),
+                        0.55f to Color.Transparent,
+                        1f to Color.Black.copy(alpha = 0.75f),
+                    )
+                )
+        )
+
+        Row(
             modifier = Modifier
-                .widthIn(max = 520.dp)
-                .fillMaxWidth()
-                .padding(horizontal = 28.dp, vertical = 32.dp)
-                .verticalScroll(rememberScrollState()),
+                .fillMaxSize()
+                .padding(
+                    start = TvTheme.overscanH,
+                    end = TvTheme.overscanH,
+                    top = TvTheme.overscanV,
+                    bottom = TvTheme.overscanV,
+                ),
+            horizontalArrangement = Arrangement.spacedBy(40.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Image(
-                painter = painterResource(Res.drawable.logo_txt),
-                contentDescription = "AnisugeLogo",
-                modifier = Modifier.height(76.dp),
-                contentScale = ContentScale.Fit,
-            )
-            Spacer(Modifier.height(28.dp))
-            AuthForm(state = state, viewModel = viewModel, centered = false)
+            // Left — branding (desktop parity): logo, tagline, poster strip
+            Column(
+                modifier = Modifier
+                    .weight(1.05f)
+                    .fillMaxHeight(),
+                verticalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                    Image(
+                        painter = painterResource(Res.drawable.logo_txt),
+                        contentDescription = "Anisuge",
+                        modifier = Modifier.height(56.dp),
+                        contentScale = ContentScale.Fit,
+                    )
+                    Text(
+                        text = "Stream, Discover &\nWatch Together",
+                        color = Color.White,
+                        fontSize = 38.sp,
+                        fontWeight = FontWeight.Bold,
+                        lineHeight = 44.sp,
+                        letterSpacing = (-1).sp,
+                    )
+                    Text(
+                        text = "Browse, continue watching, and stream anime on your TV with full remote control.",
+                        color = Color.White.copy(alpha = 0.7f),
+                        fontSize = 16.sp,
+                        lineHeight = 24.sp,
+                        modifier = Modifier.widthIn(max = 440.dp),
+                    )
+                }
+
+                // Horizontal poster brand strip (same art as desktop carousel)
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        "FEATURED",
+                        color = Color.White.copy(alpha = 0.4f),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.6.sp,
+                    )
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        userScrollEnabled = false,
+                    ) {
+                        items(animeList.size) { index ->
+                            coil3.compose.AsyncImage(
+                                model = animeList[index],
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .width(110.dp)
+                                    .height(156.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .border(
+                                        1.dp,
+                                        Color.White.copy(alpha = 0.12f),
+                                        RoundedCornerShape(12.dp),
+                                    ),
+                                error = painterResource(Res.drawable.logo_txt),
+                            )
+                        }
+                    }
+                    Text(
+                        "Remote · ↑↓ move · OK select",
+                        color = Color.White.copy(alpha = 0.35f),
+                        fontSize = 13.sp,
+                    )
+                }
+            }
+
+            // Right — glass sign-in card
+            Column(
+                modifier = Modifier
+                    .weight(0.95f)
+                    .widthIn(max = 480.dp)
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(Color.White.copy(alpha = 0.08f))
+                    .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(24.dp))
+                    .padding(horizontal = 36.dp, vertical = 32.dp)
+                    .verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.Start,
+            ) {
+                Text(
+                    "Sign in",
+                    color = Color.White,
+                    fontSize = 30.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-0.4).sp,
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "Welcome back to Anisurge",
+                    color = Color.White.copy(alpha = 0.55f),
+                    fontSize = 15.sp,
+                )
+                Spacer(Modifier.height(28.dp))
+                AuthForm(
+                    state = state,
+                    viewModel = viewModel,
+                    centered = false,
+                    tvMode = true,
+                    externalIdentifierFocus = identifierFocus,
+                )
+            }
         }
     }
 }
@@ -354,60 +496,73 @@ private fun MobileAuthLayout(state: AuthUiState, viewModel: AuthViewModel) {
 
 // ── Form Content ─────────────────────────────────────────────────────────────
 @Composable
-private fun AuthForm(state: AuthUiState, viewModel: AuthViewModel, centered: Boolean) {
+private fun AuthForm(
+    state: AuthUiState,
+    viewModel: AuthViewModel,
+    centered: Boolean,
+    tvMode: Boolean = false,
+    externalIdentifierFocus: FocusRequester? = null,
+) {
+    val localIdFocus = remember { FocusRequester() }
+    val identifierFocus = externalIdentifierFocus ?: localIdFocus
     val passwordFocus = remember { FocusRequester() }
     val otpFocus = remember { FocusRequester() }
+    val submitFocus = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
 
     // Drop focus when switching modes so removed fields do not keep Android focus.
     LaunchedEffect(state.mode) {
-        focusManager.safeClearFocus(force = true)
+        if (!tvMode) focusManager.safeClearFocus(force = true)
     }
 
-    Column(horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start) {
-        AnimatedContent(
-            targetState = state.mode,
-            transitionSpec = { fadeIn(tween(300)) togetherWith fadeOut(tween(300)) },
-            label = "auth_title",
-        ) { mode ->
-            Text(
-                text = when (mode) {
-                    AuthMode.LOGIN -> "Welcome back"
-                    AuthMode.REGISTER -> "Create account"
-                    AuthMode.FORGOT_PASSWORD -> "Forgot password"
-                    AuthMode.RESET_PASSWORD -> "Reset password"
-                    AuthMode.TOTP_CHALLENGE -> "Two-factor authentication"
-                },
-                style = MaterialTheme.typography.headlineSmall,
-                color = AppColors.text,
-                fontSize = 26.sp,
-                fontWeight = FontWeight.W700,
-                letterSpacing = (-0.5).sp
-            )
+    if (!tvMode) {
+        Column(horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start) {
+            AnimatedContent(
+                targetState = state.mode,
+                transitionSpec = { fadeIn(tween(300)) togetherWith fadeOut(tween(300)) },
+                label = "auth_title",
+            ) { mode ->
+                Text(
+                    text = when (mode) {
+                        AuthMode.LOGIN -> "Welcome back"
+                        AuthMode.REGISTER -> "Create account"
+                        AuthMode.FORGOT_PASSWORD -> "Forgot password"
+                        AuthMode.RESET_PASSWORD -> "Reset password"
+                        AuthMode.TOTP_CHALLENGE -> "Two-factor authentication"
+                    },
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = AppColors.text,
+                    fontSize = 26.sp,
+                    fontWeight = FontWeight.W700,
+                    letterSpacing = (-0.5).sp
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            AnimatedContent(
+                targetState = state.mode,
+                transitionSpec = { fadeIn(tween(300)) togetherWith fadeOut(tween(300)) },
+                label = "auth_subtitle",
+            ) { mode ->
+                Text(
+                    text = when (mode) {
+                        AuthMode.LOGIN -> "Sign in to continue watching"
+                        AuthMode.REGISTER -> "Create your Anisurge account"
+                        AuthMode.FORGOT_PASSWORD -> "We'll email a secure reset code to your account"
+                        AuthMode.RESET_PASSWORD -> "Enter the code from your email and choose a new password"
+                        AuthMode.TOTP_CHALLENGE -> "Enter the code from your authenticator app"
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = AppColors.textMuted,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.W400,
+                )
+            }
         }
-        Spacer(Modifier.height(6.dp))
-        AnimatedContent(
-            targetState = state.mode,
-            transitionSpec = { fadeIn(tween(300)) togetherWith fadeOut(tween(300)) },
-            label = "auth_subtitle",
-        ) { mode ->
-            Text(
-                text = when (mode) {
-                    AuthMode.LOGIN -> "Sign in to continue watching"
-                    AuthMode.REGISTER -> "Create your Anisurge account"
-                    AuthMode.FORGOT_PASSWORD -> "We'll email a secure reset code to your account"
-                    AuthMode.RESET_PASSWORD -> "Enter the code from your email and choose a new password"
-                    AuthMode.TOTP_CHALLENGE -> "Enter the code from your authenticator app"
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                color = AppColors.textMuted,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.W400,
-            )
-        }
+        Spacer(Modifier.height(28.dp))
     }
 
-    Spacer(Modifier.height(28.dp))
+    // Domain switcher and sign-up toggle are noisy on TV remote — hide when tvMode.
+    // (Fields + Sign in stay.)
 
     // Register: username
     if (state.mode == AuthMode.REGISTER) {
@@ -445,8 +600,13 @@ private fun AuthForm(state: AuthUiState, viewModel: AuthViewModel, centered: Boo
                 if (state.mode == AuthMode.FORGOT_PASSWORD) viewModel.submit()
                 else passwordFocus.safeRequestFocus()
             },
+            focusRequester = identifierFocus,
+            fieldModifier = if (state.mode == AuthMode.LOGIN) {
+                Modifier.focusProperties { down = passwordFocus; next = passwordFocus }
+            } else Modifier,
+            tvMode = tvMode,
         )
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(if (tvMode) 18.dp else 16.dp))
     }
 
     // RESET_PASSWORD / TOTP_CHALLENGE — OTP field
@@ -529,8 +689,12 @@ private fun AuthForm(state: AuthUiState, viewModel: AuthViewModel, centered: Boo
                 }
             },
             focusRequester = passwordFocus,
+            fieldModifier = if (state.mode == AuthMode.LOGIN) {
+                Modifier.focusProperties { up = identifierFocus; down = submitFocus; next = submitFocus }
+            } else Modifier,
+            tvMode = tvMode,
         )
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(if (tvMode) 18.dp else 16.dp))
     }
 
     // Confirm Password field
@@ -571,78 +735,131 @@ private fun AuthForm(state: AuthUiState, viewModel: AuthViewModel, centered: Boo
         }
     }
 
-    Spacer(Modifier.height(8.dp))
+    Spacer(Modifier.height(if (tvMode) 12.dp else 8.dp))
 
-    Button(
-        onClick = { viewModel.submit() },
-        enabled = !state.isLoading,
-        modifier = Modifier.fillMaxWidth().height(48.dp),
-        shape = RoundedCornerShape(8.dp),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = AppColors.accent,
-            contentColor = AppColors.onAccent,
-            disabledContainerColor = AppColors.accent.copy(alpha = 0.6f),
-            disabledContentColor = AppColors.onAccent,
-        ),
-    ) {
-        if (state.isLoading) {
-            CircularProgressIndicator(modifier = Modifier.size(24.dp), color = AppColors.onAccent, strokeWidth = 2.dp)
-        } else {
-            Text(
-                text = when (state.mode) {
-                    AuthMode.LOGIN -> "Sign in"
-                    AuthMode.REGISTER -> "Create account"
-                    AuthMode.FORGOT_PASSWORD -> "Send Reset Code"
-                    AuthMode.RESET_PASSWORD -> "Reset Password"
-                    AuthMode.TOTP_CHALLENGE -> "Verify"
-                },
-                fontSize = 15.sp,
-                fontWeight = FontWeight.W700,
-                letterSpacing = 0.5.sp,
-            )
+    if (tvMode) {
+        val submitShape = RoundedCornerShape(14.dp)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp)
+                .clip(submitShape)
+                .background(if (state.isLoading) Color.White.copy(alpha = 0.55f) else Color.White)
+                .tvFocusableClick(
+                    enabled = !state.isLoading,
+                    shape = submitShape,
+                    focusRequester = submitFocus,
+                    focusProps = {
+                        if (state.mode == AuthMode.LOGIN) up = passwordFocus
+                    },
+                    scaleOnFocus = 1.04f,
+                    onClick = { viewModel.submit() },
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (state.isLoading) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(24.dp),
+                    color = Color.Black,
+                    strokeWidth = 2.dp,
+                )
+            } else {
+                Text(
+                    text = when (state.mode) {
+                        AuthMode.LOGIN -> "Sign in"
+                        AuthMode.REGISTER -> "Create account"
+                        AuthMode.FORGOT_PASSWORD -> "Send Reset Code"
+                        AuthMode.RESET_PASSWORD -> "Reset Password"
+                        AuthMode.TOTP_CHALLENGE -> "Verify"
+                    },
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.Black,
+                )
+            }
+        }
+    } else {
+        Button(
+            onClick = { viewModel.submit() },
+            enabled = !state.isLoading,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .focusRequester(submitFocus)
+                .then(
+                    if (state.mode == AuthMode.LOGIN) Modifier.focusProperties { up = passwordFocus }
+                    else Modifier
+                ),
+            shape = RoundedCornerShape(8.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = AppColors.accent,
+                contentColor = AppColors.onAccent,
+                disabledContainerColor = AppColors.accent.copy(alpha = 0.6f),
+                disabledContentColor = AppColors.onAccent,
+            ),
+        ) {
+            if (state.isLoading) {
+                CircularProgressIndicator(modifier = Modifier.size(24.dp), color = AppColors.onAccent, strokeWidth = 2.dp)
+            } else {
+                Text(
+                    text = when (state.mode) {
+                        AuthMode.LOGIN -> "Sign in"
+                        AuthMode.REGISTER -> "Create account"
+                        AuthMode.FORGOT_PASSWORD -> "Send Reset Code"
+                        AuthMode.RESET_PASSWORD -> "Reset Password"
+                        AuthMode.TOTP_CHALLENGE -> "Verify"
+                    },
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.W700,
+                    letterSpacing = 0.5.sp,
+                )
+            }
         }
     }
 
-    Spacer(Modifier.height(8.dp))
+    if (!tvMode) {
+        Spacer(Modifier.height(8.dp))
+        DomainSwitchRow(state = state, viewModel = viewModel)
+        Spacer(Modifier.height(12.dp))
 
-    // Domain switcher
-    DomainSwitchRow(state = state, viewModel = viewModel)
-
-    Spacer(Modifier.height(12.dp))
-
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-        val text = when (state.mode) {
-            AuthMode.LOGIN -> "Don't have an account? "
-            AuthMode.REGISTER -> "Already have an account? "
-            else -> ""
-        }
-        val actionText = when (state.mode) {
-            AuthMode.LOGIN -> "Sign up"
-            AuthMode.REGISTER -> "Sign in"
-            else -> "Back to sign in"
-        }
-        
-        if (text.isNotEmpty()) {
-            Text(
-                text = text,
-                color = Color.White.copy(alpha = 0.9f),
-                fontSize = 13.sp,
-            )
-        }
-        TextButton(
-            onClick = {
-                focusManager.safeClearFocus()
-                if (state.mode == AuthMode.LOGIN || state.mode == AuthMode.REGISTER) viewModel.toggleMode()
-                else viewModel.setMode(AuthMode.LOGIN)
-            },
-            contentPadding = PaddingValues(horizontal = 4.dp)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = actionText,
-                fontWeight = FontWeight.W600,
-                fontSize = 13.sp,
-                color = Color.White,
-            )
+            val text = when (state.mode) {
+                AuthMode.LOGIN -> "Don't have an account? "
+                AuthMode.REGISTER -> "Already have an account? "
+                else -> ""
+            }
+            val actionText = when (state.mode) {
+                AuthMode.LOGIN -> "Sign up"
+                AuthMode.REGISTER -> "Sign in"
+                else -> "Back to sign in"
+            }
+
+            if (text.isNotEmpty()) {
+                Text(
+                    text = text,
+                    color = Color.White.copy(alpha = 0.9f),
+                    fontSize = 13.sp,
+                )
+            }
+            TextButton(
+                onClick = {
+                    focusManager.safeClearFocus()
+                    if (state.mode == AuthMode.LOGIN || state.mode == AuthMode.REGISTER) viewModel.toggleMode()
+                    else viewModel.setMode(AuthMode.LOGIN)
+                },
+                contentPadding = PaddingValues(horizontal = 4.dp)
+            ) {
+                Text(
+                    text = actionText,
+                    fontWeight = FontWeight.W600,
+                    fontSize = 13.sp,
+                    color = Color.White,
+                )
+            }
         }
     }
 }
@@ -658,30 +875,35 @@ private fun AnisugTextField(
     imeAction: ImeAction = ImeAction.Next,
     onImeAction: () -> Unit = {},
     focusRequester: FocusRequester? = null,
+    fieldModifier: Modifier = Modifier,
+    tvMode: Boolean = false,
 ) {
     var showPassword by remember { mutableStateOf(false) }
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
+    val fieldShape = RoundedCornerShape(if (tvMode) 14.dp else 6.dp)
+    val fieldHeight = if (tvMode) 56.dp else 48.dp
 
     Column {
         Text(
             text = label,
-            fontSize = 14.sp,
+            fontSize = if (tvMode) 15.sp else 14.sp,
             fontWeight = FontWeight.W600,
             letterSpacing = 0.2.sp,
             color = AppColors.text,
-            modifier = Modifier.padding(bottom = 8.dp),
+            modifier = Modifier.padding(bottom = if (tvMode) 10.dp else 8.dp),
         )
         BasicTextField(
             value = value,
             onValueChange = onValueChange,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(48.dp)
-                .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier),
+                .height(fieldHeight)
+                .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+                .then(fieldModifier),
             textStyle = TextStyle(
                 color = AppColors.text,
-                fontSize = 15.sp,
+                fontSize = if (tvMode) 17.sp else 15.sp,
                 fontWeight = FontWeight.W400,
             ),
             singleLine = true,
@@ -689,18 +911,30 @@ private fun AnisugTextField(
             keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = imeAction),
             keyboardActions = KeyboardActions(onAny = { onImeAction() }),
             interactionSource = interactionSource,
-            cursorBrush = SolidColor(AppColors.text),
+            cursorBrush = SolidColor(if (tvMode) Color.White else AppColors.text),
             decorationBox = { innerTextField ->
                 Row(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(AppColors.surface, RoundedCornerShape(6.dp))
-                        .border(
-                            width = if (isFocused) 1.5.dp else 1.dp,
-                            color = if (isFocused) AppColors.accent else AppColors.border,
-                            shape = RoundedCornerShape(6.dp)
+                        .background(
+                            if (tvMode) Color.White.copy(alpha = 0.08f) else AppColors.surface,
+                            fieldShape,
                         )
-                        .padding(horizontal = 14.dp),
+                        .border(
+                            width = when {
+                                isFocused && tvMode -> TvTheme.focusBorder
+                                isFocused -> 1.5.dp
+                                else -> 1.dp
+                            },
+                            color = when {
+                                isFocused && tvMode -> TvTheme.focusRingColor()
+                                isFocused -> AppColors.accent
+                                tvMode -> Color.White.copy(alpha = 0.12f)
+                                else -> AppColors.border
+                            },
+                            shape = fieldShape,
+                        )
+                        .padding(horizontal = if (tvMode) 18.dp else 14.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(modifier = Modifier.weight(1f)) {
@@ -717,7 +951,16 @@ private fun AnisugTextField(
                     if (isPassword) {
                         IconButton(
                             onClick = { showPassword = !showPassword },
-                            modifier = Modifier.size(24.dp)
+                            // TV remotes: never park D-pad on the eye toggle — fields + Sign in only.
+                            modifier = Modifier
+                                .size(24.dp)
+                                .then(
+                                    if (tvMode) {
+                                        Modifier.focusProperties { canFocus = false }
+                                    } else {
+                                        Modifier
+                                    }
+                                ),
                         ) {
                             Icon(
                                 imageVector = if (showPassword) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff,

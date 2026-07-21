@@ -46,6 +46,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.focusable
 import androidx.compose.ui.platform.LocalFocusManager
 import com.r3ap3redit.anisurgex.ui.safeClearFocus
+import com.r3ap3redit.anisurgex.ui.SafeRequestFocusEffect
+import com.r3ap3redit.anisurgex.ui.tvFocusableClick
 import androidx.compose.ui.input.key.*
 import kotlinx.datetime.Clock
 import kotlinx.coroutines.isActive
@@ -547,7 +549,10 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                 shape = RoundedCornerShape(999.dp)
                             ) else Modifier
                         )
-                        .clickable { viewModel.toggleSidePanel("episodes") }
+                        .tvFocusableClick(
+                            shape = RoundedCornerShape(999.dp),
+                            onClick = { viewModel.toggleSidePanel("episodes") },
+                        )
                         .padding(horizontal = 16.dp, vertical = 6.dp),
                     contentAlignment = Alignment.Center
                 ) {
@@ -579,7 +584,10 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                 shape = RoundedCornerShape(999.dp)
                             ) else Modifier
                         )
-                        .clickable { viewModel.toggleSidePanel("info") }
+                        .tvFocusableClick(
+                            shape = RoundedCornerShape(999.dp),
+                            onClick = { viewModel.toggleSidePanel("info") },
+                        )
                         .padding(horizontal = 16.dp, vertical = 6.dp),
                     contentAlignment = Alignment.Center
                 ) {
@@ -592,10 +600,17 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                 }
             }
 
-            // Apple TV Liquid Glass Close Button
+            // Apple TV Liquid Glass Close Button — TV entry focus for the side panel
+            val panelCloseFocus = remember { FocusRequester() }
+            LaunchedEffect(activePanel) {
+                if (isAndroidTvPlatform) {
+                    kotlinx.coroutines.delay(100)
+                    runCatching { panelCloseFocus.requestFocus() }
+                }
+            }
             Box(
                 modifier = Modifier
-                    .size(32.dp)
+                    .size(if (isAndroidTvPlatform) 44.dp else 32.dp)
                     .clip(CircleShape)
                     .background(Color.White.copy(alpha = 0.12f))
                     .border(
@@ -610,14 +625,18 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                         ),
                         shape = CircleShape
                     )
-                    .clickable { viewModel.toggleSidePanel(null) },
+                    .tvFocusableClick(
+                        shape = CircleShape,
+                        focusRequester = panelCloseFocus,
+                        onClick = { viewModel.toggleSidePanel(null) },
+                    ),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     Icons.Default.Close,
                     contentDescription = "Close",
                     tint = Color.White.copy(alpha = 0.90f),
-                    modifier = Modifier.size(16.dp)
+                    modifier = Modifier.size(if (isAndroidTvPlatform) 20.dp else 16.dp)
                 )
             }
         }
@@ -1217,7 +1236,10 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                                         ),
                                                         shape = RoundedCornerShape(14.dp)
                                                     )
-                                                    .clickable { viewModel.onEpisodeSelected(episode.number) }
+                                                    .tvFocusableClick(
+                                                        shape = RoundedCornerShape(14.dp),
+                                                        onClick = { viewModel.onEpisodeSelected(episode.number) },
+                                                    )
                                                     .padding(10.dp),
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
@@ -2611,7 +2633,7 @@ private fun EpisodeListRow(
                     Modifier.border(1.dp, Color.White.copy(alpha = 0.05f), RoundedCornerShape(12.dp))
                 }
             )
-            .clickable(onClick = onClick),
+            .tvFocusableClick(shape = RoundedCornerShape(12.dp), onClick = onClick),
     ) {
         Row(
             Modifier
@@ -3282,7 +3304,10 @@ fun WatchVideoPlayer(
             }
 
             LaunchedEffect(Unit) {
-                if (com.r3ap3redit.anisurgex.platform.isDesktopPlatform) {
+                // Desktop + TV: park D-pad on the player surface immediately so OK/←/→ work
+                // without needing a prior direction press. Chrome may take focus later when visible.
+                if (isDesktopPlatform || isAndroidTvPlatform) {
+                    kotlinx.coroutines.delay(80)
                     runCatching { focusRequester.requestFocus() }
                 }
             }
@@ -3365,12 +3390,15 @@ fun WatchVideoPlayer(
 
             // Include episode number so next-episode always re-pushes tracks even when the
             // subtitle list object is briefly empty mid-fetch then refilled.
+            // Also re-push when media finishes opening — early pushes are deferred until then
+            // for softsub hosts that need Referer (anikoto-m3 / lostproject).
             LaunchedEffect(
                 uiState.currentEpisodeNumber,
                 uiState.availableSubtitles,
                 uiState.currentSubtitleUrl,
                 uiState.subtitlesDisabled,
                 uiState.isLoadingVideo,
+                playerState.hasLoadedMedia,
             ) {
                 if (uiState.isLoadingVideo) return@LaunchedEffect
                 if (uiState.availableSubtitles.isNotEmpty() && !uiState.subtitlesDisabled) {
@@ -3383,10 +3411,12 @@ fun WatchVideoPlayer(
                             )
                         }
                     }
-                    // Assign a fresh list so the player always sees a change after episode switch.
+                    // Fresh list instance so the player always observes a change.
+                    playerState.lastAppliedSubUrls = mapped.toList()
                     playerState.allSubUrls = mapped.toList()
                 } else {
                     playerState.allSubUrls = null
+                    playerState.lastAppliedSubUrls = null
                 }
             }
 
@@ -3396,8 +3426,16 @@ fun WatchVideoPlayer(
                 uiState.isLoadingVideo,
                 uiState.subtitlesDisabled,
                 uiState.availableSubtitles,
+                playerState.hasLoadedMedia,
             ) {
                 if (uiState.isLoadingVideo) return@LaunchedEffect
+                // Wait until demux is ready so prepareSubtitle + sub-add actually stick.
+                if (!playerState.hasLoadedMedia &&
+                    !uiState.subtitlesDisabled &&
+                    uiState.currentSubtitleUrl != null
+                ) {
+                    return@LaunchedEffect
+                }
                 playerState.subFileUrl = when {
                     uiState.subtitlesDisabled -> "NONE"
                     uiState.currentSubtitleUrl != null -> uiState.currentSubtitleUrl
@@ -3707,16 +3745,35 @@ fun WatchVideoPlayer(
                 playerState.seekTarget = null
             }
 
-            // Only attach focusRequester + focusable on desktop to avoid unnecessary
-            // focus system work (and potential requestFocus during teardown) on phones.
-            // Phone navigation can remove the SurfaceView while Compose is applying,
-            // leading to the "pending composition" crash if focus is involved.
-            val playerInteractionModifier = if (isDesktopPlatform) {
+            // Attach focusRequester + focusable on desktop AND Android TV so the D-pad /
+            // keyboard key handler below actually receives events. On phones we skip it to
+            // avoid unnecessary focus work and the "pending composition" crash that can occur
+            // when navigation removes the SurfaceView mid-apply.
+            //
+            // TV chrome rule: while player chrome is visible, the surface is NOT focusable so
+            // D-pad only moves among Close / Settings / Play / Episodes (not seek). When chrome
+            // hides, surface becomes focusable again for OK=play/pause and ←/→=seek.
+            val wantsPlayerFocus = isDesktopPlatform || isAndroidTvPlatform
+            var tvChromeVisible by remember { mutableStateOf(true) }
+            val panelOpen = isAndroidTvPlatform &&
+                (uiState.activeSidePanel != null || uiState.showSettingsOverlay)
+            val surfaceTakesDpad = wantsPlayerFocus &&
+                !(isAndroidTvPlatform && (tvChromeVisible || panelOpen))
+            val playerInteractionModifier = if (wantsPlayerFocus) {
                 Modifier
                     .focusRequester(focusRequester)
-                    .focusable()
+                    .focusable(enabled = surfaceTakesDpad || isDesktopPlatform)
             } else {
                 Modifier
+            }
+
+            if (isAndroidTvPlatform) {
+                SafeRequestFocusEffect(
+                    key = panelOpen to tvChromeVisible,
+                    enabled = !panelOpen && !tvChromeVisible,
+                    delayMs = 80,
+                    requester = focusRequester,
+                )
             }
 
             Box(
@@ -3724,6 +3781,16 @@ fun WatchVideoPlayer(
                     .background(Color.Black)
                     .then(playerInteractionModifier)
                     .onKeyEvent { event ->
+                        // Side panel / settings open: never steal D-pad or OK from panel focus.
+                        if (isAndroidTvPlatform && panelOpen) {
+                            return@onKeyEvent false
+                        }
+                        // Chrome is a *child* of this Box. Returning true here would consume
+                        // bubbled D-pad keys and block focus moves (Settings, ±10s, Prev/Next).
+                        // Surface is not focusable while chrome is up, so leave keys alone.
+                        if (isAndroidTvPlatform && tvChromeVisible) {
+                            return@onKeyEvent false
+                        }
                         if (isDesktopPlatform) {
                             val boostActive = event.isShiftPressed && event.type == KeyEventType.KeyDown
                             if (boostActive != uiState.isBoostSpeedActive) {
@@ -3734,8 +3801,10 @@ fun WatchVideoPlayer(
                         if (event.type == KeyEventType.KeyDown) {
                             val now = Clock.System.now().toEpochMilliseconds()
                             when (event.key) {
-                                Key.Spacebar, Key.Enter, Key.NumPadEnter, Key.K -> {
+                                // Mid button: play/pause only while surface owns focus (chrome hidden).
+                                Key.DirectionCenter, Key.Spacebar, Key.Enter, Key.NumPadEnter, Key.K -> {
                                     playerState.pauseRequested = !playerState.isPaused
+                                    playerState.tvChromeFocusHint = 0
                                     playerState.canvasPointerMoved = now
                                     true
                                 }
@@ -3767,19 +3836,33 @@ fun WatchVideoPlayer(
                                 }
 
                                 Key.DirectionUp -> {
-                                    val newVol = (playerState.volume + 5.0).coerceIn(0.0, 130.0)
-                                    playerState.volume = newVol
-                                    playerState.indicatorText = "Volume: ${newVol.toInt()}%"
-                                    playerState.canvasPointerMoved = now
-                                    true
+                                    if (isAndroidTvPlatform) {
+                                        // Chrome on → focus Close, then → Settings (not seek).
+                                        playerState.tvChromeFocusHint = 1
+                                        playerState.canvasPointerMoved = now
+                                        true
+                                    } else {
+                                        val newVol = (playerState.volume + 5.0).coerceIn(0.0, 130.0)
+                                        playerState.volume = newVol
+                                        playerState.indicatorText = "Volume: ${newVol.toInt()}%"
+                                        playerState.canvasPointerMoved = now
+                                        true
+                                    }
                                 }
 
                                 Key.DirectionDown -> {
-                                    val newVol = (playerState.volume - 5.0).coerceIn(0.0, 130.0)
-                                    playerState.volume = newVol
-                                    playerState.indicatorText = "Volume: ${newVol.toInt()}%"
-                                    playerState.canvasPointerMoved = now
-                                    true
+                                    if (isAndroidTvPlatform) {
+                                        // Chrome on → focus Episodes (then ←/→ Prev/Next).
+                                        playerState.tvChromeFocusHint = 2
+                                        playerState.canvasPointerMoved = now
+                                        true
+                                    } else {
+                                        val newVol = (playerState.volume - 5.0).coerceIn(0.0, 130.0)
+                                        playerState.volume = newVol
+                                        playerState.indicatorText = "Volume: ${newVol.toInt()}%"
+                                        playerState.canvasPointerMoved = now
+                                        true
+                                    }
                                 }
 
                                 Key.N -> {
@@ -3870,7 +3953,7 @@ fun WatchVideoPlayer(
                         interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
                         indication = null
                     ) {
-                        if (isDesktopPlatform) runCatching { focusRequester.requestFocus() }
+                        if (wantsPlayerFocus) runCatching { focusRequester.requestFocus() }
                     }
             ) {
                 VideoPlayerSurface(
@@ -4024,6 +4107,10 @@ fun WatchVideoPlayer(
                     compactControls = if (tvSimple) false else compactControls,
                     tvSimple = tvSimple,
                     keepChromeVisible = uiState.showSettingsOverlay,
+                    playerFocusRequester = if (tvSimple) focusRequester else null,
+                    onChromeVisibleChange = { visible ->
+                        if (tvSimple) tvChromeVisible = visible
+                    },
                     modifier = Modifier.fillMaxSize()
                 )
 

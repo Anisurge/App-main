@@ -290,15 +290,34 @@ private val PLAYER_JS = """
       return;
     }
 
+    // Hide native HTML5 chrome so only Anisurge Compose PlayerControls show.
+    // (Uncontrolled embeds show eye/logo + browser bars — image #121 style.)
+    try {
+      video.controls = false;
+      video.removeAttribute('controls');
+      video.setAttribute('controlsList', 'nodownload nofullscreen noremoteplayback');
+      video.setAttribute('disablePictureInPicture', 'true');
+      video.setAttribute('playsinline', 'true');
+      video.setAttribute('webkit-playsinline', 'true');
+    } catch (e) {}
+
     // Control API
     window.__anisurgePlayer = {
       play:    function() { video.play().catch(function(){}); },
       pause:   function() { video.pause(); },
       seek:    function(t) { video.currentTime = t; },
       speed:   function(s) { video.playbackRate = s; },
-      mute:    function(m) { video.muted = m; },
+      mute:    function(m) { video.muted = !!m; },
       volume:  function(v) { video.volume = Math.max(0, Math.min(1, v)); },
     };
+
+    // Autoplay policies often leave embeds muted; default to audible unless host says mute.
+    try {
+      video.muted = false;
+      video.defaultMuted = false;
+      video.volume = 1.0;
+      video.removeAttribute('muted');
+    } catch (e) {}
 
     // Events → Kotlin bridge
     video.addEventListener('play',           function() { Android.onPlay(); });
@@ -329,6 +348,33 @@ private val PLAYER_JS = """
     Android.onReady();
   }
   findAndBind();
+})();
+""".trimIndent()
+
+/** CSS injected to strip native video chrome inside embeds. */
+private val HIDE_NATIVE_CONTROLS_CSS = """
+(function() {
+  try {
+    var style = document.getElementById('anisurge-hide-controls');
+    if (!style) {
+      style = document.createElement('style');
+      style.id = 'anisurge-hide-controls';
+      style.textContent = [
+        'video::-webkit-media-controls { display:none !important; -webkit-appearance:none !important; }',
+        'video::-webkit-media-controls-enclosure { display:none !important; }',
+        'video::-webkit-media-controls-panel { display:none !important; }',
+        'video::-webkit-media-controls-play-button { display:none !important; }',
+        'video::-webkit-media-controls-start-playback-button { display:none !important; }',
+        'video { outline:none !important; }',
+        'video::-webkit-media-controls-overlay-play-button { display:none !important; }',
+      ].join('\\n');
+      (document.head || document.documentElement).appendChild(style);
+    }
+    document.querySelectorAll('video').forEach(function(v) {
+      v.controls = false;
+      v.removeAttribute('controls');
+    });
+  } catch (e) {}
 })();
 """.trimIndent()
 
@@ -485,12 +531,21 @@ actual fun WebViewVideoPlayerSurface(
 
                 override fun onPageFinished(view: WebView, url: String) {
                     state.isBuffering = false
-                    // Inject our control/event bridge JS
+                    // Strip native HTML5 chrome first, then bind control bridge.
+                    view.evaluateJavascript(HIDE_NATIVE_CONTROLS_CSS, null)
                     if (isFlixIf) {
                         view.evaluateJavascript(FLIX_IF_BRIDGE_JS, null)
                     } else {
                         view.evaluateJavascript(PLAYER_JS, null)
                     }
+                    // Re-apply hide after embed JS may re-enable controls.
+                    view.postDelayed({
+                        view.evaluateJavascript(HIDE_NATIVE_CONTROLS_CSS, null)
+                        view.evaluateJavascript(PLAYER_JS, null)
+                    }, 600)
+                    view.postDelayed({
+                        view.evaluateJavascript(HIDE_NATIVE_CONTROLS_CSS, null)
+                    }, 2000)
                     // If autoPlay is set, try pressing play after a short delay to let the
                     // embed's own JS initialise its player first.
                     if (state.config.autoPlay) {
@@ -649,21 +704,30 @@ actual fun WebViewVideoPlayerSurface(
         }
     }
 
-    LaunchedEffect(state.isMuted) {
+    // Re-apply mute/volume when the embed binds (hasLoadedMedia) AND when user changes them.
+    // First LaunchedEffect often runs before __anisurgePlayer exists → silent streams.
+    LaunchedEffect(state.isMuted, state.volume, state.hasLoadedMedia) {
+        if (!state.hasLoadedMedia) return@LaunchedEffect
         val m = if (state.isMuted) "true" else "false"
+        val v = (state.volume / 100.0).coerceIn(0.0, 1.0)
         withContext(Dispatchers.Main) {
             webView.evaluateJavascript(
-                "if(window.__anisurgePlayer) window.__anisurgePlayer.mute($m);",
-                null,
-            )
-        }
-    }
-
-    LaunchedEffect(state.volume) {
-        val v = state.volume / 100.0
-        withContext(Dispatchers.Main) {
-            webView.evaluateJavascript(
-                "if(window.__anisurgePlayer) window.__anisurgePlayer.volume($v);",
+                """
+                (function(){
+                  var p = window.__anisurgePlayer;
+                  if (!p) return;
+                  p.mute($m);
+                  p.volume($v);
+                  try {
+                    var v = document.querySelector('video');
+                    if (v) {
+                      v.muted = $m;
+                      v.volume = $v;
+                      if (!$m) v.removeAttribute('muted');
+                    }
+                  } catch(e) {}
+                })();
+                """.trimIndent(),
                 null,
             )
         }

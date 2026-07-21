@@ -31,9 +31,21 @@ object SubtitleUtils {
             }
 
             val content = readSubtitleText(url, headers) ?: return null
+            val head = content.trimStart().take(80)
+            // Cloudflare 403 pages must not be fed to mpv as "subtitles".
+            if (head.startsWith("<!", ignoreCase = true) ||
+                head.contains("<html", ignoreCase = true)
+            ) {
+                println("[SubtitleUtils] got HTML error page (need stream Referer) for ${url.take(80)}")
+                return null
+            }
 
             val format = detectFormat(url, content)
             if (format == SubtitleFormat.VTT) {
+                if (!content.contains("-->")) {
+                    println("[SubtitleUtils] VTT has no cues for ${url.take(80)}")
+                    return null
+                }
                 val tmp = java.io.File.createTempFile("anisuge_sub_", ".vtt")
                 tmp.writeText(content)
                 android.util.Log.i("AnisugeSubs", "Prepared VTT → ${tmp.absolutePath}")
@@ -353,11 +365,19 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 
     private fun openUrlConnection(url: String, headers: Map<String, String>?): java.net.URLConnection {
         val conn = java.net.URL(url).openConnection()
-        val ua = headers?.get("User-Agent") ?: headers?.get("user-agent")
-            ?: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+        val ua = headers?.entries?.firstOrNull { it.key.equals("User-Agent", ignoreCase = true) }?.value
+            ?: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
         conn.setRequestProperty("User-Agent", ua)
-        headers?.get("Referer")?.let { conn.setRequestProperty("Referer", it) }
-        headers?.get("Origin")?.let { conn.setRequestProperty("Origin", it) }
+        var referer = headers?.entries?.firstOrNull { it.key.equals("Referer", ignoreCase = true) }?.value
+        // anikoto-m3 / aniko-sc softsubs on lostproject always need megaplay Referer.
+        if (referer.isNullOrBlank() && url.contains("lostproject", ignoreCase = true)) {
+            referer = "https://megaplay.buzz/"
+        }
+        referer?.let { conn.setRequestProperty("Referer", it) }
+        headers?.entries?.firstOrNull { it.key.equals("Origin", ignoreCase = true) }?.value
+            ?.let { conn.setRequestProperty("Origin", it) }
+        conn.connectTimeout = 15_000
+        conn.readTimeout = 30_000
         return conn
     }
 }
