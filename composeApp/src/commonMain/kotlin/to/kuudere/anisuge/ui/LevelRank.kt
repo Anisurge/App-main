@@ -213,23 +213,29 @@ fun LevelRankTag(
     }
 
     val textColor = if (style.useGoldSweep) Color(0xFF2A1A00) else style.text
+    // Chat compact: smaller rounded square (matches redesigned STAFF/PRO badges)
+    val pillShape = if (compact) RoundedCornerShape(6.dp) else shape
     val textStyle = TextStyle(
         color = textColor,
         fontSize = fontSize,
         fontWeight = FontWeight.Bold,
-        letterSpacing = 0.2.sp,
-        shadow = style.glow?.let {
-            Shadow(color = it.copy(alpha = 0.75f), offset = Offset(0f, 0f), blurRadius = 8f)
+        letterSpacing = if (compact) 0.35.sp else 0.2.sp,
+        shadow = if (!compact) {
+            style.glow?.let {
+                Shadow(color = it.copy(alpha = 0.75f), offset = Offset(0f, 0f), blurRadius = 8f)
+            }
+        } else {
+            null
         },
     )
 
     Box(
         modifier = modifier
             .then(
-                if (style.glow != null) {
+                if (style.glow != null && !compact) {
                     Modifier.shadow(
                         elevation = 6.dp,
-                        shape = shape,
+                        shape = pillShape,
                         ambientColor = style.glow.copy(alpha = 0.4f),
                         spotColor = style.glow.copy(alpha = 0.55f),
                     )
@@ -237,9 +243,9 @@ fun LevelRankTag(
                     Modifier
                 },
             )
-            .clip(shape)
-            .background(bgBrush, shape)
-            .border(0.5.dp, style.border.copy(alpha = 0.55f), shape)
+            .clip(pillShape)
+            .background(bgBrush, pillShape)
+            .border(0.5.dp, style.border.copy(alpha = if (compact) 0.45f else 0.55f), pillShape)
             .padding(
                 horizontal = if (compact) 7.dp else 10.dp,
                 vertical = if (compact) 2.5.dp else 4.dp,

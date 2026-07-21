@@ -28,9 +28,13 @@ fun ProBadge(
         label = "PRO",
         textColor = Color(0xFF1A1200),
         background = Brush.horizontalGradient(
-            listOf(Color(0xFFFFE082), Color(0xFFFFD54F), Color(0xFFFFB300)),
+            listOf(
+                Color(0xFFFFF3C4),
+                Color(0xFFFFD54F),
+                Color(0xFFFFB300),
+            ),
         ),
-        border = Color(0xFFFFE082).copy(alpha = 0.55f),
+        border = Color(0xFFFFE082).copy(alpha = 0.65f),
         modifier = modifier,
         compact = compact,
     )
@@ -45,9 +49,13 @@ fun StaffBadge(
         label = "STAFF",
         textColor = Color.White,
         background = Brush.horizontalGradient(
-            listOf(Color(0xFF2563EB), Color(0xFF3B82F6), Color(0xFF60A5FA)),
+            listOf(
+                Color(0xFF1D4ED8),
+                Color(0xFF3B82F6),
+                Color(0xFF60A5FA),
+            ),
         ),
-        border = Color(0xFF93C5FD).copy(alpha = 0.45f),
+        border = Color(0xFF93C5FD).copy(alpha = 0.5f),
         modifier = modifier,
         compact = compact,
     )
@@ -62,9 +70,13 @@ fun BotBadge(
         label = "BOT",
         textColor = Color.White,
         background = Brush.horizontalGradient(
-            listOf(Color(0xFF7C3AED), Color(0xFFA855F7), Color(0xFF06B6D4)),
+            listOf(
+                Color(0xFF6D28D9),
+                Color(0xFF8B5CF6),
+                Color(0xFF22D3EE),
+            ),
         ),
-        border = Color(0xFFC4B5FD).copy(alpha = 0.4f),
+        border = Color(0xFFC4B5FD).copy(alpha = 0.45f),
         modifier = modifier,
         compact = compact,
     )
@@ -79,10 +91,10 @@ fun ModernBadge(
     modifier: Modifier = Modifier,
     compact: Boolean = true,
     fontSize: TextUnit = if (compact) 9.sp else 11.sp,
-    horizontalPadding: Dp = if (compact) 6.dp else 8.dp,
-    verticalPadding: Dp = if (compact) 2.dp else 3.dp,
+    horizontalPadding: Dp = if (compact) 7.dp else 9.dp,
+    verticalPadding: Dp = if (compact) 2.5.dp else 3.5.dp,
 ) {
-    val shape = RoundedCornerShape(999.dp)
+    val shape = RoundedCornerShape(6.dp)
     Box(
         modifier = modifier
             .clip(shape)
@@ -95,7 +107,7 @@ fun ModernBadge(
             color = textColor,
             fontSize = fontSize,
             fontWeight = FontWeight.Bold,
-            letterSpacing = 0.4.sp,
+            letterSpacing = 0.55.sp,
             maxLines = 1,
         )
     }

@@ -421,27 +421,9 @@ fun LiveChatScreen(
 
     val isDesktopChat = isDesktopPlatform
 
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(if (isDesktopChat) ChatBg else Color.Transparent),
-    ) {
-        if (!isDesktopChat) {
-            LiveChatBackground()
-        } else {
-            // Quiet desktop wash — no busy wallpaper fighting message density
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            0f to Color(0xFF121218),
-                            0.55f to ChatBg,
-                            1f to Color(0xFF0A0A0E),
-                        ),
-                    ),
-            )
-        }
+    Box(Modifier.fillMaxSize()) {
+        // Wallpaper on all platforms (desktop + phone)
+        LiveChatBackground(desktop = isDesktopChat)
 
         Scaffold(
             modifier = Modifier.fillMaxSize(),
@@ -1145,7 +1127,7 @@ private fun LiveChatTopBar(
 }
 
 @Composable
-private fun LiveChatBackground() {
+private fun LiveChatBackground(desktop: Boolean = false) {
     Box(Modifier.fillMaxSize()) {
         Image(
             painter = painterResource(Res.drawable.chat_bg),
@@ -1153,11 +1135,11 @@ private fun LiveChatBackground() {
             modifier = Modifier.fillMaxSize(),
             contentScale = ContentScale.Crop,
         )
-        // Heavy dim — wallpaper as atmosphere only (Messages on macOS)
+        // Dim wallpaper so bubbles stay readable; desktop slightly lighter so art shows through.
         Box(
             Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.78f)),
+                .background(Color.Black.copy(alpha = if (desktop) 0.62f else 0.78f)),
         )
         Box(
             Modifier
@@ -1165,9 +1147,9 @@ private fun LiveChatBackground() {
                 .background(
                     Brush.verticalGradient(
                         listOf(
-                            Color(0xFF0A0A0C).copy(alpha = 0.55f),
-                            Color(0xFF0A0A0C).copy(alpha = 0.72f),
-                            Color(0xFF0A0A0C).copy(alpha = 0.88f),
+                            Color(0xFF0A0A0C).copy(alpha = if (desktop) 0.35f else 0.55f),
+                            Color(0xFF0A0A0C).copy(alpha = if (desktop) 0.52f else 0.72f),
+                            Color(0xFF0A0A0C).copy(alpha = if (desktop) 0.72f else 0.88f),
                         ),
                     ),
                 ),
@@ -1654,11 +1636,9 @@ private fun ModernMessageActionSheet(
     onDelete: (() -> Unit)?,
     onCopy: (() -> Unit)?,
 ) {
-    val sheetBg = Color(0xF01C1C22)
-    val pillBg = Color(0xF2282830)
     val mobileSheet = !isDesktopPlatform
-    // Fixed compact width — never stretch full screen (was fillMaxWidth → giant empty bars).
-    val sheetMax = if (mobileSheet) 360.dp else 320.dp
+    val sheetMax = if (mobileSheet) 340.dp else 300.dp
+    val glass = Color(0xF214141C)
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
@@ -1670,7 +1650,7 @@ private fun ModernMessageActionSheet(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.58f))
+                .background(Color.Black.copy(alpha = 0.55f))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -1679,144 +1659,134 @@ private fun ModernMessageActionSheet(
                 .then(if (mobileSheet) Modifier.navigationBarsPadding() else Modifier),
             contentAlignment = if (mobileSheet) Alignment.BottomCenter else Alignment.Center,
         ) {
+            // Single unified card: reactions + actions + cancel
             Column(
                 modifier = Modifier
-                    .widthIn(min = 280.dp, max = sheetMax)
+                    .widthIn(min = 268.dp, max = sheetMax)
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
-                    .padding(bottom = if (mobileSheet) 16.dp else 0.dp)
+                    .padding(horizontal = 18.dp)
+                    .padding(bottom = if (mobileSheet) 18.dp else 0.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(glass)
+                    .border(1.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(20.dp))
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                         onClick = {},
                     ),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                // Floating reaction picker (iMessage-style) — content-sized, emojis centered
                 onReact?.let { react ->
                     Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier
+                        Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(22.dp))
-                            .background(
-                                Brush.verticalGradient(
-                                    listOf(Color(0xFF32323C), Color(0xFF22222A)),
-                                ),
-                            )
-                            .border(0.5.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(22.dp))
                             .padding(horizontal = 12.dp, vertical = 12.dp),
                     ) {
                         Text(
                             "React",
-                            color = Color.White.copy(alpha = 0.45f),
+                            color = Color.White.copy(alpha = 0.4f),
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
-                            letterSpacing = 0.6.sp,
-                            modifier = Modifier
-                                .align(Alignment.Start)
-                                .padding(start = 2.dp, bottom = 8.dp),
+                            letterSpacing = 0.8.sp,
+                            modifier = Modifier.padding(start = 4.dp, bottom = 10.dp),
                         )
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceEvenly,
+                            horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            CHAT_REACTION_EMOJIS.forEach { emoji ->
+                            CHAT_REACTION_EMOJIS.take(7).forEach { emoji ->
                                 Box(
                                     modifier = Modifier
-                                        .size(40.dp)
+                                        .size(38.dp)
                                         .clip(CircleShape)
-                                        .background(Color.White.copy(alpha = 0.08f))
-                                        .border(0.5.dp, Color.White.copy(alpha = 0.1f), CircleShape)
+                                        .background(Color.White.copy(alpha = 0.06f))
                                         .clickable {
                                             react(emoji)
                                             onDismiss()
                                         },
                                     contentAlignment = Alignment.Center,
                                 ) {
-                                    Text(emoji, fontSize = 22.sp)
+                                    Text(emoji, fontSize = 20.sp)
                                 }
                             }
                         }
                     }
+                    HorizontalDivider(
+                        color = Color.White.copy(alpha = 0.06f),
+                        thickness = 0.5.dp,
+                    )
                 }
 
-                // Actions card
-                Column(
+                val actions = buildList {
+                    onReply?.let {
+                        add(SheetAction(Icons.AutoMirrored.Filled.Reply, "Reply", Color(0xFF8B8CFF), false) {
+                            onDismiss(); it()
+                        })
+                    }
+                    onCopy?.let {
+                        add(SheetAction(Icons.Default.ContentCopy, "Copy text", Color.White.copy(alpha = 0.9f), false) {
+                            onDismiss(); it()
+                        })
+                    }
+                    onPin?.let {
+                        add(SheetAction(Icons.Default.PushPin, "Pin for everyone", Color(0xFFC4A0FF), false) {
+                            onDismiss(); it()
+                        })
+                    }
+                    onDelete?.let {
+                        add(SheetAction(Icons.Default.Delete, "Delete", Color(0xFFFF5C5C), true) {
+                            onDismiss(); it()
+                        })
+                    }
+                }
+                actions.forEachIndexed { index, action ->
+                    ModernSheetAction(
+                        icon = action.icon,
+                        label = action.label,
+                        tint = action.tint,
+                        destructive = action.destructive,
+                        showDivider = index < actions.lastIndex,
+                        onClick = action.onClick,
+                    )
+                }
+
+                HorizontalDivider(
+                    color = Color.White.copy(alpha = 0.06f),
+                    thickness = 0.5.dp,
+                )
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(sheetBg)
-                        .border(0.5.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(18.dp)),
+                        .clickable(onClick = onDismiss)
+                        .padding(vertical = 14.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    val actions = buildList {
-                        onReply?.let {
-                            add(
-                                Triple(Icons.AutoMirrored.Filled.Reply, "Reply", AppColors.accent) to {
-                                    onDismiss()
-                                    it()
-                                },
-                            )
-                        }
-                        onCopy?.let {
-                            add(
-                                Triple(Icons.Default.ContentCopy, "Copy text", Color.White) to {
-                                    onDismiss()
-                                    it()
-                                },
-                            )
-                        }
-                        // Pin / Delete only appear for staff (callers pass null for members).
-                        onPin?.let {
-                            add(
-                                Triple(Icons.Default.PushPin, "Pin for everyone", Color(0xFFBF80FF)) to {
-                                    onDismiss()
-                                    it()
-                                },
-                            )
-                        }
-                        onDelete?.let {
-                            add(
-                                Triple(Icons.Default.Delete, "Delete", Color(0xFFEF4444)) to {
-                                    onDismiss()
-                                    it()
-                                },
-                            )
-                        }
-                    }
-                    actions.forEachIndexed { index, (meta, action) ->
-                        val (icon, label, tint) = meta
-                        ModernSheetAction(
-                            icon = icon,
-                            label = label,
-                            tint = tint,
-                            showDivider = index < actions.lastIndex,
-                            onClick = action,
-                        )
-                    }
-                }
-
-                TextButton(
-                    onClick = onDismiss,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(pillBg)
-                        .border(0.5.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(999.dp)),
-                ) {
-                    Text("Close", color = Color.White.copy(alpha = 0.75f), fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "Cancel",
+                        color = Color.White.copy(alpha = 0.55f),
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
                 }
             }
         }
     }
 }
 
+private data class SheetAction(
+    val icon: androidx.compose.ui.graphics.vector.ImageVector,
+    val label: String,
+    val tint: Color,
+    val destructive: Boolean,
+    val onClick: () -> Unit,
+)
+
 @Composable
 private fun ModernSheetAction(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     label: String,
     tint: Color,
+    destructive: Boolean = false,
     showDivider: Boolean = false,
     onClick: () -> Unit,
 ) {
@@ -1825,32 +1795,32 @@ private fun ModernSheetAction(
             modifier = Modifier
                 .fillMaxWidth()
                 .clickable(onClick = onClick)
-                .padding(horizontal = 14.dp, vertical = 13.dp),
+                .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Box(
                 modifier = Modifier
-                    .size(34.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(tint.copy(alpha = 0.14f)),
+                    .size(32.dp)
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(tint.copy(alpha = if (destructive) 0.16f else 0.12f)),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
+                Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(17.dp))
             }
             Text(
                 label,
-                color = Color.White.copy(alpha = 0.94f),
+                color = if (destructive) Color(0xFFFF6B6B) else Color.White.copy(alpha = 0.94f),
                 fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Medium,
                 modifier = Modifier.weight(1f),
             )
         }
         if (showDivider) {
             HorizontalDivider(
-                color = Color.White.copy(alpha = 0.06f),
+                color = Color.White.copy(alpha = 0.05f),
                 thickness = 0.5.dp,
-                modifier = Modifier.padding(start = 60.dp),
+                modifier = Modifier.padding(start = 58.dp),
             )
         }
     }
