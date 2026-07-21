@@ -305,6 +305,8 @@ android {
             manifestPlaceholders["appLabel"] = "AniSurgeX TV"
             manifestPlaceholders["forceTvUi"] = "true"
             manifestPlaceholders["activityOrientation"] = "landscape"
+            // Separate package id (.tv) — build with :composeApp:assembleTvRelease
+            // for the slim TV app (default ABI = arm64 only, ~50MB).
         }
     }
 
@@ -316,12 +318,55 @@ android {
         compose = true
     }
 
+    // ── APK size ──────────────────────────────────────────────────────────
+    // Native player stack (libmpv + RxFFmpeg/ffmpeg) is ~38MB per ABI.
+    //   arm64-only APK     ≈ 50–55MB   ← default / ship this
+    //   "slim" universal   ≈ 100–110MB ← arm64 + armeabi-v7a (no x86)
+    //   full universal     ≈ 180–200MB ← arm64 + v7a + x86_64 (3 copies of natives)
+    // There is no free lunch: a true multi-arch APK must carry every .so set.
+    // Prefer arm64 APKs, or Play App Bundle (AAB) so Google serves one ABI per device.
+    //
+    // Defaults: arm64 only.
+    //   -PfullAbi=true              → also build v7a + x86_64 split APKs
+    //   -PuniversalApk=true         → also emit one multi-ABI APK (slim = arm64+v7a)
+    //   -PuniversalApk=true -PfullAbi=true → fat universal with x86_64 too (~190MB)
+    // TV: ./gradlew :composeApp:assembleTvRelease → anisurgex-tv-arm64-v8a-release.apk
     splits {
         abi {
             isEnable = true
             reset()
-            include("arm64-v8a", "armeabi-v7a", "x86_64")
-            isUniversalApk = true
+            val fullAbi = project.findProperty("fullAbi")?.toString()?.toBoolean() == true
+            val wantUniversal = project.findProperty("universalApk")?.toString()?.toBoolean() == true
+            when {
+                // Fat universal (emulators + all phones) — large on purpose
+                wantUniversal && fullAbi -> include("arm64-v8a", "armeabi-v7a", "x86_64")
+                // Slim universal: real phones only (skip x86_64 emulator ABI)
+                wantUniversal -> include("arm64-v8a", "armeabi-v7a")
+                fullAbi -> include("arm64-v8a", "armeabi-v7a", "x86_64")
+                else -> include("arm64-v8a")
+            }
+            isUniversalApk = wantUniversal
+        }
+    }
+
+    packaging {
+        jniLibs {
+            // Compress .so inside the APK (smaller download; slight install cost).
+            useLegacyPackaging = true
+            // JNA / transitive AARs still ship dead ABIs — drop them from every APK.
+            excludes += setOf(
+                "**/mips/**",
+                "**/mips64/**",
+                "**/x86/**", // 32-bit Intel emulators only
+            )
+        }
+        resources {
+            excludes += setOf(
+                "META-INF/DEPENDENCIES",
+                "META-INF/LICENSE*",
+                "META-INF/NOTICE*",
+                "META-INF/*.kotlin_module",
+            )
         }
     }
 
@@ -337,6 +382,8 @@ android {
     buildTypes {
         getByName("release") {
             isMinifyEnabled = true
+            // Drop unused resources after R8 (needs minify).
+            isShrinkResources = true
             signingConfig = if (hasReleaseSigningConfig) {
                 signingConfigs.getByName("release")
             } else {

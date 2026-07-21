@@ -45,6 +45,22 @@ actual fun getDownloadWorkDirectory(taskId: String): String {
     return dir.absolutePath
 }
 
+actual fun listOfflineSubtitleFiles(videoPath: String): List<String> {
+    return try {
+        val file = File(MediaPaths.normalizeSeparators(videoPath))
+        val parent = file.parentFile ?: return emptyList()
+        parent.listFiles()
+            ?.filter { f ->
+                f.isFile && f.extension.lowercase() in setOf("vtt", "srt", "ass", "ssa")
+            }
+            ?.map { it.absolutePath }
+            .orEmpty()
+    } catch (e: Exception) {
+        println("[OfflineSubs] list failed for $videoPath: ${e.message}")
+        emptyList()
+    }
+}
+
 actual fun publishCompletedDownloadFile(
     tempPath: String,
     fileName: String,

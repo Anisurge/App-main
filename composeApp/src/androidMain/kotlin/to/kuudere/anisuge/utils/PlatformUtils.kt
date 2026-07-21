@@ -1,5 +1,6 @@
 package com.r3ap3redit.anisurgex.utils
 
+import android.content.ContentUris
 import android.content.ContentValues
 import android.os.Environment
 import android.content.Intent
@@ -129,6 +130,108 @@ actual fun getDownloadWorkDirectory(taskId: String): String {
     val dir = File(androidAppContext.filesDir, "download_work/$safeId")
     if (!dir.exists()) dir.mkdirs()
     return dir.absolutePath
+}
+
+/**
+ * Offline playback on Android Q+ stores video + subtitles as separate MediaStore content URIs.
+ * Parent "directory" of a media URI cannot be listed with DocumentFile — query by RELATIVE_PATH.
+ */
+actual fun listOfflineSubtitleFiles(videoPath: String): List<String> {
+    val n = MediaPaths.normalizeSeparators(videoPath)
+    return try {
+        when {
+            n.startsWith("content://") -> listMediaStoreSiblingSubtitles(n)
+            else -> listFilesystemSiblingSubtitles(n)
+        }
+    } catch (e: Exception) {
+        println("[OfflineSubs] list failed for $videoPath: ${e.message}")
+        emptyList()
+    }
+}
+
+private fun isSubtitleFileName(name: String): Boolean {
+    val lower = name.lowercase()
+    return lower.endsWith(".vtt") || lower.endsWith(".srt") ||
+        lower.endsWith(".ass") || lower.endsWith(".ssa")
+}
+
+private fun listFilesystemSiblingSubtitles(videoPath: String): List<String> {
+    val file = File(videoPath)
+    val parent = file.parentFile ?: return emptyList()
+    return parent.listFiles()
+        ?.filter { it.isFile && isSubtitleFileName(it.name) }
+        ?.map { it.absolutePath }
+        .orEmpty()
+}
+
+private fun listMediaStoreSiblingSubtitles(videoContentUri: String): List<String> {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+        // Rare content:// pre-Q path — fall back to DocumentFile list if possible
+        return try {
+            val parent = videoContentUri.substringBeforeLast('/')
+            KmpFileSystem.listDir(parent)
+                .filter(::isSubtitleFileName)
+                .map { name -> "$parent/$name" }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+    val uri = Uri.parse(videoContentUri)
+    val resolver = androidAppContext.contentResolver
+    val projection = arrayOf(
+        MediaStore.MediaColumns.DISPLAY_NAME,
+        MediaStore.MediaColumns.RELATIVE_PATH,
+        MediaStore.MediaColumns._ID,
+    )
+    val relativePath = resolver.query(uri, projection, null, null, null)?.use { c ->
+        if (!c.moveToFirst()) return emptyList()
+        val pathIdx = c.getColumnIndex(MediaStore.MediaColumns.RELATIVE_PATH)
+        if (pathIdx < 0) return emptyList()
+        c.getString(pathIdx)
+    } ?: return emptyList()
+
+    // Same folder as the episode video under Downloads/Anisurge/...
+    val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+    val sel = "${MediaStore.MediaColumns.RELATIVE_PATH}=?"
+    val found = mutableListOf<String>()
+    resolver.query(
+        collection,
+        arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME),
+        sel,
+        arrayOf(relativePath),
+        null,
+    )?.use { c ->
+        val idIdx = c.getColumnIndexOrThrow(MediaStore.MediaColumns._ID)
+        val nameIdx = c.getColumnIndexOrThrow(MediaStore.MediaColumns.DISPLAY_NAME)
+        while (c.moveToNext()) {
+            val name = c.getString(nameIdx) ?: continue
+            if (!isSubtitleFileName(name)) continue
+            val id = c.getLong(idIdx)
+            found += Uri.withAppendedPath(collection, id.toString()).toString()
+        }
+    }
+    // Also try Files collection (some devices store VTT there)
+    if (found.isEmpty()) {
+        val files = MediaStore.Files.getContentUri("external")
+        resolver.query(
+            files,
+            arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME),
+            sel,
+            arrayOf(relativePath),
+            null,
+        )?.use { c ->
+            val idIdx = c.getColumnIndexOrThrow(MediaStore.MediaColumns._ID)
+            val nameIdx = c.getColumnIndexOrThrow(MediaStore.MediaColumns.DISPLAY_NAME)
+            while (c.moveToNext()) {
+                val name = c.getString(nameIdx) ?: continue
+                if (!isSubtitleFileName(name)) continue
+                val id = c.getLong(idIdx)
+                found += ContentUris.withAppendedId(files, id).toString()
+            }
+        }
+    }
+    println("[OfflineSubs] MediaStore siblings under '$relativePath': ${found.size}")
+    return found.distinct()
 }
 
 actual fun publishCompletedDownloadFile(

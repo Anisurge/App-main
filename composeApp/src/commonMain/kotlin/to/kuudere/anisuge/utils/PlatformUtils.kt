@@ -46,6 +46,14 @@ expect fun RequestNotificationPermission(onResult: (Boolean) -> Unit)
 
 expect fun buildDownloadOutputPath(epDir: String, title: String, episodeNumber: Int): String
 
+/**
+ * Find subtitle sidecar files next to a finished offline video.
+ * Returns absolute filesystem paths or content:// URIs suitable for playback.
+ * Android MediaStore downloads often cannot be listed via parent path — platform code
+ * must query siblings by RELATIVE_PATH when [videoPath] is a content URI.
+ */
+expect fun listOfflineSubtitleFiles(videoPath: String): List<String>
+
 expect suspend fun muxToMkv(
     videoPath: String,
     audioPath: String?,

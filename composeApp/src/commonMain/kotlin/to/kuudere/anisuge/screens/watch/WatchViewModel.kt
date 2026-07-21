@@ -346,53 +346,65 @@ class WatchViewModel(
             return
         }
 
-        // Check for local subs/fonts in same dir
+        // Local subs next to the video (filesystem folder or MediaStore siblings on Android).
         val dir = normalizedPath.substringBeforeLast('/', "")
         val subs = mutableListOf<com.r3ap3redit.anisurgex.data.models.SubtitleData>()
         val seenSubtitleUrls = mutableSetOf<String>()
 
+        fun labelFromName(name: String): String {
+            val base = name.substringAfterLast('/').substringBeforeLast('.')
+            return base
+                .replace(Regex("""(?i)^subtitle[_\-\s]*"""), "")
+                .replace('_', ' ')
+                .trim()
+                .ifBlank { "Default" }
+        }
+
         fun addSidecar(path: String) {
             val normalized = com.r3ap3redit.anisurgex.utils.MediaPaths.normalizeSeparators(path)
-            val ext = normalized.substringAfterLast(".", "").substringBefore("?")
-            if (ext !in setOf("ass", "vtt", "srt")) return
+            val ext = normalized.substringAfterLast(".", "").substringBefore("?").lowercase()
+            if (ext !in setOf("ass", "vtt", "srt", "ssa")) return
             val url = offlineSubtitleUrl(normalized)
             if (!seenSubtitleUrls.add(url)) return
             val name = normalized.substringAfterLast("/")
-            val label = name.substringBeforeLast(".").replace("subtitle_", "", ignoreCase = true).ifBlank { "Default" }
             subs.add(
                 com.r3ap3redit.anisurgex.data.models.SubtitleData(
-                    languageName = label,
+                    languageName = labelFromName(name),
                     url = url,
                     format = ext,
                 )
             )
         }
 
-        DownloadManager.tasks.value
-            .firstOrNull { it.localPath == path || it.localPath == normalizedPath }
-            ?.sidecarPaths
-            ?.forEach(::addSidecar)
+        // 1) Persisted DownloadManager sidecar list (may be content:// URIs after publish).
+        val matchingTasks = DownloadManager.tasks.value.filter { task ->
+            val lp = task.localPath?.let { com.r3ap3redit.anisurgex.utils.MediaPaths.normalizeSeparators(it) }
+            lp == path || lp == normalizedPath ||
+                (lp != null && (normalizedPath.endsWith(lp.substringAfterLast('/')) ||
+                    lp.endsWith(normalizedPath.substringAfterLast('/')))) ||
+                task.id.contains(normalizedPath.substringAfterLast('/').substringBeforeLast('.'), ignoreCase = true)
+        }
+        matchingTasks.forEach { task -> task.sidecarPaths.forEach(::addSidecar) }
 
-        if (dir.isNotBlank()) {
+        // 2) Platform sibling scan (filesystem listDir + MediaStore RELATIVE_PATH query).
+        try {
+            com.r3ap3redit.anisurgex.utils.listOfflineSubtitleFiles(normalizedPath)
+                .forEach(::addSidecar)
+        } catch (e: Exception) {
+            println("[WatchVM] listOfflineSubtitleFiles failed: ${e.message}")
+        }
+
+        // 3) Classic folder scan (subtitle_*.vtt naming + any sidecar ext).
+        if (dir.isNotBlank() && !dir.startsWith("content://media", ignoreCase = true)) {
             try {
                 val entries = KmpFileSystem.listDir(dir)
                 entries.forEach { name ->
                     val lower = name.lowercase()
-                    if ((lower.startsWith("subtitle") || lower.startsWith("subtitle_")) &&
-                        (name.endsWith(".ass") || name.endsWith(".vtt") || name.endsWith(".srt"))
-                    ) {
-                        val label = name.substringAfter("subtitle_", "").substringBeforeLast(".").ifEmpty { "Default" }
-                        val fileUrl = offlineSubtitleUrl("$dir/$name")
-                        if (seenSubtitleUrls.add(fileUrl)) {
-                            subs.add(
-                                com.r3ap3redit.anisurgex.data.models.SubtitleData(
-                                    languageName = label,
-                                    url = fileUrl,
-                                    format = name.substringAfterLast(".")
-                                )
-                            )
-                        }
-                    }
+                    val isSubExt = lower.endsWith(".ass") || lower.endsWith(".vtt") ||
+                        lower.endsWith(".srt") || lower.endsWith(".ssa")
+                    if (!isSubExt) return@forEach
+                    // Accept subtitle_* names and plain English.vtt etc. next to the video.
+                    addSidecar("$dir/$name")
                 }
             } catch (e: Exception) {
                 e.printStackTrace()
@@ -400,9 +412,15 @@ class WatchViewModel(
         }
 
         if (subs.isEmpty()) {
-            println("[WatchVM] loadOfflineStream: no subtitle files found in $dir (sidecar=${DownloadManager.tasks.value.firstOrNull { it.localPath == path || it.localPath == normalizedPath }?.sidecarPaths})")
+            println(
+                "[WatchVM] loadOfflineStream: no subtitle files found next to $normalizedPath " +
+                    "(tasks=${matchingTasks.size} sidecars=${matchingTasks.flatMap { it.sidecarPaths }})",
+            )
         } else {
-            println("[WatchVM] loadOfflineStream: found ${subs.size} subtitle(s) — ${subs.joinToString { "${it.languageName} (${it.format})" }}")
+            println(
+                "[WatchVM] loadOfflineStream: found ${subs.size} subtitle(s) — " +
+                    subs.joinToString { "${it.languageName} (${it.format})" },
+            )
         }
 
         val defaultSub =

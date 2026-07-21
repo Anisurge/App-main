@@ -54,6 +54,22 @@ actual fun getDownloadWorkDirectory(taskId: String): String {
     return dir
 }
 
+actual fun listOfflineSubtitleFiles(videoPath: String): List<String> {
+    return try {
+        val parent = videoPath.substringBeforeLast('/', "")
+        if (parent.isBlank()) return emptyList()
+        com.r3ap3redit.anisurgex.platform.KmpFileSystem.listDir(parent)
+            .filter { name ->
+                val lower = name.lowercase()
+                lower.endsWith(".vtt") || lower.endsWith(".srt") ||
+                    lower.endsWith(".ass") || lower.endsWith(".ssa")
+            }
+            .map { name -> "$parent/$name" }
+    } catch (_: Exception) {
+        emptyList()
+    }
+}
+
 actual fun publishCompletedDownloadFile(
     tempPath: String,
     fileName: String,
