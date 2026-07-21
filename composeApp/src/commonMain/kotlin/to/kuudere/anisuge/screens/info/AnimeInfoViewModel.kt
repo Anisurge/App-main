@@ -1,5 +1,7 @@
 package com.r3ap3redit.anisurgex.screens.info
 
+// Force re-dex
+
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow

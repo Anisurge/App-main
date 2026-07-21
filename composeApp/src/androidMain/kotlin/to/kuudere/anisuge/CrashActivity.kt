@@ -298,23 +298,44 @@ class CrashActivity : Activity() {
         onClick: (View) -> Unit,
     ): Button {
         val dp = resources.displayMetrics.density
+        val isPrimary = bgColor == COLOR_ACCENT
         return Button(this).apply {
             text = label
             setTextColor(textColor)
             textSize = 14f
             typeface = Typeface.DEFAULT_BOLD
             isAllCaps = false
+            isFocusable = true
+            isFocusableInTouchMode = true
 
-            val bg = GradientDrawable().apply {
+            val normalBg = GradientDrawable().apply {
                 setColor(bgColor)
                 cornerRadius = 12 * dp
+                setStroke((1 * dp).toInt(), if (isPrimary) COLOR_ACCENT else COLOR_BORDER)
             }
-            background = bg
+            background = normalBg
 
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 (48 * dp).toInt()
             ).apply { bottomMargin = (10 * dp).toInt() }
+
+            setOnFocusChangeListener { view, hasFocus ->
+                if (hasFocus) {
+                    view.animate().scaleX(1.04f).scaleY(1.04f).setDuration(120).start()
+                    val focusedBg = GradientDrawable().apply {
+                        setColor(if (isPrimary) COLOR_ACCENT else 0xFF24242A.toInt())
+                        cornerRadius = 12 * dp
+                        setStroke((2 * dp).toInt(), COLOR_ACCENT)
+                    }
+                    view.background = focusedBg
+                    setTextColor(COLOR_TEXT)
+                } else {
+                    view.animate().scaleX(1.00f).scaleY(1.00f).setDuration(120).start()
+                    view.background = normalBg
+                    setTextColor(textColor)
+                }
+            }
 
             setOnClickListener(onClick)
         }

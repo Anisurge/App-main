@@ -5,7 +5,6 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -13,8 +12,11 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.PowerSettingsNew
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -22,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -45,6 +48,7 @@ fun ConfirmDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
     isDanger: Boolean = true,
+    confirmIcon: ImageVector? = null,
 ) {
     val strings = LocalAppStrings.current
     val resolvedDismissLabel = if (dismissLabel == "Cancel") strings.cancel else dismissLabel
@@ -53,8 +57,14 @@ fun ConfirmDialog(
     val confirmFocus = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
 
+    val isExitDialog = title.contains("Exit", ignoreCase = true) || confirmLabel.contains("Exit", ignoreCase = true)
+    val resolvedIcon = confirmIcon ?: when {
+        isExitDialog -> Icons.Default.PowerSettingsNew
+        isDanger -> Icons.Default.Delete
+        else -> null
+    }
+
     fun dismissSafely() {
-        // Avoid pending-composition crash when dialog content is removed while focused.
         focusManager.safeClearFocus(force = true)
         onDismiss()
     }
@@ -68,11 +78,10 @@ fun ConfirmDialog(
         visible = true
     }
 
-    // Focus only after AnimatedVisibility has composed the action row.
     LaunchedEffect(visible) {
         if (!visible) return@LaunchedEffect
         delay(90)
-        dismissFocus.safeRequestFocus()
+        confirmFocus.safeRequestFocus()
     }
 
     PlatformBackHandler(enabled = true, onBack = { dismissSafely() })
@@ -84,7 +93,7 @@ fun ConfirmDialog(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.75f))
+                .background(Color.Black.copy(alpha = 0.78f))
                 .clickable(
                     onClick = { dismissSafely() },
                     indication = null,
@@ -95,130 +104,134 @@ fun ConfirmDialog(
             AnimatedVisibility(
                 visible = visible,
                 enter = fadeIn(tween(70)) + scaleIn(
-                    initialScale = 0.86f,
+                    initialScale = 0.88f,
                     animationSpec = spring(
                         dampingRatio = Spring.DampingRatioMediumBouncy,
                         stiffness = Spring.StiffnessHigh
                     ),
                 ),
                 exit = fadeOut(tween(55)) + scaleOut(
-                    targetScale = 0.80f,
+                    targetScale = 0.82f,
                     animationSpec = tween(85, easing = FastOutSlowInEasing),
                 ),
             ) {
                 Column(
                     modifier = Modifier
-                        .widthIn(max = 380.dp)
+                        .widthIn(max = 400.dp)
                         .padding(horizontal = 24.dp)
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(AppColors.surface)
-                        .border(1.dp, AppColors.border, RoundedCornerShape(20.dp))
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(Color(0xFF121216))
+                        .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(24.dp))
+                        .padding(22.dp)
                         .clickable(
                             onClick = {},
                             indication = null,
                             interactionSource = remember { MutableInteractionSource() }
                         ),
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 20.dp, vertical = 20.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
+                    Text(
+                        text = title,
+                        color = Color.White,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                    )
+
+                    Spacer(Modifier.height(8.dp))
+
+                    Text(
+                        text = message,
+                        color = Color.White.copy(alpha = 0.70f),
+                        fontSize = 14.sp,
+                        lineHeight = 20.sp,
+                        textAlign = TextAlign.Center,
+                    )
+
+                    Spacer(Modifier.height(18.dp))
+
+                    // Clean action button row with rounded glass pills
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(
-                            text = title,
-                            color = AppColors.text,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            textAlign = TextAlign.Center,
-                        )
-                        Text(
-                            text = message,
-                            color = AppColors.textMuted,
-                            fontSize = 13.sp,
-                            lineHeight = 19.sp,
-                            textAlign = TextAlign.Center,
-                        )
-                        Text(
-                            text = "← → move · OK select · Back cancel",
-                            color = AppColors.textMuted.copy(alpha = 0.75f),
-                            fontSize = 11.sp,
-                            textAlign = TextAlign.Center,
-                        )
-                    }
+                        // Dismiss / Cancel Button
+                        val cancelShape = RoundedCornerShape(14.dp)
+                        var isCancelFocused by remember { mutableStateOf(false) }
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(46.dp)
+                                .clip(cancelShape)
+                                .background(if (isCancelFocused) Color.White.copy(alpha = 0.20f) else Color.White.copy(alpha = 0.08f), cancelShape)
+                                .border(
+                                    width = if (isCancelFocused) 1.5.dp else 1.dp,
+                                    color = if (isCancelFocused) AppColors.accent else Color.White.copy(alpha = 0.12f),
+                                    shape = cancelShape,
+                                )
+                                .onFocusChanged { isCancelFocused = it.isFocused }
+                                .tvFocusableClick(
+                                    shape = cancelShape,
+                                    focusRequester = dismissFocus,
+                                    focusProps = { right = confirmFocus },
+                                    scaleOnFocus = 1.04f,
+                                    onClick = { dismissSafely() },
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Icon(Icons.Default.Close, null, tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(16.dp))
+                                Text(resolvedDismissLabel, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                            }
+                        }
 
-                    Box(Modifier.fillMaxWidth().height(1.dp).background(AppColors.border))
+                        // Confirm / Exit Button
+                        val confirmShape = RoundedCornerShape(14.dp)
+                        var isConfirmFocused by remember { mutableStateOf(false) }
+                        val btnBg = when {
+                            isConfirmFocused -> if (isExitDialog || isDanger) Color(0xFFFF453A) else AppColors.accent
+                            isExitDialog || isDanger -> Color(0xFFFF453A).copy(alpha = 0.85f)
+                            else -> AppColors.accent
+                        }
 
-                    Row(modifier = Modifier.fillMaxWidth().height(52.dp)) {
-                        DialogActionCell(
-                            label = resolvedDismissLabel,
-                            icon = Icons.Default.Close,
-                            modifier = Modifier.weight(1f),
-                            focusRequester = dismissFocus,
-                            focusProps = {
-                                right = confirmFocus
-                            },
-                            onClick = { dismissSafely() },
-                        )
-                        Box(Modifier.width(1.dp).fillMaxHeight().background(AppColors.border))
-                        DialogActionCell(
-                            label = confirmLabel,
-                            icon = Icons.Default.Delete,
-                            modifier = Modifier.weight(1f),
-                            isPrimary = true,
-                            focusRequester = confirmFocus,
-                            focusProps = {
-                                left = dismissFocus
-                            },
-                            onClick = { confirmSafely() },
-                        )
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(46.dp)
+                                .clip(confirmShape)
+                                .background(btnBg, confirmShape)
+                                .border(
+                                    width = if (isConfirmFocused) 2.dp else 0.dp,
+                                    color = if (isConfirmFocused) Color.White else Color.Transparent,
+                                    shape = confirmShape,
+                                )
+                                .onFocusChanged { isConfirmFocused = it.isFocused }
+                                .tvFocusableClick(
+                                    shape = confirmShape,
+                                    focusRequester = confirmFocus,
+                                    focusProps = { left = dismissFocus },
+                                    scaleOnFocus = 1.04f,
+                                    onClick = { confirmSafely() },
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                resolvedIcon?.let {
+                                    Icon(it, null, tint = Color.White, modifier = Modifier.size(17.dp))
+                                }
+                                Text(confirmLabel, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun DialogActionCell(
-    label: String,
-    icon: ImageVector,
-    modifier: Modifier = Modifier,
-    isPrimary: Boolean = false,
-    focusRequester: FocusRequester? = null,
-    focusProps: (androidx.compose.ui.focus.FocusProperties.() -> Unit)? = null,
-    onClick: () -> Unit,
-) {
-    val tint by animateColorAsState(
-        targetValue = if (isPrimary) AppColors.text else AppColors.textMuted,
-        animationSpec = tween(200),
-    )
-
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .tvFocusableClick(
-                shape = RoundedCornerShape(0.dp),
-                borderWidth = 2.dp,
-                focusColor = Color.White.copy(alpha = 0.9f),
-                focusRequester = focusRequester,
-                focusProps = focusProps,
-                onClick = onClick,
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(imageVector = icon, contentDescription = label, tint = tint, modifier = Modifier.size(15.dp))
-            Text(
-                text = label,
-                color = tint,
-                fontSize = 13.sp,
-                fontWeight = if (isPrimary) FontWeight.SemiBold else FontWeight.Normal,
-            )
         }
     }
 }

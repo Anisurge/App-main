@@ -1,42 +1,39 @@
 package com.r3ap3redit.anisurgex.screens.crash
 
+import androidx.compose.animation.*
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BugReport
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Send
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import kotlinx.coroutines.launch
 import com.r3ap3redit.anisurgex.AppComponent
 import com.r3ap3redit.anisurgex.platform.copyToClipboard
-import com.r3ap3redit.anisurgex.platform.shareText
 import com.r3ap3redit.anisurgex.theme.AppColors
+import com.r3ap3redit.anisurgex.ui.tvFocusableClick
 
 @Serializable
 data class CrashReportData(
@@ -75,139 +72,220 @@ fun CrashScreen(
     var sentState by remember { mutableStateOf<Boolean?>(null) }
     val scope = rememberCoroutineScope()
 
+    val copyFocus = remember { FocusRequester() }
+    val sendFocus = remember { FocusRequester() }
+    val restartFocus = remember { FocusRequester() }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(AppColors.background)
-            .padding(24.dp),
+            .background(Color(0xFF070709))
+            .padding(horizontal = 32.dp, vertical = 24.dp),
+        contentAlignment = Alignment.Center,
     ) {
         Column(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .widthIn(max = 720.dp)
+                .fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Spacer(Modifier.height(16.dp))
 
-            Text(
-                text = "⚠",
-                fontSize = 48.sp,
-            )
+            // Minimalist Error Icon Badge
+            Box(
+                modifier = Modifier
+                    .size(64.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFFFF453A).copy(alpha = 0.15f))
+                    .border(1.dp, Color(0xFFFF453A).copy(alpha = 0.30f), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Default.BugReport,
+                    contentDescription = null,
+                    tint = Color(0xFFFF453A),
+                    modifier = Modifier.size(32.dp),
+                )
+            }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(14.dp))
 
             Text(
-                text = "Something went wrong",
-                color = AppColors.text,
-                fontSize = 24.sp,
+                text = "Anisurge ran into a problem",
+                color = Color.White,
+                fontSize = 26.sp,
                 fontWeight = FontWeight.Bold,
             )
 
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(6.dp))
 
             Text(
-                text = "An unexpected error occurred. The details below can help the developer fix the issue.",
-                color = AppColors.textMuted,
+                text = "The app encountered an unexpected error. Details have been captured to help resolve the issue.",
+                color = Color.White.copy(alpha = 0.65f),
                 fontSize = 14.sp,
                 lineHeight = 20.sp,
             )
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(18.dp))
 
-            HorizontalDivider(color = AppColors.border)
-
-            Spacer(Modifier.height(16.dp))
-
+            // Stack trace glass card
             Column(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(AppColors.surfaceVariant)
-                    .padding(12.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Color.White.copy(alpha = 0.05f))
+                    .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(16.dp))
+                    .padding(16.dp)
                     .verticalScroll(rememberScrollState()),
             ) {
                 Text(
                     text = crashData.formattedDetails,
-                    color = AppColors.textMuted,
-                    fontSize = 11.sp,
+                    color = Color.White.copy(alpha = 0.75f),
+                    fontSize = 12.sp,
                     fontFamily = FontFamily.Monospace,
-                    lineHeight = 16.sp,
+                    lineHeight = 18.sp,
                 )
             }
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(18.dp))
 
-            HorizontalDivider(color = AppColors.border)
-
-            Spacer(Modifier.height(16.dp))
-
-            Column(
+            // Action Buttons with TV remote support
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Button(
-                    onClick = {
-                        copyToClipboard(crashData.formattedDetails)
-                        copied = true
-                    },
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = AppColors.surfaceVariant,
-                        contentColor = AppColors.text,
-                    ),
+                // Copy button
+                val copyShape = RoundedCornerShape(12.dp)
+                var isCopyFocused by remember { mutableStateOf(false) }
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(50.dp)
+                        .clip(copyShape)
+                        .background(if (isCopyFocused) Color.White.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.08f), copyShape)
+                        .border(
+                            width = if (isCopyFocused) 1.5.dp else 1.dp,
+                            color = if (isCopyFocused) AppColors.accent else Color.White.copy(alpha = 0.12f),
+                            shape = copyShape,
+                        )
+                        .onFocusChanged { isCopyFocused = it.isFocused }
+                        .tvFocusableClick(
+                            shape = copyShape,
+                            focusRequester = copyFocus,
+                            focusProps = {
+                                right = sendFocus
+                                down = restartFocus
+                            },
+                            scaleOnFocus = 1.04f,
+                            onClick = {
+                                copyToClipboard(crashData.formattedDetails)
+                                copied = true
+                            },
+                        ),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Text(
-                        text = if (copied) "Copied!" else "Copy Error",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium,
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Icon(Icons.Default.ContentCopy, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                        Text(if (copied) "Copied ✓" else "Copy Log", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    }
                 }
 
-                Button(
-                    onClick = {
-                        sentState = null
-                        scope.launch {
-                            val result = AppComponent.bffCrashReportService.sendReport(
-                                stackTrace = crashData.stackTrace,
-                                deviceModel = crashData.deviceModel,
-                                osVersion = crashData.osVersion,
-                                appVersion = crashData.appVersion,
-                            )
-                            sentState = result.isSuccess
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = AppColors.surfaceVariant,
-                        contentColor = AppColors.text,
-                    ),
+                // Send button
+                val sendShape = RoundedCornerShape(12.dp)
+                var isSendFocused by remember { mutableStateOf(false) }
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(50.dp)
+                        .clip(sendShape)
+                        .background(if (isSendFocused) Color.White.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.08f), sendShape)
+                        .border(
+                            width = if (isSendFocused) 1.5.dp else 1.dp,
+                            color = if (isSendFocused) AppColors.accent else Color.White.copy(alpha = 0.12f),
+                            shape = sendShape,
+                        )
+                        .onFocusChanged { isSendFocused = it.isFocused }
+                        .tvFocusableClick(
+                            shape = sendShape,
+                            focusRequester = sendFocus,
+                            focusProps = {
+                                left = copyFocus
+                                right = restartFocus
+                                down = restartFocus
+                            },
+                            scaleOnFocus = 1.04f,
+                            onClick = {
+                                sentState = null
+                                scope.launch {
+                                    val result = AppComponent.bffCrashReportService.sendReport(
+                                        stackTrace = crashData.stackTrace,
+                                        deviceModel = crashData.deviceModel,
+                                        osVersion = crashData.osVersion,
+                                        appVersion = crashData.appVersion,
+                                    )
+                                    sentState = result.isSuccess
+                                }
+                            },
+                        ),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Text(
-                        text = when (sentState) {
-                            null -> "Send to Developer"
-                            true -> "Sent!"
-                            false -> "Failed — tap to retry"
-                        },
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium,
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Icon(Icons.Default.Send, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                        Text(
+                            text = when (sentState) {
+                                null -> "Send Report"
+                                true -> "Sent ✓"
+                                false -> "Retry Send"
+                            },
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp,
+                        )
+                    }
                 }
 
-                Button(
-                    onClick = onRestart,
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = AppColors.accent,
-                        contentColor = AppColors.onAccent,
-                    ),
+                // Restart button (Primary CTA)
+                val restartShape = RoundedCornerShape(12.dp)
+                var isRestartFocused by remember { mutableStateOf(false) }
+                Box(
+                    modifier = Modifier
+                        .weight(1.2f)
+                        .height(50.dp)
+                        .clip(restartShape)
+                        .background(if (isRestartFocused) AppColors.accent else Color.White, restartShape)
+                        .border(
+                            width = if (isRestartFocused) 2.dp else 0.dp,
+                            color = if (isRestartFocused) AppColors.accent else Color.Transparent,
+                            shape = restartShape,
+                        )
+                        .onFocusChanged { isRestartFocused = it.isFocused }
+                        .tvFocusableClick(
+                            shape = restartShape,
+                            focusRequester = restartFocus,
+                            focusProps = {
+                                left = sendFocus
+                                up = copyFocus
+                            },
+                            scaleOnFocus = 1.04f,
+                            onClick = onRestart,
+                        ),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Text(
-                        text = "Restart App",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Icon(Icons.Default.Refresh, null, tint = if (isRestartFocused) Color.White else Color.Black, modifier = Modifier.size(20.dp))
+                        Text("Restart App", color = if (isRestartFocused) Color.White else Color.Black, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    }
                 }
             }
 

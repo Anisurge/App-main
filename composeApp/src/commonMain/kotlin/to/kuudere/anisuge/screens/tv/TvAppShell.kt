@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -210,6 +211,9 @@ fun TvAppShell(
                         contentFocus = contentFocus,
                         railFocus = searchRailFocus,
                         onSearch = { searchViewModel.search() },
+                        onLoadMore = { searchViewModel.search(loadMore = true) },
+                        onGenreToggle = { genre -> searchViewModel.onGenreToggle(genre) },
+                        onClearGenres = { searchViewModel.clearGenres() },
                         onAnimeClick = onAnimeClick,
                     )
 
@@ -836,10 +840,121 @@ private fun TvAnimeShelf(
 }
 
 @Composable
+private fun TvFolderPill(
+    display: String,
+    selected: Boolean,
+    focusRequester: FocusRequester,
+    focusProps: (androidx.compose.ui.focus.FocusProperties.() -> Unit)?,
+    onClick: () -> Unit,
+) {
+    var isFocused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(TvTheme.pillRadius)
+
+    val bgColor = when {
+        selected -> AppColors.accent
+        isFocused -> Color.White.copy(alpha = 0.22f)
+        else -> Color.White.copy(alpha = 0.08f)
+    }
+
+    val borderColor = when {
+        isFocused -> AppColors.accent
+        selected -> AppColors.accent
+        else -> Color.White.copy(alpha = 0.15f)
+    }
+
+    Box(
+        modifier = Modifier
+            .clip(shape)
+            .background(bgColor, shape)
+            .border(
+                width = if (isFocused || selected) 1.5.dp else 1.dp,
+                color = borderColor,
+                shape = shape,
+            )
+            .onFocusChanged { isFocused = it.isFocused }
+            .tvFocusableClick(
+                shape = shape,
+                focusRequester = focusRequester,
+                focusProps = focusProps,
+                scaleOnFocus = 1.08f,
+                onClick = onClick,
+            )
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = display,
+            color = Color.White,
+            fontSize = 14.sp,
+            fontWeight = if (selected || isFocused) FontWeight.Bold else FontWeight.SemiBold,
+        )
+    }
+}
+
+@Composable
+private fun TvGenrePill(
+    label: String,
+    selected: Boolean,
+    focusRequester: FocusRequester,
+    focusProps: (androidx.compose.ui.focus.FocusProperties.() -> Unit)?,
+    onClick: () -> Unit,
+) {
+    var isFocused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(TvTheme.pillRadius)
+
+    val bgColor = when {
+        selected -> AppColors.accent
+        isFocused -> Color.White.copy(alpha = 0.22f)
+        else -> Color.White.copy(alpha = 0.08f)
+    }
+
+    val borderColor = when {
+        isFocused -> AppColors.accent
+        selected -> AppColors.accent
+        else -> Color.White.copy(alpha = 0.15f)
+    }
+
+    Box(
+        modifier = Modifier
+            .clip(shape)
+            .background(bgColor, shape)
+            .border(
+                width = if (isFocused || selected) 1.5.dp else 1.dp,
+                color = borderColor,
+                shape = shape,
+            )
+            .onFocusChanged { isFocused = it.isFocused }
+            .tvFocusableClick(
+                shape = shape,
+                focusRequester = focusRequester,
+                focusProps = focusProps,
+                scaleOnFocus = 1.06f,
+                onClick = onClick,
+            )
+            .padding(horizontal = 16.dp, vertical = 9.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            color = if (selected || isFocused) Color.White else Color.White.copy(alpha = 0.8f),
+            fontSize = 13.sp,
+            fontWeight = if (selected || isFocused) FontWeight.Bold else FontWeight.Medium,
+        )
+    }
+}
+
+private val TV_QUICK_GENRES = listOf(
+    "Action", "Adventure", "Comedy", "Fantasy", "Romance", "Sci-Fi", "Slice of Life", "Sports", "Supernatural", "Thriller"
+)
+
+@Composable
 private fun TvSearchTab(
     query: String,
     onQueryChange: (String) -> Unit,
     onSearch: () -> Unit,
+    onLoadMore: () -> Unit,
+    onGenreToggle: (String) -> Unit,
+    onClearGenres: () -> Unit,
     state: com.r3ap3redit.anisurgex.screens.search.SearchUiState,
     contentFocus: FocusRequester,
     railFocus: FocusRequester,
@@ -847,18 +962,9 @@ private fun TvSearchTab(
 ) {
     val searchBtnFocus = remember { FocusRequester() }
     val firstResultFocus = remember { FocusRequester() }
+    val genreFocuses = remember { List(TV_QUICK_GENRES.size) { FocusRequester() } }
     var fieldFocused by remember { mutableStateOf(false) }
     val hasResults = state.results.isNotEmpty()
-
-    // After results arrive, park on first poster for one-click browse.
-    LaunchedEffect(state.results.firstOrNull()?.activeSlug, state.isLoading) {
-        if (!state.isLoading && hasResults) {
-            kotlinx.coroutines.delay(80)
-            // Keep field focused if user is still typing — only jump when results just loaded
-            // and field is empty of focus intent is to browse. Prefer leaving focus on field;
-            // ↓ from field uses firstResultFocus via focusProps.down.
-        }
-    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
@@ -887,13 +993,13 @@ private fun TvSearchTab(
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
-                    "Type · OK search · ↓ results · ← rail",
+                    "Type · OK search · ↓ genres/results · ← rail",
                     color = Color.White.copy(alpha = 0.4f),
                     fontSize = 12.sp,
                 )
             }
         }
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(16.dp))
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -915,12 +1021,12 @@ private fun TvSearchTab(
                 keyboardActions = KeyboardActions(onSearch = { onSearch() }),
                 modifier = Modifier
                     .weight(1f)
-                    .height(58.dp)
+                    .height(54.dp)
                     .focusRequester(contentFocus)
                     .focusProperties {
                         left = railFocus
                         right = searchBtnFocus
-                        if (hasResults) down = firstResultFocus
+                        if (genreFocuses.isNotEmpty()) down = genreFocuses[0] else if (hasResults) down = firstResultFocus
                     }
                     .onFocusChanged { fieldFocused = it.isFocused }
                     .onPreviewKeyEvent { event ->
@@ -968,7 +1074,7 @@ private fun TvSearchTab(
             )
             Box(
                 modifier = Modifier
-                    .height(58.dp)
+                    .height(54.dp)
                     .clip(RoundedCornerShape(18.dp))
                     .background(Color.White)
                     .tvFocusableClick(
@@ -976,12 +1082,12 @@ private fun TvSearchTab(
                         focusRequester = searchBtnFocus,
                         focusProps = {
                             left = contentFocus
-                            if (hasResults) down = firstResultFocus
+                            if (genreFocuses.isNotEmpty()) down = genreFocuses[0] else if (hasResults) down = firstResultFocus
                         },
                         scaleOnFocus = 1.06f,
                         onClick = onSearch,
                     )
-                    .padding(horizontal = 30.dp),
+                    .padding(horizontal = 26.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
@@ -993,7 +1099,29 @@ private fun TvSearchTab(
             }
         }
 
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(14.dp))
+
+        // Quick Genre Filters Row for TV
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(TV_QUICK_GENRES.size) { gIdx ->
+                val genre = TV_QUICK_GENRES[gIdx]
+                val selected = state.selectedGenres.contains(genre)
+                TvGenrePill(
+                    label = genre,
+                    selected = selected,
+                    focusRequester = genreFocuses[gIdx],
+                    focusProps = {
+                        up = contentFocus
+                        left = if (gIdx == 0) railFocus else genreFocuses[gIdx - 1]
+                        if (gIdx < genreFocuses.lastIndex) right = genreFocuses[gIdx + 1]
+                        if (hasResults) down = firstResultFocus
+                    },
+                    onClick = { onGenreToggle(genre) },
+                )
+            }
+        }
+
+        Spacer(Modifier.height(16.dp))
 
         when {
             state.isLoading && state.results.isEmpty() -> {
@@ -1016,14 +1144,14 @@ private fun TvSearchTab(
                         )
                         Spacer(Modifier.height(14.dp))
                         Text(
-                            if (query.isBlank()) "Search your next watch" else "No matches for “$query”",
+                            if (query.isBlank() && state.selectedGenres.isEmpty()) "Search your next watch" else "No matches found",
                             color = Color.White.copy(alpha = 0.55f),
                             fontSize = TvTheme.body,
                             fontWeight = FontWeight.Medium,
                         )
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            if (query.isBlank()) "Use the remote keyboard, then press OK" else "Try another title",
+                            "Select a genre pill or use search input",
                             color = Color.White.copy(alpha = 0.35f),
                             fontSize = 13.sp,
                         )
@@ -1031,13 +1159,19 @@ private fun TvSearchTab(
                 }
             }
             else -> {
-                Text(
-                    "${state.results.size} results",
-                    color = Color.White.copy(alpha = 0.45f),
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(bottom = 12.dp),
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        "${state.total.coerceAtLeast(state.results.size)} results (showing ${state.results.size})",
+                        color = Color.White.copy(alpha = 0.5f),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+
                 val approxCols = 6
                 LazyVerticalGrid(
                     columns = GridCells.Adaptive(minSize = TvTheme.posterWidth),
@@ -1049,6 +1183,12 @@ private fun TvSearchTab(
                     items(state.results.size) { index ->
                         val anime = state.results[index]
                         val isFirstCol = index % approxCols == 0
+
+                        // Infinite scrolling trigger for TV remote
+                        if (index >= state.results.size - 6 && state.hasMore && !state.isLoadingMore && !state.isLoading) {
+                            onLoadMore()
+                        }
+
                         AnimeCard(
                             item = anime,
                             compact = true,
@@ -1058,19 +1198,44 @@ private fun TvSearchTab(
                                 isFirstCol && index == 0 -> {
                                     {
                                         left = railFocus
-                                        up = contentFocus
+                                        up = genreFocuses.firstOrNull() ?: contentFocus
                                     }
                                 }
                                 isFirstCol -> {
                                     { left = railFocus }
                                 }
                                 index < approxCols -> {
-                                    { up = contentFocus }
+                                    { up = genreFocuses.firstOrNull() ?: contentFocus }
                                 }
                                 else -> null
                             },
                             onClick = { onAnimeClick(anime.activeSlug) },
                         )
+                    }
+
+                    if (state.isLoadingMore) {
+                        item(span = { GridItemSpan(maxLineSpan) }) {
+                            Box(
+                                modifier = Modifier.fillMaxWidth().padding(24.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    CircularProgressIndicator(
+                                        color = Color.White,
+                                        modifier = Modifier.size(20.dp),
+                                        strokeWidth = 2.dp,
+                                    )
+                                    Text(
+                                        "Loading more results…",
+                                        color = Color.White.copy(alpha = 0.6f),
+                                        fontSize = 13.sp,
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -1133,9 +1298,9 @@ private fun TvWatchlistTab(
             Spacer(Modifier.weight(1f))
             if (hasItems) {
                 Text(
-                    "${state.items.size}",
-                    color = Color.White.copy(alpha = 0.5f),
-                    fontSize = 14.sp,
+                    "${state.items.size} titles",
+                    color = Color.White.copy(alpha = 0.7f),
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier
                         .background(Color.White.copy(alpha = 0.08f), RoundedCornerShape(999.dp))
@@ -1154,44 +1319,26 @@ private fun TvWatchlistTab(
                     "All lists" -> "All"
                     else -> label.lowercase().replaceFirstChar { it.uppercase() }
                 }
-                val shape = RoundedCornerShape(TvTheme.pillRadius)
-                Text(
-                    text = display,
-                    color = if (selected) Color.Black else Color.White,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier
-                        .background(
-                            if (selected) Color.White else Color.White.copy(alpha = 0.10f),
-                            shape,
-                        )
-                        .border(
-                            width = if (selected) 0.dp else 1.dp,
-                            color = Color.White.copy(alpha = 0.12f),
-                            shape = shape,
-                        )
-                        .tvFocusableClick(
-                            shape = shape,
-                            focusRequester = if (index == 0) contentFocus else folderRequesters[index],
-                            focusProps = {
-                                when (index) {
-                                    0 -> {
-                                        left = railFocus
-                                        if (folders.size > 1) right = folderRequesters[1]
-                                        if (hasItems) down = firstGridFocus
-                                    }
-                                    else -> {
-                                        left = if (index == 1) contentFocus else folderRequesters[index - 1]
-                                        if (index < folders.lastIndex) right = folderRequesters[index + 1]
-                                        if (hasItems) down = firstGridFocus
-                                    }
-                                }
-                            },
-                            scaleOnFocus = 1.08f,
-                        ) {
-                            onFolderSelected(apiFolder)
+
+                TvFolderPill(
+                    display = display,
+                    selected = selected,
+                    focusRequester = if (index == 0) contentFocus else folderRequesters[index],
+                    focusProps = {
+                        when (index) {
+                            0 -> {
+                                left = railFocus
+                                if (folders.size > 1) right = folderRequesters[1]
+                                if (hasItems) down = firstGridFocus
+                            }
+                            else -> {
+                                left = if (index == 1) contentFocus else folderRequesters[index - 1]
+                                if (index < folders.lastIndex) right = folderRequesters[index + 1]
+                                if (hasItems) down = firstGridFocus
+                            }
                         }
-                        .padding(horizontal = 20.dp, vertical = 12.dp),
+                    },
+                    onClick = { onFolderSelected(apiFolder) },
                 )
             }
         }
