@@ -166,21 +166,25 @@ private fun ensureMpvAudioTrackSelected(state: VideoPlayerState): Int? {
         val preferred = state.selectedAudioTrack?.takeIf { id -> aTracks.any { it.first == id } }
             ?: aTracks.first().first
         val aidNow = MPVLib.getPropertyString("aid")
+        val codec = runCatching { MPVLib.getPropertyString("audio-codec") }.getOrNull()
+        val audioWorking = !codec.isNullOrBlank()
+        // Only force when demux has no track or user picked a different id.
+        // Re-forcing "auto" every second caused A/V stalls on mewstream/anikoto.
         val needForce = aidNow.isNullOrBlank() ||
             aidNow.equals("no", ignoreCase = true) ||
             aidNow.equals("false", ignoreCase = true) ||
-            aidNow.equals("auto", ignoreCase = true) ||
-            (aidNow.toIntOrNull() != null && aidNow.toIntOrNull() != preferred)
-        // Always set preferred when aid is off/auto; keep user selection in sync.
-        if (needForce || state.selectedAudioTrack == null) {
-            // String property is more reliable than setPropertyInt on jdtech libmpv.
+            !audioWorking ||
+            (state.selectedAudioTrack != null &&
+                aidNow.toIntOrNull() != null &&
+                aidNow.toIntOrNull() != preferred)
+        if (state.selectedAudioTrack == null) {
+            state.selectedAudioTrack = preferred
+        }
+        if (needForce) {
             runCatching { MPVLib.setPropertyString("aid", preferred.toString()) }
             runCatching { MPVLib.setPropertyInt("aid", preferred) }
             runCatching { MPVLib.command(arrayOf("set", "aid", preferred.toString())) }
-            if (state.selectedAudioTrack == null) {
-                state.selectedAudioTrack = preferred
-            }
-            Log.i("AnisugePlayer", "ensureAudio: aid=$preferred (was $aidNow) tracks=$aTracks")
+            Log.i("AnisurgePlayer", "ensureAudio: aid=$preferred (was $aidNow) tracks=$aTracks codec=$codec")
         }
         preferred
     } catch (e: Exception) {
@@ -484,12 +488,14 @@ actual fun VideoPlayerSurface(
         MPVLib.setOptionString("input-default-bindings", showOsc)
         MPVLib.setOptionString("input-vo-keyboard", showOsc)
 
-        // Cache: start fast, buffer in background
+        // Cache: start reasonably quick, keep more ahead for mewstream/PNG-TS proxy streams
+        // (small readahead caused micro-stalls every few seconds on anikoto-m3).
+        val proxiedHls = resolvedUrl.contains("127.0.0.1") || resolvedUrl.contains("/proxy/")
         MPVLib.setOptionString("cache", "yes")
-        MPVLib.setOptionString("cache-secs", "120")           // 2min buffer is plenty on mobile
-        MPVLib.setOptionString("demuxer-readahead-secs", "3") // Start in ~1-2s, pipeline does the rest
-        MPVLib.setOptionString("demuxer-max-bytes", "64M")    // Match Aniyomi's mobile cap
-        MPVLib.setOptionString("demuxer-max-back-bytes", "64M")
+        MPVLib.setOptionString("cache-secs", if (proxiedHls) "180" else "120")
+        MPVLib.setOptionString("demuxer-readahead-secs", if (proxiedHls) "12" else "5")
+        MPVLib.setOptionString("demuxer-max-bytes", if (proxiedHls) "96M" else "64M")
+        MPVLib.setOptionString("demuxer-max-back-bytes", "48M")
 
         // Allow mpv to drop frames at the output level when the GPU/decoder cannot keep
         // up, preventing video freezing while audio continues. "vo" drops rendered frames
@@ -712,30 +718,22 @@ actual fun VideoPlayerSurface(
                                 }
                                 applyMpvAudioOutput(state)
                                 ensureMpvAudioTrackSelected(state)
-                                // Late track discovery (adaptive HLS / PNG+TS) — retry a few times.
+                                // Late track discovery only — 2 light retries, never cycle tracks.
                                 if (eid == MPVLib.MPV_EVENT_FILE_LOADED) {
-                                    repeat(6) { attempt ->
-                                        delay(500L * (attempt + 1))
+                                    repeat(2) { attempt ->
+                                        delay(900L * (attempt + 1))
                                         if (!isActive) return@launch
-                                        if (!state.config.muted && !state.isMuted) {
-                                            resetSharedMpvAudioForContent()
-                                        }
                                         applyMpvAudioOutput(state)
                                         val aid = ensureMpvAudioTrackSelected(state)
                                         val muteFlag = runCatching { MPVLib.getPropertyBoolean("mute") }.getOrNull()
                                         val codec = runCatching { MPVLib.getPropertyString("audio-codec") }.getOrNull()
-                                        val ao = runCatching { MPVLib.getPropertyString("current-ao") }.getOrNull()
                                         DebugCaptureManager.log(
                                             "VideoPlayer",
-                                            "audio retry#$attempt aid=$aid mute=$muteFlag codec=$codec ao=$ao",
+                                            "audio retry#$attempt aid=$aid mute=$muteFlag codec=$codec",
                                             "info",
                                         )
                                         if (aid != null && muteFlag != true && !codec.isNullOrBlank()) {
                                             return@launch
-                                        }
-                                        // Last resort: cycle audio tracks if demuxer attached a silent path.
-                                        if (attempt >= 2) {
-                                            runCatching { MPVLib.command(arrayOf("cycle", "audio")) }
                                         }
                                     }
                                 }
@@ -931,18 +929,15 @@ actual fun VideoPlayerSurface(
         }
     }
 
-    // Continuous audio health check for the first ~8s after open (sticky mute / late aid).
+    // One soft re-assert after open (sticky mute). Avoid per-second aid thrash — it lags A/V.
     LaunchedEffect(resolvedUrl, state.hasLoadedMedia) {
         if (!state.hasLoadedMedia || state.config.muted) return@LaunchedEffect
-        repeat(8) {
-            delay(1000)
-            if (!isActive) return@LaunchedEffect
-            withContext(Dispatchers.IO) {
-                if (!state.isMuted && !state.config.muted) {
-                    resetSharedMpvAudioForContent()
-                    applyMpvAudioOutput(state)
-                    ensureMpvAudioTrackSelected(state)
-                }
+        delay(1200)
+        if (!isActive) return@LaunchedEffect
+        withContext(Dispatchers.IO) {
+            if (!state.isMuted && !state.config.muted) {
+                applyMpvAudioOutput(state)
+                ensureMpvAudioTrackSelected(state)
             }
         }
     }

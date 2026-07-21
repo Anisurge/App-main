@@ -61,7 +61,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 
 enum class SettingsMenuPage {
-    MAIN, SERVER, QUALITY, SUBTITLES, SPEED, SCALE, WATCHLIST, AUTOPLAY,
+    MAIN, SERVER, QUALITY, AUDIO, SUBTITLES, SPEED, SCALE, WATCHLIST, AUTOPLAY,
     ENHANCEMENTS, SHADERS, COLOR_PRESETS, VISUAL, ADVANCED,
     UTILITIES, AV_SYNC, SUBTITLE_STYLE, SLEEP_TIMER, SEEK_DURATION
 }
@@ -286,10 +286,12 @@ fun SettingsOverlay(
                                     )
                                 }
 
-                                // 3. Audio Track
+                                // 3. Audio Track — open list (do not cycle inline; cycling stalls A/V)
                                 if (audioTracks.isNotEmpty()) {
                                     val currentLabel =
-                                        audioTracks.firstOrNull { it.first == selectedAudioTrack }?.second ?: "Default"
+                                        audioTracks.firstOrNull { it.first == selectedAudioTrack }?.second
+                                            ?: audioTracks.firstOrNull()?.second
+                                            ?: "Default"
                                     SettingsMenuItem(
                                         icon = {
                                             Icon(
@@ -301,7 +303,7 @@ fun SettingsOverlay(
                                         },
                                         title = "Audio Track",
                                         subtitle = currentLabel,
-                                        onClick = onCycleAudio
+                                        onClick = { currentPage = SettingsMenuPage.AUDIO },
                                     )
                                 }
 
@@ -508,6 +510,32 @@ fun SettingsOverlay(
                                         isSelected = quality == uiState.currentQuality,
                                         focusRequester = if (quality == uiState.availableQualities.firstOrNull()?.first) pageFirstFocus else null,
                                         onClick = { onQualitySelected(quality); onDismiss() }
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    SettingsMenuPage.AUDIO -> {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            SubMenuHeader(
+                                "Audio Track",
+                                onBack = { currentPage = SettingsMenuPage.MAIN },
+                                onClose = onDismiss,
+                                backFocusRequester = headerBackFocus,
+                            )
+                            LazyColumn(modifier = Modifier.heightIn(max = 260.dp).fillMaxWidth()) {
+                                items(audioTracks) { (id, label) ->
+                                    SubMenuItem(
+                                        title = label,
+                                        isSelected = id == selectedAudioTrack ||
+                                            (selectedAudioTrack == null && id == audioTracks.firstOrNull()?.first),
+                                        focusRequester = if (id == audioTracks.firstOrNull()?.first) pageFirstFocus else null,
+                                        onClick = {
+                                            // Stay in settings — only change track (no full dismiss stutter).
+                                            onAudioTrackSelected(id)
+                                            currentPage = SettingsMenuPage.MAIN
+                                        },
                                     )
                                 }
                             }

@@ -122,7 +122,15 @@ private class AndroidCastController(private val appContext: Context) {
             castContext?.sessionManager?.currentCastSession?.let { bindSession(it) }
         } catch (e: Exception) {
             Log.e(TAG, "CastContext init failed", e)
-            sessionState = sessionState.copy(error = "Cast unavailable: ${e.message}")
+            // Do not surface Dynamite/module errors to the player HUD — common on TV
+            // emulators and devices without Play Services Cast modules.
+            val msg = e.message.orEmpty()
+            val silent = msg.contains("ModuleUnavailable", ignoreCase = true) ||
+                msg.contains("DynamiteModule", ignoreCase = true) ||
+                msg.contains("No acceptable module", ignoreCase = true)
+            if (!silent) {
+                sessionState = sessionState.copy(error = "Cast unavailable")
+            }
         }
     }
 

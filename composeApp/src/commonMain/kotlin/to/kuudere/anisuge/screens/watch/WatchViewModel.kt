@@ -895,7 +895,8 @@ class WatchViewModel(
             state.copy(
                 isLoadingVideo = true,
                 currentServer = serverName,
-                loadingMessage = "Testing server $initialServerLabel...",
+                // User-facing copy — avoid "Testing server …" lab-speak on the loading island.
+                loadingMessage = "Opening $initialServerLabel…",
                 serverFailoverStatus = failover,
             )
         }
@@ -1487,7 +1488,8 @@ class WatchViewModel(
                     currentQuality = quality,
                     availableSubtitles = subtitles,
                     currentSubtitleUrl = if (!it.subtitlesDisabled) defaultUrl else null,
-                    showSettingsOverlay = false,
+                    // Keep settings open for soft quality switch (no stream re-fetch).
+                    showSettingsOverlay = it.showSettingsOverlay,
                 )
             }
             return
@@ -1522,7 +1524,8 @@ class WatchViewModel(
                 currentSubtitleUrl = url,
                 subtitlesDisabled = url == null,
                 targetSubtitleLang = subtitleLang ?: it.targetSubtitleLang,
-                showSettingsOverlay = false
+                // Keep settings open so rebuffer / softsub apply doesn't feel like a force-dismiss.
+                showSettingsOverlay = it.showSettingsOverlay,
             )
         }
     }

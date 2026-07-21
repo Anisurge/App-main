@@ -16,16 +16,27 @@ internal fun skipSeekTargetForPosition(
     positionSec: Double,
     durationSec: Double,
 ): Double? {
-    if (durationSec <= 0) return null
-    if (intro.isPositionInRange(positionSec)) {
+    // Duration may still be 0 while Aniskip ranges are known — still allow skip to end+0.5.
+    if (intro.isPositionInRange(positionSec) || intro.isNearIntroStart(positionSec)) {
         val end = intro?.end ?: return null
-        return (end + 0.5).coerceAtMost(durationSec - 0.25)
+        val target = end + 0.5
+        return if (durationSec > 1.0) target.coerceAtMost(durationSec - 0.25) else target
     }
     if (outro.isPositionInRange(positionSec)) {
         val end = outro?.end ?: return null
-        return (end + 0.5).coerceAtMost(durationSec - 0.25)
+        val target = end + 0.5
+        return if (durationSec > 1.0) target.coerceAtMost(durationSec - 0.25) else target
     }
     return null
+}
+
+/** True near/in intro so Skip is available even before [isPositionInRange]'s +0.25 pad. */
+internal fun SkipData?.isNearIntroStart(positionSec: Double): Boolean {
+    val skip = this ?: return false
+    val start = skip.start ?: return false
+    val end = skip.end ?: return false
+    // From a bit before start through almost the end (manual skip button).
+    return positionSec >= (start - 0.5).coerceAtLeast(0.0) && positionSec < end - 0.15
 }
 
 internal fun clampSkipToDuration(skip: SkipData?, durationSec: Double): SkipData? {
@@ -61,8 +72,8 @@ internal fun watchedEnoughForAutoNext(
     return true
 }
 
-/** After a manual seek, block auto-skip / auto-next so scrubbing back from the end does not chain to the next ep. */
-internal const val USER_SEEK_AUTO_BLOCK_MS = 12_000L
+/** After a manual seek / Skip Intro, block auto-skip, auto-next, and server failover while HLS rebuffers. */
+internal const val USER_SEEK_AUTO_BLOCK_MS = 20_000L
 
 internal fun isWithinUserSeekCooldown(lastUserSeekAtMs: Long, nowMs: Long): Boolean =
     lastUserSeekAtMs > 0L && nowMs - lastUserSeekAtMs < USER_SEEK_AUTO_BLOCK_MS

@@ -50,6 +50,7 @@ import com.r3ap3redit.anisurgex.ui.SafeRequestFocusEffect
 import com.r3ap3redit.anisurgex.ui.tvFocusableClick
 import androidx.compose.ui.input.key.*
 import kotlinx.datetime.Clock
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import com.r3ap3redit.anisurgex.platform.DiscordPresenceActivity
 import com.r3ap3redit.anisurgex.platform.DiscordPresenceButton
@@ -2796,9 +2797,13 @@ fun WatchVideoPlayer(
     if (uiState.isLoadingVideo) {
         Box(modifier = modifier) {
             WatchLoadingChrome(
-                message = uiState.loadingMessage ?: "Fetching stream…",
+                message = uiState.loadingMessage
+                    ?.replace(Regex("""(?i)testing server\s+"""), "Opening ")
+                    ?.replace(Regex("""(?i)fetching streaming url\.{0,3}"""), "Getting stream")
+                    ?: "Getting stream…",
                 detail = uiState.serverFailoverStatus?.message?.takeIf { it.isNotBlank() }
-                    ?: "Connecting to server",
+                    ?.replace(Regex("""(?i)testing\s+"""), "Opening ")
+                    ?: "This can take a few seconds on some mirrors",
                 onBack = onBack,
                 onExit = onExit,
                 showSettings = true,
@@ -3180,11 +3185,19 @@ fun WatchVideoPlayer(
             }
             LaunchedEffect(playerState.error) {
                 val error = playerState.error ?: return@LaunchedEffect
-                if (uiState.offlinePath == null) {
-                    println("[WatchScreen] Auto failover after player error: ${error.take(150)}")
+                if (uiState.offlinePath != null) return@LaunchedEffect
+                val now = Clock.System.now().toEpochMilliseconds()
+                // Skip-intro / scrub seeks often glitch HLS demux briefly — never re-fetch servers.
+                if (playerState.hasLoadedMedia &&
+                    isWithinUserSeekCooldown(playerState.lastUserSeekAtMs, now)
+                ) {
+                    println("[WatchScreen] Ignoring post-seek player error (no failover): ${error.take(120)}")
                     playerState.error = null
-                    viewModel.tryNextServerAfterPlaybackFailure(playerState.position)
+                    return@LaunchedEffect
                 }
+                println("[WatchScreen] Auto failover after player error: ${error.take(150)}")
+                playerState.error = null
+                viewModel.tryNextServerAfterPlaybackFailure(playerState.position)
             }
 
             // Hide server failover pill as soon as playback is actually running.
@@ -3220,6 +3233,21 @@ fun WatchVideoPlayer(
 
                 while (coroutineContext.isActive && uiState.currentServer == server) {
                     kotlinx.coroutines.delay(1000)
+                    // User is in settings — never auto-switch (that unmounts the player and closes settings).
+                    if (uiState.showSettingsOverlay) {
+                        stuckDurationMs = 0L
+                        continue
+                    }
+                    // After Skip Intro / scrub: HLS rebuffers hard — never treat as dead server.
+                    val nowMs = Clock.System.now().toEpochMilliseconds()
+                    if (playerState.hasLoadedMedia &&
+                        isWithinUserSeekCooldown(playerState.lastUserSeekAtMs, nowMs)
+                    ) {
+                        stuckDurationMs = 0L
+                        lastRecordedPos = playerState.position
+                        lastBufferedPos = playerState.bufferedPosition
+                        continue
+                    }
                     // Don't ignore "paused" before the first frame — autoplay can report paused while stuck.
                     val neverLoaded = !playerState.hasLoadedMedia
                     if (uiState.offlinePath != null || (playerState.isPaused && !neverLoaded && playerState.position > 0.5)) {
@@ -3255,14 +3283,15 @@ fun WatchVideoPlayer(
                                 "pos=$currentPos playing=$isPlaying isBuf=${playerState.isBuffering} " +
                                 "loaded=${playerState.hasLoadedMedia} buffered=$bufferedNow)",
                         )
-                        // Cold open: proxied Anitaku HLS often needs 15–25s (playlist + PNG-TS).
-                        // Mid-play stall: 10s.
+                        // Cold open: proxied mewstream/PNG-TS often needs 20–35s (playlist + segments).
+                        // Mid-play stall: give more room so brief rebuffers don't kill the server mid-episode.
                         val usesLocalProxy = playbackUrl.contains("127.0.0.1") ||
                             playbackUrl.contains("/proxy/")
                         val limitMs = when {
-                            neverLoaded && usesLocalProxy -> 28_000L
-                            neverLoaded -> 18_000L
-                            else -> 10_000L
+                            neverLoaded && usesLocalProxy -> 35_000L
+                            neverLoaded -> 22_000L
+                            isStuckBuffering && usesLocalProxy -> 18_000L
+                            else -> 14_000L
                         }
                         if (stuckDurationMs >= limitMs) {
                             println(
@@ -3367,12 +3396,14 @@ fun WatchVideoPlayer(
                         val intro = skipIntro
                         val outro = skipOutro
 
-                        if (intro != null && intro.start != null && intro.end != null && current >= intro.start && current < intro.end - 1.0) {
+                        if (intro != null && intro.start != null && intro.end != null &&
+                            (intro.isPositionInRange(current) || intro.isNearIntroStart(current))
+                        ) {
                             if (!skipIntroTimedOut && !skipIntroManualDismissed) {
                                 skipIntroElapsed += 100
                                 if (skipIntroElapsed >= SKIP_TIMEOUT) skipIntroTimedOut = true
                             }
-                        } else {
+                        } else if (!skipIntroManualDismissed) {
                             skipIntroElapsed = 0L
                         }
 
@@ -3722,7 +3753,14 @@ fun WatchVideoPlayer(
                     playerState.isRemoteCasting = false
                 }
                 castSession.error?.let { err ->
-                    playerState.indicatorText = err
+                    // Emulators / de-Googled devices always fail Cast module load — never toast that.
+                    val noisy = err.contains("ModuleUnavailable", ignoreCase = true) ||
+                        err.contains("DynamiteModule", ignoreCase = true) ||
+                        err.contains("No acceptable module", ignoreCase = true) ||
+                        err.contains("Cast unavailable", ignoreCase = true)
+                    if (!noisy && !tvSimple) {
+                        playerState.indicatorText = err
+                    }
                 }
             }
 
@@ -4164,102 +4202,162 @@ fun WatchVideoPlayer(
                     }
                 }
 
-                // Skip Intro Overlay
+                // Skip Intro Overlay (TV: D-pad focusable — plain clickable never receives OK)
                 val intro = skipIntro
-                if (intro != null && intro.start != null && intro.end != null) {
-                    val inRange = intro.isPositionInRange(playerState.position)
-                    if (inRange && !skipIntroTimedOut && !skipIntroManualDismissed) {
-                        val progress = (1.0f - (skipIntroElapsed.toFloat() / SKIP_TIMEOUT)).coerceIn(0f, 1f)
+                val showSkipIntro = intro != null && intro.start != null && intro.end != null &&
+                    (intro.isPositionInRange(playerState.position) || intro.isNearIntroStart(playerState.position)) &&
+                    !skipIntroTimedOut && !skipIntroManualDismissed
+                val skipIntroFocus = remember { FocusRequester() }
+                LaunchedEffect(showSkipIntro, tvSimple) {
+                    if (showSkipIntro && tvSimple) {
+                        delay(80)
+                        runCatching { skipIntroFocus.requestFocus() }
+                    }
+                }
+                if (showSkipIntro) {
+                    val progress = (1.0f - (skipIntroElapsed.toFloat() / SKIP_TIMEOUT)).coerceIn(0f, 1f)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .zIndex(40f)
+                            .windowInsetsPadding(WindowInsets.safeDrawing)
+                            .padding(bottom = if (tvSimple) 100.dp else 88.dp, start = 12.dp),
+                        contentAlignment = Alignment.BottomStart
+                    ) {
+                        val skipShape = RoundedCornerShape(if (tvSimple) 10.dp else 4.dp)
+                        fun doSkipIntro() {
+                            val target = skipSeekTargetForPosition(
+                                intro,
+                                null,
+                                playerState.position,
+                                playerState.duration,
+                            ) ?: intro!!.end!!.plus(0.5)
+                            playerState.lastUserSeekAtMs =
+                                Clock.System.now().toEpochMilliseconds()
+                            playerState.seekTarget = target
+                            playerState.position = target
+                            skipIntroManualDismissed = true
+                        }
                         Box(
                             modifier = Modifier
-                                .fillMaxSize()
-                                .windowInsetsPadding(WindowInsets.safeDrawing)
-                                .padding(bottom = 88.dp, start = 12.dp),
-                            contentAlignment = Alignment.BottomStart
+                                .clip(skipShape)
+                                .border(
+                                    if (tvSimple) 2.dp else 0.8.dp,
+                                    Color.White.copy(alpha = 0.9f),
+                                    skipShape,
+                                )
+                                .background(Color.Black.copy(alpha = 0.75f))
+                                .then(
+                                    if (tvSimple) {
+                                        Modifier.tvFocusableClick(
+                                            shape = skipShape,
+                                            focusRequester = skipIntroFocus,
+                                            scaleOnFocus = 1.06f,
+                                            onClick = { doSkipIntro() },
+                                        )
+                                    } else {
+                                        Modifier.clickable { doSkipIntro() }
+                                    }
+                                )
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(4.dp))
-                                    .border(0.8.dp, Color.White.copy(alpha = 0.8f), RoundedCornerShape(4.dp))
-                                    .background(Color.Black.copy(alpha = 0.7f))
-                                    .clickable {
-                                        skipSeekTargetForPosition(
-                                            intro,
-                                            null,
-                                            playerState.position,
-                                            playerState.duration,
-                                        )?.let { playerState.seekTarget = it }
-                                        skipIntroManualDismissed = true
-                                    }
-                            ) {
-                                // Progress bar background (draining effect)
-                                Box(
-                                    modifier = Modifier
-                                        .matchParentSize()
-                                        .fillMaxWidth(progress)
-                                        .background(Color.White.copy(alpha = 0.15f))
-                                )
-
-                                Text(
-                                    "Skip Intro",
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
-                                    color = Color.White,
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 12.sp,
-                                    softWrap = false,
-                                    maxLines = 1
-                                )
-                            }
+                                    .matchParentSize()
+                                    .fillMaxWidth(progress)
+                                    .background(Color.White.copy(alpha = 0.15f))
+                            )
+                            Text(
+                                "Skip Intro",
+                                modifier = Modifier.padding(
+                                    horizontal = if (tvSimple) 20.dp else 14.dp,
+                                    vertical = if (tvSimple) 12.dp else 6.dp,
+                                ),
+                                color = Color.White,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = if (tvSimple) 15.sp else 12.sp,
+                                softWrap = false,
+                                maxLines = 1
+                            )
                         }
                     }
                 }
 
                 // Skip Outro Overlay
                 val outro = skipOutro
-                if (outro != null && outro.start != null && outro.end != null) {
-                    val inRange = outro.isPositionInRange(playerState.position)
-                    if (inRange && !skipOutroTimedOut && !skipOutroManualDismissed) {
-                        val progress = (1.0f - (skipOutroElapsed.toFloat() / SKIP_TIMEOUT)).coerceIn(0f, 1f)
+                val showSkipOutro = outro != null && outro.start != null && outro.end != null &&
+                    outro.isPositionInRange(playerState.position) &&
+                    !skipOutroTimedOut && !skipOutroManualDismissed
+                val skipOutroFocus = remember { FocusRequester() }
+                LaunchedEffect(showSkipOutro, tvSimple) {
+                    if (showSkipOutro && tvSimple && !showSkipIntro) {
+                        delay(80)
+                        runCatching { skipOutroFocus.requestFocus() }
+                    }
+                }
+                if (showSkipOutro) {
+                    val progress = (1.0f - (skipOutroElapsed.toFloat() / SKIP_TIMEOUT)).coerceIn(0f, 1f)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .zIndex(40f)
+                            .windowInsetsPadding(WindowInsets.safeDrawing)
+                            .padding(bottom = if (tvSimple) 100.dp else 88.dp, end = 12.dp),
+                        contentAlignment = Alignment.BottomEnd
+                    ) {
+                        val skipShape = RoundedCornerShape(if (tvSimple) 10.dp else 4.dp)
+                        fun doSkipOutro() {
+                            val target = skipSeekTargetForPosition(
+                                null,
+                                outro,
+                                playerState.position,
+                                playerState.duration,
+                            ) ?: outro!!.end!!.plus(0.5)
+                            playerState.lastUserSeekAtMs =
+                                Clock.System.now().toEpochMilliseconds()
+                            playerState.seekTarget = target
+                            playerState.position = target
+                            skipOutroManualDismissed = true
+                        }
                         Box(
                             modifier = Modifier
-                                .fillMaxSize()
-                                .windowInsetsPadding(WindowInsets.safeDrawing)
-                                .padding(bottom = 88.dp, end = 12.dp),
-                            contentAlignment = Alignment.BottomEnd
+                                .clip(skipShape)
+                                .border(
+                                    if (tvSimple) 2.dp else 0.8.dp,
+                                    Color.White.copy(alpha = 0.9f),
+                                    skipShape,
+                                )
+                                .background(Color.Black.copy(alpha = 0.75f))
+                                .then(
+                                    if (tvSimple) {
+                                        Modifier.tvFocusableClick(
+                                            shape = skipShape,
+                                            focusRequester = skipOutroFocus,
+                                            scaleOnFocus = 1.06f,
+                                            onClick = { doSkipOutro() },
+                                        )
+                                    } else {
+                                        Modifier.clickable { doSkipOutro() }
+                                    }
+                                )
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(4.dp))
-                                    .border(0.8.dp, Color.White.copy(alpha = 0.8f), RoundedCornerShape(4.dp))
-                                    .background(Color.Black.copy(alpha = 0.7f))
-                                    .clickable {
-                                        skipSeekTargetForPosition(
-                                            null,
-                                            outro,
-                                            playerState.position,
-                                            playerState.duration,
-                                        )?.let { playerState.seekTarget = it }
-                                        skipOutroManualDismissed = true
-                                    }
-                            ) {
-                                // Progress bar background (draining effect)
-                                Box(
-                                    modifier = Modifier
-                                        .matchParentSize()
-                                        .fillMaxWidth(progress)
-                                        .background(Color.White.copy(alpha = 0.15f))
-                                )
-
-                                Text(
-                                    "Skip Outro",
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
-                                    color = Color.White,
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 12.sp,
-                                    softWrap = false,
-                                    maxLines = 1
-                                )
-                            }
+                                    .matchParentSize()
+                                    .fillMaxWidth(progress)
+                                    .background(Color.White.copy(alpha = 0.15f))
+                            )
+                            Text(
+                                "Skip Outro",
+                                modifier = Modifier.padding(
+                                    horizontal = if (tvSimple) 20.dp else 14.dp,
+                                    vertical = if (tvSimple) 12.dp else 6.dp,
+                                ),
+                                color = Color.White,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = if (tvSimple) 15.sp else 12.sp,
+                                softWrap = false,
+                                maxLines = 1
+                            )
                         }
                     }
                 }
