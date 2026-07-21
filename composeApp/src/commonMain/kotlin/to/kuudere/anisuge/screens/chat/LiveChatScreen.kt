@@ -220,28 +220,53 @@ fun LiveChatScreen(
         onDispose { viewModel.onScreenHidden() }
     }
 
-    LaunchedEffect(state.isLoading, displayMessages.size, state.highlightMessageId) {
-        if (!state.isLoading && displayMessages.isNotEmpty() && !didInitialScroll) {
-            // Pending deep-link highlight owns the first scroll — don't jump to bottom over it.
-            if (state.highlightMessageId != null) {
-                didInitialScroll = true
-                return@LaunchedEffect
-            }
-            listState.scrollToItem(displayMessages.lastIndex)
-            didInitialScroll = true
-        }
+    /** LazyColumn prepends a "load older" header when history can page up — adjust indices. */
+    fun lazyIndexForMessage(messageIndex: Int): Int {
+        val header = if (state.hasMoreOlder || state.isLoadingOlder) 1 else 0
+        return (messageIndex + header).coerceAtLeast(0)
     }
 
+    suspend fun scrollToLatest() {
+        if (displayMessages.isEmpty()) return
+        val target = lazyIndexForMessage(displayMessages.lastIndex)
+        listState.scrollToItem(target)
+    }
+
+    // Open chat → always land on the newest message (unless deep-link owns scroll).
+    LaunchedEffect(state.isLoading, displayMessages.lastOrNull()?.id, state.highlightMessageId) {
+        if (state.isLoading || displayMessages.isEmpty()) return@LaunchedEffect
+        if (state.highlightMessageId != null) {
+            // Deep-link path handles scroll; don't mark ready until it does.
+            return@LaunchedEffect
+        }
+        if (didInitialScroll) return@LaunchedEffect
+        // Settle layout then jump to absolute bottom — never leave index 0 (that triggers loadOlder).
+        snapshotFlow { listState.layoutInfo.totalItemsCount }
+            .filter { it > 0 }
+            .first()
+        delay(16)
+        scrollToLatest()
+        // Confirm we're near the end before enabling load-older / auto-follow.
+        delay(32)
+        val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
+        val lastItem = listState.layoutInfo.totalItemsCount - 1
+        if (lastVisible < lastItem - 2 && lastItem > 0) {
+            // Retry once if first scroll landed early (common on desktop first open).
+            scrollToLatest()
+            delay(32)
+        }
+        didInitialScroll = true
+    }
+
+    // Stick to bottom for new messages when user is already near the latest.
     LaunchedEffect(displayMessages.lastOrNull()?.id, state.highlightMessageId) {
         if (!didInitialScroll || displayMessages.isEmpty()) return@LaunchedEffect
-        // Don't steal scroll while a notification/deep-link highlight is in progress.
         if (state.highlightMessageId != null || highlightMessageId != null) return@LaunchedEffect
-        val lastIndex = displayMessages.lastIndex
-        val nearBottom = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index
-            ?.let { it >= lastIndex - 2 } ?: true
+        val total = listState.layoutInfo.totalItemsCount
+        val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
+        val nearBottom = total <= 0 || lastVisible >= total - 3
         if (nearBottom) {
-            // Instant jump — animateScrollToItem every message feels clanky on desktop.
-            listState.scrollToItem(lastIndex)
+            scrollToLatest()
         }
     }
 
@@ -255,8 +280,11 @@ fun LiveChatScreen(
         if (!state.isLoadingOlder && messageCountBeforeOlder > 0) {
             val added = displayMessages.size - messageCountBeforeOlder
             if (added > 0) {
+                // Preserve viewport after prepending older pages (header stays at 0).
+                val header = if (state.hasMoreOlder || state.isLoadingOlder) 1 else 0
+                val newIndex = (listState.firstVisibleItemIndex + added).coerceAtLeast(header)
                 listState.scrollToItem(
-                    listState.firstVisibleItemIndex + added,
+                    newIndex,
                     listState.firstVisibleItemScrollOffset,
                 )
             }
@@ -272,15 +300,20 @@ fun LiveChatScreen(
         }
     }
 
+    // Load older only when the user deliberately scrolls to the top — never on first open.
     LaunchedEffect(didInitialScroll, state.hasMoreOlder, state.isLoadingOlder) {
         if (!didInitialScroll) return@LaunchedEffect
-        snapshotFlow { listState.firstVisibleItemIndex }
+        snapshotFlow {
+            listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset
+        }
             .distinctUntilChanged()
-            .filter { index ->
+            .filter { (index, offset) ->
                 !state.isLoadingOlder &&
-                        state.hasMoreOlder &&
-                        index <= 1 &&
-                        displayMessages.isNotEmpty()
+                    state.hasMoreOlder &&
+                    displayMessages.isNotEmpty() &&
+                    // Header item only (index 0). Avoid index<=1 which fired while still settling.
+                    index == 0 &&
+                    offset < 48
             }
             .collect {
                 viewModel.loadOlderMessages()
@@ -355,7 +388,8 @@ fun LiveChatScreen(
         highlightMessageId = targetId
         snapshotFlow { listState.layoutInfo.visibleItemsInfo }
             .first { it.isNotEmpty() }
-        listState.animateScrollToItem(displayIdx.coerceIn(0, displayMessages.lastIndex.coerceAtLeast(0)))
+        val lazyIdx = lazyIndexForMessage(displayIdx.coerceIn(0, displayMessages.lastIndex.coerceAtLeast(0)))
+        listState.animateScrollToItem(lazyIdx)
         delay(450)
         highlightMessageId = null
         delay(140)

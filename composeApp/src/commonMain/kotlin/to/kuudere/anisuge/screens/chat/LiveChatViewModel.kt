@@ -206,10 +206,13 @@ class LiveChatViewModel(
                 )
             }
         }
-        if (!hasInitialized || _uiState.value.needsAuth || _uiState.value.highlightMessageId != null) {
+        // Deep-link highlight owns the open path; otherwise always land on latest.
+        val deepLinkHighlight = _uiState.value.highlightMessageId
+        if (!hasInitialized || _uiState.value.needsAuth || deepLinkHighlight != null) {
             start()
         } else {
-            resumeSession()
+            // Returning to chat: pull latest page and clear "newer" gap flags so UI isn't stuck mid-history.
+            resumeSession(forceLatest = true)
         }
     }
 
@@ -342,6 +345,7 @@ class LiveChatViewModel(
                     pinnedMessage = room?.pinned,
                     messages = initialMessages,
                     hasMoreOlder = context?.hasMoreOlder ?: (history?.hasMore == true),
+                    // Only mid-history deep-links leave a "newer" gap; normal open is already latest.
                     hasMoreNewer = context?.hasMoreNewer == true,
                     error = when {
                         targetId != null && context == null -> "That chat message is no longer available."
@@ -357,7 +361,7 @@ class LiveChatViewModel(
         }
     }
 
-    private fun resumeSession() {
+    private fun resumeSession(forceLatest: Boolean = false) {
         viewModelScope.launch {
             reconnectJob?.cancel()
             _uiState.update {
@@ -382,19 +386,30 @@ class LiveChatViewModel(
                     return@launch
                 }
             }
-            refreshRoomAndHistory()
+            refreshRoomAndHistory(forceLatest = forceLatest)
             connectWebSocket()
         }
     }
 
-    private suspend fun refreshRoomAndHistory() {
+    /**
+     * @param forceLatest When true (normal chat open), replace with the newest page so we never
+     * stay stuck on a deep-link mid-history window or a stale partial list.
+     */
+    private suspend fun refreshRoomAndHistory(forceLatest: Boolean = false) {
         val room = chatService.fetchRoom()
         val history = chatService.fetchHistory(limit = 50)
         _uiState.update { state ->
-            val merged = if (history != null) {
-                mergeMessages(state.messages, history.messages)
-            } else {
-                state.messages
+            val merged = when {
+                history == null -> state.messages
+                forceLatest -> {
+                    // Prefer server's latest page; keep only live WS rows newer than that page.
+                    val newestHistory = history.messages.maxOfOrNull { it.createdAt }.orEmpty()
+                    val liveTail = state.messages.filter { m ->
+                        newestHistory.isNotBlank() && m.createdAt > newestHistory
+                    }
+                    mergeMessages(history.messages, liveTail)
+                }
+                else -> mergeMessages(state.messages, history.messages)
             }
             val enriched = merged.map { enrichOwnMessage(it, state) }
             prefetchChatFrames(enriched)
@@ -405,6 +420,8 @@ class LiveChatViewModel(
                 pinnedMessage = room?.pinned ?: state.pinnedMessage,
                 messages = enriched,
                 hasMoreOlder = history?.hasMore ?: state.hasMoreOlder,
+                // Latest history page has no "newer" gap unless deep-link context.
+                hasMoreNewer = if (forceLatest || history != null) false else state.hasMoreNewer,
             )
         }
     }
