@@ -76,6 +76,7 @@ fun AnimeCard(
     /** TV: park focus + explicit D-pad neighbors via [tvFocusableClick]. */
     focusRequester: androidx.compose.ui.focus.FocusRequester? = null,
     focusProps: (androidx.compose.ui.focus.FocusProperties.() -> Unit)? = null,
+    onDpad: ((androidx.compose.ui.input.key.Key) -> Boolean)? = null,
     onClick: () -> Unit,
 ) {
     val inter   = remember { MutableInteractionSource() }
@@ -105,6 +106,7 @@ fun AnimeCard(
             .tvFocusableClick(
                 focusRequester = focusRequester,
                 focusProps = focusProps,
+                onDpad = onDpad,
                 onClick = onClick,
             )
             .offset(y = -lift)

@@ -23,6 +23,8 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -446,6 +448,7 @@ private fun TvHomeTab(
 ) {
     val preferDub by com.r3ap3redit.anisurgex.AppComponent.settingsStore.defaultLangFlow.collectAsState(initial = false)
     val preferredWatchLang = if (preferDub) "dub" else "sub"
+    val scrollState = rememberScrollState()
 
     if (state.isLoading && state.latestAired.isEmpty()) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -461,252 +464,320 @@ private fun TvHomeTab(
         state.trendingWeek.isNotEmpty() -> state.trendingWeek
         else -> emptyList()
     }
-    val heroItems = heroPool.distinctBy { it.activeSlug }.take(8)
-    val heroItem = heroItems.firstOrNull()
+    // One primary featured + a few more (horizontal). Keep short for remote UX.
+    val heroItems = heroPool.distinctBy { it.activeSlug }.take(5)
+    val hasHero = heroItems.isNotEmpty()
+    val moreHeroCount = (heroItems.size - 1).coerceAtLeast(0)
 
-    // Content is ready — move D-pad from rail into first Featured / shelf card.
-    val contentReady = state.latestAired.isNotEmpty() ||
-        state.continueWatching.isNotEmpty() ||
-        state.newOnSite.isNotEmpty() ||
-        state.trendingWeek.isNotEmpty()
-    LaunchedEffect(contentReady) {
-        if (!contentReady) return@LaunchedEffect
-        kotlinx.coroutines.delay(120)
-        contentFocus.tryRequestFocus()
-    }
-
-    // Hero sits OUTSIDE LazyColumn so contentFocus stays attached when scrolling shelves.
-    // (If hero is only a lazy item, Right-from-rail fails once that item is recycled.)
-    Column(Modifier.fillMaxSize()) {
-        if (heroItems.isNotEmpty()) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(bottom = TvTheme.contentGap),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                Column {
-                    Text(
-                        "LATEST ON ANISURGE",
-                        color = AppColors.accent,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.6.sp,
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        "Featured",
-                        color = Color.White,
-                        fontSize = TvTheme.title,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
-                TvHero(
-                    item = heroItems.first(),
-                    focusRequester = contentFocus,
-                    leftEdge = true,
-                    railFocus = railFocus,
-                    wide = true,
-                    onClick = { onAnimeClick(heroItems.first().activeSlug) },
-                )
-                if (heroItems.size > 1) {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        items(heroItems.size - 1) { offset ->
-                            val item = heroItems[offset + 1]
-                            TvHero(
-                                item = item,
-                                focusRequester = null,
-                                leftEdge = false,
-                                railFocus = railFocus,
-                                wide = false,
-                                onClick = { onAnimeClick(item.activeSlug) },
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        val visibleRows = state.layout.rows.filter { it.visible && it.id in RowId.TV_SUPPORTED }
-        var firstShelf = true
-        fun shelfFocus(): FocusRequester? =
-            if (heroItem == null && firstShelf) contentFocus else null
-
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().weight(1f),
-            verticalArrangement = Arrangement.spacedBy(TvTheme.contentGap),
-            contentPadding = PaddingValues(bottom = 56.dp),
-        ) {
-        // Always surface Continue Watching early when layout omits it.
-        if (state.continueWatching.isNotEmpty() &&
-            visibleRows.none { it.id == RowId.CONTINUE_WATCHING }
-        ) {
-            item {
-                TvSectionLabel(
-                    text = "Continue Watching",
+    val visibleRows = state.layout.rows.filter { it.visible && it.id in RowId.TV_SUPPORTED }
+    data class ShelfSpec(
+        val key: String,
+        val title: String,
+        val items: List<AnimeItem>? = null,
+        val continueItems: List<com.r3ap3redit.anisurgex.data.models.ContinueWatchingItem>? = null,
+        val showLatestLangBadge: Boolean = false,
+        val onSeeAll: (() -> Unit)? = null,
+    )
+    val shelves = buildList {
+        val layoutHasContinue = visibleRows.any { it.id == RowId.CONTINUE_WATCHING }
+        if (state.continueWatching.isNotEmpty() && !layoutHasContinue) {
+            add(
+                ShelfSpec(
+                    key = "continue-extra",
+                    title = "Continue Watching",
+                    continueItems = state.continueWatching,
                     onSeeAll = onViewContinueWatchingMore,
-                )
-            }
-            item {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(TvTheme.shelfGap)) {
-                    items(state.continueWatching.size) { index ->
-                        val item = state.continueWatching[index]
-                        val isEntry = index == 0 && heroItem == null && firstShelf
-                        TvContinueWatchingCard(
-                            item = item,
-                            focusRequester = if (isEntry) contentFocus else null,
-                            leftEdge = index == 0,
-                            railFocus = railFocus,
-                            onClick = {
-                                onWatchClick(
-                                    item.animeId,
-                                    item.language?.takeIf {
-                                        it.equals("sub", true) || it.equals("dub", true)
-                                    } ?: preferredWatchLang,
-                                    item.displayEpisode,
-                                    item.server,
-                                    item.progress,
-                                )
-                            },
-                        )
-                    }
-                }
-            }
-            firstShelf = false
+                ),
+            )
         }
-
-        visibleRows.forEach { layoutRow ->
-            when (layoutRow.id) {
+        visibleRows.forEach { row ->
+            when (row.id) {
                 RowId.CONTINUE_WATCHING -> if (state.continueWatching.isNotEmpty()) {
-                    item {
-                        TvSectionLabel(
-                            text = "Continue Watching",
+                    add(
+                        ShelfSpec(
+                            key = "continue",
+                            title = "Continue Watching",
+                            continueItems = state.continueWatching,
                             onSeeAll = onViewContinueWatchingMore,
-                        )
-                    }
-                    item {
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(TvTheme.shelfGap)) {
-                            items(state.continueWatching.size) { index ->
-                                val item = state.continueWatching[index]
-                                val isEntry = index == 0 && heroItem == null && firstShelf
-                                TvContinueWatchingCard(
-                                    item = item,
-                                    focusRequester = if (isEntry) contentFocus else null,
-                                    leftEdge = index == 0,
-                                    railFocus = railFocus,
-                                    onClick = {
-                                        onWatchClick(
-                                            item.animeId,
-                                            item.language?.takeIf {
-                                                it.equals("sub", true) || it.equals("dub", true)
-                                            } ?: preferredWatchLang,
-                                            item.displayEpisode,
-                                            item.server,
-                                            item.progress,
-                                        )
-                                    },
-                                )
-                            }
-                        }
-                    }
-                    firstShelf = false
+                        ),
+                    )
                 }
-                // Latest already powers Featured — shelf still useful as poster strip
                 RowId.LATEST_EPISODES -> if (state.latestAired.isNotEmpty()) {
-                    item {
-                        TvAnimeShelf(
+                    add(
+                        ShelfSpec(
+                            key = "latest",
                             title = "Latest Episodes",
                             items = state.latestAired,
-                            focusRequester = shelfFocus(),
-                            railFocus = railFocus,
                             showLatestLangBadge = true,
                             onSeeAll = onViewLatestEpisodesMore,
-                            onAnimeClick = onAnimeClick,
-                        )
-                    }
-                    firstShelf = false
+                        ),
+                    )
                 }
                 RowId.TRENDING_WEEK -> if (state.trendingWeek.isNotEmpty()) {
-                    item {
-                        TvAnimeShelf(
-                            title = "Trending This Week",
-                            items = state.trendingWeek,
-                            focusRequester = shelfFocus(),
-                            railFocus = railFocus,
-                            onAnimeClick = onAnimeClick,
-                        )
-                    }
-                    firstShelf = false
+                    add(ShelfSpec("trending", "Trending This Week", items = state.trendingWeek))
                 }
                 RowId.NEW_SEASONS -> if (state.newSeasons.isNotEmpty()) {
-                    item {
-                        TvAnimeShelf(
-                            title = "New Seasons",
-                            items = state.newSeasons,
-                            focusRequester = shelfFocus(),
-                            railFocus = railFocus,
-                            onAnimeClick = onAnimeClick,
-                        )
-                    }
-                    firstShelf = false
+                    add(ShelfSpec("seasons", "New Seasons", items = state.newSeasons))
                 }
                 RowId.NEW_ON_APP -> if (state.newOnSite.isNotEmpty()) {
-                    item {
-                        TvAnimeShelf(
+                    add(
+                        ShelfSpec(
+                            key = "new",
                             title = "New on Anisurge",
                             items = state.newOnSite,
-                            focusRequester = shelfFocus(),
-                            railFocus = railFocus,
                             onSeeAll = onViewNewOnAppMore,
-                            onAnimeClick = onAnimeClick,
-                        )
-                    }
-                    firstShelf = false
+                        ),
+                    )
                 }
                 RowId.RECOMMENDED -> if (state.recommended.isNotEmpty()) {
-                    item {
-                        TvAnimeShelf(
-                            title = "Recommended",
-                            items = state.recommended,
-                            focusRequester = shelfFocus(),
-                            railFocus = railFocus,
-                            onAnimeClick = onAnimeClick,
-                        )
-                    }
-                    firstShelf = false
+                    add(ShelfSpec("rec", "Recommended", items = state.recommended))
                 }
                 RowId.UPCOMING -> if (state.upcoming.isNotEmpty()) {
-                    item {
-                        TvAnimeShelf(
-                            title = "Upcoming",
-                            items = state.upcoming,
-                            focusRequester = shelfFocus(),
-                            railFocus = railFocus,
-                            onAnimeClick = onAnimeClick,
-                        )
-                    }
-                    firstShelf = false
+                    add(ShelfSpec("upcoming", "Upcoming", items = state.upcoming))
                 }
                 RowId.HIDDEN_GEMS -> if (state.hiddenGems.isNotEmpty()) {
-                    item {
-                        TvAnimeShelf(
-                            title = "Hidden Gems",
-                            items = state.hiddenGems,
-                            focusRequester = shelfFocus(),
-                            railFocus = railFocus,
-                            onAnimeClick = onAnimeClick,
-                        )
-                    }
-                    firstShelf = false
+                    add(ShelfSpec("gems", "Hidden Gems", items = state.hiddenGems))
                 }
             }
         }
-        } // LazyColumn
-    } // Column (hero sticky + shelves)
+    }
+
+    // One FocusRequester per shelf — stays attached because home uses verticalScroll
+    // (NOT LazyColumn). Lazy vertical lists recycle items and destroy requesters mid-nav.
+    val shelfFocuses = remember(shelves.size) {
+        List(shelves.size.coerceAtLeast(1)) { FocusRequester() }
+    }
+    val moreHeroFocuses = remember(moreHeroCount) {
+        List(moreHeroCount.coerceAtLeast(1)) { FocusRequester() }
+    }
+
+    fun shelfFocus(i: Int): FocusRequester? = shelfFocuses.getOrNull(i)
+    fun downFromHero(): FocusRequester? =
+        when {
+            moreHeroCount > 0 -> moreHeroFocuses[0]
+            shelves.isNotEmpty() -> shelfFocuses[0]
+            else -> null
+        }
+
+    val contentReady = hasHero || shelves.isNotEmpty()
+    LaunchedEffect(contentReady, hasHero, shelves.size) {
+        if (!contentReady) return@LaunchedEffect
+        kotlinx.coroutines.delay(140)
+        if (hasHero) contentFocus.tryRequestFocus()
+        else shelfFocuses.firstOrNull()?.tryRequestFocus()
+    }
+
+    // Column+verticalScroll keeps every shelf composed so ↑/↓ FocusRequesters never dispose.
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(scrollState)
+            .padding(bottom = 72.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
+    ) {
+        if (heroItems.isNotEmpty()) {
+            Column(Modifier.fillMaxWidth()) {
+                Text(
+                    "LATEST ON ANISURGE",
+                    color = AppColors.accent,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.6.sp,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "Featured",
+                    color = Color.White,
+                    fontSize = TvTheme.title,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    "↓ next row  ·  ←→ within row  ·  OK open",
+                    color = Color.White.copy(alpha = 0.45f),
+                    fontSize = 12.sp,
+                )
+            }
+
+            val heroDown = downFromHero()
+            TvHero(
+                item = heroItems.first(),
+                focusRequester = contentFocus,
+                leftEdge = true,
+                railFocus = railFocus,
+                wide = true,
+                downFocus = heroDown,
+                onDown = {
+                    heroDown?.tryRequestFocus() == true
+                },
+                onClick = { onAnimeClick(heroItems.first().activeSlug) },
+            )
+
+            if (moreHeroCount > 0) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    items(moreHeroCount) { offset ->
+                        val item = heroItems[offset + 1]
+                        val downTo = shelfFocuses.firstOrNull()
+                        TvHero(
+                            item = item,
+                            focusRequester = moreHeroFocuses[offset],
+                            leftEdge = false,
+                            railFocus = railFocus,
+                            wide = false,
+                            downFocus = downTo,
+                            focusPropsExtra = {
+                                up = contentFocus
+                                left = if (offset == 0) contentFocus else moreHeroFocuses[offset - 1]
+                                if (offset < moreHeroFocuses.lastIndex) right = moreHeroFocuses[offset + 1]
+                                if (downTo != null) down = downTo
+                            },
+                            onDown = { downTo?.tryRequestFocus() == true },
+                            onClick = { onAnimeClick(item.activeSlug) },
+                        )
+                    }
+                }
+            }
+        }
+
+        shelves.forEachIndexed { shelfIndex, shelf ->
+            val entryFocus = when {
+                shelfIndex == 0 && !hasHero -> contentFocus
+                else -> shelfFocuses[shelfIndex]
+            }
+            val upFocus = when {
+                shelfIndex > 0 -> shelfFocuses[shelfIndex - 1]
+                moreHeroCount > 0 -> moreHeroFocuses[0]
+                hasHero -> contentFocus
+                else -> null
+            }
+            val downFocus = shelfFocuses.getOrNull(shelfIndex + 1)
+
+            TvSectionLabel(
+                text = shelf.title,
+                onSeeAll = shelf.onSeeAll,
+                // Keep "See all" out of the main vertical path so Down isn't stolen.
+                seeAllAfterCards = true,
+            )
+
+            if (shelf.continueItems != null) {
+                TvContinueShelf(
+                    items = shelf.continueItems,
+                    entryFocus = entryFocus,
+                    railFocus = railFocus,
+                    upFocus = upFocus,
+                    downFocus = downFocus,
+                    preferredWatchLang = preferredWatchLang,
+                    onWatchClick = onWatchClick,
+                )
+            } else if (shelf.items != null) {
+                TvAnimeShelf(
+                    title = null,
+                    items = shelf.items,
+                    focusRequester = entryFocus,
+                    railFocus = railFocus,
+                    upFocus = upFocus,
+                    downFocus = downFocus,
+                    showLatestLangBadge = shelf.showLatestLangBadge,
+                    onSeeAll = null,
+                    onAnimeClick = onAnimeClick,
+                )
+            }
+
+            // Optional See all as a focusable after the row (right of path via last card is enough;
+            // place a compact focusable under the row only when provided).
+            shelf.onSeeAll?.let { seeAll ->
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    val shape = RoundedCornerShape(TvTheme.pillRadius)
+                    Text(
+                        "See all ›",
+                        color = Color.White.copy(alpha = 0.75f),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier
+                            .clip(shape)
+                            .background(Color.White.copy(alpha = 0.08f))
+                            .tvFocusableClick(
+                                shape = shape,
+                                focusProps = {
+                                    up = entryFocus
+                                    if (downFocus != null) down = downFocus
+                                    left = entryFocus
+                                },
+                                onClick = seeAll,
+                            )
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TvContinueShelf(
+    items: List<com.r3ap3redit.anisurgex.data.models.ContinueWatchingItem>,
+    entryFocus: FocusRequester,
+    railFocus: FocusRequester,
+    upFocus: FocusRequester?,
+    downFocus: FocusRequester?,
+    preferredWatchLang: String,
+    onWatchClick: (String, String, Int, String?, Double?) -> Unit,
+) {
+    // Cap horizontal focus chain so remotes stay snappy; LazyRow still scrolls.
+    val focusCount = items.size.coerceAtMost(12)
+    val cardFocuses = remember(focusCount) { List(focusCount.coerceAtLeast(1)) { FocusRequester() } }
+
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(TvTheme.shelfGap)) {
+        items(items.size) { index ->
+            val item = items[index]
+            val fr = when {
+                index == 0 -> entryFocus
+                index < focusCount -> cardFocuses[index]
+                else -> null
+            }
+            TvContinueWatchingCard(
+                item = item,
+                focusRequester = fr,
+                leftEdge = index == 0,
+                railFocus = railFocus,
+                upFocus = if (index == 0) upFocus else null,
+                downFocus = if (index == 0) downFocus else null,
+                leftFocus = when {
+                    index == 0 -> null // rail via leftEdge
+                    index - 1 == 0 -> entryFocus
+                    index - 1 < focusCount -> cardFocuses[index - 1]
+                    else -> null
+                },
+                rightFocus = when {
+                    index + 1 < focusCount && index + 1 == 0 -> entryFocus
+                    index + 1 < focusCount -> cardFocuses[index + 1]
+                    index + 1 < items.size && index + 1 >= focusCount -> null
+                    else -> null
+                },
+                onClick = {
+                    onWatchClick(
+                        item.animeId,
+                        item.language?.takeIf {
+                            it.equals("sub", true) || it.equals("dub", true)
+                        } ?: preferredWatchLang,
+                        item.displayEpisode,
+                        item.server,
+                        item.progress,
+                    )
+                },
+            )
+        }
+    }
 }
 
 @Composable
 private fun TvSectionLabel(
     text: String,
     onSeeAll: (() -> Unit)? = null,
+    /** When true, omit inline See all (rendered under the shelf so it doesn't steal Down). */
+    seeAllAfterCards: Boolean = false,
 ) {
     Row(
         modifier = Modifier
@@ -722,7 +793,7 @@ private fun TvSectionLabel(
             fontWeight = FontWeight.SemiBold,
             letterSpacing = (-0.3).sp,
         )
-        if (onSeeAll != null) {
+        if (onSeeAll != null && !seeAllAfterCards) {
             val shape = RoundedCornerShape(TvTheme.pillRadius)
             Row(
                 modifier = Modifier
@@ -757,6 +828,9 @@ private fun TvHero(
     leftEdge: Boolean,
     railFocus: FocusRequester,
     wide: Boolean = false,
+    downFocus: FocusRequester? = null,
+    focusPropsExtra: (androidx.compose.ui.focus.FocusProperties.() -> Unit)? = null,
+    onDown: (() -> Boolean)? = null,
     onClick: () -> Unit,
 ) {
     val bannerUrl = item.bannerUrl ?: item.imageUrl
@@ -773,20 +847,27 @@ private fun TvHero(
     Box(
         modifier = Modifier
             .then(
-                if (wide) Modifier.fillMaxWidth().height(320.dp)
-                else Modifier.width(TvTheme.heroWidth).height(TvTheme.heroHeight)
+                // Compact featured so more shelves fit on-screen without scrolling first.
+                if (wide) Modifier.fillMaxWidth().height(200.dp)
+                else Modifier.width(260.dp).height(140.dp)
             )
             .clip(shape)
             .tvFocusableClick(
                 shape = shape,
                 focusRequester = focusRequester,
-                // Only the first hero jumps left to the rail; others move between heroes.
-                focusProps = if (leftEdge) {
-                    { left = railFocus }
-                } else null,
+                focusProps = {
+                    if (leftEdge) left = railFocus
+                    if (downFocus != null) down = downFocus
+                    focusPropsExtra?.invoke(this)
+                },
                 scaleOnFocus = 1.03f,
                 onDpad = { key ->
-                    if (key == Key.DirectionLeft && leftEdge) railFocus.tryRequestFocus() else false
+                    when {
+                        key == Key.DirectionLeft && leftEdge -> railFocus.tryRequestFocus()
+                        key == Key.DirectionDown && onDown != null -> onDown()
+                        key == Key.DirectionDown && downFocus != null -> downFocus.tryRequestFocus()
+                        else -> false
+                    }
                 },
                 onClick = onClick,
             ),
@@ -868,6 +949,10 @@ private fun TvContinueWatchingCard(
     focusRequester: FocusRequester? = null,
     leftEdge: Boolean = false,
     railFocus: FocusRequester? = null,
+    upFocus: FocusRequester? = null,
+    downFocus: FocusRequester? = null,
+    leftFocus: FocusRequester? = null,
+    rightFocus: FocusRequester? = null,
     onClick: () -> Unit,
 ) {
     val title = item.resolveDisplayTitle()
@@ -880,9 +965,28 @@ private fun TvContinueWatchingCard(
             .tvFocusableClick(
                 shape = shape,
                 focusRequester = focusRequester,
-                focusProps = if (leftEdge && railFocus != null) {
-                    { left = railFocus }
-                } else null,
+                focusProps = {
+                    when {
+                        leftEdge && railFocus != null -> left = railFocus
+                        leftFocus != null -> left = leftFocus
+                    }
+                    if (rightFocus != null) right = rightFocus
+                    if (upFocus != null) up = upFocus
+                    if (downFocus != null) down = downFocus
+                },
+                onDpad = { key ->
+                    when (key) {
+                        Key.DirectionLeft -> when {
+                            leftEdge && railFocus != null -> railFocus.tryRequestFocus()
+                            leftFocus != null -> leftFocus.tryRequestFocus()
+                            else -> false
+                        }
+                        Key.DirectionRight -> rightFocus?.tryRequestFocus() == true
+                        Key.DirectionUp -> upFocus?.tryRequestFocus() == true
+                        Key.DirectionDown -> downFocus?.tryRequestFocus() == true
+                        else -> false
+                    }
+                },
                 onClick = onClick,
             ),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -941,30 +1045,80 @@ private fun TvContinueWatchingCard(
 
 @Composable
 private fun TvAnimeShelf(
-    title: String,
+    title: String?,
     items: List<AnimeItem>,
     railFocus: FocusRequester,
     focusRequester: FocusRequester? = null,
+    upFocus: FocusRequester? = null,
+    downFocus: FocusRequester? = null,
     showLatestLangBadge: Boolean = false,
     onSeeAll: (() -> Unit)? = null,
     onAnimeClick: (String) -> Unit,
 ) {
     if (items.isEmpty()) return
 
+    // Explicit horizontal chain for first N cards so ←/→ is reliable on TV.
+    val focusCount = items.size.coerceAtMost(14)
+    val cardFocuses = remember(focusCount, focusRequester) {
+        List(focusCount.coerceAtLeast(1)) { FocusRequester() }
+    }
+
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        TvSectionLabel(text = title, onSeeAll = onSeeAll)
+        if (title != null) {
+            TvSectionLabel(text = title, onSeeAll = onSeeAll)
+        }
         LazyRow(horizontalArrangement = Arrangement.spacedBy(TvTheme.shelfGap)) {
             items(items.size) { index ->
                 val anime = items[index]
+                val fr = when {
+                    index == 0 -> focusRequester
+                    index < focusCount -> cardFocuses[index]
+                    else -> null
+                }
+                val leftFr = when {
+                    index == 0 -> null
+                    index - 1 == 0 -> focusRequester
+                    index - 1 < focusCount -> cardFocuses[index - 1]
+                    else -> null
+                }
+                val rightFr = when {
+                    index + 1 >= focusCount -> null
+                    index + 1 == 0 -> focusRequester
+                    else -> cardFocuses.getOrNull(index + 1)
+                }
                 AnimeCard(
                     item = anime,
                     compact = true,
                     modifier = Modifier.width(TvTheme.posterWidth),
                     showLatestLangBadge = showLatestLangBadge,
-                    focusRequester = if (index == 0) focusRequester else null,
-                    focusProps = if (index == 0) {
-                        { left = railFocus }
-                    } else null,
+                    focusRequester = fr,
+                    focusProps = {
+                        if (index == 0) {
+                            left = railFocus
+                            if (upFocus != null) up = upFocus
+                            if (downFocus != null) down = downFocus
+                        } else {
+                            if (leftFr != null) left = leftFr
+                            if (rightFr != null) right = rightFr
+                            // Non-first cards: Down/Up jump to next/prev shelf entry for consistency
+                            if (upFocus != null) up = upFocus
+                            if (downFocus != null) down = downFocus
+                        }
+                        if (index == 0 && rightFr != null) right = rightFr
+                    },
+                    onDpad = { key ->
+                        when (key) {
+                            Key.DirectionLeft -> when {
+                                index == 0 -> railFocus.tryRequestFocus()
+                                leftFr != null -> leftFr.tryRequestFocus()
+                                else -> false
+                            }
+                            Key.DirectionRight -> rightFr?.tryRequestFocus() == true
+                            Key.DirectionUp -> upFocus?.tryRequestFocus() == true
+                            Key.DirectionDown -> downFocus?.tryRequestFocus() == true
+                            else -> false
+                        }
+                    },
                     onClick = { onAnimeClick(anime.activeSlug) },
                 )
             }
