@@ -315,8 +315,8 @@ private fun ProfileHeader(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (member.isBot) BotBadge()
-            if (member.isPremium) ProBadge()
+            if (member.isBot) BotBadge(compact = false)
+            if (member.isPremium) ProBadge(compact = false)
         }
 
         member.joinedAt?.let { joined ->

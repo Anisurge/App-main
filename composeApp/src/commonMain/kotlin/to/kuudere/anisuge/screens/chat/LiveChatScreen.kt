@@ -656,7 +656,8 @@ fun LiveChatScreen(
                                             state = listState,
                                             modifier = Modifier.fillMaxSize(),
                                             contentPadding = PaddingValues(
-                                                horizontal = if (isDesktopChat) 16.dp else 10.dp,
+                                                start = if (isDesktopChat) 16.dp else 10.dp,
+                                                end = if (isDesktopChat) 16.dp else 10.dp,
                                                 // Bottom extra so last bubble clears composer/typing
                                                 top = if (isDesktopChat) 10.dp else 6.dp,
                                                 bottom = if (isDesktopChat) 12.dp else 10.dp,
