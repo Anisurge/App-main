@@ -9,7 +9,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -17,24 +16,21 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** Shared compact pill badges for chat, profile, and settings. */
+/**
+ * Shared chat/profile badges — compact soft chips (not heavy filled pills).
+ * Default [compact] is tuned for message headers; pass compact=false for profile/settings.
+ */
 
 @Composable
 fun ProBadge(
     modifier: Modifier = Modifier,
     compact: Boolean = true,
 ) {
-    ModernBadge(
+    SoftBadge(
         label = "PRO",
-        textColor = Color(0xFF1A1200),
-        background = Brush.horizontalGradient(
-            listOf(
-                Color(0xFFFFF3C4),
-                Color(0xFFFFD54F),
-                Color(0xFFFFB300),
-            ),
-        ),
-        border = Color(0xFFFFE082).copy(alpha = 0.65f),
+        textColor = Color(0xFFFFD54F),
+        fill = Color(0xFFFFD54F).copy(alpha = 0.12f),
+        border = Color(0xFFFFD54F).copy(alpha = 0.28f),
         modifier = modifier,
         compact = compact,
     )
@@ -45,17 +41,11 @@ fun StaffBadge(
     modifier: Modifier = Modifier,
     compact: Boolean = true,
 ) {
-    ModernBadge(
+    SoftBadge(
         label = "STAFF",
-        textColor = Color.White,
-        background = Brush.horizontalGradient(
-            listOf(
-                Color(0xFF1D4ED8),
-                Color(0xFF3B82F6),
-                Color(0xFF60A5FA),
-            ),
-        ),
-        border = Color(0xFF93C5FD).copy(alpha = 0.5f),
+        textColor = Color(0xFF93C5FD),
+        fill = Color(0xFF3B82F6).copy(alpha = 0.14f),
+        border = Color(0xFF60A5FA).copy(alpha = 0.30f),
         modifier = modifier,
         compact = compact,
     )
@@ -66,39 +56,34 @@ fun BotBadge(
     modifier: Modifier = Modifier,
     compact: Boolean = true,
 ) {
-    ModernBadge(
+    SoftBadge(
         label = "BOT",
-        textColor = Color.White,
-        background = Brush.horizontalGradient(
-            listOf(
-                Color(0xFF6D28D9),
-                Color(0xFF8B5CF6),
-                Color(0xFF22D3EE),
-            ),
-        ),
-        border = Color(0xFFC4B5FD).copy(alpha = 0.45f),
+        textColor = Color(0xFFC4B5FD),
+        fill = Color(0xFF8B5CF6).copy(alpha = 0.14f),
+        border = Color(0xFFA78BFA).copy(alpha = 0.30f),
         modifier = modifier,
         compact = compact,
     )
 }
 
+/** Soft translucent chip — lighter weight than the old gradient pills. */
 @Composable
-fun ModernBadge(
+fun SoftBadge(
     label: String,
     textColor: Color,
-    background: Brush,
+    fill: Color,
     border: Color,
     modifier: Modifier = Modifier,
     compact: Boolean = true,
-    fontSize: TextUnit = if (compact) 9.sp else 11.sp,
-    horizontalPadding: Dp = if (compact) 7.dp else 9.dp,
-    verticalPadding: Dp = if (compact) 2.5.dp else 3.5.dp,
+    fontSize: TextUnit = if (compact) 8.sp else 10.sp,
+    horizontalPadding: Dp = if (compact) 4.5.dp else 8.dp,
+    verticalPadding: Dp = if (compact) 1.dp else 2.5.dp,
 ) {
-    val shape = RoundedCornerShape(6.dp)
+    val shape = RoundedCornerShape(if (compact) 4.dp else 6.dp)
     Box(
         modifier = modifier
             .clip(shape)
-            .background(background, shape)
+            .background(fill, shape)
             .border(0.5.dp, border, shape)
             .padding(horizontal = horizontalPadding, vertical = verticalPadding),
     ) {
@@ -106,9 +91,36 @@ fun ModernBadge(
             text = label,
             color = textColor,
             fontSize = fontSize,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 0.55.sp,
+            fontWeight = if (compact) FontWeight.Medium else FontWeight.SemiBold,
+            letterSpacing = if (compact) 0.25.sp else 0.4.sp,
             maxLines = 1,
+            lineHeight = fontSize,
         )
     }
+}
+
+/** Kept for call sites that still pass a solid/gradient style; maps to [SoftBadge]. */
+@Composable
+fun ModernBadge(
+    label: String,
+    textColor: Color,
+    background: androidx.compose.ui.graphics.Brush,
+    border: Color,
+    modifier: Modifier = Modifier,
+    compact: Boolean = true,
+    fontSize: TextUnit = if (compact) 8.sp else 10.sp,
+    horizontalPadding: Dp = if (compact) 4.5.dp else 8.dp,
+    verticalPadding: Dp = if (compact) 1.dp else 2.5.dp,
+) {
+    SoftBadge(
+        label = label,
+        textColor = textColor,
+        fill = textColor.copy(alpha = 0.12f),
+        border = border.copy(alpha = 0.35f),
+        modifier = modifier,
+        compact = compact,
+        fontSize = fontSize,
+        horizontalPadding = horizontalPadding,
+        verticalPadding = verticalPadding,
+    )
 }

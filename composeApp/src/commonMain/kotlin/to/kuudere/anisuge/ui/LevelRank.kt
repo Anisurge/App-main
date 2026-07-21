@@ -132,8 +132,10 @@ fun rankStyle(tier: RankTier): RankStyle = when (tier) {
 }
 
 /**
- * Compact level pill for chat headers, profile sheets, leaderboard.
- * Modern rounded pill with tier-colored fill (gold/diamond keep subtle sweeps).
+ * Level chip for chat headers, profile sheets, leaderboard.
+ *
+ * - [compact]=true (chat): soft translucent chip, Medium 8sp — matches STAFF/PRO
+ * - [compact]=false (profile/settings): fuller pill; gold/diamond keep subtle sweeps
  */
 @Composable
 fun LevelRankTag(
@@ -143,17 +145,40 @@ fun LevelRankTag(
     rankTier: RankTier = RankTier.fromLevel(level),
     showTitle: Boolean = false,
     compact: Boolean = true,
-    fontSize: TextUnit = if (compact) 9.sp else 12.sp,
+    fontSize: TextUnit = if (compact) 8.sp else 12.sp,
 ) {
     val style = rankStyle(rankTier)
     val label = if (showTitle) {
         val title = rankTitleForLevel(level, rankTitle)
-        if (compact) "Lv $level · $title" else "Level $level · $title"
+        if (compact) "Lv$level · $title" else "Level $level · $title"
     } else {
-        if (compact) "Lv $level" else "Level $level"
+        if (compact) "Lv$level" else "Level $level"
     }
-    val shape = RoundedCornerShape(999.dp)
 
+    // Chat path: soft chip, no animation, no heavy fill
+    if (compact) {
+        SoftBadge(
+            label = label,
+            textColor = style.border.copy(alpha = 0.95f).let {
+                // Prefer readable tier tint over dark fill text
+                when (rankTier) {
+                    RankTier.Bronze -> Color(0xFFE0B48A)
+                    RankTier.Silver -> Color(0xFFD4D4DC)
+                    RankTier.Gold -> Color(0xFFFFD54F)
+                    RankTier.Diamond -> Color(0xFF7DD3FC)
+                    RankTier.Max -> Color(0xFF38BDF8)
+                }
+            },
+            fill = style.border.copy(alpha = 0.12f),
+            border = style.border.copy(alpha = 0.28f),
+            modifier = modifier,
+            compact = true,
+            fontSize = fontSize,
+        )
+        return
+    }
+
+    val shape = RoundedCornerShape(999.dp)
     val bgBrush: Brush = when {
         style.useGoldSweep -> {
             val transition = rememberInfiniteTransition(label = "goldSweep")
@@ -213,29 +238,23 @@ fun LevelRankTag(
     }
 
     val textColor = if (style.useGoldSweep) Color(0xFF2A1A00) else style.text
-    // Chat compact: smaller rounded square (matches redesigned STAFF/PRO badges)
-    val pillShape = if (compact) RoundedCornerShape(6.dp) else shape
     val textStyle = TextStyle(
         color = textColor,
         fontSize = fontSize,
-        fontWeight = FontWeight.Bold,
-        letterSpacing = if (compact) 0.35.sp else 0.2.sp,
-        shadow = if (!compact) {
-            style.glow?.let {
-                Shadow(color = it.copy(alpha = 0.75f), offset = Offset(0f, 0f), blurRadius = 8f)
-            }
-        } else {
-            null
+        fontWeight = FontWeight.SemiBold,
+        letterSpacing = 0.2.sp,
+        shadow = style.glow?.let {
+            Shadow(color = it.copy(alpha = 0.75f), offset = Offset(0f, 0f), blurRadius = 8f)
         },
     )
 
     Box(
         modifier = modifier
             .then(
-                if (style.glow != null && !compact) {
+                if (style.glow != null) {
                     Modifier.shadow(
                         elevation = 6.dp,
-                        shape = pillShape,
+                        shape = shape,
                         ambientColor = style.glow.copy(alpha = 0.4f),
                         spotColor = style.glow.copy(alpha = 0.55f),
                     )
@@ -243,13 +262,10 @@ fun LevelRankTag(
                     Modifier
                 },
             )
-            .clip(pillShape)
-            .background(bgBrush, pillShape)
-            .border(0.5.dp, style.border.copy(alpha = if (compact) 0.45f else 0.55f), pillShape)
-            .padding(
-                horizontal = if (compact) 7.dp else 10.dp,
-                vertical = if (compact) 2.5.dp else 4.dp,
-            ),
+            .clip(shape)
+            .background(bgBrush, shape)
+            .border(0.5.dp, style.border.copy(alpha = 0.55f), shape)
+            .padding(horizontal = 10.dp, vertical = 4.dp),
     ) {
         Text(text = label, style = textStyle, maxLines = 1)
     }
