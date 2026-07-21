@@ -656,24 +656,25 @@ fun LiveChatScreen(
                                             state = listState,
                                             modifier = Modifier.fillMaxSize(),
                                             contentPadding = PaddingValues(
-                                                horizontal = if (isDesktopChat) 18.dp else 10.dp,
-                                                vertical = if (isDesktopChat) 14.dp else 8.dp,
+                                                horizontal = if (isDesktopChat) 16.dp else 10.dp,
+                                                // Bottom extra so last bubble clears composer/typing
+                                                top = if (isDesktopChat) 10.dp else 6.dp,
+                                                bottom = if (isDesktopChat) 12.dp else 10.dp,
                                             ),
-                                            verticalArrangement = Arrangement.spacedBy(
-                                                if (isDesktopChat) 2.dp else 2.dp,
-                                            ),
+                                            // Per-row topPadding handles group gaps; keep list spacing zero
+                                            verticalArrangement = Arrangement.spacedBy(0.dp),
                                         ) {
                                             if (state.isLoadingOlder || state.hasMoreOlder) {
                                                 item(key = "load-older-header") {
                                                     Box(
                                                         Modifier
                                                             .fillMaxWidth()
-                                                            .padding(vertical = 10.dp),
+                                                            .padding(vertical = 8.dp),
                                                         contentAlignment = Alignment.Center,
                                                     ) {
                                                         if (state.isLoadingOlder) {
                                                             CircularProgressIndicator(
-                                                                modifier = Modifier.size(18.dp),
+                                                                modifier = Modifier.size(16.dp),
                                                                 color = Color.White.copy(alpha = 0.4f),
                                                                 strokeWidth = 1.5.dp,
                                                             )
@@ -1394,17 +1395,21 @@ private fun ChatMessageRow(
     val accent = remember(message.userId, isMine) { chatAccentColor(message.userId, isMine) }
     val timestamp = remember(message.createdAt) { formatChatTimestamp(message.createdAt) }
     val renderedBody = remember(message.body) { markdownText(message.body) }
-    val topPadding = if (showHeader) {
-        if (isDesktopPlatform) 12.dp else 14.dp
-    } else {
-        if (isDesktopPlatform) 3.dp else 2.dp
+    // Group spacing: clear break between authors, tight stack within a run
+    val topPadding = when {
+        showHeader && isDesktopPlatform -> 10.dp
+        showHeader -> 11.dp
+        isDesktopPlatform -> 1.5.dp
+        else -> 1.dp
     }
+    val avatarSize = if (isDesktopPlatform) 26.dp else 24.dp
+    val avatarGutter = avatarSize + 6.dp // avatar + gap; keep bubble column aligned
 
     val highlightBorder = if (isHighlighted) {
         Modifier
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(16.dp))
             .background(ChatBubbleMine.copy(alpha = 0.12f))
-            .border(1.dp, ChatBubbleMine.copy(alpha = 0.4f), RoundedCornerShape(18.dp))
+            .border(1.dp, ChatBubbleMine.copy(alpha = 0.4f), RoundedCornerShape(16.dp))
     } else {
         Modifier
     }
@@ -1438,6 +1443,7 @@ private fun ChatMessageRow(
         Row(
             Modifier.fillMaxWidth(),
             horizontalArrangement = if (isMine) Arrangement.End else Arrangement.Start,
+            // Avatar sits on the last bubble of a group (Telegram-style)
             verticalAlignment = Alignment.Bottom,
         ) {
             if (!isMine) {
@@ -1447,16 +1453,16 @@ private fun ChatMessageRow(
                         frameUrl = message.avatarFrameUrl,
                         outerFrameUrl = message.avatarOuterUrl,
                         modifier = Modifier.clickable(onClick = onProfileClick),
-                        avatarSize = 28.dp,
+                        avatarSize = avatarSize,
                         contentDescription = message.username,
                         userId = message.userId,
                         playVideo = true,
                         animateFrames = true,
                     )
+                    Spacer(Modifier.width(6.dp))
                 } else {
-                    Spacer(Modifier.size(28.dp))
+                    Spacer(Modifier.width(avatarGutter))
                 }
-                Spacer(Modifier.size(8.dp))
             }
 
             // Desktop: wider readable bubbles within the structured column
@@ -1474,17 +1480,18 @@ private fun ChatMessageRow(
                     Row(
                         modifier = Modifier
                             .widthIn(max = headerMaxWidth)
-                            .padding(bottom = 3.dp, start = 2.dp, end = 2.dp),
+                            .padding(bottom = 2.dp, start = 1.dp, end = 2.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
                         ChatUsernameLabel(
                             message = message,
                             isMine = isMine,
                             modifier = Modifier.weight(1f, fill = false),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
+                            fontSize = if (isDesktopPlatform) 12.sp else 11.5.sp,
+                            fontWeight = FontWeight.Medium,
                         )
+                        // Soft chips hug the name — STAFF → PRO → Lv
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(3.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -1513,7 +1520,7 @@ private fun ChatMessageRow(
                 if (stickerOnly) {
                     Column(
                         horizontalAlignment = if (isMine) Alignment.End else Alignment.Start,
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalArrangement = Arrangement.spacedBy(3.dp),
                     ) {
                         message.replyTo?.let { parent ->
                             ChatReplyQuote(
@@ -1548,9 +1555,9 @@ private fun ChatMessageRow(
                         }
                     }
                 } else {
-                    // Soft tail + slightly tighter desktop corners for density
-                    val r = if (isDesktopPlatform) 14.dp else 18.dp
-                    val tail = if (isDesktopPlatform) 5.dp else 6.dp
+                    // Soft tail — slightly tighter corners for denser history
+                    val r = if (isDesktopPlatform) 12.dp else 14.dp
+                    val tail = if (isDesktopPlatform) 4.dp else 5.dp
                     val bubbleShape = RoundedCornerShape(
                         topStart = r,
                         topEnd = r,
@@ -1562,11 +1569,11 @@ private fun ChatMessageRow(
                             .clip(bubbleShape)
                             .background(bubbleColor)
                             .padding(
-                                horizontal = if (isDesktopPlatform) 12.dp else 13.dp,
-                                vertical = if (isDesktopPlatform) 8.dp else 9.dp,
+                                horizontal = if (isDesktopPlatform) 11.dp else 12.dp,
+                                vertical = if (isDesktopPlatform) 7.dp else 8.dp,
                             ),
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             message.replyTo?.let { parent ->
                                 ChatReplyQuote(
                                     username = parent.username,
@@ -1583,8 +1590,8 @@ private fun ChatMessageRow(
                                 Text(
                                     renderedBody,
                                     color = Color.White,
-                                    fontSize = 15.sp,
-                                    lineHeight = 20.sp,
+                                    fontSize = if (isDesktopPlatform) 14.sp else 14.5.sp,
+                                    lineHeight = if (isDesktopPlatform) 19.sp else 20.sp,
                                 )
                             }
                             message.metadata.image?.let { image ->
@@ -1627,20 +1634,20 @@ private fun ChatMessageRow(
                                     Text(
                                         text = "Read",
                                         color = Color.White.copy(alpha = 0.55f),
-                                        fontSize = 10.sp,
+                                        fontSize = 9.sp,
                                         modifier = Modifier.padding(end = 6.dp),
                                     )
                                 }
                                 Text(
                                     text = timestamp,
-                                    color = Color.White.copy(alpha = if (isMine) 0.55f else 0.4f),
-                                    fontSize = 10.sp,
+                                    color = Color.White.copy(alpha = if (isMine) 0.5f else 0.38f),
+                                    fontSize = 9.sp,
                                 )
                             }
                         }
                     }
                     if (message.reactions.isNotEmpty() || onReact != null) {
-                        Spacer(Modifier.height(4.dp))
+                        Spacer(Modifier.height(3.dp))
                         ChatReactionRow(
                             reactions = message.reactions,
                             canReact = onReact != null,
@@ -1653,9 +1660,9 @@ private fun ChatMessageRow(
                 }
             }
 
-            // Mine: no trailing avatar (iMessage) — keeps bubbles clean
+            // Mine: small trailing inset so bubbles aren't flush to the edge
             if (isMine) {
-                Spacer(Modifier.width(4.dp))
+                Spacer(Modifier.width(2.dp))
             }
         }
     }
