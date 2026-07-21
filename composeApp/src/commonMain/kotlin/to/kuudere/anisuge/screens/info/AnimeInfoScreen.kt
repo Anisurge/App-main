@@ -77,7 +77,9 @@ import com.r3ap3redit.anisurgex.data.models.EpisodeItem
 import com.r3ap3redit.anisurgex.data.models.PlayerType
 import com.r3ap3redit.anisurgex.platform.isAndroidTvPlatform
 import com.r3ap3redit.anisurgex.ui.TvTheme
+import com.r3ap3redit.anisurgex.ui.tryRequestFocus
 import com.r3ap3redit.anisurgex.ui.tvFocusableClick
+import androidx.compose.ui.input.key.Key
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -1292,7 +1294,7 @@ private fun TvLayout(
                     },
                     focusRequester = backFocus,
                     focusProps = {
-                        down = subFocus
+                        down = watchFocus
                         right = watchlistFocus
                     },
                     onClick = onBack,
@@ -1310,7 +1312,7 @@ private fun TvLayout(
                     focusRequester = watchlistFocus,
                     focusProps = {
                         left = backFocus
-                        down = dubFocus
+                        down = subFocus
                     },
                     onClick = { showSheet = true },
                 )
@@ -1442,83 +1444,38 @@ private fun TvLayout(
 
                     Spacer(Modifier.height(12.dp))
 
-                    // Bottom Action Strip — Segmented Audio Toggle + Primary Watch CTA
-                    Row(
+                    // Primary Watch CTA on left — Sub/Dub live in the episode panel header
+                    // so ↑ from episodes lands on Sub (same visual column as the list).
+                    TvHeroPlayButton(
+                        label = "$watchLabel · $langLabel",
+                        focusRequester = watchFocus,
+                        focusProps = {
+                            up = backFocus
+                            right = listFocus
+                            down = listFocus
+                            left = FocusRequester.Cancel
+                        },
+                        onClick = {
+                            if (continueEp != null) onWatchEpisode(continueEp)
+                            else onWatchNow()
+                        },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(54.dp),
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        // Segmented Audio Selector (Sub / Dub)
-                        Row(
-                            modifier = Modifier
-                                .width(200.dp)
-                                .fillMaxHeight()
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(Color.White.copy(alpha = 0.10f))
-                                .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(14.dp))
-                                .padding(3.dp),
-                            horizontalArrangement = Arrangement.spacedBy(3.dp),
-                        ) {
-                            TvAudioSegment(
-                                label = "Sub",
-                                selected = !isDub,
-                                focusRequester = subFocus,
-                                focusProps = {
-                                    up = backFocus
-                                    right = dubFocus
-                                    // Right panel is episodes — allow ↓ into the list
-                                    down = listFocus
-                                },
-                                onClick = { onLangSelected("sub") },
-                                modifier = Modifier.weight(1f).fillMaxHeight(),
-                            )
-                            TvAudioSegment(
-                                label = "Dub",
-                                selected = isDub,
-                                focusRequester = dubFocus,
-                                focusProps = {
-                                    up = watchlistFocus
-                                    left = subFocus
-                                    right = watchFocus
-                                    down = listFocus
-                                },
-                                onClick = { onLangSelected("dub") },
-                                modifier = Modifier.weight(1f).fillMaxHeight(),
-                            )
-                        }
-
-                        // Watch Hero CTA Button (Rock-solid contrast & focus)
-                        TvHeroPlayButton(
-                            label = "$watchLabel · $langLabel",
-                            focusRequester = watchFocus,
-                            focusProps = {
-                                left = dubFocus
-                                right = listFocus
-                                up = backFocus
-                                // ↓ / → into episode list (was Cancel — blocked remote into EPs)
-                                down = listFocus
-                            },
-                            onClick = {
-                                if (continueEp != null) onWatchEpisode(continueEp)
-                                else onWatchNow()
-                            },
-                            modifier = Modifier.weight(1f).fillMaxHeight(),
-                        )
-                    }
+                            .height(56.dp),
+                    )
                 }
 
-                // Right: Glassmorphic Episodes Panel
+                // Right: Episodes + Sub/Dub controls (10-foot: audio next to list)
                 Column(
                     modifier = Modifier
-                        .weight(0.45f)
+                        .weight(0.48f)
                         .fillMaxHeight()
                         .clip(RoundedCornerShape(22.dp))
                         .background(Color(0xFF14141E))
                         .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(22.dp))
-                        .padding(18.dp),
+                        .padding(16.dp),
                 ) {
+                    // Header: title + Sub/Dub segments (remote ↑ from EP list lands here)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -1530,21 +1487,40 @@ private fun TvLayout(
                             fontSize = 20.sp,
                             fontWeight = FontWeight.ExtraBold,
                         )
-                        Box(
+                        Row(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(
-                                    if (isDub) Color(0xFF64D2FF).copy(alpha = 0.22f)
-                                    else Color(0xFFFFD60A).copy(alpha = 0.22f),
-                                )
-                                .padding(horizontal = 12.dp, vertical = 5.dp),
+                                .height(40.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color.White.copy(alpha = 0.10f))
+                                .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(12.dp))
+                                .padding(3.dp),
+                            horizontalArrangement = Arrangement.spacedBy(3.dp),
                         ) {
-                            Text(
-                                if (isDub) "DUB" else "SUB",
-                                color = if (isDub) Color(0xFF64D2FF) else Color(0xFFFFD60A),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                letterSpacing = 1.sp,
+                            TvAudioSegment(
+                                label = "Sub",
+                                selected = !isDub,
+                                focusRequester = subFocus,
+                                focusProps = {
+                                    up = watchlistFocus
+                                    left = watchFocus
+                                    right = dubFocus
+                                    down = listFocus
+                                },
+                                onClick = { onLangSelected("sub") },
+                                modifier = Modifier.width(72.dp).fillMaxHeight(),
+                            )
+                            TvAudioSegment(
+                                label = "Dub",
+                                selected = isDub,
+                                focusRequester = dubFocus,
+                                focusProps = {
+                                    up = watchlistFocus
+                                    left = subFocus
+                                    right = FocusRequester.Cancel
+                                    down = listFocus
+                                },
+                                onClick = { onLangSelected("dub") },
+                                modifier = Modifier.width(72.dp).fillMaxHeight(),
                             )
                         }
                     }
@@ -1592,8 +1568,6 @@ private fun TvLayout(
                                 }
                             }
 
-                            // One FocusRequester per visible EP so ↑/↓ walks the list.
-                            // Only first-visible had listFocus before → remote ↑/↓ could not change EPs.
                             val epCount = visibleEpisodes.size
                             val epFocuses = remember(epCount, selectedRangeIndex) {
                                 List(epCount.coerceAtLeast(1)) { FocusRequester() }
@@ -1601,11 +1575,16 @@ private fun TvLayout(
                             val rangeFocuses = remember(episodeRanges.size) {
                                 List(episodeRanges.size.coerceAtLeast(1)) { FocusRequester() }
                             }
-                            // Entry from Watch/Sub/Dub: listFocus is applied on row 0 (same node as epFocuses[0]
-                            // cannot share two requesters — listFocus IS the first-row requester via focusRequester
-                            // swap: use listFocus for index 0, epFocuses[i] for i>0).
                             fun epRequester(index: Int): FocusRequester =
                                 if (index == 0) listFocus else epFocuses[index.coerceIn(0, epFocuses.lastIndex)]
+
+                            // Target above first EP: range chips if present, else Sub segment
+                            val firstEpUpTarget: FocusRequester =
+                                if (episodeRanges.isNotEmpty()) {
+                                    rangeFocuses[selectedRangeIndex.coerceIn(0, rangeFocuses.lastIndex)]
+                                } else {
+                                    subFocus
+                                }
 
                             if (episodeRanges.isNotEmpty()) {
                                 LazyRow(
@@ -1615,7 +1594,7 @@ private fun TvLayout(
                                     items(episodeRanges.size) { rIdx ->
                                         val (_, label) = episodeRanges[rIdx]
                                         val isSelectedRange = rIdx == selectedRangeIndex
-                                        val rShape = RoundedCornerShape(8.dp)
+                                        val rShape = RoundedCornerShape(10.dp)
                                         var isRFocused by remember { mutableStateOf(false) }
 
                                         Box(
@@ -1640,12 +1619,13 @@ private fun TvLayout(
                                                         left = if (rIdx == 0) watchFocus else rangeFocuses[(rIdx - 1).coerceAtLeast(0)]
                                                         if (rIdx < rangeFocuses.lastIndex) right = rangeFocuses[rIdx + 1]
                                                         down = listFocus
-                                                        up = backFocus
+                                                        // ↑ from range chips → Sub (audio branch)
+                                                        up = subFocus
                                                     },
                                                     scaleOnFocus = 1.05f,
                                                     onClick = { selectedRangeIndex = rIdx },
                                                 )
-                                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                                                .padding(horizontal = 12.dp, vertical = 8.dp),
                                             contentAlignment = Alignment.Center,
                                         ) {
                                             Text(
@@ -1671,10 +1651,12 @@ private fun TvLayout(
                                     val progressSecs = anime.watchProgress?.currentTime
                                     val isCurrent = watchedEp != null && ep.number == watchedEp
                                     val epShape = RoundedCornerShape(14.dp)
+                                    // Taller rows when few episodes — easier remote targeting
+                                    val minH = if (visibleEpisodes.size <= 8) 64.dp else 54.dp
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .heightIn(min = 54.dp)
+                                            .heightIn(min = minH)
                                             .clip(epShape)
                                             .background(
                                                 if (isCurrent) Color.White.copy(alpha = 0.16f)
@@ -1688,9 +1670,7 @@ private fun TvLayout(
                                                     right = FocusRequester.Cancel
                                                     up = when {
                                                         index > 0 -> epRequester(index - 1)
-                                                        episodeRanges.isNotEmpty() ->
-                                                            rangeFocuses[selectedRangeIndex.coerceIn(0, rangeFocuses.lastIndex)]
-                                                        else -> watchFocus
+                                                        else -> firstEpUpTarget // Sub or range → Sub
                                                     }
                                                     down = if (index < visibleEpisodes.lastIndex) {
                                                         epRequester(index + 1)
@@ -1698,10 +1678,20 @@ private fun TvLayout(
                                                         FocusRequester.Cancel
                                                     }
                                                 },
+                                                onDpad = { key ->
+                                                    // Force ↑ to Sub when focus search fails across panels
+                                                    if (key == Key.DirectionUp && index == 0) {
+                                                        firstEpUpTarget.tryRequestFocus()
+                                                    } else if (key == Key.DirectionLeft) {
+                                                        watchFocus.tryRequestFocus()
+                                                    } else {
+                                                        false
+                                                    }
+                                                },
                                                 scaleOnFocus = 1.02f,
                                                 onClick = { onWatchEpisode(ep.number) },
                                             )
-                                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                                            .padding(horizontal = 14.dp, vertical = 12.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
                                         Column(Modifier.weight(1f)) {
@@ -1713,7 +1703,7 @@ private fun TvLayout(
                                                     "EP ${ep.number}",
                                                     color = Color.White,
                                                     fontWeight = FontWeight.ExtraBold,
-                                                    fontSize = 15.sp,
+                                                    fontSize = 16.sp,
                                                 )
                                                 when {
                                                     watchedEp != null && ep.number < watchedEp ->
@@ -1727,7 +1717,7 @@ private fun TvLayout(
                                                 Text(
                                                     title,
                                                     color = Color.White.copy(alpha = 0.78f),
-                                                    fontSize = 12.sp,
+                                                    fontSize = 13.sp,
                                                     maxLines = 1,
                                                     overflow = TextOverflow.Ellipsis,
                                                 )
@@ -1737,7 +1727,7 @@ private fun TvLayout(
                                             Icons.Default.PlayArrow,
                                             null,
                                             tint = Color.White,
-                                            modifier = Modifier.size(20.dp),
+                                            modifier = Modifier.size(22.dp),
                                         )
                                     }
                                 }

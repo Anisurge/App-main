@@ -51,6 +51,11 @@ fun Modifier.tvFocusableClick(
     scaleOnFocus: Float = TvTheme.focusScale,
     focusRequester: FocusRequester? = null,
     focusProps: (FocusProperties.() -> Unit)? = null,
+    /**
+     * Optional forced D-pad jumps when Compose focus search fails across
+     * [focusGroup] boundaries (e.g. TV rail → home content). Return true if handled.
+     */
+    onDpad: ((Key) -> Boolean)? = null,
     onClick: () -> Unit,
 ): Modifier = composed {
     var focused by remember { mutableStateOf(false) }
@@ -96,6 +101,10 @@ fun Modifier.tvFocusableClick(
                     onClick()
                     true
                 }
+                Key.DirectionRight, Key.DirectionLeft, Key.DirectionUp, Key.DirectionDown -> {
+                    // Force-jump when focusProps + focusGroup fail (common on Android TV).
+                    onDpad?.invoke(event.key) == true
+                }
                 else -> false
             }
         }
@@ -107,6 +116,10 @@ fun Modifier.tvFocusableClick(
             onClick = onClick,
         )
 }
+
+/** Request focus; returns true if the call did not throw (requester is in composition). */
+fun FocusRequester.tryRequestFocus(): Boolean =
+    runCatching { requestFocus(); true }.getOrDefault(false)
 
 /**
  * Wire left/right (or up/down) neighbors for a row/column of focus targets

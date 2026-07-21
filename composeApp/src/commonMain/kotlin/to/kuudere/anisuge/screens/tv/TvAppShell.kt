@@ -83,6 +83,7 @@ import com.r3ap3redit.anisurgex.screens.watchlist.WatchlistViewModel
 import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.ui.AnimeCard
 import com.r3ap3redit.anisurgex.ui.TvTheme
+import com.r3ap3redit.anisurgex.ui.tryRequestFocus
 import com.r3ap3redit.anisurgex.ui.tvFocusableClick
 import org.jetbrains.compose.resources.painterResource
 
@@ -307,6 +308,7 @@ private fun TvRail(
                     down = searchFocus
                     right = contentFocus
                 },
+                contentFocus = contentFocus,
                 onClick = { onTabSelected(TvTab.Home) },
             )
             TvRailIconButton(
@@ -319,6 +321,7 @@ private fun TvRail(
                     down = scheduleFocus
                     right = contentFocus
                 },
+                contentFocus = contentFocus,
                 onClick = { onTabSelected(TvTab.Search) },
             )
             TvRailIconButton(
@@ -331,6 +334,7 @@ private fun TvRail(
                     down = watchlistFocus
                     right = contentFocus
                 },
+                contentFocus = contentFocus,
                 onClick = { onTabSelected(TvTab.Schedule) },
             )
             TvRailIconButton(
@@ -343,6 +347,7 @@ private fun TvRail(
                     down = logoutFocus
                     right = contentFocus
                 },
+                contentFocus = contentFocus,
                 onClick = { onTabSelected(TvTab.Watchlist) },
             )
         }
@@ -356,6 +361,7 @@ private fun TvRail(
                 up = watchlistFocus
                 right = contentFocus
             },
+            contentFocus = contentFocus,
             onClick = onLogout,
         )
     }
@@ -368,6 +374,8 @@ private fun TvRailIconButton(
     selected: Boolean,
     focusRequester: FocusRequester? = null,
     focusProps: (androidx.compose.ui.focus.FocusProperties.() -> Unit)? = null,
+    /** Force Right into main content (focusGroup often blocks focusProps alone on TV). */
+    contentFocus: FocusRequester? = null,
     onClick: () -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -390,6 +398,13 @@ private fun TvRailIconButton(
                     focusRequester = focusRequester,
                     focusProps = focusProps,
                     scaleOnFocus = 1.12f,
+                    onDpad = { key ->
+                        if (key == Key.DirectionRight && contentFocus != null) {
+                            contentFocus.tryRequestFocus()
+                        } else {
+                            false
+                        }
+                    },
                     onClick = onClick,
                 ),
             contentAlignment = Alignment.Center,
@@ -439,6 +454,16 @@ private fun TvHomeTab(
         return
     }
 
+    // Featured = same source as desktop HeroCarousel (latest aired from /home).
+    val heroPool = when {
+        state.latestAired.isNotEmpty() -> state.latestAired
+        state.newOnSite.isNotEmpty() -> state.newOnSite
+        state.trendingWeek.isNotEmpty() -> state.trendingWeek
+        else -> emptyList()
+    }
+    val heroItems = heroPool.distinctBy { it.activeSlug }.take(8)
+    val heroItem = heroItems.firstOrNull()
+
     // Content is ready — move D-pad from rail into first Featured / shelf card.
     val contentReady = state.latestAired.isNotEmpty() ||
         state.continueWatching.isNotEmpty() ||
@@ -447,71 +472,53 @@ private fun TvHomeTab(
     LaunchedEffect(contentReady) {
         if (!contentReady) return@LaunchedEffect
         kotlinx.coroutines.delay(120)
-        runCatching { contentFocus.requestFocus() }
+        contentFocus.tryRequestFocus()
     }
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(TvTheme.contentGap),
-        contentPadding = PaddingValues(bottom = 56.dp),
-    ) {
-        // Featured = same source as desktop HeroCarousel (latest aired from /home).
-        // Previously used trendingWeek first, which looked like "random" anime vs phone/desktop.
-        val heroPool = when {
-            state.latestAired.isNotEmpty() -> state.latestAired
-            state.newOnSite.isNotEmpty() -> state.newOnSite
-            state.trendingWeek.isNotEmpty() -> state.trendingWeek
-            else -> emptyList()
-        }
-        val heroItems = heroPool.distinctBy { it.activeSlug }.take(8)
-        val heroItem = heroItems.firstOrNull()
+    // Hero sits OUTSIDE LazyColumn so contentFocus stays attached when scrolling shelves.
+    // (If hero is only a lazy item, Right-from-rail fails once that item is recycled.)
+    Column(Modifier.fillMaxSize()) {
         if (heroItems.isNotEmpty()) {
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Column {
-                        Text(
-                            "LATEST ON ANISURGE",
-                            color = AppColors.accent,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 1.6.sp,
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            "Featured",
-                            color = Color.White,
-                            fontSize = TvTheme.title,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Text(
-                            "Same just-aired titles as desktop & phone home",
-                            color = Color.White.copy(alpha = 0.55f),
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium,
-                        )
-                    }
-                    // Primary wide hero (first latest) + strip of more latest
-                    TvHero(
-                        item = heroItems.first(),
-                        focusRequester = contentFocus,
-                        leftEdge = true,
-                        railFocus = railFocus,
-                        wide = true,
-                        onClick = { onAnimeClick(heroItems.first().activeSlug) },
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(bottom = TvTheme.contentGap),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Column {
+                    Text(
+                        "LATEST ON ANISURGE",
+                        color = AppColors.accent,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.6.sp,
                     )
-                    if (heroItems.size > 1) {
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                            items(heroItems.size - 1) { offset ->
-                                val item = heroItems[offset + 1]
-                                TvHero(
-                                    item = item,
-                                    focusRequester = null,
-                                    leftEdge = false,
-                                    railFocus = railFocus,
-                                    wide = false,
-                                    onClick = { onAnimeClick(item.activeSlug) },
-                                )
-                            }
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Featured",
+                        color = Color.White,
+                        fontSize = TvTheme.title,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+                TvHero(
+                    item = heroItems.first(),
+                    focusRequester = contentFocus,
+                    leftEdge = true,
+                    railFocus = railFocus,
+                    wide = true,
+                    onClick = { onAnimeClick(heroItems.first().activeSlug) },
+                )
+                if (heroItems.size > 1) {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        items(heroItems.size - 1) { offset ->
+                            val item = heroItems[offset + 1]
+                            TvHero(
+                                item = item,
+                                focusRequester = null,
+                                leftEdge = false,
+                                railFocus = railFocus,
+                                wide = false,
+                                onClick = { onAnimeClick(item.activeSlug) },
+                            )
                         }
                     }
                 }
@@ -523,7 +530,12 @@ private fun TvHomeTab(
         fun shelfFocus(): FocusRequester? =
             if (heroItem == null && firstShelf) contentFocus else null
 
-        // Always surface Continue Watching early (desktop puts layout order; TV prioritizes resume).
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().weight(1f),
+            verticalArrangement = Arrangement.spacedBy(TvTheme.contentGap),
+            contentPadding = PaddingValues(bottom = 56.dp),
+        ) {
+        // Always surface Continue Watching early when layout omits it.
         if (state.continueWatching.isNotEmpty() &&
             visibleRows.none { it.id == RowId.CONTINUE_WATCHING }
         ) {
@@ -687,7 +699,8 @@ private fun TvHomeTab(
                 }
             }
         }
-    }
+        } // LazyColumn
+    } // Column (hero sticky + shelves)
 }
 
 @Composable
@@ -772,6 +785,9 @@ private fun TvHero(
                     { left = railFocus }
                 } else null,
                 scaleOnFocus = 1.03f,
+                onDpad = { key ->
+                    if (key == Key.DirectionLeft && leftEdge) railFocus.tryRequestFocus() else false
+                },
                 onClick = onClick,
             ),
     ) {
