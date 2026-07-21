@@ -43,6 +43,11 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Reply
@@ -55,6 +60,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material3.AlertDialog
@@ -188,7 +194,10 @@ fun LiveChatScreen(
     var highlightMessageId by remember { mutableStateOf<String?>(null) }
     /** Local jump target when user taps a reply quote (not a deep-link). */
     var jumpToMessageId by remember { mutableStateOf<String?>(null) }
+    /** True when the list is near the newest row and not in a mid-history context window. */
+    var isNearLatest by remember { mutableStateOf(true) }
     var sendPulse by remember { mutableStateOf(false) }
+    val chatScope = rememberCoroutineScope()
     val composerLift by animateDpAsState(
         targetValue = if (state.isSending) 6.dp else 0.dp,
         animationSpec = tween(180),
@@ -359,8 +368,22 @@ fun LiveChatScreen(
             }
     }
 
+    // Track whether user is at the live latest (for scroll-to-bottom chip).
+    LaunchedEffect(listState, state.hasMoreNewer, displayMessages.lastOrNull()?.id) {
+        snapshotFlow {
+            val total = listState.layoutInfo.totalItemsCount
+            val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
+            val nearEnd = total <= 0 || lastVisible >= total - 2
+            // Mid-history context (after jumping to an old reply) is never "at latest".
+            nearEnd && !viewModel.uiState.value.hasMoreNewer
+        }
+            .distinctUntilChanged()
+            .collect { isNearLatest = it }
+    }
+
     // Scroll + flash a message by id (deep-link OR reply-quote tap).
     suspend fun scrollAndFlashMessage(targetId: String, fromDeepLink: Boolean) {
+        if (targetId.isBlank()) return
         if (fromDeepLink) {
             snapshotFlow {
                 val s = viewModel.uiState.value
@@ -370,46 +393,32 @@ fun LiveChatScreen(
                 .first()
         }
 
-        var idx = displayMessages.indexOfFirst { it.id == targetId }
-        // Prefer live display list; fall back to viewModel messages for deep links while loading older
+        var idx = viewModel.uiState.value.messages.indexOfFirst { it.id == targetId }
+
+        // In-list miss → load a context window around the target (handles very old replies).
+        // Page-by-page loadOlder rarely reaches far-back messages and just "does nothing".
         if (idx < 0) {
+            val loaded = viewModel.ensureMessageInWindow(targetId)
             idx = viewModel.uiState.value.messages.indexOfFirst { it.id == targetId }
-        }
-        var attempts = 0
-        while (idx < 0 && attempts < 12) {
-            val s = viewModel.uiState.value
-            val canLoadMore = s.hasMoreOlder && !s.isLoadingOlder
-            if (canLoadMore) {
-                viewModel.loadOlderMessages()
-                snapshotFlow { viewModel.uiState.value.isLoadingOlder }
-                    .filter { loading -> !loading }
-                    .first()
-            } else {
-                delay(350)
+            if (!loaded || idx < 0) {
+                deepLinkChatLog("highlight miss id=$targetId (context unavailable)")
+                if (fromDeepLink) viewModel.clearHighlightMessage()
+                return
             }
-            idx = viewModel.uiState.value.messages.indexOfFirst { it.id == targetId }
-            if (idx < 0) {
-                idx = displayMessages.indexOfFirst { it.id == targetId }
-            }
-            attempts++
-            if (!viewModel.uiState.value.hasMoreOlder && idx < 0) break
         }
 
-        if (idx < 0) {
-            deepLinkChatLog("highlight miss id=$targetId after $attempts attempts")
-            if (fromDeepLink) viewModel.clearHighlightMessage()
-            return
-        }
-
-        // Map viewModel index onto displayMessages if needed
-        val displayIdx = displayMessages.indexOfFirst { it.id == targetId }.takeIf { it >= 0 } ?: idx
-
-        deepLinkChatLog("highlight hit id=$targetId idx=$displayIdx")
+        deepLinkChatLog("highlight hit id=$targetId idx=$idx")
         didInitialScroll = true
+        isNearLatest = false
         highlightMessageId = targetId
-        snapshotFlow { listState.layoutInfo.visibleItemsInfo }
-            .first { it.isNotEmpty() }
-        val lazyIdx = lazyIndexForMessage(displayIdx.coerceIn(0, displayMessages.lastIndex.coerceAtLeast(0)))
+        snapshotFlow { listState.layoutInfo.totalItemsCount }
+            .filter { it > 0 }
+            .first()
+        delay(16)
+        val snap = viewModel.uiState.value
+        val displayIdx = snap.messages.indexOfFirst { it.id == targetId }.takeIf { it >= 0 } ?: idx
+        val header = if (snap.hasMoreOlder || snap.isLoadingOlder) 1 else 0
+        val lazyIdx = (displayIdx + header).coerceAtLeast(0)
         listState.animateScrollToItem(lazyIdx)
         delay(450)
         highlightMessageId = null
@@ -431,6 +440,22 @@ fun LiveChatScreen(
         val targetId = jumpToMessageId ?: return@LaunchedEffect
         scrollAndFlashMessage(targetId, fromDeepLink = false)
         jumpToMessageId = null
+    }
+
+    fun onScrollToLatestClick() {
+        chatScope.launch {
+            if (viewModel.uiState.value.hasMoreNewer) {
+                // Mid-history after a reply jump — reload newest page.
+                val seqBefore = viewModel.uiState.value.openSeq
+                viewModel.jumpToLatest()
+                snapshotFlow { viewModel.uiState.value.openSeq }
+                    .filter { it > seqBefore }
+                    .first()
+                delay(40)
+            }
+            scrollToLatest()
+            isNearLatest = true
+        }
     }
 
     state.selectedMember?.let { member ->
@@ -770,7 +795,9 @@ fun LiveChatScreen(
                                                             null
                                                         },
                                                         onReplyQuoteClick = { parentId ->
-                                                            jumpToMessageId = parentId
+                                                            if (parentId.isNotBlank()) {
+                                                                jumpToMessageId = parentId
+                                                            }
                                                         },
                                                         onDelete = if (state.isCurrentUserStaff) {
                                                             { viewModel.deleteMessage(message.id) }
@@ -804,6 +831,30 @@ fun LiveChatScreen(
                                                 modifier = Modifier
                                                     .align(Alignment.BottomStart)
                                                     .padding(start = 14.dp, end = 14.dp, bottom = 8.dp),
+                                            )
+                                        }
+
+                                        // Small round "jump to latest" when scrolled up / mid-history.
+                                        // Use animation.AnimatedVisibility explicitly (not ColumnScope overload).
+                                        androidx.compose.animation.AnimatedVisibility(
+                                            visible = didInitialScroll && !isNearLatest,
+                                            modifier = Modifier
+                                                .align(Alignment.BottomEnd)
+                                                .padding(
+                                                    end = if (isDesktopChat) 14.dp else 12.dp,
+                                                    bottom = if (state.typingUsers.isNotEmpty()) 36.dp else 12.dp,
+                                                ),
+                                            enter = fadeIn(tween(160)) + scaleIn(
+                                                initialScale = 0.82f,
+                                                animationSpec = tween(160),
+                                            ),
+                                            exit = fadeOut(tween(120)) + scaleOut(
+                                                targetScale = 0.82f,
+                                                animationSpec = tween(120),
+                                            ),
+                                        ) {
+                                            ScrollToLatestButton(
+                                                onClick = { onScrollToLatestClick() },
                                             )
                                         }
                                     }
@@ -2026,6 +2077,30 @@ private fun ReplyComposerBanner(
                 modifier = Modifier.size(16.dp),
             )
         }
+    }
+}
+
+/** Compact circular control to jump back to the newest messages. */
+@Composable
+private fun ScrollToLatestButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .size(40.dp)
+            .clip(CircleShape)
+            .background(Color(0xE61E1E28))
+            .border(1.dp, Color.White.copy(alpha = 0.14f), CircleShape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = Icons.Default.KeyboardArrowDown,
+            contentDescription = "Scroll to latest",
+            tint = Color.White.copy(alpha = 0.92f),
+            modifier = Modifier.size(22.dp),
+        )
     }
 }
 

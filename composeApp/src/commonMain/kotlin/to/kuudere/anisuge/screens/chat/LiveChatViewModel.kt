@@ -959,6 +959,67 @@ class LiveChatViewModel(
         }
     }
 
+    /**
+     * Ensure [messageId] is in the loaded history window so the UI can scroll to it.
+     * Uses the context API for very old replies (page-by-page loadOlder often never reaches them).
+     * @return true if the message is present after this call.
+     */
+    suspend fun ensureMessageInWindow(messageId: String): Boolean {
+        val id = messageId.trim()
+        if (id.isEmpty()) return false
+        if (_uiState.value.messages.any { it.id == id }) return true
+
+        _uiState.update { it.copy(isLoadingOlder = true, error = null) }
+        val context = chatService.fetchMessageContext(id)
+        if (context == null || context.messages.none { it.id == id }) {
+            _uiState.update {
+                it.copy(
+                    isLoadingOlder = false,
+                    error = "Original message is too old or no longer available",
+                )
+            }
+            // Soft-clear so the banner doesn't stick forever.
+            viewModelScope.launch {
+                delay(3_500)
+                _uiState.update { s ->
+                    if (s.error == "Original message is too old or no longer available") {
+                        s.copy(error = null)
+                    } else {
+                        s
+                    }
+                }
+            }
+            return false
+        }
+
+        val enriched = context.messages
+            .distinctBy { it.id }
+            .map { enrichOwnMessage(it, _uiState.value) }
+        prefetchChatFrames(enriched)
+        detectStaffStatus(enriched)
+        _uiState.update { state ->
+            state.copy(
+                isLoadingOlder = false,
+                messages = enriched,
+                hasMoreOlder = context.hasMoreOlder,
+                // Mid-history window — user can return via scroll-to-latest / load newer.
+                hasMoreNewer = context.hasMoreNewer,
+                error = null,
+            )
+        }
+        return true
+    }
+
+    /** Jump back to the newest page (from a mid-history context window or scrolled-up list). */
+    fun jumpToLatest() {
+        if (_uiState.value.highlightMessageId != null) {
+            clearHighlightMessage()
+        }
+        loadOlderJob?.cancel()
+        loadOlderJob = null
+        resumeSession(forceLatest = true)
+    }
+
     fun loadNewerMessages() {
         val state = _uiState.value
         if (state.isLoadingNewer || !state.hasMoreNewer || state.messages.isEmpty()) return
