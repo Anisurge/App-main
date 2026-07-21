@@ -153,20 +153,48 @@ object HlsPngTsStrip {
         return raw
     }
 
-    fun findTsStartOffset(raw: ByteArray, size: Int): Int {
+    /**
+     * After the PNG IEND chunk, mewstream/ibyteimg often inserts a **fake** 0x47 byte plus
+     * padding (Service01 PSI) before the real 188-byte-aligned MPEG-TS. Starting at that first
+     * 0x47 mis-aligns the demuxer (video may still resync; audio can stay silent).
+     *
+     * Find the first offset ≥ after-IEND where at least [minPackets] consecutive TS syncs align.
+     */
+    fun findTsStartOffset(raw: ByteArray, size: Int, minPackets: Int = 3): Int {
         if (size < 12 || !raw.hasPngSignature()) return 0
         var pos = 8
+        var afterIend = -1
         while (pos + 12 <= size) {
             val chunkLen = readUInt32Be(raw, pos)
             if (chunkLen < 0 || pos + 12L + chunkLen > size) return 0
             val chunkType = raw.decodeToString(pos + 4, pos + 8)
             pos += 12 + chunkLen
             if (chunkType == "IEND") {
-                if (pos >= size) return 0
-                return if (pos < size && raw[pos] == 0x47.toByte()) pos else 0
+                afterIend = pos
+                break
             }
         }
+        if (afterIend < 0 || afterIend >= size) return 0
+        val searchEnd = (size - 188 * minPackets).coerceAtLeast(afterIend)
+        var i = afterIend
+        while (i <= searchEnd) {
+            if (raw[i] == 0x47.toByte() && isTsAligned(raw, i, size, minPackets)) {
+                return i
+            }
+            i++
+        }
+        // Last resort: any 0x47 after IEND (legacy behaviour).
+        if (afterIend < size && raw[afterIend] == 0x47.toByte()) return afterIend
         return 0
+    }
+
+    private fun isTsAligned(raw: ByteArray, offset: Int, size: Int, minPackets: Int): Boolean {
+        var o = offset
+        repeat(minPackets) {
+            if (o >= size || raw[o] != 0x47.toByte()) return false
+            o += 188
+        }
+        return true
     }
 
     private fun ByteArray.hasPngSignature(): Boolean {

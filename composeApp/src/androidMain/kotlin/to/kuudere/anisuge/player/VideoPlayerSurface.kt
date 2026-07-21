@@ -76,21 +76,58 @@ private fun applyAndroidUtilities(settings: PlayerUtilitySettings) {
 }
 
 /**
- * Apply mute/volume via **properties** (runtime). [MPVLib.setOptionString] is pre-init only
- * and is ignored after the shared mpv instance is initialized — which left some streams silent
- * after a muted splash or a previous session.
+ * Force runtime mute/volume on the **shared** MPVLib core.
+ *
+ * Never rely on [MPVLib.setOptionString] after [MPVLib.init] — options are pre-init only.
+ * Use command + boolean/string properties so splash/background cannot leave content silent.
  */
 private fun applyMpvAudioOutput(state: VideoPlayerState) {
-    runCatching {
-        MPVLib.setPropertyString("mute", if (state.isMuted || state.config.muted) "yes" else "no")
-    }.onFailure { Log.w("AnisugePlayer", "mute property failed", it) }
-    runCatching {
-        MPVLib.setPropertyDouble("volume", state.volume.coerceIn(0.0, 130.0))
-    }.onFailure {
-        runCatching {
-            MPVLib.setPropertyString("volume", state.volume.toInt().coerceIn(0, 130).toString())
-        }
+    val wantMute = state.isMuted || state.config.muted
+    val vol = state.volume.coerceIn(0.0, 130.0).let { v ->
+        // Content players must never sit at 0 after a volume=0 splash on the same core.
+        if (!wantMute && v < 1.0) 100.0 else v
     }
+    if (!wantMute && state.volume < 1.0) {
+        // Keep Compose UI in sync so chrome doesn't show "muted" volume.
+        state.volume = vol
+    }
+    // Command path is the most reliable on jdtech libmpv after init.
+    runCatching { MPVLib.command(arrayOf("set", "mute", if (wantMute) "yes" else "no")) }
+    runCatching { MPVLib.command(arrayOf("set", "volume", vol.toInt().toString())) }
+    runCatching { MPVLib.setPropertyBoolean("mute", wantMute) }
+    runCatching { MPVLib.setPropertyString("mute", if (wantMute) "yes" else "no") }
+    runCatching { MPVLib.setPropertyDouble("volume", vol) }
+    runCatching { MPVLib.setPropertyString("volume", vol.toInt().toString()) }
+    // If still muted after unmute request, hammer again (shared-core sticky mute).
+    if (!wantMute) {
+        val stillMuted = runCatching { MPVLib.getPropertyBoolean("mute") }.getOrNull() == true ||
+            runCatching { MPVLib.getPropertyString("mute") }.getOrNull()
+                .equals("yes", ignoreCase = true)
+        if (stillMuted) {
+            runCatching { MPVLib.command(arrayOf("set", "mute", "no")) }
+            runCatching { MPVLib.setPropertyBoolean("mute", false) }
+            Log.w("AnisugePlayer", "sticky mute cleared on retry")
+        }
+        Log.i(
+            "AnisugePlayer",
+            "audioOut mute=${runCatching { MPVLib.getPropertyBoolean("mute") }.getOrNull()}/" +
+                "${runCatching { MPVLib.getPropertyString("mute") }.getOrNull()} " +
+                "vol=${runCatching { MPVLib.getPropertyDouble("volume") }.getOrNull()} " +
+                "aid=${runCatching { MPVLib.getPropertyString("aid") }.getOrNull()} " +
+                "ao=${runCatching { MPVLib.getPropertyString("current-ao") }.getOrNull()} " +
+                "codec=${runCatching { MPVLib.getPropertyString("audio-codec") }.getOrNull()}",
+        )
+    }
+}
+
+/** Reset shared core so the next watch session cannot inherit silent splash state. */
+private fun resetSharedMpvAudioForContent() {
+    runCatching { MPVLib.command(arrayOf("set", "mute", "no")) }
+    runCatching { MPVLib.setPropertyBoolean("mute", false) }
+    runCatching { MPVLib.setPropertyString("mute", "no") }
+    runCatching { MPVLib.command(arrayOf("set", "volume", "100")) }
+    runCatching { MPVLib.setPropertyDouble("volume", 100.0) }
+    runCatching { MPVLib.command(arrayOf("set", "aid", "auto")) }
 }
 
 /**
@@ -105,7 +142,9 @@ private fun ensureMpvAudioTrackSelected(state: VideoPlayerState): Int? {
         for (i in 0 until count) {
             val type = MPVLib.getPropertyString("track-list/$i/type") ?: continue
             if (type != "audio") continue
-            val id = MPVLib.getPropertyInt("track-list/$i/id") ?: continue
+            val id = MPVLib.getPropertyInt("track-list/$i/id")
+                ?: MPVLib.getPropertyString("track-list/$i/id")?.toIntOrNull()
+                ?: continue
             val lang = MPVLib.getPropertyString("track-list/$i/lang") ?: "Audio $id"
             val title = MPVLib.getPropertyString("track-list/$i/title")
             val label = if (title != null) "$lang - $title" else lang
@@ -113,7 +152,13 @@ private fun ensureMpvAudioTrackSelected(state: VideoPlayerState): Int? {
         }
         state.audioTracks = aTracks
         if (aTracks.isEmpty()) {
-            Log.w("AnisugePlayer", "ensureAudio: no audio tracks in stream")
+            Log.w("AnisugePlayer", "ensureAudio: no audio tracks (track-list/count=$count)")
+            // Blind force — HLS often exposes AAC as aid=1 before track-list fills.
+            if (!state.config.muted && !state.isMuted) {
+                runCatching { MPVLib.setPropertyString("aid", "1") }
+                runCatching { MPVLib.command(arrayOf("set", "aid", "1")) }
+                runCatching { MPVLib.command(arrayOf("set", "aid", "auto")) }
+            }
             return null
         }
         if (state.config.muted) return aTracks.firstOrNull()?.first
@@ -128,11 +173,14 @@ private fun ensureMpvAudioTrackSelected(state: VideoPlayerState): Int? {
             (aidNow.toIntOrNull() != null && aidNow.toIntOrNull() != preferred)
         // Always set preferred when aid is off/auto; keep user selection in sync.
         if (needForce || state.selectedAudioTrack == null) {
-            MPVLib.setPropertyInt("aid", preferred)
+            // String property is more reliable than setPropertyInt on jdtech libmpv.
+            runCatching { MPVLib.setPropertyString("aid", preferred.toString()) }
+            runCatching { MPVLib.setPropertyInt("aid", preferred) }
+            runCatching { MPVLib.command(arrayOf("set", "aid", preferred.toString())) }
             if (state.selectedAudioTrack == null) {
                 state.selectedAudioTrack = preferred
             }
-            Log.i("AnisugePlayer", "ensureAudio: aid=$preferred (was $aidNow)")
+            Log.i("AnisugePlayer", "ensureAudio: aid=$preferred (was $aidNow) tracks=$aTracks")
         }
         preferred
     } catch (e: Exception) {
@@ -299,6 +347,8 @@ actual fun VideoPlayerSurface(
                                     MPVLib.setOptionString("start", "0")
                                 }
                                 lastMpvPlaybackUrl = resolvedUrl
+                                // Clear sticky mute from splash / prior item before open.
+                                applyMpvAudioOutput(state)
                                 MPVLib.command(arrayOf<String>("loadfile", resolvedUrl))
                                 // FILE_LOADED will re-apply; also nudge immediately for reused instances.
                                 applyMpvAudioOutput(state)
@@ -517,14 +567,23 @@ actual fun VideoPlayerSurface(
         // Use safe decoding threads (auto usually handles this best with hwdec)
         MPVLib.setOptionString("vd-lavc-threads", "0")
 
-        // Pre-init options (only effective before first MPVLib.init). Always set both
-        // so a previous muted splash session does not stick forever.
-        MPVLib.setOptionString("mute", if (state.config.muted || state.isMuted) "yes" else "no")
-        MPVLib.setOptionString(
-            "volume",
-            state.volume.toInt().coerceIn(0, 130).toString(),
-        )
-        MPVLib.setOptionString("aid", "auto")
+        // Pre-init options (only effective before first MPVLib.init).
+        // Never init the shared core muted — sticky mute is hard to clear on some devices.
+        // Splash uses volume=0 with muted=false instead.
+        if (!isMPVInited) {
+            MPVLib.setOptionString("mute", "no")
+            MPVLib.setOptionString(
+                "volume",
+                state.volume.toInt().coerceIn(0, 130).coerceAtLeast(if (state.config.muted) 0 else 100).toString(),
+            )
+            MPVLib.setOptionString("aid", "auto")
+            // Prefer Android AudioTrack AO (stable vs opensles on some TV images).
+            MPVLib.setOptionString("ao", "audiotrack,opensles,")
+        } else if (!state.config.muted && !state.isMuted) {
+            // Content reusing the shared core — hard-reset audio before this file opens.
+            resetSharedMpvAudioForContent()
+            applyMpvAudioOutput(state)
+        }
         if (state.config.loop) {
             MPVLib.setOptionString("loop-file", "yes")
         }
@@ -603,107 +662,130 @@ actual fun VideoPlayerSurface(
                 val eid = eventId
                 mainHandler.post {
                     when (eid) {
-                        MPVLib.MPV_EVENT_FILE_LOADED -> {
-                            state.hasLoadedMedia = true
-                            state.isPlaying = true
-                            state.error = null
+                        MPVLib.MPV_EVENT_FILE_LOADED,
+                        MPVLib.MPV_EVENT_PLAYBACK_RESTART,
+                        MPVLib.MPV_EVENT_AUDIO_RECONFIG,
+                        -> {
+                            if (eid == MPVLib.MPV_EVENT_FILE_LOADED) {
+                                state.hasLoadedMedia = true
+                                state.isPlaying = true
+                                state.error = null
 
-                            try {
-                                val count = MPVLib.getPropertyInt("track-list/count") ?: 0
-                                val aTracks = mutableListOf<Pair<Int, String>>()
-                                val sTracks = mutableListOf<Pair<Int, String>>()
-                                for (i in 0 until count) {
-                                    val type = MPVLib.getPropertyString("track-list/$i/type")
-                                    val id = MPVLib.getPropertyInt("track-list/$i/id") ?: continue
-                                    val lang = MPVLib.getPropertyString("track-list/$i/lang")
-                                        ?: (if (type == "audio") "Audio $id" else "Subtitle $id")
-                                    val title = MPVLib.getPropertyString("track-list/$i/title")
-                                    val label = if (title != null) "$lang - $title" else lang
+                                try {
+                                    val count = MPVLib.getPropertyInt("track-list/count") ?: 0
+                                    val aTracks = mutableListOf<Pair<Int, String>>()
+                                    val sTracks = mutableListOf<Pair<Int, String>>()
+                                    for (i in 0 until count) {
+                                        val type = MPVLib.getPropertyString("track-list/$i/type")
+                                        val id = MPVLib.getPropertyInt("track-list/$i/id") ?: continue
+                                        val lang = MPVLib.getPropertyString("track-list/$i/lang")
+                                            ?: (if (type == "audio") "Audio $id" else "Subtitle $id")
+                                        val title = MPVLib.getPropertyString("track-list/$i/title")
+                                        val label = if (title != null) "$lang - $title" else lang
 
-                                    if (type == "audio") aTracks.add(id to label)
-                                    else if (type == "sub") sTracks.add(id to label)
-                                }
-                                DebugCaptureManager.log("VideoPlayer", "FILE_LOADED tracks=$count audio=${aTracks.size} sub=${sTracks.size}", "info")
-                                state.audioTracks = aTracks
-                                val isOffline = state.config.url.startsWith("file://") ||
-                                        state.config.url.startsWith("/")
-                                if (isOffline) {
-                                    state.subtitleTracks = sTracks
-                                    if (state.selectedSubtitleTrack == null && sTracks.isNotEmpty()) {
-                                        state.selectedSubtitleTrack = sTracks.first().first
+                                        if (type == "audio") aTracks.add(id to label)
+                                        else if (type == "sub") sTracks.add(id to label)
                                     }
+                                    DebugCaptureManager.log(
+                                        "VideoPlayer",
+                                        "FILE_LOADED tracks=$count audio=${aTracks.size} sub=${sTracks.size}",
+                                        "info",
+                                    )
+                                    state.audioTracks = aTracks
+                                    val isOffline = state.config.url.startsWith("file://") ||
+                                        state.config.url.startsWith("/")
+                                    if (isOffline) {
+                                        state.subtitleTracks = sTracks
+                                        if (state.selectedSubtitleTrack == null && sTracks.isNotEmpty()) {
+                                            state.selectedSubtitleTrack = sTracks.first().first
+                                        }
+                                    }
+                                } catch (e: Exception) {
+                                    println("[VideoPlayerSurface] Error extracting tracks: ${e.message}")
                                 }
-                                // Online: keep external softsubs (API VTT). Do NOT wipe
-                                // selectedSubtitleTrack — FILE_LOADED used to clear it and
-                                // left captions selected in UI but invisible in mpv.
-                            } catch (e: Exception) {
-                                println("[VideoPlayerSurface] Error extracting tracks: ${e.message}")
                             }
 
-                            // Unmute + force audio track (some HLS masters leave aid=no until forced).
+                            // Unmute + force audio on load / audio reconfig / restart.
                             coroutineScope.launch(Dispatchers.IO) {
+                                if (!state.config.muted && !state.isMuted) {
+                                    resetSharedMpvAudioForContent()
+                                }
                                 applyMpvAudioOutput(state)
                                 ensureMpvAudioTrackSelected(state)
                                 // Late track discovery (adaptive HLS / PNG+TS) — retry a few times.
-                                repeat(4) { attempt ->
-                                    delay(700L * (attempt + 1))
-                                    if (!isActive) return@launch
-                                    applyMpvAudioOutput(state)
-                                    val aid = ensureMpvAudioTrackSelected(state)
-                                    val mute = runCatching { MPVLib.getPropertyString("mute") }.getOrNull()
-                                    val codec = runCatching { MPVLib.getPropertyString("audio-codec") }.getOrNull()
-                                    DebugCaptureManager.log(
-                                        "VideoPlayer",
-                                        "audio retry#$attempt aid=$aid mute=$mute codec=$codec",
-                                        "info",
-                                    )
-                                    if (aid != null && mute != "yes" && !codec.isNullOrBlank()) return@launch
+                                if (eid == MPVLib.MPV_EVENT_FILE_LOADED) {
+                                    repeat(6) { attempt ->
+                                        delay(500L * (attempt + 1))
+                                        if (!isActive) return@launch
+                                        if (!state.config.muted && !state.isMuted) {
+                                            resetSharedMpvAudioForContent()
+                                        }
+                                        applyMpvAudioOutput(state)
+                                        val aid = ensureMpvAudioTrackSelected(state)
+                                        val muteFlag = runCatching { MPVLib.getPropertyBoolean("mute") }.getOrNull()
+                                        val codec = runCatching { MPVLib.getPropertyString("audio-codec") }.getOrNull()
+                                        val ao = runCatching { MPVLib.getPropertyString("current-ao") }.getOrNull()
+                                        DebugCaptureManager.log(
+                                            "VideoPlayer",
+                                            "audio retry#$attempt aid=$aid mute=$muteFlag codec=$codec ao=$ao",
+                                            "info",
+                                        )
+                                        if (aid != null && muteFlag != true && !codec.isNullOrBlank()) {
+                                            return@launch
+                                        }
+                                        // Last resort: cycle audio tracks if demuxer attached a silent path.
+                                        if (attempt >= 2) {
+                                            runCatching { MPVLib.command(arrayOf("cycle", "audio")) }
+                                        }
+                                    }
                                 }
                             }
 
-                            // Always re-apply softsubs after open. Early allSubUrls pushes often
-                            // run before demux is ready (anikoto-m3 lostproject VTT + long buffer).
-                            val pendingSubs = state.allSubUrls
-                            val lastSubs = state.lastAppliedSubUrls
-                            val subsToLoad = when {
-                                !pendingSubs.isNullOrEmpty() -> pendingSubs
-                                !lastSubs.isNullOrEmpty() -> lastSubs
-                                else -> null
-                            }
-                            if (!subsToLoad.isNullOrEmpty()) {
-                                state.lastAppliedSubUrls = subsToLoad
-                                val subHeaders = state.config.headers ?: emptyMap()
-                                coroutineScope.launch(Dispatchers.IO) {
-                                    delay(200)
-                                    if (!isActive) return@launch
-                                    addExternalSubtitles(state, subsToLoad, subHeaders)
+                            if (eid == MPVLib.MPV_EVENT_FILE_LOADED) {
+                                // Always re-apply softsubs after open. Early allSubUrls pushes often
+                                // run before demux is ready (anikoto-m3 lostproject VTT + long buffer).
+                                val pendingSubs = state.allSubUrls
+                                val lastSubs = state.lastAppliedSubUrls
+                                val subsToLoad = when {
+                                    !pendingSubs.isNullOrEmpty() -> pendingSubs
+                                    !lastSubs.isNullOrEmpty() -> lastSubs
+                                    else -> null
                                 }
-                            }
-                            state.allSubUrls = null
+                                if (!subsToLoad.isNullOrEmpty()) {
+                                    state.lastAppliedSubUrls = subsToLoad
+                                    val subHeaders = state.config.headers ?: emptyMap()
+                                    coroutineScope.launch(Dispatchers.IO) {
+                                        delay(200)
+                                        if (!isActive) return@launch
+                                        addExternalSubtitles(state, subsToLoad, subHeaders)
+                                    }
+                                }
+                                state.allSubUrls = null
 
-                            if (state.config.hwdec != "no" && !retriedWithSoftwareDecode.value) {
-                                coroutineScope.launch(Dispatchers.IO) {
-                                    delay(3500)
-                                    if (!isActive || retriedWithSoftwareDecode.value) return@launch
-                                    val currentPath = runCatching { MPVLib.getPropertyString("path") }.getOrNull()
-                                    if (currentPath != resolvedUrl) return@launch
-                                    val before = runCatching { MPVLib.getPropertyDouble("time-pos") }.getOrNull() ?: 0.0
-                                    delay(1200)
-                                    val after = runCatching { MPVLib.getPropertyDouble("time-pos") }.getOrNull() ?: before
-                                    val videoHeight = runCatching { MPVLib.getPropertyInt("video-params/h") }.getOrNull() ?: 0
-                                    val videoAspect = runCatching { MPVLib.getPropertyDouble("video-params/aspect") }.getOrNull() ?: 0.0
-                                    val voConfigured = runCatching { MPVLib.getPropertyString("vo-configured") }.getOrNull()
-                                    val playbackAdvanced = after > before + 0.5
-                                    val noVideoOutput = videoHeight <= 0 && videoAspect <= 0.0 && voConfigured != "yes"
-                                    if (playbackAdvanced && noVideoOutput) {
-                                        retriedWithSoftwareDecode.value = true
-                                        val resumeAt = after.coerceAtLeast(state.position).coerceAtLeast(0.0)
-                                        println("[VideoPlayerSurface] Video output missing while audio advances; retrying with hwdec=no")
-                                        MPVLib.command(arrayOf<String>("stop"))
-                                        MPVLib.setOptionString("hwdec", "no")
-                                        MPVLib.setOptionString("vf", "format=yuv420p")
-                                        MPVLib.setOptionString("start", resumeAt.toString())
-                                        MPVLib.command(arrayOf<String>("loadfile", resolvedUrl))
+                                if (state.config.hwdec != "no" && !retriedWithSoftwareDecode.value) {
+                                    coroutineScope.launch(Dispatchers.IO) {
+                                        delay(3500)
+                                        if (!isActive || retriedWithSoftwareDecode.value) return@launch
+                                        val currentPath = runCatching { MPVLib.getPropertyString("path") }.getOrNull()
+                                        if (currentPath != resolvedUrl) return@launch
+                                        val before = runCatching { MPVLib.getPropertyDouble("time-pos") }.getOrNull() ?: 0.0
+                                        delay(1200)
+                                        val after = runCatching { MPVLib.getPropertyDouble("time-pos") }.getOrNull() ?: before
+                                        val videoHeight = runCatching { MPVLib.getPropertyInt("video-params/h") }.getOrNull() ?: 0
+                                        val videoAspect = runCatching { MPVLib.getPropertyDouble("video-params/aspect") }.getOrNull() ?: 0.0
+                                        val voConfigured = runCatching { MPVLib.getPropertyString("vo-configured") }.getOrNull()
+                                        val playbackAdvanced = after > before + 0.5
+                                        val noVideoOutput = videoHeight <= 0 && videoAspect <= 0.0 && voConfigured != "yes"
+                                        if (playbackAdvanced && noVideoOutput) {
+                                            retriedWithSoftwareDecode.value = true
+                                            val resumeAt = after.coerceAtLeast(state.position).coerceAtLeast(0.0)
+                                            println("[VideoPlayerSurface] Video output missing while audio advances; retrying with hwdec=no")
+                                            MPVLib.command(arrayOf<String>("stop"))
+                                            MPVLib.setOptionString("hwdec", "no")
+                                            MPVLib.setOptionString("vf", "format=yuv420p")
+                                            MPVLib.setOptionString("start", resumeAt.toString())
+                                            MPVLib.command(arrayOf<String>("loadfile", resolvedUrl))
+                                        }
                                     }
                                 }
                             }
@@ -825,22 +907,43 @@ actual fun VideoPlayerSurface(
         if (state.isRemoteCasting) {
             // Cast owns playback — keep local mpv paused so audio does not double-play.
             withContext(Dispatchers.IO) {
-                runCatching { MPVLib.setOptionString("pause", "yes") }
+                runCatching { MPVLib.setPropertyBoolean("pause", true) }
+                runCatching { MPVLib.command(arrayOf("set", "pause", "yes")) }
             }
             return@LaunchedEffect
         }
         state.isPaused = state.pauseRequested
         withContext(Dispatchers.IO) {
-            MPVLib.setOptionString("pause", if (state.pauseRequested) "yes" else "no")
+            runCatching { MPVLib.setPropertyBoolean("pause", state.pauseRequested) }
+            runCatching { MPVLib.command(arrayOf("set", "pause", if (state.pauseRequested) "yes" else "no")) }
         }
         // Tell the MediaSession about the new state immediately, so Android knows
         // the player is paused and the earphone "play" button fires instantly next time.
         mediaSessionManager.notifyStateChanged()
     }
 
-    LaunchedEffect(state.isMuted, state.volume) {
+    LaunchedEffect(state.isMuted, state.volume, state.hasLoadedMedia) {
         withContext(Dispatchers.IO) {
             applyMpvAudioOutput(state)
+            if (state.hasLoadedMedia && !state.isMuted && !state.config.muted) {
+                ensureMpvAudioTrackSelected(state)
+            }
+        }
+    }
+
+    // Continuous audio health check for the first ~8s after open (sticky mute / late aid).
+    LaunchedEffect(resolvedUrl, state.hasLoadedMedia) {
+        if (!state.hasLoadedMedia || state.config.muted) return@LaunchedEffect
+        repeat(8) {
+            delay(1000)
+            if (!isActive) return@LaunchedEffect
+            withContext(Dispatchers.IO) {
+                if (!state.isMuted && !state.config.muted) {
+                    resetSharedMpvAudioForContent()
+                    applyMpvAudioOutput(state)
+                    ensureMpvAudioTrackSelected(state)
+                }
+            }
         }
     }
 

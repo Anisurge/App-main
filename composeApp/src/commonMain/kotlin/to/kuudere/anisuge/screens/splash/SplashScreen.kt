@@ -38,13 +38,15 @@ fun SplashScreen(
     val status by viewModel.status.collectAsState()
     var videoFinished by remember { mutableStateOf(false) }
 
+    // Do NOT use muted=true on the shared Android MPV core — mute sticks across navigation
+    // and silent-watch bugs (anikoto-m3 etc.). Silence splash with volume=0 instead.
     val playerState = rememberVideoPlayerState(
         url          = "composeResources/anisurge.composeapp.generated.resources/drawable/splash.mp4",
         loop         = false,
-        muted        = true,
+        muted        = false,
         showControls = false,
         enableSubs   = false,
-    )
+    ).also { it.volume = 0.0 }
 
     LaunchedEffect(Unit) {
         delay(1500)

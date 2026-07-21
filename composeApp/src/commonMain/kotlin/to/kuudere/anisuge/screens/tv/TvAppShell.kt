@@ -1,5 +1,6 @@
 package com.r3ap3redit.anisurgex.screens.tv
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
@@ -65,6 +66,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import anisurge.composeapp.generated.resources.Res
+import anisurge.composeapp.generated.resources.logo
 import coil3.compose.AsyncImage
 import com.r3ap3redit.anisurgex.data.models.AnimeItem
 import com.r3ap3redit.anisurgex.data.models.RowId
@@ -77,6 +80,7 @@ import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.ui.AnimeCard
 import com.r3ap3redit.anisurgex.ui.TvTheme
 import com.r3ap3redit.anisurgex.ui.tvFocusableClick
+import org.jetbrains.compose.resources.painterResource
 
 private enum class TvTab {
     Home,
@@ -249,13 +253,24 @@ private fun TvRail(
             verticalArrangement = Arrangement.spacedBy(TvTheme.railGap),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(
-                text = "A",
-                color = AppColors.accent,
-                fontSize = 22.sp,
-                fontWeight = FontWeight.Black,
-                modifier = Modifier.padding(bottom = 16.dp),
-            )
+            // App mark — square logo fits the slim rail (not a letter placeholder).
+            Box(
+                modifier = Modifier
+                    .padding(bottom = 14.dp)
+                    .size(48.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Color.White.copy(alpha = 0.08f))
+                    .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(14.dp))
+                    .padding(6.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Image(
+                    painter = painterResource(Res.drawable.logo),
+                    contentDescription = "Anisurge",
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Fit,
+                )
+            }
 
             TvRailIconButton(
                 label = "Home",

@@ -158,12 +158,18 @@ internal class MpvPlayer(
     /** Runtime mute/volume (properties — not pre-init options). Respects UI mute state. */
     private fun ensureDesktopAudioAfterLoad(mpv: LibMpv, handle: Pointer) {
         val wantMute = config.muted || state.isMuted
+        var vol = state.volume.toInt().coerceIn(0, 130)
+        // Content must not inherit volume=0 from a silent splash-style session.
+        if (!wantMute && vol < 1) {
+            vol = 100
+            state.volume = 100.0
+        }
         mpv.mpv_set_property_string(handle, "mute", if (wantMute) "yes" else "no")
-        mpv.mpv_set_property_string(
-            handle,
-            "volume",
-            state.volume.toInt().coerceIn(0, 130).toString(),
-        )
+        mpv.mpv_set_property_string(handle, "volume", vol.toString())
+        if (!wantMute) {
+            // Re-assert in case mute stuck as flag.
+            mpv.mpv_set_property_string(handle, "mute", "no")
+        }
     }
 
     /**

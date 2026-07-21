@@ -98,6 +98,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import anisurge.composeapp.generated.resources.Res
+import anisurge.composeapp.generated.resources.logo
 import anisurge.composeapp.generated.resources.logo_txt
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.painterResource
@@ -283,12 +284,34 @@ private fun TvPasswordAuthLayout(state: AuthUiState, viewModel: AuthViewModel) {
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                    Image(
-                        painter = painterResource(Res.drawable.logo_txt),
-                        contentDescription = "Anisuge",
-                        modifier = Modifier.height(56.dp),
-                        contentScale = ContentScale.Fit,
-                    )
+                    // Mark + wordmark — logo_txt alone often crops poorly at 10-foot size.
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(56.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(Color.White.copy(alpha = 0.10f))
+                                .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(16.dp))
+                                .padding(8.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Image(
+                                painter = painterResource(Res.drawable.logo),
+                                contentDescription = null,
+                                modifier = Modifier.fillMaxSize(),
+                                contentScale = ContentScale.Fit,
+                            )
+                        }
+                        Image(
+                            painter = painterResource(Res.drawable.logo_txt),
+                            contentDescription = "Anisurge",
+                            modifier = Modifier.height(44.dp).widthIn(max = 280.dp),
+                            contentScale = ContentScale.Fit,
+                        )
+                    }
                     Text(
                         text = "Stream, Discover &\nWatch Together",
                         color = Color.White,
@@ -333,7 +356,7 @@ private fun TvPasswordAuthLayout(state: AuthUiState, viewModel: AuthViewModel) {
                                         Color.White.copy(alpha = 0.12f),
                                         RoundedCornerShape(12.dp),
                                     ),
-                                error = painterResource(Res.drawable.logo_txt),
+                                error = painterResource(Res.drawable.logo),
                             )
                         }
                     }

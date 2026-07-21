@@ -1084,6 +1084,13 @@ class WatchViewModel(
                             ?: qualities.firstOrNull()?.first
                             ?: "Auto"
 
+                    // anikoto-m3 / aniko-sc: after master→ladder expand, play the concrete media
+                    // playlist (e.g. 1080p) instead of Auto master — more reliable A/V attach in mpv.
+                    com.r3ap3redit.anisurgex.utils.HlsPngTsStrip.isAnikotoFamilyServer(apiSource) ->
+                        qualities.firstOrNull { !it.first.equals("Auto", ignoreCase = true) }?.first
+                            ?: qualities.firstOrNull()?.first
+                            ?: "Auto"
+
                     else -> qualities.firstOrNull()?.first ?: "Auto"
                 }
                 pendingQualitySelection = null
