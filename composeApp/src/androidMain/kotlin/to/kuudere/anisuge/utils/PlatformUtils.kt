@@ -166,7 +166,6 @@ private fun listFilesystemSiblingSubtitles(videoPath: String): List<String> {
 
 private fun listMediaStoreSiblingSubtitles(videoContentUri: String): List<String> {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-        // Rare content:// pre-Q path — fall back to DocumentFile list if possible
         return try {
             val parent = videoContentUri.substringBeforeLast('/')
             KmpFileSystem.listDir(parent)
@@ -183,54 +182,58 @@ private fun listMediaStoreSiblingSubtitles(videoContentUri: String): List<String
         MediaStore.MediaColumns.RELATIVE_PATH,
         MediaStore.MediaColumns._ID,
     )
-    val relativePath = resolver.query(uri, projection, null, null, null)?.use { c ->
+    val relativePathRaw = resolver.query(uri, projection, null, null, null)?.use { c ->
         if (!c.moveToFirst()) return emptyList()
         val pathIdx = c.getColumnIndex(MediaStore.MediaColumns.RELATIVE_PATH)
         if (pathIdx < 0) return emptyList()
         c.getString(pathIdx)
     } ?: return emptyList()
 
-    // Same folder as the episode video under Downloads/Anisurge/...
-    val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
-    val sel = "${MediaStore.MediaColumns.RELATIVE_PATH}=?"
+    // OEMs store RELATIVE_PATH with or without trailing slash — try both + LIKE prefix.
+    val base = relativePathRaw.trimEnd('/')
+    val pathVariants = listOfNotNull(
+        relativePathRaw,
+        base,
+        if (base.isNotEmpty()) "$base/" else null,
+    ).distinct()
+
     val found = mutableListOf<String>()
-    resolver.query(
-        collection,
-        arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME),
-        sel,
-        arrayOf(relativePath),
-        null,
-    )?.use { c ->
-        val idIdx = c.getColumnIndexOrThrow(MediaStore.MediaColumns._ID)
-        val nameIdx = c.getColumnIndexOrThrow(MediaStore.MediaColumns.DISPLAY_NAME)
-        while (c.moveToNext()) {
-            val name = c.getString(nameIdx) ?: continue
-            if (!isSubtitleFileName(name)) continue
-            val id = c.getLong(idIdx)
-            found += Uri.withAppendedPath(collection, id.toString()).toString()
-        }
-    }
-    // Also try Files collection (some devices store VTT there)
-    if (found.isEmpty()) {
-        val files = MediaStore.Files.getContentUri("external")
-        resolver.query(
-            files,
-            arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME),
-            sel,
-            arrayOf(relativePath),
-            null,
-        )?.use { c ->
-            val idIdx = c.getColumnIndexOrThrow(MediaStore.MediaColumns._ID)
-            val nameIdx = c.getColumnIndexOrThrow(MediaStore.MediaColumns.DISPLAY_NAME)
-            while (c.moveToNext()) {
-                val name = c.getString(nameIdx) ?: continue
-                if (!isSubtitleFileName(name)) continue
-                val id = c.getLong(idIdx)
-                found += ContentUris.withAppendedId(files, id).toString()
+    fun queryCollection(collection: Uri, exact: Boolean) {
+        pathVariants.forEach { rel ->
+            val sel = if (exact) {
+                "${MediaStore.MediaColumns.RELATIVE_PATH}=?"
+            } else {
+                "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ?"
+            }
+            val args = if (exact) arrayOf(rel) else arrayOf("${rel.trimEnd('/')}%")
+            resolver.query(
+                collection,
+                arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME),
+                sel,
+                args,
+                null,
+            )?.use { c ->
+                val idIdx = c.getColumnIndexOrThrow(MediaStore.MediaColumns._ID)
+                val nameIdx = c.getColumnIndexOrThrow(MediaStore.MediaColumns.DISPLAY_NAME)
+                while (c.moveToNext()) {
+                    val name = c.getString(nameIdx) ?: continue
+                    if (!isSubtitleFileName(name)) continue
+                    val id = c.getLong(idIdx)
+                    found += ContentUris.withAppendedId(collection, id).toString()
+                }
             }
         }
     }
-    println("[OfflineSubs] MediaStore siblings under '$relativePath': ${found.size}")
+
+    val downloads = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+    queryCollection(downloads, exact = true)
+    if (found.isEmpty()) queryCollection(downloads, exact = false)
+    if (found.isEmpty()) {
+        val files = MediaStore.Files.getContentUri("external")
+        queryCollection(files, exact = true)
+        if (found.isEmpty()) queryCollection(files, exact = false)
+    }
+    println("[OfflineSubs] MediaStore siblings under '$relativePathRaw': ${found.size}")
     return found.distinct()
 }
 
@@ -246,15 +249,25 @@ actual fun publishCompletedDownloadFile(
     if (!tempFile.exists() || tempFile.length() == 0L) return null
     val safeId = animeId.replace("[^A-Za-z0-9]".toRegex(), "_")
     val relativeDir = "$safeId/ep_$episodeNumber"
+    val isSubtitle = isSubtitleFileName(fileName) ||
+        mimeType.startsWith("text/") ||
+        mimeType.contains("subrip") ||
+        mimeType == "application/x-subrip"
 
     return try {
         when {
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q -> {
-                publishToMediaStoreDownloads(tempFile, fileName, mimeType, safeId, episodeNumber)
+                // Video → MediaStore Downloads. Subs often fail OEM MIME filters there —
+                // try MediaStore first, then always-writable app offline folder.
+                val media = publishToMediaStoreDownloads(
+                    tempFile, fileName, mimeType, safeId, episodeNumber,
+                    isSubtitle = isSubtitle,
+                )
+                media ?: publishToAppOfflineFolder(tempFile, fileName, safeId, episodeNumber)
             }
 
             downloadRoot.startsWith("content://") -> {
-                null
+                publishToAppOfflineFolder(tempFile, fileName, safeId, episodeNumber)
             }
 
             downloadRoot.isBlank() || isSharedExternalStoragePath(downloadRoot) -> {
@@ -262,6 +275,7 @@ actual fun publishCompletedDownloadFile(
                 destFile.parentFile?.mkdirs()
                 tempFile.copyTo(destFile, overwrite = true)
                 destFile.takeIf { it.exists() && it.length() > 0L }?.absolutePath
+                    ?: publishToAppOfflineFolder(tempFile, fileName, safeId, episodeNumber)
             }
 
             else -> {
@@ -270,10 +284,32 @@ actual fun publishCompletedDownloadFile(
                 destFile.parentFile?.mkdirs()
                 tempFile.copyTo(destFile, overwrite = true)
                 destFile.takeIf { it.exists() && it.length() > 0L }?.absolutePath
+                    ?: publishToAppOfflineFolder(tempFile, fileName, safeId, episodeNumber)
             }
         }
     } catch (e: Exception) {
         e.printStackTrace()
+        publishToAppOfflineFolder(tempFile, fileName, safeId, episodeNumber)
+    }
+}
+
+/** Always-writable location so offline subs survive when MediaStore rejects VTT/SRT/ASS. */
+private fun publishToAppOfflineFolder(
+    tempFile: File,
+    fileName: String,
+    safeAnimeId: String,
+    episodeNumber: Int,
+): String? {
+    return try {
+        val base = androidAppContext.getExternalFilesDir(null)
+            ?: androidAppContext.filesDir
+        val dir = File(base, "offline/$safeAnimeId/ep_$episodeNumber")
+        if (!dir.exists()) dir.mkdirs()
+        val dest = File(dir, fileName)
+        tempFile.copyTo(dest, overwrite = true)
+        dest.takeIf { it.exists() && it.length() > 0L }?.absolutePath
+    } catch (e: Exception) {
+        println("[Download] app offline folder publish failed: ${e.message}")
         null
     }
 }
@@ -284,16 +320,38 @@ private fun publishToMediaStoreDownloads(
     mimeType: String,
     safeAnimeId: String,
     episodeNumber: Int,
+    isSubtitle: Boolean = false,
 ): String? {
-    val relativePath = "${Environment.DIRECTORY_DOWNLOADS}/Anisurge/$safeAnimeId/ep_$episodeNumber"
-    val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+    // Trailing slash matches what listMediaStoreSiblingSubtitles queries for.
+    val relativePath = "${Environment.DIRECTORY_DOWNLOADS}/Anisurge/$safeAnimeId/ep_$episodeNumber/"
+    val collection = if (isSubtitle) {
+        // Some OEMs reject non-video rows in Downloads — try Files for sidecars.
+        MediaStore.Files.getContentUri("external")
+    } else {
+        MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+    }
     val values = ContentValues().apply {
         put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
         put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
         put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath)
         put(MediaStore.MediaColumns.IS_PENDING, 1)
     }
-    val uri = androidAppContext.contentResolver.insert(collection, values) ?: return null
+    val uri = try {
+        androidAppContext.contentResolver.insert(collection, values)
+    } catch (e: Exception) {
+        println("[Download] MediaStore insert failed ($fileName): ${e.message}")
+        null
+    } ?: if (isSubtitle) {
+        // Retry Downloads collection for subs
+        val dl = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        try {
+            androidAppContext.contentResolver.insert(dl, values)
+        } catch (_: Exception) {
+            null
+        }
+    } else {
+        null
+    } ?: return null
     return try {
         androidAppContext.contentResolver.openOutputStream(uri)?.use { out ->
             tempFile.inputStream().use { input -> input.copyTo(out) }
@@ -559,7 +617,6 @@ actual suspend fun muxToMkv(
         if (!exportOk && localVideoInput) {
             val realVideo = resolveContentUriToFilePath(videoPath)
             val realAudio = audioPath?.let { resolveContentUriToFilePath(it) }
-            val realSubs = subtitles.map { (p, l) -> resolveContentUriToFilePath(p) to l }
 
             // Local file: just copy directly. Media3 Transformer re-demuxes via
             // MediaCodec which is very slow for already-downloaded TS segments.
@@ -567,10 +624,30 @@ actual suspend fun muxToMkv(
             exportOk = finalizeLocalDownload(realVideo, realAudio, tempOutputPath)
         }
 
+        // Remote HLS / FFmpeg failed but we may still have a local segment dump from the
+        // download step (preferLocalTsRemux path). Try local finalize as last resort.
+        if (!exportOk) {
+            val localCandidate = listOfNotNull(
+                videoPath.takeIf { !it.startsWith("http", ignoreCase = true) },
+                // common work-dir names written by DownloadManager
+            ).firstOrNull { p ->
+                val f = File(resolveContentUriToFilePath(p))
+                f.exists() && f.length() > 1024L
+            }
+            if (localCandidate != null) {
+                println("[Download] remote export failed — falling back to local copy of $localCandidate")
+                exportOk = finalizeLocalDownload(
+                    resolveContentUriToFilePath(localCandidate),
+                    audioPath?.let { resolveContentUriToFilePath(it) },
+                    tempOutputPath,
+                )
+            }
+        }
+
         if (!exportOk) {
             println("[Download] mux/export failed for host=${
                 masterPlaylistUrl?.substringAfter("://")?.substringBefore('/')
-            }")
+            } videoPath=${videoPath.take(80)}")
             tempFile.delete()
             return@withContext false
         }

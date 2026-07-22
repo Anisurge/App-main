@@ -976,7 +976,7 @@ object DownloadManager {
 
         val publishedSidecars = sidecarPaths.mapNotNull { sidecar ->
             val name = sidecar.substringAfterLast('/').ifBlank { "subtitle.vtt" }
-            publishCompletedDownloadFile(
+            val published = publishCompletedDownloadFile(
                 tempPath = sidecar,
                 fileName = name,
                 mimeType = subtitleMimeType(name),
@@ -984,9 +984,23 @@ object DownloadManager {
                 episodeNumber = task.episodeNumber,
                 downloadRoot = downloadRoot,
             )
+            if (published == null) {
+                downloadLog(taskId, "subtitle publish failed for $name — keeping work path if readable")
+            }
+            published
+        }.ifEmpty {
+            // Last resort: keep absolute work-dir paths so offline playback can still load them
+            // before workDir cleanup (Android app offline folder should usually succeed).
+            sidecarPaths.filter { fileSize(it) > 0L }
         }
 
-        task.workDir?.let { deleteDownloadWorkDirectory(it) }
+        // Only wipe work dir after video is published; keep if we still depend on work paths.
+        val workDirStillNeeded = publishedSidecars.any { p ->
+            task.workDir?.let { wd -> p.startsWith(wd) } == true
+        }
+        if (!workDirStillNeeded) {
+            task.workDir?.let { deleteDownloadWorkDirectory(it) }
+        }
 
         updateTask(taskId) {
             it.copy(
@@ -999,8 +1013,13 @@ object DownloadManager {
                 downloadSpeed = "",
                 eta = "",
                 job = null,
+                workDir = if (workDirStillNeeded) it.workDir else null,
             )
         }
+        downloadLog(
+            taskId,
+            "complete video=$publishedVideo sidecars=${publishedSidecars.size}/${sidecarPaths.size}",
+        )
     }
 
     private fun buildCompletedFileName(title: String, episodeNumber: Int, extension: String): String {

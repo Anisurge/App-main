@@ -1784,33 +1784,33 @@ private fun WatchEpisodeActionButton(
     val activeProgress = progress?.takeIf { it in 0f..1f && it < 1f }
     Box(
         modifier = modifier
-            .height(if (compact) 36.dp else 40.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .border(1.dp, AppColors.border, RoundedCornerShape(8.dp))
+            .height(if (compact) 40.dp else 44.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .border(1.dp, AppColors.border.copy(alpha = 0.75f), RoundedCornerShape(12.dp))
             .clickable(onClick = onClick),
     ) {
         Box(
             modifier = Modifier
                 .matchParentSize()
-                .background(AppColors.surface),
+                .background(AppColors.surfaceVariant.copy(alpha = 0.55f)),
         )
         activeProgress?.let { fraction ->
             Box(
                 modifier = Modifier
                     .matchParentSize()
-                    .background(AppColors.accent.copy(alpha = 0.28f))
+                    .background(AppColors.accent.copy(alpha = 0.18f)),
             )
             Box(
                 modifier = Modifier
                     .fillMaxHeight()
                     .fillMaxWidth(fraction.coerceIn(0f, 1f))
-                    .background(AppColors.accent.copy(alpha = 0.42f)),
+                    .background(AppColors.accent.copy(alpha = 0.38f)),
             )
         }
         Row(
             modifier = Modifier
                 .matchParentSize()
-                .padding(horizontal = if (compact) 10.dp else 12.dp),
+                .padding(horizontal = if (compact) 12.dp else 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
         ) {

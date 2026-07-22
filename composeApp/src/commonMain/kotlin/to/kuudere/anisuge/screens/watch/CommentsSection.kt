@@ -429,24 +429,29 @@ fun CommentsSection(
     // ── UI ───────────────────────────────────────────────────────────────────
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().background(BgBlack)) {
-            // ── Header with sort tabs ────────────────────────────────────────────
+            // ── Header ───────────────────────────────────────────────────────────
             Row(
-                Modifier.fillMaxWidth().background(BgBlack)
-                    .border(0.dp, Color.Transparent) // keeps structure
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically
+                Modifier
+                    .fillMaxWidth()
+                    .background(BgBlack)
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    "COMMENTS",
-                    color = TextPrimary,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 15.sp,
-                    letterSpacing = 0.8.sp
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(totalComments.toString(), color = TextMuted, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                Spacer(Modifier.weight(1f))
-                // Sort Dropdown for compact mobile UI
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        "Comments",
+                        color = TextPrimary,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 17.sp,
+                        letterSpacing = (-0.2).sp,
+                    )
+                    Text(
+                        "$totalComments",
+                        color = TextMuted,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                }
                 var sortMenuExpanded by remember { mutableStateOf(false) }
                 val sortLabels = listOf("best" to "Best", "newest" to "Newest", "oldest" to "Oldest")
                 val activeLabel = sortLabels.find { it.first == sortBy }?.second ?: "Newest"
@@ -454,137 +459,111 @@ fun CommentsSection(
                 Box {
                     Row(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
+                            .clip(RoundedCornerShape(999.dp))
                             .background(BgCard)
+                            .border(1.dp, BorderSub.copy(alpha = 0.5f), RoundedCornerShape(999.dp))
                             .clickable { sortMenuExpanded = true }
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                            .padding(horizontal = 12.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         if (isLoading) {
                             CircularProgressIndicator(Modifier.size(10.dp), color = Color.White, strokeWidth = 1.5.dp)
                             Spacer(Modifier.width(6.dp))
                         }
                         Text(activeLabel, color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                        Spacer(Modifier.width(4.dp))
+                        Spacer(Modifier.width(2.dp))
                         Icon(
                             Icons.Default.KeyboardArrowDown,
-                            contentDescription = "Sort Options",
+                            contentDescription = "Sort",
                             tint = TextMuted,
-                            modifier = Modifier.size(14.dp)
+                            modifier = Modifier.size(14.dp),
                         )
                     }
 
                     DropdownMenu(
                         expanded = sortMenuExpanded,
                         onDismissRequest = { sortMenuExpanded = false },
-                        modifier = Modifier.background(BgDark).border(1.dp, BorderSub, RoundedCornerShape(8.dp))
+                        modifier = Modifier.background(BgDark).border(1.dp, BorderSub, RoundedCornerShape(10.dp)),
                     ) {
                         sortLabels.forEach { (key, label) ->
                             val active = sortBy == key
                             DropdownMenuItem(
                                 text = {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(
-                                            label,
-                                            color = if (active) AccentRed else TextPrimary,
-                                            fontSize = 13.sp,
-                                            fontWeight = if (active) FontWeight.Bold else FontWeight.Normal
-                                        )
-                                        if (active) {
-                                            Spacer(Modifier.width(16.dp))
-                                            Icon(
-                                                Icons.Default.Check,
-                                                contentDescription = null,
-                                                tint = AccentRed,
-                                                modifier = Modifier.size(14.dp)
-                                            )
-                                        }
-                                    }
+                                    Text(
+                                        label,
+                                        color = if (active) AccentRed else TextPrimary,
+                                        fontSize = 13.sp,
+                                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                                    )
                                 },
                                 onClick = {
                                     if (sortBy != key) sortBy = key
                                     sortMenuExpanded = false
-                                }
+                                },
                             )
                         }
                     }
                 }
-                Spacer(Modifier.width(8.dp))
-                IconButton(onClick = onClose, modifier = Modifier.size(28.dp)) {
-                    Icon(Icons.Default.Close, contentDescription = "Close", tint = Color.LightGray)
+                Spacer(Modifier.width(6.dp))
+                IconButton(onClick = onClose, modifier = Modifier.size(32.dp)) {
+                    Icon(Icons.Default.Close, contentDescription = "Close", tint = TextMuted)
                 }
             }
-            // Divider
-            Box(Modifier.fillMaxWidth().height(1.dp).background(BorderLine.copy(alpha = 0.5f)))
+            Box(Modifier.fillMaxWidth().height(1.dp).background(BorderLine.copy(alpha = 0.4f)))
 
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = 24.dp)
+                contentPadding = PaddingValues(bottom = 24.dp),
             ) {
-                // ── Encouraging prompt + comment input ───────────────────────────
                 item {
-                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        // Encouraging message
-                        Box(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
-                                .background(BgCard).padding(12.dp)
-                        ) {
-                            Text(
-                                "If you don't mind, please leave a comment and share your thoughts — it will make the website even more lively! Many people are eager to read your comments! 😊",
-                                color = TextSec, fontSize = 12.sp, lineHeight = 17.sp
-                            )
-                        }
-
-                        // Comment count row
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("$totalComments comments", color = TextMuted, fontSize = 12.sp)
-                        }
-
+                    Column(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
                         // Input area
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
                             ProfileAvatar(
                                 url = userPfp,
-                                modifier = Modifier.size(32.dp),
+                                modifier = Modifier.size(34.dp),
                             )
 
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                // Use InteractionSource to reliably detect focus on the TextField
                                 val rootTfInteraction = remember { MutableInteractionSource() }
                                 val rootTfFocused by rootTfInteraction.collectIsFocusedAsState()
                                 LaunchedEffect(rootTfFocused) { if (rootTfFocused) rootFocused = true }
 
-                                // Textarea
                                 Box(
-                                    Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
-                                        .border(1.dp, BorderSub.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
-                                        .background(BgInput.copy(alpha = 0.5f))
-                                        .padding(horizontal = 12.dp, vertical = 10.dp)
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .border(1.dp, BorderSub.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+                                        .background(BgInput.copy(alpha = 0.55f))
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
                                 ) {
                                     BasicTextField(
                                         value = rootText,
                                         onValueChange = { rootText = it },
                                         textStyle = TextStyle(
                                             color = TextPrimary,
-                                            fontSize = 13.sp,
-                                            lineHeight = 18.sp
+                                            fontSize = 14.sp,
+                                            lineHeight = 19.sp,
                                         ),
                                         cursorBrush = SolidColor(AccentRed),
                                         interactionSource = rootTfInteraction,
-                                        modifier = Modifier.fillMaxWidth()
-                                            .defaultMinSize(minHeight = if (rootFocused) 80.dp else 38.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .defaultMinSize(minHeight = if (rootFocused) 72.dp else 36.dp),
                                         decorationBox = { inner ->
-                                            if (rootText.isEmpty()) Text(
-                                                "Write your comment...",
-                                                color = TextMuted,
-                                                fontSize = 13.sp
-                                            )
+                                            if (rootText.isEmpty()) {
+                                                Text(
+                                                    "Share your thoughts…",
+                                                    color = TextMuted,
+                                                    fontSize = 14.sp,
+                                                )
+                                            }
                                             inner()
-                                        }
+                                        },
                                     )
                                 }
 

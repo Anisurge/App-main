@@ -539,145 +539,180 @@ fun DownloadEpisodeDialog(
             (isSeasonBatch || !selectedM3u8.isNullOrBlank()) &&
             !selectedQualityIsDash
 
+    fun startDownloadFlow() {
+        println("[DownloadDialog] start subDub=$selectedSubDub server=$selectedServer canDownload=$canDownload")
+        val task = currentTask
+        if (task != null && task.status.startsWith("Failed")) {
+            // Clear failed entry so a fresh job can start (AGENTS: no stalled resume UX)
+            com.r3ap3redit.anisurgex.utils.DownloadManager.removeTask(task.id)
+        } else if (task != null) {
+            if (!com.r3ap3redit.anisurgex.utils.hasNotificationPermission()) {
+                shouldRequestNotificationPermission = true
+            } else {
+                onDismiss()
+            }
+            return
+        }
+        val needsSaf = !fixedAndroidDownloadPath &&
+            com.r3ap3redit.anisurgex.utils.downloadPathRequiresSafPicker(downloadPath)
+        if (needsSaf) {
+            pendingDownloadParams = selectedServer to selectedDownloadHeaders
+            launchDirectoryPicker()
+            return
+        }
+        if (!com.r3ap3redit.anisurgex.utils.hasStoragePermission()) {
+            pendingDownloadParams = selectedServer to selectedDownloadHeaders
+            shouldRequestStoragePermission = true
+            return
+        }
+        if (!com.r3ap3redit.anisurgex.utils.hasNotificationPermission()) {
+            pendingDownloadParams = selectedServer to selectedDownloadHeaders
+            shouldRequestNotificationPermission = true
+            return
+        }
+        onStartDownload(
+            selectedServer,
+            selectedSubtitleLabels.toList(),
+            selectedAudioLang,
+            true,
+            selectedDownloadHeaders,
+            if (isSeasonBatch) null else selectedM3u8,
+            selectedSubDub == "dub",
+            selectedSubtitleTracksForDownload(),
+        )
+    }
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = AppColors.surface,
-        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
-        dragHandle = { BottomSheetDefaults.DragHandle(color = AppColors.border) }
+        containerColor = Color(0xFF121214),
+        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+        dragHandle = {
+            Box(
+                Modifier
+                    .padding(top = 10.dp, bottom = 4.dp)
+                    .size(width = 36.dp, height = 4.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(Color.White.copy(alpha = 0.18f)),
+            )
+        },
     ) {
         val scrollState = rememberScrollState()
+        val hasStreamData =
+            selectedSubDub != null && selectedServer.isNotBlank() && !isLoadingSubs && availableQualities.isNotEmpty()
+        val isFinished = currentTask?.status == "Finished" ||
+            (currentTask != null && com.r3ap3redit.anisurgex.utils.DownloadManager.isDownloadFinished(currentTask.status))
+        val isFailed = currentTask?.status?.startsWith("Failed") == true
+        val isActive = currentTask != null && !isFinished && !isFailed
+
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(scrollState)
-                .padding(horizontal = 24.dp)
-                .padding(bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
-            Text(
-                text = if (isSeasonBatch) "Download ${batchEpisodeCount.coerceAtLeast(1)} episodes" else strings.downloadEpisode(
-                    episodeNumber
-                ),
-                color = Color.White,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold
-            )
+            // Header
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = if (isSeasonBatch) {
+                        "Download ${batchEpisodeCount.coerceAtLeast(1)} episodes"
+                    } else {
+                        strings.downloadEpisode(episodeNumber)
+                    },
+                    color = Color.White,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-0.3).sp,
+                )
+                Text(
+                    episodeDisplayTitle,
+                    color = Color.White.copy(alpha = 0.45f),
+                    fontSize = 13.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
 
-            // ==========================================
-            // Step 0: Sub or Dub
-            // ==========================================
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Sub or Dub?", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    listOf("sub" to "Sub", "dub" to "Dub").forEach { (key, label) ->
-                        val isSelected = selectedSubDub == key
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(if (isSelected) AppColors.accent else AppColors.surface)
-                                .border(
-                                    1.dp,
-                                    if (isSelected) AppColors.accent else AppColors.border,
-                                    RoundedCornerShape(10.dp)
-                                )
-                                .clickable {
-                                    selectedSubDub = if (isSelected) null else key
-                                }
-                                .padding(vertical = 14.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = label,
-                                color = if (isSelected) AppColors.onAccent else AppColors.text,
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
+            // Audio type
+            DlSectionLabel("Audio")
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                listOf("sub" to "Sub", "dub" to "Dub").forEach { (key, label) ->
+                    val selected = selectedSubDub == key
+                    DlChoiceChip(
+                        label = label,
+                        selected = selected,
+                        modifier = Modifier.weight(1f),
+                        tall = true,
+                        onClick = { selectedSubDub = if (selected) null else key },
+                    )
                 }
             }
 
-            // ==========================================
-            // Step 1: Server Selection (only after sub/dub chosen)
-            // ==========================================
+            // Server
             AnimatedVisibility(visible = selectedSubDub != null) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(strings.selectServer, color = Color.Gray, fontSize = 14.sp)
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    DlSectionLabel(strings.selectServer)
                     if (selectableServers.isEmpty()) {
                         Text(
-                            "No servers available for ${selectedSubDub?.uppercase()}",
-                            color = Color.Gray,
-                            fontSize = 13.sp
+                            "No servers for ${selectedSubDub?.uppercase()}",
+                            color = Color.White.copy(alpha = 0.4f),
+                            fontSize = 13.sp,
                         )
                     } else {
                         androidx.compose.foundation.lazy.LazyRow(
                             state = serverListState,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .draggable(
                                     orientation = Orientation.Horizontal,
                                     state = rememberDraggableState { delta ->
                                         scope.launch { serverListState.scrollBy(-delta) }
-                                    }
+                                    },
                                 ),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             items(selectableServers.size) { index ->
                                 val server = selectableServers[index]
-                                val isSelected = server.id == selectedServer
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(if (isSelected) AppColors.accent else AppColors.surface)
-                                        .clickable {
-                                            selectedServer = server.id
-                                        }
-                                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = server.displayName,
-                                        color = if (isSelected) AppColors.onAccent else AppColors.text,
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                }
+                                DlChoiceChip(
+                                    label = server.displayName,
+                                    selected = server.id == selectedServer,
+                                    onClick = { selectedServer = server.id },
+                                )
                             }
                         }
                     }
                 }
             }
 
-            // Loading indicator for API call
-            AnimatedVisibility(visible = selectedSubDub != null && selectedServer.isNotBlank() && isLoadingSubs) {
+            AnimatedVisibility(
+                visible = selectedSubDub != null && selectedServer.isNotBlank() && isLoadingSubs,
+            ) {
                 Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color.White.copy(alpha = 0.04f))
+                        .padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(vertical = 4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     CircularProgressIndicator(
-                        color = Color.White,
-                        modifier = Modifier.size(18.dp),
-                        strokeWidth = 2.dp
+                        Modifier.size(18.dp),
+                        color = Color.White.copy(alpha = 0.8f),
+                        strokeWidth = 2.dp,
                     )
-                    Spacer(Modifier.width(10.dp))
-                    Text("Fetching streams...", color = Color.Gray, fontSize = 13.sp)
+                    Text("Fetching streams…", color = Color.White.copy(alpha = 0.55f), fontSize = 13.sp)
                 }
             }
 
-            val hasStreamData =
-                selectedSubDub != null && selectedServer.isNotBlank() && !isLoadingSubs && availableQualities.isNotEmpty()
-
-            // ==========================================
-            // Step 2: Quality (only after API loaded)
-            // ==========================================
+            // Quality
             AnimatedVisibility(visible = hasStreamData) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    // Quality — progressive MP4 (e.g. AllAnime) uses HEAD sizes + per-row download; HLS uses chips + main button
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (showDirectMp4Picker && !isSeasonBatch) {
                         DirectMp4QualityPicker(
                             httpClient = com.r3ap3redit.anisurgex.AppComponent.httpClient,
@@ -695,403 +730,357 @@ fun DownloadEpisodeDialog(
                             },
                         )
                     } else {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (availableQualities.size > 1) {
-                                Text("Quality", color = Color.Gray, fontSize = 14.sp)
-                                androidx.compose.foundation.lazy.LazyRow(
-                                    modifier = Modifier
+                        DlSectionLabel("Quality")
+                        if (availableQualities.size > 1) {
+                            androidx.compose.foundation.lazy.LazyRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                items(availableQualities.size) { index ->
+                                    val (label, _, _) = availableQualities[index]
+                                    DlChoiceChip(
+                                        label = label,
+                                        selected = index == selectedQualityIndex,
+                                        onClick = {
+                                            selectedQualityIndex = index
+                                            currentHeaders = availableQualities[index].third
+                                        },
+                                    )
+                                }
+                            }
+                        } else if (availableQualities.size == 1) {
+                            Text(
+                                availableQualities.first().first,
+                                color = Color.White.copy(alpha = 0.7f),
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium,
+                            )
+                        }
+                        if (selectedQualityIsDash) {
+                            Text(
+                                "DASH can’t be downloaded — pick HLS or MP4.",
+                                color = Color(0xFFFFB74D),
+                                fontSize = 12.sp,
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Audio tracks (HLS multi-audio)
+            AnimatedVisibility(visible = hasStreamData && availableAudioTracks.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    DlSectionLabel(strings.audioTrack)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        availableAudioTracks.forEach { (code, name) ->
+                            DlChoiceChip(
+                                label = name,
+                                selected = selectedAudioLang == code,
+                                onClick = { selectedAudioLang = code },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Subtitles
+            AnimatedVisibility(visible = hasStreamData) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        DlSectionLabel(strings.subtitleLanguage)
+                        if (availableSubtitles.size > 1) {
+                            Text(
+                                if (selectedSubtitleLabels.size == availableSubtitles.size) "Clear" else "All",
+                                color = AppColors.accent,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.clickable {
+                                    selectedSubtitleLabels =
+                                        if (selectedSubtitleLabels.size == availableSubtitles.size) {
+                                            emptySet()
+                                        } else {
+                                            availableSubtitles.toSet()
+                                        }
+                                },
+                            )
+                        }
+                    }
+                    if (availableSubtitles.isEmpty()) {
+                        Text(
+                            strings.noSubtitlesAvailable,
+                            color = Color.White.copy(alpha = 0.4f),
+                            fontSize = 13.sp,
+                        )
+                    } else {
+                        Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(Color.White.copy(alpha = 0.04f))
+                                .border(1.dp, Color.White.copy(alpha = 0.06f), RoundedCornerShape(14.dp)),
+                        ) {
+                            availableSubtitles.forEachIndexed { i, sub ->
+                                val checked = sub in selectedSubtitleLabels
+                                Row(
+                                    Modifier
                                         .fillMaxWidth()
-                                        .draggable(
-                                            orientation = Orientation.Horizontal,
-                                            state = rememberDraggableState { delta ->
-                                                scope.launch { serverListState.scrollBy(-delta) }
+                                        .clickable {
+                                            selectedSubtitleLabels = if (checked) {
+                                                selectedSubtitleLabels - sub
+                                            } else {
+                                                selectedSubtitleLabels + sub
                                             }
-                                        ),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        }
+                                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                                 ) {
-                                    items(availableQualities.size) { index ->
-                                        val (label, _, _) = availableQualities[index]
-                                        val isSelected = index == selectedQualityIndex
-                                        Box(
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(8.dp))
-                                                .background(if (isSelected) AppColors.accent else AppColors.surface)
-                                                .clickable {
-                                                    selectedQualityIndex = index
-                                                    currentHeaders = availableQualities[index].third
-                                                }
-                                                .padding(horizontal = 16.dp, vertical = 10.dp),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Text(
-                                                text = label,
-                                                color = if (isSelected) AppColors.onAccent else AppColors.text,
-                                                fontSize = 13.sp,
-                                                fontWeight = FontWeight.SemiBold
+                                    Box(
+                                        Modifier
+                                            .size(22.dp)
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .background(
+                                                if (checked) Color.White else Color.Transparent,
+                                            )
+                                            .border(
+                                                1.dp,
+                                                if (checked) Color.White else Color.White.copy(alpha = 0.22f),
+                                                RoundedCornerShape(6.dp),
+                                            ),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        if (checked) {
+                                            Icon(
+                                                Icons.Default.Check,
+                                                null,
+                                                tint = Color.Black,
+                                                modifier = Modifier.size(14.dp),
                                             )
                                         }
                                     }
-                                }
-                            } else if (availableQualities.size == 1) {
-                                Text(
-                                    "Quality: ${availableQualities.first().first}",
-                                    color = AppColors.text,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Medium
-                                )
-                            }
-                            if (selectedServer.startsWith("suzu", ignoreCase = true)) {
-                                Text(
-                                    text = "Suzu quality names come from the provider (not our file-size scan). The download button shows an estimate from playlist bitrate and episode length.",
-                                    color = Color.Gray.copy(alpha = 0.88f),
-                                    fontSize = 11.sp,
-                                    lineHeight = 14.sp
-                                )
-                            }
-                            if (selectedQualityIsDash) {
-                                Text(
-                                    text = "DASH (.mpd) streams are for playback only — pick an HLS or MP4 quality to download.",
-                                    color = Color(0xFFFFB74D),
-                                    fontSize = 11.sp,
-                                    lineHeight = 14.sp
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Audio Selection (Only relevant for Zen servers which embed multiple tracks)
-            AnimatedVisibility(visible = hasStreamData && availableAudioTracks.isNotEmpty()) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(strings.audioTrack, color = Color.Gray, fontSize = 14.sp)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        availableAudioTracks.forEach { (code, name) ->
-                            val isSelected = selectedAudioLang == code
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(if (isSelected) AppColors.accent else AppColors.surface)
-                                    .clickable { selectedAudioLang = code }
-                                    .padding(vertical = 10.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = name,
-                                    color = if (isSelected) AppColors.onAccent else AppColors.text,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            // ==========================================
-            // Step 3: Subtitle Selection (only after API loaded)
-            // ==========================================
-            AnimatedVisibility(visible = hasStreamData) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(strings.subtitleLanguage, color = Color.Gray, fontSize = 14.sp)
-                    if (availableSubtitles.isEmpty()) {
-                        Text(strings.noSubtitlesAvailable, color = Color.Gray, fontSize = 13.sp)
-                    } else if (availableSubtitles.size == 1) {
-                        val only = availableSubtitles.first()
-                        val checked = only in selectedSubtitleLabels
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.clickable {
-                                selectedSubtitleLabels = if (checked) emptySet() else setOf(only)
-                            }
-                        ) {
-                            Checkbox(
-                                checked = checked,
-                                onCheckedChange = { selected ->
-                                    selectedSubtitleLabels = if (selected) setOf(only) else emptySet()
-                                },
-                                colors = CheckboxDefaults.colors(
-                                    checkedColor = AppColors.accent,
-                                    uncheckedColor = AppColors.border,
-                                    checkmarkColor = AppColors.onAccent,
-                                )
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                only,
-                                color = AppColors.text,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Medium
-                            )
-                        }
-                    } else {
-                        availableSubtitles.forEach { sub ->
-                            val checked = sub in selectedSubtitleLabels
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .clickable {
-                                        selectedSubtitleLabels = if (checked) {
-                                            selectedSubtitleLabels - sub
-                                        } else {
-                                            selectedSubtitleLabels + sub
-                                        }
-                                    }
-                                    .padding(vertical = 4.dp, horizontal = 4.dp)
-                            ) {
-                                Checkbox(
-                                    checked = checked,
-                                    onCheckedChange = { selected ->
-                                        selectedSubtitleLabels = if (selected) {
-                                            selectedSubtitleLabels + sub
-                                        } else {
-                                            selectedSubtitleLabels - sub
-                                        }
-                                    },
-                                    colors = CheckboxDefaults.colors(
-                                        checkedColor = AppColors.accent,
-                                        uncheckedColor = AppColors.border,
-                                        checkmarkColor = AppColors.onAccent,
+                                    Text(
+                                        sub,
+                                        color = Color.White,
+                                        fontSize = 14.sp,
+                                        fontWeight = if (checked) FontWeight.SemiBold else FontWeight.Normal,
+                                        modifier = Modifier.weight(1f),
                                     )
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                Text(
-                                    sub,
-                                    color = AppColors.text,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.SemiBold
-                                )
+                                }
+                                if (i < availableSubtitles.lastIndex) {
+                                    Box(
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .padding(start = 48.dp)
+                                            .height(1.dp)
+                                            .background(Color.White.copy(alpha = 0.06f)),
+                                    )
+                                }
                             }
                         }
                     }
                 }
             }
 
-            // Download Path Selection
+            // Location
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(text = strings.downloadLocation, color = Color.Gray, fontSize = 14.sp)
-
+                DlSectionLabel(strings.downloadLocation)
                 Row(
-                    modifier = Modifier
+                    Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(Color.Black)
-                        .border(1.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(8.dp))
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color.White.copy(alpha = 0.04f))
+                        .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(12.dp))
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = if (fixedAndroidDownloadPath) {
-                                "Downloads/Anisurge"
-                            } else if (isPathValid) {
-                                com.r3ap3redit.anisurgex.platform.formatDisplayPath(downloadPath)
-                            } else {
-                                strings.locationUnavailable
-                            },
-                            color = if (fixedAndroidDownloadPath || downloadPath.isBlank() || !isPathValid) Color.Gray else Color.White,
-                            fontSize = 13.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        if (!fixedAndroidDownloadPath && !isPathValid) {
-                            Text(
-                                strings.chooseWritableFolder,
-                                color = Color.Red.copy(alpha = 0.8f),
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Medium,
-                                modifier = Modifier.padding(top = 2.dp)
-                            )
-                        }
-                    }
-
+                    Text(
+                        text = when {
+                            fixedAndroidDownloadPath -> "Downloads / Anisurge"
+                            isPathValid -> com.r3ap3redit.anisurgex.platform.formatDisplayPath(downloadPath)
+                            else -> strings.locationUnavailable
+                        },
+                        color = Color.White.copy(alpha = 0.7f),
+                        fontSize = 13.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
                     if (!fixedAndroidDownloadPath) {
-                        Spacer(modifier = Modifier.width(12.dp))
-
                         Text(
-                            text = strings.change,
+                            strings.change,
                             color = Color.Black,
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(8.dp))
                                 .background(Color.White)
-                                .clickable {
-                                    launchDirectoryPicker()
-                                }
-                                .padding(horizontal = 12.dp, vertical = 6.dp)
+                                .clickable { launchDirectoryPicker() }
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
                         )
                     }
                 }
             }
 
-            /* Removed Download Fonts Switch as it is now strictly automatic in DownloadManager */
-
-            if (currentTask != null && currentTask.status != "Finished") {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Live progress
+            if (currentTask != null && !isFinished) {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(
+                            if (isFailed) Color(0xFFFF6B6B).copy(alpha = 0.1f)
+                            else Color.White.copy(alpha = 0.05f),
+                        )
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     Text(
-                        text = if (currentTask.status.startsWith("Downloading") && currentTask.downloadSpeed.isNotEmpty()) {
-                            "${currentTask.status.substringBefore(":")}: ${currentTask.downloadSpeed} • ${currentTask.eta}"
-                        } else {
-                            currentTask.status
+                        when {
+                            isFailed -> currentTask.status
+                            currentTask.downloadSpeed.isNotEmpty() ->
+                                "${currentTask.status.substringBefore(":")} · ${currentTask.downloadSpeed}" +
+                                    if (currentTask.eta.isNotEmpty()) " · ${currentTask.eta}" else ""
+                            else -> currentTask.status
                         },
-                        color = Color.White,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium
+                        color = if (isFailed) Color(0xFFFF8A80) else Color.White,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
                     )
-                    if (!currentTask.status.startsWith("Failed")) {
+                    if (!isFailed) {
                         LinearProgressIndicator(
-                            progress = { currentTask.progress },
-                            modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
+                            progress = { currentTask.progress.coerceIn(0f, 1f) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(4.dp)
+                                .clip(RoundedCornerShape(2.dp)),
                             color = Color.White,
-                            trackColor = Color.White.copy(alpha = 0.1f)
+                            trackColor = Color.White.copy(alpha = 0.12f),
                         )
                     }
                 }
             }
 
-            Spacer(Modifier.height(8.dp))
-
-            val isFinished = currentTask?.status == "Finished"
-            val deleteWeight by animateFloatAsState(
-                targetValue = if (isFinished) 1f else 0f,
-                animationSpec = tween(durationMillis = 400, easing = FastOutSlowInEasing)
-            )
-            val buttonSpacing by animateDpAsState(
-                targetValue = if (isFinished) 12.dp else 0.dp,
-                animationSpec = tween(durationMillis = 400)
-            )
-
+            // Primary actions
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                if (deleteWeight > 0.01f) {
-                    Box(Modifier.weight(deleteWeight).padding(end = buttonSpacing)) {
-                        Button(
-                            onClick = {
-                                if (currentTask != null) {
-                                    com.r3ap3redit.anisurgex.utils.DownloadManager.deleteTaskFiles(currentTask.id)
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth().height(50.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = AppColors.surface),
-                            shape = RoundedCornerShape(8.dp)
-                        ) {
-                            Text(
-                                "Delete files",
-                                color = AppColors.accent,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 15.sp,
-                                maxLines = 1
-                            )
-                        }
-                    }
-                }
-
-                if (!showDirectMp4Picker || isSeasonBatch) {
+                if (isFinished) {
                     Button(
                         onClick = {
-                            println("[DownloadDialog] button clicked! subDub=$selectedSubDub server=$selectedServer canDownload=$canDownload")
-                            if (currentTask == null) {
-                                val needsSaf = !fixedAndroidDownloadPath &&
-                                        com.r3ap3redit.anisurgex.utils.downloadPathRequiresSafPicker(downloadPath)
-                                println("[DownloadDialog] needsSaf=$needsSaf downloadPath=$downloadPath")
-                                if (needsSaf) {
-                                    println("[DownloadDialog] → launching SAF folder picker")
-                                    pendingDownloadParams = selectedServer to selectedDownloadHeaders
-                                    launchDirectoryPicker()
-                                } else {
-                                    val storageOk = com.r3ap3redit.anisurgex.utils.hasStoragePermission()
-                                    println("[DownloadDialog] storageOk=$storageOk")
-                                    if (!storageOk) {
-                                        println("[DownloadDialog] → requesting storage permission")
-                                        pendingDownloadParams = selectedServer to selectedDownloadHeaders
-                                        shouldRequestStoragePermission = true
-                                    } else {
-                                        val notifOk = com.r3ap3redit.anisurgex.utils.hasNotificationPermission()
-                                        println("[DownloadDialog] notifOk=$notifOk")
-                                        if (!notifOk) {
-                                            println("[DownloadDialog] → requesting notification permission")
-                                            pendingDownloadParams = selectedServer to selectedDownloadHeaders
-                                            shouldRequestNotificationPermission = true
-                                        } else {
-                                            println("[DownloadDialog] → calling onStartDownload(server=$selectedServer)")
-                                            onStartDownload(
-                                                selectedServer,
-                                                selectedSubtitleLabels.toList(),
-                                                selectedAudioLang,
-                                                true,
-                                                selectedDownloadHeaders,
-                                                if (isSeasonBatch) null else selectedM3u8,
-                                                selectedSubDub == "dub",
-                                                selectedSubtitleTracksForDownload(),
-                                            )
-                                        }
-                                    }
-                                }
-                            } else {
-                                if (!com.r3ap3redit.anisurgex.utils.hasNotificationPermission()) {
-                                    shouldRequestNotificationPermission = true
-                                } else {
-                                    onDismiss()
-                                }
+                            currentTask?.let {
+                                com.r3ap3redit.anisurgex.utils.DownloadManager.deleteTaskFiles(it.id)
                             }
                         },
-                        enabled = !isFinished && canDownload,
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(50.dp),
+                        modifier = Modifier.weight(1f).height(52.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = if (isFinished) Color.White.copy(alpha = 0.4f) else Color.White,
-                            disabledContainerColor = Color.White.copy(alpha = 0.4f)
+                            containerColor = Color.White.copy(alpha = 0.08f),
                         ),
-                        shape = RoundedCornerShape(8.dp)
+                        shape = RoundedCornerShape(14.dp),
                     ) {
-                        if (isLoadingSubs) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(20.dp),
-                                color = Color.Black,
-                                strokeWidth = 2.dp
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                strings.preparing,
+                        Text("Delete", color = Color(0xFFFF8A80), fontWeight = FontWeight.SemiBold)
+                    }
+                    Button(
+                        onClick = onDismiss,
+                        modifier = Modifier.weight(1f).height(52.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color.White),
+                        shape = RoundedCornerShape(14.dp),
+                    ) {
+                        Text(strings.downloaded, color = Color.Black, fontWeight = FontWeight.Bold)
+                    }
+                } else if (!showDirectMp4Picker || isSeasonBatch) {
+                    Button(
+                        onClick = { startDownloadFlow() },
+                        enabled = canDownload || isActive,
+                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color.White,
+                            disabledContainerColor = Color.White.copy(alpha = 0.22f),
+                        ),
+                        shape = RoundedCornerShape(14.dp),
+                    ) {
+                        when {
+                            isLoadingSubs -> {
+                                CircularProgressIndicator(
+                                    Modifier.size(18.dp),
+                                    color = Color.Black,
+                                    strokeWidth = 2.dp,
+                                )
+                                Spacer(Modifier.width(10.dp))
+                                Text(strings.preparing, color = Color.Black, fontWeight = FontWeight.Bold)
+                            }
+                            isActive -> Text(
+                                strings.keepDownloadingInBackground,
                                 color = Color.Black,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 15.sp,
-                                maxLines = 1
                             )
-                        } else {
-                            val sizeText =
-                                if (estimatedSizeBytes > 0) " (~${formatFileSize(estimatedSizeBytes)})" else ""
-                            Text(
-                                text = when {
-                                    currentTask == null -> if (isPathValid) {
-                                        if (isSeasonBatch) "Start Batch$sizeText" else strings.startDownload(sizeText)
-                                    } else strings.chooseValidFolder
-
-                                    isFinished -> strings.downloaded
-                                    else -> strings.keepDownloadingInBackground
-                                },
-                                color = if (isFinished) Color.Black.copy(alpha = 0.5f) else Color.Black,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 15.sp,
-                                maxLines = 1
-                            )
+                            isFailed -> Text("Retry download", color = Color.Black, fontWeight = FontWeight.Bold)
+                            else -> {
+                                val sizeText =
+                                    if (estimatedSizeBytes > 0) " · ${formatFileSize(estimatedSizeBytes)}" else ""
+                                Text(
+                                    if (isSeasonBatch) "Start batch$sizeText"
+                                    else "Download$sizeText",
+                                    color = Color.Black,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.sp,
+                                )
+                            }
                         }
                     }
-                } else {
-                    Spacer(Modifier.weight(1f))
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun DlSectionLabel(text: String) {
+    Text(
+        text = text,
+        color = Color.White.copy(alpha = 0.45f),
+        fontSize = 12.sp,
+        fontWeight = FontWeight.SemiBold,
+        letterSpacing = 0.4.sp,
+    )
+}
+
+@Composable
+private fun DlChoiceChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    tall: Boolean = false,
+) {
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(if (tall) 12.dp else 10.dp))
+            .background(if (selected) Color.White else Color.White.copy(alpha = 0.06f))
+            .border(
+                1.dp,
+                if (selected) Color.White else Color.White.copy(alpha = 0.08f),
+                RoundedCornerShape(if (tall) 12.dp else 10.dp),
+            )
+            .clickable(onClick = onClick)
+            .padding(
+                horizontal = if (tall) 12.dp else 14.dp,
+                vertical = if (tall) 14.dp else 10.dp,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            label,
+            color = if (selected) Color.Black else Color.White.copy(alpha = 0.88f),
+            fontSize = if (tall) 15.sp else 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

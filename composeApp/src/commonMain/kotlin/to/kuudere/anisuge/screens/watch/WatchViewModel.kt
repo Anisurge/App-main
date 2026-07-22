@@ -377,9 +377,18 @@ class WatchViewModel(
         }
 
         // 1) Persisted DownloadManager sidecar list (may be content:// URIs after publish).
+        // Match by path AND by animeId+episode — MediaStore content URIs rarely equal the play path.
+        val animeId = _uiState.value.animeId
+        val episodeNumber = _uiState.value.currentEpisodeNumber
         val matchingTasks = DownloadManager.tasks.value.filter { task ->
             val lp = task.localPath?.let { com.r3ap3redit.anisurgex.utils.MediaPaths.normalizeSeparators(it) }
-            lp == path || lp == normalizedPath ||
+            val byAnimeEp =
+                animeId.isNotBlank() &&
+                    task.animeId == animeId &&
+                    task.episodeNumber == episodeNumber
+            byAnimeEp ||
+                lp == path ||
+                lp == normalizedPath ||
                 (lp != null && (normalizedPath.endsWith(lp.substringAfterLast('/')) ||
                     lp.endsWith(normalizedPath.substringAfterLast('/')))) ||
                 task.id.contains(normalizedPath.substringAfterLast('/').substringBeforeLast('.'), ignoreCase = true)
