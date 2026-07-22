@@ -535,6 +535,7 @@ fun LiveChatScreen(
         StaffChatAdminSheet(
             notice = state.moderationNotice,
             currentSlowmode = state.slowmodeSeconds,
+            currentAnnouncement = state.staffAnnouncement,
             entries = state.moderationEntries,
             listLoading = state.moderationListLoading,
             onLoadModeration = viewModel::loadModeration,
@@ -3436,6 +3437,7 @@ private fun plainChatDescription(raw: String): String {
 private fun StaffChatAdminSheet(
     notice: String? = null,
     currentSlowmode: Int = 0,
+    currentAnnouncement: String? = null,
     entries: List<com.r3ap3redit.anisurgex.data.models.ChatModerationEntry> = emptyList(),
     listLoading: Boolean = false,
     onLoadModeration: () -> Unit = {},
@@ -3451,7 +3453,7 @@ private fun StaffChatAdminSheet(
     var selectedTab by remember { mutableStateOf(0) }
     var slowmodeSeconds by remember { mutableStateOf(currentSlowmode) }
     var purgeCountText by remember { mutableStateOf("10") }
-    var announcementText by remember { mutableStateOf("") }
+    var announcementText by remember { mutableStateOf(currentAnnouncement ?: "") }
     var targetUsername by remember { mutableStateOf("") }
     var timeoutDurationText by remember { mutableStateOf("15") }
     var modReason by remember { mutableStateOf("") }
