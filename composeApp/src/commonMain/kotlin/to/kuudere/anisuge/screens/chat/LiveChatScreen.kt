@@ -23,7 +23,6 @@ import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -123,6 +122,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -863,7 +863,8 @@ fun LiveChatScreen(
                                                             message = message,
                                                             isMine = message.userId == state.currentUserId,
                                                             showHeader = isFirstInGroup,
-                                                            showAvatar = isLastInGroup,
+                                                            showAvatar = isFirstInGroup,
+                                                            showTimestamp = isLastInGroup,
                                                             isHighlighted = message.id == highlightMessageId,
                                                             knownStaff = state.knownStaffUsernames,
                                                             onProfileClick = { viewModel.showMemberProfile(message) },
@@ -1631,6 +1632,7 @@ private fun ChatMessageRow(
     isMine: Boolean,
     showHeader: Boolean,
     showAvatar: Boolean,
+    showTimestamp: Boolean = true,
     isHighlighted: Boolean = false,
     knownStaff: Set<String> = emptySet(),
     onProfileClick: () -> Unit,
@@ -1643,25 +1645,25 @@ private fun ChatMessageRow(
     onReact: ((String) -> Unit)? = null,
     readByUsername: String? = null,
 ) {
-    val bubbleColor = if (isMine) ChatBubbleMine else ChatBubbleOther
     val accent = remember(message.userId, isMine) { chatAccentColor(message.userId, isMine) }
     val timestamp = remember(message.createdAt) { formatChatTimestamp(message.createdAt) }
     val renderedBody = remember(message.body, knownStaff) { markdownText(message.body, knownStaff) }
-    // Group spacing: clear break between authors, tight stack within a run
+
+    // Spacing: generous between authors, tighter within a run (matches inspiration)
     val topPadding = when {
-        showHeader && isDesktopPlatform -> 10.dp
-        showHeader -> 11.dp
-        isDesktopPlatform -> 1.5.dp
-        else -> 1.dp
+        showHeader && isDesktopPlatform -> 16.dp
+        showHeader -> 18.dp
+        isDesktopPlatform -> 4.dp
+        else -> 5.dp
     }
-    val avatarSize = if (isDesktopPlatform) 26.dp else 24.dp
-    val avatarGutter = avatarSize + 6.dp // avatar + gap; keep bubble column aligned
+    val avatarSize = if (isDesktopPlatform) 32.dp else 34.dp
+    val avatarGutter = avatarSize + 10.dp
 
     val highlightBorder = if (isHighlighted) {
         Modifier
-            .clip(RoundedCornerShape(16.dp))
-            .background(ChatBubbleMine.copy(alpha = 0.12f))
-            .border(1.dp, ChatBubbleMine.copy(alpha = 0.4f), RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(20.dp))
+            .background(ChatBubbleMine.copy(alpha = 0.10f))
+            .border(1.dp, ChatBubbleMine.copy(alpha = 0.35f), RoundedCornerShape(20.dp))
     } else {
         Modifier
     }
@@ -1704,7 +1706,9 @@ private fun ChatMessageRow(
             .padding(top = topPadding)
     ) {
         Row(
-            Modifier.fillMaxWidth(),
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = if (isDesktopPlatform) 12.dp else 10.dp),
             horizontalArrangement = if (isMine) Arrangement.End else Arrangement.Start,
             verticalAlignment = Alignment.Top,
         ) {
@@ -1718,20 +1722,18 @@ private fun ChatMessageRow(
                         avatarSize = avatarSize,
                         contentDescription = message.username,
                         userId = message.userId,
-                        // List rows: never mount N× MPV/ExoPlayer — that crashes desktop libmpv
-                        // (queue_dtor) and janks scroll. Profile sheet can play video.
                         playVideo = false,
                         animateFrames = true,
                     )
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(10.dp))
                 } else {
                     Spacer(Modifier.width(avatarGutter))
                 }
             }
 
             // Desktop: wider readable bubbles within the structured column
-            val bubbleMaxWidth = if (isDesktopPlatform) 480.dp else 320.dp
-            val headerMaxWidth = if (isDesktopPlatform) 460.dp else 300.dp
+            val bubbleMaxWidth = if (isDesktopPlatform) 480.dp else 300.dp
+            val headerMaxWidth = if (isDesktopPlatform) 460.dp else 280.dp
             Column(
                 modifier = Modifier.widthIn(max = bubbleMaxWidth),
                 horizontalAlignment = if (isMine) Alignment.End else Alignment.Start,
@@ -1744,7 +1746,7 @@ private fun ChatMessageRow(
                     Row(
                         modifier = Modifier
                             .widthIn(max = headerMaxWidth)
-                            .padding(bottom = 2.dp, start = 1.dp, end = 2.dp),
+                            .padding(bottom = 3.dp, start = 2.dp, end = 2.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
@@ -1752,8 +1754,8 @@ private fun ChatMessageRow(
                             message = message,
                             isMine = isMine,
                             modifier = Modifier.weight(1f, fill = false),
-                            fontSize = if (isDesktopPlatform) 12.sp else 11.5.sp,
-                            fontWeight = FontWeight.Medium,
+                            fontSize = if (isDesktopPlatform) 12.sp else 12.sp,
+                            fontWeight = FontWeight.SemiBold,
                         )
                         // Soft chips hug the name — BOT → STAFF → PRO → Lv
                         Row(
@@ -1805,11 +1807,13 @@ private fun ChatMessageRow(
                             sticker = message.metadata.sticker,
                             playAnimation = false,
                         )
-                        Text(
-                            text = timestamp,
-                            color = ChatSecondary,
-                            fontSize = 10.sp,
-                        )
+                        if (showTimestamp) {
+                            Text(
+                                text = timestamp,
+                                color = Color.White.copy(alpha = 0.32f),
+                                fontSize = 10.5.sp,
+                            )
+                        }
                         if (message.reactions.isNotEmpty()) {
                             ChatReactionRow(
                                 reactions = message.reactions,
@@ -1822,39 +1826,24 @@ private fun ChatMessageRow(
                         }
                     }
                 } else {
-                    // Soft tail — slightly tighter corners for denser history
-                    val r = if (isDesktopPlatform) 12.dp else 14.dp
-                    val tail = if (isDesktopPlatform) 4.dp else 5.dp
-                    val bubbleShape = RoundedCornerShape(
-                        topStart = r,
-                        topEnd = r,
-                        bottomStart = if (isMine) r else tail,
-                        bottomEnd = if (isMine) tail else r,
-                    )
+                    // ─── Fully rounded bubble (matches inspiration) ───
+                    val r = if (isDesktopPlatform) 18.dp else 20.dp
+                    val bubbleShape = RoundedCornerShape(r)
                     val bubbleCardModifier = if (isMine) {
                         Modifier
                             .clip(bubbleShape)
                             .background(
                                 Brush.linearGradient(
-                                    listOf(Color(0xFF343862), Color(0xFF282A4A))
+                                    colors = listOf(Color(0xFF4E5AE9), Color(0xFF3B44C4)),
+                                    start = androidx.compose.ui.geometry.Offset(0f, 0f),
+                                    end = androidx.compose.ui.geometry.Offset(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY),
                                 )
                             )
-                            .border(1.dp, Color(0xFF5E639B).copy(alpha = 0.45f), bubbleShape)
                     } else {
                         Modifier
                             .clip(bubbleShape)
-                            .background(ChatBubbleOther)
-                            .border(1.dp, Color.White.copy(alpha = 0.08f), bubbleShape)
+                            .background(Color(0xFF2A2D3D))
                     }
-                    val isCompactSingleLine = message.replyTo == null &&
-                            message.metadata.image == null &&
-                            message.metadata.anime == null &&
-                            message.metadata.extension == null &&
-                            message.metadata.actions.isEmpty() &&
-                            message.metadata.sticker == null &&
-                            !message.body.contains('\n') &&
-                            message.body.length <= 40
-
                     val finalBubbleCardModifier = if (canOpenOptions) {
                         bubbleCardModifier
                             .pointerInput(message.id) {
@@ -1873,118 +1862,95 @@ private fun ChatMessageRow(
                             )
                     } else bubbleCardModifier
 
+                    // The bubble
                     Box(
-                        finalBubbleCardModifier
-                            .width(IntrinsicSize.Max)
+                        modifier = finalBubbleCardModifier
+                            .widthIn(min = if (isDesktopPlatform) 48.dp else 52.dp)
                             .padding(
-                                horizontal = if (isDesktopPlatform) 11.dp else 12.dp,
-                                vertical = if (isDesktopPlatform) 7.dp else 8.dp,
+                                horizontal = if (isDesktopPlatform) 16.dp else 16.dp,
+                                vertical = if (isDesktopPlatform) 10.dp else 11.dp,
                             ),
                     ) {
-                        if (isCompactSingleLine) {
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.Bottom,
-                            ) {
+                        Column(
+                            modifier = Modifier.padding(
+                                bottom = if (isMine && readByUsername != null) 14.dp else 0.dp,
+                            ),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            message.replyTo?.let { parent ->
+                                ChatReplyQuote(
+                                    username = parent.username,
+                                    body = parent.body.ifBlank { "Original message" },
+                                    accent = if (isMine) Color.White.copy(alpha = 0.85f) else accent,
+                                    onClick = {
+                                        if (parent.id.isNotBlank()) {
+                                            onReplyQuoteClick?.invoke(parent.id)
+                                        }
+                                    },
+                                )
+                            }
+                            if (message.body.isNotBlank()) {
                                 Text(
                                     renderedBody,
                                     color = Color.White,
-                                    fontSize = if (isDesktopPlatform) 14.sp else 14.5.sp,
-                                    lineHeight = if (isDesktopPlatform) 19.sp else 20.sp,
+                                    fontSize = if (isDesktopPlatform) 14.5.sp else 15.sp,
+                                    lineHeight = if (isDesktopPlatform) 20.sp else 21.sp,
+                                    style = TextStyle(textDirection = TextDirection.ContentOrLtr),
                                 )
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(3.dp),
-                                    modifier = Modifier.padding(bottom = 1.dp),
-                                ) {
-                                    if (isMine && readByUsername != null) {
-                                        Text(
-                                            text = "Read",
-                                            color = Color.White.copy(alpha = 0.55f),
-                                            fontSize = 9.sp,
-                                        )
-                                    }
-                                    Text(
-                                        text = timestamp,
-                                        color = Color.White.copy(alpha = if (isMine) 0.5f else 0.38f),
-                                        fontSize = 9.sp,
-                                    )
-                                }
                             }
-                        } else {
-                            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                message.replyTo?.let { parent ->
-                                    ChatReplyQuote(
-                                        username = parent.username,
-                                        body = parent.body.ifBlank { "Original message" },
-                                        accent = if (isMine) Color.White.copy(alpha = 0.85f) else accent,
-                                        onClick = {
-                                            if (parent.id.isNotBlank()) {
-                                                onReplyQuoteClick?.invoke(parent.id)
-                                            }
-                                        },
-                                    )
-                                }
-                                if (message.body.isNotBlank()) {
-                                    Text(
-                                        renderedBody,
-                                        color = Color.White,
-                                        fontSize = if (isDesktopPlatform) 14.sp else 14.5.sp,
-                                        lineHeight = if (isDesktopPlatform) 19.sp else 20.sp,
-                                    )
-                                }
-                                message.metadata.image?.let { image ->
-                                    ChatImageAttachmentView(
-                                        image = image,
-                                        onClick = { onImageClick(image) },
-                                    )
-                                }
-                                message.metadata.anime?.let { anime ->
-                                    ChatAnimeCardView(
-                                        anime = anime,
-                                        onClick = { onActionClick("anisurgex://anime/${anime.animeId}") },
-                                    )
-                                }
-                                message.metadata.extension?.let { ext ->
-                                    ChatExtensionCardView(
-                                        ext = ext,
-                                        onInstallClick = {
-                                            val deeplink = buildExtensionInstallDeeplink(ext)
-                                            onActionClick(deeplink)
-                                        },
-                                    )
-                                }
-                                if (message.metadata.actions.isNotEmpty()) {
-                                    ChatActionButtons(
-                                        actions = message.metadata.actions,
-                                        onActionClick = onActionClick,
-                                    )
-                                }
-                                message.metadata.sticker?.let { sticker ->
-                                    StickerInline(sticker = sticker, playAnimation = false)
-                                }
-                                // Timestamp sits inside bubble, bottom-right
-                                Row(
-                                    modifier = Modifier.align(Alignment.End),
-                                    horizontalArrangement = Arrangement.End,
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    if (isMine && readByUsername != null) {
-                                        Text(
-                                            text = "Read",
-                                            color = Color.White.copy(alpha = 0.55f),
-                                            fontSize = 9.sp,
-                                            modifier = Modifier.padding(end = 6.dp),
-                                        )
-                                    }
-                                    Text(
-                                        text = timestamp,
-                                        color = Color.White.copy(alpha = if (isMine) 0.5f else 0.38f),
-                                        fontSize = 9.sp,
-                                    )
-                                }
+                            message.metadata.image?.let { image ->
+                                ChatImageAttachmentView(
+                                    image = image,
+                                    onClick = { onImageClick(image) },
+                                )
+                            }
+                            message.metadata.anime?.let { anime ->
+                                ChatAnimeCardView(
+                                    anime = anime,
+                                    onClick = { onActionClick("anisurgex://anime/${anime.animeId}") },
+                                )
+                            }
+                            message.metadata.extension?.let { ext ->
+                                ChatExtensionCardView(
+                                    ext = ext,
+                                    onInstallClick = {
+                                        val deeplink = buildExtensionInstallDeeplink(ext)
+                                        onActionClick(deeplink)
+                                    },
+                                )
+                            }
+                            if (message.metadata.actions.isNotEmpty()) {
+                                ChatActionButtons(
+                                    actions = message.metadata.actions,
+                                    onActionClick = onActionClick,
+                                )
+                            }
+                            message.metadata.sticker?.let { sticker ->
+                                StickerInline(sticker = sticker, playAnimation = false)
                             }
                         }
+                        // ✓✓ read receipt inside bubble bottom-right
+                        if (isMine && readByUsername != null) {
+                            Text(
+                                text = "✓✓",
+                                color = Color(0xFFA5D8FF),
+                                fontSize = 11.sp,
+                                modifier = Modifier.align(Alignment.BottomEnd),
+                            )
+                        }
+                    }
+                    // Timestamp below bubble (only last message in group)
+                    if (showTimestamp) {
+                        Text(
+                            text = timestamp,
+                            color = Color.White.copy(alpha = 0.32f),
+                            fontSize = 10.5.sp,
+                            modifier = Modifier.padding(
+                                top = 4.dp,
+                                start = if (!isMine) 4.dp else 0.dp,
+                                end = if (isMine) 4.dp else 0.dp,
+                            ),
+                        )
                     }
                     if (message.reactions.isNotEmpty()) {
                         Spacer(Modifier.height(3.dp))
@@ -2000,21 +1966,20 @@ private fun ChatMessageRow(
                 }
             }
 
-            // Mine: small trailing inset so bubbles aren't flush to the edge
+            // Sent: small trailing inset
             if (isMine) {
-                Spacer(Modifier.width(2.dp))
+                Spacer(Modifier.width(4.dp))
             }
         }
 
-        // Quick actions sit BELOW the message (aligned to the bubble side, indented past
-        // the avatar for others) — same pill UI, hover-revealed on desktop.
+        // Desktop hover quick actions
         if (isDesktopPlatform && isRowHovered && canOpenOptions) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(
                         start = if (isMine) 0.dp else avatarGutter,
-                        end = if (isMine) 2.dp else 0.dp,
+                        end = if (isMine) 4.dp else 0.dp,
                         top = 3.dp,
                     ),
                 contentAlignment = if (isMine) Alignment.CenterEnd else Alignment.CenterStart,
