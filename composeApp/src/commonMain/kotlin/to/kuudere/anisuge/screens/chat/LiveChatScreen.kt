@@ -70,7 +70,6 @@ import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.MoreHoriz
-import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.outlined.AddReaction
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -1040,11 +1039,6 @@ fun LiveChatScreen(
                                     )
                                     Spacer(Modifier.height(6.dp))
                                 }
-                                // Slowmode applies to free members only; premium bypass it.
-                                if (state.slowmodeSeconds > 0 && !state.isPremium) {
-                                    SlowmodeNotice(seconds = state.slowmodeSeconds)
-                                    Spacer(Modifier.height(6.dp))
-                                }
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -1511,38 +1505,6 @@ private fun TypingDots() {
     }
 }
 
-/** Slowmode indicator shown above the composer for free-tier members. */
-@Composable
-private fun SlowmodeNotice(seconds: Int) {
-    Row(
-        modifier = Modifier
-            .clip(RoundedCornerShape(999.dp))
-            .background(ChatConnecting.copy(alpha = 0.14f))
-            .border(1.dp, ChatConnecting.copy(alpha = 0.35f), RoundedCornerShape(999.dp))
-            .padding(horizontal = 12.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(7.dp),
-    ) {
-        Icon(
-            Icons.Default.Schedule,
-            contentDescription = null,
-            tint = ChatConnecting,
-            modifier = Modifier.size(14.dp),
-        )
-        Text(
-            "Slowmode: ${seconds}s between messages",
-            color = Color.White.copy(alpha = 0.82f),
-            fontSize = 11.5.sp,
-            fontWeight = FontWeight.Medium,
-        )
-        Text(
-            "· Free tier",
-            color = Color.White.copy(alpha = 0.4f),
-            fontSize = 11.sp,
-        )
-    }
-}
-
 /** Staff broadcast announcement banner (set via the admin panel). */
 @Composable
 private fun ChatAnnouncementBanner(
@@ -1733,27 +1695,6 @@ private fun ChatMessageRow(
             .then(highlightBorder)
             .padding(top = topPadding)
     ) {
-        if (isDesktopPlatform && isRowHovered && canOpenOptions) {
-            // Hover actions hug the message: aligned to the bubble's own side (indented
-            // past the avatar for others), sitting just above the bubble — not floating
-            // off at the far edge.
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(
-                        start = if (isMine) 0.dp else avatarGutter,
-                        end = if (isMine) 2.dp else 0.dp,
-                        bottom = 3.dp,
-                    ),
-                contentAlignment = if (isMine) Alignment.CenterEnd else Alignment.CenterStart,
-            ) {
-                QuickActionBar(
-                    onReact = if (onReact != null) ({ showMessageMenu = true }) else null,
-                    onReply = onReply,
-                    onOptions = { showMessageMenu = true },
-                )
-            }
-        }
         Row(
             Modifier.fillMaxWidth(),
             horizontalArrangement = if (isMine) Arrangement.End else Arrangement.Start,
@@ -2053,6 +1994,27 @@ private fun ChatMessageRow(
             // Mine: small trailing inset so bubbles aren't flush to the edge
             if (isMine) {
                 Spacer(Modifier.width(2.dp))
+            }
+        }
+
+        // Quick actions sit BELOW the message (aligned to the bubble side, indented past
+        // the avatar for others) — same pill UI, hover-revealed on desktop.
+        if (isDesktopPlatform && isRowHovered && canOpenOptions) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(
+                        start = if (isMine) 0.dp else avatarGutter,
+                        end = if (isMine) 2.dp else 0.dp,
+                        top = 3.dp,
+                    ),
+                contentAlignment = if (isMine) Alignment.CenterEnd else Alignment.CenterStart,
+            ) {
+                QuickActionBar(
+                    onReact = if (onReact != null) ({ showMessageMenu = true }) else null,
+                    onReply = onReply,
+                    onOptions = { showMessageMenu = true },
+                )
             }
         }
     }
@@ -2919,8 +2881,9 @@ private fun StaffMentionSuggestion(onClick: () -> Unit) {
 }
 
 private fun shouldShowStaffSuggestion(draft: String): Boolean {
+    // Only while the user is actively typing an @mention — not persistently.
     val lastAt = draft.lastIndexOf('@')
-    if (lastAt < 0) return true
+    if (lastAt < 0) return false
     val token = draft.substring(lastAt)
     if (token.any { it.isWhitespace() }) return false
     return "@staff".startsWith(token.lowercase())
