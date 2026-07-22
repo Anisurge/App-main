@@ -172,6 +172,9 @@ private val ChatSurfaceElevated = Color(0xFF1E1E26)
 private val ChatComposerBar = Color(0xFF14141A)
 private val ChatBubbleMine = Color(0xFF5B5CF0)
 private val ChatBubbleOther = Color(0xFF22222C)
+/** Anisurge brand violet — primary accent for chat/admin (theme accent is white). */
+private val ChatBrand = Color(0xFF6C5CE7)
+private val ChatBrandDeep = Color(0xFF4E3FC9)
 private val ChatHairline = Color.White.copy(alpha = 0.07f)
 private val ChatOnline = Color(0xFF34C759)
 private val ChatConnecting = Color(0xFFFFD60A)
@@ -1693,13 +1696,18 @@ private fun ChatMessageRow(
             .padding(top = topPadding)
     ) {
         if (isDesktopPlatform && isRowHovered && canOpenOptions) {
-            // Float the quick actions on the side OPPOSITE the avatar so they never
-            // cover the author name/avatar. Others → right, own messages → left.
+            // Hover actions hug the message: aligned to the bubble's own side (indented
+            // past the avatar for others), sitting just above the bubble — not floating
+            // off at the far edge.
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = if (isMine) 0.dp else avatarGutter, bottom = 1.dp),
-                contentAlignment = if (isMine) Alignment.CenterStart else Alignment.CenterEnd,
+                    .padding(
+                        start = if (isMine) 0.dp else avatarGutter,
+                        end = if (isMine) 2.dp else 0.dp,
+                        bottom = 3.dp,
+                    ),
+                contentAlignment = if (isMine) Alignment.CenterEnd else Alignment.CenterStart,
             ) {
                 QuickActionBar(
                     onReact = if (onReact != null) ({ showMessageMenu = true }) else null,
@@ -2438,13 +2446,18 @@ private fun QuickActionBar(
     onOptions: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val pillShape = RoundedCornerShape(999.dp)
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(Color(0xF21C1C28))
-            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(10.dp))
-            .padding(horizontal = 3.dp, vertical = 3.dp),
-        horizontalArrangement = Arrangement.spacedBy(1.dp),
+            .clip(pillShape)
+            .background(
+                Brush.verticalGradient(
+                    listOf(Color(0xF2242433), Color(0xF21A1A26))
+                )
+            )
+            .border(1.dp, Color.White.copy(alpha = 0.14f), pillShape)
+            .padding(horizontal = 4.dp, vertical = 3.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (onReact != null) {
@@ -2479,17 +2492,17 @@ private fun QuickAction(
     val hovered by interaction.collectIsHoveredAsState()
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
-            .background(if (hovered) Color.White.copy(alpha = 0.12f) else Color.Transparent)
+            .clip(CircleShape)
+            .background(if (hovered) ChatBrand.copy(alpha = 0.28f) else Color.Transparent)
             .hoverable(interaction)
             .clickable(onClick = onClick)
-            .padding(6.dp),
+            .padding(7.dp),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             icon,
             contentDescription = label,
-            tint = Color.White.copy(alpha = if (hovered) 1f else 0.8f),
+            tint = if (hovered) Color.White else Color.White.copy(alpha = 0.78f),
             modifier = Modifier.size(16.dp),
         )
     }
