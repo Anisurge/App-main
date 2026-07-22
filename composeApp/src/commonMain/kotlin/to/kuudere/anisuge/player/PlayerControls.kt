@@ -124,6 +124,11 @@ fun PlayerControls(
     playerFocusRequester: FocusRequester? = null,
     /** TV: report chrome visibility so the surface stops stealing D-pad focus. */
     onChromeVisibleChange: (Boolean) -> Unit = {},
+    /**
+     * Current stream server label for buffering / connecting pills
+     * (same language as the "Anikage → Anitaku" chip).
+     */
+    streamServerLabel: String? = null,
     modifier: Modifier = Modifier,
 ) {
     // Desktop: slightly longer idle before chrome hides so the bottom bar is usable.
@@ -750,15 +755,34 @@ fun PlayerControls(
                     }
                 }
 
+                // Mid-play rebuffer: glass pill (same UX as server failover), not a naked spinner.
+                val showBufferPill = playerState.isBuffering &&
+                    playerState.hasLoadedMedia &&
+                    playerState.duration > 0.5 &&
+                    !playerState.isPaused
+                if (showBufferPill && !playerState.isLocked) {
+                    com.r3ap3redit.anisurgex.ui.PlaybackStatusPill(
+                        kind = com.r3ap3redit.anisurgex.ui.PlaybackStatusKind.Buffering,
+                        toLabel = streamServerLabel?.takeIf { it.isNotBlank() },
+                        message = if (streamServerLabel.isNullOrBlank()) "Buffering" else null,
+                        animated = false,
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = 72.dp),
+                    )
+                }
+
                 // ── Center transport (Apple TV: ±10 + large liquid glass play/pause) ──
                 // On TV always keep focus targets composed (even while buffering) so D-pad
-                // can reach −10 / Play / +10; spinner overlays the center when loading.
+                // can reach −10 / Play / +10. First-load uses a compact spinner; mid-play
+                // buffering uses the top pill instead of hiding transport.
                 if (!playerState.isLocked) {
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier.align(Alignment.Center),
                     ) {
-                        if (isLoading && !simple) {
+                        val coldLoading = isLoading && !showBufferPill
+                        if (coldLoading && !simple) {
                             CircularProgressIndicator(
                                 modifier = Modifier.size(36.dp),
                                 color = Color.White.copy(alpha = 0.95f),
@@ -767,7 +791,7 @@ fun PlayerControls(
                                 strokeCap = StrokeCap.Round,
                             )
                         } else {
-                            if (isLoading && simple) {
+                            if (coldLoading && simple) {
                                 CircularProgressIndicator(
                                     modifier = Modifier
                                         .align(Alignment.Center)

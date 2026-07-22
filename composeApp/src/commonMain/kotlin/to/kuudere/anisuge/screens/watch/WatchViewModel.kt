@@ -922,8 +922,8 @@ class WatchViewModel(
             state.copy(
                 isLoadingVideo = true,
                 currentServer = serverName,
-                // User-facing copy — avoid "Testing server …" lab-speak on the loading island.
-                loadingMessage = "Opening $initialServerLabel…",
+                // Short label only — WatchLoadingChrome renders the glass pill, not raw prose.
+                loadingMessage = initialServerLabel,
                 serverFailoverStatus = failover,
             )
         }
@@ -1200,7 +1200,7 @@ class WatchViewModel(
                                 failedServer = prevFailover.failedServer,
                                 nextServer = currentServerLabel,
                                 isAutoSwitching = true,
-                                message = "Opening $currentServerLabel…",
+                                message = currentServerLabel,
                             )
                         // First load without failover: no pill (spinner on player is enough)
                         else -> null
@@ -1894,7 +1894,7 @@ class WatchViewModel(
                 savedWatchPosition = position.coerceAtLeast(it.savedWatchPosition),
                 showSettingsOverlay = false,
                 isLoadingVideo = true,
-                loadingMessage = "$currentLabel failed — trying $nextLabel…",
+                loadingMessage = nextLabel,
                 streamingData = null,
                 embedUrl = null,
                 availableQualities = emptyList(),
@@ -1907,7 +1907,7 @@ class WatchViewModel(
                     failedServer = currentLabel,
                     nextServer = nextLabel,
                     isAutoSwitching = true,
-                    message = "$currentLabel failed — auto-switching to $nextLabel…",
+                    message = "$currentLabel → $nextLabel",
                 ),
             )
         }

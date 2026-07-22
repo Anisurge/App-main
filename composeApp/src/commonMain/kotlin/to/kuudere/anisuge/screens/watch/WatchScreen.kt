@@ -311,6 +311,12 @@ fun WatchScreen(
                     onExit = onExit,
                     showSettings = false,
                     onSettings = {},
+                    serverLabel = uiState.currentServer.takeIf { it.isNotBlank() }?.let { id ->
+                        viewModel.getServerInfo(id)?.label ?: id
+                    },
+                    episodeTitle = uiState.episodeData?.anime
+                        ?.resolveDisplayTitle()
+                        ?.takeIf { it.isNotBlank() },
                 )
             } else if (useAndroidWatchPage) {
                 AndroidWatchPageLayout(
@@ -424,7 +430,10 @@ fun ActionButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: S
     }
 }
 
-/** Apple TV–style loading chrome for episode/stream fetch (matches redesigned player). */
+/**
+ * Full-screen stream load chrome — same pill language as server failover
+ * ("Anikage → Anitaku"), not the old "Opening / Testing…" lab copy.
+ */
 @Composable
 private fun WatchLoadingChrome(
     message: String,
@@ -434,32 +443,62 @@ private fun WatchLoadingChrome(
     showSettings: Boolean,
     onSettings: () -> Unit,
     modifier: Modifier = Modifier,
+    serverLabel: String? = null,
+    failoverFrom: String? = null,
+    failoverTo: String? = null,
+    episodeTitle: String? = null,
 ) {
+    val switching = !failoverFrom.isNullOrBlank() && !failoverTo.isNullOrBlank()
+    val kind = if (switching) {
+        com.r3ap3redit.anisurgex.ui.PlaybackStatusKind.Switching
+    } else {
+        com.r3ap3redit.anisurgex.ui.PlaybackStatusKind.Connecting
+    }
+    val pillTo = when {
+        switching -> failoverTo
+        !serverLabel.isNullOrBlank() -> serverLabel
+        else -> null
+    }
+    val pillMessage = if (pillTo.isNullOrBlank()) {
+        humanizeStreamLoadMessage(message)
+    } else {
+        null
+    }
+    val subtitle = when {
+        switching -> "Finding a better mirror"
+        detail.isNotBlank() && !detail.contains("testing", ignoreCase = true) -> detail
+        else -> "This can take a few seconds on some mirrors"
+    }
+
     Box(modifier.fillMaxSize().background(Color.Black)) {
         Column(
-            Modifier.align(Alignment.Center),
+            Modifier
+                .align(Alignment.Center)
+                .padding(horizontal = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(32.dp),
-                color = Color.White.copy(alpha = 0.9f),
-                strokeWidth = 2.dp,
-                trackColor = Color.White.copy(alpha = 0.12f),
-                strokeCap = StrokeCap.Round,
+            com.r3ap3redit.anisurgex.ui.PlaybackStatusPill(
+                kind = kind,
+                fromLabel = if (switching) failoverFrom else null,
+                toLabel = pillTo,
+                message = pillMessage,
+                animated = false,
             )
-            Spacer(Modifier.height(20.dp))
+            if (!episodeTitle.isNullOrBlank()) {
+                Spacer(Modifier.height(18.dp))
+                Text(
+                    text = episodeTitle,
+                    color = Color.White.copy(alpha = 0.78f),
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(Modifier.height(10.dp))
             Text(
-                text = message.trim().lowercase().replaceFirstChar { it.uppercase() }
-                    .removeSuffix("...").removeSuffix("…").trimEnd() + "…",
-                color = Color.White.copy(alpha = 0.9f),
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Medium,
-                letterSpacing = (-0.1).sp,
-            )
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = detail,
-                color = Color.White.copy(alpha = 0.4f),
+                text = subtitle,
+                color = Color.White.copy(alpha = 0.38f),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Normal,
             )
@@ -2809,19 +2848,38 @@ fun WatchVideoPlayer(
     val focusRequester = remember { FocusRequester() }
 
     if (uiState.isLoadingVideo) {
+        val failover = uiState.serverFailoverStatus
+        val serverLabel = viewModel.getServerInfo(uiState.currentServer)?.label
+            ?: uiState.currentServer.takeIf { it.isNotBlank() }
+        val episodeTitle = buildString {
+            val name = uiState.episodeData?.anime?.resolveDisplayTitle().orEmpty()
+            if (name.isNotBlank()) append(name)
+            if (uiState.currentEpisodeNumber > 0) {
+                if (isNotEmpty()) append("  ·  ")
+                append("Episode ${uiState.currentEpisodeNumber}")
+            }
+        }.ifBlank { null }
         Box(modifier = modifier) {
             WatchLoadingChrome(
-                message = uiState.loadingMessage
-                    ?.replace(Regex("""(?i)testing server\s+"""), "Opening ")
-                    ?.replace(Regex("""(?i)fetching streaming url\.{0,3}"""), "Getting stream")
-                    ?: "Getting stream…",
-                detail = uiState.serverFailoverStatus?.message?.takeIf { it.isNotBlank() }
-                    ?.replace(Regex("""(?i)testing\s+"""), "Opening ")
-                    ?: "This can take a few seconds on some mirrors",
+                message = uiState.loadingMessage ?: "Getting stream…",
+                detail = when {
+                    failover != null && failover.isAutoSwitching &&
+                        failover.failedServer.isNotBlank() && failover.nextServer.isNotBlank() ->
+                        "Finding a better mirror"
+                    else -> "This can take a few seconds on some mirrors"
+                },
                 onBack = onBack,
                 onExit = onExit,
                 showSettings = true,
                 onSettings = { viewModel.toggleSettingsOverlay() },
+                serverLabel = serverLabel,
+                failoverFrom = failover?.failedServer?.takeIf {
+                    failover.isAutoSwitching && it.isNotBlank() && failover.nextServer.isNotBlank()
+                },
+                failoverTo = failover?.nextServer?.takeIf {
+                    failover.isAutoSwitching && it.isNotBlank() && failover.failedServer.isNotBlank()
+                } ?: serverLabel,
+                episodeTitle = episodeTitle,
             )
             AnimatedWatchSettingsOverlay(visible = uiState.showSettingsOverlay) {
                 val servers = uiState.servers
@@ -4128,6 +4186,8 @@ fun WatchVideoPlayer(
                     outroMarker = skipOutro,
                     title = title,
                     metaLine = metaLine,
+                    streamServerLabel = viewModel.getServerInfo(uiState.currentServer)?.label
+                        ?: uiState.currentServer.takeIf { it.isNotBlank() },
                     isFullscreen = uiState.isFullscreen,
                     onFullscreenToggle = onFullscreenToggle,
                     onBack = onBack,
@@ -4665,93 +4725,47 @@ fun ServerFailoverToastBanner(
     modifier: Modifier = Modifier,
 ) {
     val isConnected = !status.isAutoSwitching && status.message.startsWith("Connected", ignoreCase = true)
-
-    androidx.compose.animation.AnimatedVisibility(
-        visible = true,
-        enter = androidx.compose.animation.slideInVertically(initialOffsetY = { -it }) + androidx.compose.animation.fadeIn(tween(250)),
-        exit = androidx.compose.animation.slideOutVertically(targetOffsetY = { -it }) + androidx.compose.animation.fadeOut(tween(200)),
-        modifier = modifier,
-    ) {
-        Surface(
-            shape = RoundedCornerShape(999.dp),
-            color = AppColors.surface.copy(alpha = 0.92f),
-            shadowElevation = 8.dp,
-            modifier = Modifier
-                .border(
-                    androidx.compose.foundation.BorderStroke(
-                        width = 1.dp,
-                        brush = androidx.compose.ui.graphics.Brush.horizontalGradient(
-                            listOf(
-                                if (isConnected) Color(0xFF4ADE80).copy(alpha = 0.8f) else AppColors.accent.copy(alpha = 0.8f),
-                                Color(0xFF3B82F6).copy(alpha = 0.6f),
-                                if (isConnected) Color(0xFF4ADE80).copy(alpha = 0.8f) else AppColors.accent.copy(alpha = 0.8f),
-                            )
-                        )
-                    ),
-                    shape = RoundedCornerShape(999.dp),
-                )
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                if (status.isAutoSwitching) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(16.dp),
-                        color = AppColors.accent,
-                        strokeWidth = 2.dp,
-                    )
-                } else if (isConnected) {
-                    Icon(
-                        Icons.Default.CheckCircle,
-                        contentDescription = null,
-                        tint = Color(0xFF4ADE80),
-                        modifier = Modifier.size(18.dp),
-                    )
-                } else {
-                    Icon(
-                        Icons.Default.ErrorOutline,
-                        contentDescription = null,
-                        tint = Color(0xFFF87171),
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-
-                if (status.failedServer.isNotBlank() && status.nextServer.isNotBlank()) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Text(
-                            status.failedServer,
-                            color = AppColors.textDim,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough,
-                        )
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowForward,
-                            contentDescription = null,
-                            tint = AppColors.accent,
-                            modifier = Modifier.size(14.dp),
-                        )
-                        Text(
-                            status.nextServer,
-                            color = AppColors.accent,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
-                } else {
-                    Text(
-                        status.message,
-                        color = if (isConnected) Color(0xFF4ADE80) else AppColors.text,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
-            }
-        }
+    val kind = when {
+        isConnected -> com.r3ap3redit.anisurgex.ui.PlaybackStatusKind.Connected
+        status.isAutoSwitching &&
+            status.failedServer.isNotBlank() &&
+            status.nextServer.isNotBlank() ->
+            com.r3ap3redit.anisurgex.ui.PlaybackStatusKind.Switching
+        status.isAutoSwitching -> com.r3ap3redit.anisurgex.ui.PlaybackStatusKind.Connecting
+        status.message.contains("fail", ignoreCase = true) ||
+            status.message.contains("all servers", ignoreCase = true) ->
+            com.r3ap3redit.anisurgex.ui.PlaybackStatusKind.Error
+        else -> com.r3ap3redit.anisurgex.ui.PlaybackStatusKind.Connecting
     }
+    com.r3ap3redit.anisurgex.ui.PlaybackStatusPill(
+        kind = kind,
+        fromLabel = status.failedServer.takeIf { it.isNotBlank() && status.nextServer.isNotBlank() },
+        toLabel = status.nextServer.takeIf { it.isNotBlank() }
+            ?: status.failedServer.takeIf { it.isNotBlank() },
+        message = status.message.takeIf {
+            status.failedServer.isBlank() || status.nextServer.isBlank()
+        },
+        modifier = modifier,
+    )
+}
+
+/** Strip lab-speak ("Testing server…", raw URLs) into short human copy for the pill. */
+private fun humanizeStreamLoadMessage(raw: String): String {
+    val t = raw.trim()
+        .replace(Regex("""(?i)testing server\s+"""), "")
+        .replace(Regex("""(?i)testing\s+"""), "")
+        .replace(Regex("""(?i)opening\s+"""), "")
+        .replace(Regex("""(?i)fetching streaming url\.{0,3}"""), "Getting stream")
+        .replace(Regex("""(?i)fetching episode data\.{0,3}"""), "Loading episode")
+        .replace(Regex("""(?i)switching quality\.{0,3}"""), "Switching quality")
+        .replace(Regex("""(?i)loading extension stream\.{0,3}"""), "Loading extension")
+        .removeSuffix("...")
+        .removeSuffix("…")
+        .trim()
+    if (t.isBlank()) return "Connecting"
+    // "Anitaku failed — trying Suzu" style → keep short
+    if (t.contains("failed", ignoreCase = true) && t.contains("trying", ignoreCase = true)) {
+        return "Switching mirror"
+    }
+    return t.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
 }
