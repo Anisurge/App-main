@@ -70,6 +70,7 @@ import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.outlined.AddReaction
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -1039,6 +1040,11 @@ fun LiveChatScreen(
                                     )
                                     Spacer(Modifier.height(6.dp))
                                 }
+                                // Slowmode applies to free members only; premium bypass it.
+                                if (state.slowmodeSeconds > 0 && !state.isPremium) {
+                                    SlowmodeNotice(seconds = state.slowmodeSeconds)
+                                    Spacer(Modifier.height(6.dp))
+                                }
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -1502,6 +1508,38 @@ private fun TypingDots() {
                     .background(Color.White.copy(alpha = 0.7f)),
             )
         }
+    }
+}
+
+/** Slowmode indicator shown above the composer for free-tier members. */
+@Composable
+private fun SlowmodeNotice(seconds: Int) {
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(999.dp))
+            .background(ChatConnecting.copy(alpha = 0.14f))
+            .border(1.dp, ChatConnecting.copy(alpha = 0.35f), RoundedCornerShape(999.dp))
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
+    ) {
+        Icon(
+            Icons.Default.Schedule,
+            contentDescription = null,
+            tint = ChatConnecting,
+            modifier = Modifier.size(14.dp),
+        )
+        Text(
+            "Slowmode: ${seconds}s between messages",
+            color = Color.White.copy(alpha = 0.82f),
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.Medium,
+        )
+        Text(
+            "· Free tier",
+            color = Color.White.copy(alpha = 0.4f),
+            fontSize = 11.sp,
+        )
     }
 }
 
