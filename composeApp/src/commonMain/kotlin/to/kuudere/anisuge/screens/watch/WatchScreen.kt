@@ -1770,26 +1770,73 @@ private fun WatchCommentsBottomSheet(
             onDismiss()
         },
         sheetState = sheetState,
-        containerColor = AppColors.background,
-        dragHandle = { BottomSheetDefaults.DragHandle(color = AppColors.border) },
+        containerColor = Color.Transparent,
+        dragHandle = null,
+        scrimColor = Color.Black.copy(alpha = 0.55f),
     ) {
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(bottom = 28.dp),
+                .padding(horizontal = if (isDesktopPlatform) 24.dp else 0.dp)
+                .padding(bottom = if (isDesktopPlatform) 20.dp else 8.dp),
+            contentAlignment = Alignment.BottomCenter,
         ) {
-            val sheetHeight = (maxHeight * 0.88f).coerceAtMost(520.dp)
-            WatchCommentsPanel(
-                animeId = animeId,
-                episodeNumber = episodeNumber,
-                onClose = {
-                    focusManager.safeClearFocus(force = true)
-                    onDismiss()
-                },
+            val sheetHeight = if (isDesktopPlatform) {
+                (maxHeight * 0.82f).coerceIn(420.dp, 560.dp)
+            } else {
+                (maxHeight * 0.90f).coerceAtMost(640.dp)
+            }
+            val sheetWidth = if (isDesktopPlatform) {
+                maxWidth.coerceAtMost(520.dp)
+            } else {
+                maxWidth
+            }
+            Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(sheetHeight),
-            )
+                    .width(sheetWidth)
+                    .height(sheetHeight)
+                    .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp, bottomStart = if (isDesktopPlatform) 22.dp else 0.dp, bottomEnd = if (isDesktopPlatform) 22.dp else 0.dp))
+                    .background(AppColors.surface.copy(alpha = 0.97f))
+                    .border(
+                        BorderStroke(
+                            1.dp,
+                            Brush.verticalGradient(
+                                listOf(
+                                    Color.White.copy(alpha = 0.16f),
+                                    Color.White.copy(alpha = 0.05f),
+                                ),
+                            ),
+                        ),
+                        RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp, bottomStart = if (isDesktopPlatform) 22.dp else 0.dp, bottomEnd = if (isDesktopPlatform) 22.dp else 0.dp),
+                    ),
+            ) {
+                // Drag affordance
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(top = 10.dp, bottom = 4.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(
+                        Modifier
+                            .width(36.dp)
+                            .height(4.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(Color.White.copy(alpha = 0.18f)),
+                    )
+                }
+                WatchCommentsPanel(
+                    animeId = animeId,
+                    episodeNumber = episodeNumber,
+                    onClose = {
+                        focusManager.safeClearFocus(force = true)
+                        onDismiss()
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                )
+            }
         }
     }
 }

@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.Canvas
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import com.r3ap3redit.anisurgex.theme.AppColors
 import androidx.compose.ui.graphics.Path
@@ -427,407 +428,533 @@ fun CommentsSection(
     }
 
     // ── UI ───────────────────────────────────────────────────────────────────
-    Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().background(BgBlack)) {
-            // ── Header ───────────────────────────────────────────────────────────
+    val sortOptions = listOf("best" to "Best", "newest" to "Newest", "oldest" to "Oldest")
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(Color.Transparent),
+    ) {
+        // ── Header ───────────────────────────────────────────────────────────
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
             Row(
-                Modifier
-                    .fillMaxWidth()
-                    .background(BgBlack)
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                Modifier.weight(1f),
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        "Comments",
-                        color = TextPrimary,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 17.sp,
-                        letterSpacing = (-0.2).sp,
-                    )
+                Text(
+                    "Comments",
+                    color = TextPrimary,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 18.sp,
+                    letterSpacing = (-0.3).sp,
+                )
+                Box(
+                    Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(AccentRed.copy(alpha = 0.14f))
+                        .border(1.dp, AccentRed.copy(alpha = 0.28f), RoundedCornerShape(999.dp))
+                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                ) {
                     Text(
                         "$totalComments",
-                        color = TextMuted,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
+                        color = AccentRed,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
                     )
                 }
-                var sortMenuExpanded by remember { mutableStateOf(false) }
-                val sortLabels = listOf("best" to "Best", "newest" to "Newest", "oldest" to "Oldest")
-                val activeLabel = sortLabels.find { it.first == sortBy }?.second ?: "Newest"
+            }
 
-                Box {
-                    Row(
-                        modifier = Modifier
+            // Segmented sort chips
+            Row(
+                Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(Color.White.copy(alpha = 0.05f))
+                    .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(999.dp))
+                    .padding(3.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                sortOptions.forEach { (key, label) ->
+                    val active = sortBy == key
+                    Box(
+                        Modifier
                             .clip(RoundedCornerShape(999.dp))
-                            .background(BgCard)
-                            .border(1.dp, BorderSub.copy(alpha = 0.5f), RoundedCornerShape(999.dp))
-                            .clickable { sortMenuExpanded = true }
-                            .padding(horizontal = 12.dp, vertical = 7.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                            .background(if (active) Color.White.copy(alpha = 0.12f) else Color.Transparent)
+                            .clickable(enabled = !isLoading || comments.isNotEmpty()) {
+                                if (sortBy != key) sortBy = key
+                            }
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
                     ) {
-                        if (isLoading) {
-                            CircularProgressIndicator(Modifier.size(10.dp), color = Color.White, strokeWidth = 1.5.dp)
-                            Spacer(Modifier.width(6.dp))
+                        Text(
+                            label,
+                            color = if (active) TextPrimary else TextMuted,
+                            fontSize = 11.sp,
+                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                        )
+                    }
+                }
+            }
+
+            Box(
+                Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.06f))
+                    .border(1.dp, Color.White.copy(alpha = 0.08f), CircleShape)
+                    .clickable(onClick = onClose),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Default.Close,
+                    contentDescription = "Close",
+                    tint = TextMuted,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+        }
+
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(
+                            Color.Transparent,
+                            Color.White.copy(alpha = 0.10f),
+                            Color.Transparent,
+                        ),
+                    ),
+                ),
+        )
+
+        // ── Comment list ─────────────────────────────────────────────────────
+        LazyColumn(
+            state = listState,
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            when {
+                isLoading && comments.isEmpty() -> {
+                    item {
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 56.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(28.dp),
+                                    color = AccentRed,
+                                    strokeWidth = 2.dp,
+                                    trackColor = AccentRed.copy(alpha = 0.15f),
+                                    strokeCap = StrokeCap.Round,
+                                )
+                                Text(
+                                    "Loading comments…",
+                                    color = TextMuted,
+                                    fontSize = 13.sp,
+                                )
+                            }
                         }
-                        Text(activeLabel, color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                        Spacer(Modifier.width(2.dp))
-                        Icon(
-                            Icons.Default.KeyboardArrowDown,
-                            contentDescription = "Sort",
-                            tint = TextMuted,
-                            modifier = Modifier.size(14.dp),
+                    }
+                }
+
+                comments.isEmpty() -> {
+                    item {
+                        CommentsEmptyState(
+                            signedIn = isAuthenticated,
+                            onCta = { rootFocused = true },
+                        )
+                    }
+                }
+
+                else -> {
+                    items(comments, key = { it.data.id }) { model ->
+                        CommentItem(
+                            model = model,
+                            userId = userId,
+                            userPfp = userPfp,
+                            depth = 0,
+                            onVote = { m, type -> vote(m, type) },
+                            onReplyToggle = { replyId ->
+                                updateComment(replyId) { c ->
+                                    val isOpening = !c.isReplying
+                                    if (!isOpening) {
+                                        focusManager.safeClearFocus(force = true)
+                                    }
+                                    val targetAuthor = c.data.author
+                                    c.copy(
+                                        isReplying = isOpening,
+                                        replyText = if (isOpening && c.data.id != model.data.id) {
+                                            "@$targetAuthor "
+                                        } else {
+                                            ""
+                                        },
+                                        replyIsSpoiler = false,
+                                    )
+                                }
+                            },
+                            onReplyTextChange = { replyId, text ->
+                                updateComment(replyId) { it.copy(replyText = text) }
+                            },
+                            onReplySpoilerChange = { replyId, isS ->
+                                updateComment(replyId) { it.copy(replyIsSpoiler = isS) }
+                            },
+                            onSubmitReply = { replyModel -> postReply(replyModel) },
+                            onReplyStickerClick = { replyModel ->
+                                replyStickerTargetId = replyModel.data.id
+                                loadStickers()
+                            },
+                            onToggleReplies = { m ->
+                                if (!m.showReplies && m.replies.isEmpty() && m.data.reply_count > 0) {
+                                    loadReplies(m)
+                                } else {
+                                    updateComment(m.data.id) { it.copy(showReplies = !it.showReplies) }
+                                }
+                            },
+                            onLoadMoreReplies = { m -> loadReplies(m) },
+                            onDelete = { id -> deleteComment(id) },
+                            onDropdownToggle = { id ->
+                                updateComment(id) { it.copy(showMoreDropdown = !it.showMoreDropdown) }
+                            },
                         )
                     }
 
-                    DropdownMenu(
-                        expanded = sortMenuExpanded,
-                        onDismissRequest = { sortMenuExpanded = false },
-                        modifier = Modifier.background(BgDark).border(1.dp, BorderSub, RoundedCornerShape(10.dp)),
-                    ) {
-                        sortLabels.forEach { (key, label) ->
-                            val active = sortBy == key
-                            DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        label,
-                                        color = if (active) AccentRed else TextPrimary,
-                                        fontSize = 13.sp,
-                                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
-                                    )
-                                },
-                                onClick = {
-                                    if (sortBy != key) sortBy = key
-                                    sortMenuExpanded = false
-                                },
-                            )
-                        }
-                    }
-                }
-                Spacer(Modifier.width(6.dp))
-                IconButton(onClick = onClose, modifier = Modifier.size(32.dp)) {
-                    Icon(Icons.Default.Close, contentDescription = "Close", tint = TextMuted)
-                }
-            }
-            Box(Modifier.fillMaxWidth().height(1.dp).background(BorderLine.copy(alpha = 0.4f)))
-
-            LazyColumn(
-                state = listState,
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = 24.dp),
-            ) {
-                item {
-                    Column(
-                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        // Input area
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
-                            ProfileAvatar(
-                                url = userPfp,
-                                modifier = Modifier.size(34.dp),
-                            )
-
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                val rootTfInteraction = remember { MutableInteractionSource() }
-                                val rootTfFocused by rootTfInteraction.collectIsFocusedAsState()
-                                LaunchedEffect(rootTfFocused) { if (rootTfFocused) rootFocused = true }
-
-                                Box(
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .border(1.dp, BorderSub.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
-                                        .background(BgInput.copy(alpha = 0.55f))
-                                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                                ) {
-                                    BasicTextField(
-                                        value = rootText,
-                                        onValueChange = { rootText = it },
-                                        textStyle = TextStyle(
-                                            color = TextPrimary,
-                                            fontSize = 14.sp,
-                                            lineHeight = 19.sp,
-                                        ),
-                                        cursorBrush = SolidColor(AccentRed),
-                                        interactionSource = rootTfInteraction,
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .defaultMinSize(minHeight = if (rootFocused) 72.dp else 36.dp),
-                                        decorationBox = { inner ->
-                                            if (rootText.isEmpty()) {
-                                                Text(
-                                                    "Share your thoughts…",
-                                                    color = TextMuted,
-                                                    fontSize = 14.sp,
-                                                )
-                                            }
-                                            inner()
-                                        },
-                                    )
-                                }
-
-                                // Toolbar — only when focused or text is present
-                                AnimatedVisibility(
-                                    visible = rootFocused || rootText.isNotBlank() || isPostingRoot,
-                                    enter = expandVertically() + fadeIn(),
-                                    exit = shrinkVertically() + fadeOut()
-                                ) {
-                                    Row(
-                                        Modifier.fillMaxWidth().padding(top = 4.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        // ── Left: formatting icons (B / I / || / Sticker / Lock / Eye) ──
-                                        Row(
-                                            Modifier.weight(1f).horizontalScroll(rememberScrollState()),
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            FormatIconButton(Icons.Default.FormatBold, false, Color.Transparent) {
-                                                rootText = applyMarkdown(rootText, "**")
-                                            }
-                                            FormatIconButton(Icons.Default.FormatItalic, false, Color.Transparent) {
-                                                rootText = applyMarkdown(rootText, "_")
-                                            }
-                                            FormatIconButton(Icons.Default.VisibilityOff, false, Color.Transparent) {
-                                                rootText = applyMarkdown(rootText, "||")
-                                            }
-                                            FormatIconButton(Icons.Default.EmojiEmotions, false, Color.Transparent) {
-                                                rootStickerPickerOpen = true
-                                                loadStickers()
-                                            }
-                                            FormatIconButton(
-                                                icon = if (rootIsSpoiler) Icons.Default.Lock else Icons.Default.LockOpen,
-                                                active = rootIsSpoiler, activeColor = AccentRed
-                                            ) { rootIsSpoiler = !rootIsSpoiler }
-                                            FormatIconButton(
-                                                icon = Icons.Default.Visibility,
-                                                active = rootShowPreview, activeColor = AccentBlue
-                                            ) { rootShowPreview = !rootShowPreview }
-                                        }
-
-                                        Spacer(Modifier.width(8.dp))
-
-                                        // Cancel
-                                        Text(
-                                            "Cancel",
-                                            color = TextMuted,
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            maxLines = 1,
-                                            softWrap = false,
-                                            modifier = Modifier.clickable {
-                                                rootFocused = false; rootText = ""; rootIsSpoiler =
-                                                false; rootShowPreview = false
-                                            }.padding(horizontal = 8.dp, vertical = 4.dp)
-                                        )
-                                        Spacer(Modifier.width(4.dp))
-                                        Box(
-                                            Modifier.clip(RoundedCornerShape(6.dp))
-                                                .background(
-                                                    if (rootText.isBlank() || isPostingRoot) AccentRed.copy(
-                                                        alpha = 0.4f
-                                                    ) else AccentRed
-                                                )
-                                                .clickable(enabled = rootText.isNotBlank() && !isPostingRoot) { postRoot() }
-                                                .padding(horizontal = 10.dp, vertical = 6.dp),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            if (isPostingRoot) {
-                                                CircularProgressIndicator(
-                                                    Modifier.size(14.dp),
-                                                    color = Color.White,
-                                                    strokeWidth = 1.5.dp
-                                                )
-                                            } else {
-                                                Icon(
-                                                    Icons.AutoMirrored.Filled.Send,
-                                                    contentDescription = "Send",
-                                                    tint = Color.White,
-                                                    modifier = Modifier.size(14.dp)
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-
-                                // Preview pane (shows rendered text when rootShowPreview)
-                                if (rootShowPreview && rootFocused && rootText.isNotBlank()) {
-                                    Box(
-                                        Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
-                                            .border(1.dp, BorderSub.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
-                                            .background(BgInput.copy(alpha = 0.3f))
-                                            .padding(12.dp)
-                                    ) {
-                                        CommentContent(content = rootText, isSpoiler = rootIsSpoiler)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    Box(Modifier.fillMaxWidth().height(1.dp).background(BorderLine.copy(alpha = 0.5f)))
-                }
-
-                // ── Loading state ────────────────────────────────────────────────
-                if (isLoading && comments.isEmpty()) {
-                    item {
-                        Box(Modifier.fillMaxWidth().padding(vertical = 40.dp), contentAlignment = Alignment.Center) {
-                            // High-Performance Dual-Circle Mini Loader
-                            Box(contentAlignment = Alignment.Center, modifier = Modifier.size(36.dp)) {
-                                val infiniteTransition = rememberInfiniteTransition()
-
-                                val rotateCW by infiniteTransition.animateFloat(
-                                    initialValue = 0f,
-                                    targetValue = 360f,
-                                    animationSpec = infiniteRepeatable(
-                                        animation = tween(800, easing = LinearEasing)
-                                    ),
-                                    label = "OuterRotate"
-                                )
-                                val rotateCCW by infiniteTransition.animateFloat(
-                                    initialValue = 360f,
-                                    targetValue = 0f,
-                                    animationSpec = infiniteRepeatable(
-                                        animation = tween(600, easing = LinearEasing)
-                                    ),
-                                    label = "InnerRotate"
-                                )
-
-                                // Outer Circle
-                                CircularProgressIndicator(
-                                    progress = { 0.75f },
-                                    modifier = Modifier.size(32.dp).graphicsLayer { rotationZ = rotateCW },
-                                    color = Color.White,
-                                    strokeWidth = 1.5.dp,
-                                    trackColor = Color.White.copy(alpha = 0.1f),
-                                    strokeCap = StrokeCap.Round
-                                )
-
-                                // Inner Circle
-                                CircularProgressIndicator(
-                                    progress = { 0.6f },
-                                    modifier = Modifier.size(18.dp).graphicsLayer { rotationZ = rotateCCW },
-                                    color = Color.White.copy(alpha = 0.6f),
-                                    strokeWidth = 1.5.dp,
-                                    trackColor = Color.White.copy(alpha = 0.05f),
-                                    strokeCap = StrokeCap.Round
-                                )
-                            }
-                        }
-                    }
-                } else if (comments.isEmpty()) {
-                    item {
-                        Box(
-                            Modifier.fillMaxWidth().padding(vertical = 32.dp, horizontal = 16.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text("No comments yet. Be the first to comment!", color = TextMuted, fontSize = 13.sp)
-                        }
-                    }
-                } else {
-                    // ── Comment list with space-y-6 ──────────────────────────────
-                    items(comments, key = { it.data.id }) { model ->
-                        Box(Modifier.animateItem().padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
-                            CommentItem(
-                                model = model,
-                                userId = userId,
-                                userPfp = userPfp,
-                                depth = 0,
-                                onVote = { m, type -> vote(m, type) },
-                                onReplyToggle = { replyId ->
-                                    updateComment(replyId) { c ->
-                                        val isOpening = !c.isReplying
-                                        if (!isOpening) {
-                                            focusManager.safeClearFocus(force = true)
-                                        }
-                                        val targetAuthor = c.data.author
-                                        c.copy(
-                                            isReplying = isOpening,
-                                            replyText = if (isOpening && c.data.id != model.data.id) "@$targetAuthor " else "",
-                                            replyIsSpoiler = false
-                                        )
-                                    }
-                                },
-                                onReplyTextChange = { replyId, text -> updateComment(replyId) { it.copy(replyText = text) } },
-                                onReplySpoilerChange = { replyId, isS -> updateComment(replyId) { it.copy(replyIsSpoiler = isS) } },
-                                onSubmitReply = { replyModel -> postReply(replyModel) },
-                                onReplyStickerClick = { replyModel ->
-                                    replyStickerTargetId = replyModel.data.id
-                                    loadStickers()
-                                },
-                                onToggleReplies = { m ->
-                                    if (!m.showReplies && m.replies.isEmpty() && m.data.reply_count > 0) loadReplies(m)
-                                    else updateComment(m.data.id) { it.copy(showReplies = !it.showReplies) }
-                                },
-                                onLoadMoreReplies = { m -> loadReplies(m) },
-                                onDelete = { id -> deleteComment(id) },
-                                onDropdownToggle = { id -> updateComment(id) { it.copy(showMoreDropdown = !it.showMoreDropdown) } }
-                            )
-                        }
-                    }
-
-                    // Load More button
                     if (hasMore) {
                         item {
-                            Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-                                Box(
-                                    Modifier.fillMaxWidth()
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .border(1.dp, BorderSub.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
-                                        .background(BgCard.copy(alpha = 0.5f))
-                                        .clickable(enabled = !isLoading) { loadComments(currentPage + 1) }
-                                        .padding(vertical = 10.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    if (isLoading) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                        ) {
-                                            CircularProgressIndicator(
-                                                Modifier.size(12.dp),
-                                                color = Color.White,
-                                                strokeWidth = 1.5.dp
-                                            )
-                                            Text(
-                                                "Loading...",
-                                                color = TextMuted,
-                                                fontSize = 11.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                letterSpacing = 0.8.sp
-                                            )
-                                        }
-                                    } else {
-                                        Text(
-                                            "LOAD MORE",
-                                            color = TextSec,
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            letterSpacing = 1.5.sp
+                            Box(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(14.dp))
+                                    .background(Color.White.copy(alpha = 0.04f))
+                                    .clickable(enabled = !isLoading) { loadComments(currentPage + 1) }
+                                    .padding(vertical = 12.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                if (isLoading) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        CircularProgressIndicator(
+                                            Modifier.size(14.dp),
+                                            color = AccentRed,
+                                            strokeWidth = 1.5.dp,
                                         )
+                                        Text("Loading…", color = TextMuted, fontSize = 12.sp)
                                     }
+                                } else {
+                                    Text(
+                                        "Load more comments",
+                                        color = TextSec,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
                                 }
                             }
                         }
                     }
+                }
+            }
+        }
 
-                    // Skeleton shimmer while paginating
-                    if (isLoading && comments.isNotEmpty()) {
-                        item {
-                            Row(
-                                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
-                                    .graphicsLayer { alpha = 0.5f },
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+        // ── Sticky composer (bottom) ─────────────────────────────────────────
+        CommentsComposerBar(
+            userPfp = userPfp,
+            userFrameUrl = userFrameUrl,
+            userOuterFrameUrl = userOuterFrameUrl,
+            text = rootText,
+            onTextChange = { rootText = it },
+            focused = rootFocused,
+            onFocused = { rootFocused = true },
+            isPosting = isPostingRoot,
+            isSpoiler = rootIsSpoiler,
+            onSpoilerToggle = { rootIsSpoiler = !rootIsSpoiler },
+            showPreview = rootShowPreview,
+            onPreviewToggle = { rootShowPreview = !rootShowPreview },
+            isAuthenticated = isAuthenticated,
+            onCancel = {
+                rootFocused = false
+                rootText = ""
+                rootIsSpoiler = false
+                rootShowPreview = false
+                focusManager.safeClearFocus(force = true)
+            },
+            onSend = { postRoot() },
+            onSticker = {
+                rootStickerPickerOpen = true
+                loadStickers()
+            },
+            onApplyMarkdown = { marker -> rootText = applyMarkdown(rootText, marker) },
+        )
+    }
+}
+
+@Composable
+private fun CommentsEmptyState(
+    signedIn: Boolean,
+    onCta: () -> Unit,
+) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(vertical = 36.dp, horizontal = 20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(
+            Modifier
+                .size(64.dp)
+                .clip(CircleShape)
+                .background(AccentRed.copy(alpha = 0.10f))
+                .border(1.dp, AccentRed.copy(alpha = 0.22f), CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                Icons.Outlined.ChatBubbleOutline,
+                contentDescription = null,
+                tint = AccentRed.copy(alpha = 0.9f),
+                modifier = Modifier.size(28.dp),
+            )
+        }
+        Text(
+            "No comments yet",
+            color = TextPrimary,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Text(
+            if (signedIn) {
+                "Start the conversation — spoilers welcome if you mark them."
+            } else {
+                "Sign in to leave a comment on this episode."
+            },
+            color = TextMuted,
+            fontSize = 13.sp,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            lineHeight = 18.sp,
+        )
+        if (signedIn) {
+            Spacer(Modifier.height(4.dp))
+            Box(
+                Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(AccentRed)
+                    .clickable(onClick = onCta)
+                    .padding(horizontal = 18.dp, vertical = 10.dp),
+            ) {
+                Text(
+                    "Write a comment",
+                    color = Color.White,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CommentsComposerBar(
+    userPfp: String?,
+    userFrameUrl: String?,
+    userOuterFrameUrl: String?,
+    text: String,
+    onTextChange: (String) -> Unit,
+    focused: Boolean,
+    onFocused: () -> Unit,
+    isPosting: Boolean,
+    isSpoiler: Boolean,
+    onSpoilerToggle: () -> Unit,
+    showPreview: Boolean,
+    onPreviewToggle: () -> Unit,
+    isAuthenticated: Boolean,
+    onCancel: () -> Unit,
+    onSend: () -> Unit,
+    onSticker: () -> Unit,
+    onApplyMarkdown: (String) -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val isFieldFocused by interaction.collectIsFocusedAsState()
+    LaunchedEffect(isFieldFocused) {
+        if (isFieldFocused) onFocused()
+    }
+    val expanded = focused || text.isNotBlank() || isPosting
+
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        Color.Transparent,
+                        AppColors.surface.copy(alpha = 0.92f),
+                        AppColors.surface,
+                    ),
+                ),
+            )
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+    ) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(Color.White.copy(alpha = 0.06f)),
+        )
+        Spacer(Modifier.height(10.dp))
+
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            ProfileAvatar(
+                url = userPfp,
+                frameUrl = userFrameUrl,
+                outerFrameUrl = userOuterFrameUrl,
+                avatarSize = 34.dp,
+                showBundledTestFrame = false,
+                playVideo = false,
+                animateFrames = false,
+            )
+
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Color.White.copy(alpha = 0.05f))
+                        .border(
+                            1.dp,
+                            if (expanded) AccentRed.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.08f),
+                            RoundedCornerShape(16.dp),
+                        )
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                ) {
+                    BasicTextField(
+                        value = text,
+                        onValueChange = onTextChange,
+                        enabled = isAuthenticated,
+                        textStyle = TextStyle(
+                            color = TextPrimary,
+                            fontSize = 14.sp,
+                            lineHeight = 20.sp,
+                        ),
+                        cursorBrush = SolidColor(AccentRed),
+                        interactionSource = interaction,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = if (expanded) 64.dp else 22.dp),
+                        decorationBox = { inner ->
+                            if (text.isEmpty()) {
+                                Text(
+                                    if (isAuthenticated) "Share your thoughts…" else "Sign in to comment",
+                                    color = TextMuted,
+                                    fontSize = 14.sp,
+                                )
+                            }
+                            inner()
+                        },
+                    )
+                }
+
+                AnimatedVisibility(
+                    visible = expanded && isAuthenticated,
+                    enter = expandVertically() + fadeIn(),
+                    exit = shrinkVertically() + fadeOut(),
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (showPreview && text.isNotBlank()) {
+                            Box(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(Color.White.copy(alpha = 0.03f))
+                                    .border(1.dp, Color.White.copy(alpha = 0.06f), RoundedCornerShape(12.dp))
+                                    .padding(10.dp),
                             ) {
-                                Box(Modifier.size(36.dp).clip(CircleShape).background(BgCard))
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Box(
-                                        Modifier.width(100.dp).height(12.dp).clip(RoundedCornerShape(4.dp))
-                                            .background(BgCard)
+                                CommentContent(content = text, isSpoiler = isSpoiler)
+                            }
+                        }
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Row(
+                                Modifier
+                                    .weight(1f)
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                FormatIconButton(Icons.Default.FormatBold, false, Color.Transparent) {
+                                    onApplyMarkdown("**")
+                                }
+                                FormatIconButton(Icons.Default.FormatItalic, false, Color.Transparent) {
+                                    onApplyMarkdown("_")
+                                }
+                                FormatIconButton(Icons.Default.VisibilityOff, false, Color.Transparent) {
+                                    onApplyMarkdown("||")
+                                }
+                                FormatIconButton(Icons.Default.EmojiEmotions, false, Color.Transparent, onClick = onSticker)
+                                FormatIconButton(
+                                    icon = if (isSpoiler) Icons.Default.Lock else Icons.Default.LockOpen,
+                                    active = isSpoiler,
+                                    activeColor = AccentRed,
+                                    onClick = onSpoilerToggle,
+                                )
+                                FormatIconButton(
+                                    icon = Icons.Default.Visibility,
+                                    active = showPreview,
+                                    activeColor = AccentBlue,
+                                    onClick = onPreviewToggle,
+                                )
+                            }
+                            Text(
+                                "Cancel",
+                                color = TextMuted,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier
+                                    .clickable(onClick = onCancel)
+                                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            val canSend = text.isNotBlank() && !isPosting
+                            Box(
+                                Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(if (canSend) AccentRed else AccentRed.copy(alpha = 0.35f))
+                                    .clickable(enabled = canSend, onClick = onSend),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                if (isPosting) {
+                                    CircularProgressIndicator(
+                                        Modifier.size(16.dp),
+                                        color = Color.White,
+                                        strokeWidth = 1.5.dp,
                                     )
-                                    Box(
-                                        Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(4.dp))
-                                            .background(BgCard)
+                                } else {
+                                    Icon(
+                                        Icons.AutoMirrored.Filled.Send,
+                                        contentDescription = "Send",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(16.dp),
                                     )
                                 }
                             }
@@ -899,7 +1026,31 @@ private fun CommentItem(
     val avatarSize = if (depth == 0) 32.dp else 24.dp
     val threadOffset = avatarSize / 2
 
-    Column(Modifier.fillMaxWidth().background(if (c.highlight) Color(0xFF1C1A00) else Color.Transparent)) {
+    val cardShape = RoundedCornerShape(if (depth == 0) 16.dp else 14.dp)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .then(
+                if (depth == 0) {
+                    Modifier
+                        .clip(cardShape)
+                        .background(
+                            if (c.highlight) Color(0xFF2A2410) else Color.White.copy(alpha = 0.035f),
+                        )
+                        .border(
+                            1.dp,
+                            if (c.highlight) Color(0xFFFFD54F).copy(alpha = 0.28f)
+                            else Color.White.copy(alpha = 0.06f),
+                            cardShape,
+                        )
+                        .padding(horizontal = 12.dp, vertical = 12.dp)
+                } else {
+                    Modifier
+                        .padding(start = 8.dp)
+                        .background(if (c.highlight) Color(0xFF1C1A00) else Color.Transparent)
+                },
+            ),
+    ) {
         // ── Parent Comment Content ──
         Row(Modifier.fillMaxWidth().drawBehind {
             if (hasThread) {
@@ -907,7 +1058,7 @@ private fun CommentItem(
                 val lineX = (avatarSize / 2).toPx()
                 val startY = avatarSize.toPx()
                 drawLine(
-                    color = BorderLine.copy(alpha = 0.8f),
+                    color = BorderLine.copy(alpha = 0.55f),
                     start = Offset(lineX, startY),
                     end = Offset(lineX, size.height + 1f),
                     strokeWidth = strokeWidth
@@ -931,10 +1082,10 @@ private fun CommentItem(
                 )
             }
 
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(10.dp))
 
             // Right column (Body)
-            Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Column(Modifier.weight(1f)) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -942,12 +1093,12 @@ private fun CommentItem(
                     Text(
                         c.author ?: "Anonymous",
                         color = TextPrimary,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         fontSize = if (depth == 0) 13.sp else 12.sp,
                         modifier = Modifier.clickable { })
 
                     if (c.authorVerified) {
-                        Icon(Icons.Filled.CheckCircle, null, tint = TextPrimary, modifier = Modifier.size(12.dp))
+                        Icon(Icons.Filled.CheckCircle, null, tint = AccentBlue, modifier = Modifier.size(12.dp))
                     }
                     if (c.authorLabels.contains("admin")) {
                         Icon(AdminCrownIcon, "Admin", tint = Color(0xFFFFD700), modifier = Modifier.size(13.dp))
@@ -962,7 +1113,7 @@ private fun CommentItem(
                     )
                 }
 
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(6.dp))
                 if (c.content.isNotBlank()) {
                     CommentContent(c.content, c.isSpoiller)
                 }
@@ -970,67 +1121,89 @@ private fun CommentItem(
                     Spacer(Modifier.height(4.dp))
                     StickerInline(sticker = sticker)
                 }
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(8.dp))
 
                 Row(
-                    Modifier.padding(bottom = 8.dp),
+                    Modifier.padding(bottom = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     // Like
                     val likeScale by animateFloatAsState(if (model.isLiked) 1.15f else 1f, label = "likeScale")
-                    Box(Modifier.scale(likeScale).clip(CircleShape).clickable { onVote(model, "like") }.padding(5.dp)) {
+                    Row(
+                        Modifier
+                            .scale(likeScale)
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(if (model.isLiked) AccentRed.copy(alpha = 0.12f) else Color.Transparent)
+                            .clickable { onVote(model, "like") }
+                            .padding(horizontal = 8.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
                         Icon(
                             Icons.Outlined.ThumbUp,
                             null,
                             tint = if (model.isLiked) AccentRed else TextMuted,
                             modifier = Modifier.size(13.dp)
                         )
+                        if (model.likes > 0) Text(
+                            model.likes.toString(),
+                            color = if (model.isLiked) AccentRed else TextMuted,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        )
                     }
-                    if (model.likes > 0) Text(
-                        model.likes.toString(),
-                        color = if (model.isLiked) AccentRed else TextMuted,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold
-                    )
 
                     // Dislike
                     val dislikeScale by animateFloatAsState(if (model.isUnliked) 1.15f else 1f, label = "dislikeScale")
-                    Box(Modifier.scale(dislikeScale).clip(CircleShape).clickable { onVote(model, "dislike") }
-                        .padding(5.dp)) {
+                    Row(
+                        Modifier
+                            .scale(dislikeScale)
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(if (model.isUnliked) AccentBlue.copy(alpha = 0.12f) else Color.Transparent)
+                            .clickable { onVote(model, "dislike") }
+                            .padding(horizontal = 8.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
                         Icon(
                             Icons.Outlined.ThumbDown,
                             null,
                             tint = if (model.isUnliked) AccentBlue else TextMuted,
                             modifier = Modifier.size(13.dp)
                         )
+                        if (model.dislikes > 0) Text(
+                            model.dislikes.toString(),
+                            color = if (model.isUnliked) AccentBlue else TextMuted,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        )
                     }
-                    if (model.dislikes > 0) Text(
-                        model.dislikes.toString(),
-                        color = if (model.isUnliked) AccentBlue else TextMuted,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold
-                    )
 
                     Row(
-                        Modifier.clickable { onReplyToggle(model.data.id) }.padding(vertical = 4.dp, horizontal = 4.dp),
+                        Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .clickable { onReplyToggle(model.data.id) }
+                            .padding(horizontal = 8.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
                         Icon(Icons.AutoMirrored.Filled.Reply, null, tint = TextMuted, modifier = Modifier.size(13.dp))
-                        Text("Reply", color = TextMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text("Reply", color = TextMuted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                     }
 
                     Spacer(Modifier.weight(1f))
 
                     Box {
-                        Text(
-                            "••• More",
-                            color = TextMuted,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Medium,
-                            letterSpacing = 0.5.sp,
-                            modifier = Modifier.clickable { onDropdownToggle(model.data.id) }.padding(4.dp)
+                        Icon(
+                            Icons.Default.MoreHoriz,
+                            contentDescription = "More",
+                            tint = TextMuted,
+                            modifier = Modifier
+                                .size(18.dp)
+                                .clip(CircleShape)
+                                .clickable { onDropdownToggle(model.data.id) }
+                                .padding(2.dp),
                         )
                         DropdownMenu(
                             expanded = model.showMoreDropdown,
