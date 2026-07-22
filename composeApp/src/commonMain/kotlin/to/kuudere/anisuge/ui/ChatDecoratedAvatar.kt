@@ -9,9 +9,9 @@ import androidx.compose.ui.unit.dp
 /**
  * Chat message/profile avatar.
  *
- * Defaults play looping video PFPs + APNG frames. Call sites that mount many
- * avatars at once (dense grids) can still pass false for either flag.
- * Community chat only shows one avatar per user group, so playback is fine.
+ * Default [playVideo] is **false** — LazyColumns must not mount N video players
+ * (desktop libmpv aborts with queue_dtor; Android ExoPlayer janks scroll).
+ * Pass [playVideo] = true only for a single focused avatar (member sheet / profile).
  */
 @Composable
 fun ChatDecoratedAvatar(
@@ -23,7 +23,7 @@ fun ChatDecoratedAvatar(
     contentDescription: String? = null,
     /** Used to warm frame cache for this chatter's ring frame. */
     userId: String? = null,
-    playVideo: Boolean = true,
+    playVideo: Boolean = false,
     animateFrames: Boolean = true,
 ) {
     // Never key ShopFrameCache by userId alone — that freezes the first equipped

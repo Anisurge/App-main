@@ -926,8 +926,8 @@ private fun CommentItem(
                     avatarSize = avatarSize,
                     modifier = Modifier.size(avatarSize),
                     showBundledTestFrame = false,
-                    // Loop premium WebM/MP4 custom pfps (same as chat when idle).
-                    playVideo = true,
+                    // Comment lists: poster only — N video players crash desktop mpv / kill scroll.
+                    playVideo = false,
                 )
             }
 

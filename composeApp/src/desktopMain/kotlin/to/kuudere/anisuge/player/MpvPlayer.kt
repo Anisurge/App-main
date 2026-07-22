@@ -259,12 +259,24 @@ internal class MpvPlayer(
         activeTempFile = null
         blackFrameStreak = 0
         forcedSoftwareDecode = false
-        val handle = mpv.mpv_create() ?: run {
-            println("[MpvPlayer] ERROR: mpv_create() returned null")
-            return
+        // Tear down any previous handle for this player under the global lifecycle lock
+        // so create+destroy never interleave with other MpvPlayer instances.
+        val handle = synchronized(lifecycleLock) {
+            val oldC = ctx
+            val oldRc = renderCtx
+            ctx = null
+            renderCtx = null
+            if (oldRc != null) runCatching { mpv.mpv_render_context_free(oldRc.value) }
+            if (oldC != null) runCatching { mpv.mpv_terminate_destroy(oldC) }
+
+            val created = mpv.mpv_create() ?: run {
+                println("[MpvPlayer] ERROR: mpv_create() returned null")
+                return
+            }
+            ctx = created
+            println("[MpvPlayer] mpv_create() OK")
+            created
         }
-        ctx = handle
-        println("[MpvPlayer] mpv_create() OK")
 
         // ── Pre-init options ─────────────────────────────────────────────────
         var r: Int
@@ -926,18 +938,36 @@ internal class MpvPlayer(
         subAddJob?.cancel()
         subAddJob = null
         scope.cancel()
-        val c = ctx
-        val rc = renderCtx
-        // Null ctx first so any still-running IO job sees null and stops
-        ctx = null
-        renderCtx = null
-        lib?.let { mpv ->
-            if (rc != null) mpv.mpv_render_context_free(rc.value)
-            if (c != null) mpv.mpv_terminate_destroy(c)
+        // Serialize create/destroy across all MpvPlayer instances. Concurrent
+        // mpv_terminate_destroy races libmpv's event queue and aborts the process:
+        //   dispatch.c: queue_dtor: Assertion `!queue->lock_requests' failed
+        synchronized(lifecycleLock) {
+            val c = ctx
+            val rc = renderCtx
+            // Null ctx first so any still-running IO job sees null and stops
+            ctx = null
+            renderCtx = null
+            lib?.let { mpv ->
+                runCatching {
+                    if (rc != null) mpv.mpv_render_context_free(rc.value)
+                }.onFailure { e ->
+                    println("[MpvPlayer] render_context_free: ${e.message}")
+                }
+                runCatching {
+                    if (c != null) mpv.mpv_terminate_destroy(c)
+                }.onFailure { e ->
+                    println("[MpvPlayer] terminate_destroy: ${e.message}")
+                }
+            }
         }
         // Clean up the last subtitle temp file
         activeTempFile?.delete()
         activeTempFile = null
+    }
+
+    companion object {
+        /** Shared lock for all libmpv handle create/destroy (not re-entrant per instance). */
+        private val lifecycleLock = Any()
     }
 
     fun captureScreenshot(fileName: String): String {

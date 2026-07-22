@@ -1556,7 +1556,9 @@ private fun ChatMessageRow(
                         avatarSize = avatarSize,
                         contentDescription = message.username,
                         userId = message.userId,
-                        playVideo = true,
+                        // List rows: never mount N× MPV/ExoPlayer — that crashes desktop libmpv
+                        // (queue_dtor) and janks scroll. Profile sheet can play video.
+                        playVideo = false,
                         animateFrames = true,
                     )
                     Spacer(Modifier.width(6.dp))
