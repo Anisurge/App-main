@@ -3456,9 +3456,9 @@ private fun StaffChatAdminSheet(
     var timeoutDurationText by remember { mutableStateOf("15") }
     var modReason by remember { mutableStateOf("") }
 
-    // Refresh the active bans/timeouts list when the Users tab is shown.
+    // Refresh the active bans/timeouts list when the Restrictions tab is shown.
     LaunchedEffect(selectedTab) {
-        if (selectedTab == 1) onLoadModeration()
+        if (selectedTab == 2) onLoadModeration()
     }
 
     val panelBg = Color(0xFF15151E)
@@ -3556,7 +3556,7 @@ private fun StaffChatAdminSheet(
                     .padding(4.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                listOf("Room" to 0, "Users" to 1).forEach { (label, idx) ->
+                listOf("Room" to 0, "Users" to 1, "Restrictions" to 2).forEach { (label, idx) ->
                     val sel = selectedTab == idx
                     Box(
                         modifier = Modifier
@@ -3630,7 +3630,7 @@ private fun StaffChatAdminSheet(
                     onClick = { onSetPinnedAnnouncement(announcementText) },
                     modifier = Modifier.fillMaxWidth(),
                 )
-            } else {
+            } else if (selectedTab == 1) {
                 // ── User moderation ──
                 Text("Target", color = Color.White.copy(alpha = 0.55f), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.6.sp)
                 AdminTextField(
@@ -3671,9 +3671,8 @@ private fun StaffChatAdminSheet(
                         modifier = Modifier.weight(1f),
                     )
                 }
-
-                // ── Active bans / timeouts (managed list) ──
-                Spacer(Modifier.height(4.dp))
+            } else {
+                // ── Restrictions: active bans / timeouts (managed list) ──
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         "Active restrictions",
