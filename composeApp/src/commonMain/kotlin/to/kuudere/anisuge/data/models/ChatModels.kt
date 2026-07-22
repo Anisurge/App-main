@@ -344,6 +344,26 @@ data class ChatReactionWs(
     @SerialName("reactorUserId") val reactorUserId: String? = null,
 )
 
+@Serializable
+data class ChatSlowmodeWs(
+    val type: String = "",
+    val seconds: Int = 0,
+)
+
+@Serializable
+data class ChatAnnouncementWs(
+    val type: String = "",
+    val text: String? = null,
+)
+
+@Serializable
+data class ChatModeratedWs(
+    val type: String = "",
+    val action: String = "",
+    val until: Long? = null,
+    val reason: String? = null,
+)
+
 sealed class ChatLiveEvent {
     data class Message(val message: ChatMessage) : ChatLiveEvent()
     data class Delete(val messageId: String) : ChatLiveEvent()
@@ -356,6 +376,13 @@ sealed class ChatLiveEvent {
         val emoji: String? = null,
         val added: Boolean? = null,
         val reactorUserId: String? = null,
+    ) : ChatLiveEvent()
+    data class Slowmode(val seconds: Int) : ChatLiveEvent()
+    data class Announcement(val text: String?) : ChatLiveEvent()
+    data class Moderated(
+        val action: String,
+        val until: Long? = null,
+        val reason: String? = null,
     ) : ChatLiveEvent()
     data class Error(val message: String) : ChatLiveEvent()
     data object Connected : ChatLiveEvent()

@@ -208,13 +208,69 @@ actual fun isFolderWritable(path: String): Boolean {
     }
 }
 
+private var desktopTrayIcon: java.awt.TrayIcon? = null
+private var desktopTrayInitialized = false
+
+private fun ensureDesktopTray(): java.awt.TrayIcon? {
+    if (desktopTrayInitialized) return desktopTrayIcon
+    desktopTrayInitialized = true
+    return try {
+        if (!java.awt.GraphicsEnvironment.isHeadless() && java.awt.SystemTray.isSupported()) {
+            val tray = java.awt.SystemTray.getSystemTray()
+            val img = BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB).apply {
+                val g = createGraphics()
+                g.color = java.awt.Color(91, 92, 240)
+                g.fillOval(0, 0, 16, 16)
+                g.dispose()
+            }
+            val icon = java.awt.TrayIcon(img, "Anisurge").apply {
+                isImageAutoSize = true
+            }
+            tray.add(icon)
+            desktopTrayIcon = icon
+            icon
+        } else {
+            null
+        }
+    } catch (e: Exception) {
+        println("[DesktopNotif] Tray initialization error: ${e.message}")
+        null
+    }
+}
+
 actual fun postLocalChatNotification(
     title: String,
     body: String,
     messageId: String?,
 ) {
-    // Desktop system tray notifications can be wired later.
     println("[ChatNotif] $title — $body (msg=$messageId)")
+    val safeTitle = title.trim().ifBlank { "Community Chat" }
+    val safeBody = body.trim().ifBlank { "New message" }
+
+    val trayIcon = ensureDesktopTray()
+    if (trayIcon != null) {
+        try {
+            trayIcon.displayMessage(safeTitle, safeBody, java.awt.TrayIcon.MessageType.INFO)
+            return
+        } catch (e: Exception) {
+            println("[DesktopNotif] Tray display error: ${e.message}")
+        }
+    }
+
+    val os = System.getProperty("os.name").orEmpty().lowercase()
+    try {
+        when {
+            "linux" in os -> {
+                ProcessBuilder("notify-send", safeTitle, safeBody, "-a", "Anisurge").start()
+            }
+            "mac" in os -> {
+                val script = "display notification \"${safeBody.replace("\"", "\\\"")}\" with title \"${safeTitle.replace("\"", "\\\"")}\""
+                ProcessBuilder("osascript", "-e", script).start()
+            }
+        }
+    } catch (e: Exception) {
+        println("[DesktopNotif] OS notify fallback error: ${e.message}")
+    }
 }
 
 actual fun updateDownloadNotification(activeTasksCount: Int, totalProgress: Float, isInitial: Boolean) {

@@ -8,6 +8,7 @@ import android.os.Build
 object NotificationChannels {
 
     const val NEW_EPISODE = "anisurge_new_episode"
+    const val CHAT = "anisurge_chat"
     const val DONATION = "anisurge_donation"
     const val ANNOUNCEMENT = "anisurge_announcement"
     const val MAINTENANCE = "anisurge_maintenance"
@@ -19,6 +20,11 @@ object NotificationChannels {
         val channels = listOf(
             NotificationChannel(NEW_EPISODE, "New Episodes", NotificationManager.IMPORTANCE_HIGH).apply {
                 description = "Notifications when new episodes are available"
+                enableVibration(true)
+                setShowBadge(true)
+            },
+            NotificationChannel(CHAT, "Community Chat", NotificationManager.IMPORTANCE_HIGH).apply {
+                description = "Notifications for chat mentions and replies"
                 enableVibration(true)
                 setShowBadge(true)
             },

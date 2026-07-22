@@ -17,7 +17,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -62,7 +64,13 @@ import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.Campaign
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.outlined.AddReaction
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -80,6 +88,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.SolidColor
@@ -103,6 +112,8 @@ import com.r3ap3redit.anisurgex.ui.safeClearFocus
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -514,6 +525,24 @@ fun LiveChatScreen(
         )
     }
 
+    var showStaffAdminSheet by remember { mutableStateOf(false) }
+
+    if (showStaffAdminSheet) {
+        StaffChatAdminSheet(
+            notice = state.moderationNotice,
+            currentSlowmode = state.slowmodeSeconds,
+            onDismiss = {
+                showStaffAdminSheet = false
+                viewModel.clearModerationNotice()
+            },
+            onSetSlowmode = viewModel::setSlowmode,
+            onPurgeMessages = viewModel::purgeRecentMessages,
+            onSetPinnedAnnouncement = viewModel::setPinnedAnnouncement,
+            onTimeoutUser = viewModel::timeoutUser,
+            onBanUser = viewModel::banUser,
+        )
+    }
+
     val isDesktopChat = isDesktopPlatform
 
     Box(Modifier.fillMaxSize()) {
@@ -529,8 +558,10 @@ fun LiveChatScreen(
                     connectionState = state.connectionState,
                     onlineCount = state.onlineCount,
                     announcementUnreadCount = announcementUnreadCount,
+                    isStaff = state.isCurrentUserStaff,
                     onBack = onBack,
                     onAnnouncementsClick = onAnnouncementsClick,
+                    onStaffAdminClick = { showStaffAdminSheet = true },
                     onExit = onExit,
                 )
             },
@@ -662,6 +693,17 @@ fun LiveChatScreen(
 
                             CompositionLocalProvider(LocalOverscrollFactory provides null) {
                                 Column(modifier = Modifier.weight(1f)) {
+                                    state.staffAnnouncement?.let { announcement ->
+                                        ChatAnnouncementBanner(
+                                            text = announcement,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(
+                                                    horizontal = if (isDesktopChat) 0.dp else 12.dp,
+                                                    vertical = if (isDesktopChat) 6.dp else 4.dp,
+                                                ),
+                                        )
+                                    }
                                     state.pinnedMessage?.let { pinned ->
                                         if (pinned.messageId != state.dismissedPinId) {
                                             PinnedMessageBanner(
@@ -812,6 +854,7 @@ fun LiveChatScreen(
                                                             showHeader = isFirstInGroup,
                                                             showAvatar = isLastInGroup,
                                                             isHighlighted = message.id == highlightMessageId,
+                                                            knownStaff = state.knownStaffUsernames,
                                                             onProfileClick = { viewModel.showMemberProfile(message) },
                                                             onImageClick = { previewChatImage = it },
                                                             onActionClick = onAction,
@@ -861,10 +904,34 @@ fun LiveChatScreen(
                                             )
                                         }
 
-                                        // Small round "jump to latest" when scrolled up / mid-history.
-                                        // Use animation.AnimatedVisibility explicitly (not ColumnScope overload).
+                                        // Floating Mention Jump Pill (top-right)
                                         androidx.compose.animation.AnimatedVisibility(
-                                            visible = didInitialScroll && !isNearLatest,
+                                            visible = state.unreadMentionIds.isNotEmpty(),
+                                            modifier = Modifier
+                                                .align(Alignment.TopEnd)
+                                                .padding(
+                                                    end = if (isDesktopChat) 14.dp else 12.dp,
+                                                    top = 10.dp,
+                                                ),
+                                            enter = fadeIn(tween(180)) + scaleIn(
+                                                initialScale = 0.85f,
+                                                animationSpec = tween(180),
+                                            ),
+                                            exit = fadeOut(tween(140)) + scaleOut(
+                                                targetScale = 0.85f,
+                                                animationSpec = tween(140),
+                                            ),
+                                        ) {
+                                            MentionJumpPill(
+                                                count = state.unreadMentionIds.size,
+                                                isStaff = state.isCurrentUserStaff,
+                                                onClick = { viewModel.jumpToNextMention() },
+                                            )
+                                        }
+
+                                        // Round or pill control to jump back to newest messages / unread count.
+                                        androidx.compose.animation.AnimatedVisibility(
+                                            visible = didInitialScroll && (!isNearLatest || state.hasMoreNewer || state.unreadCount > 0),
                                             modifier = Modifier
                                                 .align(Alignment.BottomEnd)
                                                 .padding(
@@ -881,6 +948,7 @@ fun LiveChatScreen(
                                             ),
                                         ) {
                                             ScrollToLatestButton(
+                                                unreadCount = state.unreadCount,
                                                 onClick = { onScrollToLatestClick() },
                                             )
                                         }
@@ -943,8 +1011,18 @@ fun LiveChatScreen(
                                     )
                                     Spacer(Modifier.height(if (isDesktopChat) 8.dp else 6.dp))
                                 }
-                                if (shouldShowSurgeSuggestion(state.draft)) {
-                                    SurgeMentionSuggestion(onClick = viewModel::insertSurgeMention)
+                                if (shouldShowStaffSuggestion(state.draft) || shouldShowSurgeSuggestion(state.draft)) {
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        if (shouldShowStaffSuggestion(state.draft)) {
+                                            StaffMentionSuggestion(onClick = viewModel::insertStaffMention)
+                                        }
+                                        if (shouldShowSurgeSuggestion(state.draft)) {
+                                            SurgeMentionSuggestion(onClick = viewModel::insertSurgeMention)
+                                        }
+                                    }
                                     Spacer(Modifier.height(6.dp))
                                 }
                                 if (shouldShowCommandSuggestion(state.draft)) {
@@ -1109,8 +1187,10 @@ private fun LiveChatTopBar(
     connectionState: LiveChatConnectionState,
     onlineCount: Int,
     announcementUnreadCount: Int,
+    isStaff: Boolean = false,
     onBack: () -> Unit,
     onAnnouncementsClick: () -> Unit,
+    onStaffAdminClick: () -> Unit = {},
     onExit: () -> Unit,
 ) {
     val statusColor = when (connectionState) {
@@ -1133,6 +1213,11 @@ private fun LiveChatTopBar(
             .fillMaxWidth()
             .statusBarsPadding(),
     ) {
+        if (isDesktopPlatform) {
+            // Small drag margin only — the window controls are in-flow in the row below,
+            // so a tall spacer here just created a dead gap under the title.
+            Spacer(Modifier.fillMaxWidth().height(8.dp))
+        }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1141,8 +1226,12 @@ private fun LiveChatTopBar(
                     else Color.Black.copy(alpha = 0.42f),
                 )
                 .padding(
-                    horizontal = if (isDesktopPlatform) 12.dp else 4.dp,
-                    vertical = if (isDesktopPlatform) 10.dp else 6.dp,
+                    start = if (isDesktopPlatform) 14.dp else 4.dp,
+                    // Window controls (min/max/close) are in-flow at the row end, so no
+                    // large right reserve — that was leaving the controls ~110dp off the corner.
+                    end = if (isDesktopPlatform) 8.dp else 4.dp,
+                    top = if (isDesktopPlatform) 6.dp else 6.dp,
+                    bottom = if (isDesktopPlatform) 6.dp else 6.dp,
                 ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -1243,6 +1332,19 @@ private fun LiveChatTopBar(
                             .size(8.dp)
                             .clip(CircleShape)
                             .background(ChatError),
+                    )
+                }
+            }
+            if (isStaff) {
+                IconButton(
+                    onClick = onStaffAdminClick,
+                    modifier = Modifier.size(40.dp),
+                ) {
+                    Icon(
+                        Icons.Default.Security,
+                        contentDescription = "Staff Chat Admin Panel",
+                        tint = Color(0xFFFFD60A),
+                        modifier = Modifier.size(20.dp),
                     )
                 }
             }
@@ -1400,6 +1502,44 @@ private fun TypingDots() {
     }
 }
 
+/** Staff broadcast announcement banner (set via the admin panel). */
+@Composable
+private fun ChatAnnouncementBanner(
+    text: String,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(
+                Brush.horizontalGradient(
+                    listOf(
+                        AppColors.accent.copy(alpha = 0.22f),
+                        AppColors.accent.copy(alpha = 0.08f),
+                    )
+                )
+            )
+            .border(1.dp, AppColors.accent.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+            .padding(horizontal = 12.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(9.dp),
+    ) {
+        Icon(
+            Icons.Default.Campaign,
+            contentDescription = "Announcement",
+            tint = AppColors.accent,
+            modifier = Modifier.size(18.dp),
+        )
+        Text(
+            text,
+            color = Color.White,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Medium,
+            lineHeight = 18.sp,
+        )
+    }
+}
+
 @Composable
 private fun PinnedMessageBanner(
     pinned: ChatPinnedMessage,
@@ -1481,6 +1621,7 @@ private fun ChatMessageRow(
     showHeader: Boolean,
     showAvatar: Boolean,
     isHighlighted: Boolean = false,
+    knownStaff: Set<String> = emptySet(),
     onProfileClick: () -> Unit,
     onImageClick: (ChatImageAttachment) -> Unit,
     onActionClick: (String) -> Unit,
@@ -1494,7 +1635,7 @@ private fun ChatMessageRow(
     val bubbleColor = if (isMine) ChatBubbleMine else ChatBubbleOther
     val accent = remember(message.userId, isMine) { chatAccentColor(message.userId, isMine) }
     val timestamp = remember(message.createdAt) { formatChatTimestamp(message.createdAt) }
-    val renderedBody = remember(message.body) { markdownText(message.body) }
+    val renderedBody = remember(message.body, knownStaff) { markdownText(message.body, knownStaff) }
     // Group spacing: clear break between authors, tight stack within a run
     val topPadding = when {
         showHeader && isDesktopPlatform -> 10.dp
@@ -1518,6 +1659,10 @@ private fun ChatMessageRow(
     val canOpenOptions =
         onReply != null || onDelete != null || onPin != null || onReact != null || message.body.isNotBlank()
 
+    // Desktop has no touch long-press, so reveal a quick React/Reply/More bar on hover.
+    val hoverInteraction = remember { MutableInteractionSource() }
+    val isRowHovered by hoverInteraction.collectIsHoveredAsState()
+
     val rowInteraction = remember { MutableInteractionSource() }
     val rowModifier = Modifier.combinedClickable(
         interactionSource = rowInteraction,
@@ -1539,12 +1684,34 @@ private fun ChatMessageRow(
         )
     }
 
-    Column(modifier = Modifier.fillMaxWidth().then(rowModifier).then(highlightBorder).padding(top = topPadding)) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .hoverable(hoverInteraction)
+            .then(rowModifier)
+            .then(highlightBorder)
+            .padding(top = topPadding)
+    ) {
+        if (isDesktopPlatform && isRowHovered && canOpenOptions) {
+            // Float the quick actions on the side OPPOSITE the avatar so they never
+            // cover the author name/avatar. Others → right, own messages → left.
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = if (isMine) 0.dp else avatarGutter, bottom = 1.dp),
+                contentAlignment = if (isMine) Alignment.CenterStart else Alignment.CenterEnd,
+            ) {
+                QuickActionBar(
+                    onReact = if (onReact != null) ({ showMessageMenu = true }) else null,
+                    onReply = onReply,
+                    onOptions = { showMessageMenu = true },
+                )
+            }
+        }
         Row(
             Modifier.fillMaxWidth(),
             horizontalArrangement = if (isMine) Arrangement.End else Arrangement.Start,
-            // Avatar sits on the last bubble of a group (Telegram-style)
-            verticalAlignment = Alignment.Bottom,
+            verticalAlignment = Alignment.Top,
         ) {
             if (!isMine) {
                 if (showAvatar) {
@@ -1669,85 +1836,157 @@ private fun ChatMessageRow(
                         bottomStart = if (isMine) r else tail,
                         bottomEnd = if (isMine) tail else r,
                     )
-                    Box(
+                    val bubbleCardModifier = if (isMine) {
                         Modifier
                             .clip(bubbleShape)
-                            .background(bubbleColor)
+                            .background(
+                                Brush.linearGradient(
+                                    listOf(Color(0xFF343862), Color(0xFF282A4A))
+                                )
+                            )
+                            .border(1.dp, Color(0xFF5E639B).copy(alpha = 0.45f), bubbleShape)
+                    } else {
+                        Modifier
+                            .clip(bubbleShape)
+                            .background(ChatBubbleOther)
+                            .border(1.dp, Color.White.copy(alpha = 0.08f), bubbleShape)
+                    }
+                    val isCompactSingleLine = message.replyTo == null &&
+                            message.metadata.image == null &&
+                            message.metadata.anime == null &&
+                            message.metadata.extension == null &&
+                            message.metadata.actions.isEmpty() &&
+                            message.metadata.sticker == null &&
+                            !message.body.contains('\n') &&
+                            message.body.length <= 40
+
+                    val finalBubbleCardModifier = if (canOpenOptions) {
+                        bubbleCardModifier
+                            .pointerInput(message.id) {
+                                awaitPointerEventScope {
+                                    while (true) {
+                                        val event = awaitPointerEvent()
+                                        if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) {
+                                            showMessageMenu = true
+                                        }
+                                    }
+                                }
+                            }
+                            .combinedClickable(
+                                onLongClick = { showMessageMenu = true },
+                                onClick = {},
+                            )
+                    } else bubbleCardModifier
+
+                    Box(
+                        finalBubbleCardModifier
                             .padding(
                                 horizontal = if (isDesktopPlatform) 11.dp else 12.dp,
                                 vertical = if (isDesktopPlatform) 7.dp else 8.dp,
                             ),
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            message.replyTo?.let { parent ->
-                                ChatReplyQuote(
-                                    username = parent.username,
-                                    body = parent.body.ifBlank { "Original message" },
-                                    accent = if (isMine) Color.White.copy(alpha = 0.85f) else accent,
-                                    onClick = {
-                                        if (parent.id.isNotBlank()) {
-                                            onReplyQuoteClick?.invoke(parent.id)
-                                        }
-                                    },
-                                )
-                            }
-                            if (message.body.isNotBlank()) {
+                        if (isCompactSingleLine) {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.Bottom,
+                            ) {
                                 Text(
                                     renderedBody,
                                     color = Color.White,
                                     fontSize = if (isDesktopPlatform) 14.sp else 14.5.sp,
                                     lineHeight = if (isDesktopPlatform) 19.sp else 20.sp,
                                 )
-                            }
-                            message.metadata.image?.let { image ->
-                                ChatImageAttachmentView(
-                                    image = image,
-                                    onClick = { onImageClick(image) },
-                                )
-                            }
-                            message.metadata.anime?.let { anime ->
-                                ChatAnimeCardView(
-                                    anime = anime,
-                                    onClick = { onActionClick("anisurgex://anime/${anime.animeId}") },
-                                )
-                            }
-                            message.metadata.extension?.let { ext ->
-                                ChatExtensionCardView(
-                                    ext = ext,
-                                    onInstallClick = {
-                                        val deeplink = buildExtensionInstallDeeplink(ext)
-                                        onActionClick(deeplink)
-                                    },
-                                )
-                            }
-                            if (message.metadata.actions.isNotEmpty()) {
-                                ChatActionButtons(
-                                    actions = message.metadata.actions,
-                                    onActionClick = onActionClick,
-                                )
-                            }
-                            message.metadata.sticker?.let { sticker ->
-                                StickerInline(sticker = sticker, playAnimation = false)
-                            }
-                            // Timestamp sits inside bubble, bottom-right (Messages-style)
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.End,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                if (isMine && readByUsername != null) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                    modifier = Modifier.padding(bottom = 1.dp),
+                                ) {
+                                    if (isMine && readByUsername != null) {
+                                        Text(
+                                            text = "Read",
+                                            color = Color.White.copy(alpha = 0.55f),
+                                            fontSize = 9.sp,
+                                        )
+                                    }
                                     Text(
-                                        text = "Read",
-                                        color = Color.White.copy(alpha = 0.55f),
+                                        text = timestamp,
+                                        color = Color.White.copy(alpha = if (isMine) 0.5f else 0.38f),
                                         fontSize = 9.sp,
-                                        modifier = Modifier.padding(end = 6.dp),
                                     )
                                 }
-                                Text(
-                                    text = timestamp,
-                                    color = Color.White.copy(alpha = if (isMine) 0.5f else 0.38f),
-                                    fontSize = 9.sp,
-                                )
+                            }
+                        } else {
+                            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                message.replyTo?.let { parent ->
+                                    ChatReplyQuote(
+                                        username = parent.username,
+                                        body = parent.body.ifBlank { "Original message" },
+                                        accent = if (isMine) Color.White.copy(alpha = 0.85f) else accent,
+                                        onClick = {
+                                            if (parent.id.isNotBlank()) {
+                                                onReplyQuoteClick?.invoke(parent.id)
+                                            }
+                                        },
+                                    )
+                                }
+                                if (message.body.isNotBlank()) {
+                                    Text(
+                                        renderedBody,
+                                        color = Color.White,
+                                        fontSize = if (isDesktopPlatform) 14.sp else 14.5.sp,
+                                        lineHeight = if (isDesktopPlatform) 19.sp else 20.sp,
+                                    )
+                                }
+                                message.metadata.image?.let { image ->
+                                    ChatImageAttachmentView(
+                                        image = image,
+                                        onClick = { onImageClick(image) },
+                                    )
+                                }
+                                message.metadata.anime?.let { anime ->
+                                    ChatAnimeCardView(
+                                        anime = anime,
+                                        onClick = { onActionClick("anisurgex://anime/${anime.animeId}") },
+                                    )
+                                }
+                                message.metadata.extension?.let { ext ->
+                                    ChatExtensionCardView(
+                                        ext = ext,
+                                        onInstallClick = {
+                                            val deeplink = buildExtensionInstallDeeplink(ext)
+                                            onActionClick(deeplink)
+                                        },
+                                    )
+                                }
+                                if (message.metadata.actions.isNotEmpty()) {
+                                    ChatActionButtons(
+                                        actions = message.metadata.actions,
+                                        onActionClick = onActionClick,
+                                    )
+                                }
+                                message.metadata.sticker?.let { sticker ->
+                                    StickerInline(sticker = sticker, playAnimation = false)
+                                }
+                                // Timestamp sits inside bubble, bottom-right
+                                Row(
+                                    modifier = Modifier.align(Alignment.End),
+                                    horizontalArrangement = Arrangement.End,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    if (isMine && readByUsername != null) {
+                                        Text(
+                                            text = "Read",
+                                            color = Color.White.copy(alpha = 0.55f),
+                                            fontSize = 9.sp,
+                                            modifier = Modifier.padding(end = 6.dp),
+                                        )
+                                    }
+                                    Text(
+                                        text = timestamp,
+                                        color = Color.White.copy(alpha = if (isMine) 0.5f else 0.38f),
+                                        fontSize = 9.sp,
+                                    )
+                                }
                             }
                         }
                     }
@@ -1979,7 +2218,7 @@ private fun ChatReactionRow(
     onToggle: (String) -> Unit,
     onAdd: (() -> Unit)?,
 ) {
-    if (reactions.isEmpty() && onAdd == null) return
+    if (reactions.isEmpty()) return
     Row(
         horizontalArrangement = Arrangement.spacedBy(5.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -2141,27 +2380,164 @@ private fun NewMessagesDivider(modifier: Modifier = Modifier) {
     }
 }
 
-/** Compact circular control to jump back to the newest messages. */
+/** Compact control to jump back to the newest messages or unread count. */
 @Composable
 private fun ScrollToLatestButton(
+    unreadCount: Int = 0,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val containerShape = if (unreadCount > 0) RoundedCornerShape(20.dp) else CircleShape
     Box(
         modifier = modifier
-            .size(40.dp)
-            .clip(CircleShape)
-            .background(Color(0xE61E1E28))
-            .border(1.dp, Color.White.copy(alpha = 0.14f), CircleShape)
-            .clickable(onClick = onClick),
+            .clip(containerShape)
+            .background(
+                if (unreadCount > 0) AppColors.accent.copy(alpha = 0.94f)
+                else Color(0xE61E1E28)
+            )
+            .border(
+                1.dp,
+                if (unreadCount > 0) AppColors.accent.copy(alpha = 0.65f) else Color.White.copy(alpha = 0.16f),
+                containerShape
+            )
+            .clickable(onClick = onClick)
+            .padding(
+                horizontal = if (unreadCount > 0) 14.dp else 0.dp,
+                vertical = if (unreadCount > 0) 8.dp else 0.dp,
+            )
+            .then(if (unreadCount == 0) Modifier.size(40.dp) else Modifier),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Default.KeyboardArrowDown,
+                contentDescription = "Scroll to latest",
+                tint = if (unreadCount > 0) AppColors.onAccent else Color.White.copy(alpha = 0.92f),
+                modifier = Modifier.size(20.dp),
+            )
+            if (unreadCount > 0) {
+                Text(
+                    text = if (unreadCount > 99) "99+ new messages" else "$unreadCount new message${if (unreadCount == 1) "" else "s"}",
+                    color = AppColors.onAccent,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+        }
+    }
+}
+
+/** Desktop floating quick action bar on message bubbles. */
+@Composable
+private fun QuickActionBar(
+    onReact: (() -> Unit)?,
+    onReply: (() -> Unit)?,
+    onOptions: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(Color(0xF21C1C28))
+            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(10.dp))
+            .padding(horizontal = 3.dp, vertical = 3.dp),
+        horizontalArrangement = Arrangement.spacedBy(1.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (onReact != null) {
+            QuickAction(
+                icon = Icons.Outlined.AddReaction,
+                label = "React",
+                onClick = onReact,
+            )
+        }
+        if (onReply != null) {
+            QuickAction(
+                icon = Icons.AutoMirrored.Filled.Reply,
+                label = "Reply",
+                onClick = onReply,
+            )
+        }
+        QuickAction(
+            icon = Icons.Default.MoreHoriz,
+            label = "More",
+            onClick = onOptions,
+        )
+    }
+}
+
+@Composable
+private fun QuickAction(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    onClick: () -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .background(if (hovered) Color.White.copy(alpha = 0.12f) else Color.Transparent)
+            .hoverable(interaction)
+            .clickable(onClick = onClick)
+            .padding(6.dp),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            imageVector = Icons.Default.KeyboardArrowDown,
-            contentDescription = "Scroll to latest",
-            tint = Color.White.copy(alpha = 0.92f),
-            modifier = Modifier.size(22.dp),
+            icon,
+            contentDescription = label,
+            tint = Color.White.copy(alpha = if (hovered) 1f else 0.8f),
+            modifier = Modifier.size(16.dp),
         )
+    }
+}
+
+/** Floating pill to jump directly to unread mentions or @staff tags. */
+@Composable
+private fun MentionJumpPill(
+    count: Int,
+    isStaff: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val accentColor = if (isStaff) Color(0xFFFFD60A) else Color(0xFF818CF8)
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(20.dp))
+            .background(Color(0xEE1A1A24))
+            .border(1.dp, accentColor.copy(alpha = 0.6f), RoundedCornerShape(20.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 7.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Box(
+                Modifier
+                    .size(16.dp)
+                    .clip(CircleShape)
+                    .background(accentColor.copy(alpha = 0.22f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    "@",
+                    color = accentColor,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+            Text(
+                text = if (isStaff) "@staff ($count)" else "Mentions ($count)",
+                color = Color.White,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
     }
 }
 
@@ -2466,6 +2842,40 @@ private fun formatChatTimestamp(isoTimestamp: String): String {
 }
 
 @Composable
+private fun StaffMentionSuggestion(onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color(0xFF3B2E10))
+            .border(1.dp, Color(0xFFFFD60A).copy(alpha = 0.5f), RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            "@staff",
+            color = Color(0xFFFFD60A),
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold,
+        )
+        Text(
+            "Notify All Staff",
+            color = Color.White.copy(alpha = 0.7f),
+            fontSize = 12.sp,
+        )
+    }
+}
+
+private fun shouldShowStaffSuggestion(draft: String): Boolean {
+    val lastAt = draft.lastIndexOf('@')
+    if (lastAt < 0) return true
+    val token = draft.substring(lastAt)
+    if (token.any { it.isWhitespace() }) return false
+    return "@staff".startsWith(token.lowercase())
+}
+
+@Composable
 private fun SurgeMentionSuggestion(onClick: () -> Unit) {
     Row(
         modifier = Modifier
@@ -2571,7 +2981,7 @@ private fun ChatActionButtons(
     }
 }
 
-private fun markdownText(raw: String): AnnotatedString {
+private fun markdownText(raw: String, knownStaff: Set<String> = emptySet()): AnnotatedString {
     val normalized = raw
         .replace("\r\n", "\n")
         .lines()
@@ -2585,11 +2995,11 @@ private fun markdownText(raw: String): AnnotatedString {
         }
 
     return buildAnnotatedString {
-        appendMarkdownInline(normalized)
+        appendMarkdownInline(normalized, knownStaff)
     }
 }
 
-private fun AnnotatedString.Builder.appendMarkdownInline(text: String) {
+private fun AnnotatedString.Builder.appendMarkdownInline(text: String, knownStaff: Set<String> = emptySet()) {
     var i = 0
     while (i < text.length) {
         when {
@@ -2626,6 +3036,47 @@ private fun AnnotatedString.Builder.appendMarkdownInline(text: String) {
                     append(text.substring(i + 1, end))
                     addStyle(SpanStyle(fontStyle = FontStyle.Italic), start, length)
                     i = end + 1
+                } else {
+                    append(text[i])
+                    i++
+                }
+            }
+
+            text[i] == '@' -> {
+                var end = i + 1
+                while (end < text.length && (text[end].isLetterOrDigit() || text[end] == '_' || text[end] == '-')) {
+                    end++
+                }
+                if (end > i + 1) {
+                    val handle = text.substring(i, end)
+                    val username = handle.drop(1).lowercase()
+                    val isStaffTag = handle.equals("@staff", ignoreCase = true) ||
+                        handle.equals("@surge", ignoreCase = true) ||
+                        username in knownStaff
+                    val start = length
+                    append(handle)
+                    if (isStaffTag) {
+                        addStyle(
+                            SpanStyle(
+                                color = Color(0xFFFFD60A),
+                                fontWeight = FontWeight.Bold,
+                                background = Color(0x3DFFD60A),
+                            ),
+                            start,
+                            length,
+                        )
+                    } else {
+                        addStyle(
+                            SpanStyle(
+                                color = Color(0xFF93C5FD),
+                                fontWeight = FontWeight.SemiBold,
+                                background = Color(0x333B82F6),
+                            ),
+                            start,
+                            length,
+                        )
+                    }
+                    i = end
                 } else {
                     append(text[i])
                     i++
@@ -2958,4 +3409,286 @@ private fun plainChatDescription(raw: String): String {
         .replace("&#39;", "'")
         .trim()
         .take(180)
+}
+
+/** Staff Chat Admin Panel Modal Sheet */
+@Composable
+private fun StaffChatAdminSheet(
+    notice: String? = null,
+    currentSlowmode: Int = 0,
+    onDismiss: () -> Unit,
+    onSetSlowmode: (Int) -> Unit,
+    onPurgeMessages: (Int) -> Unit,
+    onSetPinnedAnnouncement: (String) -> Unit,
+    onTimeoutUser: (String, Int, String) -> Unit,
+    onBanUser: (String, String) -> Unit,
+) {
+    var selectedTab by remember { mutableStateOf(0) }
+    var slowmodeSeconds by remember { mutableStateOf(currentSlowmode) }
+    var purgeCountText by remember { mutableStateOf("10") }
+    var announcementText by remember { mutableStateOf("") }
+    var targetUsername by remember { mutableStateOf("") }
+    var timeoutDurationText by remember { mutableStateOf("15") }
+    var modReason by remember { mutableStateOf("") }
+
+    val panelBg = Color(0xFF15151E)
+    val fieldBg = Color(0xFF20212E)
+    // Branded premium accent (the theme's AppColors.accent is white, which made
+    // filled buttons render as blank white pills). Use the Anisurge violet.
+    val accent = ChatBrand
+    val danger = Color(0xFFFF5C5C)
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            dismissOnBackPress = true,
+            dismissOnClickOutside = true,
+        ),
+    ) {
+        Column(
+            modifier = Modifier
+                .widthIn(min = 300.dp, max = 440.dp)
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .clip(RoundedCornerShape(22.dp))
+                .background(panelBg)
+                .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(22.dp))
+                .verticalScroll(rememberScrollState())
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            // Header
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Color(0xFFFFD60A).copy(alpha = 0.16f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        Icons.Default.Security,
+                        contentDescription = null,
+                        tint = Color(0xFFFFD60A),
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Staff Admin", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        "Community Chat moderation",
+                        color = Color.White.copy(alpha = 0.45f),
+                        fontSize = 11.5.sp,
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .size(30.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.06f))
+                        .clickable(onClick = onDismiss),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        Icons.Default.Close,
+                        contentDescription = "Close",
+                        tint = Color.White.copy(alpha = 0.7f),
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+            }
+
+            // Confirmation notice
+            if (!notice.isNullOrBlank()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(accent.copy(alpha = 0.14f))
+                        .border(1.dp, accent.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
+                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(Icons.Default.CheckCircle, contentDescription = null, tint = accent, modifier = Modifier.size(15.dp))
+                    Text(notice, color = Color.White, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
+                }
+            }
+
+            // Segmented tabs
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color(0xFF0F0F17))
+                    .padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                listOf("Room" to 0, "Users" to 1).forEach { (label, idx) ->
+                    val sel = selectedTab == idx
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(9.dp))
+                            .background(if (sel) accent else Color.Transparent)
+                            .clickable { selectedTab = idx }
+                            .padding(vertical = 9.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            label,
+                            color = if (sel) Color.White else Color.White.copy(alpha = 0.55f),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
+            }
+
+            if (selectedTab == 0) {
+                // ── Room controls ──
+                Text("Slowmode", color = Color.White.copy(alpha = 0.55f), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.6.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(0 to "Off", 3 to "3s", 5 to "5s", 10 to "10s", 30 to "30s").forEach { (sec, label) ->
+                        val sel = slowmodeSeconds == sec
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(9.dp))
+                                .background(if (sel) accent else fieldBg)
+                                .clickable {
+                                    slowmodeSeconds = sec
+                                    onSetSlowmode(sec)
+                                }
+                                .padding(vertical = 9.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(label, color = if (sel) Color.White else Color.White.copy(alpha = 0.75f), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                        }
+                    }
+                }
+
+                Text("Purge recent messages", color = Color.White.copy(alpha = 0.55f), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.6.sp)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AdminTextField(
+                        value = purgeCountText,
+                        onValueChange = { purgeCountText = it.filter { c -> c.isDigit() }.take(3) },
+                        placeholder = "Count",
+                        modifier = Modifier.weight(1f),
+                        fieldBg = fieldBg,
+                    )
+                    AdminActionButton(
+                        label = "Purge",
+                        color = danger,
+                        onClick = { onPurgeMessages(purgeCountText.toIntOrNull() ?: 10) },
+                    )
+                }
+
+                Text("Pinned announcement", color = Color.White.copy(alpha = 0.55f), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.6.sp)
+                AdminTextField(
+                    value = announcementText,
+                    onValueChange = { announcementText = it },
+                    placeholder = "Announcement text…",
+                    modifier = Modifier.fillMaxWidth(),
+                    fieldBg = fieldBg,
+                )
+                AdminActionButton(
+                    label = if (announcementText.isBlank()) "Clear announcement" else "Post announcement",
+                    color = accent,
+                    onClick = { onSetPinnedAnnouncement(announcementText) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            } else {
+                // ── User moderation ──
+                Text("Target", color = Color.White.copy(alpha = 0.55f), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.6.sp)
+                AdminTextField(
+                    value = targetUsername,
+                    onValueChange = { targetUsername = it },
+                    placeholder = "@username",
+                    modifier = Modifier.fillMaxWidth(),
+                    fieldBg = fieldBg,
+                )
+                AdminTextField(
+                    value = modReason,
+                    onValueChange = { modReason = it },
+                    placeholder = "Reason (optional)",
+                    modifier = Modifier.fillMaxWidth(),
+                    fieldBg = fieldBg,
+                )
+                AdminTextField(
+                    value = timeoutDurationText,
+                    onValueChange = { timeoutDurationText = it.filter { c -> c.isDigit() }.take(4) },
+                    placeholder = "Timeout minutes",
+                    modifier = Modifier.fillMaxWidth(),
+                    fieldBg = fieldBg,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    AdminActionButton(
+                        label = "Timeout",
+                        color = Color(0xFFF5A623),
+                        onClick = {
+                            val mins = timeoutDurationText.toIntOrNull() ?: 15
+                            onTimeoutUser(targetUsername.removePrefix("@"), mins, modReason)
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
+                    AdminActionButton(
+                        label = "Ban",
+                        color = danger,
+                        onClick = { onBanUser(targetUsername.removePrefix("@"), modReason) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AdminTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+    fieldBg: Color = Color(0xFF20212E),
+) {
+    BasicTextField(
+        value = value,
+        onValueChange = onValueChange,
+        singleLine = true,
+        textStyle = TextStyle(color = Color.White, fontSize = 13.5.sp),
+        cursorBrush = SolidColor(AppColors.accent),
+        modifier = modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(fieldBg)
+            .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(10.dp))
+            .padding(horizontal = 12.dp, vertical = 11.dp),
+        decorationBox = { inner ->
+            if (value.isEmpty()) {
+                Text(placeholder, color = Color.White.copy(alpha = 0.35f), fontSize = 13.5.sp)
+            }
+            inner()
+        },
+    )
+}
+
+@Composable
+private fun AdminActionButton(
+    label: String,
+    color: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(color)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 11.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(label, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+    }
 }

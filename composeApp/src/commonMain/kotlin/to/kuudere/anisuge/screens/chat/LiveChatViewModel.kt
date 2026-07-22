@@ -96,13 +96,20 @@ data class LiveChatUiState(
      * (not only when the newest message id changes).
      */
     val openSeq: Int = 0,
-    /**
-     * First message id the user has not scrolled past yet (resume point).
-     * Null = no unread resume (open at latest).
-     */
+    /** First message id the user has not scrolled past yet (resume point). */
     val firstUnreadMessageId: String? = null,
     /** Persisted last-seen id (for "New messages" divider). */
     val lastSeenMessageId: String? = null,
+    /** List of unread message IDs where the user was mentioned or @staff was tagged. */
+    val unreadMentionIds: List<String> = emptyList(),
+    /** Set of known staff usernames in lowercase for auto-staff tag matching. */
+    val knownStaffUsernames: Set<String> = emptySet(),
+    /** Active room slowmode in seconds (0 = off). Broadcast by staff. */
+    val slowmodeSeconds: Int = 0,
+    /** Current staff announcement banner text (null = none). */
+    val staffAnnouncement: String? = null,
+    /** Transient staff-action confirmation shown in the admin sheet. */
+    val moderationNotice: String? = null,
 )
 
 class LiveChatViewModel(
@@ -238,9 +245,10 @@ class LiveChatViewModel(
         if (!hasInitialized || _uiState.value.needsAuth || freshHighlight) {
             start()
         } else {
-            // Returning to chat: pull latest page and clear mid-history so UI never stays stuck
-            // on an old window the user scrolled into (or a leftover deep-link page).
-            resumeSession(forceLatest = true)
+            // Returning to chat: do NOT force latest if the user has an unread resume anchor or unread messages
+            val state = _uiState.value
+            val hasUnreadAnchor = state.unreadCount > 0 || !state.firstUnreadMessageId.isNullOrBlank() || !state.lastSeenMessageId.isNullOrBlank()
+            resumeSession(forceLatest = !hasUnreadAnchor)
         }
     }
 
@@ -298,14 +306,29 @@ class LiveChatViewModel(
                     val selfId = snap.currentUserId
                     // Don't count our own echoed messages.
                     if (selfId != null && msg.userId == selfId) return@collect
+                    val isReplyToMe = selfId != null && msg.replyTo?.userId == selfId
+                    val usernameMention = snap.currentUsername?.takeIf { it.isNotBlank() }?.let { "@$it" }
+                    val isUserMention = !usernameMention.isNullOrBlank() &&
+                        msg.body.contains(usernameMention, ignoreCase = true)
+                    val isStaffMention = snap.isCurrentUserStaff &&
+                        msg.body.contains("@staff", ignoreCase = true)
+
+                    if (isReplyToMe || isUserMention || isStaffMention) {
+                        _uiState.update { s ->
+                            val nextMentions = if (msg.id in s.unreadMentionIds) s.unreadMentionIds else s.unreadMentionIds + msg.id
+                            s.copy(unreadMentionIds = nextMentions)
+                        }
+                    }
+
                     if (!screenActive) {
-                        val isReplyToMe = msg.replyTo?.userId == selfId
-                        val mention = snap.currentUsername?.takeIf { it.isNotBlank() }?.let { "@$it" }
-                        val isMention = !mention.isNullOrBlank() &&
-                            msg.body.contains(mention, ignoreCase = true)
-                        if (isReplyToMe || isMention) {
+                        if (isReplyToMe || isUserMention || isStaffMention) {
+                            val title = when {
+                                isStaffMention -> "${msg.username} tagged @staff"
+                                isReplyToMe -> "${msg.username} replied"
+                                else -> "${msg.username} mentioned you"
+                            }
                             com.r3ap3redit.anisurgex.platform.postLocalChatNotification(
-                                title = if (isReplyToMe) "${msg.username} replied" else "${msg.username} mentioned you",
+                                title = title,
                                 body = msg.body.take(120).ifBlank { "New message in Community Chat" },
                                 messageId = msg.id,
                             )
@@ -552,6 +575,80 @@ class LiveChatViewModel(
         _uiState.update { it.copy(draft = next.take(500), error = null) }
     }
 
+    fun insertStaffMention() {
+        val current = _uiState.value.draft
+        val lastAt = current.lastIndexOf('@')
+        val next = if (lastAt >= 0 && current.substring(lastAt).none { it.isWhitespace() }) {
+            current.substring(0, lastAt) + "@staff "
+        } else {
+            (current.trimEnd() + " @staff ").trimStart()
+        }
+        _uiState.update { it.copy(draft = next.take(500), error = null) }
+    }
+
+    /**
+     * Send a staff moderation WS event. Returns false (and sets a notice) if the
+     * socket isn't connected so the action is not silently dropped.
+     */
+    private fun sendModeration(json: String, successNotice: String): Boolean {
+        val active = wsJob?.isActive == true
+        if (!active) {
+            _uiState.update {
+                it.copy(moderationNotice = "Not connected — reconnecting, try again in a moment.")
+            }
+            return false
+        }
+        sendWsEvent(json)
+        _uiState.update { it.copy(moderationNotice = successNotice) }
+        return true
+    }
+
+    fun clearModerationNotice() {
+        _uiState.update { it.copy(moderationNotice = null) }
+    }
+
+    fun setSlowmode(seconds: Int) {
+        if (sendModeration(
+                "{\"type\":\"slowmode\",\"seconds\":$seconds}",
+                if (seconds > 0) "Slowmode set to ${seconds}s" else "Slowmode turned off",
+            )
+        ) {
+            _uiState.update { it.copy(slowmodeSeconds = seconds.coerceAtLeast(0)) }
+        }
+    }
+
+    fun purgeRecentMessages(count: Int) {
+        if (count <= 0) return
+        sendModeration(
+            "{\"type\":\"purge\",\"count\":$count}",
+            "Purging last $count messages…",
+        )
+    }
+
+    fun setPinnedAnnouncement(text: String) {
+        val trimmed = text.trim()
+        sendModeration(
+            "{\"type\":\"announce\",\"text\":${kotlinx.serialization.json.Json.encodeToString(trimmed)}}",
+            if (trimmed.isBlank()) "Announcement cleared" else "Announcement posted",
+        )
+    }
+
+    fun timeoutUser(username: String, durationMinutes: Int, reason: String) {
+        if (username.isBlank()) return
+        sendModeration(
+            "{\"type\":\"timeout\",\"user\":${kotlinx.serialization.json.Json.encodeToString(username)},\"duration\":${durationMinutes * 60},\"reason\":${kotlinx.serialization.json.Json.encodeToString(reason)}}",
+            "Timed out @$username for ${durationMinutes}m",
+        )
+    }
+
+    fun banUser(username: String, reason: String) {
+        if (username.isBlank()) return
+        sendModeration(
+            "{\"type\":\"ban\",\"user\":${kotlinx.serialization.json.Json.encodeToString(username)},\"reason\":${kotlinx.serialization.json.Json.encodeToString(reason)}}",
+            "Banned @$username",
+        )
+    }
+
     fun startReply(message: ChatMessage) {
         if (message.id.isBlank()) return
         val mention = message.username.trim().takeIf { it.isNotBlank() && !message.effectiveIsBot }
@@ -604,6 +701,16 @@ class LiveChatViewModel(
             }
             state.copy(highlightMessageId = null)
         }
+    }
+
+    /** Jump directly to the next unread mention (user tag, reply, or @staff tag). */
+    fun jumpToNextMention() {
+        val state = _uiState.value
+        val mentions = state.unreadMentionIds
+        if (mentions.isEmpty()) return
+        val targetId = mentions.first()
+        _uiState.update { it.copy(unreadMentionIds = mentions.drop(1)) }
+        requestHighlightMessage(targetId)
     }
 
     fun sendMessage() {
@@ -1205,17 +1312,27 @@ class LiveChatViewModel(
                                 connectionState = LiveChatConnectionState.Connected,
                             )
                         }
+                        val isReplyToMe = selfId != null && incoming.replyTo?.userId == selfId
+                        val usernameMention = snapshot.currentUsername?.takeIf { it.isNotBlank() }?.let { "@$it" }
+                        val isUserMention = !usernameMention.isNullOrBlank() &&
+                            incoming.body.contains(usernameMention, ignoreCase = true)
+                        val isStaffMention = snapshot.isCurrentUserStaff &&
+                            incoming.body.contains("@staff", ignoreCase = true)
+
+                        if ((isReplyToMe || isUserMention || isStaffMention) && senderId != selfId) {
+                            _uiState.update { s ->
+                                val nextMentions = if (incoming.id in s.unreadMentionIds) s.unreadMentionIds else s.unreadMentionIds + incoming.id
+                                s.copy(unreadMentionIds = nextMentions)
+                            }
+                        }
+
                         // Background / other screens: system notify for replies & @mentions.
                         if (!screenActive && selfId != null && senderId != selfId) {
-                            val isReplyToMe = incoming.replyTo?.userId == selfId
-                            val mention = snapshot.currentUsername?.takeIf { it.isNotBlank() }?.let { "@$it" }
-                            val isMention = !mention.isNullOrBlank() &&
-                                incoming.body.contains(mention, ignoreCase = true)
-                            if (isReplyToMe || isMention) {
-                                val title = if (isReplyToMe) {
-                                    "${incoming.username} replied"
-                                } else {
-                                    "${incoming.username} mentioned you"
+                            if (isReplyToMe || isUserMention || isStaffMention) {
+                                val title = when {
+                                    isStaffMention -> "${incoming.username} tagged @staff"
+                                    isReplyToMe -> "${incoming.username} replied"
+                                    else -> "${incoming.username} mentioned you"
                                 }
                                 val body = incoming.body.take(120).ifBlank { "New message in Community Chat" }
                                 com.r3ap3redit.anisurgex.platform.postLocalChatNotification(
@@ -1268,10 +1385,33 @@ class LiveChatViewModel(
                         applyReactionUpdate(
                             messageId = event.messageId,
                             remote = event.reactions,
-                            reactorUserId = event.reactorUserId,
                             toggledEmoji = event.emoji,
+                            reactorUserId = event.reactorUserId,
                             added = event.added,
                         )
+                    }
+
+                    is ChatLiveEvent.Slowmode -> {
+                        _uiState.update { it.copy(slowmodeSeconds = event.seconds.coerceAtLeast(0)) }
+                    }
+
+                    is ChatLiveEvent.Announcement -> {
+                        _uiState.update { it.copy(staffAnnouncement = event.text?.takeIf { t -> t.isNotBlank() }) }
+                    }
+
+                    is ChatLiveEvent.Moderated -> {
+                        val notice = when (event.action) {
+                            "ban" -> "You have been banned from the chat."
+                            "timeout" -> {
+                                val secs = event.until?.let { ((it - Clock.System.now().toEpochMilliseconds()) / 1000).toInt() } ?: 0
+                                if (secs > 0) "You have been timed out for ${secs}s." else "You have been timed out."
+                            }
+                            "unban" -> "Your chat access has been restored."
+                            else -> null
+                        }
+                        if (notice != null) {
+                            _uiState.update { it.copy(error = notice) }
+                        }
                     }
                 }
             }
@@ -1279,12 +1419,19 @@ class LiveChatViewModel(
     }
 
     private fun detectStaffStatus(messages: List<ChatMessage>) {
-        if (isCurrentUserStaff) return
+        val newStaff = messages.filter { it.isStaff && it.username.isNotBlank() }
+            .map { it.username.lowercase() }
+            .toSet()
         val selfId = _uiState.value.currentUserId
-        if (selfId == null) return
-        if (messages.any { it.userId == selfId && it.isStaff }) {
+        val isSelfStaff = selfId != null && messages.any { it.userId == selfId && it.isStaff }
+        if (isSelfStaff) {
             isCurrentUserStaff = true
-            _uiState.update { it.copy(isCurrentUserStaff = true) }
+        }
+        _uiState.update { state ->
+            state.copy(
+                isCurrentUserStaff = isCurrentUserStaff || isSelfStaff,
+                knownStaffUsernames = state.knownStaffUsernames + newStaff,
+            )
         }
     }
 
@@ -1581,15 +1728,18 @@ class LiveChatViewModel(
     }
 
     fun markAllChatSeen() {
-        val last = _uiState.value.messages.lastOrNull()?.id ?: return
-        markMessagesSeenThrough(last)
+        val last = _uiState.value.messages.lastOrNull()?.id
+        if (!last.isNullOrBlank()) {
+            markMessagesSeenThrough(last)
+        }
+        _uiState.update { it.copy(unreadCount = 0, firstUnreadMessageId = null) }
     }
 
     /** Compute first unread after history load using persisted last-seen id. */
     private suspend fun applyUnreadResume(messages: List<ChatMessage>) {
         if (messages.isEmpty()) return
         // Deep-link owns the open path — never fight it with unread resume.
-        if (hasFreshHighlight()) {
+        if (hasFreshHighlight() || !_uiState.value.highlightMessageId.isNullOrBlank()) {
             _uiState.update { it.copy(firstUnreadMessageId = null) }
             return
         }
@@ -1604,8 +1754,7 @@ class LiveChatViewModel(
         }
         val lastIdx = messages.indexOfFirst { it.id == lastSeen }
         val firstUnread = if (lastIdx < 0) {
-            // Last-seen is older than this page. Jumping to messages.first() felt like a
-            // "random old message" on notification open. Open at latest instead.
+            // Last-seen is older than this page. Open at latest instead.
             null
         } else {
             messages.getOrNull(lastIdx + 1)?.id

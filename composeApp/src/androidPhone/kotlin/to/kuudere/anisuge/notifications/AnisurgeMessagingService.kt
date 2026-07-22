@@ -51,7 +51,12 @@ class AnisurgeMessagingService : FirebaseMessagingService() {
             return
         }
 
-        val messageId = data["messageId"] ?: data["referenceId"]
+        val messageId = data["messageId"]
+            ?: data["message_id"]
+            ?: data["chatMessageId"]
+            ?: data["chat_message_id"]
+            ?: data["referenceId"]
+            ?: data["reference_id"]
         val isChat = type.equals("chat_reply", ignoreCase = true) ||
             type.equals("chat_mention", ignoreCase = true) ||
             type.equals("chat", ignoreCase = true) ||

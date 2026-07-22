@@ -143,8 +143,10 @@ object NotificationIntentParser {
             ?: extraString(intent, "messageId")
             ?: extraString(intent, "message_id")
             ?: extraString(intent, "chatMessageId")
-            ?: extraString(intent, "referenceId")
+            ?: extraString(intent, "chat_message_id")
             ?: messageIdFromActionUrl(actionUrl)
+            ?: extraString(intent, "referenceId")
+            ?: extraString(intent, "reference_id")
 
         val settingsTab = when {
             host == "settings" ->
@@ -258,9 +260,9 @@ object NotificationIntentParser {
             ?: extraString(intent, "message_id")
             ?: extraString(intent, "chatMessageId")
             ?: extraString(intent, "chat_message_id")
+            ?: messageIdFromActionUrl(actionUrl)
             ?: extraString(intent, "referenceId")
             ?: extraString(intent, "reference_id")
-            ?: messageIdFromActionUrl(actionUrl)
 
         val rawType = extraString(intent, "type")
         val inferredFromAction = typeFromActionUrl(actionUrl)

@@ -36,21 +36,22 @@ object NotificationDisplayManager {
         messageId: String? = null,
     ) {
         if (!hasNotificationPermission()) return
+        NotificationChannels.createAll(context)
 
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val normalizedType = type.uppercase().replace('-', '_')
         val channelId = when (normalizedType) {
             "NEW_EPISODE" -> NotificationChannels.NEW_EPISODE
+            "CHAT", "CHAT_REPLY", "CHAT_MENTION" -> NotificationChannels.CHAT
             "DONATION" -> NotificationChannels.DONATION
             "ANNOUNCEMENT" -> NotificationChannels.ANNOUNCEMENT
             "MAINTENANCE" -> NotificationChannels.MAINTENANCE
-            "CHAT", "CHAT_REPLY", "CHAT_MENTION" -> NotificationChannels.ANNOUNCEMENT
             else -> NotificationChannels.ANNOUNCEMENT
         }
 
         val resolvedMessageId = messageId?.takeIf { it.isNotBlank() }
-            ?: referenceId?.takeIf { it.isNotBlank() }
             ?: messageIdFromUrl(actionUrl)
+            ?: referenceId?.takeIf { it.isNotBlank() }
         val deepLink = buildDeepLink(normalizedType, animeId, episodeNumber, actionUrl, resolvedMessageId)
         // Unique request codes per message so PendingIntent extras aren't reused/stale.
         val notifId = NOTIF_ID_BASE + (
@@ -107,6 +108,20 @@ object NotificationDisplayManager {
         }
 
         when (normalizedType) {
+            "CHAT", "CHAT_REPLY", "CHAT_MENTION" -> {
+                builder.setPriority(NotificationCompat.PRIORITY_HIGH)
+                val chatIntent = Intent(Intent.ACTION_VIEW, Uri.parse(deepLink), context, MainActivity::class.java).apply {
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                    putExtra("type", normalizedType)
+                    putExtra("actionUrl", deepLink)
+                    resolvedMessageId?.let { putExtra("messageId", it) }
+                }
+                val chatPending = PendingIntent.getActivity(
+                    context, notifId + 2, chatIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0
+                )
+                builder.addAction(0, actionLabel ?: "View Chat", chatPending)
+            }
             "NEW_EPISODE" -> {
                 builder.setPriority(NotificationCompat.PRIORITY_HIGH)
                 if (animeId != null) {

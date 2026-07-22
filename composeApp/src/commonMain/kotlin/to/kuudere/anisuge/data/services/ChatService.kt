@@ -50,6 +50,9 @@ import com.r3ap3redit.anisurgex.data.models.ChatPinnedMessage
 import com.r3ap3redit.anisurgex.data.models.ChatPostMessageRequest
 import com.r3ap3redit.anisurgex.data.models.ChatReaction
 import com.r3ap3redit.anisurgex.data.models.ChatReactionWs
+import com.r3ap3redit.anisurgex.data.models.ChatSlowmodeWs
+import com.r3ap3redit.anisurgex.data.models.ChatAnnouncementWs
+import com.r3ap3redit.anisurgex.data.models.ChatModeratedWs
 import com.r3ap3redit.anisurgex.data.models.ChatRoomResponse
 import com.r3ap3redit.anisurgex.data.models.ChatWsEnvelope
 import com.r3ap3redit.anisurgex.data.models.ChatPinnedWs
@@ -361,6 +364,35 @@ class ChatService(
                                             emoji = reactionWs.emoji,
                                             added = reactionWs.added,
                                             reactorUserId = reactionWs.reactorUserId,
+                                        ),
+                                    )
+                                }
+                            }
+
+                            "slowmode" -> {
+                                val ws = runCatching {
+                                    json.decodeFromString<ChatSlowmodeWs>(text)
+                                }.getOrNull()
+                                ws?.let { trySend(ChatLiveEvent.Slowmode(it.seconds)) }
+                            }
+
+                            "announcement" -> {
+                                val ws = runCatching {
+                                    json.decodeFromString<ChatAnnouncementWs>(text)
+                                }.getOrNull()
+                                trySend(ChatLiveEvent.Announcement(ws?.text))
+                            }
+
+                            "moderated" -> {
+                                val ws = runCatching {
+                                    json.decodeFromString<ChatModeratedWs>(text)
+                                }.getOrNull()
+                                ws?.let {
+                                    trySend(
+                                        ChatLiveEvent.Moderated(
+                                            action = it.action,
+                                            until = it.until,
+                                            reason = it.reason,
                                         ),
                                     )
                                 }
