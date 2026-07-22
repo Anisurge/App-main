@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class UserSettings(
     val autoNext: Boolean = true,
-    val autoPlay: Boolean = false,
+    val autoPlay: Boolean = true,
     val defaultLang: Boolean = true,
     val skipIntro: Boolean = false,
     val skipOutro: Boolean = false,

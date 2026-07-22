@@ -104,12 +104,12 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         private val json = Json { ignoreUnknownKeys = true }
     }
 
-    // Continuous binge defaults: play, next, and skip intro/outro without extra taps
-    // (phone, desktop, TV all read these via SettingsStore → WatchViewModel).
+    // Continuous binge defaults: auto play + auto next on; skip intro/outro stays off
+    // unless the user opts in (phone, desktop, TV via SettingsStore → WatchViewModel).
     val autoPlayFlow: Flow<Boolean> = prefsData.map { it[AUTO_PLAY_KEY] ?: true }
     val autoNextFlow: Flow<Boolean> = prefsData.map { it[AUTO_NEXT_KEY] ?: true }
-    val autoSkipIntroFlow: Flow<Boolean> = prefsData.map { it[AUTO_SKIP_INTRO_KEY] ?: true }
-    val autoSkipOutroFlow: Flow<Boolean> = prefsData.map { it[AUTO_SKIP_OUTRO_KEY] ?: true }
+    val autoSkipIntroFlow: Flow<Boolean> = prefsData.map { it[AUTO_SKIP_INTRO_KEY] ?: false }
+    val autoSkipOutroFlow: Flow<Boolean> = prefsData.map { it[AUTO_SKIP_OUTRO_KEY] ?: false }
     val defaultLangFlow: Flow<Boolean> = prefsData.map { it[DEFAULT_LANG_KEY] ?: false }
     val syncPercentageFlow: Flow<Int> = prefsData.map { it[SYNC_PERCENTAGE_KEY] ?: 80 }
     val subtitleSizeFlow: Flow<Int> = prefsData.map { it[SUBTITLE_SIZE_KEY] ?: 100 }

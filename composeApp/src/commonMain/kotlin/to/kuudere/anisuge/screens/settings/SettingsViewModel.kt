@@ -2267,7 +2267,14 @@ class SettingsViewModel(
                 syncPercentage = local.syncPercentage,
             )
         } else {
-            loaded
+            // First-run: auto play/next on for continuous streaming; skip intro/outro stay
+            // off unless the user opts in (don't force skip from a stale server row either).
+            loaded.copy(
+                autoPlay = true,
+                autoNext = true,
+                skipIntro = false,
+                skipOutro = false,
+            )
         }
         originalSettings = effective
         _uiState.update {

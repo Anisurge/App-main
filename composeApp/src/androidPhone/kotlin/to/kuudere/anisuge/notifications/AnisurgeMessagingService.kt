@@ -29,9 +29,14 @@ class AnisurgeMessagingService : FirebaseMessagingService() {
 
     override fun onMessageReceived(message: RemoteMessage) {
         val data = message.data
-        Log.d(TAG, "Received message: ${data.keys}")
+        Log.d(TAG, "Received message: keys=${data.keys} hasNotif=${message.notification != null}")
 
-        val type = data["type"] ?: return
+        // Prefer data payload; fall back to notification title/body when FCM delivers both
+        // (killed-app path: system may also tray-post — we still post so deep-link extras land).
+        val type = data["type"]
+            ?: data["notification_type"]
+            ?: if (message.notification != null) "CHAT_REPLY" else null
+            ?: return
         val title = data["title"] ?: message.notification?.title ?: "Anisurge"
         val body = data["body"] ?: message.notification?.body ?: return
         val settingsStore = AppComponent.settingsStore
