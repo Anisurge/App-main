@@ -23,6 +23,7 @@ import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -1874,6 +1875,7 @@ private fun ChatMessageRow(
 
                     Box(
                         finalBubbleCardModifier
+                            .width(IntrinsicSize.Max)
                             .padding(
                                 horizontal = if (isDesktopPlatform) 11.dp else 12.dp,
                                 vertical = if (isDesktopPlatform) 7.dp else 8.dp,

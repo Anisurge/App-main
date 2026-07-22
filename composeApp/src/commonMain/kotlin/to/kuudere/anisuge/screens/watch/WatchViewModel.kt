@@ -362,16 +362,25 @@ class WatchViewModel(
 
         fun addSidecar(path: String) {
             val normalized = com.r3ap3redit.anisurgex.utils.MediaPaths.normalizeSeparators(path)
-            val ext = normalized.substringAfterLast(".", "").substringBefore("?").lowercase()
-            if (ext !in setOf("ass", "vtt", "srt", "ssa")) return
+            // For content:// URIs the path may not contain a file extension (e.g.
+            // content://media/external/file/456). Resolve the display name from the
+            // last segment or fall back to accepting it unconditionally when it comes
+            // from a trusted source (task.sidecarPaths).
+            val lastSegment = normalized.substringAfterLast("/")
+            val ext = lastSegment.substringAfterLast(".", "").substringBefore("?").lowercase()
+            // Accept content:// URIs that lack an extension — they were already validated
+            // as subtitle files when stored in DownloadTask.sidecarPaths.
+            val isContentUri = normalized.startsWith("content://")
+            if (!isContentUri && ext !in setOf("ass", "vtt", "srt", "ssa")) return
+            val resolvedExt = if (ext in setOf("ass", "vtt", "srt", "ssa")) ext else "vtt"
             val url = offlineSubtitleUrl(normalized)
             if (!seenSubtitleUrls.add(url)) return
-            val name = normalized.substringAfterLast("/")
+            val name = lastSegment
             subs.add(
                 com.r3ap3redit.anisurgex.data.models.SubtitleData(
                     languageName = labelFromName(name),
                     url = url,
-                    format = ext,
+                    format = resolvedExt,
                 )
             )
         }

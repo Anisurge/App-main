@@ -257,13 +257,20 @@ actual fun publishCompletedDownloadFile(
     return try {
         when {
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q -> {
-                // Video → MediaStore Downloads. Subs often fail OEM MIME filters there —
-                // try MediaStore first, then always-writable app offline folder.
-                val media = publishToMediaStoreDownloads(
-                    tempFile, fileName, mimeType, safeId, episodeNumber,
-                    isSubtitle = isSubtitle,
-                )
-                media ?: publishToAppOfflineFolder(tempFile, fileName, safeId, episodeNumber)
+                if (isSubtitle) {
+                    // Always use app-private storage for subtitles on Q+ — MediaStore
+                    // frequently rejects subtitle MIME types (text/vtt, application/x-subrip)
+                    // and content:// URIs lack file extensions which breaks discovery.
+                    // App-private paths are stable, readable by the player, and survive
+                    // across sessions without MediaStore permission issues.
+                    publishToAppOfflineFolder(tempFile, fileName, safeId, episodeNumber)
+                } else {
+                    val media = publishToMediaStoreDownloads(
+                        tempFile, fileName, mimeType, safeId, episodeNumber,
+                        isSubtitle = false,
+                    )
+                    media ?: publishToAppOfflineFolder(tempFile, fileName, safeId, episodeNumber)
+                }
             }
 
             downloadRoot.startsWith("content://") -> {
