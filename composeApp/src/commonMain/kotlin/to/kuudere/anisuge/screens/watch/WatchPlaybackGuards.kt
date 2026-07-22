@@ -72,11 +72,55 @@ internal fun watchedEnoughForAutoNext(
     return true
 }
 
-/** After a manual seek / Skip Intro, block auto-skip, auto-next, and server failover while HLS rebuffers. */
-internal const val USER_SEEK_AUTO_BLOCK_MS = 20_000L
+/**
+ * After a manual seek / Skip Intro, block auto-skip, auto-next, and server failover while HLS rebuffers.
+ * Long forward seeks on slow networks often need 30–60s of rebuffer — 20s was far too short and caused
+ * infinite "Anikage → Anitaku → …" failover loops.
+ */
+internal const val USER_SEEK_AUTO_BLOCK_MS = 55_000L
+
+/** Hard cap: never treat post-seek rebuffer as a dead server for longer than this. */
+internal const val USER_SEEK_REBUFFER_MAX_MS = 90_000L
+
+/**
+ * How long of successful playback before mid-stream stalls are treated as network issues
+ * (wait it out) rather than a dead server (auto-switch).
+ */
+internal const val HEALTHY_PLAYBACK_SECONDS = 12.0
 
 internal fun isWithinUserSeekCooldown(lastUserSeekAtMs: Long, nowMs: Long): Boolean =
     lastUserSeekAtMs > 0L && nowMs - lastUserSeekAtMs < USER_SEEK_AUTO_BLOCK_MS
+
+/**
+ * True while we must not auto-failover after a user seek.
+ * Extends the base cooldown for as long as the player is still buffering after the seek
+ * (up to [USER_SEEK_REBUFFER_MAX_MS]), so low-bandwidth devices can finish rebuffering.
+ */
+internal fun isPostSeekFailoverBlocked(
+    lastUserSeekAtMs: Long,
+    nowMs: Long,
+    isBuffering: Boolean,
+    hasLoadedMedia: Boolean,
+): Boolean {
+    if (lastUserSeekAtMs <= 0L) return false
+    val elapsed = nowMs - lastUserSeekAtMs
+    if (elapsed < 0L) return false
+    if (elapsed < USER_SEEK_AUTO_BLOCK_MS) return true
+    // Still rebuffering after a seek → keep blocking failover until buffer recovers or max grace.
+    if (hasLoadedMedia && isBuffering && elapsed < USER_SEEK_REBUFFER_MAX_MS) return true
+    return false
+}
+
+/** Server already produced real frames — mid-episode rebuffer is not a dead mirror. */
+internal fun hasHealthyPlaybackEvidence(
+    positionSec: Double,
+    peakPositionSec: Double,
+    hasLoadedMedia: Boolean,
+): Boolean {
+    if (!hasLoadedMedia) return false
+    val peak = maxOf(positionSec, peakPositionSec)
+    return peak >= HEALTHY_PLAYBACK_SECONDS
+}
 
 internal fun WatchUiState.effectiveIntroSkip() = introSkip ?: streamingData?.intro
 

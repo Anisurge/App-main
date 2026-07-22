@@ -11,31 +11,36 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.client.statement.readRawBytes
 import io.ktor.http.isSuccess
 import io.ktor.utils.io.readAvailable
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import okio.buffer
-import okio.FileSystem
-import okio.Path.Companion.toPath
 import com.r3ap3redit.anisurgex.AppComponent
 import com.r3ap3redit.anisurgex.extensions.pickExtensionDownloadVideo
 import com.r3ap3redit.anisurgex.extensions.resolveBridgeProxyStreamUrl
 import com.r3ap3redit.anisurgex.extensions.resolvedForDownload
 import com.r3ap3redit.anisurgex.platform.KmpFileSystem
 import com.r3ap3redit.anisurgex.platform.isAndroidPlatform
-import com.r3ap3redit.anisurgex.data.models.BatchScrapeResponse
 import com.r3ap3redit.anisurgex.data.models.asHttpHeaderMap
-import kotlinx.coroutines.Job
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.encodeToString
+import kotlin.coroutines.coroutineContext
 
 @Serializable
 data class DownloadSubtitleTrack(
@@ -71,6 +76,10 @@ data class DownloadTask(
     val preferBatchDub: Boolean = false,
     val useParallelSegments: Boolean = false,
     val fallbackAttemptedServers: List<String> = emptyList(),
+    /** HLS segments already written to video_raw.ts — used to resume after pause/process death. */
+    val completedVideoSegments: Int = 0,
+    /** HLS segments already written to audio_raw.ts. */
+    val completedAudioSegments: Int = 0,
     @kotlinx.serialization.Transient internal var job: Job? = null
 )
 
@@ -90,8 +99,17 @@ object DownloadManager {
 
     private val persistenceFile = "${getCacheDirectory()}/tasks.json"
     private val json = Json { ignoreUnknownKeys = true; prettyPrint = true }
+    private val saveMutex = Mutex()
+    /** Reliable job handles — Transient [DownloadTask.job] is lost on copy/serialize races. */
+    private val activeJobs = java.util.concurrent.ConcurrentHashMap<String, Job>()
+    /** Tasks hard-cancelled; ignore late progress updates from dying jobs. */
+    private val cancelledTaskIds = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
     private const val MP4_BUFFER_SIZE = 256 * 1024
     private const val DIRECT_MP4_PROBE_TIMEOUT_MS = 8_000L
+    private const val STREAM_FETCH_TIMEOUT_MS = 120_000L
+    private const val SEGMENT_FETCH_TIMEOUT_MS = 45_000L
+    private const val SEGMENT_MAX_RETRIES = 3
     private const val DIRECT_MP4_USER_AGENT =
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
     private const val ANDROID_HLS_PARALLELISM = 2
@@ -104,6 +122,41 @@ object DownloadManager {
 
     private fun downloadLog(taskId: String, message: String) {
         println("[Download][$taskId] $message")
+    }
+
+    private fun isJobActive(taskId: String): Boolean =
+        activeJobs[taskId]?.isActive == true
+
+    private fun registerJob(taskId: String, job: Job) {
+        activeJobs.put(taskId, job)?.takeIf { it.isActive && it != job }?.cancel()
+        job.invokeOnCompletion { cause ->
+            activeJobs.remove(taskId, job)
+            if (cause != null && cause !is CancellationException) {
+                downloadLog(taskId, "job completed with error: ${cause.message}")
+            }
+        }
+        // Keep Transient field for any legacy callers that still inspect task.job
+        updateTask(taskId, persist = false) { it.copy(job = job) }
+    }
+
+    private fun cancelJob(taskId: String) {
+        activeJobs.remove(taskId)?.cancel()
+        tasks.value.find { it.id == taskId }?.job = null
+    }
+
+    private fun isTaskCancelled(taskId: String): Boolean =
+        taskId in cancelledTaskIds || tasks.value.none { it.id == taskId }
+
+    private fun markCancelled(taskId: String) {
+        cancelledTaskIds.add(taskId)
+    }
+
+    private fun clearCancelled(taskId: String) {
+        cancelledTaskIds.remove(taskId)
+    }
+
+    private fun assertTaskActive(taskId: String) {
+        if (isTaskCancelled(taskId)) throw CancellationException("download cancelled: $taskId")
     }
 
     init {
@@ -135,7 +188,7 @@ object DownloadManager {
                     // JSON files are always small, use standard read
                     val content: String = KmpFileSystem.source(persistenceFile).buffer().use { it.readUtf8() }
                     val loaded = json.decodeFromString<List<DownloadTask>>(content)
-                    // Reset transient states
+                    // Reset transient states — jobs never survive process death
                     val sanitized = loaded.mapNotNull { task ->
                         val normalizedStatus = when {
                             task.status.startsWith("Done") -> "Finished"
@@ -149,12 +202,19 @@ object DownloadManager {
                             val almostDone = task.progress >= 0.92f ||
                                     normalizedStatus.contains("Finaliz", ignoreCase = true) ||
                                     normalizedStatus.contains("Mux", ignoreCase = true)
+                            val canResume = !task.streamUrl.isNullOrBlank() ||
+                                (task.serverId != null && task.anilistId != null)
                             task.copy(
-                                status = if (almostDone) "Almost done — tap Resume" else "Paused",
+                                status = when {
+                                    almostDone -> "Almost done — tap Resume"
+                                    canResume -> "Paused"
+                                    else -> "Paused — tap Resume to retry"
+                                },
                                 isPaused = true,
+                                job = null,
                             )
                         } else {
-                            task.copy(status = normalizedStatus, isPaused = false)
+                            task.copy(status = normalizedStatus, isPaused = false, job = null)
                         }
                     }
                     tasks.value = sanitized
@@ -167,11 +227,14 @@ object DownloadManager {
 
     private fun saveTasks() {
         scope.launch {
-            try {
-                val content = json.encodeToString(tasks.value)
-                KmpFileSystem.write(persistenceFile, content.encodeToByteArray())
-            } catch (e: Exception) {
-                println("Failed to save tasks: ${e.message}")
+            saveMutex.withLock {
+                try {
+                    val snapshot = tasks.value
+                    val content = json.encodeToString(snapshot)
+                    KmpFileSystem.write(persistenceFile, content.encodeToByteArray())
+                } catch (e: Exception) {
+                    println("Failed to save tasks: ${e.message}")
+                }
             }
         }
     }
@@ -198,18 +261,9 @@ object DownloadManager {
                 "prefetchedSubs=${subtitleTracks.size} preferBatchDub=$preferBatchDub",
         )
         val taskId = "${animeId}_$episodeNumber"
+        clearCancelled(taskId)
         val existing = tasks.value.find { it.id == taskId }
         when {
-            existing?.isPaused == true -> {
-                resumeDownload(taskId)
-                return
-            }
-
-            existing != null && !existing.status.startsWith("Failed") && !isDownloadFinished(existing.status) -> {
-                // Download is in progress, don't restart
-                return
-            }
-
             existing != null && isDownloadFinished(existing.status) -> {
                 // Preserve completed files by default. Replacement can be added as an explicit flow later.
                 return
@@ -218,6 +272,7 @@ object DownloadManager {
             existing != null && existing.status.startsWith("Failed") -> {
                 scope.launch {
                     removeFailedTaskSync(existing)
+                    clearCancelled(taskId)
                     enqueueDownload(
                         taskId,
                         animeId,
@@ -236,6 +291,41 @@ object DownloadManager {
                         subtitleTracks,
                     )
                 }
+                return
+            }
+
+            existing != null && isJobActive(taskId) && !existing.isPaused -> {
+                // Truly in-flight — don't restart
+                return
+            }
+
+            existing != null -> {
+                // Paused, stuck without a live job, or soft-paused — resume with latest params.
+                if (!m3u8Url.isNullOrBlank() || existing.streamUrl.isNullOrBlank()) {
+                    updateTask(taskId) {
+                        it.copy(
+                            title = title,
+                            coverImage = coverImage ?: it.coverImage,
+                            serverId = server,
+                            anilistId = anilistId,
+                            selectedSubtitleLabels = subtitleLabels,
+                            selectedSubtitleTracks = if (subtitleTracks.isNotEmpty()) {
+                                subtitleTracks.map { (url, label) ->
+                                    DownloadSubtitleTrack(url = url, label = label)
+                                }
+                            } else {
+                                it.selectedSubtitleTracks
+                            },
+                            audioLang = audioLang ?: it.audioLang,
+                            streamUrl = m3u8Url ?: it.streamUrl,
+                            headers = headers ?: it.headers,
+                            preferBatchDub = preferBatchDub,
+                            useParallelSegments = useParallelSegments || it.useParallelSegments,
+                            isPaused = true,
+                        )
+                    }
+                }
+                resumeDownload(taskId)
                 return
             }
         }
@@ -385,18 +475,9 @@ object DownloadManager {
         qualityLabel: String,
     ) {
         val taskId = "${animeId}_$episodeNumber"
+        clearCancelled(taskId)
         val existing = tasks.value.find { it.id == taskId }
         when {
-            existing?.isPaused == true -> {
-                resumeDownload(taskId)
-                return
-            }
-
-            existing != null && !existing.status.startsWith("Failed") && !isDownloadFinished(existing.status) -> {
-                // Download is in progress, don't restart
-                return
-            }
-
             existing != null && isDownloadFinished(existing.status) -> {
                 // Preserve completed files by default. Replacement can be added as an explicit flow later.
                 return
@@ -405,8 +486,27 @@ object DownloadManager {
             existing != null && existing.status.startsWith("Failed") -> {
                 scope.launch {
                     removeFailedTaskSync(existing)
+                    clearCancelled(taskId)
                     enqueueMp4Download(taskId, animeId, episodeNumber, title, coverImage, mp4Url, headers)
                 }
+                return
+            }
+
+            existing != null && isJobActive(taskId) && !existing.isPaused -> {
+                return
+            }
+
+            existing != null -> {
+                updateTask(taskId) {
+                    it.copy(
+                        title = title,
+                        coverImage = coverImage ?: it.coverImage,
+                        streamUrl = mp4Url,
+                        headers = headers,
+                        isPaused = true,
+                    )
+                }
+                resumeDownload(taskId)
                 return
             }
         }
@@ -440,16 +540,19 @@ object DownloadManager {
 
     private fun executeMp4Download(task: DownloadTask, mp4Url: String, qualityLabel: String) {
         val taskId = task.id
+        clearCancelled(taskId)
         val hdrs = directMp4Headers(task.headers ?: emptyMap())
         val job = scope.launch {
             try {
-                val workDir = prepareTaskWorkDir(taskId, task.workDir)
+                assertTaskActive(taskId)
+                val workDir = prepareTaskWorkDir(taskId, task.workDir, resetPublishedPaths = true)
                 val outputPath = "$workDir/${buildCompletedFileName(task.title, task.episodeNumber, "mp4")}"
                 updateTask(taskId) {
                     it.copy(
                         status = "Checking direct MP4...",
-                        progress = 0f,
                         headers = hdrs,
+                        streamUrl = mp4Url,
+                        isPaused = false,
                     )
                 }
                 downloadLog(taskId, "direct MP4 probe host=${urlHost(mp4Url)} headers=${hdrs.keys.joinToString(",")}")
@@ -460,19 +563,27 @@ object DownloadManager {
                 }
                 val downloaded = downloadDirectMp4(taskId, mp4Url, hdrs, outputPath, probe.contentLength)
                 if (!downloaded) return@launch
+                assertTaskActive(taskId)
                 completeDownloadedFile(
                     taskId = taskId,
                     videoPath = outputPath,
                     videoMimeType = "video/mp4",
                     sidecarPaths = emptyList(),
                 )
+            } catch (e: TimeoutCancellationException) {
+                if (!isTaskCancelled(taskId)) {
+                    abortDownload(taskId, "timed out")
+                }
+            } catch (e: CancellationException) {
+                downloadLog(taskId, "mp4 cancelled")
+                throw e
             } catch (e: Exception) {
-                if (e !is kotlinx.coroutines.CancellationException) {
+                if (!isTaskCancelled(taskId)) {
                     abortDownload(taskId, e.message ?: "unknown error")
                 }
             }
         }
-        updateTask(taskId) { it.copy(job = job) }
+        registerJob(taskId, job)
     }
 
     private fun executeDownload(
@@ -486,9 +597,20 @@ object DownloadManager {
         preferBatchDub: Boolean = false,
     ) {
         val taskId = task.id
+        clearCancelled(taskId)
         val taskHeaders = task.headers
+        val resumeVideoSegments = task.completedVideoSegments.coerceAtLeast(0)
+        val resumeAudioSegments = task.completedAudioSegments.coerceAtLeast(0)
         val job = scope.launch {
             try {
+                assertTaskActive(taskId)
+                updateTask(taskId) {
+                    it.copy(
+                        isPaused = false,
+                        status = if (!preResolvedM3u8.isNullOrBlank()) "Resuming..." else "Fetching stream...",
+                    )
+                }
+
                 val m3u8Url: String
                 val currentHeaders: MutableMap<String, String>
                 // Prefer UI-prefetched softsubs (anikoto-m3/aniko-sc VTT on lostproject, etc.)
@@ -539,7 +661,9 @@ object DownloadManager {
                                 meta?.type == "sub" -> false
                                 else -> preferBatchDub
                             }
-                            val response = infoService.getVideoStream(anilistId, task.episodeNumber, apiServer)
+                            val response = withTimeoutOrNull(STREAM_FETCH_TIMEOUT_MS) {
+                                infoService.getVideoStream(anilistId, task.episodeNumber, apiServer)
+                            }
                             val streamData = if (useDub) response?.dub else response?.sub
                             // Ensure Referer/UA from batch_scrape are present for lostproject VTT + mewstream HLS.
                             streamData?.streams?.firstOrNull()?.headers?.asHttpHeaderMap()?.forEach { (k, v) ->
@@ -557,12 +681,14 @@ object DownloadManager {
                     }
                 } else {
                     if (com.r3ap3redit.anisurgex.extensions.parseExtensionServerId(server) != null) {
-                        val resolved = resolveExtensionDownloadStream(
-                            task = task,
-                            server = server,
-                            preResolvedUrl = null,
-                            taskHeaders = taskHeaders,
-                        )
+                        val resolved = withTimeout(STREAM_FETCH_TIMEOUT_MS) {
+                            resolveExtensionDownloadStream(
+                                task = task,
+                                server = server,
+                                preResolvedUrl = null,
+                                taskHeaders = taskHeaders,
+                            )
+                        }
                         m3u8Url = resolved.url
                         currentHeaders = resolved.headers
                         mergeSubtitleTracks(resolved.subtitleTracks)
@@ -578,9 +704,15 @@ object DownloadManager {
                             else -> preferBatchDub
                         }
 
-                        val response = infoService.getVideoStream(anilistId, task.episodeNumber, apiServer)
+                        val response = withTimeoutOrNull(STREAM_FETCH_TIMEOUT_MS) {
+                            infoService.getVideoStream(anilistId, task.episodeNumber, apiServer)
+                        }
+                        if (response == null) {
+                            abortDownload(taskId, "stream fetch timed out")
+                            return@launch
+                        }
 
-                        val streamData = if (useDub) response?.dub else response?.sub
+                        val streamData = if (useDub) response.dub else response.sub
                         var streamInfo = streamData?.streams?.firstOrNull()
 
                         // Modern Suzu returns direct ninstream HLS with required senshi.live
@@ -639,6 +771,9 @@ object DownloadManager {
                     }
                 }
 
+                assertTaskActive(taskId)
+                waitWhilePaused(taskId)
+
                 updateTask(taskId) {
                     it.copy(
                         streamUrl = m3u8Url,
@@ -660,7 +795,7 @@ object DownloadManager {
                 )
 
                 // All partial files stay in app-owned work storage until the final publish succeeds.
-                val workDir = prepareTaskWorkDir(taskId, task.workDir)
+                val workDir = prepareTaskWorkDir(taskId, task.workDir, resetPublishedPaths = true)
                 val epDir = workDir
 
                 if (m3u8Url.contains(".mpd", ignoreCase = true)) {
@@ -677,6 +812,7 @@ object DownloadManager {
                     val outputPath = "$workDir/${buildCompletedFileName(task.title, task.episodeNumber, "mp4")}"
                     val downloaded = downloadDirectMp4(taskId, m3u8Url, currentHeaders, outputPath, probe.contentLength)
                     if (!downloaded) return@launch
+                    assertTaskActive(taskId)
                     completeDownloadedFile(
                         taskId = taskId,
                         videoPath = outputPath,
@@ -783,6 +919,10 @@ object DownloadManager {
                     if (useParallel != task.useParallelSegments) {
                         downloadLog(taskId, "auto-parallel: segments=${videoSegments.size} force=true")
                     }
+                    val videoStart = resumeVideoSegments.coerceIn(0, videoSegments.size)
+                    if (videoStart > 0) {
+                        downloadLog(taskId, "resuming video from segment $videoStart/${videoSegments.size}")
+                    }
                     downloadHlsSegmentsToFile(
                         taskId = taskId,
                         segments = videoSegments,
@@ -792,6 +932,12 @@ object DownloadManager {
                         progressOffset = 0,
                         totalSegments = videoSegments.size + audioSegments.size,
                         parallel = useParallel,
+                        startIndex = videoStart,
+                        onCompletedCount = { count ->
+                            updateTask(taskId, persist = count % 5 == 0 || count >= videoSegments.size) {
+                                it.copy(completedVideoSegments = count)
+                            }
+                        },
                     ) { index, bytes, speed ->
                         totalBytesDownloaded += bytes
                         bytesSinceLastMeasure += bytes
@@ -803,7 +949,7 @@ object DownloadManager {
                             val completed = index + 1
                             val remainingBytes = (videoSegments.size + audioSegments.size - completed) *
                                     (totalBytesDownloaded.toDouble() / completed.coerceAtLeast(1))
-                            updateTask(taskId) {
+                            updateTask(taskId, persist = false) {
                                 it.copy(
                                     downloadSpeed = formatSpeed(measuredSpeed),
                                     eta = formatEta(if (measuredSpeed > 0) (remainingBytes / measuredSpeed).toInt() else 0),
@@ -819,6 +965,7 @@ object DownloadManager {
 
                 // Download Audio if separate (Skip if encrypted or URL remux — FFmpeg pulls alternate audio playlists)
                 if (audioSegments.isNotEmpty() && !isEncrypted && !useHlsUrlRemux) {
+                    val audioStart = resumeAudioSegments.coerceIn(0, audioSegments.size)
                     downloadHlsSegmentsToFile(
                         taskId = taskId,
                         segments = audioSegments,
@@ -828,6 +975,12 @@ object DownloadManager {
                         progressOffset = videoSegments.size,
                         totalSegments = videoSegments.size + audioSegments.size,
                         parallel = task.useParallelSegments,
+                        startIndex = audioStart,
+                        onCompletedCount = { count ->
+                            updateTask(taskId, persist = count % 5 == 0 || count >= audioSegments.size) {
+                                it.copy(completedAudioSegments = count)
+                            }
+                        },
                     )
                 }
 
@@ -896,6 +1049,7 @@ object DownloadManager {
                     } else null,
                 )
 
+                assertTaskActive(taskId)
                 if (muxSuccess) {
                     val outputSize = fileSize(finalOutputPath)
                     downloadLog(taskId, "finalising ok output=$finalOutputPath size=$outputSize")
@@ -909,14 +1063,24 @@ object DownloadManager {
                     downloadLog(taskId, "finalising FAILED output=$finalOutputPath")
                     abortDownload(taskId, "finalizing failed")
                 }
-            } catch (e: Exception) {
-                if (e is kotlinx.coroutines.CancellationException) {
-                    val current = tasks.value.find { it.id == taskId }
-                    if (current != null && !isDownloadFinished(current.status) && current.progress >= 0.5f) {
-                        updateTask(taskId) { it.copy(isPaused = true, status = "Paused") }
-                    }
-                    return@launch
+            } catch (e: TimeoutCancellationException) {
+                if (!isTaskCancelled(taskId)) {
+                    abortDownload(taskId, "timed out while downloading")
                 }
+            } catch (e: CancellationException) {
+                // Soft-pause keeps the job alive; hard cancel / pauseAll removes or marks paused first.
+                downloadLog(taskId, "cancelled (removed=${isTaskCancelled(taskId)})")
+                if (!isTaskCancelled(taskId)) {
+                    val current = tasks.value.find { it.id == taskId }
+                    if (current != null && !isDownloadFinished(current.status)) {
+                        updateTask(taskId) {
+                            it.copy(isPaused = true, status = "Paused", job = null)
+                        }
+                    }
+                }
+                throw e
+            } catch (e: Exception) {
+                if (isTaskCancelled(taskId)) return@launch
                 val message = e.message ?: "Unknown error"
                 val reason = if (message.contains("EPERM") || message.contains("Permission denied")) {
                     "permission denied — try using the Downloads folder"
@@ -926,18 +1090,22 @@ object DownloadManager {
                 abortDownload(taskId, reason)
             }
         }
-        updateTask(taskId) { it.copy(job = job) }
+        registerJob(taskId, job)
     }
 
-    private fun prepareTaskWorkDir(taskId: String, existingWorkDir: String?): String {
+    private fun prepareTaskWorkDir(
+        taskId: String,
+        existingWorkDir: String?,
+        resetPublishedPaths: Boolean = true,
+    ): String {
         val workDir = existingWorkDir?.takeIf { it.isNotBlank() } ?: getDownloadWorkDirectory(taskId)
         KmpFileSystem.createDirectories(workDir)
         updateTask(taskId) {
             it.copy(
                 workDir = workDir,
-                localPath = null,
-                localSizeBytes = 0L,
-                sidecarPaths = emptyList(),
+                localPath = if (resetPublishedPaths) null else it.localPath,
+                localSizeBytes = if (resetPublishedPaths) 0L else it.localSizeBytes,
+                sidecarPaths = if (resetPublishedPaths) emptyList() else it.sidecarPaths,
             )
         }
         return workDir
@@ -1014,6 +1182,8 @@ object DownloadManager {
                 eta = "",
                 job = null,
                 workDir = if (workDirStillNeeded) it.workDir else null,
+                completedVideoSegments = 0,
+                completedAudioSegments = 0,
             )
         }
         downloadLog(
@@ -1081,45 +1251,72 @@ object DownloadManager {
         outputPath: String,
         contentLengthFromHead: Long,
     ): Boolean {
-        updateTask(taskId) { it.copy(status = "Preparing direct MP4...", progress = 0f) }
+        assertTaskActive(taskId)
+        val existingBytes = if (KmpFileSystem.exists(outputPath)) fileSize(outputPath) else 0L
+        val canResume = existingBytes > 1024L
+        updateTask(taskId) {
+            it.copy(
+                status = if (canResume) "Resuming direct MP4..." else "Preparing direct MP4...",
+                progress = if (canResume && contentLengthFromHead > 0L) {
+                    (existingBytes.toFloat() / contentLengthFromHead.toFloat()).coerceIn(0f, 0.99f)
+                } else {
+                    it.progress
+                },
+            )
+        }
         return try {
             var httpOk = false
-            downloadLog(taskId, "direct MP4 GET start host=${urlHost(url)}")
+            downloadLog(
+                taskId,
+                "direct MP4 GET start host=${urlHost(url)} resumeFrom=$existingBytes",
+            )
+            val requestHeaders = headers.toMutableMap()
+            if (canResume) {
+                requestHeaders["Range"] = "bytes=$existingBytes-"
+            }
             httpClient.prepareGet(url) {
                 timeout {
                     requestTimeoutMillis = Long.MAX_VALUE
+                    socketTimeoutMillis = 120_000
                 }
-                headers.forEach { (k, v) -> header(k, v) }
+                requestHeaders.forEach { (k, v) -> header(k, v) }
             }.execute { response ->
                 downloadLog(taskId, "direct MP4 GET status=${response.status.value}")
-                if (!response.status.isSuccess()) {
-                    abortDownload(taskId, "HTTP ${response.status.value}")
+                val status = response.status.value
+                // 200 = full body (server ignored Range), 206 = partial.
+                if (status != 200 && status != 206) {
+                    if (!isTaskCancelled(taskId)) {
+                        abortDownload(taskId, "HTTP $status")
+                    }
                     return@execute
                 }
                 httpOk = true
-                val expectedLength = if (contentLengthFromHead > 0L) {
-                    contentLengthFromHead
-                } else {
-                    response.headers["Content-Length"]?.toLongOrNull()?.takeIf { it > 0L } ?: -1L
+                val append = status == 206 && canResume
+                val expectedLength = when {
+                    contentLengthFromHead > 0L -> contentLengthFromHead
+                    status == 206 -> {
+                        val range = response.headers["Content-Range"]
+                        range?.substringAfter('/')?.toLongOrNull()?.takeIf { it > 0L } ?: -1L
+                    }
+                    else -> response.headers["Content-Length"]?.toLongOrNull()?.takeIf { it > 0L } ?: -1L
                 }
+                val startBytes = if (append) existingBytes else 0L
 
-                val sink = KmpFileSystem.sink(outputPath).buffer()
+                val sink = KmpFileSystem.sink(outputPath, append = append).buffer()
                 val channel = response.bodyAsChannel()
                 val buffer = ByteArray(MP4_BUFFER_SIZE)
-                var bytesDownloaded = 0L
+                var bytesDownloaded = startBytes
                 var lastPercent = -1
                 var lastUiUpdateAt = 0L
 
                 try {
                     while (true) {
-                        while (tasks.value.find { it.id == taskId }?.isPaused == true) {
-                            kotlinx.coroutines.delay(1000)
-                        }
+                        waitWhilePaused(taskId)
 
                         val read = channel.readAvailable(buffer)
                         if (read == -1) break
                         if (read == 0) {
-                            kotlinx.coroutines.delay(8)
+                            delay(8)
                             continue
                         }
 
@@ -1132,7 +1329,7 @@ object DownloadManager {
                             if (percent != lastPercent && (now - lastUiUpdateAt) >= 200L) {
                                 updateTask(taskId, persist = false) {
                                     it.copy(
-                                        progress = percent / 100f,
+                                        progress = (percent / 100f).coerceAtMost(0.99f),
                                         status = "Downloading... $percent%",
                                     )
                                 }
@@ -1145,16 +1342,25 @@ object DownloadManager {
                         }
                     }
                 } finally {
+                    try {
+                        sink.flush()
+                    } catch (_: Exception) {
+                    }
                     sink.close()
                 }
             }
 
             if (!httpOk) return false
+            assertTaskActive(taskId)
 
             updateTask(taskId) { it.copy(progress = 0.99f, status = "Finalizing download...") }
             true
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            abortDownload(taskId, e.message ?: "unknown error")
+            if (!isTaskCancelled(taskId)) {
+                abortDownload(taskId, e.message ?: "unknown error")
+            }
             false
         }
     }
@@ -1210,13 +1416,48 @@ object DownloadManager {
         if (!requestHeaders.containsKey("Origin")) {
             requestHeaders["Referer"]?.let { requestHeaders["Origin"] = it }
         }
-        val raw = httpClient.get(segmentUrl) {
-            requestHeaders.forEach { (k, v) -> header(k, v) }
-        }.readRawBytes()
-        val stripped = HlsPngTsStrip.stripSegmentPayloadIfNeeded(segmentUrl, raw)
-        // Drop the original raw reference as soon as possible (important for large PNG-TS segments on low-RAM devices)
-        // The stripped (or original) is what we keep for write.
-        return stripped
+        var lastError: Exception? = null
+        repeat(SEGMENT_MAX_RETRIES) { attempt ->
+            try {
+                val raw = withTimeout(SEGMENT_FETCH_TIMEOUT_MS) {
+                    httpClient.get(segmentUrl) {
+                        timeout {
+                            requestTimeoutMillis = SEGMENT_FETCH_TIMEOUT_MS
+                            socketTimeoutMillis = SEGMENT_FETCH_TIMEOUT_MS
+                        }
+                        requestHeaders.forEach { (k, v) -> header(k, v) }
+                    }.readRawBytes()
+                }
+                if (raw.isEmpty()) {
+                    throw IllegalStateException("empty segment body")
+                }
+                return HlsPngTsStrip.stripSegmentPayloadIfNeeded(segmentUrl, raw)
+            } catch (e: TimeoutCancellationException) {
+                // Segment timeout is retriable — do not treat as job cancellation.
+                lastError = e
+                if (attempt < SEGMENT_MAX_RETRIES - 1) {
+                    delay(400L * (attempt + 1))
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                lastError = e
+                if (attempt < SEGMENT_MAX_RETRIES - 1) {
+                    delay(400L * (attempt + 1))
+                }
+            }
+        }
+        throw lastError ?: IllegalStateException("segment fetch failed")
+    }
+
+    private suspend fun waitWhilePaused(taskId: String) {
+        while (true) {
+            assertTaskActive(taskId)
+            coroutineContext.ensureActive()
+            val paused = tasks.value.find { it.id == taskId }?.isPaused == true
+            if (!paused) return
+            delay(250)
+        }
     }
 
     private suspend fun downloadHlsSegmentsToFile(
@@ -1228,6 +1469,8 @@ object DownloadManager {
         progressOffset: Int,
         totalSegments: Int,
         parallel: Boolean,
+        startIndex: Int = 0,
+        onCompletedCount: (completedCount: Int) -> Unit = {},
         onSegmentWritten: (index: Int, bytes: Long, speed: Double) -> Unit = { _, _, _ -> },
     ) {
         if (segments.isEmpty()) return
@@ -1243,34 +1486,63 @@ object DownloadManager {
         if (concurrency > 1 && segments.size > 50) {
             println("[Download][$taskId] using concurrency=$concurrency for ${segments.size} segments")
         }
-        val sink = KmpFileSystem.sink(outputPath).buffer()
+
+        val safeStart = startIndex.coerceIn(0, segments.size)
+        val partialExists = safeStart > 0 &&
+            KmpFileSystem.exists(outputPath) &&
+            fileSize(outputPath) > 0L
+        val effectiveStart = if (partialExists) safeStart else 0
+        if (safeStart > 0 && !partialExists) {
+            downloadLog(taskId, "partial missing for $outputPath — restarting segments from 0")
+        }
+        if (effectiveStart >= segments.size) {
+            val progress = (progressOffset + segments.size).toFloat() / totalSegments.coerceAtLeast(1)
+            updateTask(taskId, persist = false) {
+                it.copy(status = "$statusPrefix: 100%", progress = progress.coerceAtMost(0.99f))
+            }
+            onCompletedCount(segments.size)
+            return
+        }
+
+        val sink = KmpFileSystem.sink(outputPath, append = effectiveStart > 0).buffer()
         var lastMeasureTime = kotlinx.datetime.Clock.System.now().toEpochMilliseconds()
         var bytesSinceLastMeasure = 0L
         try {
-            var index = 0
-            while (index < segments.size) {
-                while (tasks.value.find { it.id == taskId }?.isPaused == true) {
-                    kotlinx.coroutines.delay(1000)
-                    lastMeasureTime = kotlinx.datetime.Clock.System.now().toEpochMilliseconds()
-                    bytesSinceLastMeasure = 0
+            // Seed progress UI for resumes so the bar doesn't jump back to 0%.
+            if (effectiveStart > 0) {
+                val seeded = (progressOffset + effectiveStart).toFloat() / totalSegments.coerceAtLeast(1)
+                updateTask(taskId, persist = false) {
+                    it.copy(
+                        status = "$statusPrefix: ${(seeded * 100).toInt()}%",
+                        progress = seeded.coerceAtMost(0.99f),
+                    )
                 }
+            }
 
-                // Fetch up to [concurrency] segments in parallel, then write in order.
+            var index = effectiveStart
+            while (index < segments.size) {
+                waitWhilePaused(taskId)
+
+                // Fetch up to [concurrency] segments as children of this coroutine so cancel
+                // propagates (previously scope.async orphans kept running after pause/cancel).
                 val window = segments.drop(index).take(concurrency)
-                val deferred = window.mapIndexed { windowIndex, segmentUrl ->
-                    scope.async {
-                        index + windowIndex to fetchHlsSegmentBytes(segmentUrl, headers)
-                    }
-                }
-                val fetched = deferred.awaitAll().sortedBy { it.first }
+                val fetched = coroutineScope {
+                    window.mapIndexed { windowIndex, segmentUrl ->
+                        async {
+                            waitWhilePaused(taskId)
+                            val segmentIndex = index + windowIndex
+                            segmentIndex to fetchHlsSegmentBytes(segmentUrl, headers)
+                        }
+                    }.awaitAll()
+                }.sortedBy { it.first }
 
                 for ((segmentIndex, bytes) in fetched) {
-                    while (tasks.value.find { it.id == taskId }?.isPaused == true) {
-                        kotlinx.coroutines.delay(1000)
-                        lastMeasureTime = kotlinx.datetime.Clock.System.now().toEpochMilliseconds()
-                        bytesSinceLastMeasure = 0
-                    }
+                    waitWhilePaused(taskId)
                     sink.write(bytes)
+                    // Flush periodically so a crash mid-batch keeps resumeable bytes on disk.
+                    if ((segmentIndex + 1) % 8 == 0 || segmentIndex + 1 >= segments.size) {
+                        sink.flush()
+                    }
                     bytesSinceLastMeasure += bytes.size
 
                     val completed = progressOffset + segmentIndex + 1
@@ -1288,14 +1560,19 @@ object DownloadManager {
                     updateTask(taskId, persist = false) {
                         it.copy(
                             status = "$statusPrefix: ${(progress * 100).toInt()}%",
-                            progress = progress,
+                            progress = progress.coerceAtMost(0.99f),
                         )
                     }
+                    onCompletedCount(segmentIndex + 1)
                     onSegmentWritten(segmentIndex, bytes.size.toLong(), speed)
                 }
                 index += window.size
             }
         } finally {
+            try {
+                sink.flush()
+            } catch (_: Exception) {
+            }
             sink.close()
         }
     }
@@ -1519,13 +1796,22 @@ object DownloadManager {
 
     fun pauseDownload(id: String) {
         val task = tasks.value.find { it.id == id } ?: return
-        task.job?.cancel()
+        if (isDownloadFinished(task.status) || task.status.startsWith("Failed")) return
+        // Soft-pause: keep the job alive so segment loops wait and resume without re-fetching.
+        // Hard-cancel here was the main reason resume "did nothing" or restarted from 0%.
+        if (isJobActive(id)) {
+            updateTask(id) { it.copy(isPaused = true, status = "Paused") }
+            downloadLog(id, "soft-paused (job still alive)")
+            return
+        }
+        // No live job (process death / stuck Fetching stream) — mark paused for resume.
         updateTask(id) { it.copy(isPaused = true, status = "Paused", job = null) }
+        downloadLog(id, "marked paused (no active job)")
     }
 
     /**
      * Pause every in-flight download (e.g. Android 15+ dataSync FGS timeout).
-     * Leaves tasks resumable so the user can continue after reopening the app.
+     * Cancels live jobs but leaves tasks + partial segment files resumable.
      */
     fun pauseAllActiveDownloads(statusMessage: String = "Paused — open app to resume") {
         val activeIds = tasks.value
@@ -1537,8 +1823,7 @@ object DownloadManager {
             .map { it.id }
         if (activeIds.isEmpty()) return
         activeIds.forEach { id ->
-            val task = tasks.value.find { it.id == id } ?: return@forEach
-            task.job?.cancel()
+            cancelJob(id)
             updateTask(id) {
                 it.copy(isPaused = true, status = statusMessage, job = null)
             }
@@ -1546,30 +1831,49 @@ object DownloadManager {
     }
 
     fun resumeDownload(id: String) {
+        clearCancelled(id)
         val task = tasks.value.find { it.id == id } ?: return
         if (isDownloadFinished(task.status)) return
-        if (task.job?.isActive == true) {
-            updateTask(id) { it.copy(isPaused = false, status = "Resuming...") }
+        if (task.status.startsWith("Failed")) return
+
+        // Soft-paused job still running — just flip the flag so wait loops continue.
+        if (isJobActive(id)) {
+            updateTask(id) {
+                it.copy(
+                    isPaused = false,
+                    status = if (it.progress > 0f) {
+                        "Downloading... ${(it.progress * 100).toInt()}%"
+                    } else {
+                        "Resuming..."
+                    },
+                )
+            }
+            downloadLog(id, "soft-resume (existing job)")
             return
         }
+
         val streamUrl = task.streamUrl
-        if (streamUrl.isNullOrBlank()) {
-            updateTask(id) { it.copy(isPaused = true, status = "Paused — restart from episode") }
-            return
-        }
+        val server = task.serverId
+        val anilist = task.anilistId
+
         updateTask(id) { it.copy(isPaused = false, status = "Resuming...") }
-        val resumed = task.copy(isPaused = false, status = "Resuming...")
-        val mp4Only = streamUrl.contains(".mp4", ignoreCase = true) ||
+        val resumed = tasks.value.find { it.id == id } ?: task.copy(isPaused = false, status = "Resuming...")
+
+        // Direct MP4 path
+        if (!streamUrl.isNullOrBlank()) {
+            val mp4Only = streamUrl.contains(".mp4", ignoreCase = true) ||
                 streamUrl.contains("fast4speed", ignoreCase = true)
-        if (mp4Only && !streamUrl.contains(".m3u8", ignoreCase = true) && !streamUrl.contains(
-                ".mpd",
-                ignoreCase = true
-            )
-        ) {
-            executeMp4Download(resumed, streamUrl, "")
-        } else {
-            val server = task.serverId ?: return
-            val anilist = task.anilistId ?: return
+            if (mp4Only &&
+                !streamUrl.contains(".m3u8", ignoreCase = true) &&
+                !streamUrl.contains(".mpd", ignoreCase = true)
+            ) {
+                executeMp4Download(resumed, streamUrl, "")
+                return
+            }
+        }
+
+        // HLS / stream path — prefer saved URL, otherwise re-scrape with server+anilist.
+        if (!server.isNullOrBlank() && anilist != null) {
             executeDownload(
                 resumed,
                 anilist,
@@ -1577,10 +1881,20 @@ object DownloadManager {
                 task.selectedSubtitleLabels,
                 task.audioLang,
                 downloadFonts = true,
-                preResolvedM3u8 = streamUrl,
+                preResolvedM3u8 = streamUrl?.takeIf { it.isNotBlank() },
                 preferBatchDub = task.preferBatchDub,
             )
+            return
         }
+
+        // Missing enough metadata to resume automatically.
+        updateTask(id) {
+            it.copy(
+                isPaused = true,
+                status = "Paused — open episode and download again",
+            )
+        }
+        downloadLog(id, "resume failed: missing streamUrl/serverId/anilistId")
     }
 
     fun cancelDownload(id: String) {
@@ -1588,13 +1902,26 @@ object DownloadManager {
     }
 
     fun removeTask(id: String) {
-        val task = tasks.value.find { it.id == id } ?: return
-        task.job?.cancel()
+        markCancelled(id)
+        cancelJob(id)
+        val task = tasks.value.find { it.id == id }
         tasks.update { it.filterNot { t -> t.id == id } }
         saveTasks()
-        if (!isDownloadFinished(task.status)) {
-            scope.launch { cleanupPartialDownloadFiles(task) }
+        scope.launch {
+            try {
+                if (task != null && !isDownloadFinished(task.status)) {
+                    cleanupPartialDownloadFiles(task)
+                }
+                // Always wipe work dir by id so orphan partials cannot block the next download.
+                runCatching { deleteDownloadWorkDirectory(getDownloadWorkDirectory(id)) }
+            } finally {
+                // Keep cancelled flag briefly so dying coroutines cannot re-insert state,
+                // then allow a fresh startDownload for the same episode.
+                delay(1500)
+                clearCancelled(id)
+            }
         }
+        downloadLog(id, "removed from queue")
     }
 
     fun deleteTaskFiles(id: String) {
@@ -1602,13 +1929,24 @@ object DownloadManager {
     }
 
     suspend fun deleteTaskFilesSync(id: String): Boolean {
-        val task = tasks.value.find { it.id == id } ?: return true
-        task.job?.cancel()
-        cleanupPartialDownloadFiles(task)
-        val targets = listOfNotNull(task.localPath) + task.sidecarPaths
-        val deleted = targets.fold(true) { ok, path -> deleteDownloadedFile(path) && ok }
+        markCancelled(id)
+        cancelJob(id)
+        val task = tasks.value.find { it.id == id }
         tasks.update { it.filterNot { t -> t.id == id } }
         saveTasks()
+        val deleted = try {
+            if (task != null) {
+                cleanupPartialDownloadFiles(task)
+                val targets = listOfNotNull(task.localPath) + task.sidecarPaths
+                targets.fold(true) { ok, path -> deleteDownloadedFile(path) && ok }
+            } else {
+                true
+            }.also {
+                runCatching { deleteDownloadWorkDirectory(getDownloadWorkDirectory(id)) }
+            }
+        } finally {
+            clearCancelled(id)
+        }
         return deleted
     }
 
@@ -1620,6 +1958,7 @@ object DownloadManager {
 
     /** Drop failed task from UI/storage and delete partial files so the next download starts clean. */
     private fun abortDownload(taskId: String, reason: String) {
+        if (isTaskCancelled(taskId)) return
         val task = tasks.value.find { it.id == taskId } ?: return
         scope.launch {
             removeFailedTaskSync(task)
@@ -1628,15 +1967,23 @@ object DownloadManager {
     }
 
     private suspend fun removeFailedTaskSync(task: DownloadTask) {
-        task.job?.cancel()
+        markCancelled(task.id)
+        cancelJob(task.id)
         cleanupPartialDownloadFiles(task)
+        runCatching { deleteDownloadWorkDirectory(getDownloadWorkDirectory(task.id)) }
         tasks.update { list -> list.filterNot { it.id == task.id } }
         saveTasks()
+        clearCancelled(task.id)
     }
 
     private suspend fun cleanupPartialDownloadFiles(task: DownloadTask) {
         try {
             task.workDir?.takeIf { it.isNotBlank() }?.let { deleteDownloadWorkDirectory(it) }
+            // Also wipe the canonical work path in case workDir was never persisted.
+            val canonical = getDownloadWorkDirectory(task.id)
+            if (canonical != task.workDir) {
+                deleteDownloadWorkDirectory(canonical)
+            }
         } catch (e: Exception) {
             println("[Download] cleanup partial files: ${e.message}")
         }
@@ -1647,9 +1994,22 @@ object DownloadManager {
         persist: Boolean = true,
         update: (DownloadTask) -> DownloadTask,
     ) {
+        // Ignore progress from jobs that were hard-cancelled / removed.
+        if (id in cancelledTaskIds) return
+        var changed = false
         tasks.update { list ->
-            list.map { if (it.id == id) update(it) else it }
+            var found = false
+            val next = list.map { task ->
+                if (task.id == id) {
+                    found = true
+                    changed = true
+                    update(task)
+                } else {
+                    task
+                }
+            }
+            if (!found) list else next
         }
-        if (persist) saveTasks()
+        if (changed && persist) saveTasks()
     }
 }

@@ -3202,9 +3202,29 @@ fun WatchVideoPlayer(
                 val now = Clock.System.now().toEpochMilliseconds()
                 // Skip-intro / scrub seeks often glitch HLS demux briefly — never re-fetch servers.
                 if (playerState.hasLoadedMedia &&
-                    isWithinUserSeekCooldown(playerState.lastUserSeekAtMs, now)
+                    isPostSeekFailoverBlocked(
+                        lastUserSeekAtMs = playerState.lastUserSeekAtMs,
+                        nowMs = now,
+                        isBuffering = playerState.isBuffering,
+                        hasLoadedMedia = playerState.hasLoadedMedia,
+                    )
                 ) {
                     println("[WatchScreen] Ignoring post-seek player error (no failover): ${error.take(120)}")
+                    playerState.error = null
+                    return@LaunchedEffect
+                }
+                // Soft transient errors mid-episode after healthy play: wait, don't thrash mirrors.
+                if (hasHealthyPlaybackEvidence(
+                        positionSec = playerState.position,
+                        peakPositionSec = playerState.peakPlaybackPosition,
+                        hasLoadedMedia = playerState.hasLoadedMedia,
+                    ) &&
+                    (error.contains("buffer", ignoreCase = true) ||
+                        error.contains("cache", ignoreCase = true) ||
+                        error.contains("network", ignoreCase = true) ||
+                        error.contains("timeout", ignoreCase = true))
+                ) {
+                    println("[WatchScreen] Ignoring soft mid-play error (no failover): ${error.take(120)}")
                     playerState.error = null
                     return@LaunchedEffect
                 }
@@ -3232,8 +3252,9 @@ fun WatchVideoPlayer(
                 }
             }
 
-            // Resilient server watchdog: fail over if stream never starts, stalls buffering, or freezes.
-            // Cold HLS (proxy rewrite + first segments) often needs >8s — don't thrash servers mid-open.
+            // Resilient server watchdog: fail over only when a stream never starts.
+            // Mid-episode rebuffer (esp. after long seeks on slow networks) is NOT a dead server —
+            // switching mirrors causes the infinite "Opening … / Anikage → Anitaku" loop users report.
             LaunchedEffect(uiState.currentServer, uiState.currentEpisodeNumber, uiState.streamingData) {
                 if (uiState.offlinePath != null) return@LaunchedEffect
                 val server = uiState.currentServer
@@ -3251,10 +3272,14 @@ fun WatchVideoPlayer(
                         stuckDurationMs = 0L
                         continue
                     }
-                    // After Skip Intro / scrub: HLS rebuffers hard — never treat as dead server.
+                    // After Skip Intro / scrub (and while still rebuffering): never treat as dead server.
                     val nowMs = Clock.System.now().toEpochMilliseconds()
-                    if (playerState.hasLoadedMedia &&
-                        isWithinUserSeekCooldown(playerState.lastUserSeekAtMs, nowMs)
+                    if (isPostSeekFailoverBlocked(
+                            lastUserSeekAtMs = playerState.lastUserSeekAtMs,
+                            nowMs = nowMs,
+                            isBuffering = playerState.isBuffering,
+                            hasLoadedMedia = playerState.hasLoadedMedia,
+                        )
                     ) {
                         stuckDurationMs = 0L
                         lastRecordedPos = playerState.position
@@ -3274,19 +3299,42 @@ fun WatchVideoPlayer(
                     val hasStream = uiState.streamingData != null
                     val bufferedNow = playerState.bufferedPosition
                     // Buffer/cache still growing → stream is alive; reset stall timer.
-                    val bufferMakingProgress = bufferedNow > lastBufferedPos + 0.25
+                    val bufferMakingProgress = bufferedNow > lastBufferedPos + 0.15
                     lastBufferedPos = bufferedNow
+
+                    val healthy = hasHealthyPlaybackEvidence(
+                        positionSec = currentPos,
+                        peakPositionSec = playerState.peakPlaybackPosition,
+                        hasLoadedMedia = playerState.hasLoadedMedia,
+                    )
 
                     // 1. Stream URL ready but no first frame / never FILE_LOADED
                     val isStuckStarting = hasStream && currentPos <= 0.5 &&
                         (neverLoaded || !isPlaying || isBuffering || playerState.duration <= 0.0) &&
-                        !bufferMakingProgress
+                        !bufferMakingProgress &&
+                        !healthy
                     // 2. Continuous buffering mid-stream with no forward buffer growth
                     val isStuckBuffering = isBuffering && currentPos > 0.5 && playerState.hasLoadedMedia &&
                         !bufferMakingProgress
                     // 3. Position frozen while marked playing
                     val isFrozen = isPlaying && !playerState.isBuffering && currentPos > 0.5 &&
                         kotlin.math.abs(currentPos - lastRecordedPos) < 0.1
+
+                    // Once this server has produced real playback, mid-stream stalls are network —
+                    // wait them out forever (user can switch servers manually). Only cold-start
+                    // failures auto-failover.
+                    if (healthy && (isStuckBuffering || isFrozen) && !isStuckStarting) {
+                        if (stuckDurationMs > 0L && stuckDurationMs % 15_000L < 1_000L) {
+                            println(
+                                "[WatchScreen] Watchdog: mid-play rebuffer on healthy server '$server' " +
+                                    "(pos=$currentPos peak=${playerState.peakPlaybackPosition} " +
+                                    "buf=$bufferedNow) — NOT auto-switching",
+                            )
+                        }
+                        stuckDurationMs = 0L
+                        lastRecordedPos = currentPos
+                        continue
+                    }
 
                     if (isStuckStarting || isStuckBuffering || isFrozen) {
                         stuckDurationMs += 1000L
@@ -3296,17 +3344,28 @@ fun WatchVideoPlayer(
                                 "pos=$currentPos playing=$isPlaying isBuf=${playerState.isBuffering} " +
                                 "loaded=${playerState.hasLoadedMedia} buffered=$bufferedNow)",
                         )
-                        // Cold open: proxied mewstream/PNG-TS often needs 20–35s (playlist + segments).
-                        // Mid-play stall: give more room so brief rebuffers don't kill the server mid-episode.
+                        // Cold open: proxied mewstream/PNG-TS often needs 20–40s (playlist + segments).
+                        // Pre-healthy mid-play: be very patient so brief rebuffers don't kill the mirror.
                         val usesLocalProxy = playbackUrl.contains("127.0.0.1") ||
                             playbackUrl.contains("/proxy/")
                         val limitMs = when {
-                            neverLoaded && usesLocalProxy -> 35_000L
-                            neverLoaded -> 22_000L
-                            isStuckBuffering && usesLocalProxy -> 18_000L
-                            else -> 14_000L
+                            neverLoaded && usesLocalProxy -> 45_000L
+                            neverLoaded -> 32_000L
+                            isStuckBuffering && usesLocalProxy -> 50_000L
+                            isStuckBuffering -> 40_000L
+                            else -> 35_000L
                         }
                         if (stuckDurationMs >= limitMs) {
+                            // Final guard: never thrash servers if we already had healthy playback.
+                            if (healthy) {
+                                println(
+                                    "[WatchScreen] Watchdog: would have switched '$server' after " +
+                                        "${limitMs / 1000}s but playback was healthy — staying put",
+                                )
+                                stuckDurationMs = 0L
+                                lastRecordedPos = currentPos
+                                continue
+                            }
                             println(
                                 "[WatchScreen] Watchdog TRIGGERED! Server '$server' stalled >${limitMs / 1000}s. " +
                                     "Auto-switching at pos=$currentPos",

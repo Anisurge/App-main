@@ -1781,10 +1781,36 @@ class WatchViewModel(
      * Auto failover after playback fails to start or stalls.
      * Advances to the next **server/source** (not quality labels — Anikage lists duplicate
      * "VidPlay-1 auto (KOTO)" entries that only thrash the UI).
+     *
+     * Mid-episode rebuffer (seek / low network) must NOT thrash mirrors — WatchScreen's
+     * watchdog blocks those paths. Load failures (no stream URL) always continue here.
      */
     fun tryNextServerAfterPlaybackFailure(position: Double) {
         val state = _uiState.value
         if (state.offlinePath != null) return
+
+        // Safety net for stall callers only: stream already loaded + real mid-play position.
+        // Load failures set isLoadingVideo=true / clear streamingData before calling us — allow those.
+        val midPlayStall =
+            !state.isLoadingVideo &&
+                state.streamingData != null &&
+                state.embedUrl == null &&
+                position >= HEALTHY_PLAYBACK_SECONDS
+        if (midPlayStall) {
+            println(
+                "[WatchVM] skip auto-server failover at pos=$position " +
+                    "(healthy mid-play stall — stay on ${state.currentServer})",
+            )
+            _uiState.update {
+                it.copy(
+                    isLoadingVideo = false,
+                    loadingMessage = null,
+                    // Keep playing current mirror; do not show thrashing failover pill.
+                    serverFailoverStatus = null,
+                )
+            }
+            return
+        }
 
         val episodeKey = "${state.animeId}:${state.currentEpisodeNumber}"
         if (autoServerEpisodeKey != episodeKey) {
