@@ -554,7 +554,7 @@ class LiveChatViewModel(
 
     fun startReply(message: ChatMessage) {
         if (message.id.isBlank()) return
-        val mention = message.username.trim().takeIf { it.isNotBlank() && !message.isBot }
+        val mention = message.username.trim().takeIf { it.isNotBlank() && !message.effectiveIsBot }
         val draftPrefix = if (mention != null && !_uiState.value.draft.contains("@$mention")) {
             "@$mention "
         } else {
@@ -580,7 +580,19 @@ class LiveChatViewModel(
             it.copy(
                 highlightMessageId = id,
                 highlightRequestId = it.highlightRequestId + 1,
+                // Don't land on unread-resume while a deep-link owns the viewport.
+                firstUnreadMessageId = null,
             )
+        }
+        // Already on chat (or VM already warm): load context around the target instead of
+        // only relying on onScreenVisible — that can miss when launchSingleTop keeps the route.
+        if (screenActive && hasInitialized) {
+            viewModelScope.launch {
+                ensureMessageInWindow(id)
+            }
+        } else if (!hasInitialized || screenActive) {
+            // Cold open: start() will pick up highlightMessageId.
+            // If screen is active but not initialized yet, start() is about to run.
         }
     }
 
@@ -1499,8 +1511,20 @@ class LiveChatViewModel(
      */
     fun onVisibleMessagesChanged(visibleIds: Set<String>) {
         val state = _uiState.value
-        val selfId = state.currentUserId ?: return
-        if (selfId.isBlank()) return
+        val selfId = state.currentUserId
+        if (visibleIds.isEmpty()) return
+
+        // Always advance last-seen from what's on screen — no need to tap the down-arrow.
+        // (Even before auth settles we persist watermark when possible.)
+        val latestVisible = state.messages
+            .asReversed()
+            .firstOrNull { it.id in visibleIds }
+            ?.id
+        if (!latestVisible.isNullOrBlank()) {
+            markMessagesSeenThrough(latestVisible)
+        }
+
+        if (selfId.isNullOrBlank()) return
         val newIds = visibleIds.filter { id ->
             id.isNotBlank() && id !in sentReadReceipts
         }
@@ -1519,15 +1543,6 @@ class LiveChatViewModel(
                 sendWsEvent("""{"type":"read_receipt","messageId":"$messageId","authorUserId":"$authorUserId"}""")
             }
         }
-
-        // Advance last-seen when the user scrolls through newer messages.
-        val latestVisible = state.messages
-            .asReversed()
-            .firstOrNull { it.id in visibleIds }
-            ?.id
-        if (!latestVisible.isNullOrBlank()) {
-            markMessagesSeenThrough(latestVisible)
-        }
     }
 
     /**
@@ -1545,13 +1560,17 @@ class LiveChatViewModel(
             msgs.indexOfFirst { it.id == lid }
         } ?: -1
         if (idx < prevIdx) return // don't move watermark backwards
+        // Scrolling past a message marks it (and everything above) as seen.
+        // Clear the "new messages" divider once first-unread is at or above the viewport.
+        val firstUnreadIdx = state.firstUnreadMessageId?.let { uid ->
+            msgs.indexOfFirst { it.id == uid }
+        } ?: -1
+        val clearUnread = firstUnreadIdx < 0 || idx >= firstUnreadIdx || id == msgs.lastOrNull()?.id
         _uiState.update {
-            val clearUnread = id == msgs.lastOrNull()?.id ||
-                (it.firstUnreadMessageId != null &&
-                    msgs.indexOfFirst { m -> m.id == it.firstUnreadMessageId } <= idx)
             it.copy(
                 lastSeenMessageId = id,
                 firstUnreadMessageId = if (clearUnread) null else it.firstUnreadMessageId,
+                unreadCount = if (clearUnread) 0 else it.unreadCount,
             )
         }
         viewModelScope.launch {
@@ -1569,6 +1588,11 @@ class LiveChatViewModel(
     /** Compute first unread after history load using persisted last-seen id. */
     private suspend fun applyUnreadResume(messages: List<ChatMessage>) {
         if (messages.isEmpty()) return
+        // Deep-link owns the open path — never fight it with unread resume.
+        if (hasFreshHighlight()) {
+            _uiState.update { it.copy(firstUnreadMessageId = null) }
+            return
+        }
         val lastSeen = runCatching {
             com.r3ap3redit.anisurgex.AppComponent.settingsStore.chatLastSeenMessageIdFlow.first()
         }.getOrNull().orEmpty()
@@ -1580,8 +1604,9 @@ class LiveChatViewModel(
         }
         val lastIdx = messages.indexOfFirst { it.id == lastSeen }
         val firstUnread = if (lastIdx < 0) {
-            // Last-seen not in page — treat oldest loaded as unread resume point
-            messages.firstOrNull()?.id
+            // Last-seen is older than this page. Jumping to messages.first() felt like a
+            // "random old message" on notification open. Open at latest instead.
+            null
         } else {
             messages.getOrNull(lastIdx + 1)?.id
         }

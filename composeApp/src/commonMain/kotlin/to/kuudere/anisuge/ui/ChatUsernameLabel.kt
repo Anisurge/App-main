@@ -18,7 +18,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import com.r3ap3redit.anisurgex.data.models.ChatMessage
-import com.r3ap3redit.anisurgex.data.models.SURGE_BOT_USER_ID
 
 /** Multi-color shifting gradient for premium/bot usernames. */
 private val premiumGradientColors = listOf(
@@ -56,7 +55,7 @@ fun ChatUsernameLabel(
     fontSize: TextUnit = TextUnit.Unspecified,
     fontWeight: FontWeight? = null,
 ) {
-    val isBot = message.userId == SURGE_BOT_USER_ID || message.isBot
+    val isBot = message.effectiveIsBot
     val showGradient = isBot || message.effectivePremium || message.isStaff
 
     val gradient = if (showGradient) {

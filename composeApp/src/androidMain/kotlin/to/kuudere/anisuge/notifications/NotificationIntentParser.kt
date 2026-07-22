@@ -246,11 +246,20 @@ object NotificationIntentParser {
      * from the FCM data map. Also used when our own PendingIntent only put extras.
      */
     private fun parseExtras(intent: Intent): NotificationLaunch? {
+        // FCM cold-start (killed app) delivers data map as intent extras — no data URI.
+        // Prefer actionUrl deep link host when present so chat wins over stale anime extras.
         val actionUrl = extraString(intent, "actionUrl")
+            ?: extraString(intent, "action_url")
+            ?: extraString(intent, "link")
+            ?: extraString(intent, "click_action")?.takeIf {
+                it.startsWith("anisurgex://") || it.startsWith("anisurge://")
+            }
         val messageId = extraString(intent, "messageId")
             ?: extraString(intent, "message_id")
             ?: extraString(intent, "chatMessageId")
+            ?: extraString(intent, "chat_message_id")
             ?: extraString(intent, "referenceId")
+            ?: extraString(intent, "reference_id")
             ?: messageIdFromActionUrl(actionUrl)
 
         val rawType = extraString(intent, "type")

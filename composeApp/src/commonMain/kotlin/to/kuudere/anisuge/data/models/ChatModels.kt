@@ -78,13 +78,19 @@ data class ChatMessage(
     val rankTier: String? = null,
     @SerialName("replyTo") val replyTo: ChatReplyTo? = null,
     val reactions: List<ChatReaction> = emptyList(),
-    val isBot: Boolean = userId == SURGE_BOT_USER_ID,
+    @SerialName("isBot") val isBot: Boolean = false,
 ) {
+    /** True for Surge AI / any server-flagged bot (also matches username/id heuristics). */
+    val effectiveIsBot: Boolean
+        get() = isBot ||
+            userId.equals(SURGE_BOT_USER_ID, ignoreCase = true) ||
+            username.equals("surge", ignoreCase = true)
+
     /** Bots are always treated as premium for display purposes. */
-    val effectivePremium: Boolean get() = isPremium || isBot
+    val effectivePremium: Boolean get() = isPremium || effectiveIsBot
 
     val effectiveAvatarUrl: String?
-        get() = avatarUrl?.takeIf { it.isNotBlank() } ?: if (isBot) SURGE_BOT_AVATAR_URL else null
+        get() = avatarUrl?.takeIf { it.isNotBlank() } ?: if (effectiveIsBot) SURGE_BOT_AVATAR_URL else null
 
     fun toMemberProfile(): ChatMemberProfile = ChatMemberProfile(
         userId = userId,
@@ -101,7 +107,7 @@ data class ChatMessage(
         rankTitle = rankTitle,
         rankTier = rankTier,
         nameColor = nameColor,
-        isBot = isBot,
+        isBot = effectiveIsBot,
     )
 }
 

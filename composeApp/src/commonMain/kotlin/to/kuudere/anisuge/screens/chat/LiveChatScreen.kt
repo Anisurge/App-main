@@ -358,16 +358,23 @@ fun LiveChatScreen(
     // Keep this entirely out of composition. Reading visible rows as a composable state
     // invalidated the whole chat screen on every scroll tick, which made even an empty chat
     // feel sticky. Read receipts do not need to redraw anything.
+    // Scrolling through messages marks them seen (no down-arrow required).
     LaunchedEffect(listState) {
         snapshotFlow {
             val ids = listState.layoutInfo.visibleItemsInfo
-                .mapNotNull { it.key as? String }
+                .mapNotNull { info ->
+                    // Prefer item keys (message ids); fall back to content type/index mapping.
+                    (info.key as? String)?.takeIf { it.isNotBlank() && it != "load-older-header" }
+                }
                 .toSet()
-            didInitialScroll to ids
+            // Mark as soon as layout has items — don't wait for openSeq settle so
+            // reading unread mid-list advances the watermark immediately.
+            val ready = listState.layoutInfo.totalItemsCount > 0
+            ready to ids
         }
             .distinctUntilChanged()
-            .collect { (isReady, ids) ->
-                if (isReady && ids.isNotEmpty()) {
+            .collect { (ready, ids) ->
+                if (ready && ids.isNotEmpty()) {
                     viewModel.onVisibleMessagesChanged(ids)
                 }
             }
@@ -435,8 +442,10 @@ fun LiveChatScreen(
     }
 
     // Deep-link / notification: wait until history is ready, then scroll + flash the message.
-    LaunchedEffect(state.highlightMessageId) {
+    // Key on highlightRequestId so a second notification for the same id still re-jumps.
+    LaunchedEffect(state.highlightRequestId, state.highlightMessageId) {
         val targetId = state.highlightMessageId ?: return@LaunchedEffect
+        if (state.highlightRequestId <= 0) return@LaunchedEffect
         scrollAndFlashMessage(targetId, fromDeepLink = true)
     }
 
@@ -1582,18 +1591,21 @@ private fun ChatMessageRow(
                             fontSize = if (isDesktopPlatform) 12.sp else 11.5.sp,
                             fontWeight = FontWeight.Medium,
                         )
-                        // Soft chips hug the name — STAFF → PRO → Lv
+                        // Soft chips hug the name — BOT → STAFF → PRO → Lv
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(3.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            if (message.isStaff) {
+                            if (message.effectiveIsBot) {
+                                com.r3ap3redit.anisurgex.ui.BotBadge(compact = true)
+                            }
+                            if (message.isStaff && !message.effectiveIsBot) {
                                 com.r3ap3redit.anisurgex.ui.StaffBadge(compact = true)
                             }
-                            if (message.effectivePremium) {
+                            if (message.effectivePremium && !message.effectiveIsBot) {
                                 com.r3ap3redit.anisurgex.ui.ProBadge(compact = true)
                             }
-                            if (message.level >= 1) {
+                            if (!message.effectiveIsBot && message.level >= 1) {
                                 com.r3ap3redit.anisurgex.ui.LevelRankTag(
                                     level = message.level,
                                     rankTitle = message.rankTitle,
