@@ -90,8 +90,8 @@ data class WatchUiState(
     val isUpdatingWatchlist: Boolean = false,
     val autoPlay: Boolean = true,
     val autoNext: Boolean = true,
-    val autoSkipIntro: Boolean = false,
-    val autoSkipOutro: Boolean = false,
+    val autoSkipIntro: Boolean = true,
+    val autoSkipOutro: Boolean = true,
     val defaultLang: Boolean = false,
     val syncPercentage: Int = 80,
     val subtitleSize: Int = 100,
@@ -1154,12 +1154,28 @@ class WatchViewModel(
                 // Prefer Aniskip when already loaded; else MegaPlay getSources / batch intro-outro.
                 val skipIntro = currState.introSkip ?: streamSection.intro
                 val skipOutro = currState.outroSkip ?: streamSection.outro
+                val isFlixSource = apiSource.equals("flix", ignoreCase = true) ||
+                    apiSource.startsWith("flix", ignoreCase = true)
+                val flixDefaultHeaders = if (isFlixSource) {
+                    mapOf(
+                        "Referer" to "https://flixcloud.cc/",
+                        "Origin" to "https://flixcloud.cc",
+                        "User-Agent" to
+                            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
+                            "(KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36",
+                    )
+                } else {
+                    emptyMap()
+                }
                 val finalStreamData = StreamingData(
                     sources = streamSection.streams.map {
+                        val base = it.headers.asHttpHeaderMap()
+                        // flixcloud requires Origin+Referer on every segment; fill gaps if API omitted them.
+                        val headers = if (isFlixSource) flixDefaultHeaders + base else base
                         com.r3ap3redit.anisurgex.data.models.SourceData(
                             quality = it.quality,
                             url = it.url,
-                            headers = it.headers.asHttpHeaderMap(),
+                            headers = headers,
                         )
                     },
                     subtitles = subtitles,
@@ -1252,6 +1268,16 @@ class WatchViewModel(
     private fun maybeAutoFailoverAfterStreamMiss(failedServer: String) {
         val pos = lastPlaybackPositionSec.coerceAtLeast(_uiState.value.savedWatchPosition)
         failedAutoServersThisEpisode.add(failedServer.lowercase())
+        if (failedServer.contains("flix", ignoreCase = true)) {
+            viewModelScope.launch {
+                runCatching {
+                    infoService.invalidateFlixStreamCache(
+                        anilistId = _uiState.value.episodeData?.anilistId,
+                        episodeNumber = _uiState.value.currentEpisodeNumber,
+                    )
+                }
+            }
+        }
         tryNextServerAfterPlaybackFailure(pos)
     }
 
@@ -1771,6 +1797,16 @@ class WatchViewModel(
             // Mark this selectable id and every sibling for the same scrape source
             // (anikage + anikage-dub) so we never thrash between sub/dub of a dead source.
             markServerAndSourceFailed(current)
+            if (current.contains("flix")) {
+                viewModelScope.launch {
+                    runCatching {
+                        infoService.invalidateFlixStreamCache(
+                            anilistId = state.episodeData?.anilistId,
+                            episodeNumber = state.currentEpisodeNumber,
+                        )
+                    }
+                }
+            }
         }
 
         val preferenceIfUnset = if (state.defaultLang) "dub" else "sub"

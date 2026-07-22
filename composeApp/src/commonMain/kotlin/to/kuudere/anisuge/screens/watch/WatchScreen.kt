@@ -44,7 +44,9 @@ import androidx.compose.ui.zIndex
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.focusable
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalWindowInfo
 import com.r3ap3redit.anisurgex.ui.safeClearFocus
 import com.r3ap3redit.anisurgex.ui.SafeRequestFocusEffect
 import com.r3ap3redit.anisurgex.ui.tvFocusableClick
@@ -223,14 +225,26 @@ fun WatchScreen(
             !isStateStale
     var forcePortraitAfterFullscreenExit by remember(animeId, offlinePath) { mutableStateOf(false) }
 
+    // Tablets/foldables (shortest side ≥ 600dp): free rotation for landscape chrome.
+    // Phones: fullscreen/offline landscape; otherwise User (or brief portrait after exit FS).
+    val density = LocalDensity.current
+    val windowSize = LocalWindowInfo.current.containerSize
+    val shortestSideDp = with(density) {
+        minOf(windowSize.width, windowSize.height).toDp()
+    }
+    val isTabletWidth = shortestSideDp >= 600.dp
     val orientationMode = when {
+        isAndroidTvPlatform -> ScreenOrientationMode.Landscape
         // Offline (downloaded) playback uses the full-bleed player with no episode list below it,
         // so it should be landscape like online fullscreen — otherwise a 16:9 video is locked in
         // portrait and renders tiny.
         isAndroidPlatform && !isAndroidTvPlatform && (uiState.isFullscreen || uiState.offlinePath != null) ->
             ScreenOrientationMode.Landscape
-
-        isAndroidPlatform && !isAndroidTvPlatform && forcePortraitAfterFullscreenExit -> ScreenOrientationMode.Portrait
+        // After leaving fullscreen on a phone, briefly re-lock portrait so the episode list
+        // doesn't jump to a broken landscape split. Tablets stay free (User).
+        isAndroidPlatform && !isAndroidTvPlatform && forcePortraitAfterFullscreenExit && !isTabletWidth ->
+            ScreenOrientationMode.Portrait
+        // Phone + tablet: User allows landscape for the watch shell (side-by-side list on wide).
         isAndroidPlatform && !isAndroidTvPlatform -> ScreenOrientationMode.User
         else -> ScreenOrientationMode.Landscape
     }
@@ -4530,8 +4544,12 @@ private fun shouldUseLocalStreamProxy(url: String, apiServer: String = ""): Bool
     // anikoto-m3 / aniko-sc: mewstream master + lookaround segments with fake extensions
     // that ignore HTTP Range — proxy rewrites playlists and full-fetches segments so live
     // playback does not glitch (downloaded remux already played clean).
+    // flixcloud JWT is IP+Origin bound — always proxy so Referer/Origin hit every segment.
     return host.contains("flixcloud.cc") ||
             host.contains("fetch.flixcloud") ||
+            host.contains("flixcloud") ||
+            apiServer.equals("flix", ignoreCase = true) ||
+            apiServer.startsWith("flix", ignoreCase = true) ||
             HlsPngTsStrip.isDisguisedTsCdnHost(url) ||
             HlsPngTsStrip.isVibeplayerHlsHost(url) ||
             HlsPngTsStrip.isNekostreamHlsHost(url) ||

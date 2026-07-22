@@ -96,6 +96,13 @@ data class LiveChatUiState(
      * (not only when the newest message id changes).
      */
     val openSeq: Int = 0,
+    /**
+     * First message id the user has not scrolled past yet (resume point).
+     * Null = no unread resume (open at latest).
+     */
+    val firstUnreadMessageId: String? = null,
+    /** Persisted last-seen id (for "New messages" divider). */
+    val lastSeenMessageId: String? = null,
 )
 
 class LiveChatViewModel(
@@ -287,10 +294,22 @@ class LiveChatViewModel(
             chatService.connectLive().collect { event ->
                 if (event is ChatLiveEvent.Message) {
                     val msg = event.message
-                    val selfId = _uiState.value.currentUserId
+                    val snap = _uiState.value
+                    val selfId = snap.currentUserId
                     // Don't count our own echoed messages.
                     if (selfId != null && msg.userId == selfId) return@collect
                     if (!screenActive) {
+                        val isReplyToMe = msg.replyTo?.userId == selfId
+                        val mention = snap.currentUsername?.takeIf { it.isNotBlank() }?.let { "@$it" }
+                        val isMention = !mention.isNullOrBlank() &&
+                            msg.body.contains(mention, ignoreCase = true)
+                        if (isReplyToMe || isMention) {
+                            com.r3ap3redit.anisurgex.platform.postLocalChatNotification(
+                                title = if (isReplyToMe) "${msg.username} replied" else "${msg.username} mentioned you",
+                                body = msg.body.take(120).ifBlank { "New message in Community Chat" },
+                                messageId = msg.id,
+                            )
+                        }
                         _uiState.update { it.copy(unreadCount = (it.unreadCount + 1).coerceAtMost(99)) }
                     }
                 }
@@ -401,6 +420,9 @@ class LiveChatViewModel(
                     openSeq = if (landingLatest) it.openSeq + 1 else it.openSeq,
                 )
             }
+            if (targetId == null) {
+                applyUnreadResume(initialMessages)
+            }
 
             hasInitialized = true
             connectWebSocket()
@@ -480,6 +502,9 @@ class LiveChatViewModel(
                 // Always re-signal bottom landing after a forced latest refresh.
                 openSeq = if (forceLatest) state.openSeq + 1 else state.openSeq,
             )
+        }
+        if (forceLatest) {
+            applyUnreadResume(_uiState.value.messages)
         }
     }
 
@@ -1151,6 +1176,7 @@ class LiveChatViewModel(
                         // Clear typing for this user when they send a message
                         val snapshot = _uiState.value
                         val senderId = event.message.userId
+                        val selfId = snapshot.currentUserId
                         val updatedTyping = snapshot.typingUsers.filter { it.userId != senderId }
 
                         val incoming = enrichOwnMessage(event.message, snapshot)
@@ -1166,6 +1192,29 @@ class LiveChatViewModel(
                                 error = null,
                                 connectionState = LiveChatConnectionState.Connected,
                             )
+                        }
+                        // Background / other screens: system notify for replies & @mentions.
+                        if (!screenActive && selfId != null && senderId != selfId) {
+                            val isReplyToMe = incoming.replyTo?.userId == selfId
+                            val mention = snapshot.currentUsername?.takeIf { it.isNotBlank() }?.let { "@$it" }
+                            val isMention = !mention.isNullOrBlank() &&
+                                incoming.body.contains(mention, ignoreCase = true)
+                            if (isReplyToMe || isMention) {
+                                val title = if (isReplyToMe) {
+                                    "${incoming.username} replied"
+                                } else {
+                                    "${incoming.username} mentioned you"
+                                }
+                                val body = incoming.body.take(120).ifBlank { "New message in Community Chat" }
+                                com.r3ap3redit.anisurgex.platform.postLocalChatNotification(
+                                    title = title,
+                                    body = body,
+                                    messageId = incoming.id,
+                                )
+                            }
+                            _uiState.update {
+                                it.copy(unreadCount = (it.unreadCount + 1).coerceAtMost(99))
+                            }
                         }
                     }
 
@@ -1464,12 +1513,83 @@ class LiveChatViewModel(
             id to msg.userId
         }
 
-        if (toSend.isEmpty()) return
+        if (toSend.isNotEmpty()) {
+            sentReadReceipts.addAll(newIds)
+            toSend.forEach { (messageId, authorUserId) ->
+                sendWsEvent("""{"type":"read_receipt","messageId":"$messageId","authorUserId":"$authorUserId"}""")
+            }
+        }
 
-        sentReadReceipts.addAll(newIds)
+        // Advance last-seen when the user scrolls through newer messages.
+        val latestVisible = state.messages
+            .asReversed()
+            .firstOrNull { it.id in visibleIds }
+            ?.id
+        if (!latestVisible.isNullOrBlank()) {
+            markMessagesSeenThrough(latestVisible)
+        }
+    }
 
-        toSend.forEach { (messageId, authorUserId) ->
-            sendWsEvent("""{"type":"read_receipt","messageId":"$messageId","authorUserId":"$authorUserId"}""")
+    /**
+     * Persist last-seen watermark and clear first-unread once the user reaches the end
+     * (or explicitly jumps to latest).
+     */
+    fun markMessagesSeenThrough(messageId: String) {
+        val id = messageId.trim()
+        if (id.isBlank()) return
+        val state = _uiState.value
+        val msgs = state.messages
+        val idx = msgs.indexOfFirst { it.id == id }
+        if (idx < 0) return
+        val prevIdx = state.lastSeenMessageId?.let { lid ->
+            msgs.indexOfFirst { it.id == lid }
+        } ?: -1
+        if (idx < prevIdx) return // don't move watermark backwards
+        _uiState.update {
+            val clearUnread = id == msgs.lastOrNull()?.id ||
+                (it.firstUnreadMessageId != null &&
+                    msgs.indexOfFirst { m -> m.id == it.firstUnreadMessageId } <= idx)
+            it.copy(
+                lastSeenMessageId = id,
+                firstUnreadMessageId = if (clearUnread) null else it.firstUnreadMessageId,
+            )
+        }
+        viewModelScope.launch {
+            runCatching {
+                com.r3ap3redit.anisurgex.AppComponent.settingsStore.setChatLastSeenMessageId(id)
+            }
+        }
+    }
+
+    fun markAllChatSeen() {
+        val last = _uiState.value.messages.lastOrNull()?.id ?: return
+        markMessagesSeenThrough(last)
+    }
+
+    /** Compute first unread after history load using persisted last-seen id. */
+    private suspend fun applyUnreadResume(messages: List<ChatMessage>) {
+        if (messages.isEmpty()) return
+        val lastSeen = runCatching {
+            com.r3ap3redit.anisurgex.AppComponent.settingsStore.chatLastSeenMessageIdFlow.first()
+        }.getOrNull().orEmpty()
+        if (lastSeen.isBlank()) {
+            _uiState.update {
+                it.copy(lastSeenMessageId = null, firstUnreadMessageId = null)
+            }
+            return
+        }
+        val lastIdx = messages.indexOfFirst { it.id == lastSeen }
+        val firstUnread = if (lastIdx < 0) {
+            // Last-seen not in page — treat oldest loaded as unread resume point
+            messages.firstOrNull()?.id
+        } else {
+            messages.getOrNull(lastIdx + 1)?.id
+        }
+        _uiState.update {
+            it.copy(
+                lastSeenMessageId = lastSeen,
+                firstUnreadMessageId = firstUnread,
+            )
         }
     }
 }

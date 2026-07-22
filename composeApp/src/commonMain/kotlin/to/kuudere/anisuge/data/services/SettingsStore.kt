@@ -80,6 +80,8 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         val BFF_API_URL_KEY = stringPreferencesKey("bff_api_url")
         val APP_LOCK_ENABLED_KEY = booleanPreferencesKey("app_lock_enabled")
         val DEBUG_CAPTURE_ENABLED_KEY = booleanPreferencesKey("debug_capture_enabled")
+        /** Last community chat message id the user has scrolled past (unread resume). */
+        val CHAT_LAST_SEEN_MESSAGE_ID_KEY = stringPreferencesKey("chat_last_seen_message_id")
 
         // MAL tokens
         val MAL_ACCESS_TOKEN_KEY = stringPreferencesKey("mal_access_token")
@@ -102,14 +104,19 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         private val json = Json { ignoreUnknownKeys = true }
     }
 
-    val autoPlayFlow: Flow<Boolean> = prefsData.map { it[AUTO_PLAY_KEY] ?: false }
+    // Continuous binge defaults: play, next, and skip intro/outro without extra taps
+    // (phone, desktop, TV all read these via SettingsStore → WatchViewModel).
+    val autoPlayFlow: Flow<Boolean> = prefsData.map { it[AUTO_PLAY_KEY] ?: true }
     val autoNextFlow: Flow<Boolean> = prefsData.map { it[AUTO_NEXT_KEY] ?: true }
-    val autoSkipIntroFlow: Flow<Boolean> = prefsData.map { it[AUTO_SKIP_INTRO_KEY] ?: false }
-    val autoSkipOutroFlow: Flow<Boolean> = prefsData.map { it[AUTO_SKIP_OUTRO_KEY] ?: false }
+    val autoSkipIntroFlow: Flow<Boolean> = prefsData.map { it[AUTO_SKIP_INTRO_KEY] ?: true }
+    val autoSkipOutroFlow: Flow<Boolean> = prefsData.map { it[AUTO_SKIP_OUTRO_KEY] ?: true }
     val defaultLangFlow: Flow<Boolean> = prefsData.map { it[DEFAULT_LANG_KEY] ?: false }
     val syncPercentageFlow: Flow<Int> = prefsData.map { it[SYNC_PERCENTAGE_KEY] ?: 80 }
     val subtitleSizeFlow: Flow<Int> = prefsData.map { it[SUBTITLE_SIZE_KEY] ?: 100 }
     val downloadPathFlow: Flow<String> = prefsData.map { it[DOWNLOAD_PATH_KEY] ?: "" }
+    val chatLastSeenMessageIdFlow: Flow<String> = prefsData.map {
+        it[CHAT_LAST_SEEN_MESSAGE_ID_KEY].orEmpty()
+    }
     val notificationsEnabledFlow: Flow<Boolean> = prefsData.map { it[NOTIFICATIONS_ENABLED_KEY] ?: true }
     val notificationsNewEpisodeFlow: Flow<Boolean> = prefsData.map { it[NOTIFICATIONS_NEW_EPISODE_KEY] ?: true }
     val notificationsAnnouncementFlow: Flow<Boolean> = prefsData.map { it[NOTIFICATIONS_ANNOUNCEMENT_KEY] ?: true }
@@ -290,6 +297,16 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
 
     suspend fun setAutoNext(enabled: Boolean) {
         dataStore.edit { it[AUTO_NEXT_KEY] = enabled }
+    }
+
+    suspend fun setChatLastSeenMessageId(messageId: String) {
+        dataStore.edit { prefs ->
+            if (messageId.isBlank()) {
+                prefs.remove(CHAT_LAST_SEEN_MESSAGE_ID_KEY)
+            } else {
+                prefs[CHAT_LAST_SEEN_MESSAGE_ID_KEY] = messageId
+            }
+        }
     }
 
     suspend fun setAutoSkipIntro(enabled: Boolean) {

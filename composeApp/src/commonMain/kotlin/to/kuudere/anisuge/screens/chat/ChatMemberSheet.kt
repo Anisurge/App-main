@@ -264,133 +264,159 @@ private fun ProfileHeader(
     compact: Boolean = false,
 ) {
     val accent = Color(0xFFBF80FF)
-    Column(
+    val corner = if (compact) 20.dp else 24.dp
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(if (compact) 18.dp else 22.dp))
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        accent.copy(alpha = 0.22f),
-                        Color(0xFF16161E),
-                        Color(0xFF121218),
+            .clip(RoundedCornerShape(corner))
+            .background(Color(0xFF121218))
+            .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(corner)),
+    ) {
+        // Soft top glow
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(if (compact) 88.dp else 110.dp)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            accent.copy(alpha = 0.28f),
+                            accent.copy(alpha = 0.06f),
+                            Color.Transparent,
+                        ),
                     ),
                 ),
-            )
-            .border(0.5.dp, accent.copy(alpha = 0.28f), RoundedCornerShape(if (compact) 18.dp else 22.dp))
-            .padding(
-                horizontal = if (compact) 14.dp else 16.dp,
-                vertical = if (compact) 14.dp else 18.dp,
-            ),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 10.dp),
-    ) {
-        ChatDecoratedAvatar(
-            avatarUrl = member.effectiveAvatarUrl,
-            frameUrl = member.avatarFrameUrl,
-            outerFrameUrl = member.avatarOuterUrl,
-            userId = member.userId,
-            avatarSize = if (compact) 72.dp else 88.dp,
-            contentDescription = member.username,
-            playVideo = true,
-            animateFrames = true,
         )
-
-        val labelMessage = ChatMessage(
-            userId = member.userId,
-            username = member.username,
-            avatarUrl = member.effectiveAvatarUrl,
-            isPremium = member.isPremium,
-            isBot = member.isBot,
-            nameStyle = member.nameStyle,
-        )
-        ChatUsernameLabel(
-            message = labelMessage,
-            isMine = false,
-            fontSize = if (compact) 18.sp else 22.sp,
-            fontWeight = FontWeight.Bold,
-        )
-
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically,
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(
+                    horizontal = if (compact) 16.dp else 20.dp,
+                    vertical = if (compact) 16.dp else 20.dp,
+                ),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 12.dp),
         ) {
-            if (member.isBot) BotBadge(compact = false)
-            if (member.isPremium) ProBadge(compact = false)
-        }
-
-        member.joinedAt?.let { joined ->
-            Text(
-                text = "Joined ${formatJoinDate(joined)}",
-                color = Color.White.copy(alpha = 0.5f),
-                fontSize = 12.sp,
+            ChatDecoratedAvatar(
+                avatarUrl = member.effectiveAvatarUrl,
+                frameUrl = member.avatarFrameUrl,
+                outerFrameUrl = member.avatarOuterUrl,
+                userId = member.userId,
+                avatarSize = if (compact) 76.dp else 96.dp,
+                contentDescription = member.username,
+                playVideo = true,
+                animateFrames = true,
             )
-        }
 
-        val hasAnilist = member.anilistId != null || member.anilistUsername != null
-        val hasMal = member.malId != null || member.malUsername != null
-        if (!member.isBot && (hasAnilist || hasMal)) {
-            val uriHandler = LocalUriHandler.current
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (hasAnilist) {
-                    val userIdent = member.anilistId ?: member.anilistUsername
-                    val anilistUrl = "https://anilist.co/user/$userIdent"
-                    val label = member.anilistUsername?.let { "@$it" } ?: "AniList"
-                    ProfileLinkChip(
-                        label = label,
-                        color = Color(0xFF3DB4F2),
-                        bg = Color(0xFF0A1A2A),
-                        onClick = { uriHandler.openUri(anilistUrl) },
-                    )
-                }
-                if (hasMal) {
-                    val userIdent = member.malUsername ?: member.malId
-                    val malUrl = "https://myanimelist.net/profile/$userIdent"
-                    val label = member.malUsername?.let { "@$it" } ?: "MAL"
-                    ProfileLinkChip(
-                        label = label,
-                        color = Color(0xFF2E51A2),
-                        bg = Color(0xFF0A1020),
-                        onClick = { uriHandler.openUri(malUrl) },
-                    )
-                }
-            }
-        }
+            val labelMessage = ChatMessage(
+                userId = member.userId,
+                username = member.username,
+                avatarUrl = member.effectiveAvatarUrl,
+                isPremium = member.isPremium,
+                isBot = member.isBot,
+                nameStyle = member.nameStyle,
+            )
+            ChatUsernameLabel(
+                message = labelMessage,
+                isMine = false,
+                fontSize = if (compact) 19.sp else 23.sp,
+                fontWeight = FontWeight.Bold,
+            )
 
-        if (!member.isBot) {
             FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                ProfileStatPill(
-                    label = "Berries",
-                    value = formatBerries(member.coins),
-                    color = Color(0xFFFFB300),
-                )
-                ProfileStatPill(
-                    label = "Karma",
-                    value = "${member.karmaPoints}",
-                    color = Color(0xFFFFD54F),
-                )
-                ProfileStatPill(
-                    label = "XP",
-                    value = formatXp(member.xp),
-                    color = Color(0xFF4ADE80),
-                )
-                LevelRankTag(
-                    level = member.level,
-                    rankTitle = member.rankTitle,
-                    rankTier = RankTier.fromApi(member.rankTier, member.level),
-                    showTitle = true,
-                    compact = false,
-                    fontSize = 11.sp,
+                if (member.isBot) BotBadge(compact = false)
+                if (member.isPremium) ProBadge(compact = false)
+                if (!member.isBot && member.level >= 1) {
+                    LevelRankTag(
+                        level = member.level,
+                        rankTitle = member.rankTitle,
+                        rankTier = RankTier.fromApi(member.rankTier, member.level),
+                        showTitle = true,
+                        compact = false,
+                        fontSize = 11.sp,
+                    )
+                }
+            }
+
+            member.joinedAt?.let { joined ->
+                Text(
+                    text = "Joined ${formatJoinDate(joined)}",
+                    color = Color.White.copy(alpha = 0.42f),
+                    fontSize = 12.sp,
                 )
             }
+
+            val hasAnilist = member.anilistId != null || member.anilistUsername != null
+            val hasMal = member.malId != null || member.malUsername != null
+            if (!member.isBot && (hasAnilist || hasMal)) {
+                val uriHandler = LocalUriHandler.current
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (hasAnilist) {
+                        val userIdent = member.anilistId ?: member.anilistUsername
+                        val anilistUrl = "https://anilist.co/user/$userIdent"
+                        val label = member.anilistUsername?.let { "@$it" } ?: "AniList"
+                        ProfileLinkChip(
+                            label = label,
+                            color = Color(0xFF3DB4F2),
+                            bg = Color(0xFF0A1A2A),
+                            onClick = { uriHandler.openUri(anilistUrl) },
+                        )
+                    }
+                    if (hasMal) {
+                        val userIdent = member.malUsername ?: member.malId
+                        val malUrl = "https://myanimelist.net/profile/$userIdent"
+                        val label = member.malUsername?.let { "@$it" } ?: "MAL"
+                        ProfileLinkChip(
+                            label = label,
+                            color = Color(0xFF2E51A2),
+                            bg = Color(0xFF0A1020),
+                            onClick = { uriHandler.openUri(malUrl) },
+                        )
+                    }
+                }
+            }
+
+            if (!member.isBot) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Color.White.copy(alpha = 0.04f))
+                        .border(1.dp, Color.White.copy(alpha = 0.06f), RoundedCornerShape(14.dp))
+                        .padding(vertical = 12.dp, horizontal = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                ) {
+                    ProfileMiniStat("Berries", formatBerries(member.coins), Color(0xFFFFB300))
+                    ProfileMiniStat("Karma", "${member.karmaPoints}", Color(0xFFFFD54F))
+                    ProfileMiniStat("XP", formatXp(member.xp), Color(0xFF4ADE80))
+                }
+            }
         }
+    }
+}
+
+@Composable
+private fun ProfileMiniStat(label: String, value: String, color: Color) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            value,
+            color = color,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+        )
+        Text(
+            label,
+            color = Color.White.copy(alpha = 0.4f),
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Medium,
+        )
     }
 }
 

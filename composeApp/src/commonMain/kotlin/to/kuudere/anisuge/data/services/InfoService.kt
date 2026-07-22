@@ -137,9 +137,21 @@ class InfoService(
     ): BatchScrapeResponse? {
         DebugCaptureManager.log("InfoService", "getVideoStream anilistId=$anilistId ep=$episodeNumber server=$server", "info")
         val normalizedServer = server.lowercase().removeSuffix("-dub").removeSuffix(":dub")
-        val flixIp = if (normalizedServer == "flix") resolveFlixClientIp() else null
-        if (normalizedServer == "flix") {
-            println("[InfoService] flix using clientIp=${flixIp ?: "(null)"} for anilistId=$anilistId ep=$episodeNumber (device public IP for token binding)")
+        // flix JWT is IP-bound — without a public IP the master.m3u8 spins forever in-player.
+        val flixIp = if (normalizedServer == "flix" || normalizedServer == "flix-if") {
+            resolveFlixClientIp(forceRefresh = false)
+        } else {
+            null
+        }
+        if (normalizedServer.startsWith("flix")) {
+            println(
+                "[InfoService] flix using clientIp=${flixIp ?: "(null)"} for anilistId=$anilistId " +
+                    "ep=$episodeNumber source=$normalizedServer (public IP required for token binding)",
+            )
+            if (flixIp.isNullOrBlank()) {
+                println("[InfoService] flix aborted — could not resolve public IP")
+                return null
+            }
         }
         val cacheKey = buildString {
             append(anilistId)
@@ -248,19 +260,50 @@ class InfoService(
         null
     }
 
-    private suspend fun resolveFlixClientIp(): String? {
+    /** Drop flix stream cache after a failed open so the next try rebinds a fresh IP token. */
+    suspend fun invalidateFlixStreamCache(anilistId: Int? = null, episodeNumber: Int? = null) {
+        videoStreamCacheLock.withLock {
+            if (anilistId == null) {
+                videoStreamCache.keys.filter { it.contains(":flix") }.toList().forEach(videoStreamCache::remove)
+            } else {
+                val prefix = buildString {
+                    append(anilistId)
+                    append(':')
+                    if (episodeNumber != null) {
+                        append(episodeNumber)
+                        append(':')
+                    }
+                }
+                videoStreamCache.keys
+                    .filter { it.startsWith(prefix) && it.contains(":flix") }
+                    .toList()
+                    .forEach(videoStreamCache::remove)
+            }
+        }
+        flixIpCacheLock.withLock { flixIpCache = null }
+    }
+
+    private suspend fun resolveFlixClientIp(forceRefresh: Boolean = false): String? {
         val now = currentTimeMillis()
-        flixIpCacheLock.withLock {
-            flixIpCache?.takeIf { now - it.second <= flixIpCacheTtlMs }?.first
-        }?.let { return it }
+        if (!forceRefresh) {
+            flixIpCacheLock.withLock {
+                flixIpCache?.takeIf { now - it.second <= flixIpCacheTtlMs }?.first
+            }?.let { return it }
+        }
 
         // First pass
         var ip = ipServices.firstNotNullOfOrNull { fetchIp(it) }
 
         // Second pass (some ip services can be flaky on mobile)
         if (ip.isNullOrBlank()) {
-            kotlinx.coroutines.delay(250)
+            kotlinx.coroutines.delay(300)
             ip = ipServices.firstNotNullOfOrNull { fetchIp(it) }
+        }
+
+        // Third pass with shuffled order
+        if (ip.isNullOrBlank()) {
+            kotlinx.coroutines.delay(400)
+            ip = ipServices.shuffled().firstNotNullOfOrNull { fetchIp(it) }
         }
 
         if (!ip.isNullOrBlank()) {

@@ -251,9 +251,15 @@ fun LiveChatScreen(
         listState.scrollToItem(target)
     }
 
-    // Open / reopen → land on newest once history openSeq says the latest page is ready.
+    // Open / reopen → land on first unread if any, else newest.
     // Keyed on openSeq so exit→reopen always re-jumps even when the newest message id is unchanged.
-    LaunchedEffect(state.openSeq, state.isLoading, state.highlightMessageId, displayMessages.size) {
+    LaunchedEffect(
+        state.openSeq,
+        state.isLoading,
+        state.highlightMessageId,
+        state.firstUnreadMessageId,
+        displayMessages.size,
+    ) {
         if (state.isLoading || displayMessages.isEmpty()) return@LaunchedEffect
         if (state.highlightMessageId != null) {
             // Deep-link path handles scroll; don't mark ready until it does.
@@ -261,31 +267,30 @@ fun LiveChatScreen(
         }
         // openSeq == 0 only before first history load; still try after messages appear.
         if (didInitialScroll) return@LaunchedEffect
-        // Settle layout then jump to absolute bottom — never leave index 0 (that triggers loadOlder).
+        // Settle layout then jump — never leave index 0 (that triggers loadOlder).
         snapshotFlow { listState.layoutInfo.totalItemsCount }
             .filter { it > 0 }
             .first()
         delay(16)
-        scrollToLatest()
-        // Confirm we're near the end before enabling load-older / auto-follow.
+        val unreadId = state.firstUnreadMessageId
+        val unreadIdx = unreadId?.let { id -> displayMessages.indexOfFirst { it.id == id } } ?: -1
+        if (unreadIdx >= 0) {
+            // Resume where the user left off (first unseen message).
+            listState.scrollToItem(lazyIndexForMessage(unreadIdx))
+            isNearLatest = false
+        } else {
+            scrollToLatest()
+            viewModel.markAllChatSeen()
+        }
+        // Confirm we're not stuck at top before enabling load-older / auto-follow.
         delay(48)
         val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
         val lastItem = listState.layoutInfo.totalItemsCount - 1
-        if (lastVisible < lastItem - 2 && lastItem > 0) {
-            // Retry if first scroll landed early (common on desktop / after forceLatest shrink).
+        if (unreadIdx < 0 && lastVisible < lastItem - 2 && lastItem > 0) {
             scrollToLatest()
             delay(32)
         }
-        // Only lock once the list is actually near the bottom.
-        val finalVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
-        val finalLast = listState.layoutInfo.totalItemsCount - 1
-        if (finalLast <= 0 || finalVisible >= finalLast - 2) {
-            didInitialScroll = true
-        } else {
-            // One more attempt on next frame via openSeq/message size change, or force now.
-            scrollToLatest()
-            didInitialScroll = true
-        }
+        didInitialScroll = true
     }
 
     // Stick to bottom for new messages when user is already near the latest.
@@ -454,6 +459,7 @@ fun LiveChatScreen(
                 delay(40)
             }
             scrollToLatest()
+            viewModel.markAllChatSeen()
             isNearLatest = true
         }
     }
@@ -779,47 +785,59 @@ fun LiveChatScreen(
                                                     val nextMessage = displayMessages.getOrNull(index + 1)
                                                     val isFirstInGroup = prevMessage?.userId != message.userId
                                                     val isLastInGroup = nextMessage?.userId != message.userId
+                                                    val showNewDivider =
+                                                        state.firstUnreadMessageId != null &&
+                                                            message.id == state.firstUnreadMessageId
 
-                                                    ChatMessageRow(
-                                                        message = message,
-                                                        isMine = message.userId == state.currentUserId,
-                                                        showHeader = isFirstInGroup,
-                                                        showAvatar = isLastInGroup,
-                                                        isHighlighted = message.id == highlightMessageId,
-                                                        onProfileClick = { viewModel.showMemberProfile(message) },
-                                                        onImageClick = { previewChatImage = it },
-                                                        onActionClick = onAction,
-                                                        onReply = if (!state.needsAuth) {
-                                                            { viewModel.startReply(message) }
-                                                        } else {
-                                                            null
-                                                        },
-                                                        onReplyQuoteClick = { parentId ->
-                                                            if (parentId.isNotBlank()) {
-                                                                jumpToMessageId = parentId
-                                                            }
-                                                        },
-                                                        onDelete = if (state.isCurrentUserStaff) {
-                                                            { viewModel.deleteMessage(message.id) }
-                                                        } else {
-                                                            null
-                                                        },
-                                                        onPin = if (state.isCurrentUserStaff) {
-                                                            { viewModel.pinMessage(message.id, true) }
-                                                        } else {
-                                                            null
-                                                        },
-                                                        onReact = if (!state.needsAuth) {
-                                                            { emoji -> viewModel.toggleReaction(message.id, emoji) }
-                                                        } else {
-                                                            null
-                                                        },
-                                                        readByUsername = if (index == displayMessages.lastIndex) {
-                                                            lastMsgReadBy
-                                                        } else {
-                                                            null
-                                                        },
-                                                    )
+                                                    Column(Modifier.fillMaxWidth()) {
+                                                        if (showNewDivider) {
+                                                            NewMessagesDivider(
+                                                                modifier = Modifier
+                                                                    .fillMaxWidth()
+                                                                    .padding(vertical = 10.dp),
+                                                            )
+                                                        }
+                                                        ChatMessageRow(
+                                                            message = message,
+                                                            isMine = message.userId == state.currentUserId,
+                                                            showHeader = isFirstInGroup,
+                                                            showAvatar = isLastInGroup,
+                                                            isHighlighted = message.id == highlightMessageId,
+                                                            onProfileClick = { viewModel.showMemberProfile(message) },
+                                                            onImageClick = { previewChatImage = it },
+                                                            onActionClick = onAction,
+                                                            onReply = if (!state.needsAuth) {
+                                                                { viewModel.startReply(message) }
+                                                            } else {
+                                                                null
+                                                            },
+                                                            onReplyQuoteClick = { parentId ->
+                                                                if (parentId.isNotBlank()) {
+                                                                    jumpToMessageId = parentId
+                                                                }
+                                                            },
+                                                            onDelete = if (state.isCurrentUserStaff) {
+                                                                { viewModel.deleteMessage(message.id) }
+                                                            } else {
+                                                                null
+                                                            },
+                                                            onPin = if (state.isCurrentUserStaff) {
+                                                                { viewModel.pinMessage(message.id, true) }
+                                                            } else {
+                                                                null
+                                                            },
+                                                            onReact = if (!state.needsAuth) {
+                                                                { emoji -> viewModel.toggleReaction(message.id, emoji) }
+                                                            } else {
+                                                                null
+                                                            },
+                                                            readByUsername = if (index == displayMessages.lastIndex) {
+                                                                lastMsgReadBy
+                                                            } else {
+                                                                null
+                                                            },
+                                                        )
+                                                    }
                                                 }
                                             }
                                         }
@@ -2077,6 +2095,35 @@ private fun ReplyComposerBanner(
                 modifier = Modifier.size(16.dp),
             )
         }
+    }
+}
+
+@Composable
+private fun NewMessagesDivider(modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(
+            Modifier
+                .weight(1f)
+                .height(1.dp)
+                .background(Color(0xFF5B5CF0).copy(alpha = 0.45f)),
+        )
+        Text(
+            "New messages",
+            color = Color(0xFFA5B4FC),
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 0.3.sp,
+        )
+        Box(
+            Modifier
+                .weight(1f)
+                .height(1.dp)
+                .background(Color(0xFF5B5CF0).copy(alpha = 0.45f)),
+        )
     }
 }
 

@@ -67,6 +67,16 @@ expect fun updateDownloadNotification(
 expect fun clearDownloadNotification()
 
 /**
+ * Local system notification for community chat (reply / mention) while the chat screen
+ * is not open. No-op on desktop/iOS until platform trays are wired.
+ */
+expect fun postLocalChatNotification(
+    title: String,
+    body: String,
+    messageId: String? = null,
+)
+
+/**
  * Ongoing system notification while list sync runs (Android).
  * [progressMax] 0 = indeterminate progress; else shows a determinate bar.
  * [statusText] is shown as the main body (current title, counts, server messages).

@@ -70,6 +70,14 @@ actual fun persistFolderPermission(path: String) {
     // No-op on iOS
 }
 
+actual fun postLocalChatNotification(
+    title: String,
+    body: String,
+    messageId: String?,
+) {
+    // TODO: iOS local notification for chat replies
+}
+
 actual fun updateDownloadNotification(
     activeTasksCount: Int,
     totalProgress: Float,

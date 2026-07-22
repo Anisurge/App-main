@@ -208,6 +208,15 @@ actual fun isFolderWritable(path: String): Boolean {
     }
 }
 
+actual fun postLocalChatNotification(
+    title: String,
+    body: String,
+    messageId: String?,
+) {
+    // Desktop system tray notifications can be wired later.
+    println("[ChatNotif] $title — $body (msg=$messageId)")
+}
+
 actual fun updateDownloadNotification(activeTasksCount: Int, totalProgress: Float, isInitial: Boolean) {
     // Desktop notifications could be added here if needed, but for now no-op
 }

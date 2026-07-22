@@ -382,6 +382,27 @@ actual object KmpFileSystem {
 private const val DOWNLOAD_CHANNEL_ID = "anisurge_downloads"
 private const val DOWNLOAD_NOTIF_ID = 1001
 
+actual fun postLocalChatNotification(
+    title: String,
+    body: String,
+    messageId: String?,
+) {
+    try {
+        com.r3ap3redit.anisurgex.notifications.NotificationDisplayManager.showNotification(
+            context = androidAppContext,
+            type = "CHAT_REPLY",
+            title = title,
+            body = body,
+            messageId = messageId,
+            actionUrl = messageId?.takeIf { it.isNotBlank() }?.let {
+                "anisurgex://chat?messageId=$it"
+            },
+        )
+    } catch (e: Exception) {
+        println("[ChatNotif] post failed: ${e.message}")
+    }
+}
+
 actual fun updateDownloadNotification(
     activeTasksCount: Int,
     totalProgress: Float,
