@@ -53,6 +53,8 @@ import com.r3ap3redit.anisurgex.data.models.ChatReactionWs
 import com.r3ap3redit.anisurgex.data.models.ChatSlowmodeWs
 import com.r3ap3redit.anisurgex.data.models.ChatAnnouncementWs
 import com.r3ap3redit.anisurgex.data.models.ChatModeratedWs
+import com.r3ap3redit.anisurgex.data.models.ChatModerationEntry
+import com.r3ap3redit.anisurgex.data.models.ChatModerationListResponse
 import com.r3ap3redit.anisurgex.data.models.ChatRoomResponse
 import com.r3ap3redit.anisurgex.data.models.ChatWsEnvelope
 import com.r3ap3redit.anisurgex.data.models.ChatPinnedWs
@@ -269,6 +271,58 @@ class ChatService(
             }
         } catch (e: Exception) {
             println("[ChatService] uploadChatImage error: ${e.message}")
+            Result.failure(e)
+        }
+    }
+
+    /** Staff: list currently banned / timed-out users. */
+    suspend fun getChatModeration(): Result<List<ChatModerationEntry>> {
+        val stored = sessionStore.get()
+            ?: return Result.failure(IllegalStateException("Not signed in"))
+        return try {
+            val response = httpClient.get("${AnisurgeApi.v1Base}/chat/moderation") {
+                applyAnisurgeAuth(stored)
+            }
+            if (response.status.isSuccess()) {
+                val parsed = json.decodeFromString<ChatModerationListResponse>(response.bodyAsText())
+                Result.success(parsed.entries)
+            } else {
+                Result.failure(Exception(parseError(response)))
+            }
+        } catch (e: Exception) {
+            println("[ChatService] getChatModeration error: ${e.message}")
+            Result.failure(e)
+        }
+    }
+
+    /** Staff: lift a ban. Returns the refreshed moderation list. */
+    suspend fun chatUnban(userId: String): Result<List<ChatModerationEntry>> =
+        moderationAction("unban", userId)
+
+    /** Staff: clear an active timeout. Returns the refreshed moderation list. */
+    suspend fun chatUntimeout(userId: String): Result<List<ChatModerationEntry>> =
+        moderationAction("untimeout", userId)
+
+    private suspend fun moderationAction(
+        action: String,
+        userId: String,
+    ): Result<List<ChatModerationEntry>> {
+        val stored = sessionStore.get()
+            ?: return Result.failure(IllegalStateException("Not signed in"))
+        return try {
+            val response = httpClient.post("${AnisurgeApi.v1Base}/chat/moderation/$action") {
+                applyAnisurgeAuth(stored)
+                contentType(ContentType.Application.Json)
+                setBody(mapOf("userId" to userId))
+            }
+            if (response.status.isSuccess()) {
+                val parsed = json.decodeFromString<ChatModerationListResponse>(response.bodyAsText())
+                Result.success(parsed.entries)
+            } else {
+                Result.failure(Exception(parseError(response)))
+            }
+        } catch (e: Exception) {
+            println("[ChatService] moderationAction($action) error: ${e.message}")
             Result.failure(e)
         }
     }

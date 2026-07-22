@@ -23,6 +23,8 @@ data class ChatRoomResponse(
     val name: String = "",
     @SerialName("onlineCount") val onlineCount: Int = 0,
     val pinned: ChatPinnedMessage? = null,
+    val slowmode: Int = 0,
+    val announcement: String? = null,
 )
 
 /** Premium gradient username (Discord-style); rendered when `isPremium` and colors are set. */
@@ -362,6 +364,22 @@ data class ChatModeratedWs(
     val action: String = "",
     val until: Long? = null,
     val reason: String? = null,
+)
+
+@Serializable
+data class ChatModerationEntry(
+    val userId: String = "",
+    val username: String = "",
+    /** "ban" or "timeout" */
+    val type: String = "",
+    val reason: String = "",
+    /** Expiry unix-ms for timeouts; null for bans. */
+    val until: Long? = null,
+)
+
+@Serializable
+data class ChatModerationListResponse(
+    val entries: List<ChatModerationEntry> = emptyList(),
 )
 
 sealed class ChatLiveEvent {

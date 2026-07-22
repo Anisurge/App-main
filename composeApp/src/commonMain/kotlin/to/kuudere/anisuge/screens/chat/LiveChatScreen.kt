@@ -70,6 +70,7 @@ import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.outlined.AddReaction
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -534,6 +535,11 @@ fun LiveChatScreen(
         StaffChatAdminSheet(
             notice = state.moderationNotice,
             currentSlowmode = state.slowmodeSeconds,
+            entries = state.moderationEntries,
+            listLoading = state.moderationListLoading,
+            onLoadModeration = viewModel::loadModeration,
+            onUnban = viewModel::unbanUser,
+            onUntimeout = viewModel::clearTimeout,
             onDismiss = {
                 showStaffAdminSheet = false
                 viewModel.clearModerationNotice()
@@ -1802,7 +1808,7 @@ private fun ChatMessageRow(
                             color = ChatSecondary,
                             fontSize = 10.sp,
                         )
-                        if (message.reactions.isNotEmpty() || onReact != null) {
+                        if (message.reactions.isNotEmpty()) {
                             ChatReactionRow(
                                 reactions = message.reactions,
                                 canReact = onReact != null,
@@ -1977,7 +1983,7 @@ private fun ChatMessageRow(
                             }
                         }
                     }
-                    if (message.reactions.isNotEmpty() || onReact != null) {
+                    if (message.reactions.isNotEmpty()) {
                         Spacer(Modifier.height(3.dp))
                         ChatReactionRow(
                             reactions = message.reactions,
@@ -3430,6 +3436,11 @@ private fun plainChatDescription(raw: String): String {
 private fun StaffChatAdminSheet(
     notice: String? = null,
     currentSlowmode: Int = 0,
+    entries: List<com.r3ap3redit.anisurgex.data.models.ChatModerationEntry> = emptyList(),
+    listLoading: Boolean = false,
+    onLoadModeration: () -> Unit = {},
+    onUnban: (String, String) -> Unit = { _, _ -> },
+    onUntimeout: (String, String) -> Unit = { _, _ -> },
     onDismiss: () -> Unit,
     onSetSlowmode: (Int) -> Unit,
     onPurgeMessages: (Int) -> Unit,
@@ -3444,6 +3455,11 @@ private fun StaffChatAdminSheet(
     var targetUsername by remember { mutableStateOf("") }
     var timeoutDurationText by remember { mutableStateOf("15") }
     var modReason by remember { mutableStateOf("") }
+
+    // Refresh the active bans/timeouts list when the Users tab is shown.
+    LaunchedEffect(selectedTab) {
+        if (selectedTab == 1) onLoadModeration()
+    }
 
     val panelBg = Color(0xFF15151E)
     val fieldBg = Color(0xFF20212E)
@@ -3655,6 +3671,61 @@ private fun StaffChatAdminSheet(
                         modifier = Modifier.weight(1f),
                     )
                 }
+
+                // ── Active bans / timeouts (managed list) ──
+                Spacer(Modifier.height(4.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "Active restrictions",
+                        color = Color.White.copy(alpha = 0.55f),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 0.6.sp,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (listLoading) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(14.dp),
+                            color = accent,
+                            strokeWidth = 2.dp,
+                        )
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .clickable(onClick = onLoadModeration)
+                                .padding(4.dp),
+                        ) {
+                            Icon(
+                                Icons.Default.Refresh,
+                                contentDescription = "Refresh",
+                                tint = Color.White.copy(alpha = 0.6f),
+                                modifier = Modifier.size(15.dp),
+                            )
+                        }
+                    }
+                }
+                if (entries.isEmpty() && !listLoading) {
+                    Text(
+                        "No active bans or timeouts.",
+                        color = Color.White.copy(alpha = 0.4f),
+                        fontSize = 12.sp,
+                    )
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        entries.forEach { entry ->
+                            ModerationListRow(
+                                entry = entry,
+                                fieldBg = fieldBg,
+                                accent = accent,
+                                onReverse = {
+                                    if (entry.type == "ban") onUnban(entry.userId, entry.username)
+                                    else onUntimeout(entry.userId, entry.username)
+                                },
+                            )
+                        }
+                    }
+                }
             }
         }
     }
@@ -3704,5 +3775,86 @@ private fun AdminActionButton(
         contentAlignment = Alignment.Center,
     ) {
         Text(label, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+private fun ModerationListRow(
+    entry: com.r3ap3redit.anisurgex.data.models.ChatModerationEntry,
+    fieldBg: Color,
+    accent: Color,
+    onReverse: () -> Unit,
+) {
+    val isBan = entry.type == "ban"
+    val tagColor = if (isBan) Color(0xFFFF5C5C) else Color(0xFFF5A623)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(fieldBg)
+            .border(1.dp, Color.White.copy(alpha = 0.06f), RoundedCornerShape(10.dp))
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        // Type tag
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(6.dp))
+                .background(tagColor.copy(alpha = 0.18f))
+                .border(1.dp, tagColor.copy(alpha = 0.45f), RoundedCornerShape(6.dp))
+                .padding(horizontal = 6.dp, vertical = 2.dp),
+        ) {
+            Text(
+                if (isBan) "BAN" else "MUTE",
+                color = tagColor,
+                fontSize = 9.sp,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+        Column(Modifier.weight(1f)) {
+            Text(
+                entry.username.ifBlank { "User" },
+                color = Color.White,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            val sub = buildString {
+                if (!isBan && entry.until != null) {
+                    val mins = ((entry.until - kotlinx.datetime.Clock.System.now().toEpochMilliseconds()) / 60000).toInt()
+                    append(if (mins > 0) "${mins}m left" else "expiring")
+                }
+                if (entry.reason.isNotBlank()) {
+                    if (isNotEmpty()) append(" · ")
+                    append(entry.reason)
+                }
+            }
+            if (sub.isNotBlank()) {
+                Text(
+                    sub,
+                    color = Color.White.copy(alpha = 0.5f),
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(8.dp))
+                .background(accent.copy(alpha = 0.16f))
+                .border(1.dp, accent.copy(alpha = 0.4f), RoundedCornerShape(8.dp))
+                .clickable(onClick = onReverse)
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+        ) {
+            Text(
+                if (isBan) "Unban" else "Untimeout",
+                color = Color.White,
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
     }
 }

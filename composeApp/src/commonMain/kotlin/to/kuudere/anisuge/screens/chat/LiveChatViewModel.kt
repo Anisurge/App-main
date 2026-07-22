@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.datetime.Clock
 import com.r3ap3redit.anisurgex.data.models.ChatLiveEvent
+import com.r3ap3redit.anisurgex.data.models.ChatModerationEntry
 import com.r3ap3redit.anisurgex.data.models.ChatAnimeCard
 import com.r3ap3redit.anisurgex.data.models.ChatImageAttachment
 import com.r3ap3redit.anisurgex.data.models.ChatMemberProfile
@@ -110,6 +111,9 @@ data class LiveChatUiState(
     val staffAnnouncement: String? = null,
     /** Transient staff-action confirmation shown in the admin sheet. */
     val moderationNotice: String? = null,
+    /** Active bans / timeouts for the staff moderation list. */
+    val moderationEntries: List<ChatModerationEntry> = emptyList(),
+    val moderationListLoading: Boolean = false,
 )
 
 class LiveChatViewModel(
@@ -205,9 +209,14 @@ class LiveChatViewModel(
     /** Last highlight request we already landed on (or discarded on leave). */
     private var lastConsumedHighlightRequestId: Int = 0
 
-    companion object {
-        private const val COOLDOWN_MS = 5_000L
-    }
+    /**
+     * Cooldown between messages for the local user. Premium bypass it entirely;
+     * free users follow the admin-set slowmode (0 = no cooldown). Replaces the old
+     * hardcoded 5s so the composer reflects the actual slowmode value.
+     */
+    private val COOLDOWN_MS: Long
+        get() = if (isCurrentUserPremium) 0L
+        else _uiState.value.slowmodeSeconds.coerceAtLeast(0).toLong() * 1000L
 
     /** True when [highlightMessageId] was requested and not yet consumed by scroll or leave. */
     private fun hasFreshHighlight(state: LiveChatUiState = _uiState.value): Boolean {
@@ -428,6 +437,8 @@ class LiveChatViewModel(
                     isLoading = false,
                     roomName = room?.name ?: Screen.LiveChat.displayName,
                     onlineCount = room?.onlineCount ?: 0,
+                    slowmodeSeconds = room?.slowmode ?: it.slowmodeSeconds,
+                    staffAnnouncement = room?.announcement?.takeIf { a -> a.isNotBlank() } ?: it.staffAnnouncement,
                     pinnedMessage = room?.pinned,
                     messages = initialMessages,
                     hasMoreOlder = context?.hasMoreOlder ?: (history?.hasMore == true),
@@ -517,6 +528,8 @@ class LiveChatViewModel(
             state.copy(
                 roomName = room?.name ?: state.roomName,
                 onlineCount = room?.onlineCount ?: state.onlineCount,
+                slowmodeSeconds = room?.slowmode ?: state.slowmodeSeconds,
+                staffAnnouncement = room?.announcement?.takeIf { a -> a.isNotBlank() } ?: state.staffAnnouncement,
                 pinnedMessage = room?.pinned ?: state.pinnedMessage,
                 messages = enriched,
                 hasMoreOlder = history?.hasMore ?: state.hasMoreOlder,
@@ -639,6 +652,10 @@ class LiveChatViewModel(
             "{\"type\":\"timeout\",\"user\":${kotlinx.serialization.json.Json.encodeToString(username)},\"duration\":${durationMinutes * 60},\"reason\":${kotlinx.serialization.json.Json.encodeToString(reason)}}",
             "Timed out @$username for ${durationMinutes}m",
         )
+        viewModelScope.launch {
+            kotlinx.coroutines.delay(600)
+            loadModeration()
+        }
     }
 
     fun banUser(username: String, reason: String) {
@@ -647,6 +664,63 @@ class LiveChatViewModel(
             "{\"type\":\"ban\",\"user\":${kotlinx.serialization.json.Json.encodeToString(username)},\"reason\":${kotlinx.serialization.json.Json.encodeToString(reason)}}",
             "Banned @$username",
         )
+        // Refresh the managed list shortly after so the new entry appears.
+        viewModelScope.launch {
+            kotlinx.coroutines.delay(600)
+            loadModeration()
+        }
+    }
+
+    /** Load the active bans/timeouts list (staff moderation section). */
+    fun loadModeration() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(moderationListLoading = true) }
+            chatService.getChatModeration().fold(
+                onSuccess = { entries ->
+                    _uiState.update {
+                        it.copy(moderationEntries = entries, moderationListLoading = false)
+                    }
+                },
+                onFailure = { e ->
+                    _uiState.update {
+                        it.copy(
+                            moderationListLoading = false,
+                            moderationNotice = e.message ?: "Failed to load moderation list",
+                        )
+                    }
+                },
+            )
+        }
+    }
+
+    fun unbanUser(userId: String, username: String) {
+        viewModelScope.launch {
+            chatService.chatUnban(userId).fold(
+                onSuccess = { entries ->
+                    _uiState.update {
+                        it.copy(moderationEntries = entries, moderationNotice = "Unbanned @$username")
+                    }
+                },
+                onFailure = { e ->
+                    _uiState.update { it.copy(moderationNotice = e.message ?: "Failed to unban") }
+                },
+            )
+        }
+    }
+
+    fun clearTimeout(userId: String, username: String) {
+        viewModelScope.launch {
+            chatService.chatUntimeout(userId).fold(
+                onSuccess = { entries ->
+                    _uiState.update {
+                        it.copy(moderationEntries = entries, moderationNotice = "Timeout cleared for @$username")
+                    }
+                },
+                onFailure = { e ->
+                    _uiState.update { it.copy(moderationNotice = e.message ?: "Failed to clear timeout") }
+                },
+            )
+        }
     }
 
     fun startReply(message: ChatMessage) {
@@ -1400,7 +1474,7 @@ class LiveChatViewModel(
                     }
 
                     is ChatLiveEvent.Moderated -> {
-                        val notice = when (event.action) {
+                        val base = when (event.action) {
                             "ban" -> "You have been banned from the chat."
                             "timeout" -> {
                                 val secs = event.until?.let { ((it - Clock.System.now().toEpochMilliseconds()) / 1000).toInt() } ?: 0
@@ -1408,6 +1482,10 @@ class LiveChatViewModel(
                             }
                             "unban" -> "Your chat access has been restored."
                             else -> null
+                        }
+                        val notice = base?.let {
+                            val reason = event.reason?.takeIf { r -> r.isNotBlank() }
+                            if (reason != null && event.action != "unban") "$it Reason: $reason" else it
                         }
                         if (notice != null) {
                             _uiState.update { it.copy(error = notice) }
