@@ -33,6 +33,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.absoluteOffset
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -1370,7 +1372,7 @@ private fun ChatCircleIconButton(
 
 @Composable
 private fun LiveChatBackground(desktop: Boolean = false) {
-    // Full-bleed wallpaper — light scrim only at bottom for readability.
+    // Full-bleed wallpaper with a noticeably darker scrim for readability.
     Box(Modifier.fillMaxSize()) {
         Image(
             painter = painterResource(Res.drawable.chat_bg),
@@ -1379,17 +1381,17 @@ private fun LiveChatBackground(desktop: Boolean = false) {
             contentScale = ContentScale.Crop,
             alpha = 1.0f,
         )
-        // Slightly more scrim than before — art still dominant but bubbles more readable
+        // Darker scrim — art visible but chat bubbles are clearly readable
         Box(
             Modifier
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
                         colorStops = arrayOf(
-                            0.0f to Color.Black.copy(alpha = 0.10f),
-                            0.35f to Color.Black.copy(alpha = 0.08f),
-                            0.65f to Color.Black.copy(alpha = 0.25f),
-                            1.0f to Color.Black.copy(alpha = 0.68f),
+                            0.0f to Color.Black.copy(alpha = 0.30f),
+                            0.30f to Color.Black.copy(alpha = 0.22f),
+                            0.60f to Color.Black.copy(alpha = 0.42f),
+                            1.0f to Color.Black.copy(alpha = 0.82f),
                         ),
                     ),
                 ),
@@ -2037,7 +2039,9 @@ private fun ChatMessageRow(
                 contentAlignment = if (isMine) Alignment.CenterEnd else Alignment.CenterStart,
             ) {
                 QuickActionBar(
-                    onReact = if (onReact != null) ({ showMessageMenu = true }) else null,
+                    // If reactions already exist, the '+' button in reaction row handles adding more.
+                    // Don't show React icon in QuickActionBar to avoid double UI.
+                    onReact = if (onReact != null && message.reactions.isEmpty()) ({ showMessageMenu = true }) else null,
                     onReply = onReply,
                     onOptions = { showMessageMenu = true },
                 )
@@ -2056,9 +2060,7 @@ private fun ModernMessageActionSheet(
     onCopy: (() -> Unit)?,
 ) {
     val mobileSheet = !isDesktopPlatform
-    val sheetMax = if (mobileSheet) 360.dp else 320.dp
-    val glassTop = Color(0xE6222C42)
-    val glassBot = Color(0xF0141C2C)
+    val sheetMax = if (mobileSheet) 380.dp else 340.dp
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
@@ -2070,7 +2072,7 @@ private fun ModernMessageActionSheet(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.48f))
+                .background(Color.Black.copy(alpha = 0.52f))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -2087,133 +2089,107 @@ private fun ModernMessageActionSheet(
                     .padding(bottom = if (mobileSheet) 14.dp else 0.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                // Liquid glass card: reactions + actions
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(22.dp))
-                        .background(
-                            Brush.verticalGradient(listOf(glassTop, glassBot)),
-                        )
-                        .border(
-                            1.dp,
-                            Brush.verticalGradient(
-                                listOf(
-                                    Color.White.copy(alpha = 0.26f),
-                                    Color.White.copy(alpha = 0.06f),
-                                ),
-                            ),
-                            RoundedCornerShape(22.dp),
-                        )
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = {},
-                        ),
-                ) {
-                    onReact?.let { react ->
-                        Column(
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 12.dp),
-                        ) {
-                            Text(
-                                "React",
-                                color = Color.White.copy(alpha = 0.42f),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                letterSpacing = 0.6.sp,
-                                modifier = Modifier.padding(start = 4.dp, bottom = 10.dp),
-                            )
-                            // Liquid reaction strip
-                            Row(
+                // ── Emoji reaction strip ──────────────────────────────────────
+                onReact?.let { react ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(Color(0xF0181824))
+                            .border(0.5.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(18.dp))
+                            .padding(horizontal = 10.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        CHAT_REACTION_EMOJIS.forEach { emoji ->
+                            val inter = remember { MutableInteractionSource() }
+                            val hov by inter.collectIsHoveredAsState()
+                            Box(
                                 modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .background(Color.White.copy(alpha = 0.06f))
-                                    .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
-                                    .padding(horizontal = 6.dp, vertical = 6.dp),
-                                horizontalArrangement = Arrangement.SpaceEvenly,
-                                verticalAlignment = Alignment.CenterVertically,
+                                    .size(44.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (hov) Color.White.copy(alpha = 0.10f)
+                                        else Color.Transparent
+                                    )
+                                    .hoverable(inter)
+                                    .clickable {
+                                        react(emoji)
+                                        onDismiss()
+                                    },
+                                contentAlignment = Alignment.Center,
                             ) {
-                                CHAT_REACTION_EMOJIS.take(7).forEach { emoji ->
-                                    Box(
-                                        modifier = Modifier
-                                            .size(40.dp)
-                                            .clip(CircleShape)
-                                            .background(Color.White.copy(alpha = 0.05f))
-                                            .clickable {
-                                                react(emoji)
-                                                onDismiss()
-                                            },
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Text(emoji, fontSize = 22.sp)
-                                    }
-                                }
+                                Text(emoji, fontSize = 26.sp)
                             }
                         }
-                        HorizontalDivider(
-                            color = Color.White.copy(alpha = 0.07f),
-                            thickness = 0.5.dp,
-                        )
-                    }
-
-                    val actions = buildList {
-                        onReply?.let {
-                            add(SheetAction(Icons.AutoMirrored.Filled.Reply, "Reply", Color(0xFF9AA0FF), false) {
-                                onDismiss(); it()
-                            })
-                        }
-                        onCopy?.let {
-                            add(SheetAction(Icons.Default.ContentCopy, "Copy text", Color.White.copy(alpha = 0.92f), false) {
-                                onDismiss(); it()
-                            })
-                        }
-                        onPin?.let {
-                            add(SheetAction(Icons.Default.PushPin, "Pin for everyone", Color(0xFFD0B0FF), false) {
-                                onDismiss(); it()
-                            })
-                        }
-                        onDelete?.let {
-                            add(SheetAction(Icons.Default.Delete, "Delete", Color(0xFFFF6B6B), true) {
-                                onDismiss(); it()
-                            })
-                        }
-                    }
-                    actions.forEachIndexed { index, action ->
-                        ModernSheetAction(
-                            icon = action.icon,
-                            label = action.label,
-                            tint = action.tint,
-                            destructive = action.destructive,
-                            showDivider = index < actions.lastIndex,
-                            onClick = action.onClick,
-                        )
                     }
                 }
 
-                // Separate liquid cancel pill (iOS-style)
+                // ── Actions card (iOS UIMenu style) ───────────────────────────
+                val actions = buildList {
+                    onReply?.let {
+                        add(SheetAction(Icons.AutoMirrored.Filled.Reply, "Reply", Color(0xFF9AA0FF), false) {
+                            onDismiss(); it()
+                        })
+                    }
+                    onCopy?.let {
+                        add(SheetAction(Icons.Default.ContentCopy, "Copy Text", Color.White.copy(alpha = 0.88f), false) {
+                            onDismiss(); it()
+                        })
+                    }
+                    onPin?.let {
+                        add(SheetAction(Icons.Default.PushPin, "Pin for Everyone", Color(0xFFD0B0FF), false) {
+                            onDismiss(); it()
+                        })
+                    }
+                    onDelete?.let {
+                        add(SheetAction(Icons.Default.Delete, "Delete", Color(0xFFFF6B6B), true) {
+                            onDismiss(); it()
+                        })
+                    }
+                }
+
+                if (actions.isNotEmpty()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(Color(0xF0181824))
+                            .border(0.5.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(18.dp))
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = {},
+                            ),
+                    ) {
+                        actions.forEachIndexed { index, action ->
+                            ModernSheetAction(
+                                icon = action.icon,
+                                label = action.label,
+                                tint = action.tint,
+                                destructive = action.destructive,
+                                showDivider = index < actions.lastIndex,
+                                onClick = action.onClick,
+                            )
+                        }
+                    }
+                }
+
+                // ── Cancel pill ───────────────────────────────────────────────
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(16.dp))
-                        .background(
-                            Brush.verticalGradient(listOf(glassTop, glassBot)),
-                        )
-                        .border(
-                            1.dp,
-                            Color.White.copy(alpha = 0.12f),
-                            RoundedCornerShape(16.dp),
-                        )
+                        .background(Color(0xF0181824))
+                        .border(0.5.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
                         .clickable(onClick = onDismiss)
                         .padding(vertical = 14.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         "Cancel",
-                        color = Color.White.copy(alpha = 0.85f),
-                        fontSize = 15.sp,
+                        color = Color.White.copy(alpha = 0.80f),
+                        fontSize = 17.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
                 }
@@ -2239,45 +2215,45 @@ private fun ModernSheetAction(
     showDivider: Boolean = false,
     onClick: () -> Unit,
 ) {
+    val inter = remember { MutableInteractionSource() }
+    val hov by inter.collectIsHoveredAsState()
     Column {
-        Row(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
+                .height(52.dp)
+                .background(if (hov) Color.White.copy(alpha = 0.06f) else Color.Transparent)
+                .hoverable(inter)
                 .clickable(onClick = onClick)
-                .padding(horizontal = 12.dp, vertical = 11.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                .padding(horizontal = 16.dp),
+            contentAlignment = Alignment.CenterStart,
         ) {
-            Box(
-                modifier = Modifier
-                    .size(34.dp)
-                    .clip(RoundedCornerShape(11.dp))
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                tint.copy(alpha = if (destructive) 0.22f else 0.18f),
-                                tint.copy(alpha = if (destructive) 0.10f else 0.08f),
-                            ),
-                        ),
-                    )
-                    .border(1.dp, tint.copy(alpha = 0.22f), RoundedCornerShape(11.dp)),
-                contentAlignment = Alignment.Center,
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(17.dp))
+                Text(
+                    label,
+                    color = if (destructive) Color(0xFFFF6B6B) else Color.White.copy(alpha = 0.95f),
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Normal,
+                    letterSpacing = (-0.3).sp,
+                    modifier = Modifier.weight(1f),
+                )
+                Icon(
+                    icon,
+                    contentDescription = null,
+                    tint = if (destructive) Color(0xFFFF6B6B) else tint,
+                    modifier = Modifier.size(20.dp),
+                )
             }
-            Text(
-                label,
-                color = if (destructive) Color(0xFFFF6B6B) else Color.White.copy(alpha = 0.94f),
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Medium,
-                modifier = Modifier.weight(1f),
-            )
         }
         if (showDivider) {
             HorizontalDivider(
-                color = Color.White.copy(alpha = 0.05f),
+                color = Color.White.copy(alpha = 0.07f),
                 thickness = 0.5.dp,
-                modifier = Modifier.padding(start = 58.dp),
+                modifier = Modifier.padding(start = 16.dp),
             )
         }
     }
@@ -2291,62 +2267,351 @@ private fun ChatReactionRow(
     onAdd: (() -> Unit)?,
 ) {
     if (reactions.isEmpty()) return
+
+    var showInlinePicker by remember { mutableStateOf(false) }
+    // Long-press a pill → show the who-reacted sheet
+    var whoReactedFor by remember { mutableStateOf<com.r3ap3redit.anisurgex.data.models.ChatReaction?>(null) }
+
     Row(
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
-            .clip(RoundedCornerShape(999.dp))
-            .background(Color(0xE61C1C22))
-            .border(0.5.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(999.dp))
             .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 4.dp, vertical = 3.dp),
+            .padding(horizontal = 0.dp, vertical = 2.dp),
     ) {
         reactions.forEach { reaction ->
             val selected = reaction.reactedByMe
+            val pillBg = if (selected)
+                Brush.linearGradient(listOf(AppColors.accent.copy(alpha = 0.32f), Color(0xFF1C1C22).copy(alpha = 0.90f)))
+            else
+                Brush.linearGradient(listOf(Color(0xFF242430).copy(alpha = 0.92f), Color(0xFF1A1A24).copy(alpha = 0.92f)))
+
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(
-                        if (selected) AppColors.accent.copy(alpha = 0.22f)
-                        else Color.White.copy(alpha = 0.06f),
-                    )
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(pillBg)
                     .border(
-                        0.5.dp,
-                        if (selected) AppColors.accent.copy(alpha = 0.5f)
-                        else Color.Transparent,
-                        RoundedCornerShape(999.dp),
+                        width = if (selected) 1.dp else 0.5.dp,
+                        color = if (selected) AppColors.accent.copy(alpha = 0.70f) else Color.White.copy(alpha = 0.14f),
+                        shape = RoundedCornerShape(20.dp),
                     )
-                    .then(
-                        if (canReact) Modifier.clickable { onToggle(reaction.emoji) }
-                        else Modifier,
+                    .combinedClickable(
+                        enabled = true,
+                        onClick = { if (canReact) onToggle(reaction.emoji) },
+                        onLongClick = { whoReactedFor = reaction },
                     )
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                    .padding(horizontal = 9.dp, vertical = 5.dp),
             ) {
-                Text(reaction.emoji, fontSize = 14.sp)
+                Text(reaction.emoji, fontSize = 15.sp, lineHeight = 18.sp)
                 if (reaction.count > 0) {
-                    Spacer(Modifier.width(4.dp))
+                    Spacer(Modifier.width(5.dp))
                     Text(
                         reaction.count.toString(),
-                        color = Color.White.copy(alpha = if (selected) 0.95f else 0.7f),
-                        fontSize = 11.sp,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                        color = if (selected) AppColors.accent else Color.White.copy(alpha = 0.80f),
+                        fontSize = 12.sp,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                        letterSpacing = (-0.3).sp,
                     )
                 }
             }
         }
+
+        // + pill — inline picker (only shows remaining emojis not yet used)
         if (onAdd != null && reactions.size < CHAT_REACTION_EMOJIS.size) {
-            Icon(
-                Icons.Default.AddReaction,
-                contentDescription = "Add reaction",
-                tint = Color.White.copy(alpha = 0.45f),
+            Box {
+                Box(
+                    modifier = Modifier
+                        .size(30.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFF242430).copy(alpha = 0.92f))
+                        .border(0.5.dp, Color.White.copy(alpha = 0.14f), CircleShape)
+                        .clickable { showInlinePicker = !showInlinePicker },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        if (showInlinePicker) Icons.Default.Close else Icons.Default.AddReaction,
+                        contentDescription = "Add reaction",
+                        tint = if (showInlinePicker) AppColors.accent else Color.White.copy(alpha = 0.55f),
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+                if (showInlinePicker) {
+                    val alreadyReacted = reactions.map { it.emoji }.toSet()
+                    val remaining = CHAT_REACTION_EMOJIS.filter { it !in alreadyReacted }
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .absoluteOffset(y = (-40).dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(Color(0xFF1A1A26))
+                            .border(0.5.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(16.dp))
+                            .padding(8.dp),
+                    ) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            remaining.forEach { emoji ->
+                                Box(
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clip(CircleShape)
+                                        .background(Color.White.copy(alpha = 0.06f))
+                                        .clickable {
+                                            onToggle(emoji)
+                                            showInlinePicker = false
+                                        },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(emoji, fontSize = 18.sp)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Who reacted — proper modal sheet
+    whoReactedFor?.let { reaction ->
+        WhoReactedSheet(
+            reaction = reaction,
+            allReactions = reactions,
+            onDismiss = { whoReactedFor = null },
+        )
+    }
+}
+
+/** Full modal showing who reacted to a message emoji. */
+@Composable
+private fun WhoReactedSheet(
+    reaction: com.r3ap3redit.anisurgex.data.models.ChatReaction,
+    allReactions: List<com.r3ap3redit.anisurgex.data.models.ChatReaction>,
+    onDismiss: () -> Unit,
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            dismissOnBackPress = true,
+            dismissOnClickOutside = true,
+        ),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.55f))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onDismiss,
+                ),
+            contentAlignment = Alignment.BottomCenter,
+        ) {
+            Column(
                 modifier = Modifier
-                    .size(28.dp)
-                    .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.06f))
-                    .clickable(onClick = onAdd)
-                    .padding(5.dp),
-            )
+                    .fillMaxWidth()
+                    .widthIn(max = 420.dp)
+                    .then(if (isDesktopPlatform) Modifier else Modifier.navigationBarsPadding())
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 16.dp)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {},
+                    ),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                // Drag handle
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .width(36.dp)
+                        .height(4.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(Color.White.copy(alpha = 0.20f)),
+                )
+
+                // Sheet card
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(Color(0xF2181824))
+                        .border(0.5.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(20.dp)),
+                ) {
+                    // Header: emoji tabs
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .padding(horizontal = 12.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        allReactions.forEach { r ->
+                            val isSelected = r.emoji == reaction.emoji
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(20.dp))
+                                    .background(
+                                        if (isSelected) AppColors.accent.copy(alpha = 0.18f)
+                                        else Color.White.copy(alpha = 0.06f)
+                                    )
+                                    .border(
+                                        if (isSelected) 1.dp else 0.5.dp,
+                                        if (isSelected) AppColors.accent.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.10f),
+                                        RoundedCornerShape(20.dp),
+                                    )
+                                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Text(r.emoji, fontSize = 18.sp)
+                                Text(
+                                    r.count.toString(),
+                                    color = if (isSelected) AppColors.accent else Color.White.copy(alpha = 0.65f),
+                                    fontSize = 13.sp,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                )
+                            }
+                        }
+                    }
+
+                    HorizontalDivider(
+                        color = Color.White.copy(alpha = 0.07f),
+                        thickness = 0.5.dp,
+                    )
+
+                    // Reactor list section
+                    Column(
+                        modifier = Modifier.padding(vertical = 8.dp),
+                    ) {
+                        // "You" row if reactedByMe
+                        if (reaction.reactedByMe) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            Brush.linearGradient(
+                                                listOf(AppColors.accent.copy(alpha = 0.40f), Color(0xFF1C1C22))
+                                            )
+                                        )
+                                        .border(1.dp, AppColors.accent.copy(alpha = 0.45f), CircleShape),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text("Y", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        "You",
+                                        color = Color.White,
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                    Text(
+                                        "reacted with ${reaction.emoji}",
+                                        color = Color.White.copy(alpha = 0.45f),
+                                        fontSize = 12.sp,
+                                    )
+                                }
+                                Text(reaction.emoji, fontSize = 18.sp)
+                            }
+                        }
+
+                        // Others count row
+                        val othersCount = if (reaction.reactedByMe) reaction.count - 1 else reaction.count
+                        if (othersCount > 0) {
+                            if (reaction.reactedByMe) {
+                                HorizontalDivider(
+                                    color = Color.White.copy(alpha = 0.05f),
+                                    thickness = 0.5.dp,
+                                    modifier = Modifier.padding(horizontal = 16.dp),
+                                )
+                            }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clip(CircleShape)
+                                        .background(Color.White.copy(alpha = 0.08f))
+                                        .border(0.5.dp, Color.White.copy(alpha = 0.12f), CircleShape),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        "+$othersCount",
+                                        color = Color.White.copy(alpha = 0.70f),
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        "$othersCount other${if (othersCount == 1) "" else "s"}",
+                                        color = Color.White,
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.Medium,
+                                    )
+                                    Text(
+                                        "also reacted",
+                                        color = Color.White.copy(alpha = 0.45f),
+                                        fontSize = 12.sp,
+                                    )
+                                }
+                                Text(reaction.emoji, fontSize = 18.sp)
+                            }
+                        }
+
+                        if (reaction.count == 0) {
+                            Box(
+                                modifier = Modifier.fillMaxWidth().padding(24.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    "No reactions yet",
+                                    color = Color.White.copy(alpha = 0.35f),
+                                    fontSize = 14.sp,
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Cancel
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Color(0xF2181824))
+                        .border(0.5.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(14.dp))
+                        .clickable(onClick = onDismiss)
+                        .padding(vertical = 14.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        "Done",
+                        color = Color.White.copy(alpha = 0.80f),
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
         }
     }
 }
@@ -2510,28 +2775,18 @@ private fun QuickActionBar(
     onOptions: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val pillShape = RoundedCornerShape(999.dp)
+    val pillShape = RoundedCornerShape(28.dp)
     Row(
         modifier = modifier
             .clip(pillShape)
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        Color.White.copy(alpha = 0.14f),
-                        Color(0xE6182236),
-                        Color(0xF2101828),
-                    ),
-                ),
-            )
+            .background(Color(0xF0141420))
             .border(
-                1.dp,
-                Brush.verticalGradient(
-                    listOf(Color.White.copy(alpha = 0.28f), Color.White.copy(alpha = 0.08f)),
-                ),
+                0.5.dp,
+                Color.White.copy(alpha = 0.14f),
                 pillShape,
             )
-            .padding(horizontal = 4.dp, vertical = 3.dp),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
+            .padding(horizontal = 2.dp, vertical = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(0.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (onReact != null) {
@@ -2542,12 +2797,16 @@ private fun QuickActionBar(
             )
         }
         if (onReply != null) {
+            if (onReact != null) {
+                Box(Modifier.width(0.5.dp).height(18.dp).background(Color.White.copy(alpha = 0.12f)))
+            }
             QuickAction(
                 icon = Icons.AutoMirrored.Filled.Reply,
                 label = "Reply",
                 onClick = onReply,
             )
         }
+        Box(Modifier.width(0.5.dp).height(18.dp).background(Color.White.copy(alpha = 0.12f)))
         QuickAction(
             icon = Icons.Default.MoreHoriz,
             label = "More",
@@ -2567,17 +2826,20 @@ private fun QuickAction(
     Box(
         modifier = Modifier
             .clip(CircleShape)
-            .background(if (hovered) ChatBrand.copy(alpha = 0.28f) else Color.Transparent)
+            .background(
+                if (hovered) Color.White.copy(alpha = 0.12f)
+                else Color.Transparent
+            )
             .hoverable(interaction)
             .clickable(onClick = onClick)
-            .padding(7.dp),
+            .size(34.dp),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             icon,
             contentDescription = label,
-            tint = if (hovered) Color.White else Color.White.copy(alpha = 0.78f),
-            modifier = Modifier.size(16.dp),
+            tint = if (hovered) Color.White else Color.White.copy(alpha = 0.72f),
+            modifier = Modifier.size(18.dp),
         )
     }
 }
