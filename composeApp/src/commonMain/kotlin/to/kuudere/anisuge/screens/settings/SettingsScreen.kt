@@ -1419,7 +1419,15 @@ private fun MobileSettingsList(
             Spacer(modifier = Modifier.height(16.dp))
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(4.dp))
+
+        // iOS Bento Widgets Grid (Store, Servers, Playback)
+        IosSettingsBentoGrid(onItemClick = onItemClick, modifier = Modifier.padding(vertical = 8.dp))
+
+        // Quick Controls Circle Row (Theme, Sync, Security, Storage, Status)
+        IosQuickControlsRow(onItemClick = onItemClick, modifier = Modifier.padding(vertical = 12.dp))
+
+        Spacer(modifier = Modifier.height(4.dp))
 
         if (uiState.userProfile?.isPremium != true) {
             MobileSettingsItem(
@@ -1442,7 +1450,16 @@ private fun MobileSettingsList(
             PremiumBenefitsList()
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Text(
+            "Account & System",
+            color = TEXT,
+            fontSize = 17.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = (-0.3).sp,
+            modifier = Modifier.padding(bottom = 10.dp, top = 4.dp),
+        )
 
         // Menu Items — card rows with colored badges (matches desktop)
         navItems.forEach { item ->
@@ -1492,6 +1509,306 @@ private fun MobileSettingsList(
             platform = displayPlatform,
             userId = uiState.userProfile?.id ?: "Not logged in"
         )
+    }
+}
+
+// ── iOS Bento Grid Widgets (Inspired by iOS Widget Grid UI) ────────────────
+@Composable
+private fun IosSettingsBentoGrid(
+    onItemClick: (SettingsTab) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val accent = AppColors.accent
+    val isDark = AppColors.isDark
+
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        // Left Column: Tall Featured Bento Widget (Store & Cosmetics)
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .height(216.dp)
+                .clip(RoundedCornerShape(26.dp))
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            if (isDark) accent.copy(alpha = 0.85f) else accent,
+                            if (isDark) accent.copy(alpha = 0.45f) else accent.copy(alpha = 0.75f),
+                        ),
+                    ),
+                )
+                .border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(26.dp))
+                .clickable { onItemClick(SettingsTab.Shop) }
+                .padding(18.dp),
+        ) {
+            // Top Bar: Icon + Top-Right Action Arrow ↗
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.18f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        Icons.Default.ShoppingBag,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.15f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+
+            // Bottom Label
+            Column(
+                modifier = Modifier.align(Alignment.BottomStart),
+            ) {
+                Text(
+                    "Store &\nCosmetics",
+                    color = Color.White,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                    lineHeight = 21.sp,
+                    letterSpacing = (-0.3).sp,
+                )
+                Text(
+                    "Frames & APNGs",
+                    color = Color.White.copy(alpha = 0.85f),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
+        }
+
+        // Right Column: Stacked 2 Bento Widgets
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .height(216.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            // Top Bento Card: Sources & Servers
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(
+                        Brush.linearGradient(
+                            listOf(Color(0xFFFACC15), Color(0xFFA3E635)),
+                        ),
+                    )
+                    .border(0.5.dp, Color.White.copy(alpha = 0.3f), RoundedCornerShape(22.dp))
+                    .clickable { onItemClick(SettingsTab.Servers) }
+                    .padding(14.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(Color.Black.copy(alpha = 0.15f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            Icons.Default.Dns,
+                            contentDescription = null,
+                            tint = Color(0xFF0F172A),
+                            modifier = Modifier.size(17.dp),
+                        )
+                    }
+
+                    Icon(
+                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = Color(0xFF0F172A).copy(alpha = 0.7f),
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+
+                Column(modifier = Modifier.align(Alignment.BottomStart)) {
+                    Text(
+                        "Sources & Servers",
+                        color = Color(0xFF0F172A),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        "Suzu, Pahe & Anitaku",
+                        color = Color(0xFF0F172A).copy(alpha = 0.75f),
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                }
+            }
+
+            // Bottom Bento Card: Playback & Audio
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(
+                        Brush.linearGradient(
+                            listOf(Color(0xFF38BDF8), Color(0xFF818CF8)),
+                        ),
+                    )
+                    .border(0.5.dp, Color.White.copy(alpha = 0.3f), RoundedCornerShape(22.dp))
+                    .clickable { onItemClick(SettingsTab.Preferences) }
+                    .padding(14.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(Color.Black.copy(alpha = 0.15f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            Icons.Default.PlayArrow,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+
+                    Icon(
+                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = Color.White.copy(alpha = 0.8f),
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+
+                Column(modifier = Modifier.align(Alignment.BottomStart)) {
+                    Text(
+                        "Playback & Audio",
+                        color = Color.White,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        "Auto-skip & subs",
+                        color = Color.White.copy(alpha = 0.85f),
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                }
+            }
+        }
+    }
+}
+
+// ── Quick Controls Circle Row (Matches "Discover" row in inspiration UI) ──────
+@Composable
+private fun IosQuickControlsRow(
+    onItemClick: (SettingsTab) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val quickItems = remember {
+        listOf(
+            Triple(SettingsTab.Appearance, "Theme", Pair(Icons.Default.Visibility, Color(0xFFA855F7))),
+            Triple(SettingsTab.Sync, "Sync", Pair(Icons.Default.Sync, Color(0xFFEC4899))),
+            Triple(SettingsTab.Security, "Security", Pair(Icons.Default.Security, Color(0xFFEF4444))),
+            Triple(SettingsTab.Storage, "Storage", Pair(Icons.Default.Storage, Color(0xFF10B981))),
+            Triple(SettingsTab.Status, "Status", Pair(Icons.Default.Info, Color(0xFF3B82F6))),
+        )
+    }
+
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                "Quick Controls",
+                color = TEXT,
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = (-0.3).sp,
+            )
+            Text(
+                "See all",
+                color = AppColors.accent,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            quickItems.forEach { (tab, label, iconInfo) ->
+                val (icon, bgTint) = iconInfo
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.clickable { onItemClick(tab) },
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(54.dp)
+                            .clip(CircleShape)
+                            .background(bgTint)
+                            .border(1.dp, Color.White.copy(alpha = 0.25f), CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            icon,
+                            contentDescription = label,
+                            tint = Color.White,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                    Text(
+                        label,
+                        color = TEXT,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.padding(top = 6.dp),
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -5881,22 +6198,26 @@ private fun ProfileSummaryCard(
     isUploadingPfp: Boolean = false,
     onChangePfp: (() -> Unit)? = null,
 ) {
-    val purple = Color(0xFFBF80FF)
+    val clipboardManager = androidx.compose.ui.platform.LocalClipboardManager.current
+    val accent = AppColors.accent
+    val isDark = AppColors.isDark
+
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(26.dp))
             .background(
                 Brush.verticalGradient(
                     listOf(
-                        purple.copy(alpha = if (AppColors.isDark) 0.22f else 0.14f),
+                        if (isDark) accent.copy(alpha = 0.25f) else accent.copy(alpha = 0.12f),
                         SETTINGS_GROUP,
                     ),
                 ),
             )
-            .border(0.5.dp, purple.copy(alpha = 0.28f), RoundedCornerShape(20.dp))
-            .padding(16.dp),
+            .border(1.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(26.dp))
+            .padding(20.dp),
     ) {
+        // Hero Avatar & Display Info (Centered / Large Header layout matching Inspiration)
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -5904,7 +6225,7 @@ private fun ProfileSummaryCard(
             Box {
                 com.r3ap3redit.anisurgex.ui.ProfileAvatar(
                     url = user.effectiveAvatar,
-                    avatarSize = 72.dp,
+                    avatarSize = 80.dp,
                     frameUrl = user.equippedFrameUrl,
                     frameCacheKey = user.equippedFrameItemId,
                     showBundledTestFrame = false,
@@ -5914,32 +6235,32 @@ private fun ProfileSummaryCard(
                     Box(
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
-                            .size(26.dp)
+                            .size(28.dp)
                             .clip(CircleShape)
-                            .background(SETTINGS_GROUP)
-                            .border(1.dp, purple.copy(alpha = 0.5f), CircleShape)
+                            .background(accent)
+                            .border(2.dp, SETTINGS_GROUP, CircleShape)
                             .clickable(enabled = !isUploadingPfp, onClick = onChangePfp),
                         contentAlignment = Alignment.Center,
                     ) {
                         if (isUploadingPfp) {
                             CircularProgressIndicator(
-                                color = TEXT,
-                                modifier = Modifier.size(12.dp),
+                                color = Color.White,
+                                modifier = Modifier.size(13.dp),
                                 strokeWidth = 1.5.dp,
                             )
                         } else {
                             Icon(
-                                Icons.Default.Edit,
+                                Icons.Default.Add,
                                 contentDescription = "Change photo",
-                                tint = purple,
-                                modifier = Modifier.size(13.dp),
+                                tint = Color.White,
+                                modifier = Modifier.size(15.dp),
                             )
                         }
                     }
                 }
             }
 
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(16.dp))
 
             Column(
                 modifier = Modifier
@@ -5950,7 +6271,7 @@ private fun ProfileSummaryCard(
                     Text(
                         user.displayName ?: user.username ?: "Anonymous",
                         color = TEXT,
-                        fontSize = 18.sp,
+                        fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -5961,75 +6282,169 @@ private fun ProfileSummaryCard(
                         ProBadge()
                     }
                 }
-                user.username?.let {
-                    Text("@$it", color = MUTED, fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp))
+
+                // UID subtext pill with copy action
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .padding(top = 4.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable {
+                            user.id?.let { uid ->
+                                clipboardManager.setText(androidx.compose.ui.text.AnnotatedString(uid))
+                            }
+                        },
+                ) {
+                    Text(
+                        "UID: ${(user.id ?: "").take(10)}… 📋",
+                        color = MUTED,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
                 }
-                Text(
-                    "Level ${user.level} · ${com.r3ap3redit.anisurgex.ui.rankTitleForLevel(user.level, user.rankTitle)}",
-                    color = purple,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(top = 6.dp),
-                )
+
+                if (!user.bio.isNullOrBlank()) {
+                    Text(
+                        user.bio,
+                        color = TEXT.copy(alpha = 0.85f),
+                        fontSize = 12.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
             }
 
             if (showChevron && onClick != null) {
-                Box(
-                    Modifier
+                IconButton(
+                    onClick = onClick,
+                    modifier = Modifier
                         .size(36.dp)
-                        .clip(RoundedCornerShape(11.dp))
-                        .background(SETTINGS_GROUP)
-                        .border(0.5.dp, SETTINGS_GROUP_BORDER, RoundedCornerShape(11.dp))
-                        .clickable(onClick = onClick),
-                    contentAlignment = Alignment.Center,
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.08f)),
                 ) {
                     Icon(
-                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        Icons.Default.Settings,
                         null,
                         tint = TEXT,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+        }
+
+        Spacer(Modifier.height(18.dp))
+
+        // 3-Stat Counter Pill Card (Matching inspiration 3-column pill container!)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(18.dp))
+                .background(Color.Black.copy(alpha = 0.25f))
+                .border(0.5.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(18.dp))
+                .padding(vertical = 14.dp, horizontal = 12.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        "Lvl ${user.level}",
+                        color = TEXT,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        "Rank Tier",
+                        color = MUTED,
+                        fontSize = 11.sp,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .width(1.dp)
+                        .height(28.dp)
+                        .background(Color.White.copy(alpha = 0.12f)),
+                )
+
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        "${user.xp}",
+                        color = TEXT,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        "Total XP",
+                        color = MUTED,
+                        fontSize = 11.sp,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .width(1.dp)
+                        .height(28.dp)
+                        .background(Color.White.copy(alpha = 0.12f)),
+                )
+
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        "${user.coins} ฿",
+                        color = Color(0xFFFFD54F),
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        "Berries",
+                        color = MUTED,
+                        fontSize = 11.sp,
+                        modifier = Modifier.padding(top = 2.dp),
                     )
                 }
             }
         }
 
         Spacer(Modifier.height(14.dp))
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            ProfileStatChip(
-                label = "Berries",
-                value = formatBerries(user.coins),
-                accent = Color(0xFFFFD54F),
-                modifier = Modifier.weight(1f),
-            )
-            ProfileStatChip(
-                label = "XP",
-                value = "${user.xp}",
-                accent = purple,
-                modifier = Modifier.weight(1f),
-            )
-            ProfileStatChip(
-                label = "Joined",
-                value = user.joinDate?.split("T")?.first()?.takeLast(5) ?: "—",
-                accent = MUTED,
-                modifier = Modifier.weight(1f),
-            )
-        }
 
-        if (onClick != null) {
-            Spacer(Modifier.height(12.dp))
-            Button(
-                onClick = onClick,
-                modifier = Modifier.fillMaxWidth().height(40.dp),
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = purple.copy(alpha = 0.2f),
-                    contentColor = purple,
-                ),
-            ) {
-                Text("Edit account", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+        // Quick Action Circle Bar (Inspiration circular icons)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val quickActions = remember {
+                listOf(
+                    Triple("Edit", Icons.Default.Edit, onClick),
+                    Triple("Frames", Icons.Default.ShoppingBag, onClick),
+                    Triple("Perks", Icons.Default.Star, onClick),
+                )
+            }
+            quickActions.forEach { (label, icon, action) ->
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 4.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Color.White.copy(alpha = 0.06f))
+                        .clickable { action?.invoke() }
+                        .padding(vertical = 10.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                    ) {
+                        Icon(icon, null, tint = accent, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(label, color = TEXT, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
             }
         }
     }

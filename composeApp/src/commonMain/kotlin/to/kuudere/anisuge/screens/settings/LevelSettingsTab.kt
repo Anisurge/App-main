@@ -375,26 +375,76 @@ private fun LeaderboardCard(
     isLoading: Boolean,
     currentUserId: String?,
 ) {
+    var selectedFilter by remember { mutableStateOf("Global XP") }
+    val filters = remember { listOf("Global XP", "Daily Earned", "Level Ranks") }
+
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = BG_CARD),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(24.dp),
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    Icons.Default.EmojiEvents,
-                    contentDescription = null,
-                    tint = GOLD_COLOR,
-                    modifier = Modifier.size(22.dp)
-                )
-                Spacer(Modifier.width(8.dp))
-                Text("Top levels", color = TEXT, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        Column(modifier = Modifier.padding(18.dp)) {
+            // Header Bar with Title + Info
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(GOLD_COLOR.copy(alpha = 0.18f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            Icons.Default.EmojiEvents,
+                            contentDescription = null,
+                            tint = GOLD_COLOR,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Column {
+                        Text("Leaderboard", color = TEXT, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Text("Top community members", color = MUTED, fontSize = 12.sp)
+                    }
+                }
             }
-            Spacer(Modifier.height(16.dp))
+
+            // Category Filter Pills (Matches inspiration top pills)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                filters.forEach { filter ->
+                    val isSelected = filter == selectedFilter
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(
+                                if (isSelected) Color(0xFFA3E635) else Color.White.copy(alpha = 0.08f)
+                            )
+                            .clickable { selectedFilter = filter }
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            filter,
+                            color = if (isSelected) Color(0xFF0F172A) else TEXT,
+                            fontSize = 12.sp,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                        )
+                    }
+                }
+            }
+
             if (isLoading && leaderboard.isEmpty()) {
-                Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = XP_COLOR, modifier = Modifier.size(24.dp))
+                Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = XP_COLOR, modifier = Modifier.size(28.dp))
                 }
             } else if (leaderboard.isEmpty()) {
                 Text(
@@ -402,63 +452,202 @@ private fun LeaderboardCard(
                     color = MUTED,
                     fontSize = 13.sp,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().padding(16.dp)
+                    modifier = Modifier.fillMaxWidth().padding(32.dp),
                 )
             } else {
-                leaderboard.take(20).forEach { entry ->
-                    val isMe = entry.userId == currentUserId
+                val top1 = leaderboard.getOrNull(0)
+                val top2 = leaderboard.getOrNull(1)
+                val top3 = leaderboard.getOrNull(2)
+
+                // ── TOP 3 PODIUM SECTION (Matches Inspiration Center Podium) ──
+                if (top1 != null) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 6.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(if (isMe) XP_COLOR.copy(alpha = 0.1f) else Color.Transparent)
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                            .padding(vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.Bottom,
                     ) {
-                        Text(
-                            "#${entry.rank}",
-                            color = if (entry.rank <= 3) GOLD_COLOR else MUTED,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.width(36.dp),
+                        // #2 Rank (Left)
+                        top2?.let { entry ->
+                            LeaderboardPodiumItem(
+                                entry = entry,
+                                rank = 2,
+                                badgeColor = Color(0xFF94A3B8),
+                                avatarSize = 62.dp,
+                                isMe = entry.userId == currentUserId,
+                            )
+                        }
+
+                        // #1 Rank (Center - Largest)
+                        LeaderboardPodiumItem(
+                            entry = top1,
+                            rank = 1,
+                            badgeColor = GOLD_COLOR,
+                            avatarSize = 78.dp,
+                            isMe = top1.userId == currentUserId,
                         )
-                        Box(
-                            modifier = Modifier.size(28.dp).clip(CircleShape).background(LOCKED_COLOR),
-                            contentAlignment = Alignment.Center,
+
+                        // #3 Rank (Right)
+                        top3?.let { entry ->
+                            LeaderboardPodiumItem(
+                                entry = entry,
+                                rank = 3,
+                                badgeColor = Color(0xFFF97316),
+                                avatarSize = 62.dp,
+                                isMe = entry.userId == currentUserId,
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.height(16.dp))
+                }
+
+                // ── RANKINGS LIST (#4+) ──
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    leaderboard.drop(3).take(17).forEach { entry ->
+                        val isMe = entry.userId == currentUserId
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(if (isMe) XP_COLOR.copy(alpha = 0.15f) else Color.White.copy(alpha = 0.03f))
+                                .border(0.5.dp, if (isMe) XP_COLOR.copy(alpha = 0.4f) else Color.White.copy(alpha = 0.05f), RoundedCornerShape(16.dp))
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(
-                                "${entry.level}",
-                                color = XP_COLOR,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                            )
+                            // Avatar
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.White.copy(alpha = 0.08f)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    (entry.username ?: "U").take(1).uppercase(),
+                                    color = TEXT,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    entry.username ?: "User",
+                                    color = if (isMe) XP_COLOR else TEXT,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    "${formatXpShort(entry.xp)} XP · Level ${entry.level}",
+                                    color = GOLD_COLOR,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Medium,
+                                )
+                            }
+
+                            // Rank Badge Pill on Right (Matches inspiration rank circle)
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.White.copy(alpha = 0.12f)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    "${entry.rank}",
+                                    color = TEXT,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
                         }
-                        Spacer(Modifier.width(10.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                entry.username ?: "User",
-                                color = if (isMe) XP_COLOR else TEXT,
-                                fontSize = 13.sp,
-                                fontWeight = if (isMe) FontWeight.SemiBold else FontWeight.Normal,
-                            )
-                            Text(
-                                rankTitleForLevel(entry.level, entry.rankTitle),
-                                color = MUTED,
-                                fontSize = 11.sp,
-                            )
-                        }
-                        LevelRankTag(
-                            level = entry.level,
-                            rankTitle = entry.rankTitle,
-                            rankTier = RankTier.fromApi(entry.rankTier, entry.level),
-                            showTitle = false,
-                            compact = true,
-                        )
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun LeaderboardPodiumItem(
+    entry: LevelLeaderboardEntry,
+    rank: Int,
+    badgeColor: Color,
+    avatarSize: androidx.compose.ui.unit.Dp,
+    isMe: Boolean,
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.width(96.dp),
+    ) {
+        Box(contentAlignment = Alignment.TopEnd) {
+            Box(
+                modifier = Modifier
+                    .size(avatarSize)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.1f))
+                    .border(2.5.dp, badgeColor, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    (entry.username ?: "U").take(1).uppercase(),
+                    color = TEXT,
+                    fontSize = if (rank == 1) 24.sp else 18.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+            }
+
+            // Rank Badge Number
+            Box(
+                modifier = Modifier
+                    .size(22.dp)
+                    .clip(CircleShape)
+                    .background(badgeColor),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    "$rank",
+                    color = Color.Black,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+            }
+        }
+
+        Spacer(Modifier.height(6.dp))
+
+        Text(
+            entry.username ?: "User",
+            color = if (isMe) XP_COLOR else TEXT,
+            fontSize = if (rank == 1) 14.sp else 12.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+        )
+
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                formatXpShort(entry.xp),
+                color = GOLD_COLOR,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Spacer(Modifier.width(2.dp))
+            Text("✴️", fontSize = 10.sp)
+        }
+    }
+}
+
+private fun formatXpShort(xp: Long): String {
+    return when {
+        xp >= 1_000_000 -> "${(xp / 100_000) / 10.0}M"
+        xp >= 1_000 -> "${(xp / 100) / 10.0}k"
+        else -> xp.toString()
     }
 }
 
