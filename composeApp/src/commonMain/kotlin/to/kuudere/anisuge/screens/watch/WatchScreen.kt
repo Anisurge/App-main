@@ -74,6 +74,8 @@ import com.r3ap3redit.anisurgex.player.rememberVideoPlayerState
 import com.r3ap3redit.anisurgex.utils.DownloadManager
 import com.r3ap3redit.anisurgex.utils.HlsPngTsStrip
 import com.r3ap3redit.anisurgex.utils.ProgressiveStreamAccel
+import com.r3ap3redit.anisurgex.screens.info.DownloadEpisodeDialog
+import androidx.compose.ui.graphics.SolidColor
 import coil3.compose.AsyncImage
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
@@ -1641,12 +1643,39 @@ private fun AndroidWatchPageLayout(
             episodeNumber = uiState.currentEpisodeNumber,
             onDismiss = { commentsSheetOpen = false },
         )
-        WatchEpisodeDownloadSheet(
-            visible = downloadSheetOpen,
-            uiState = uiState,
-            isPremiumUser = isPremiumUser,
-            onDismiss = { downloadSheetOpen = false },
-        )
+        if (downloadSheetOpen) {
+            DownloadEpisodeDialog(
+                animeId = uiState.animeId,
+                episodeId = uiState.episodeData?.progress?.episodeId ?: "",
+                episodeNumber = uiState.currentEpisodeNumber,
+                anilistId = uiState.streamingAnilistId ?: uiState.episodeData?.anilistId ?: 0,
+                estimatedDurationSeconds = (uiState.episodeData?.progress?.duration ?: 1440.0).toLong(),
+                episodeDisplayTitle = uiState.episodeData?.title?.displayTitle ?: "Episode ${uiState.currentEpisodeNumber}",
+                coverImage = uiState.episodeData?.coverImage?.bestUrl ?: uiState.episodeData?.anime?.coverImage?.bestUrl,
+                infoService = com.r3ap3redit.anisurgex.AppComponent.infoService,
+                serverRepository = com.r3ap3redit.anisurgex.AppComponent.serverRepository,
+                onDismiss = { downloadSheetOpen = false },
+                onStartDownload = { server, subtitleLabels, audioLang, downloadFonts, headers, m3u8Url, preferBatchDub, subtitleTracks ->
+                    DownloadManager.startDownload(
+                        animeId = uiState.animeId,
+                        anilistId = uiState.streamingAnilistId ?: uiState.episodeData?.anilistId ?: 0,
+                        episodeNumber = uiState.currentEpisodeNumber,
+                        title = uiState.episodeData?.title?.displayTitle ?: "Episode ${uiState.currentEpisodeNumber}",
+                        coverImage = uiState.episodeData?.coverImage?.bestUrl ?: uiState.episodeData?.anime?.coverImage?.bestUrl,
+                        server = server,
+                        subtitleLabels = subtitleLabels,
+                        audioLang = audioLang,
+                        downloadFonts = downloadFonts,
+                        headers = headers,
+                        m3u8Url = m3u8Url,
+                        preferBatchDub = preferBatchDub,
+                        useParallelSegments = isPremiumUser,
+                        subtitleTracks = subtitleTracks,
+                    )
+                    downloadSheetOpen = false
+                }
+            )
+        }
     }
 }
 
@@ -1671,8 +1700,8 @@ private fun InlineServerSelector(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(Color(0xFF1A1A1A))
-            .padding(top = if (compactServerBar) 6.dp else 8.dp, bottom = if (compactServerBar) 6.dp else 8.dp),
+            .background(Color(0xFF0C0C12).copy(alpha = 0.95f))
+            .padding(top = if (compactServerBar) 8.dp else 10.dp, bottom = if (compactServerBar) 8.dp else 10.dp),
     ) {
         if (visibleServers.isEmpty() && subServers.isEmpty() && dubServers.isEmpty()) return@Column
 
@@ -1685,14 +1714,14 @@ private fun InlineServerSelector(
                     servers = visibleServers,
                     currentServerId = currentServerId,
                     onServerSelected = onServerSelected,
-                    modifier = Modifier.weight(1f).padding(start = if (compactServerBar) 8.dp else 12.dp),
+                    modifier = Modifier.weight(1f),
                 )
             } else {
                 Text(
                     text = "No ${activeLang.uppercase()} servers",
                     color = Color.White.copy(alpha = 0.45f),
-                    fontSize = 11.sp,
-                    modifier = Modifier.padding(start = 12.dp, end = 12.dp),
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp),
                 )
             }
         }
@@ -1719,18 +1748,32 @@ private fun ServerChipRow(
         ) {
             servers.forEach { server ->
                 val isSelected = server.id.equals(currentServerId, ignoreCase = true)
+                val chipShape = RoundedCornerShape(20.dp)
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(if (isSelected) Color(0xFF8B1520) else Color(0xFF333333))
+                        .clip(chipShape)
+                        .background(
+                            if (isSelected) {
+                                Brush.horizontalGradient(
+                                    listOf(Color(0xFF8B5CF6), Color(0xFF6366F1))
+                                )
+                            } else {
+                                SolidColor(Color.White.copy(alpha = 0.08f))
+                            }
+                        )
+                        .border(
+                            width = 1.dp,
+                            color = if (isSelected) Color.White.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.08f),
+                            shape = chipShape,
+                        )
                         .clickable { onServerSelected(server.id) }
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                        .padding(horizontal = 16.dp, vertical = 7.dp),
                 ) {
                     Text(
                         text = server.displayName,
-                        color = if (isSelected) Color.White else Color.White.copy(alpha = 0.8f),
-                        fontSize = 12.sp,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                        color = if (isSelected) Color.White else Color.White.copy(alpha = 0.85f),
+                        fontSize = 13.sp,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                     )
                 }
             }
@@ -1740,11 +1783,11 @@ private fun ServerChipRow(
             Box(
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
-                    .width(24.dp)
+                    .width(28.dp)
                     .matchParentSize()
                     .background(
                         Brush.horizontalGradient(
-                            colors = listOf(Color.Transparent, Color(0xFF1A1A1A)),
+                            colors = listOf(Color.Transparent, Color(0xFF0C0C12)),
                         )
                     )
             )
@@ -1882,18 +1925,15 @@ private fun WatchEpisodeActionButton(
     onClick: () -> Unit,
 ) {
     val activeProgress = progress?.takeIf { it in 0f..1f && it < 1f }
+    val buttonShape = RoundedCornerShape(20.dp)
     Box(
         modifier = modifier
-            .height(if (compact) 40.dp else 44.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .border(1.dp, AppColors.border.copy(alpha = 0.75f), RoundedCornerShape(12.dp))
+            .height(if (compact) 44.dp else 48.dp)
+            .clip(buttonShape)
+            .background(Color.White.copy(alpha = 0.07f))
+            .border(1.dp, Color.White.copy(alpha = 0.12f), buttonShape)
             .clickable(onClick = onClick),
     ) {
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .background(AppColors.surfaceVariant.copy(alpha = 0.55f)),
-        )
         activeProgress?.let { fraction ->
             Box(
                 modifier = Modifier
@@ -1910,21 +1950,21 @@ private fun WatchEpisodeActionButton(
         Row(
             modifier = Modifier
                 .matchParentSize()
-                .padding(horizontal = if (compact) 12.dp else 14.dp),
+                .padding(horizontal = if (compact) 14.dp else 16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = AppColors.accent,
-                modifier = Modifier.size(if (compact) 16.dp else 18.dp),
+                tint = Color(0xFFA78BFA),
+                modifier = Modifier.size(if (compact) 17.dp else 19.dp),
             )
             Spacer(Modifier.width(if (compact) 6.dp else 8.dp))
             Text(
                 text = label,
                 color = Color.White,
-                fontSize = if (compact) 12.sp else 13.sp,
+                fontSize = if (compact) 13.sp else 14.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -2571,11 +2611,11 @@ private fun EpisodeListHeader(
                 .onGloballyPositioned { coordinates ->
                     onAnchorPositioned(coordinates.size, coordinates.positionInRoot())
                 }
-                .clip(RoundedCornerShape(8.dp))
-                .border(1.dp, AppColors.border.copy(alpha = 0.65f), RoundedCornerShape(8.dp))
-                .background(AppColors.surface.copy(alpha = 0.85f))
+                .clip(RoundedCornerShape(16.dp))
+                .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(16.dp))
+                .background(Color.White.copy(alpha = 0.06f))
                 .clickable(enabled = canPickRange) { onPageDropdownClick() }
-                .padding(horizontal = 12.dp, vertical = if (compactMobile) 6.dp else 8.dp),
+                .padding(horizontal = 14.dp, vertical = 10.dp),
         ) {
             Row(
                 Modifier.fillMaxWidth(),
@@ -2588,9 +2628,9 @@ private fun EpisodeListHeader(
                         totalEpisodes <= episodesPerPage -> "$totalEpisodes episodes"
                         else -> "Episodes $currentPageStart–$rangeEnd · $totalEpisodes total"
                     },
-                    color = Color.White.copy(alpha = 0.9f),
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
+                    color = Color.White.copy(alpha = 0.95f),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
@@ -2598,28 +2638,35 @@ private fun EpisodeListHeader(
 
                 if (showLangSelector && onLangChange != null) {
                     val langLabel = currentLang.uppercase()
+                    val isDub = currentLang.lowercase() == "dub"
                     Box(
                         modifier = Modifier
                             .padding(start = 8.dp)
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(Color(0xFF333333))
-                            .clickable { onLangChange(if (currentLang.lowercase() == "dub") "sub" else "dub") }
-                            .padding(horizontal = 8.dp, vertical = 3.dp),
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(
+                                if (isDub) {
+                                    Brush.horizontalGradient(listOf(Color(0xFFF59E0B), Color(0xFFD97706)))
+                                } else {
+                                    Brush.horizontalGradient(listOf(Color(0xFF8B5CF6), Color(0xFF6366F1)))
+                                }
+                            )
+                            .clickable { onLangChange(if (isDub) "sub" else "dub") }
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
                             Text(
                                 text = langLabel,
                                 color = Color.White,
-                                fontSize = 10.sp,
+                                fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                             )
                             Icon(
                                 Icons.Default.KeyboardArrowDown,
                                 contentDescription = "Switch sub/dub",
-                                tint = Color.White.copy(alpha = 0.7f),
+                                tint = Color.White.copy(alpha = 0.85f),
                                 modifier = Modifier.size(14.dp),
                             )
                         }
@@ -2643,26 +2690,26 @@ private fun EpisodeListHeader(
 
         Row(
             Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(if (compactMobile) 8.dp else 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (compactMobile) 8.dp else 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = onSearchQueryChange,
-                modifier = Modifier.weight(1f).height(searchHeight),
+                modifier = Modifier.weight(1f).heightIn(min = 46.dp),
                 placeholder = {
                     Text(
                         "Search episode...",
-                        color = Color.White.copy(alpha = 0.4f),
-                        fontSize = if (compactMobile) 13.sp else 14.sp,
+                        color = Color.White.copy(alpha = 0.45f),
+                        fontSize = 13.sp,
                     )
                 },
                 leadingIcon = {
                     Icon(
                         Icons.Default.Search,
                         null,
-                        tint = Color.White.copy(alpha = 0.4f),
-                        modifier = Modifier.size(if (compactMobile) 18.dp else 20.dp),
+                        tint = Color(0xFFA78BFA),
+                        modifier = Modifier.size(18.dp),
                     )
                 },
                 trailingIcon = {
@@ -2671,37 +2718,39 @@ private fun EpisodeListHeader(
                             Icon(
                                 Icons.Default.Clear,
                                 null,
-                                tint = Color.White.copy(alpha = 0.5f),
+                                tint = Color.White.copy(alpha = 0.6f),
                                 modifier = Modifier.size(18.dp),
                             )
                         }
                     }
                 },
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = Color.White.copy(alpha = 0.2f),
-                    unfocusedBorderColor = Color.White.copy(alpha = 0.1f),
-                    focusedContainerColor = Color.Black,
-                    unfocusedContainerColor = Color.Black,
+                    focusedBorderColor = Color(0xFF8B5CF6).copy(alpha = 0.5f),
+                    unfocusedBorderColor = Color.White.copy(alpha = 0.10f),
+                    focusedContainerColor = Color(0xFF14141E),
+                    unfocusedContainerColor = Color(0xFF14141E),
                     focusedTextColor = Color.White,
                     unfocusedTextColor = Color.White,
-                    cursorColor = Color.White,
+                    cursorColor = Color(0xFF8B5CF6),
                 ),
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(16.dp),
                 singleLine = true,
             )
 
-            IconButton(
-                onClick = onSortClick,
+            Box(
                 modifier = Modifier
-                    .size(searchHeight)
-                    .clip(RoundedCornerShape(10.dp))
-                    .border(1.dp, AppColors.border, RoundedCornerShape(10.dp))
-                    .background(AppColors.surface),
+                    .size(46.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(16.dp))
+                    .background(Color.White.copy(alpha = 0.07f))
+                    .clickable(onClick = onSortClick),
+                contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = if (isAscending) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
                     contentDescription = if (isAscending) "Ascending" else "Descending",
-                    tint = AppColors.text,
+                    tint = Color.White,
+                    modifier = Modifier.size(20.dp),
                 )
             }
         }
@@ -2722,24 +2771,24 @@ private fun EpisodeListRow(
         (episodeProgress.currentTime / episodeProgress.duration).coerceIn(0.0, 1.0)
     } else 0.0
 
+    val cardShape = RoundedCornerShape(16.dp)
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(if (isSelected) Color(0xFF171717) else Color.White.copy(alpha = 0.05f))
-            .then(
-                if (isSelected) {
-                    Modifier.border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(12.dp))
-                } else {
-                    Modifier.border(1.dp, Color.White.copy(alpha = 0.05f), RoundedCornerShape(12.dp))
-                }
+            .clip(cardShape)
+            .background(if (isSelected) Color(0xFF1E1C2E) else Color.White.copy(alpha = 0.04f))
+            .border(
+                width = 1.dp,
+                color = if (isSelected) Color(0xFF8B5CF6).copy(alpha = 0.6f) else Color.White.copy(alpha = 0.07f),
+                shape = cardShape,
             )
-            .tvFocusableClick(shape = RoundedCornerShape(12.dp), onClick = onClick),
+            .tvFocusableClick(shape = cardShape, onClick = onClick),
     ) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 14.dp),
+                .padding(horizontal = 14.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -2748,15 +2797,15 @@ private fun EpisodeListRow(
                     model = thumbnail,
                     contentDescription = "Episode ${episode.number} Thumbnail",
                     modifier = Modifier
-                        .size(width = 96.dp, height = 48.dp)
-                        .clip(RoundedCornerShape(8.dp)),
+                        .size(width = 96.dp, height = 54.dp)
+                        .clip(RoundedCornerShape(12.dp)),
                     contentScale = ContentScale.Crop,
                 )
             } else {
                 Box(
                     Modifier
-                        .size(width = 96.dp, height = 48.dp)
-                        .clip(RoundedCornerShape(8.dp))
+                        .size(width = 96.dp, height = 54.dp)
+                        .clip(RoundedCornerShape(12.dp))
                         .background(Color.White.copy(alpha = 0.08f)),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -2771,7 +2820,7 @@ private fun EpisodeListRow(
 
             Column(
                 Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(5.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 val title =
                     episode.title ?: episode.titles?.filterNotNull()?.firstOrNull() ?: "Episode ${episode.number}"
@@ -2824,15 +2873,18 @@ private fun EpisodeListRow(
             if (isSelected) {
                 Box(
                     Modifier
-                        .size(30.dp)
-                        .background(Color.White.copy(alpha = 0.15f), CircleShape),
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(
+                            Brush.horizontalGradient(listOf(Color(0xFF8B5CF6), Color(0xFF6366F1)))
+                        ),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         Icons.Default.PlayArrow,
                         null,
                         tint = Color.White,
-                        modifier = Modifier.size(17.dp),
+                        modifier = Modifier.size(18.dp),
                     )
                 }
             }
@@ -2843,13 +2895,16 @@ private fun EpisodeListRow(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(3.dp)
-                    .background(Color.White.copy(alpha = 0.1f)),
+                    .background(Color.White.copy(alpha = 0.08f)),
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth(progressFraction.toFloat())
                         .height(3.dp)
-                        .background(Color(0xFFE50914)),
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(
+                            Brush.horizontalGradient(listOf(Color(0xFF8B5CF6), Color(0xFFC084FC)))
+                        ),
                 )
             }
         }
@@ -2858,16 +2913,34 @@ private fun EpisodeListRow(
 
 @Composable
 private fun WatchProgressBadge(text: String) {
+    val (bgColor, textColor, borderColor) = when (text.uppercase()) {
+        "IN PROGRESS" -> Triple(
+            Color(0xFF22C55E).copy(alpha = 0.15f),
+            Color(0xFF4ADE80),
+            Color(0xFF22C55E).copy(alpha = 0.35f)
+        )
+        "WATCHED" -> Triple(
+            Color(0xFF8B5CF6).copy(alpha = 0.15f),
+            Color(0xFFC084FC),
+            Color(0xFF8B5CF6).copy(alpha = 0.35f)
+        )
+        else -> Triple(
+            Color(0xFFF59E0B).copy(alpha = 0.15f),
+            Color(0xFFFBBF24),
+            Color(0xFFF59E0B).copy(alpha = 0.35f)
+        )
+    }
+
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(999.dp))
-            .background(Color.White.copy(alpha = 0.10f))
-            .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(999.dp))
+            .background(bgColor)
+            .border(1.dp, borderColor, RoundedCornerShape(999.dp))
             .padding(horizontal = 8.dp, vertical = 2.dp),
     ) {
         Text(
             text = text,
-            color = Color.White.copy(alpha = 0.78f),
+            color = textColor,
             fontSize = 9.sp,
             fontWeight = FontWeight.Bold,
         )
