@@ -83,25 +83,7 @@ fun Set<String>.isServerVisibleInSettings(server: ServerInfo): Boolean {
 fun List<ServerInfo>.excludingHidden(hiddenIds: Set<String>): List<ServerInfo> =
     if (hiddenIds.isEmpty()) this else filterNot { hiddenIds.hidesServer(it.id) }
 
-fun List<ServerInfo>.excludingUnsupportedPlatformServers(): List<ServerInfo> {
-    // Prefer native MPV/Exo on Desktop + Android TV — hide pure iframe/WebView sources
-    // so playback uses app player (captions, settings, D-pad chrome).
-    val hideWebView =
-        isDesktopPlatform || isAndroidTvPlatform
-    if (!hideWebView) return this
-    return filterNot { server ->
-        server.playerType == PlayerType.WEBVIEW ||
-            server.id.equals("megaplay", ignoreCase = true) ||
-            (
-                server.id.contains("flix", ignoreCase = true) &&
-                    (
-                        server.id.contains("-if", ignoreCase = true) ||
-                            server.id.contains("iframe", ignoreCase = true) ||
-                            server.label.contains("iframe", ignoreCase = true)
-                        )
-                )
-    }
-}
+fun List<ServerInfo>.excludingUnsupportedPlatformServers(): List<ServerInfo> = this
 
 /** Split catalog `sub_dub` rows into separate Sub vs Dub stream source ids (`base` and `base-dub`) for UI and priority. */
 fun ServerInfo.expandToSelectable(): List<ServerInfo> = when (type) {

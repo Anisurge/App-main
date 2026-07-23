@@ -810,10 +810,14 @@ class WatchViewModel(
         // ── WebView / iframe servers ─────────────────────────────────────────
         // Use the in-app player (MPV/Exo) whenever possible so captions + settings work.
         // Pure HTML embeds (Megaplay) only on phone; TV/Desktop auto-switch to a native source.
+        val isUserPinned = userPinnedStreamServer.equals(serverName, ignoreCase = true) ||
+            userPinnedStreamServer.equals(apiSource, ignoreCase = true)
+
         if (isMegaplay || meta?.playerType == com.r3ap3redit.anisurgex.data.models.PlayerType.WEBVIEW) {
-            val preferNativeOnly =
+            val preferNativeOnly = !isUserPinned && (
                 com.r3ap3redit.anisurgex.platform.isDesktopPlatform ||
                     com.r3ap3redit.anisurgex.platform.isAndroidTvPlatform
+            )
 
             if (isMegaplay) {
                 if (preferNativeOnly) {
@@ -863,12 +867,19 @@ class WatchViewModel(
                     tryNextServerAfterPlaybackFailure(currState.savedWatchPosition.coerceAtLeast(0.0))
                     return
                 } else {
-                    var embed = streamSection?.streams?.firstOrNull()?.embedUrl
+                    var embed = streamSection?.streams?.firstOrNull()?.resolvedEmbedUrl
+                        ?: streamSection?.streams?.firstOrNull()?.embedUrl
                         ?: streamSection?.streams?.firstOrNull()?.url?.takeIf {
                             it.startsWith("http", ignoreCase = true) && !isDirectPlayableMediaUrl(it)
                         }
                         ?: streamSection?.episodeId?.takeIf { it.startsWith("http", ignoreCase = true) }
                     if (embed != null) {
+                        if (com.r3ap3redit.anisurgex.platform.isDesktopPlatform) {
+                            println("[WatchVM] desktop embedUrl received for server=$serverName — auto-switching to next native server")
+                            failedAutoServersThisEpisode.add(serverName.lowercase())
+                            tryNextServerAfterPlaybackFailure(currState.savedWatchPosition.coerceAtLeast(0.0))
+                            return
+                        }
                         val lower = embed.lowercase()
                         if (lower.contains("flixcloud") || apiSource.contains("flix", ignoreCase = true)) {
                             embed += if (embed.contains("?")) "&a=${if (isDub) 1 else 0}" else "?a=${if (isDub) 1 else 0}"
@@ -1178,11 +1189,14 @@ class WatchViewModel(
                 } else {
                     emptyMap()
                 }
+                val embedBackupUrl = streamSection.streams.firstOrNull()?.resolvedEmbedUrl
+                    ?: streamSection.streams.firstOrNull()?.embedUrl
+                    ?: streamSection.episodeId?.takeIf { it.startsWith("http", ignoreCase = true) }
                 val finalStreamData = StreamingData(
                     sources = streamSection.streams.map {
                         val base = it.headers.asHttpHeaderMap()
-                        // flixcloud requires Origin+Referer on every segment; fill gaps if API omitted them.
-                        val headers = if (isFlixSource) flixDefaultHeaders + base else base
+                        val isFlixUrl = isFlixSource || it.url.contains("flixcloud") || it.url.contains("slopnet")
+                        val headers = if (isFlixUrl) flixDefaultHeaders + base else base
                         com.r3ap3redit.anisurgex.data.models.SourceData(
                             quality = it.quality,
                             url = it.url,
@@ -1192,6 +1206,7 @@ class WatchViewModel(
                     subtitles = subtitles,
                     intro = skipIntro,
                     outro = skipOutro,
+                    embedUrl = embedBackupUrl,
                 )
 
                 if (generation != streamLoadGeneration) return

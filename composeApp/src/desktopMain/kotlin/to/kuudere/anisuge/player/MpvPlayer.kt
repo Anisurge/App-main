@@ -414,10 +414,10 @@ internal class MpvPlayer(
             mpv.mpv_set_option_string(handle, "referrer", referer)
         }
 
-        // Apply other headers (like X-Requested-With, etc)
+        // Apply other headers (like Origin, X-Requested-With, etc)
         val headerStrings = headers.filterKeys { k -> !listOf("user-agent", "referer").contains(k.lowercase()) }
             .map { "${it.key}: ${it.value}" }
-            .joinToString(",")
+            .joinToString("\r\n")
         if (headerStrings.isNotEmpty()) {
             mpv.mpv_set_option_string(handle, "http-header-fields", headerStrings)
         }
@@ -1012,17 +1012,23 @@ internal class MpvPlayer(
         subAddJob = scope.launch(Dispatchers.IO) {
             var selectedAny = false
             subs.forEach { (url, _name, isDefault) ->
-                if (ctx == null) return@forEach
+                if (ctx != handle) return@forEach
                 val newFile = com.r3ap3redit.anisurgex.utils.SubtitleUtils.prepareSubtitleFile(
                     url,
                     config.headers,
                 )
+                if (ctx != handle) {
+                    newFile?.delete()
+                    return@forEach
+                }
                 if (newFile != null) {
                     val flag = if (isDefault) "select" else "auto"
-                    val r = lib?.mpv_command(
-                        handle,
-                        arrayOf("sub-add", newFile.absolutePath, flag, null),
-                    )
+                    val r = if (ctx == handle) {
+                        lib?.mpv_command(
+                            handle,
+                            arrayOf("sub-add", newFile.absolutePath, flag, null),
+                        )
+                    } else null
                     println("[MpvPlayer] sub-add [$flag] → $r ${newFile.absolutePath}")
                     if (isDefault || !selectedAny) {
                         selectedAny = true
@@ -1036,7 +1042,7 @@ internal class MpvPlayer(
                     println("[MpvPlayer] prepareSubtitle failed for ${url.take(80)}")
                 }
             }
-            if (selectedAny) {
+            if (selectedAny && ctx == handle) {
                 mpv.mpv_set_property_string(handle, "sub-visibility", "yes")
                 // Prefer explicit default; fall back to first external track.
                 mpv.mpv_set_property_string(handle, "sid", "auto")

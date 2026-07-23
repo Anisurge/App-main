@@ -78,9 +78,12 @@ data class StreamInfo(
     val quality: String? = null,
     val headers: StreamHeaders? = null,
     val subtitles: List<StreamSubtitle> = emptyList(),
-    /** Embed/iframe page URL — set when the source returns a player page rather than a direct media URL. */
-    val embedUrl: String? = null,
-)
+    @SerialName("embedUrl") val embedUrl: String? = null,
+    @SerialName("embed_url") val embedUrlSnake: String? = null,
+) {
+    val resolvedEmbedUrl: String?
+        get() = embedUrl?.takeIf { it.isNotBlank() } ?: embedUrlSnake?.takeIf { it.isNotBlank() }
+}
 
 @Serializable
 data class StreamHeaders(

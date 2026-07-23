@@ -34,35 +34,13 @@ actual fun WebViewVideoPlayerSurface(
     LaunchedEffect(embedUrl) {
         state.isBuffering = false
         state.isPlaying = false
-        state.error =
-            "Embed/iframe servers are not available on desktop. " +
-                "Open the server menu and pick Suzu, AnimePahe, or another direct stream."
+        state.error = null
+        onFinished?.invoke()
     }
 
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(Color.Black),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier.padding(32.dp),
-        ) {
-            Text(
-                text = "Embed servers need a browser player",
-                color = Color.White,
-                style = MaterialTheme.typography.titleMedium,
-                textAlign = TextAlign.Center,
-            )
-            Text(
-                text = "Desktop Anisurge plays direct streams only (mpv).\n" +
-                    "Switch server in the player menu — Megaplay / iframe sources are hidden on desktop.",
-                color = Color.White.copy(alpha = 0.7f),
-                style = MaterialTheme.typography.bodyMedium,
-                textAlign = TextAlign.Center,
-            )
-        }
-    }
+    )
 }

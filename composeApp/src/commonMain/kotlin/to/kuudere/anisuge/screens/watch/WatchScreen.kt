@@ -4767,35 +4767,22 @@ private fun shouldUseLocalStreamProxy(url: String, apiServer: String = ""): Bool
     val lower = url.substringBefore('#').lowercase()
     val path = lower.substringBefore('?')
     val host = lower.substringAfter("://", "").substringBefore('/')
-    // Anikage: clean Cloudflare HLS on prox.anikage.cc — play direct with Referer/Origin via
-    // mpv/Media3 headers. Routing through LocalStreamProxy made mpv fail open
-    // ("Failed to open …/playlist.m3u8") and thrash anikage ↔ anikage-dub.
     if (HlsPngTsStrip.isAnikageHlsHost(url) ||
         apiServer.equals("anikage", ignoreCase = true) ||
         apiServer.startsWith("anikage", ignoreCase = true)
     ) {
         return false
     }
-    // Anitaku segments live on ibyteimg.com (disguised PNG+TS CDN), but the master
-    // playlist is on vivibebe.site / workers.dev — route the master through the proxy
-    // so segment stripping applies to every HLS fragment request.
+    val isFlixLike = apiServer.startsWith("flix", ignoreCase = true) || host.contains("flixcloud") || host.contains("slopnet")
     val isAnitakuLike = apiServer.startsWith("anitaku", ignoreCase = true)
-    // anikoto-m3 / aniko-sc: mewstream master + lookaround segments with fake extensions
-    // that ignore HTTP Range — proxy rewrites playlists and full-fetches segments so live
-    // playback does not glitch (downloaded remux already played clean).
-    // flixcloud JWT is IP+Origin bound — always proxy so Referer/Origin hit every segment.
-    return host.contains("flixcloud.cc") ||
-            host.contains("fetch.flixcloud") ||
-            host.contains("flixcloud") ||
-            apiServer.equals("flix", ignoreCase = true) ||
-            apiServer.startsWith("flix", ignoreCase = true) ||
-            HlsPngTsStrip.isDisguisedTsCdnHost(url) ||
+    return HlsPngTsStrip.isDisguisedTsCdnHost(url) ||
             HlsPngTsStrip.isVibeplayerHlsHost(url) ||
             HlsPngTsStrip.isNekostreamHlsHost(url) ||
             HlsPngTsStrip.isMewstreamHlsHost(url) ||
             HlsPngTsStrip.isLookaroundSegmentHost(url) ||
             HlsPngTsStrip.isAnikotoFamilyServer(apiServer) ||
             ProgressiveStreamAccel.shouldAccelerate(url) ||
+            isFlixLike ||
             isAnitakuLike ||
             path.endsWith(".jpg") ||
             path.endsWith(".jpeg")
