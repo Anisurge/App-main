@@ -816,18 +816,7 @@ class WatchViewModel(
             userPinnedStreamServer.equals(apiSource, ignoreCase = true)
 
         if (isMegaplay || meta?.playerType == com.r3ap3redit.anisurgex.data.models.PlayerType.WEBVIEW) {
-            val preferNativeOnly = !isUserPinned && (
-                com.r3ap3redit.anisurgex.platform.isDesktopPlatform ||
-                    com.r3ap3redit.anisurgex.platform.isAndroidTvPlatform
-            )
-
             if (isMegaplay) {
-                if (preferNativeOnly || com.r3ap3redit.anisurgex.platform.isDesktopPlatform) {
-                    println("[WatchVM] skip megaplay embed on desktop — auto next native server")
-                    failedAutoServersThisEpisode.add(serverName.lowercase())
-                    tryNextServerAfterPlaybackFailure(currState.savedWatchPosition.coerceAtLeast(0.0))
-                    return
-                }
                 val lang = if (isDub) "dub" else "sub"
                 val resume = currState.savedWatchPosition.coerceAtLeast(0.0).toInt()
                 val iframeUrl =
@@ -855,7 +844,8 @@ class WatchViewModel(
                 if (!coroutineContext.isActive || generation != streamLoadGeneration) return
                 val streamSection = if (isDub) response?.dub else response?.sub
                     ?: response?.sub ?: response?.dub
-                val direct = streamSection?.streams.orEmpty().filter { stream ->
+                val isFlixServer = apiSource.contains("flix", ignoreCase = true) || serverName.contains("flix", ignoreCase = true)
+                val direct = if (isFlixServer) emptyList() else streamSection?.streams.orEmpty().filter { stream ->
                     isDirectPlayableMediaUrl(stream.url)
                 }
                 if (direct.isNotEmpty()) {
@@ -863,11 +853,6 @@ class WatchViewModel(
                     DebugCaptureManager.log("WatchVM", "webview→native server=$serverName", "info")
                     useNativePlayer = true
                     // Fall through to MPV path (same getVideoStream will run again — acceptable).
-                } else if (preferNativeOnly) {
-                    println("[WatchVM] skip pure WEBVIEW server=$serverName — auto next")
-                    failedAutoServersThisEpisode.add(serverName.lowercase())
-                    tryNextServerAfterPlaybackFailure(currState.savedWatchPosition.coerceAtLeast(0.0))
-                    return
                 } else {
                     var embed = streamSection?.streams?.firstOrNull()?.resolvedEmbedUrl
                         ?: streamSection?.streams?.firstOrNull()?.embedUrl
@@ -876,12 +861,6 @@ class WatchViewModel(
                         }
                         ?: streamSection?.episodeId?.takeIf { it.startsWith("http", ignoreCase = true) }
                     if (embed != null) {
-                        if (com.r3ap3redit.anisurgex.platform.isDesktopPlatform) {
-                            println("[WatchVM] desktop embedUrl received for server=$serverName — auto-switching to next native server")
-                            failedAutoServersThisEpisode.add(serverName.lowercase())
-                            tryNextServerAfterPlaybackFailure(currState.savedWatchPosition.coerceAtLeast(0.0))
-                            return
-                        }
                         val lower = embed.lowercase()
                         if (lower.contains("flixcloud") || apiSource.contains("flix", ignoreCase = true)) {
                             embed += if (embed.contains("?")) "&a=${if (isDub) 1 else 0}" else "?a=${if (isDub) 1 else 0}"
@@ -912,11 +891,6 @@ class WatchViewModel(
                 throw e
             } catch (e: Exception) {
                 println("[WatchVM] webview probe error server=$serverName: ${e.message}")
-                if (preferNativeOnly || !useNativePlayer) {
-                    failedAutoServersThisEpisode.add(serverName.lowercase())
-                    tryNextServerAfterPlaybackFailure(currState.savedWatchPosition.coerceAtLeast(0.0))
-                    return
-                }
             }
             if (!useNativePlayer) return
             // else: fall through to normal MPV path

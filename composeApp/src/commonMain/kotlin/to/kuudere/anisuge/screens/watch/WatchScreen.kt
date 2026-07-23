@@ -3186,54 +3186,214 @@ fun WatchVideoPlayer(
                 }
             }
 
-            com.r3ap3redit.anisurgex.player.WebViewVideoPlayerSurface(
-                embedUrl = embedUrl,
-                state = embedPlayerState,
-                modifier = Modifier.fillMaxSize(),
-                headers = null,
-                onFinished = {
-                    val rawPos = if (embedPlayerState.position >= 5.0) embedPlayerState.position
-                    else maxOf(embedWallClockPosition, embedPlayerState.peakPlaybackPosition)
-                    val rawDur = maxOf(embedPlayerState.duration, embedPlayerState.peakPlaybackDuration)
-                        .takeIf { it > 0 }
-                    // Force a completion-ratio progress save so flix-if/embeds still grant berries
-                    // even when duration never arrived (estimated) or position stalled near the end.
-                    val completeDur = when {
-                        rawDur != null && rawDur > 0 -> rawDur
-                        rawPos > 0 -> rawPos / 0.90
-                        else -> 120.0
-                    }
-                    val completePos = maxOf(rawPos, completeDur * 0.92)
-                    viewModel.flushWatchProgress(
-                        completePos,
-                        completeDur,
-                        uiState.targetLang ?: "sub",
-                    )
-                    val anime = uiState.episodeData?.anime
-                    viewModel.markEpisodeWatched(
-                        anilistId = anime?.anilistId ?: uiState.episodeData?.anilistId,
-                        malId = anime?.malId ?: uiState.episodeData?.malId,
-                        totalEpisodes = anime?.epCount,
-                    )
-                    if (uiState.sleepAfterEpisode) {
-                        embedPlayerState.pauseRequested = true
-                        viewModel.setSleepAfterEpisode(false)
-                        embedPlayerState.indicatorText = "Sleep timer finished"
-                    } else {
-                        viewModel.tryAutoAdvanceToNextEpisode(
+            Box(modifier = modifier.fillMaxSize().background(Color.Black)) {
+                com.r3ap3redit.anisurgex.player.WebViewVideoPlayerSurface(
+                    embedUrl = embedUrl,
+                    state = embedPlayerState,
+                    modifier = Modifier.fillMaxSize(),
+                    headers = null,
+                    onFinished = {
+                        val rawPos = if (embedPlayerState.position >= 5.0) embedPlayerState.position
+                        else maxOf(embedWallClockPosition, embedPlayerState.peakPlaybackPosition)
+                        val rawDur = maxOf(embedPlayerState.duration, embedPlayerState.peakPlaybackDuration)
+                            .takeIf { it > 0 }
+                        val completeDur = when {
+                            rawDur != null && rawDur > 0 -> rawDur
+                            rawPos > 0 -> rawPos / 0.90
+                            else -> 120.0
+                        }
+                        val completePos = maxOf(rawPos, completeDur * 0.92)
+                        viewModel.flushWatchProgress(
                             completePos,
                             completeDur,
-                            maxOf(embedPlayerState.peakPlaybackPosition, completePos),
-                            embedPlayerState.lastUserSeekAtMs,
+                            uiState.targetLang ?: "sub",
+                        )
+                        val anime = uiState.episodeData?.anime
+                        viewModel.markEpisodeWatched(
+                            anilistId = anime?.anilistId ?: uiState.episodeData?.anilistId,
+                            malId = anime?.malId ?: uiState.episodeData?.malId,
+                            totalEpisodes = anime?.epCount,
+                        )
+                        if (uiState.sleepAfterEpisode) {
+                            embedPlayerState.pauseRequested = true
+                            viewModel.setSleepAfterEpisode(false)
+                            embedPlayerState.indicatorText = "Sleep timer finished"
+                        } else {
+                            viewModel.tryAutoAdvanceToNextEpisode(
+                                completePos,
+                                completeDur,
+                                maxOf(embedPlayerState.peakPlaybackPosition, completePos),
+                                embedPlayerState.lastUserSeekAtMs,
+                            )
+                        }
+                    },
+                )
+
+                // Top Bar overlay for embed player (Close button + Settings gear + Server pill)
+                val embedServerLabel = viewModel.getServerInfo(uiState.currentServer)?.label
+                    ?: uiState.currentServer.takeIf { it.isNotBlank() }
+                Row(
+                    Modifier
+                        .align(Alignment.TopStart)
+                        .fillMaxWidth()
+                        .windowInsetsPadding(WindowInsets.safeDrawing)
+                        .padding(horizontal = 10.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconButton(onClick = onBack, modifier = Modifier.size(36.dp)) {
+                        Icon(
+                            Icons.Default.Close,
+                            contentDescription = "Close",
+                            tint = Color.White.copy(alpha = 0.92f),
+                            modifier = Modifier.size(20.dp),
                         )
                     }
-                },
-            )
+                    if (embedServerLabel != null) {
+                        Spacer(Modifier.width(8.dp))
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(Color.Black.copy(alpha = 0.65f))
+                                .clickable { viewModel.toggleSettingsOverlay() }
+                                .padding(horizontal = 12.dp, vertical = 6.dp)
+                        ) {
+                            Text(embedServerLabel, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                    Spacer(Modifier.weight(1f))
+                    IconButton(onClick = { viewModel.toggleSettingsOverlay() }, modifier = Modifier.size(36.dp)) {
+                        Icon(
+                            Icons.Default.Settings,
+                            contentDescription = "Settings",
+                            tint = Color.White.copy(alpha = 0.85f),
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                    com.r3ap3redit.anisurgex.platform.WindowManagementButtons(
+                        onClose = onExit,
+                        flat = true,
+                    )
+                }
 
+                AnimatedWatchSettingsOverlay(visible = uiState.showSettingsOverlay) {
+                    val servers = uiState.servers
+                    SettingsOverlay(
+                        uiState = uiState,
+                        servers = servers,
+                        onDismiss = { viewModel.toggleSettingsOverlay() },
+                        onQualitySelected = { viewModel.setQuality(it) },
+                        onSubtitleSelected = { url ->
+                            val selectedSub = uiState.availableSubtitles.firstOrNull { it.url == url }
+                            val lang = selectedSub?.title ?: selectedSub?.resolvedLang
+                            viewModel.setSubtitle(url, lang)
+                        },
+                        onServerSelected = { serverLabel ->
+                            val currentSub = uiState.availableSubtitles.firstOrNull { it.url == uiState.currentSubtitleUrl }
+                            viewModel.changeServerWithState(
+                                newServer = serverLabel,
+                                position = uiState.savedWatchPosition,
+                                targetAudioLang = uiState.targetLang,
+                                targetSubtitleLang = currentSub?.title ?: currentSub?.resolvedLang,
+                                targetSubtitleLangCode = currentSub?.language ?: currentSub?.lang,
+                            )
+                        },
+                        onSpeedSelected = { viewModel.setSpeed(it) },
+                        onCycleAudio = { },
+                        audioTracks = emptyList(),
+                        selectedAudioTrack = null,
+                        onAudioTrackSelected = { },
+                        subtitleTracks = emptyList(),
+                        selectedSubtitleTrack = null,
+                        onSubtitleTrackSelected = { },
+                        onSubtitleSizeSelected = { viewModel.setSubtitleSize(it) },
+                        onWatchlistStatusSelected = { folder -> viewModel.updateWatchlistStatus(folder) },
+                        onAutoPlayToggle = { viewModel.setAutoPlay(it) },
+                        onAutoNextToggle = { viewModel.setAutoNext(it) },
+                        onAutoSkipIntroToggle = { viewModel.setAutoSkipIntro(it) },
+                        onAutoSkipOutroToggle = { viewModel.setAutoSkipOutro(it) },
+                        onVideoScaleModeSelected = { viewModel.setVideoScaleMode(it) },
+                        onPlayerEnhancementsChanged = viewModel::setSessionPlayerEnhancements,
+                        onPlayerUtilitiesChanged = viewModel::setSessionPlayerUtilities,
+                        onScreenshot = { },
+                        onSleepTimerChanged = viewModel::setSleepTimer,
+                        onSleepAfterEpisodeChanged = viewModel::setSleepAfterEpisode,
+                    )
+                }
+            }
         }
 
         val currentUrl = uiState.availableQualities.find { it.first == uiState.currentQuality }?.second
             ?: uiState.availableQualities.firstOrNull()?.second
+
+        if (embedUrl == null && currentUrl == null) {
+            val serverLabel = viewModel.getServerInfo(uiState.currentServer)?.label
+                ?: uiState.currentServer.takeIf { it.isNotBlank() } ?: "Server"
+            val episodeTitle = buildString {
+                val name = uiState.episodeData?.anime?.resolveDisplayTitle().orEmpty()
+                if (name.isNotBlank()) append(name)
+                if (uiState.currentEpisodeNumber > 0) {
+                    if (isNotEmpty()) append("  ·  ")
+                    append("Episode ${uiState.currentEpisodeNumber}")
+                }
+            }.ifBlank { null }
+
+            Box(modifier = modifier.fillMaxSize()) {
+                WatchLoadingChrome(
+                    message = "Stream failed to load for $serverLabel",
+                    detail = "Tap settings gear or close button to switch servers",
+                    onBack = onBack,
+                    onExit = onExit,
+                    showSettings = true,
+                    onSettings = { viewModel.toggleSettingsOverlay() },
+                    serverLabel = serverLabel,
+                    episodeTitle = episodeTitle,
+                )
+                AnimatedWatchSettingsOverlay(visible = uiState.showSettingsOverlay) {
+                    val servers = uiState.servers
+                    SettingsOverlay(
+                        uiState = uiState,
+                        servers = servers,
+                        onDismiss = { viewModel.toggleSettingsOverlay() },
+                        onQualitySelected = { viewModel.setQuality(it) },
+                        onSubtitleSelected = { url ->
+                            val selectedSub = uiState.availableSubtitles.firstOrNull { it.url == url }
+                            val lang = selectedSub?.title ?: selectedSub?.resolvedLang
+                            viewModel.setSubtitle(url, lang)
+                        },
+                        onServerSelected = { newServerLabel ->
+                            val currentSub = uiState.availableSubtitles.firstOrNull { it.url == uiState.currentSubtitleUrl }
+                            viewModel.changeServerWithState(
+                                newServer = newServerLabel,
+                                position = uiState.savedWatchPosition,
+                                targetAudioLang = uiState.targetLang,
+                                targetSubtitleLang = currentSub?.title ?: currentSub?.resolvedLang,
+                                targetSubtitleLangCode = currentSub?.language ?: currentSub?.lang,
+                            )
+                        },
+                        onSpeedSelected = { viewModel.setSpeed(it) },
+                        onCycleAudio = { },
+                        audioTracks = emptyList(),
+                        selectedAudioTrack = null,
+                        onAudioTrackSelected = { },
+                        subtitleTracks = emptyList(),
+                        selectedSubtitleTrack = null,
+                        onSubtitleTrackSelected = { },
+                        onSubtitleSizeSelected = { viewModel.setSubtitleSize(it) },
+                        onWatchlistStatusSelected = { folder -> viewModel.updateWatchlistStatus(folder) },
+                        onAutoPlayToggle = { viewModel.setAutoPlay(it) },
+                        onAutoNextToggle = { viewModel.setAutoNext(it) },
+                        onAutoSkipIntroToggle = { viewModel.setAutoSkipIntro(it) },
+                        onAutoSkipOutroToggle = { viewModel.setAutoSkipOutro(it) },
+                        onVideoScaleModeSelected = { viewModel.setVideoScaleMode(it) },
+                        onPlayerEnhancementsChanged = viewModel::setSessionPlayerEnhancements,
+                        onPlayerUtilitiesChanged = viewModel::setSessionPlayerUtilities,
+                        onScreenshot = { },
+                        onSleepTimerChanged = viewModel::setSleepTimer,
+                        onSleepAfterEpisodeChanged = viewModel::setSleepAfterEpisode,
+                    )
+                }
+            }
+        }
 
         if (embedUrl == null && currentUrl != null) {
             // Get headers from the matching source in streamingData
