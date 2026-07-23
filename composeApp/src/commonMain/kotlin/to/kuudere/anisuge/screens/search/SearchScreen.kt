@@ -117,22 +117,15 @@ fun SearchScreen(
                     horizontalArrangement = Arrangement.spacedBy(itemSpacing),
                     verticalArrangement = Arrangement.spacedBy(itemSpacing)
                 ) {
-                    // 1. Top Bar & Window controls
+                    // 1. Window controls for desktop
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(bottom = 4.dp),
+                                .padding(bottom = 2.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            horizontalArrangement = Arrangement.End
                         ) {
-                            Text(
-                                text = strings.search,
-                                color = AppColors.text,
-                                fontSize = if (isSmall) 24.sp else 28.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = (-0.5).sp
-                            )
                             com.r3ap3redit.anisurgex.platform.WindowManagementButtons(
                                 onClose = onExit,
                                 modifier = Modifier.padding(top = 4.dp)

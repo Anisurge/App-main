@@ -74,8 +74,8 @@ actual fun LiquidGlassBottomBar(
     ) {
         Box(
             modifier = Modifier
-                .widthIn(max = 310.dp)
-                .height(56.dp)
+                .widthIn(max = 340.dp)
+                .height(64.dp)
                 .shadow(
                     elevation = 20.dp,
                     shape = navShape,
@@ -107,11 +107,11 @@ actual fun LiquidGlassBottomBar(
                     shape = navShape,
                 )
                 .focusGroup()
-                .padding(horizontal = 5.dp, vertical = 4.dp),
+                .padding(horizontal = 6.dp, vertical = 5.dp),
             contentAlignment = Alignment.Center
         ) {
             Row(
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 tabs.forEachIndexed { index, tab ->
@@ -147,14 +147,14 @@ private fun BlurNavIcon(
     )
 
     val animatedScale by animateFloatAsState(
-        targetValue = if (isSelected) 1.05f else 1f,
+        targetValue = if (isSelected) 1.06f else 1f,
         animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
         label = "dockScale"
     )
 
     Box(
         modifier = modifier
-            .size(46.dp)
+            .size(52.dp)
             .graphicsLayer {
                 scaleX = animatedScale
                 scaleY = animatedScale
@@ -165,11 +165,11 @@ private fun BlurNavIcon(
         contentAlignment = Alignment.Center
     ) {
         when (tabIndex) {
-            0 -> DockHomeIcon(tint = animatedTint, modifier = Modifier.size(24.dp))
-            1 -> DockCalendarIcon(tint = animatedTint, modifier = Modifier.size(24.dp))
-            2 -> DockSearchIcon(tint = animatedTint, modifier = Modifier.size(24.dp))
-            3 -> DockBookmarkIcon(tint = animatedTint, modifier = Modifier.size(24.dp))
-            else -> DockGearIcon(tint = animatedTint, modifier = Modifier.size(24.dp))
+            0 -> DockHomeIcon(tint = animatedTint, modifier = Modifier.size(26.dp))
+            1 -> DockCalendarIcon(tint = animatedTint, modifier = Modifier.size(26.dp))
+            2 -> DockSearchIcon(tint = animatedTint, modifier = Modifier.size(26.dp))
+            3 -> DockBookmarkIcon(tint = animatedTint, modifier = Modifier.size(26.dp))
+            else -> DockGearIcon(tint = animatedTint, modifier = Modifier.size(26.dp))
         }
     }
 }

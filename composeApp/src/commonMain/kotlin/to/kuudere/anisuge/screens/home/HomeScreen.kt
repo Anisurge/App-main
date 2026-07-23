@@ -412,18 +412,13 @@ fun HomeScreen(
                             AnimatedContent(
                                 targetState = currentTab,
                                 transitionSpec = {
-                                    val toIndex = AnisugTab.entries.indexOf(targetState)
-                                    val fromIndex = AnisugTab.entries.indexOf(initialState)
-                                    val goingDown = toIndex > fromIndex
-                                    val slideOffset = { size: Int -> if (goingDown) size / 10 else -(size / 10) }
-                                    val slideOutOffset = { size: Int -> if (goingDown) -(size / 14) else size / 14 }
-                                    (slideInVertically(tween(240)) { slideOffset(it) } + fadeIn(tween(210)) + scaleIn(
+                                    (fadeIn(tween(220, easing = FastOutSlowInEasing)) + scaleIn(
                                         initialScale = 0.985f,
-                                        animationSpec = tween(240),
+                                        animationSpec = tween(220, easing = FastOutSlowInEasing),
                                     )).togetherWith(
-                                        slideOutVertically(tween(180)) { slideOutOffset(it) } + fadeOut(tween(140)) + scaleOut(
-                                            targetScale = 0.992f,
-                                            animationSpec = tween(180),
+                                        fadeOut(tween(150, easing = FastOutSlowInEasing)) + scaleOut(
+                                            targetScale = 0.995f,
+                                            animationSpec = tween(150, easing = FastOutSlowInEasing),
                                         )
                                     )
                                 }
@@ -502,20 +497,15 @@ fun HomeScreen(
                         AnimatedContent(
                             targetState = currentTab,
                             transitionSpec = {
-                                val toIndex = AnisugTab.entries.indexOf(targetState)
-                                val fromIndex = AnisugTab.entries.indexOf(initialState)
-                                val goingRight = toIndex > fromIndex
-                                val enter =
-                                    slideInHorizontally(tween(240)) { if (goingRight) it / 5 else -(it / 5) } + fadeIn(tween(210)) + scaleIn(
-                                        initialScale = 0.985f,
-                                        animationSpec = tween(240),
+                                (fadeIn(tween(220, easing = FastOutSlowInEasing)) + scaleIn(
+                                    initialScale = 0.985f,
+                                    animationSpec = tween(220, easing = FastOutSlowInEasing),
+                                )).togetherWith(
+                                    fadeOut(tween(150, easing = FastOutSlowInEasing)) + scaleOut(
+                                        targetScale = 0.995f,
+                                        animationSpec = tween(150, easing = FastOutSlowInEasing),
                                     )
-                                val exit =
-                                    slideOutHorizontally(tween(170)) { if (goingRight) -(it / 8) else it / 8 } + fadeOut(tween(130)) + scaleOut(
-                                        targetScale = 0.992f,
-                                        animationSpec = tween(170),
-                                    )
-                                enter.togetherWith(exit)
+                                )
                             }
                         ) { tab ->
                             TabContent(

@@ -1,6 +1,7 @@
 package com.r3ap3redit.anisurgex.screens.watchlist
 
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.*
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -9,38 +10,46 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.*
+import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil3.compose.AsyncImage
-
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.PopupProperties
 import com.r3ap3redit.anisurgex.data.models.AnimeItem
 import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.ui.AnimeCard
 import com.r3ap3redit.anisurgex.ui.OfflineState
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun WatchlistScreen(
     viewModel: WatchlistViewModel,
@@ -53,11 +62,11 @@ fun WatchlistScreen(
     )
     val selectedList = normalizeLibraryFolder(state.selectedFolder)
     var searchQuery by remember { mutableStateOf(state.searchQuery) }
-    var expandedFilters by remember { mutableStateOf(false) }
+    var showFilterSheet by remember { mutableStateOf(false) }
 
-    com.r3ap3redit.anisurgex.platform.PlatformBackHandler(enabled = expandedFilters || searchQuery.isNotEmpty() || selectedList != "ALL") {
-        if (expandedFilters) {
-            expandedFilters = false
+    com.r3ap3redit.anisurgex.platform.PlatformBackHandler(enabled = showFilterSheet || searchQuery.isNotEmpty() || selectedList != "ALL") {
+        if (showFilterSheet) {
+            showFilterSheet = false
         } else if (searchQuery.isNotEmpty()) {
             searchQuery = ""
             viewModel.onSearchQueryChange("")
@@ -78,492 +87,696 @@ fun WatchlistScreen(
     val droppedList = state.items.filter { it.folder == "DROPPED" }
     val completedList = state.items.filter { it.folder == "COMPLETED" }
 
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val isDesktop = maxWidth >= 800.dp
-        val isSmall = maxWidth < 600.dp
-        val screenHeight = maxHeight
+    BoxWithConstraints(Modifier.fillMaxSize().background(AppColors.background)) {
+        val isSmall = maxWidth < 800.dp
+        val columns = if (isSmall) GridCells.Fixed(3) else GridCells.Adaptive(minSize = 160.dp)
+        val hPadding = if (isSmall) 14.dp else 24.dp
+        val itemSpacing = if (isSmall) 12.dp else 16.dp
+        val showOffline = state.isOffline && state.items.isEmpty()
 
-        Column(
-            Modifier
-                .fillMaxSize()
-                .background(AppColors.background),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            if (isDesktop) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 4.dp, end = 8.dp),
-                    horizontalArrangement = Arrangement.End,
-                ) {
-                    com.r3ap3redit.anisurgex.platform.WindowManagementButtons(onClose = onExit)
+        if (showOffline) {
+            OfflineState(onRetry = { viewModel.onFolderChange(state.selectedFolder) }, isLoading = state.isLoading)
+        } else {
+            val listState = rememberLazyGridState()
+
+            val endReached by remember {
+                derivedStateOf {
+                    val lastVisibleItem = listState.layoutInfo.visibleItemsInfo.lastOrNull()
+                    lastVisibleItem?.index != 0 && lastVisibleItem?.index == listState.layoutInfo.totalItemsCount - 1
                 }
             }
-            val searchOptionsBlock = @Composable { modifier: Modifier ->
-                Column(
-                    modifier = modifier
-                ) {
-                    if (isDesktop) {
-                        // Desktop: pill search + quiet clear
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .height(42.dp)
-                                    .weight(1f)
-                                    .background(Color.White.copy(alpha = 0.04f), RoundedCornerShape(999.dp))
-                                    .padding(horizontal = 16.dp),
-                                contentAlignment = Alignment.CenterStart
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(
-                                        Icons.Default.Search,
-                                        contentDescription = null,
-                                        tint = AppColors.textDim,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(Modifier.width(10.dp))
-                                    androidx.compose.foundation.text.BasicTextField(
-                                        value = searchQuery,
-                                        onValueChange = { searchQuery = it },
-                                        textStyle = androidx.compose.ui.text.TextStyle(
-                                            color = AppColors.text,
-                                            fontSize = 14.sp
-                                        ),
-                                        singleLine = true,
-                                        cursorBrush = androidx.compose.ui.graphics.SolidColor(AppColors.accent),
-                                        modifier = Modifier.weight(1f),
-                                        decorationBox = { innerTextField ->
-                                            if (searchQuery.isEmpty()) {
-                                                Text("Search", color = AppColors.textDim, fontSize = 14.sp)
-                                            }
-                                            innerTextField()
-                                        }
-                                    )
-                                }
-                            }
 
-                            IconButton(
-                                onClick = {
-                                    searchQuery = ""
-                                    expandedFilters = false
-                                    viewModel.resetAllFilters()
-                                },
-                                modifier = Modifier
-                                    .size(42.dp)
-                                    .clip(RoundedCornerShape(999.dp))
-                                    .background(Color.White.copy(alpha = 0.04f)),
-                            ) {
-                                Icon(Icons.Default.Delete, contentDescription = "Clear", tint = AppColors.textDim, modifier = Modifier.size(18.dp))
-                            }
-                        }
+            LaunchedEffect(endReached) {
+                if (endReached) {
+                    viewModel.loadMore()
+                }
+            }
 
-                        Spacer(Modifier.height(12.dp))
-
-                        // Filters — quieter spacing
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            AdvancedFilterDropdown(
-                                label = "Genre",
-                                value = state.selectedGenres.joinToString(", ").ifBlank { null },
-                                hint = "Any genre",
-                                options = listOf(
-                                    "Action", "Adventure", "Comedy", "Drama", "Fantasy", "Horror",
-                                    "Mystery", "Romance", "Sci-Fi", "Slice of Life", "Sports",
-                                    "Supernatural", "Thriller", "Ecchi", "Harem", "Isekai", "Mecha",
-                                    "Music", "Psychological", "School", "Military", "Historical",
-                                    "Demons", "Magic", "Vampire", "Hentai"
-                                ),
-                                onOptionSelected = { viewModel.onGenreToggle(it) },
-                                icon = Icons.Default.Style,
-                                modifier = Modifier.weight(1f),
-                                multiSelect = true,
-                                onClear = { viewModel.clearGenres() }
-                            )
-                            AdvancedFilterDropdown(
-                                "Sorting",
-                                if (state.sort == "Recently Updated") null else state.sort,
-                                "Recently Updated",
-                                listOf("Recently Updated", "Score", "Popularity", "Year", "Episodes"),
-                                { viewModel.updateFilters(newSort = it) },
-                                Icons.AutoMirrored.Filled.Sort,
-                                Modifier.weight(1f),
-                                onClear = { viewModel.updateFilters(newSort = "Recently Updated") }
-                            )
-                            AdvancedFilterDropdown(
-                                "Format",
-                                if (state.format == "All formats") null else state.format,
-                                "All formats",
-                                listOf("TV", "TV_SHORT", "MOVIE", "SPECIAL", "OVA", "ONA", "MUSIC"),
-                                { viewModel.updateFilters(newFormat = it) },
-                                Icons.Default.Tv,
-                                Modifier.weight(1f),
-                                onClear = { viewModel.updateFilters(newFormat = "All formats") }
-                            )
-                            AdvancedFilterDropdown(
-                                "Status",
-                                if (state.status == "All statuses") null else state.status,
-                                "All statuses",
-                                listOf("FINISHED", "RELEASING", "NOT_YET_RELEASED", "CANCELLED", "HIATUS"),
-                                { viewModel.updateFilters(newStatus = it) },
-                                Icons.Default.SignalCellularAlt,
-                                Modifier.weight(1f),
-                                onClear = { viewModel.updateFilters(newStatus = "All statuses") }
-                            )
-                        }
-                    } else {
-                        // Mobile Layout
-                        // First row: search, clear, expand button
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            // Search field
-                            Box(
-                                modifier = Modifier
-                                    .height(44.dp)
-                                    .weight(1f)
-                                    .background(Color.White.copy(alpha = 0.03f), RoundedCornerShape(8.dp))
-                                    .border(1.dp, AppColors.border, RoundedCornerShape(8.dp))
-                                    .padding(horizontal = 16.dp),
-                                contentAlignment = Alignment.CenterStart
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(
-                                        Icons.Default.Search,
-                                        contentDescription = null,
-                                        tint = Color.Gray,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                    Spacer(Modifier.width(12.dp))
-                                    androidx.compose.foundation.text.BasicTextField(
-                                        value = searchQuery,
-                                        onValueChange = { searchQuery = it },
-                                        textStyle = androidx.compose.ui.text.TextStyle(
-                                            color = AppColors.text,
-                                            fontSize = 14.sp
-                                        ),
-                                        singleLine = true,
-                                        cursorBrush = androidx.compose.ui.graphics.SolidColor(AppColors.text),
-                                        modifier = Modifier.weight(1f),
-                                        decorationBox = { innerTextField ->
-                                            if (searchQuery.isEmpty()) {
-                                                Text("Search list", color = Color.Gray, fontSize = 14.sp)
-                                            }
-                                            innerTextField()
-                                        }
-                                    )
-                                }
-                            }
-
-                            // Trash icon
-                            Box(
-                                modifier = Modifier
-                                    .size(44.dp)
-                                    .border(1.dp, AppColors.border, RoundedCornerShape(8.dp))
-                                    .background(Color.Transparent),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                IconButton(onClick = {
-                                    searchQuery = ""
-                                    expandedFilters = false
-                                    viewModel.resetAllFilters()
-                                }) {
-                                    Icon(Icons.Default.Delete, contentDescription = "Clear", tint = Color.Gray)
-                                }
-                            }
-
-                            // Expand Icon
-                            Box(
-                                modifier = Modifier
-                                    .size(44.dp)
-                                    .border(1.dp, AppColors.border, RoundedCornerShape(8.dp))
-                                    .background(Color.Transparent)
-                                    .clickable { expandedFilters = !expandedFilters }
-                                    .padding(10.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    if (expandedFilters) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                                    contentDescription = "Expand",
-                                    tint = Color.Gray
-                                )
-                            }
-                        }
-
-                        AnimatedVisibility(expandedFilters) {
-                            Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                                // Advanced filters: 2 per row
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    AdvancedFilterDropdown(
-                                        label = "Genre",
-                                        value = state.selectedGenres.joinToString(", ").ifBlank { null },
-                                        hint = "Any genre",
-                                        options = listOf(
-                                            "Action", "Adventure", "Comedy", "Drama", "Fantasy", "Horror",
-                                            "Mystery", "Romance", "Sci-Fi", "Slice of Life", "Sports",
-                                            "Supernatural", "Thriller", "Ecchi", "Harem", "Isekai", "Mecha",
-                                            "Music", "Psychological", "School", "Military", "Historical",
-                                            "Demons", "Magic", "Vampire", "Hentai"
-                                        ),
-                                        onOptionSelected = { viewModel.onGenreToggle(it) },
-                                        icon = Icons.Default.Style,
-                                        modifier = Modifier.weight(1f),
-                                        multiSelect = true,
-                                        onClear = { viewModel.clearGenres() }
-                                    )
-                                    AdvancedFilterDropdown(
-                                        "Sorting",
-                                        if (state.sort == "Recently Updated") null else state.sort,
-                                        "Recently Updated",
-                                        listOf("Recently Updated", "Score", "Popularity", "Year", "Episodes"),
-                                        { viewModel.updateFilters(newSort = it) },
-                                        Icons.AutoMirrored.Filled.Sort,
-                                        Modifier.weight(1f),
-                                        onClear = { viewModel.updateFilters(newSort = "Recently Updated") }
-                                    )
-                                }
-                                Spacer(Modifier.height(8.dp))
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    AdvancedFilterDropdown(
-                                        "Format",
-                                        if (state.format == "All formats") null else state.format,
-                                        "All formats",
-                                        listOf("TV", "TV_SHORT", "MOVIE", "SPECIAL", "OVA", "ONA", "MUSIC"),
-                                        { viewModel.updateFilters(newFormat = it) },
-                                        Icons.Default.Tv,
-                                        Modifier.weight(1f),
-                                        onClear = { viewModel.updateFilters(newFormat = "All formats") }
-                                    )
-                                    AdvancedFilterDropdown(
-                                        "Status",
-                                        if (state.status == "All statuses") null else state.status,
-                                        "All statuses",
-                                        listOf("FINISHED", "RELEASING", "NOT_YET_RELEASED", "CANCELLED", "HIATUS"),
-                                        { viewModel.updateFilters(newStatus = it) },
-                                        Icons.Default.SignalCellularAlt,
-                                        Modifier.weight(1f),
-                                        onClear = { viewModel.updateFilters(newStatus = "All statuses") }
-                                    )
-                                }
-                            }
-                        }
+            LazyVerticalGrid(
+                columns = columns,
+                state = listState,
+                contentPadding = PaddingValues(
+                    start = hPadding,
+                    end = hPadding,
+                    top = 12.dp,
+                    bottom = if (isSmall) 156.dp else 100.dp
+                ),
+                horizontalArrangement = Arrangement.spacedBy(itemSpacing),
+                verticalArrangement = Arrangement.spacedBy(itemSpacing),
+                modifier = Modifier.fillMaxSize()
+            ) {
+                // Desktop Window Close Button
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 2.dp),
+                        horizontalArrangement = Arrangement.End
+                    ) {
+                        com.r3ap3redit.anisurgex.platform.WindowManagementButtons(onClose = onExit)
                     }
                 }
-            }
 
-            val showOffline = state.isOffline && state.items.isEmpty()
-
-            LibraryFolderTabs(
-                selectedKey = selectedList,
-                isDesktop = isDesktop,
-                onFolderSelected = { folder ->
-                    expandedFilters = false
-                    viewModel.onFolderChange(if (folder == "ALL") "All" else folder)
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = if (isDesktop) 18.dp else 8.dp, bottom = 8.dp),
-            )
-
-            if (showOffline) {
-                OfflineState(onRetry = { viewModel.onFolderChange(state.selectedFolder) }, isLoading = state.isLoading)
-            } else {
-                if (isDesktop) {
-                    searchOptionsBlock(
-                        Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 16.dp, bottom = 8.dp)
+                // iOS Search Bar
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    IosSearchBar(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        onSearch = { viewModel.onSearchQueryChange(searchQuery) },
+                        onOpenFilters = { showFilterSheet = true },
+                        activeFilterCount = countActiveFilters(state)
                     )
                 }
 
-                // Lists content
-                val gridColumns = if (isSmall) GridCells.Fixed(3) else GridCells.Adaptive(minSize = 160.dp)
-                val listState = rememberLazyGridState()
+                // iOS Folder Pills (All, Watching, Plan to Watch, Completed, On Hold, Dropped)
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    IosFolderPills(
+                        selectedKey = selectedList,
+                        onFolderSelected = { folder ->
+                            viewModel.onFolderChange(if (folder == "ALL") "All" else folder)
+                        }
+                    )
+                }
 
-                val endReached by remember {
-                    derivedStateOf {
-                        val lastVisibleItem = listState.layoutInfo.visibleItemsInfo.lastOrNull()
-                        lastVisibleItem?.index != 0 && lastVisibleItem?.index == listState.layoutInfo.totalItemsCount - 1
+                // Active Filters Chips (if any active)
+                if (hasActiveFilters(state)) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        ActiveWatchlistFilterChipsRow(state = state, viewModel = viewModel)
                     }
                 }
 
-                LaunchedEffect(endReached) {
-                    if (endReached) {
-                        viewModel.loadMore()
-                    }
-                }
-
-                LazyVerticalGrid(
-                    columns = gridColumns,
-                    state = listState,
-                    contentPadding = PaddingValues(
-                        start = 24.dp,
-                        end = 24.dp,
-                        top = 8.dp,
-                        bottom = if (isDesktop) 24.dp else 156.dp
-                    ),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(24.dp),
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    if (!isDesktop) {
-                        item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
-                            searchOptionsBlock(Modifier.fillMaxWidth().padding(bottom = 8.dp))
+                // Content items
+                if (state.isLoading && state.items.isEmpty()) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        Box(Modifier.fillMaxWidth().height(240.dp), Alignment.Center) {
+                            CircularProgressIndicator(color = AppColors.accent, strokeWidth = 2.5.dp)
                         }
                     }
+                } else {
+                    val showAll = selectedList == "ALL"
+                    var hasAnyItems = false
 
-                    if (state.isLoading && state.items.isEmpty()) {
-                        item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
-                            Box(Modifier.fillMaxWidth().height(300.dp), Alignment.Center) {
-                                CircularProgressIndicator(color = AppColors.accent, strokeWidth = 3.dp)
-                            }
+                    if (showAll) {
+                        items(state.items) {
+                            AnimeCard(
+                                item = it,
+                                modifier = Modifier.animateItem(),
+                                badgeText = it.folder,
+                                showFullTitle = showFullAnimeTitles,
+                                onClick = { onAnimeClick(it.activeSlug) }
+                            )
                         }
+                        if (state.items.isNotEmpty()) hasAnyItems = true
                     } else {
-                        val showAll = selectedList == "ALL"
-                        var hasAnyItems = false
-
-                        if (showAll) {
-                            items(state.items) {
+                        if (selectedList == "WATCHING" && currentList.isNotEmpty()) {
+                            item(span = { GridItemSpan(maxLineSpan) }) {
+                                WatchlistSectionHeader("Watching", currentList.size)
+                            }
+                            items(currentList) {
                                 AnimeCard(
                                     item = it,
                                     modifier = Modifier.animateItem(),
-                                    badgeText = it.folder,
                                     showFullTitle = showFullAnimeTitles,
-                                    onClick = { onAnimeClick(it.activeSlug) })
+                                    onClick = { onAnimeClick(it.activeSlug) }
+                                )
                             }
-                            if (state.items.isNotEmpty()) hasAnyItems = true
-                        } else {
-                            if (selectedList == "WATCHING" && currentList.isNotEmpty()) {
-                                item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
-                                    SectionHeader("Watching", currentList.size)
-                                }
-                                items(currentList) {
-                                    AnimeCard(
-                                        item = it,
-                                        modifier = Modifier.animateItem(),
-                                        showFullTitle = showFullAnimeTitles,
-                                        onClick = { onAnimeClick(it.activeSlug) },
-                                    )
-                                }
-                                if (currentList.isNotEmpty()) hasAnyItems = true
-                            }
-
-                            if (selectedList == "PAUSED" && onHoldList.isNotEmpty()) {
-                                item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
-                                    SectionHeader("On Hold", onHoldList.size)
-                                }
-                                items(onHoldList) {
-                                    AnimeCard(
-                                        item = it,
-                                        modifier = Modifier.animateItem(),
-                                        showFullTitle = showFullAnimeTitles,
-                                        onClick = { onAnimeClick(it.activeSlug) },
-                                    )
-                                }
-                                if (onHoldList.isNotEmpty()) hasAnyItems = true
-                            }
-
-                            if (selectedList == "PLANNING" && planningList.isNotEmpty()) {
-                                item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
-                                    SectionHeader("Plan To Watch", planningList.size)
-                                }
-                                items(planningList) {
-                                    AnimeCard(
-                                        item = it,
-                                        modifier = Modifier.animateItem(),
-                                        showFullTitle = showFullAnimeTitles,
-                                        onClick = { onAnimeClick(it.activeSlug) },
-                                    )
-                                }
-                                if (planningList.isNotEmpty()) hasAnyItems = true
-                            }
-
-                            if (selectedList == "DROPPED" && droppedList.isNotEmpty()) {
-                                item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
-                                    SectionHeader("Dropped", droppedList.size)
-                                }
-                                items(droppedList) {
-                                    AnimeCard(
-                                        item = it,
-                                        modifier = Modifier.animateItem(),
-                                        showFullTitle = showFullAnimeTitles,
-                                        onClick = { onAnimeClick(it.activeSlug) },
-                                    )
-                                }
-                                if (droppedList.isNotEmpty()) hasAnyItems = true
-                            }
-
-                            if (selectedList == "COMPLETED" && completedList.isNotEmpty()) {
-                                item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
-                                    SectionHeader("Completed", completedList.size)
-                                }
-                                items(completedList) {
-                                    AnimeCard(
-                                        item = it,
-                                        modifier = Modifier.animateItem(),
-                                        showFullTitle = showFullAnimeTitles,
-                                        onClick = { onAnimeClick(it.activeSlug) },
-                                    )
-                                }
-                                if (completedList.isNotEmpty()) hasAnyItems = true
-                            }
+                            if (currentList.isNotEmpty()) hasAnyItems = true
                         }
 
-                        if (state.isPaginating || (state.isLoading && state.items.isNotEmpty())) {
-                            item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
-                                Box(Modifier.fillMaxWidth().padding(16.dp), Alignment.Center) {
-                                    CircularProgressIndicator(color = AppColors.accent, strokeWidth = 3.dp)
-                                }
+                        if (selectedList == "PAUSED" && onHoldList.isNotEmpty()) {
+                            item(span = { GridItemSpan(maxLineSpan) }) {
+                                WatchlistSectionHeader("On Hold", onHoldList.size)
                             }
-                        } else if (!hasAnyItems && !state.isLoading) {
-                            item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
-                                Box(Modifier.fillMaxWidth().height(300.dp), Alignment.Center) {
-                                    Column(
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                            items(onHoldList) {
+                                AnimeCard(
+                                    item = it,
+                                    modifier = Modifier.animateItem(),
+                                    showFullTitle = showFullAnimeTitles,
+                                    onClick = { onAnimeClick(it.activeSlug) }
+                                )
+                            }
+                            if (onHoldList.isNotEmpty()) hasAnyItems = true
+                        }
+
+                        if (selectedList == "PLANNING" && planningList.isNotEmpty()) {
+                            item(span = { GridItemSpan(maxLineSpan) }) {
+                                WatchlistSectionHeader("Plan To Watch", planningList.size)
+                            }
+                            items(planningList) {
+                                AnimeCard(
+                                    item = it,
+                                    modifier = Modifier.animateItem(),
+                                    showFullTitle = showFullAnimeTitles,
+                                    onClick = { onAnimeClick(it.activeSlug) }
+                                )
+                            }
+                            if (planningList.isNotEmpty()) hasAnyItems = true
+                        }
+
+                        if (selectedList == "DROPPED" && droppedList.isNotEmpty()) {
+                            item(span = { GridItemSpan(maxLineSpan) }) {
+                                WatchlistSectionHeader("Dropped", droppedList.size)
+                            }
+                            items(droppedList) {
+                                AnimeCard(
+                                    item = it,
+                                    modifier = Modifier.animateItem(),
+                                    showFullTitle = showFullAnimeTitles,
+                                    onClick = { onAnimeClick(it.activeSlug) }
+                                )
+                            }
+                            if (droppedList.isNotEmpty()) hasAnyItems = true
+                        }
+
+                        if (selectedList == "COMPLETED" && completedList.isNotEmpty()) {
+                            item(span = { GridItemSpan(maxLineSpan) }) {
+                                WatchlistSectionHeader("Completed", completedList.size)
+                            }
+                            items(completedList) {
+                                AnimeCard(
+                                    item = it,
+                                    modifier = Modifier.animateItem(),
+                                    showFullTitle = showFullAnimeTitles,
+                                    onClick = { onAnimeClick(it.activeSlug) }
+                                )
+                            }
+                            if (completedList.isNotEmpty()) hasAnyItems = true
+                        }
+                    }
+
+                    if (state.isPaginating || (state.isLoading && state.items.isNotEmpty())) {
+                        item(span = { GridItemSpan(maxLineSpan) }) {
+                            Box(Modifier.fillMaxWidth().padding(16.dp), Alignment.Center) {
+                                CircularProgressIndicator(color = AppColors.accent, strokeWidth = 2.5.dp)
+                            }
+                        }
+                    } else if (!hasAnyItems && !state.isLoading) {
+                        item(span = { GridItemSpan(maxLineSpan) }) {
+                            Box(Modifier.fillMaxWidth().height(280.dp), Alignment.Center) {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(64.dp)
+                                            .clip(CircleShape)
+                                            .background(AppColors.surfaceVariant)
+                                            .border(0.5.dp, AppColors.border, CircleShape),
+                                        contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Default.Inventory2,
+                                            imageVector = Icons.Default.BookmarkBorder,
                                             contentDescription = null,
-                                            tint = Color.White.copy(alpha = 0.25f),
-                                            modifier = Modifier.size(56.dp),
-                                        )
-                                        Text(
-                                            text = "Nothing here",
-                                            color = AppColors.text,
-                                            fontSize = 18.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                        )
-                                        Text(
-                                            text = "This list is currently empty.",
-                                            color = Color.White.copy(alpha = 0.45f),
-                                            fontSize = 13.sp,
-                                            textAlign = TextAlign.Center,
+                                            tint = AppColors.textMuted,
+                                            modifier = Modifier.size(28.dp),
                                         )
                                     }
+                                    Text(
+                                        text = "Nothing in this list",
+                                        color = AppColors.text,
+                                        fontSize = 18.sp,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                    Text(
+                                        text = "Add anime to your watchlist to track them here.",
+                                        color = AppColors.textMuted,
+                                        fontSize = 13.sp,
+                                        textAlign = TextAlign.Center,
+                                    )
                                 }
                             }
                         }
                     }
                 }
-            } // else (not offline)
+            }
+        }
+
+        // iOS Filter Modal Sheet
+        if (showFilterSheet) {
+            WatchlistFilterModalSheet(
+                state = state,
+                viewModel = viewModel,
+                onDismiss = { showFilterSheet = false }
+            )
+        }
+    }
+}
+
+// ─── 1. iOS Search Bar Component for Watchlist ────────────────────────────────
+@Composable
+private fun IosSearchBar(
+    value: String,
+    onValueChange: (String) -> Unit,
+    onSearch: () -> Unit,
+    onOpenFilters: () -> Unit,
+    activeFilterCount: Int
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .height(48.dp)
+                .clip(RoundedCornerShape(24.dp))
+                .background(AppColors.surface)
+                .border(0.5.dp, AppColors.border, RoundedCornerShape(24.dp))
+                .padding(horizontal = 16.dp),
+            contentAlignment = Alignment.CenterStart
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                    if (value.isEmpty()) {
+                        Text(
+                            text = "Search watchlist...",
+                            color = AppColors.textMuted,
+                            fontSize = 14.sp
+                        )
+                    }
+                    BasicTextField(
+                        value = value,
+                        onValueChange = onValueChange,
+                        modifier = Modifier.fillMaxWidth(),
+                        textStyle = TextStyle(color = AppColors.text, fontSize = 14.sp, fontWeight = FontWeight.Medium),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = { onSearch() }),
+                        singleLine = true,
+                        cursorBrush = SolidColor(AppColors.accent)
+                    )
+                }
+
+                if (value.isNotEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .size(24.dp)
+                            .clip(CircleShape)
+                            .background(AppColors.surfaceVariant)
+                            .clickable { onValueChange("") },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            Icons.Default.Close,
+                            contentDescription = "Clear",
+                            tint = AppColors.textMuted,
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
+                    Spacer(Modifier.width(8.dp))
+                }
+
+                Icon(
+                    Icons.Default.Search,
+                    contentDescription = null,
+                    tint = AppColors.textMuted,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
+
+        // Filter button with badge
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .clip(CircleShape)
+                .background(if (activeFilterCount > 0) AppColors.accent.copy(alpha = 0.20f) else AppColors.surface)
+                .border(
+                    width = if (activeFilterCount > 0) 1.dp else 0.5.dp,
+                    color = if (activeFilterCount > 0) AppColors.accent.copy(alpha = 0.60f) else AppColors.border,
+                    shape = CircleShape
+                )
+                .clickable(onClick = onOpenFilters),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                Icons.Default.Tune,
+                contentDescription = "Filters",
+                tint = if (activeFilterCount > 0) AppColors.accent else AppColors.textMuted,
+                modifier = Modifier.size(20.dp)
+            )
+            if (activeFilterCount > 0) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .offset(x = 2.dp, y = (-2).dp)
+                        .size(16.dp)
+                        .clip(CircleShape)
+                        .background(AppColors.accent),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = activeFilterCount.toString(),
+                        color = AppColors.onAccent,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
+    }
+}
+
+// ─── 2. iOS Folder Pills ──────────────────────────────────────────────────────
+@Composable
+private fun IosFolderPills(
+    selectedKey: String,
+    onFolderSelected: (String) -> Unit
+) {
+    val scrollState = rememberScrollState()
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(scrollState),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        libraryFolderTabs.forEach { tab ->
+            val isSelected = selectedKey == tab.key
+            val bg = if (isSelected) AppColors.accent else AppColors.surface
+            val textColor = if (isSelected) AppColors.onAccent else AppColors.text
+
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(bg)
+                    .border(
+                        width = if (isSelected) 0.dp else 0.5.dp,
+                        color = AppColors.border,
+                        shape = RoundedCornerShape(22.dp)
+                    )
+                    .clickable { onFolderSelected(tab.key) }
+                    .padding(horizontal = 18.dp, vertical = 10.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = tab.label,
+                    color = textColor,
+                    fontSize = 14.sp,
+                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                    letterSpacing = (-0.2).sp
+                )
+            }
+        }
+    }
+}
+
+// ─── 3. Active Watchlist Filter Chips Row ────────────────────────────────────
+@Composable
+private fun ActiveWatchlistFilterChipsRow(
+    state: WatchlistState,
+    viewModel: WatchlistViewModel
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = "Active:",
+            color = AppColors.textMuted,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold
+        )
+
+        state.selectedGenres.forEach { genre ->
+            ActiveWatchlistChip(label = genre, onRemove = { viewModel.onGenreToggle(genre) })
+        }
+        if (state.sort != "last_updated" && state.sort != "Recently Updated") {
+            ActiveWatchlistChip(label = state.sort, onRemove = { viewModel.updateFilters(newSort = "last_updated") })
+        }
+        if (state.format != "All formats") {
+            ActiveWatchlistChip(label = state.format, onRemove = { viewModel.updateFilters(newFormat = "All formats") })
+        }
+        if (state.status != "All statuses") {
+            ActiveWatchlistChip(label = state.status, onRemove = { viewModel.updateFilters(newStatus = "All statuses") })
+        }
+
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(12.dp))
+                .background(AppColors.surfaceVariant)
+                .clickable { viewModel.resetAllFilters() }
+                .padding(horizontal = 10.dp, vertical = 5.dp)
+        ) {
+            Text(
+                text = "Clear all",
+                color = AppColors.textMuted,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+    }
+}
+
+@Composable
+private fun ActiveWatchlistChip(label: String, onRemove: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(AppColors.accent.copy(alpha = 0.18f))
+            .border(0.5.dp, AppColors.accent.copy(alpha = 0.40f), RoundedCornerShape(14.dp))
+            .padding(horizontal = 10.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Text(text = label, color = AppColors.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Icon(
+            imageVector = Icons.Default.Close,
+            contentDescription = "Remove",
+            tint = AppColors.accent,
+            modifier = Modifier
+                .size(14.dp)
+                .clickable(onClick = onRemove)
+        )
+    }
+}
+
+// ─── 4. Watchlist iOS Filter Modal Sheet ──────────────────────────────────────
+@Composable
+private fun WatchlistFilterModalSheet(
+    state: WatchlistState,
+    viewModel: WatchlistViewModel,
+    onDismiss: () -> Unit
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            dismissOnBackPress = true,
+            dismissOnClickOutside = true
+        )
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.60f))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onDismiss
+                ),
+            contentAlignment = Alignment.BottomCenter
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 500.dp)
+                    .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                    .background(AppColors.surface)
+                    .border(0.5.dp, AppColors.border, RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {}
+                    )
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .width(36.dp)
+                        .height(5.dp)
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(AppColors.border)
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "Filters",
+                        color = AppColors.text,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "Reset Filters",
+                        color = AppColors.accent,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.clickable { viewModel.resetAllFilters() }
+                    )
+                }
+
+                Column(
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .heightIn(max = 420.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    // Sorting
+                    FilterGroupTitle("SORTING")
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        listOf("Recently Updated", "Score", "Popularity", "Year", "Episodes").forEach { sortOption ->
+                            FilterSelectChip(
+                                label = sortOption,
+                                isSelected = state.sort == sortOption,
+                                onClick = { viewModel.updateFilters(newSort = sortOption) }
+                            )
+                        }
+                    }
+
+                    // Genres
+                    FilterGroupTitle("GENRES")
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        listOf(
+                            "Action", "Adventure", "Comedy", "Drama", "Fantasy", "Horror",
+                            "Mystery", "Romance", "Sci-Fi", "Slice of Life", "Sports",
+                            "Supernatural", "Thriller", "Ecchi", "Harem", "Isekai", "Mecha",
+                            "Music", "Psychological", "School", "Military", "Historical",
+                            "Demons", "Magic", "Vampire", "Hentai"
+                        ).forEach { genre ->
+                            FilterSelectChip(
+                                label = genre,
+                                isSelected = state.selectedGenres.contains(genre),
+                                onClick = { viewModel.onGenreToggle(genre) }
+                            )
+                        }
+                    }
+
+                    // Format
+                    FilterGroupTitle("FORMAT")
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        listOf("All formats", "TV", "TV_SHORT", "MOVIE", "SPECIAL", "OVA", "ONA", "MUSIC").forEach { fmt ->
+                            FilterSelectChip(
+                                label = fmt,
+                                isSelected = state.format == fmt,
+                                onClick = { viewModel.updateFilters(newFormat = fmt) }
+                            )
+                        }
+                    }
+
+                    // Status
+                    FilterGroupTitle("STATUS")
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        listOf("All statuses", "FINISHED", "RELEASING", "NOT_YET_RELEASED", "CANCELLED", "HIATUS").forEach { st ->
+                            FilterSelectChip(
+                                label = st,
+                                isSelected = state.status == st,
+                                onClick = { viewModel.updateFilters(newStatus = st) }
+                            )
+                        }
+                    }
+                }
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(AppColors.accent)
+                        .clickable(onClick = onDismiss)
+                        .padding(vertical = 14.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Apply Filters",
+                        color = AppColors.onAccent,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FilterGroupTitle(title: String) {
+    Text(
+        text = title.uppercase(),
+        color = AppColors.textMuted,
+        fontSize = 11.sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = 0.8.sp,
+        modifier = Modifier.padding(bottom = 4.dp)
+    )
+}
+
+@Composable
+private fun FilterSelectChip(
+    label: String,
+    isSelected: Boolean,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(if (isSelected) AppColors.accent else AppColors.surfaceVariant)
+            .border(
+                width = if (isSelected) 0.dp else 0.5.dp,
+                color = AppColors.border,
+                shape = RoundedCornerShape(16.dp)
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 8.dp)
+    ) {
+        Text(
+            text = label,
+            color = if (isSelected) AppColors.onAccent else AppColors.text,
+            fontSize = 13.sp,
+            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+        )
+    }
+}
+
+@Composable
+fun WatchlistSectionHeader(title: String, count: Int) {
+    Row(
+        modifier = Modifier.padding(bottom = 8.dp, top = 16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(title, color = AppColors.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.width(12.dp))
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(10.dp))
+                .background(AppColors.surfaceVariant)
+                .padding(horizontal = 8.dp, vertical = 2.dp)
+        ) {
+            Text(count.toString(), color = AppColors.textMuted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -591,212 +804,14 @@ private fun normalizeLibraryFolder(folder: String): String =
         else -> folder.trim().uppercase()
     }
 
-@Composable
-private fun LibraryFolderTabs(
-    selectedKey: String,
-    isDesktop: Boolean,
-    onFolderSelected: (String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val scrollState = rememberScrollState()
-    Row(
-        modifier = modifier
-            .then(
-                if (isDesktop) {
-                    Modifier.fillMaxWidth().padding(horizontal = 24.dp)
-                } else {
-                    Modifier.horizontalScroll(scrollState).padding(horizontal = 20.dp)
-                }
-            )
-            .height(44.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        libraryFolderTabs.forEach { tab ->
-            val selected = selectedKey == tab.key
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(
-                        if (selected) AppColors.accent.copy(alpha = 0.16f)
-                        else Color.White.copy(alpha = 0.04f),
-                    )
-                    .clickable { onFolderSelected(tab.key) }
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
-            ) {
-                Text(
-                    text = tab.label,
-                    color = if (selected) AppColors.accent else AppColors.textMuted,
-                    fontSize = 13.sp,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-    }
+private fun countActiveFilters(state: WatchlistState): Int {
+    var count = state.selectedGenres.size
+    if (state.sort != "last_updated" && state.sort != "Recently Updated") count++
+    if (state.format != "All formats") count++
+    if (state.status != "All statuses") count++
+    return count
 }
 
-@Composable
-fun AdvancedFilterDropdown(
-    label: String,
-    value: String?,
-    hint: String,
-    options: List<String>,
-    onOptionSelected: (String) -> Unit,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    modifier: Modifier = Modifier,
-    multiSelect: Boolean = false,
-    onClear: (() -> Unit)? = null
-) {
-    var expanded by remember { mutableStateOf(false) }
-    var triggerWidthPx by remember { mutableStateOf(0) }
-    val density = LocalDensity.current
-    val triggerWidthDp = with(density) { triggerWidthPx.toDp() }
-    val selectedItems = value?.split(", ")?.filter { it.isNotBlank() } ?: emptyList()
-
-    Box(
-        modifier = modifier
-            .height(40.dp)
-            .onSizeChanged { triggerWidthPx = it.width }
-            .clip(RoundedCornerShape(10.dp))
-            .background(AppColors.surface)
-            .border(1.dp, AppColors.border, RoundedCornerShape(10.dp))
-            .clickable { expanded = !expanded },
-        contentAlignment = Alignment.CenterStart
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(icon, contentDescription = null, tint = Color.Gray, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = value ?: hint,
-                color = if (value == null) Color.Gray else AppColors.text,
-                fontSize = 13.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
-            )
-            if (value != null && onClear != null) {
-                IconButton(
-                    onClick = {
-                        onClear()
-                        expanded = false // Close if open
-                    },
-                    modifier = Modifier.size(24.dp)
-                ) {
-                    Icon(
-                        Icons.Default.Close, "Clear",
-                        tint = Color.Gray,
-                        modifier = Modifier.size(14.dp)
-                    )
-                }
-                Spacer(Modifier.width(4.dp))
-            }
-            Icon(
-                if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                contentDescription = null,
-                tint = Color.Gray,
-                modifier = Modifier.size(16.dp)
-            )
-        }
-
-        DropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false },
-            modifier = Modifier
-                .width(triggerWidthDp.coerceAtLeast(160.dp))
-                .heightIn(max = 280.dp),
-            offset = androidx.compose.ui.unit.DpOffset(0.dp, 6.dp),
-            containerColor = AppColors.surface,
-            shape = RoundedCornerShape(10.dp),
-            border = androidx.compose.foundation.BorderStroke(1.dp, AppColors.border),
-            shadowElevation = 8.dp,
-            tonalElevation = 0.dp,
-        ) {
-            val fullOptions = if (!multiSelect && !options.contains(hint) && hint.isNotEmpty()) {
-                listOf(hint) + options
-            } else {
-                options
-            }
-
-            fullOptions.forEach { option ->
-                val isHintOption = option == hint && !options.contains(hint)
-                val isSelected =
-                    if (multiSelect) selectedItems.contains(option) else (option == value || (value.isNullOrBlank() && (isHintOption || option == hint)))
-                val interactionSource = remember { MutableInteractionSource() }
-                val isHovered by interactionSource.collectIsHoveredAsState()
-
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            text = option,
-                            color = if (isHovered || (!multiSelect && isSelected)) AppColors.accent else if (isSelected) AppColors.text else AppColors.text,
-                            fontSize = 13.sp,
-                            fontWeight = if (isSelected || isHovered) FontWeight.SemiBold else FontWeight.Normal
-                        )
-                    },
-                    onClick = {
-                        if (isHintOption) {
-                            onOptionSelected(hint)
-                        } else {
-                            onOptionSelected(option)
-                        }
-                        if (!multiSelect) expanded = false
-                    },
-                    modifier = Modifier
-                        .padding(horizontal = 6.dp, vertical = 2.dp)
-                        .clip(RoundedCornerShape(8.dp)),
-                    interactionSource = interactionSource,
-                    trailingIcon = {
-                        if (multiSelect) {
-                            Box(
-                                Modifier
-                                    .size(18.dp)
-                                    .clip(RoundedCornerShape(4.dp))
-                                    .background(
-                                        if (isSelected) AppColors.accent
-                                        else AppColors.border
-                                    ),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                if (isSelected) {
-                                    Icon(
-                                        Icons.Default.Check, null,
-                                        tint = AppColors.text,
-                                        modifier = Modifier.size(12.dp)
-                                    )
-                                }
-                            }
-                        } else if (isSelected) {
-                            Icon(
-                                Icons.Default.CheckCircle, null,
-                                tint = AppColors.accent,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
-                    },
-                    colors = MenuDefaults.itemColors(
-                        textColor = AppColors.text,
-                        disabledTextColor = Color.Gray,
-                    ),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
-                )
-            }
-        }
-    }
-}
-
-@Composable
-fun SectionHeader(title: String, count: Int) {
-    Row(
-        modifier = Modifier.padding(bottom = 8.dp, top = 16.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(title, color = AppColors.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.width(12.dp))
-        Text(count.toString(), color = Color.Gray, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-    }
+private fun hasActiveFilters(state: WatchlistState): Boolean {
+    return countActiveFilters(state) > 0
 }
