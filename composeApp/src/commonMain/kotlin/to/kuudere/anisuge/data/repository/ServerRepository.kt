@@ -50,9 +50,9 @@ class ServerRepository(
         /** Default stream `source` order when the user has not saved a custom priority (matches api.md / site catalog).
          *  Updated to reflect the live API order from GET /api/v1/streaming/servers. */
         val DEFAULT_STREAM_SOURCE_ORDER = listOf(
-            "flix", "anikage", "anitaku", "anitaku-1", "anitaku-2", "anidb", "allmanga",
-            "suzu", "miruro", "anikoto-m3", "aniko-sc", "megaplay", "anikoto", "flix-if",
-            "2dhive", "animeya", "anineko", "twodhive", "animeheaven", "mkissa",
+            "anikoto-m3", "aniko-sc", "miruro", "anikage", "anitaku", "anitaku-1", "anitaku-2",
+            "anidb", "allmanga", "suzu", "flix-if", "megaplay", "anikoto", "2dhive", "animeya",
+            "anineko", "twodhive", "animeheaven", "mkissa",
         )
 
         /**
@@ -140,10 +140,12 @@ class ServerRepository(
             } ?: server.copy(label = label)
         }
         val apiIds = mergedApiServers.map { it.id.lowercase() }.toSet()
-        val localOnlyServers = localByLowerId.values.map { server ->
-            val label = overrides[server.id] ?: server.label
-            server.copy(label = label)
-        }.filter { it.id.lowercase() !in apiIds }
+        val localOnlyServers = if (apiServers.isEmpty()) {
+            localByLowerId.values.map { server ->
+                val label = overrides[server.id] ?: server.label
+                server.copy(label = label)
+            }.filter { it.id.lowercase() !in apiIds }
+        } else emptyList()
         val extServers = extensionManager.servers().map { server ->
             val label = overrides[server.id] ?: server.label
             server.copy(label = label)

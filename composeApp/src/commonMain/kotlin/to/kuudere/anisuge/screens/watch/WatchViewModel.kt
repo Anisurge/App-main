@@ -822,8 +822,8 @@ class WatchViewModel(
             )
 
             if (isMegaplay) {
-                if (preferNativeOnly) {
-                    println("[WatchVM] skip megaplay embed — auto next native server")
+                if (preferNativeOnly || com.r3ap3redit.anisurgex.platform.isDesktopPlatform) {
+                    println("[WatchVM] skip megaplay embed on desktop — auto next native server")
                     failedAutoServersThisEpisode.add(serverName.lowercase())
                     tryNextServerAfterPlaybackFailure(currState.savedWatchPosition.coerceAtLeast(0.0))
                     return

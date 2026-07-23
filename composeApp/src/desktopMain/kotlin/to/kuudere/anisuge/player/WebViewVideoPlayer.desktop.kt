@@ -35,7 +35,6 @@ actual fun WebViewVideoPlayerSurface(
         state.isBuffering = false
         state.isPlaying = false
         state.error = null
-        onFinished?.invoke()
     }
 
     Box(

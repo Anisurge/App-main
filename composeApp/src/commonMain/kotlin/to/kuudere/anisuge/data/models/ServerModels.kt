@@ -165,34 +165,23 @@ fun orderSelectableServerIds(
 val BUILTIN_DEFAULT_STREAM_SOURCE_ID = "flix"
 
 val FALLBACK_SERVERS = listOf(
-    ServerInfo(id = "flix", label = "Flix", type = "sub_dub", active = true),
-    ServerInfo(id = "anikoto-m3", label = "Anikoto-M3", type = "sub_dub", active = true),
+    ServerInfo(id = "anikoto-m3", label = "anikoto-m3", type = "sub_dub", active = true),
     ServerInfo(id = "aniko-sc", label = "Aniko-stream", type = "sub_dub", active = true),
-    ServerInfo(id = "miruro", label = "Miruro", type = "sub_dub", active = true),
+    ServerInfo(id = "miruro", label = "miruro", type = "sub_dub", active = true),
     ServerInfo(id = "anikage", label = "Anikage", type = "sub_dub", active = true),
     ServerInfo(id = "anitaku", label = "Anitaku", type = "sub", active = true),
     ServerInfo(id = "anitaku-1", label = "Anitaku 1", type = "sub", active = true),
-    ServerInfo(id = "anitaku-2", label = "Anitaku-2 HD", type = "sub_dub", active = true),
+    ServerInfo(id = "anitaku-2", label = "anitaku-2 HD", type = "sub_dub", active = true),
     ServerInfo(id = "anidb", label = "AniDB", type = "sub_dub", active = true),
     ServerInfo(id = "allmanga", label = "All anime", type = "sub_dub", active = true),
     ServerInfo(id = "suzu", label = "Suzu", type = "sub_dub", active = true),
-    // WebView / iframe servers
+    ServerInfo(id = "flix-if", label = "Flix-IF", type = "sub_dub", active = true, playerType = PlayerType.WEBVIEW),
     ServerInfo(id = "megaplay", label = "Megaplay", type = "sub_dub", active = true, playerType = PlayerType.WEBVIEW),
     ServerInfo(id = "anikoto", label = "Aniko", type = "sub_dub", active = true, playerType = PlayerType.WEBVIEW),
-    ServerInfo(
-        id = "flix-if",
-        label = "Flix-IF",
-        type = "sub_dub",
-        active = true,
-        playerType = PlayerType.WEBVIEW
-    ),
-    ServerInfo(id = "2dhive", label = "2d dive", type = "sub_dub", active = true),
-    ServerInfo(id = "animeya", label = "animeya", type = "sub_dub", active = true),
-    ServerInfo(id = "anineko", label = "anineko", type = "sub_dub", active = true),
-    ServerInfo(id = "twodhive", label = "2dive", type = "sub_dub", active = true),
-    ServerInfo(id = "animeheaven", label = "animeheaven", type = "sub_dub", active = true),
-    ServerInfo(id = "mkissa", label = "mkissa", type = "sub_dub", active = true),
-    // Legacy / deprecated servers (kept for offline fallback)
-    ServerInfo(id = "zen", label = "Zen", type = "sub_dub", active = true),
-    ServerInfo(id = "zen2", label = "Zen-2", type = "sub_dub", active = false),
+    ServerInfo(id = "2dhive", label = "2d dive", type = "sub_dub", active = true, playerType = PlayerType.MPV),
+    ServerInfo(id = "animeya", label = "animeya", type = "sub_dub", active = true, playerType = PlayerType.MPV),
+    ServerInfo(id = "anineko", label = "anineko", type = "sub_dub", active = true, playerType = PlayerType.MPV),
+    ServerInfo(id = "twodhive", label = "2dive", type = "sub_dub", active = true, playerType = PlayerType.MPV),
+    ServerInfo(id = "animeheaven", label = "animeheaven", type = "sub_dub", active = true, playerType = PlayerType.MPV),
+    ServerInfo(id = "mkissa", label = "mkissa", type = "sub_dub", active = true, playerType = PlayerType.MPV),
 )
