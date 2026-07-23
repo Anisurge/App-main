@@ -406,7 +406,7 @@ internal class MpvPlayer(
         // Fix for Cloudflare/Anti-bot
         val headers = config.headers ?: emptyMap()
         val ua = headers["User-Agent"] ?: headers["user-agent"]
-        ?: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+            ?: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36"
         mpv.mpv_set_option_string(handle, "user-agent", ua)
 
         val referer = headers["Referer"] ?: headers["referer"]
@@ -414,12 +414,18 @@ internal class MpvPlayer(
             mpv.mpv_set_option_string(handle, "referrer", referer)
         }
 
-        // Apply other headers (like Origin, X-Requested-With, etc)
-        val headerStrings = headers.filterKeys { k -> !listOf("user-agent", "referer").contains(k.lowercase()) }
-            .map { "${it.key}: ${it.value}" }
-            .joinToString("\r\n")
-        if (headerStrings.isNotEmpty()) {
-            mpv.mpv_set_option_string(handle, "http-header-fields", headerStrings)
+        val allHeaderStrings = buildList {
+            headers.forEach { (k, v) -> add("$k: $v") }
+            if (headers.keys.none { it.equals("User-Agent", ignoreCase = true) }) {
+                add("User-Agent: $ua")
+            }
+            if (referer != null && headers.keys.none { it.equals("Referer", ignoreCase = true) }) {
+                add("Referer: $referer")
+            }
+        }.joinToString("\r\n") + "\r\n"
+
+        if (allHeaderStrings.isNotBlank()) {
+            mpv.mpv_set_option_string(handle, "http-header-fields", allHeaderStrings)
         }
 
         mpv.mpv_set_option_string(handle, "ytdl-raw-options", "extractor-args=generic:impersonate")

@@ -26,6 +26,7 @@ import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
@@ -3261,6 +3262,15 @@ fun WatchVideoPlayer(
                         }
                     }
                     Spacer(Modifier.weight(1f))
+                    val uriHandler = LocalUriHandler.current
+                    IconButton(onClick = { uriHandler.openUri(embedUrl) }, modifier = Modifier.size(36.dp)) {
+                        Icon(
+                            Icons.Default.OpenInNew,
+                            contentDescription = "Open in Browser",
+                            tint = Color.White.copy(alpha = 0.85f),
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
                     IconButton(onClick = { viewModel.toggleSettingsOverlay() }, modifier = Modifier.size(36.dp)) {
                         Icon(
                             Icons.Default.Settings,
@@ -4934,11 +4944,13 @@ private fun shouldUseLocalStreamProxy(url: String, apiServer: String = ""): Bool
     val host = lower.substringAfter("://", "").substringBefore('/')
     if (HlsPngTsStrip.isAnikageHlsHost(url) ||
         apiServer.equals("anikage", ignoreCase = true) ||
-        apiServer.startsWith("anikage", ignoreCase = true)
+        apiServer.startsWith("anikage", ignoreCase = true) ||
+        apiServer.startsWith("flix", ignoreCase = true) ||
+        host.contains("flixcloud") ||
+        host.contains("slopnet")
     ) {
         return false
     }
-    val isFlixLike = apiServer.startsWith("flix", ignoreCase = true) || host.contains("flixcloud") || host.contains("slopnet")
     val isAnitakuLike = apiServer.startsWith("anitaku", ignoreCase = true)
     return HlsPngTsStrip.isDisguisedTsCdnHost(url) ||
             HlsPngTsStrip.isVibeplayerHlsHost(url) ||
@@ -4947,7 +4959,6 @@ private fun shouldUseLocalStreamProxy(url: String, apiServer: String = ""): Bool
             HlsPngTsStrip.isLookaroundSegmentHost(url) ||
             HlsPngTsStrip.isAnikotoFamilyServer(apiServer) ||
             ProgressiveStreamAccel.shouldAccelerate(url) ||
-            isFlixLike ||
             isAnitakuLike ||
             path.endsWith(".jpg") ||
             path.endsWith(".jpeg")

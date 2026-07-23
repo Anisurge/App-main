@@ -649,21 +649,8 @@ actual fun WebViewVideoPlayerSurface(
                 }
             }
 
-            if (shouldLoadDirectly) {
-                Log.d(TAG, "loading webview url=$embedUrl")
-                loadUrl(embedUrl)
-            } else {
-                val baseUrl = if (isFlixIf) "https://flixcloud.cc/" else "https://anisurge.local/"
-                val html = iframeShellHtml(embedUrl)
-                Log.d(TAG, "loading iframe shell baseUrl=$baseUrl embedUrl=$embedUrl")
-                loadDataWithBaseURL(
-                    baseUrl,
-                    html,
-                    "text/html",
-                    "UTF-8",
-                    null,
-                )
-            }
+            Log.d(TAG, "loading webview url=$embedUrl")
+            loadUrl(embedUrl)
         }
     }
 

@@ -2492,6 +2492,7 @@ class WatchViewModel(
         fun isHtmlPlayerPageUrl(url: String?): Boolean {
             if (url.isNullOrBlank()) return false
             val u = url.lowercase()
+            if (u.contains(".m3u8") || u.contains(".mpd") || u.endsWith(".mp4") || u.endsWith(".m4v")) return false
             return u.contains("megaplay") ||
                 u.contains("meg.anisurge") ||
                 u.contains("flixcloud") ||

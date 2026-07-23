@@ -233,7 +233,6 @@ kotlin {
                 }
                 else -> implementation("ws.schild:jave-nativebin-linux64:3.5.0")
             }
-            // CloudStream JVM host removed — ASX-only extensions.
         }
 
         commonTest.dependencies {
