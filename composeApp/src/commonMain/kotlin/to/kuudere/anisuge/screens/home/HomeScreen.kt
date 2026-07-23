@@ -37,6 +37,11 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -3529,98 +3534,78 @@ private fun AnisugBottomBar(
         return
     }
 
-    // Fallback floating pill (desktop / when platform LiquidGlass actual is a no-op)
-    val navShape = if (liquidGlass) {
-        RoundedCornerShape(percent = 50)
-    } else {
-        RoundedCornerShape(com.r3ap3redit.anisurgex.theme.AppUiMetrics.navPillRadius)
-    }
-    val navMaterial = if (liquidGlass) {
-        Modifier
-            .hazeEffect(
-                state = hazeState,
-                style = HazeStyle(
-                    tints = listOf(
-                        HazeTint(Color.White.copy(alpha = 0.06f)),
-                        HazeTint(Color.Black.copy(alpha = 0.30f)),
-                    ),
-                    blurRadius = 40.dp,
-                    noiseFactor = 0.02f,
-                )
-            )
-            .background(Color.White.copy(alpha = if (AppColors.isDark) 0.08f else 0.55f))
-            .border(
-                width = 1.dp,
-                brush = Brush.verticalGradient(
-                    listOf(
-                        Color.White.copy(alpha = 0.36f),
-                        Color.White.copy(alpha = 0.08f),
-                    )
-                ),
-                shape = navShape,
-            )
-    } else {
-        Modifier
-            .background(AppColors.surface.copy(alpha = 0.92f))
-            .border(1.dp, AppColors.border, navShape)
-            .hazeEffect(
-                state = hazeState,
-                style = HazeStyle(
-                    tints = listOf(HazeTint(Color.Black.copy(alpha = 0.55f))),
-                    blurRadius = 40.dp,
-                    noiseFactor = 0.08f
-                )
-            )
-    }
-
     val barTabs = remember {
         listOf(
-            AnisugTab.Calendar,
             AnisugTab.Home,
+            AnisugTab.Calendar,
             AnisugTab.Search,
             AnisugTab.Bookmarks,
             AnisugTab.Settings,
         )
     }
+    val selectedIndex = barTabs.indexOf(selectedTab).coerceAtLeast(0)
     val focusRequesters = remember { List(barTabs.size) { FocusRequester() } }
-    val barIcons = remember {
-        listOf(
-            Icons.Outlined.CalendarToday,
-            Icons.Outlined.Home,
-            Icons.Default.Search,
-            Icons.Outlined.Bookmarks,
-            Icons.Outlined.Settings,
-        )
-    }
+    val navShape = CircleShape
 
     Box(
         modifier = modifier
             .fillMaxWidth()
             .pointerInput(Unit) { /* Consume clicks to prevent pass-through */ }
             .windowInsetsPadding(WindowInsets.navigationBars)
-            .padding(horizontal = 20.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center
     ) {
-        Row(
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .widthIn(max = if (liquidGlass) 400.dp else 420.dp)
-                .height(if (liquidGlass) 58.dp else 62.dp)
-                .clip(navShape)
-                .then(navMaterial)
-                .focusGroup()
-                .padding(horizontal = if (liquidGlass) 8.dp else 10.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            barTabs.forEachIndexed { index, tab ->
-                BottomBarIcon(
-                    barIcons[index],
-                    isSelected = selectedTab == tab,
-                    liquidGlass = liquidGlass,
-                    modifier = Modifier.navFocusChain(index, focusRequesters, horizontal = true),
-                    onClick = { onTabSelect(tab) },
+                .widthIn(max = 310.dp)
+                .height(56.dp)
+                .shadow(
+                    elevation = 20.dp,
+                    shape = navShape,
+                    ambientColor = Color.Black.copy(alpha = 0.50f),
+                    spotColor = Color.Black.copy(alpha = 0.40f),
+                    clip = false,
                 )
+                .clip(navShape)
+                .hazeEffect(
+                    state = hazeState,
+                    style = HazeStyle(
+                        tints = listOf(
+                            HazeTint(Color(0xFF3A3A3C).copy(alpha = 0.45f)),
+                            HazeTint(Color.White.copy(alpha = 0.12f)),
+                        ),
+                        blurRadius = 40.dp,
+                        noiseFactor = 0.02f,
+                    )
+                )
+                .background(Color(0xFF2C2C2E).copy(alpha = 0.55f))
+                .border(
+                    width = 1.dp,
+                    brush = Brush.verticalGradient(
+                        listOf(
+                            Color.White.copy(alpha = 0.35f),
+                            Color.White.copy(alpha = 0.10f),
+                        )
+                    ),
+                    shape = navShape,
+                )
+                .focusGroup()
+                .padding(horizontal = 5.dp, vertical = 4.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                barTabs.forEachIndexed { index, tab ->
+                    BottomBarIcon(
+                        tabIndex = index,
+                        isSelected = index == selectedIndex,
+                        liquidGlass = liquidGlass,
+                        modifier = Modifier.navFocusChain(index, focusRequesters, horizontal = true),
+                        onClick = { onTabSelect(tab) },
+                    )
+                }
             }
         }
     }
@@ -3661,9 +3646,9 @@ private fun NormalAnisugBottomBar(
         )
         val barTabs = remember {
             listOf(
-                Triple(AnisugTab.Calendar, Icons.Outlined.CalendarToday, "Schedule"),
                 Triple(AnisugTab.Home, Icons.Outlined.Home, "Home"),
-                Triple(AnisugTab.Search, Icons.Default.Search, "Search"),
+                Triple(AnisugTab.Calendar, Icons.Outlined.CalendarToday, "Schedule"),
+                Triple(AnisugTab.Search, Icons.Default.Add, "Search"),
                 Triple(AnisugTab.Bookmarks, Icons.Outlined.Bookmarks, "Watchlist"),
                 Triple(AnisugTab.Settings, Icons.Outlined.Settings, "Settings"),
             )
@@ -3736,55 +3721,180 @@ private fun RowScope.BottomNavItem(
 
 @Composable
 private fun BottomBarIcon(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    tabIndex: Int,
     isSelected: Boolean,
-    selectedTint: Color = AppColors.accent,
-    defaultTint: Color = AppColors.textMuted,
     liquidGlass: Boolean = false,
     modifier: Modifier = Modifier,
     onClick: () -> Unit = {}
 ) {
-    val animatedTint by animateColorAsState(
-        targetValue = when {
-            isSelected && liquidGlass -> Color.White
-            isSelected -> selectedTint
-            liquidGlass -> Color.White.copy(alpha = 0.72f)
-            else -> defaultTint
-        },
-        animationSpec = tween(durationMillis = 220)
-    )
     val animatedBg by animateColorAsState(
-        targetValue = when {
-            isSelected && liquidGlass -> Color.Black.copy(alpha = 0.08f)
-            isSelected -> AppColors.accent.copy(alpha = 0.13f)
-            else -> Color.Transparent
-        },
-        animationSpec = tween(durationMillis = 220)
+        targetValue = if (isSelected) Color.White else Color.White.copy(alpha = 0.18f),
+        animationSpec = tween(durationMillis = 200),
+        label = "dockBg"
+    )
+
+    val animatedTint by animateColorAsState(
+        targetValue = if (isSelected) Color.Black else Color.White.copy(alpha = 0.92f),
+        animationSpec = tween(durationMillis = 200),
+        label = "dockTint"
+    )
+
+    val animatedScale by animateFloatAsState(
+        targetValue = if (isSelected) 1.05f else 1f,
+        animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+        label = "dockScale"
     )
 
     Box(
         modifier = modifier
-            .size(48.dp)
-            .clip(RoundedCornerShape(if (liquidGlass) 18.dp else 14.dp))
+            .size(46.dp)
+            .graphicsLayer {
+                scaleX = animatedScale
+                scaleY = animatedScale
+            }
+            .clip(CircleShape)
             .background(animatedBg)
-            .then(
-                if (isSelected && liquidGlass) {
-                    Modifier.drawWithCache {
-                        val corner = CornerRadius(18.dp.toPx(), 18.dp.toPx())
-                        onDrawWithContent {
-                            drawRoundRect(color = Color.Black.copy(alpha = 0.10f), cornerRadius = corner)
-                            drawContent()
-                        }
-                    }
-                } else Modifier
-            )
-            .tvFocusableClick(
-                shape = RoundedCornerShape(if (liquidGlass) 18.dp else 14.dp),
-                onClick = onClick
-            ),
+            .tvFocusableClick(shape = CircleShape, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Icon(icon, contentDescription = null, tint = animatedTint, modifier = Modifier.size(22.dp))
+        when (tabIndex) {
+            0 -> DockHomeIcon(tint = animatedTint, modifier = Modifier.size(24.dp))
+            1 -> DockCalendarIcon(tint = animatedTint, modifier = Modifier.size(24.dp))
+            2 -> DockSearchIcon(tint = animatedTint, modifier = Modifier.size(24.dp))
+            3 -> DockBookmarkIcon(tint = animatedTint, modifier = Modifier.size(24.dp))
+            else -> DockGearIcon(tint = animatedTint, modifier = Modifier.size(24.dp))
+        }
+    }
+}
+
+// ── Custom iOS Line Vector Icons ─────────────────────────────────────────────
+
+@Composable
+private fun DockHomeIcon(tint: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val path = Path().apply {
+            moveTo(w * 0.50f, h * 0.18f)
+            lineTo(w * 0.82f, h * 0.44f)
+            lineTo(w * 0.76f, h * 0.44f)
+            lineTo(w * 0.76f, h * 0.80f)
+            cubicTo(w * 0.76f, h * 0.82f, w * 0.74f, h * 0.82f, w * 0.70f, h * 0.82f)
+            lineTo(w * 0.30f, h * 0.82f)
+            cubicTo(w * 0.26f, h * 0.82f, w * 0.24f, h * 0.82f, w * 0.24f, h * 0.80f)
+            lineTo(w * 0.24f, h * 0.44f)
+            lineTo(w * 0.18f, h * 0.44f)
+            close()
+        }
+        drawPath(path, color = tint, style = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+        val door = Path().apply {
+            moveTo(w * 0.42f, h * 0.82f)
+            lineTo(w * 0.42f, h * 0.58f)
+            lineTo(w * 0.58f, h * 0.58f)
+            lineTo(w * 0.58f, h * 0.82f)
+        }
+        drawPath(door, color = tint, style = Stroke(width = 1.6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+    }
+}
+
+@Composable
+private fun DockCalendarIcon(tint: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val rectPath = Path().apply {
+            moveTo(w * 0.22f, h * 0.30f)
+            lineTo(w * 0.78f, h * 0.30f)
+            cubicTo(w * 0.84f, h * 0.30f, w * 0.84f, h * 0.34f, w * 0.84f, h * 0.40f)
+            lineTo(w * 0.84f, h * 0.76f)
+            cubicTo(w * 0.84f, h * 0.82f, w * 0.78f, h * 0.82f, w * 0.72f, h * 0.82f)
+            lineTo(w * 0.28f, h * 0.82f)
+            cubicTo(w * 0.22f, h * 0.82f, w * 0.16f, h * 0.82f, w * 0.16f, h * 0.76f)
+            lineTo(w * 0.16f, h * 0.40f)
+            cubicTo(w * 0.16f, h * 0.34f, w * 0.22f, h * 0.30f, w * 0.22f, h * 0.30f)
+            close()
+        }
+        drawPath(rectPath, color = tint, style = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+        drawLine(color = tint, start = Offset(w * 0.36f, h * 0.20f), end = Offset(w * 0.36f, h * 0.30f), strokeWidth = 1.8.dp.toPx(), cap = StrokeCap.Round)
+        drawLine(color = tint, start = Offset(w * 0.64f, h * 0.20f), end = Offset(w * 0.64f, h * 0.30f), strokeWidth = 1.8.dp.toPx(), cap = StrokeCap.Round)
+        drawLine(color = tint, start = Offset(w * 0.16f, h * 0.44f), end = Offset(w * 0.84f, h * 0.44f), strokeWidth = 1.2.dp.toPx())
+    }
+}
+
+@Composable
+private fun DockSearchIcon(tint: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        drawCircle(
+            color = tint,
+            radius = w * 0.24f,
+            center = Offset(w * 0.44f, h * 0.44f),
+            style = Stroke(width = 1.8.dp.toPx())
+        )
+        drawLine(
+            color = tint,
+            start = Offset(w * 0.60f, h * 0.60f),
+            end = Offset(w * 0.78f, h * 0.78f),
+            strokeWidth = 2.0.dp.toPx(),
+            cap = StrokeCap.Round
+        )
+    }
+}
+
+@Composable
+private fun DockBookmarkIcon(tint: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val backPath = Path().apply {
+            moveTo(w * 0.36f, h * 0.20f)
+            lineTo(w * 0.74f, h * 0.20f)
+            cubicTo(w * 0.78f, h * 0.20f, w * 0.78f, h * 0.24f, w * 0.78f, h * 0.74f)
+        }
+        drawPath(backPath, color = tint, style = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+        val frontPath = Path().apply {
+            moveTo(w * 0.24f, h * 0.30f)
+            lineTo(w * 0.64f, h * 0.30f)
+            cubicTo(w * 0.68f, h * 0.30f, w * 0.68f, h * 0.34f, w * 0.68f, h * 0.38f)
+            lineTo(w * 0.68f, h * 0.84f)
+            lineTo(w * 0.46f, h * 0.70f)
+            lineTo(w * 0.24f, h * 0.84f)
+            close()
+        }
+        drawPath(frontPath, color = tint, style = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+    }
+}
+
+@Composable
+private fun DockGearIcon(tint: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        drawCircle(
+            color = tint,
+            radius = w * 0.30f,
+            center = Offset(w * 0.5f, h * 0.5f),
+            style = Stroke(width = 1.8.dp.toPx())
+        )
+        drawCircle(
+            color = tint,
+            radius = w * 0.12f,
+            center = Offset(w * 0.5f, h * 0.5f),
+            style = Stroke(width = 1.5.dp.toPx())
+        )
+        for (i in 0 until 6) {
+            val angle = (i * 60.0) * (Math.PI / 180.0)
+            val dx = Math.cos(angle).toFloat()
+            val dy = Math.sin(angle).toFloat()
+            drawLine(
+                color = tint,
+                start = Offset(w * 0.5f + dx * w * 0.30f, h * 0.5f + dy * h * 0.30f),
+                end = Offset(w * 0.5f + dx * w * 0.38f, h * 0.5f + dy * h * 0.38f),
+                strokeWidth = 2.0.dp.toPx(),
+                cap = StrokeCap.Round
+            )
+        }
     }
 }
 
