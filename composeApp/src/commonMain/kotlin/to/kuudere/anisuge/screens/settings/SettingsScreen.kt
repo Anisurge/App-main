@@ -8,6 +8,9 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.foundation.layout.PaddingValues
 import com.r3ap3redit.anisurgex.ui.OfflineState
@@ -2128,33 +2131,34 @@ private fun MobileSettingsDetail(
     var exRuntimeDialog by remember { mutableStateOf(false) }
     var exRepoDialog by remember { mutableStateOf(false) }
 
-    val scrollState = rememberScrollState()
     var isHeaderVisible by remember { mutableStateOf(true) }
-    var lastScrollOffset by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(scrollState) {
-        snapshotFlow { scrollState.value }
-            .distinctUntilChanged()
-            .collect { currentOffset ->
-                val delta = currentOffset - lastScrollOffset
-                if (currentOffset <= 20) {
-                    isHeaderVisible = true
-                } else if (delta > 8) {
+    val nestedScrollConnection = remember {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                val delta = available.y
+                if (delta < -6f) {
                     isHeaderVisible = false
-                } else if (delta < -8) {
+                } else if (delta > 6f) {
                     isHeaderVisible = true
                 }
-                lastScrollOffset = currentOffset
+                return Offset.Zero
             }
+        }
     }
 
-    Box(Modifier.fillMaxSize().background(BG)) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(BG)
+            .nestedScroll(nestedScrollConnection)
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(top = 48.dp)
                 .then(
-                    if (!isShopTab && !isExtensionsTab) Modifier.verticalScroll(scrollState) else Modifier,
+                    if (!isShopTab && !isExtensionsTab) Modifier.verticalScroll(rememberScrollState()) else Modifier,
                 ),
         ) {
             // Content
@@ -7300,32 +7304,33 @@ private fun MobileProfileAccountDetail(
     onBack: () -> Unit,
 ) {
     val pickPfp = com.r3ap3redit.anisurgex.platform.rememberProfileImagePicker(viewModel::onCustomPfpPicked)
-    val scrollState = rememberScrollState()
     var isHeaderVisible by remember { mutableStateOf(true) }
-    var lastScrollOffset by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(scrollState) {
-        snapshotFlow { scrollState.value }
-            .distinctUntilChanged()
-            .collect { currentOffset ->
-                val delta = currentOffset - lastScrollOffset
-                if (currentOffset <= 20) {
-                    isHeaderVisible = true
-                } else if (delta > 8) {
+    val nestedScrollConnection = remember {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                val delta = available.y
+                if (delta < -6f) {
                     isHeaderVisible = false
-                } else if (delta < -8) {
+                } else if (delta > 6f) {
                     isHeaderVisible = true
                 }
-                lastScrollOffset = currentOffset
+                return Offset.Zero
             }
+        }
     }
 
-    Box(Modifier.fillMaxSize().background(BG)) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(BG)
+            .nestedScroll(nestedScrollConnection)
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(top = 48.dp)
-                .verticalScroll(scrollState),
+                .verticalScroll(rememberScrollState()),
         ) {
             Box(
                 Modifier
