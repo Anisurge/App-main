@@ -6,6 +6,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.horizontalScroll
@@ -321,28 +322,30 @@ fun ExtensionsSettings(
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 0.dp, vertical = 2.dp),
-            placeholder = { Text("Search extensions", color = AppColors.textMuted) },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 2.dp, vertical = 4.dp),
+            placeholder = { Text("Search extensions", color = Color.White.copy(alpha = 0.45f), fontSize = 13.sp) },
             singleLine = true,
-            leadingIcon = { Icon(Icons.Default.Search, null, tint = AppColors.textMuted) },
+            leadingIcon = { Icon(Icons.Default.Search, null, tint = Color.White.copy(alpha = 0.5f), modifier = Modifier.size(18.dp)) },
             trailingIcon = if (query.isNotEmpty()) {
                 {
                     IconButton(onClick = { query = "" }) {
-                        Icon(Icons.Default.Close, "Clear", tint = AppColors.textMuted)
+                        Icon(Icons.Default.Close, "Clear", tint = Color.White.copy(alpha = 0.5f), modifier = Modifier.size(18.dp))
                     }
                 }
             } else null,
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(99.dp),
             colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = AppColors.accent,
-                unfocusedBorderColor = AppColors.border,
+                focusedBorderColor = AppColors.accent.copy(alpha = 0.6f),
+                unfocusedBorderColor = Color.White.copy(alpha = 0.12f),
                 cursorColor = AppColors.accent,
-                focusedTextColor = AppColors.text,
-                unfocusedTextColor = AppColors.text,
-                focusedPlaceholderColor = AppColors.textMuted,
-                unfocusedPlaceholderColor = AppColors.textMuted,
-                focusedContainerColor = AppColors.surface,
-                unfocusedContainerColor = AppColors.surface,
+                focusedTextColor = Color.White,
+                unfocusedTextColor = Color.White,
+                focusedPlaceholderColor = Color.White.copy(alpha = 0.45f),
+                unfocusedPlaceholderColor = Color.White.copy(alpha = 0.45f),
+                focusedContainerColor = Color.White.copy(alpha = 0.08f),
+                unfocusedContainerColor = Color.White.copy(alpha = 0.05f),
             ),
         )
         Spacer(Modifier.height(10.dp))
@@ -380,8 +383,9 @@ fun ExtensionsSettings(
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 LazyColumn(
                     state = listState,
-                    modifier = Modifier.fillMaxSize().padding(start = 12.dp, end = 12.dp, top = 4.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp),
+                    contentPadding = PaddingValues(top = 4.dp, bottom = 180.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     if (updateCount > 0) {
                         item(key = "updates_banner") {
@@ -603,21 +607,31 @@ private fun ExtensionSectionHeader(title: String, count: Int) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 8.dp, bottom = 4.dp),
+            .padding(top = 14.dp, bottom = 6.dp, start = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            title,
-            color = AppColors.text,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.SemiBold,
+            title.uppercase(),
+            color = Color.White.copy(alpha = 0.6f),
+            fontSize = 11.sp,
+            fontWeight = FontWeight.ExtraBold,
+            letterSpacing = 0.8.sp,
         )
         Spacer(Modifier.width(8.dp))
-        Text(
-            count.toString(),
-            color = AppColors.textMuted,
-            fontSize = 12.sp,
-        )
+        Box(
+            modifier = Modifier
+                .clip(CircleShape)
+                .background(Color.White.copy(alpha = 0.12f))
+                .padding(horizontal = 8.dp, vertical = 2.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                count.toString(),
+                color = Color.White,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.ExtraBold,
+            )
+        }
     }
 }
 
@@ -630,22 +644,23 @@ private fun UpdatesAvailableBanner(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(AppColors.accent.copy(alpha = 0.12f))
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .clip(RoundedCornerShape(18.dp))
+            .background(AppColors.accent.copy(alpha = 0.16f))
+            .border(1.dp, AppColors.accent.copy(alpha = 0.4f), RoundedCornerShape(18.dp))
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Default.Update, null, tint = AppColors.accent, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(10.dp))
+        Icon(Icons.Default.Update, null, tint = AppColors.accent, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.width(12.dp))
         Text(
             "$count update${if (count == 1) "" else "s"} available",
             color = AppColors.text,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Medium,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.ExtraBold,
             modifier = Modifier.weight(1f),
         )
         TextButton(onClick = onUpdateAll, enabled = !isBusy) {
-            Text("Update all", color = AppColors.accent)
+            Text("Update all", color = AppColors.accent, fontWeight = FontWeight.ExtraBold)
         }
     }
 }
@@ -654,10 +669,10 @@ private fun UpdatesAvailableBanner(
 internal fun HeaderActionButton(icon: ImageVector, contentDesc: String, onClick: () -> Unit) {
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(AppColors.accent.copy(alpha = 0.15f))
+            .clip(CircleShape)
+            .background(AppColors.accent.copy(alpha = 0.18f))
             .clickable(onClick = onClick)
-            .padding(8.dp),
+            .padding(10.dp),
     ) {
         Icon(icon, contentDesc, tint = AppColors.accent, modifier = Modifier.size(20.dp))
     }
@@ -683,28 +698,30 @@ private fun ExtensionSourceCard(
     }
     val showSpinner = installing && isBusy
 
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = AppColors.surface),
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(26.dp))
+            .background(Color(0xFF14141F))
+            .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(26.dp))
+            .padding(horizontal = 16.dp, vertical = 14.dp),
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            ExtensionIcon(source = source, accent = accent, modifier = Modifier.size(48.dp))
-            Spacer(Modifier.width(12.dp))
+            ExtensionIcon(source = source, accent = accent, modifier = Modifier.size(52.dp))
+            Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(
                     source.name,
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 15.sp,
-                    ),
+                    color = Color.White,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.ExtraBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(6.dp))
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -712,27 +729,27 @@ private fun ExtensionSourceCard(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     InfoChip(text = engineName, color = accent)
-                    InfoChip(text = source.language.uppercase(), color = AppColors.textMuted)
+                    InfoChip(text = source.language.uppercase(), color = Color.White.copy(alpha = 0.5f))
                     if (source.version.isNotBlank()) {
                         InfoChip(
                             text = if (source.version.startsWith("v")) source.version else "v${source.version}",
-                            color = AppColors.accent,
+                            color = Color.White.copy(alpha = 0.5f),
                         )
                     }
                     if (source.hasUpdate) {
-                        InfoChip(text = "Update", color = AppColors.accent)
+                        InfoChip(text = "Update", color = Color(0xFFA3E635))
                     }
                     if (source.isNsfw) {
-                        InfoChip(text = "18+", color = Color(0xFFE53935))
+                        InfoChip(text = "18+", color = Color(0xFFEF4444))
                     }
                 }
             }
             Spacer(Modifier.width(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 ActionIconButton(
                     icon = Icons.Default.Share,
-                    containerColor = AppColors.surfaceVariant,
-                    iconColor = AppColors.text,
+                    containerColor = Color.White.copy(alpha = 0.08f),
+                    iconColor = Color.White,
                     contentDesc = "Share to chat",
                     onClick = onShare,
                     enabled = !isBusy,
@@ -752,8 +769,8 @@ private fun ExtensionSourceCard(
 
                     ActionIconButton(
                         icon = Icons.Default.BugReport,
-                        containerColor = Color(0xFF8BC34A).copy(alpha = 0.15f),
-                        iconColor = Color(0xFF8BC34A),
+                        containerColor = Color(0xFF4ADE80).copy(alpha = 0.18f),
+                        iconColor = Color(0xFF4ADE80),
                         contentDesc = "Test extension",
                         onClick = {
                             coroutineScope.launch {
@@ -778,8 +795,8 @@ private fun ExtensionSourceCard(
                     if (source.hasUpdate) {
                         ActionIconButton(
                             icon = Icons.Default.Update,
-                            containerColor = AppColors.accent.copy(alpha = 0.2f),
-                            iconColor = AppColors.accent,
+                            containerColor = Color(0xFFA3E635),
+                            iconColor = Color.Black,
                             contentDesc = "Update",
                             onClick = onUpdate,
                             enabled = !isBusy,
@@ -787,16 +804,16 @@ private fun ExtensionSourceCard(
                     }
                     ActionIconButton(
                         icon = Icons.Default.Refresh,
-                        containerColor = AppColors.surfaceVariant,
-                        iconColor = AppColors.text,
+                        containerColor = Color(0xFF38BDF8).copy(alpha = 0.18f),
+                        iconColor = Color(0xFF38BDF8),
                         contentDesc = "Repair",
                         onClick = onRepair,
                         enabled = !isBusy,
                     )
                     ActionIconButton(
                         icon = Icons.Default.Delete,
-                        containerColor = Color(0xFFE53935).copy(alpha = 0.2f),
-                        iconColor = Color(0xFFE53935),
+                        containerColor = Color(0xFFF87171).copy(alpha = 0.18f),
+                        iconColor = Color(0xFFF87171),
                         contentDesc = "Uninstall",
                         onClick = onUninstall,
                         enabled = !isBusy,
@@ -804,17 +821,17 @@ private fun ExtensionSourceCard(
                 } else {
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(CircleShape)
                             .background(
-                                if (source.engine.nativeRuntime) AppColors.accent.copy(alpha = 0.2f)
-                                else AppColors.surfaceVariant
+                                if (source.engine.nativeRuntime) Color(0xFFA3E635)
+                                else Color.White.copy(alpha = 0.08f)
                             ),
                     ) {
                         if (showSpinner) {
                             CircularProgressIndicator(
-                                modifier = Modifier.size(20.dp),
+                                modifier = Modifier.size(22.dp).padding(4.dp),
                                 strokeWidth = 2.5.dp,
-                                color = AppColors.accent,
+                                color = Color.Black,
                             )
                         } else {
                             IconButton(
@@ -823,11 +840,11 @@ private fun ExtensionSourceCard(
                                     onInstall()
                                 },
                                 enabled = source.engine.nativeRuntime,
-                                modifier = Modifier.size(36.dp),
+                                modifier = Modifier.size(38.dp),
                             ) {
                                 Icon(
                                     Icons.Default.Download, null, tint =
-                                        if (source.engine.nativeRuntime) AppColors.accent else AppColors.textMuted,
+                                        if (source.engine.nativeRuntime) Color.Black else AppColors.textMuted,
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
@@ -883,17 +900,22 @@ private fun ExtensionIcon(source: ExtensionSource, accent: Color, modifier: Modi
 
 @Composable
 private fun InfoChip(text: String, color: Color) {
+    val isAccentLime = text.equals("Anisurge", ignoreCase = true) || text.equals("ASX", ignoreCase = true)
+    val bg = if (isAccentLime) Color(0xFFA3E635) else color.copy(alpha = 0.16f)
+    val textColor = if (isAccentLime) Color(0xFF0F172A) else color
+
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(4.dp))
-            .background(color.copy(alpha = 0.12f))
-            .padding(horizontal = 6.dp, vertical = 2.dp),
+            .clip(CircleShape)
+            .background(bg)
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+        contentAlignment = Alignment.Center,
     ) {
         Text(
             text = text,
-            color = color,
-            fontSize = 10.sp,
-            fontWeight = FontWeight.Bold,
+            color = textColor,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.ExtraBold,
             maxLines = 1,
             softWrap = false,
         )
@@ -908,12 +930,13 @@ private fun ActionIconButton(
     contentDesc: String,
     onClick: () -> Unit,
     enabled: Boolean = true,
-    size: Dp = 36.dp,
+    size: Dp = 38.dp,
 ) {
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
+            .clip(CircleShape)
             .background(containerColor),
+        contentAlignment = Alignment.Center,
     ) {
         IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(size)) {
             Icon(icon, contentDesc, tint = iconColor, modifier = Modifier.size(18.dp))

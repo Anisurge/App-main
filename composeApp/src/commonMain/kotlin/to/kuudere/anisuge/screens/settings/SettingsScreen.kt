@@ -1,8 +1,14 @@
 package com.r3ap3redit.anisurgex.screens.settings
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.foundation.layout.PaddingValues
 import com.r3ap3redit.anisurgex.ui.OfflineState
 import androidx.compose.material.icons.outlined.WifiOff
@@ -205,13 +211,13 @@ private val SETTINGS_SIDEBAR_W = 280.dp
 private val SETTINGS_CONTENT_MAX = 740.dp
 private val SETTINGS_CARD_R = 22.dp
 private val SETTINGS_ICON_R = 14.dp
-/** Content pane (not pure black — elevated sheet feel). */
+/** Content pane background (dynamic theme / AMOLED pure black). */
 private val SETTINGS_SHEET: Color
-    get() = if (AppColors.isDark) Color(0xFF0F0F16) else AppColors.surface
+    get() = AppColors.background
 private val SETTINGS_GROUP: Color
-    get() = if (AppColors.isDark) Color(0xFF14141F) else AppColors.surface
+    get() = if (AppColors.background == Color.Black) Color(0xFF0B0B0B) else AppColors.surface
 private val SETTINGS_GROUP_BORDER: Color
-    get() = if (AppColors.isDark) Color(0x33FFFFFF) else AppColors.border
+    get() = if (AppColors.background == Color.Black) Color(0x33FFFFFF) else AppColors.border
 
 /** Stable accent colours for nav / list icon badges (inspired by modern settings UIs). */
 private fun settingsIconColor(tab: SettingsTab): Color = when (tab) {
@@ -625,7 +631,7 @@ fun SettingsScreen(
     val strings = LocalAppStrings.current
     val snackbarHostState = remember { SnackbarHostState() }
     val uriHandler = LocalUriHandler.current
-    var selectedTab by remember { mutableStateOf<SettingsTab>(initialTab ?: SettingsTab.Preferences) }
+    var selectedTab by remember { mutableStateOf<SettingsTab>(initialTab ?: SettingsTab.Profile) }
     var showSettingsSearch by remember { mutableStateOf(false) }
     var highlightedSearchEntry by remember { mutableStateOf<SettingsSearchEntry?>(null) }
 
@@ -685,10 +691,7 @@ fun SettingsScreen(
         add(item(SettingsTab.Storage, strings.storage, Icons.Default.Storage))
         add(item(SettingsTab.Status, "Status", Icons.Default.Info))
         add(item(SettingsTab.Sessions, strings.sessions, Icons.Default.Devices))
-        add(item(SettingsTab.Security, strings.security, Icons.Default.Security))
-        if (!isDesktopPlatform) {
-            add(item(SettingsTab.Notifications, strings.notifications, Icons.Default.Notifications))
-        }
+        add(item(SettingsTab.Notifications, strings.notifications, Icons.Default.Notifications))
         add(item(SettingsTab.Developer, "Developer", Icons.Default.BugReport))
     }
 
@@ -716,78 +719,96 @@ fun SettingsScreen(
             val isLargeScreen = maxWidth >= 900.dp
 
             if (isLargeScreen) {
-                // Desktop: macOS System Settings–style sidebar + content
-                Row(modifier = Modifier.fillMaxSize()) {
-                    Sidebar(
-                        navItems = navItems,
-                        selectedTab = selectedTab,
-                        onTabSelect = { selectedTab = it },
-                        uiState = uiState,
-                        onLogout = onLogout,
-                        isLoggingOut = isLoggingOut,
-                        onBuyPremium = { viewModel.startPremiumCheckout(uriHandler::openUri) },
-                        modifier = Modifier.width(SETTINGS_SIDEBAR_W)
-                    )
-
-                    Box(
-                        Modifier
-                            .width(1.dp)
-                            .fillMaxHeight()
-                            .background(BORDER),
-                    )
-
-                    val isShopTab = selectedTab is SettingsTab.Shop
-                    Box(
+                // Desktop: Pure Bento Dashboard Layout (no redundant sidebar or header)
+                val isShopTab = selectedTab is SettingsTab.Shop
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(SETTINGS_SHEET)
+                        .then(
+                            if (!isShopTab) Modifier.verticalScroll(rememberScrollState()) else Modifier,
+                        ),
+                    contentAlignment = Alignment.TopCenter,
+                ) {
+                    Column(
                         modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .background(SETTINGS_SHEET)
-                            .then(
-                                if (!isShopTab) Modifier.verticalScroll(rememberScrollState()) else Modifier,
-                            ),
-                        contentAlignment = Alignment.TopCenter,
+                            .fillMaxWidth()
+                            .then(if (isShopTab) Modifier.fillMaxSize() else Modifier)
+                            .widthIn(max = 1100.dp)
+                            .padding(horizontal = 32.dp, vertical = 24.dp),
+                        horizontalAlignment = Alignment.Start,
                     ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .then(if (isShopTab) Modifier.fillMaxSize() else Modifier)
-                                .widthIn(max = if (isShopTab) 1100.dp else SETTINGS_CONTENT_MAX)
-                                .padding(horizontal = 36.dp, vertical = 12.dp),
-                            horizontalAlignment = Alignment.Start,
-                        ) {
-                            Spacer(modifier = Modifier.height(20.dp))
-                            highlightedSearchEntry?.takeIf { it.tab == selectedTab }?.let { entry ->
-                                SettingsSearchHighlight(
-                                    entry = entry,
-                                    onDismiss = { highlightedSearchEntry = null },
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(vertical = 8.dp),
-                                )
-                            }
-                            SettingsContent(
-                                selectedTab = selectedTab,
-                                uiState = uiState,
-                                navItems = navItems,
-                                onLogout = onLogout,
-                                viewModel = viewModel,
-                                onOpenHomeLayout = onOpenHomeLayout,
+                        // Back to Bento Dashboard navigation header on sub-tabs
+                        if (selectedTab !is SettingsTab.Profile) {
+                            Row(
                                 modifier = Modifier
-                                    .then(
-                                        if (isShopTab) {
-                                            Modifier
-                                                .weight(1f)
-                                                .fillMaxWidth()
-                                        } else {
-                                            Modifier.fillMaxWidth()
-                                        },
-                                    )
-                                    .padding(
-                                        top = 0.dp,
-                                        bottom = if (isShopTab) 16.dp else 48.dp,
+                                    .fillMaxWidth()
+                                    .padding(bottom = 20.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Button(
+                                    onClick = {
+                                        selectedTab = SettingsTab.Profile
+                                        viewModel.onTabSelected(SettingsTab.Profile)
+                                    },
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = AppColors.surfaceVariant,
+                                        contentColor = AppColors.text,
                                     ),
+                                    shape = CircleShape,
+                                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                                ) {
+                                    Icon(
+                                        Icons.AutoMirrored.Filled.ArrowBack,
+                                        contentDescription = "Back",
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(
+                                        "Back to Settings",
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                }
+                            }
+                        }
+
+                        highlightedSearchEntry?.takeIf { it.tab == selectedTab }?.let { entry ->
+                            SettingsSearchHighlight(
+                                entry = entry,
+                                onDismiss = { highlightedSearchEntry = null },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 8.dp),
                             )
                         }
+
+                        SettingsContent(
+                            selectedTab = selectedTab,
+                            uiState = uiState,
+                            navItems = navItems,
+                            onLogout = onLogout,
+                            viewModel = viewModel,
+                            onOpenHomeLayout = onOpenHomeLayout,
+                            onTabSelect = { tab ->
+                                selectedTab = tab
+                                viewModel.onTabSelected(tab)
+                            },
+                            modifier = Modifier
+                                .then(
+                                    if (isShopTab) {
+                                        Modifier
+                                            .weight(1f)
+                                            .fillMaxWidth()
+                                    } else {
+                                        Modifier.fillMaxWidth()
+                                    },
+                                )
+                                .padding(
+                                    top = 0.dp,
+                                    bottom = if (isShopTab) 16.dp else 48.dp,
+                                ),
+                        )
                     }
                 }
             } else {
@@ -1451,6 +1472,16 @@ private fun MobileSettingsList(
             .padding(horizontal = 20.dp)
             .padding(top = 16.dp, bottom = 156.dp)
     ) {
+        // iOS Large Main Header: Settings
+        Text(
+            "Settings",
+            color = AppColors.text,
+            fontSize = 32.sp,
+            fontWeight = FontWeight.ExtraBold,
+            letterSpacing = (-0.5).sp,
+            modifier = Modifier.padding(bottom = 8.dp),
+        )
+
         // Profile Card at the Top
         if (uiState.isOffline && uiState.userProfile == null) {
             Box(
@@ -1969,6 +2000,114 @@ private fun MobileSettingsItem(
     }
 }
 
+// ── iOS Inline Auto-Hiding Mobile Header ──────────────────────────────────────────
+@Composable
+private fun IosPageHeader(
+    title: String,
+    subtitle: String = "",
+    icon: ImageVector? = null,
+    iconColor: Color = AppColors.accent,
+    onBack: () -> Unit,
+    trailingContent: @Composable (() -> Unit)? = null,
+    visible: Boolean = true,
+    modifier: Modifier = Modifier,
+) {
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(tween(200)) + slideInVertically(animationSpec = tween(200)) { -it },
+        exit = fadeOut(tween(180)) + slideOutVertically(animationSpec = tween(180)) { -it },
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(AppColors.background.copy(alpha = 0.92f))
+                .padding(start = 12.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            // Left Side: iOS Pill Back Button (← Settings)
+            Surface(
+                onClick = onBack,
+                shape = CircleShape,
+                color = AppColors.surfaceVariant.copy(alpha = 0.7f),
+                contentColor = AppColors.text,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                ) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Back",
+                        tint = AppColors.accent,
+                        modifier = Modifier.size(15.dp),
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        "Settings",
+                        color = AppColors.accent,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
+
+            // Right Side: Title + Subtitle stack + Icon Badge
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.End,
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.End,
+                    modifier = Modifier.padding(end = 8.dp),
+                ) {
+                    Text(
+                        title,
+                        color = AppColors.text,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (subtitle.isNotBlank()) {
+                        Text(
+                            subtitle,
+                            color = AppColors.textMuted,
+                            fontSize = 11.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+
+                if (icon != null) {
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(RoundedCornerShape(9.dp))
+                            .background(iconColor.copy(alpha = 0.16f))
+                            .border(0.5.dp, iconColor.copy(alpha = 0.25f), RoundedCornerShape(9.dp)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            icon,
+                            contentDescription = null,
+                            tint = iconColor,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+
+                if (trailingContent != null) {
+                    Spacer(Modifier.width(8.dp))
+                    trailingContent()
+                }
+            }
+        }
+    }
+}
+
 // ── Mobile Settings Detail ─────────────────────────────────────────────────────
 @Composable
 private fun MobileSettingsDetail(
@@ -1989,344 +2128,317 @@ private fun MobileSettingsDetail(
     var exRuntimeDialog by remember { mutableStateOf(false) }
     var exRepoDialog by remember { mutableStateOf(false) }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(BG)
-            .then(
-                if (!isShopTab && !isExtensionsTab) Modifier.verticalScroll(rememberScrollState()) else Modifier,
-            ),
-    ) {
-        // Single mobile chrome: back + title (tabs must not draw SettingsPageHeader again).
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 4.dp, end = 8.dp, top = 12.dp, bottom = 10.dp),
-        ) {
-            IconButton(onClick = onBack) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Back",
-                    tint = TEXT,
-                )
-            }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    navItem?.label ?: "",
-                    color = TEXT,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                navItem?.tab?.let { t ->
-                    val sub = settingsNavSubtitle(t)
-                    if (sub.isNotBlank()) {
-                        Text(
-                            sub,
-                            color = MUTED,
-                            fontSize = 12.sp,
-                            maxLines = 1,
-                        )
-                    }
+    val scrollState = rememberScrollState()
+    var isHeaderVisible by remember { mutableStateOf(true) }
+    var lastScrollOffset by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(scrollState) {
+        snapshotFlow { scrollState.value }
+            .distinctUntilChanged()
+            .collect { currentOffset ->
+                val delta = currentOffset - lastScrollOffset
+                if (currentOffset <= 20) {
+                    isHeaderVisible = true
+                } else if (delta > 8) {
+                    isHeaderVisible = false
+                } else if (delta < -8) {
+                    isHeaderVisible = true
                 }
+                lastScrollOffset = currentOffset
             }
-            if (isExtensionsTab) {
-                ExtensionsSettingsButton(
-                    Icons.AutoMirrored.Filled.Sort,
-                    "Sort & Filter",
-                    onClick = { exSortDialog = true },
-                )
-                Spacer(Modifier.width(8.dp))
-                ExtensionsSettingsButton(Icons.Default.Build, "Runtime", onClick = { exRuntimeDialog = true })
-                Spacer(Modifier.width(8.dp))
-                ExtensionsSettingsButton(Icons.Default.Settings, "Repositories", onClick = { exRepoDialog = true })
-            }
-        }
+    }
 
-        HorizontalDivider(thickness = 1.dp, color = BORDER)
-
-        // Content
-        Box(
+    Box(Modifier.fillMaxSize().background(BG)) {
+        Column(
             modifier = Modifier
+                .fillMaxSize()
+                .padding(top = 48.dp)
                 .then(
-                    when {
-                        isShopTab || isExtensionsTab -> Modifier
-                            .weight(1f)
-                            .fillMaxWidth()
-
-                        else -> Modifier.fillMaxWidth()
-                    },
-                )
-                .padding(horizontal = if (isExtensionsTab) 0.dp else 20.dp)
-                .padding(
-                    top = 8.dp, bottom = when {
-                        isShopTab || isExtensionsTab -> 24.dp
-                        else -> 156.dp
-                    }
+                    if (!isShopTab && !isExtensionsTab) Modifier.verticalScroll(scrollState) else Modifier,
                 ),
         ) {
-            when (tab) {
-                is SettingsTab.Profile -> MobileProfileContent(
-                    uiState = uiState,
-                    onRetry = { viewModel.refresh() },
-                    onPickCustomPfp = pickPfp,
-                    onEquipFrame = viewModel::equipShopFrame,
-                    onEditProfile = viewModel::openProfileAccount,
-                    onBuyPremium = { viewModel.startPremiumCheckout(uriHandler::openUri) },
-                )
+            // Content
+            Box(
+                modifier = Modifier
+                    .then(
+                        when {
+                            isShopTab || isExtensionsTab -> Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
 
-                is SettingsTab.Shop -> ShopSettingsTab(
-                    uiState = uiState,
-                    onRefresh = viewModel::loadShop,
-                    onLoadMore = viewModel::loadMoreShop,
-                    onKindChange = viewModel::setShopKind,
-                    onPurchase = viewModel::purchaseShopItem,
-                    modifier = Modifier.fillMaxSize(),
-                    showPageHeader = false,
-                )
-
-                is SettingsTab.Berries -> BerriesSettingsTab(
-                    uiState = uiState,
-                    onCodeChange = viewModel::setRedeemCodeDraft,
-                    onRedeem = viewModel::redeemShopCode,
-                    onClaimDaily = viewModel::claimDailyReward,
-                    onBuyPremium = { viewModel.startBerryPurchase(uriHandler::openUri) },
-                    showPageHeader = false,
-                )
-
-                is SettingsTab.Level -> LevelSettingsTab(
-                    uiState = uiState,
-                    onClearClaimResult = viewModel::clearLevelClaimResult,
-                    onRefresh = { viewModel.onTabSelected(SettingsTab.Level) },
-                    onSaveNameColor = viewModel::saveNameColor,
-                    onOpenNameColorPicker = { viewModel.setNameColorPickerOpen(true) },
-                    showPageHeader = false,
-                )
-
-                is SettingsTab.Preferences -> MobilePreferencesContent(
-                    uiState = uiState,
-                    onAutoPlayChange = viewModel::setAutoPlay,
-                    onAutoNextChange = viewModel::setAutoNext,
-                    onSkipIntroChange = viewModel::setSkipIntro,
-                    onSkipOutroChange = viewModel::setSkipOutro,
-                    onDefaultLangChange = viewModel::setDefaultLang,
-                    onSyncPercentageChange = viewModel::setSyncPercentage,
-                    onSubtitleSizeChange = viewModel::setSubtitleSize,
-                    onDownloadPathChange = viewModel::setDownloadPath,
-                    onAppLocaleChange = viewModel::setAppLocale,
-                    onPlayerEnhancementsChange = viewModel::setPlayerEnhancements,
-                    onResetPlayerEnhancements = viewModel::resetPlayerEnhancements,
-                    onPlayerUtilitiesChange = viewModel::setPlayerUtilities,
-                    onResetPlayerUtilities = viewModel::resetPlayerUtilities,
-                    onSave = viewModel::saveSettings
-                )
-
-                is SettingsTab.Appearance -> AppearanceTab(
-                    uiState = uiState,
-                    onFloatingBottomNavChange = viewModel::setFloatingBottomNav,
-                    onLiquidGlassBottomNavChange = viewModel::setLiquidGlassBottomNav,
-                    onQuickActionMenuChange = viewModel::setQuickActionMenu,
-                    onPreferRomajiAnimeTitlesChange = viewModel::setPreferRomajiAnimeTitles,
-                    onShowFullAnimeTitlesChange = viewModel::setShowFullAnimeTitles,
-                    onLegacyScheduleUiChange = viewModel::setLegacyScheduleUi,
-                    onThemeSelected = viewModel::setThemeId,
-                    onOpenHomeLayout = onOpenHomeLayout,
-                    onCompactCardsChange = viewModel::setCompactCards,
-                    onShowScoreBadgesChange = viewModel::setShowScoreBadges,
-                    onHomeDesignChange = viewModel::setHomeDesign,
-                    showPageHeader = false,
-                )
-
-                is SettingsTab.Sync -> SyncTab(
-                    uiState = uiState,
-                    onConnectMal = { viewModel.connectMal { url -> openUrl(url) } },
-                    onDisconnectMal = viewModel::disconnectMal,
-                    onConnectAnilist = { viewModel.connectAnilist { url -> openUrl(url) } },
-                    onDisconnectAnilist = viewModel::disconnectAnilist,
-                    onImportFromMAL = viewModel::importLibraryFromMal,
-                    onImportFromAniList = viewModel::importLibraryFromAniList,
-                    onSyncToMAL = viewModel::syncAllToMAL,
-                    onSyncToAniList = viewModel::syncAllToAniList,
-                    onAutoSyncChange = viewModel::setTrackerAutoSync,
-                    showPageHeader = false,
-                )
-
-                is SettingsTab.Backup -> BackupTab(
-                    uiState = uiState,
-                    onCreateBackup = viewModel::createBackup,
-                    onRestoreBackup = viewModel::restoreBackup,
-                    onBackupError = viewModel::reportBackupError,
-                    showPageHeader = false,
-                )
-
-                is SettingsTab.Connect -> ConnectTab(
-                    uiState = uiState,
-                    onConnectReanime = viewModel::connectReanime,
-                    onDisconnectReanime = viewModel::disconnectReanime,
-                    onConnectDiscord = { viewModel.connectDiscordAccount { url -> openUrl(url) } },
-                    onDisconnectDiscord = viewModel::disconnectDiscordAccount,
-                    onRefreshProfile = viewModel::loadUserProfile,
-                    onSyncLibrary = viewModel::syncLibraryWithReanime,
-                    onImportReanime = viewModel::importLibraryFromReanime,
-                    onExportReanime = viewModel::exportLibraryToReanime,
-                    onConnectLunar = { viewModel.connectLunar { url -> openUrl(url) } },
-                    onDisconnectLunar = viewModel::disconnectLunar,
-                    onImportLunar = viewModel::importLibraryFromLunar,
-                    onExportLunar = viewModel::exportLibraryToLunar,
-                    showPageHeader = false,
-                )
-
-                is SettingsTab.Discord -> {
-                    DiscordRichPresenceTab(
+                            else -> Modifier.fillMaxWidth()
+                        },
+                    )
+                    .padding(horizontal = if (isExtensionsTab) 0.dp else 20.dp)
+                    .padding(
+                        top = 8.dp, bottom = when {
+                            isShopTab || isExtensionsTab -> 24.dp
+                            else -> 156.dp
+                        }
+                    ),
+            ) {
+                when (tab) {
+                    is SettingsTab.Profile -> MobileProfileContent(
                         uiState = uiState,
-                        onConnect = { viewModel.setDiscordRichPresence(true) },
-                        onDisconnect = { viewModel.setDiscordRichPresence(false) },
-                        onStartLogin = viewModel::startDiscordLogin,
-                        onRefreshConnection = viewModel::refreshDiscordConnection,
-                        onConnectDiscordChannel = { viewModel.connectDiscordAccount { url -> openUrl(url) } },
-                        onDisconnectDiscordChannel = viewModel::disconnectDiscordAccount,
+                        onRetry = { viewModel.refresh() },
+                        onPickCustomPfp = pickPfp,
+                        onEquipFrame = viewModel::equipShopFrame,
+                        onEditProfile = viewModel::openProfileAccount,
+                        onBuyPremium = { viewModel.startPremiumCheckout(uriHandler::openUri) },
+                    )
+
+                    is SettingsTab.Shop -> ShopSettingsTab(
+                        uiState = uiState,
+                        onRefresh = viewModel::loadShop,
+                        onLoadMore = viewModel::loadMoreShop,
+                        onKindChange = viewModel::setShopKind,
+                        onPurchase = viewModel::purchaseShopItem,
+                        modifier = Modifier.fillMaxSize(),
                         showPageHeader = false,
                     )
-                    if (uiState.showDiscordLoginDialog) {
-                        DiscordLoginDialog(
-                            onDismiss = viewModel::dismissDiscordLogin,
-                            onToken = {
-                                viewModel.dismissDiscordLogin()
-                                viewModel.saveDiscordToken(it)
-                            },
-                        )
-                    }
-                }
 
-                is SettingsTab.Community -> {
-                    // Community tab hidden — not yet ready (restore CommunityTab when shipping)
-                    Box(Modifier.fillMaxSize())
-                    /* CommunityTab(
+                    is SettingsTab.Berries -> BerriesSettingsTab(
                         uiState = uiState,
-                        onRefresh = viewModel::refreshCommunity,
-                        onSortChange = viewModel::setCommunitySort,
-                        onCategoryChange = viewModel::setCommunityCategory,
-                        onLeaderboardPeriodChange = viewModel::setCommunityLeaderboardPeriod,
-                        onLoadMore = viewModel::loadMoreCommunityPosts,
-                        onVote = viewModel::voteCommunityPost,
-                        onDraftTitleChange = viewModel::setCommunityDraftTitle,
-                        onDraftContentChange = viewModel::setCommunityDraftContent,
-                        onDraftCategoryChange = viewModel::setCommunityDraftCategory,
-                        onDraftFlairChange = viewModel::setCommunityDraftFlair,
-                        onDraftSpoilerChange = viewModel::setCommunityDraftSpoiler,
-                        onCreatePost = viewModel::createCommunityPost,
-                        onOpenPost = viewModel::openCommunityPostDetail,
-                        onDismissPostDetail = viewModel::dismissCommunityPostDetail,
-                        onCommentDraftChange = viewModel::setCommunityDetailCommentDraft,
-                        onCommentSpoilerChange = viewModel::setCommunityDetailCommentSpoiler,
-                        onSubmitComment = viewModel::submitCommunityPostComment,
-                        onImageClick = viewModel::showCommunityFullscreenImage,
-                        onDismissFullscreenImage = viewModel::dismissCommunityFullscreenImage,
-                    ) */
+                        onCodeChange = viewModel::setRedeemCodeDraft,
+                        onRedeem = viewModel::redeemShopCode,
+                        onClaimDaily = viewModel::claimDailyReward,
+                        onBuyPremium = { viewModel.startBerryPurchase(uriHandler::openUri) },
+                        showPageHeader = false,
+                    )
+
+                    is SettingsTab.Level -> LevelSettingsTab(
+                        uiState = uiState,
+                        onClearClaimResult = viewModel::clearLevelClaimResult,
+                        onRefresh = { viewModel.onTabSelected(SettingsTab.Level) },
+                        onSaveNameColor = viewModel::saveNameColor,
+                        onOpenNameColorPicker = { viewModel.setNameColorPickerOpen(true) },
+                        showPageHeader = false,
+                    )
+
+                    is SettingsTab.Preferences -> MobilePreferencesContent(
+                        uiState = uiState,
+                        onAutoPlayChange = viewModel::setAutoPlay,
+                        onAutoNextChange = viewModel::setAutoNext,
+                        onSkipIntroChange = viewModel::setSkipIntro,
+                        onSkipOutroChange = viewModel::setSkipOutro,
+                        onDefaultLangChange = viewModel::setDefaultLang,
+                        onSyncPercentageChange = viewModel::setSyncPercentage,
+                        onSubtitleSizeChange = viewModel::setSubtitleSize,
+                        onDownloadPathChange = viewModel::setDownloadPath,
+                        onAppLocaleChange = viewModel::setAppLocale,
+                        onPlayerEnhancementsChange = viewModel::setPlayerEnhancements,
+                        onResetPlayerEnhancements = viewModel::resetPlayerEnhancements,
+                        onPlayerUtilitiesChange = viewModel::setPlayerUtilities,
+                        onResetPlayerUtilities = viewModel::resetPlayerUtilities,
+                        onSave = viewModel::saveSettings
+                    )
+
+                    is SettingsTab.Appearance -> AppearanceTab(
+                        uiState = uiState,
+                        onFloatingBottomNavChange = viewModel::setFloatingBottomNav,
+                        onLiquidGlassBottomNavChange = viewModel::setLiquidGlassBottomNav,
+                        onQuickActionMenuChange = viewModel::setQuickActionMenu,
+                        onPreferRomajiAnimeTitlesChange = viewModel::setPreferRomajiAnimeTitles,
+                        onShowFullAnimeTitlesChange = viewModel::setShowFullAnimeTitles,
+                        onLegacyScheduleUiChange = viewModel::setLegacyScheduleUi,
+                        onThemeSelected = viewModel::setThemeId,
+                        onOpenHomeLayout = onOpenHomeLayout,
+                        onCompactCardsChange = viewModel::setCompactCards,
+                        onShowScoreBadgesChange = viewModel::setShowScoreBadges,
+                        onHomeDesignChange = viewModel::setHomeDesign,
+                        showPageHeader = false,
+                    )
+
+                    is SettingsTab.Sync -> SyncTab(
+                        uiState = uiState,
+                        onConnectMal = { viewModel.connectMal { url -> openUrl(url) } },
+                        onDisconnectMal = viewModel::disconnectMal,
+                        onConnectAnilist = { viewModel.connectAnilist { url -> openUrl(url) } },
+                        onDisconnectAnilist = viewModel::disconnectAnilist,
+                        onImportFromMAL = viewModel::importLibraryFromMal,
+                        onImportFromAniList = viewModel::importLibraryFromAniList,
+                        onSyncToMAL = viewModel::syncAllToMAL,
+                        onSyncToAniList = viewModel::syncAllToAniList,
+                        onAutoSyncChange = viewModel::setTrackerAutoSync,
+                        showPageHeader = false,
+                    )
+
+                    is SettingsTab.Backup -> BackupTab(
+                        uiState = uiState,
+                        onCreateBackup = viewModel::createBackup,
+                        onRestoreBackup = viewModel::restoreBackup,
+                        onBackupError = viewModel::reportBackupError,
+                        showPageHeader = false,
+                    )
+
+                    is SettingsTab.Connect -> ConnectTab(
+                        uiState = uiState,
+                        onConnectReanime = viewModel::connectReanime,
+                        onDisconnectReanime = viewModel::disconnectReanime,
+                        onConnectDiscord = { viewModel.connectDiscordAccount { url -> openUrl(url) } },
+                        onDisconnectDiscord = viewModel::disconnectDiscordAccount,
+                        onRefreshProfile = viewModel::loadUserProfile,
+                        onSyncLibrary = viewModel::syncLibraryWithReanime,
+                        onImportReanime = viewModel::importLibraryFromReanime,
+                        onExportReanime = viewModel::exportLibraryToReanime,
+                        onConnectLunar = { viewModel.connectLunar { url -> openUrl(url) } },
+                        onDisconnectLunar = viewModel::disconnectLunar,
+                        onImportLunar = viewModel::importLibraryFromLunar,
+                        onExportLunar = viewModel::exportLibraryToLunar,
+                        showPageHeader = false,
+                    )
+
+                    is SettingsTab.Discord -> {
+                        DiscordRichPresenceTab(
+                            uiState = uiState,
+                            onConnect = { viewModel.setDiscordRichPresence(true) },
+                            onDisconnect = { viewModel.setDiscordRichPresence(false) },
+                            onStartLogin = viewModel::startDiscordLogin,
+                            onRefreshConnection = viewModel::refreshDiscordConnection,
+                            onConnectDiscordChannel = { viewModel.connectDiscordAccount { url -> openUrl(url) } },
+                            onDisconnectDiscordChannel = viewModel::disconnectDiscordAccount,
+                            showPageHeader = false,
+                        )
+                        if (uiState.showDiscordLoginDialog) {
+                            DiscordLoginDialog(
+                                onDismiss = viewModel::dismissDiscordLogin,
+                                onToken = {
+                                    viewModel.dismissDiscordLogin()
+                                    viewModel.saveDiscordToken(it)
+                                },
+                            )
+                        }
+                    }
+
+                    is SettingsTab.Community -> {
+                        Box(Modifier.fillMaxSize())
+                    }
+
+                    is SettingsTab.Storage -> MobileStorageContent(
+                        uiState = uiState,
+                        onRefresh = viewModel::loadStorageInfo,
+                        onClearFontCache = { viewModel.setShowClearCacheConfirm(true) },
+                        onDeleteAnime = { id, title ->
+                            viewModel.setDeleteAnime(id, title)
+                        },
+                        formatBytes = viewModel::formatBytes,
+                        formatBytesCompact = viewModel::formatBytesCompact
+                    )
+
+                    is SettingsTab.Servers -> MobileServersContent(
+                        uiState = uiState,
+                        onReorder = viewModel::updateServerPriority,
+                        onSave = viewModel::saveServerPriority,
+                        onReset = viewModel::resetServerPriority,
+                        onServerVisibilityChange = viewModel::setServerVisible,
+                        onRename = viewModel::setServerLabel,
+                    )
+
+                    is SettingsTab.Status -> StatusTab(
+                        onOpenStatus = { uriHandler.openUri(ANISURGE_STATUS_URL) },
+                        showPageHeader = false,
+                    )
+
+                    is SettingsTab.Extensions -> ExtensionsSettings(
+                        modifier = Modifier.fillMaxSize(),
+                        sortDialogVisible = exSortDialog,
+                        onSortDialogVisibleChange = { exSortDialog = it },
+                        runtimeDialogVisible = exRuntimeDialog,
+                        onRuntimeDialogVisibleChange = { exRuntimeDialog = it },
+                        repoDialogVisible = exRepoDialog,
+                        onRepoDialogVisibleChange = { exRepoDialog = it },
+                        showPageHeader = false,
+                    )
+
+                    is SettingsTab.Notifications -> NotificationsTab(
+                        enabled = uiState.notificationsEnabled,
+                        newEpisodes = uiState.notificationsNewEpisode,
+                        reminderMinutes = uiState.notificationReminderMinutes,
+                        hasChanges = uiState.hasNotificationPrefsChanges,
+                        onEnabledChange = viewModel::setNotificationsEnabled,
+                        onNewEpisodesChange = viewModel::setNotificationsNewEpisode,
+                        onReminderMinutesChange = viewModel::setNotificationReminderMinutes,
+                        onSave = viewModel::saveNotificationPreferences,
+                        showPageHeader = false,
+                    )
+
+                    is SettingsTab.Sessions -> SessionsTab(
+                        sessions = uiState.authSessions,
+                        isLoading = uiState.isLoadingAuthSessions,
+                        revokingId = uiState.revokingSessionId,
+                        isRevokingOthers = uiState.isRevokingOtherSessions,
+                        onRefresh = viewModel::loadAuthSessions,
+                        onRevoke = viewModel::revokeAuthSession,
+                        onRevokeOthers = viewModel::revokeOtherAuthSessions,
+                        showPageHeader = false,
+                    )
+
+                    is SettingsTab.Security -> SecurityTab(
+                        appLockAvailable = uiState.appLockAvailable,
+                        appLockEnabled = uiState.appLockEnabled,
+                        onAppLockChange = viewModel::setAppLockEnabled,
+                        totpEnabled = uiState.totpEnabled,
+                        isLoadingTotp = uiState.isLoadingTotp,
+                        isBusy = uiState.isTotpBusy,
+                        setupSecret = uiState.totpSetupSecret,
+                        setupOtpauthUrl = uiState.totpSetupOtpauthUrl,
+                        backupCodes = uiState.totpBackupCodes,
+                        passwordField = uiState.totpPasswordField,
+                        codeField = uiState.totpCodeField,
+                        onPasswordChange = viewModel::onTotpPasswordChange,
+                        onCodeChange = viewModel::onTotpCodeChange,
+                        onStartSetup = viewModel::startTotpSetup,
+                        onConfirmSetup = viewModel::confirmTotpSetup,
+                        onCancelSetup = viewModel::cancelTotpSetup,
+                        onDisable = viewModel::disableTotp,
+                        onRegenerateBackupCodes = viewModel::regenerateTotpBackupCodes,
+                        onDismissBackupCodes = viewModel::dismissTotpBackupCodes,
+                        errorMessage = uiState.totpErrorMessage,
+                        showPageHeader = false,
+                    )
+
+                    is SettingsTab.Developer -> DeveloperTab(
+                        debugCaptureEnabled = uiState.debugCaptureEnabled,
+                        debugLogCount = uiState.debugLogCount,
+                        debugEventCount = uiState.debugEventCount,
+                        onCaptureToggle = viewModel::setDebugCaptureEnabled,
+                        feedbackWhatDidYouDo = uiState.debugFeedbackWhatDidYouDo,
+                        feedbackWhatWasExpected = uiState.debugFeedbackWhatWasExpected,
+                        feedbackWhatActuallyHappened = uiState.debugFeedbackWhatActuallyHappened,
+                        showFeedbackDialog = uiState.debugShowFeedbackDialog,
+                        isSubmitting = uiState.debugIsSubmitting,
+                        onWhatDidYouDoChange = viewModel::setDebugFeedbackWhatDidYouDo,
+                        onWhatWasExpectedChange = viewModel::setDebugFeedbackWhatWasExpected,
+                        onWhatActuallyHappenedChange = viewModel::setDebugFeedbackWhatActuallyHappened,
+                        onDismissFeedback = viewModel::dismissDebugFeedbackDialog,
+                        onSubmitFeedback = viewModel::submitDebugSession,
+                        showPageHeader = false,
+                    )
                 }
-
-                is SettingsTab.Storage -> MobileStorageContent(
-                    uiState = uiState,
-                    onRefresh = viewModel::loadStorageInfo,
-                    onClearFontCache = { viewModel.setShowClearCacheConfirm(true) },
-                    onDeleteAnime = { id, title ->
-                        viewModel.setDeleteAnime(id, title)
-                    },
-                    formatBytes = viewModel::formatBytes,
-                    formatBytesCompact = viewModel::formatBytesCompact
-                )
-
-                is SettingsTab.Servers -> MobileServersContent(
-                    uiState = uiState,
-                    onReorder = viewModel::updateServerPriority,
-                    onSave = viewModel::saveServerPriority,
-                    onReset = viewModel::resetServerPriority,
-                    onServerVisibilityChange = viewModel::setServerVisible,
-                    onRename = viewModel::setServerLabel,
-                )
-
-                is SettingsTab.Status -> StatusTab(
-                    onOpenStatus = { uriHandler.openUri(ANISURGE_STATUS_URL) },
-                    showPageHeader = false,
-                )
-
-                is SettingsTab.Extensions -> ExtensionsSettings(
-                    modifier = Modifier.fillMaxSize(),
-                    sortDialogVisible = exSortDialog,
-                    onSortDialogVisibleChange = { exSortDialog = it },
-                    runtimeDialogVisible = exRuntimeDialog,
-                    onRuntimeDialogVisibleChange = { exRuntimeDialog = it },
-                    repoDialogVisible = exRepoDialog,
-                    onRepoDialogVisibleChange = { exRepoDialog = it },
-                    showPageHeader = false,
-                )
-
-                is SettingsTab.Notifications -> NotificationsTab(
-                    enabled = uiState.notificationsEnabled,
-                    newEpisodes = uiState.notificationsNewEpisode,
-                    reminderMinutes = uiState.notificationReminderMinutes,
-                    hasChanges = uiState.hasNotificationPrefsChanges,
-                    onEnabledChange = viewModel::setNotificationsEnabled,
-                    onNewEpisodesChange = viewModel::setNotificationsNewEpisode,
-                    onReminderMinutesChange = viewModel::setNotificationReminderMinutes,
-                    onSave = viewModel::saveNotificationPreferences,
-                    showPageHeader = false,
-                )
-
-                is SettingsTab.Sessions -> SessionsTab(
-                    sessions = uiState.authSessions,
-                    isLoading = uiState.isLoadingAuthSessions,
-                    revokingId = uiState.revokingSessionId,
-                    isRevokingOthers = uiState.isRevokingOtherSessions,
-                    onRefresh = viewModel::loadAuthSessions,
-                    onRevoke = viewModel::revokeAuthSession,
-                    onRevokeOthers = viewModel::revokeOtherAuthSessions,
-                    showPageHeader = false,
-                )
-
-                is SettingsTab.Security -> SecurityTab(
-                    appLockAvailable = uiState.appLockAvailable,
-                    appLockEnabled = uiState.appLockEnabled,
-                    onAppLockChange = viewModel::setAppLockEnabled,
-                    totpEnabled = uiState.totpEnabled,
-                    isLoadingTotp = uiState.isLoadingTotp,
-                    isBusy = uiState.isTotpBusy,
-                    setupSecret = uiState.totpSetupSecret,
-                    setupOtpauthUrl = uiState.totpSetupOtpauthUrl,
-                    backupCodes = uiState.totpBackupCodes,
-                    passwordField = uiState.totpPasswordField,
-                    codeField = uiState.totpCodeField,
-                    onPasswordChange = viewModel::onTotpPasswordChange,
-                    onCodeChange = viewModel::onTotpCodeChange,
-                    onStartSetup = viewModel::startTotpSetup,
-                    onConfirmSetup = viewModel::confirmTotpSetup,
-                    onCancelSetup = viewModel::cancelTotpSetup,
-                    onDisable = viewModel::disableTotp,
-                    onRegenerateBackupCodes = viewModel::regenerateTotpBackupCodes,
-                    onDismissBackupCodes = viewModel::dismissTotpBackupCodes,
-                    errorMessage = uiState.totpErrorMessage,
-                    showPageHeader = false,
-                )
-
-                is SettingsTab.Developer -> DeveloperTab(
-                    debugCaptureEnabled = uiState.debugCaptureEnabled,
-                    debugLogCount = uiState.debugLogCount,
-                    debugEventCount = uiState.debugEventCount,
-                    onCaptureToggle = viewModel::setDebugCaptureEnabled,
-                    feedbackWhatDidYouDo = uiState.debugFeedbackWhatDidYouDo,
-                    feedbackWhatWasExpected = uiState.debugFeedbackWhatWasExpected,
-                    feedbackWhatActuallyHappened = uiState.debugFeedbackWhatActuallyHappened,
-                    showFeedbackDialog = uiState.debugShowFeedbackDialog,
-                    isSubmitting = uiState.debugIsSubmitting,
-                    onWhatDidYouDoChange = viewModel::setDebugFeedbackWhatDidYouDo,
-                    onWhatWasExpectedChange = viewModel::setDebugFeedbackWhatWasExpected,
-                    onWhatActuallyHappenedChange = viewModel::setDebugFeedbackWhatActuallyHappened,
-                    onDismissFeedback = viewModel::dismissDebugFeedbackDialog,
-                    onSubmitFeedback = viewModel::submitDebugSession,
-                    showPageHeader = false,
-                )
             }
         }
+
+        // Floating Auto-Hiding iOS Page Header at Top
+        IosPageHeader(
+            title = navItem?.label ?: "",
+            subtitle = navItem?.tab?.let { settingsNavSubtitle(it) } ?: "",
+            icon = navItem?.icon ?: Icons.Default.Settings,
+            iconColor = navItem?.tab?.let { settingsIconColor(it) } ?: AppColors.accent,
+            onBack = onBack,
+            visible = isHeaderVisible,
+            modifier = Modifier.align(Alignment.TopCenter),
+            trailingContent = if (isExtensionsTab) {
+                {
+                    ExtensionsSettingsButton(
+                        Icons.AutoMirrored.Filled.Sort,
+                        "Sort",
+                        onClick = { exSortDialog = true },
+                    )
+                    ExtensionsSettingsButton(Icons.Default.Build, "Runtime", onClick = { exRuntimeDialog = true })
+                    ExtensionsSettingsButton(Icons.Default.Settings, "Repos", onClick = { exRepoDialog = true })
+                }
+            } else null,
+        )
     }
 }
 
@@ -2352,6 +2464,7 @@ private fun SettingsContent(
     onLogout: () -> Unit,
     viewModel: SettingsViewModel,
     onOpenHomeLayout: () -> Unit,
+    onTabSelect: (SettingsTab) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val uriHandler = LocalUriHandler.current
@@ -2375,6 +2488,7 @@ private fun SettingsContent(
                 onEquipFrame = viewModel::equipShopFrame,
                 onChatProfilePrivacyChange = viewModel::setChatProfilePrivate,
                 onBuyPremium = { viewModel.startPremiumCheckout(uriHandler::openUri) },
+                onTabSelect = onTabSelect,
             )
 
             is SettingsTab.Shop -> ShopSettingsTab(
@@ -7186,45 +7300,473 @@ private fun MobileProfileAccountDetail(
     onBack: () -> Unit,
 ) {
     val pickPfp = com.r3ap3redit.anisurgex.platform.rememberProfileImagePicker(viewModel::onCustomPfpPicked)
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(BG)
-            .verticalScroll(rememberScrollState()),
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 16.dp, bottom = 8.dp),
-        ) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = TEXT)
+    val scrollState = rememberScrollState()
+    var isHeaderVisible by remember { mutableStateOf(true) }
+    var lastScrollOffset by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(scrollState) {
+        snapshotFlow { scrollState.value }
+            .distinctUntilChanged()
+            .collect { currentOffset ->
+                val delta = currentOffset - lastScrollOffset
+                if (currentOffset <= 20) {
+                    isHeaderVisible = true
+                } else if (delta > 8) {
+                    isHeaderVisible = false
+                } else if (delta < -8) {
+                    isHeaderVisible = true
+                }
+                lastScrollOffset = currentOffset
             }
-            Text("Account", color = TEXT, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-        }
-        HorizontalDivider(thickness = 1.dp, color = BORDER)
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 16.dp)
-                .padding(bottom = 156.dp),
+    }
+
+    Box(Modifier.fillMaxSize().background(BG)) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(top = 48.dp)
+                .verticalScroll(scrollState),
         ) {
-            if (uiState.userProfile != null) {
-                ProfileAccountSection(
-                    uiState = uiState,
-                    onPickCustomPfp = pickPfp,
-                    onUsernameChange = viewModel::setUsernameDraft,
-                    onSaveUsername = viewModel::saveUsername,
-                    onBioChange = viewModel::setBioDraft,
-                    onWebsiteChange = viewModel::setWebsiteDraft,
-                    onSaveProfileDetails = viewModel::saveProfileDetails,
-                    onCurrentPasswordChange = viewModel::setCurrentPassword,
-                    onNewPasswordChange = viewModel::setNewPassword,
-                    onConfirmPasswordChange = viewModel::setConfirmPassword,
-                    onChangePassword = viewModel::changePassword,
-                    onEquipFrame = viewModel::equipShopFrame,
-                    onChatProfilePrivacyChange = viewModel::setChatProfilePrivate,
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 16.dp)
+                    .padding(bottom = 156.dp),
+            ) {
+                if (uiState.userProfile != null) {
+                    ProfileAccountSection(
+                        uiState = uiState,
+                        onPickCustomPfp = pickPfp,
+                        onUsernameChange = viewModel::setUsernameDraft,
+                        onSaveUsername = viewModel::saveUsername,
+                        onBioChange = viewModel::setBioDraft,
+                        onWebsiteChange = viewModel::setWebsiteDraft,
+                        onSaveProfileDetails = viewModel::saveProfileDetails,
+                        onCurrentPasswordChange = viewModel::setCurrentPassword,
+                        onNewPasswordChange = viewModel::setNewPassword,
+                        onConfirmPasswordChange = viewModel::setConfirmPassword,
+                        onChangePassword = viewModel::changePassword,
+                        onEquipFrame = viewModel::equipShopFrame,
+                        onChatProfilePrivacyChange = viewModel::setChatProfilePrivate,
+                    )
+                }
+            }
+        }
+
+        IosPageHeader(
+            title = "Account",
+            subtitle = "Email, photo, and username stay on Anisurge only",
+            icon = Icons.Default.Person,
+            iconColor = settingsIconColor(SettingsTab.Profile),
+            onBack = onBack,
+            visible = isHeaderVisible,
+            modifier = Modifier.align(Alignment.TopCenter),
+        )
+    }
+}
+
+// ── Bento Nav Card Component ───────────────────────────────────────────────────
+@Composable
+private fun BentoNavCard(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    iconColor: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val cardBg = if (AppColors.background == Color.Black) Color(0xFF0C0C0C) else AppColors.surface
+    val cardBorder = if (AppColors.background == Color.Black) Color(0x33FFFFFF) else AppColors.border
+    val text = AppColors.text
+    val muted = AppColors.textMuted
+
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(22.dp))
+            .background(cardBg)
+            .border(1.dp, cardBorder, RoundedCornerShape(22.dp))
+            .clickable(onClick = onClick)
+            .padding(16.dp),
+    ) {
+        Column {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .background(iconColor.copy(alpha = 0.15f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(icon, contentDescription = null, tint = iconColor, modifier = Modifier.size(20.dp))
+                }
+                Icon(
+                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = muted,
+                    modifier = Modifier.size(18.dp),
                 )
             }
+            Spacer(Modifier.height(14.dp))
+            Text(
+                title,
+                color = text,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.ExtraBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                subtitle,
+                color = muted,
+                fontSize = 11.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 2.dp),
+            )
+        }
+    }
+}
+
+// ── Desktop Bento Dashboard Component (Image 2 Wireframe) ─────────────────────
+@Composable
+private fun DesktopBentoDashboard(
+    uiState: SettingsUiState,
+    onTabSelect: (SettingsTab) -> Unit,
+    onOpenAccount: () -> Unit,
+    onBuyPremium: () -> Unit,
+) {
+    val user = uiState.userProfile
+    val cardBg = if (AppColors.background == Color.Black) Color(0xFF0C0C0C) else AppColors.surface
+    val cardBorder = if (AppColors.background == Color.Black) Color(0x33FFFFFF) else AppColors.border
+    val text = AppColors.text
+    val muted = AppColors.textMuted
+    val accent = AppColors.accent
+    val onAccent = AppColors.onAccent
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        // ROW 1: Giant Profile Hero Card (Left) + 2x2 Bento Action Tiles (Right)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            // Giant Profile Hero Card (Span 2x)
+            Box(
+                modifier = Modifier
+                    .weight(1.3f)
+                    .clip(RoundedCornerShape(26.dp))
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                if (AppColors.isDark) accent.copy(alpha = 0.22f) else accent.copy(alpha = 0.12f),
+                                cardBg,
+                            )
+                        )
+                    )
+                    .border(1.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(26.dp))
+                    .padding(20.dp),
+            ) {
+                Column {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        com.r3ap3redit.anisurgex.ui.ProfileAvatar(
+                            url = user?.effectiveAvatar,
+                            avatarSize = 72.dp,
+                            frameUrl = user?.equippedFrameUrl,
+                            frameCacheKey = user?.equippedFrameItemId,
+                            showBundledTestFrame = false,
+                            contentDescription = user?.displayName ?: "User",
+                        )
+                        Spacer(Modifier.width(16.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    user?.displayName ?: user?.username ?: "Guest",
+                                    color = text,
+                                    fontSize = 20.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                if (user?.isPremium == true) {
+                                    Spacer(Modifier.width(8.dp))
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .background(Color(0xFFEAB308))
+                                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                                    ) {
+                                        Text("PRO", color = Color.Black, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+                                    }
+                                }
+                            }
+                            Text(
+                                "UID: ${user?.id ?: "guest_user"}",
+                                color = muted,
+                                fontSize = 12.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(top = 2.dp),
+                            )
+                        }
+                        IconButton(
+                            onClick = onOpenAccount,
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(AppColors.surfaceVariant),
+                        ) {
+                            Icon(Icons.Default.Settings, contentDescription = "Edit Profile", tint = text, modifier = Modifier.size(20.dp))
+                        }
+                    }
+
+                    Spacer(Modifier.height(18.dp))
+
+                    // Stats Banner
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(AppColors.surfaceVariant.copy(alpha = 0.5f))
+                            .border(0.5.dp, cardBorder, RoundedCornerShape(18.dp))
+                            .padding(vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text("Lvl ${user?.level ?: 1}", color = text, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+                            Text("Rank Tier", color = muted, fontSize = 11.sp)
+                        }
+                        Box(Modifier.width(1.dp).height(24.dp).background(cardBorder))
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text("${user?.xp ?: 0}", color = text, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+                            Text("Total XP", color = muted, fontSize = 11.sp)
+                        }
+                        Box(Modifier.width(1.dp).height(24.dp).background(cardBorder))
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text("${uiState.shopCoins} ฿", color = Color(0xFFFACC15), fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+                            Text("Berries", color = muted, fontSize = 11.sp)
+                        }
+                    }
+
+                    Spacer(Modifier.height(14.dp))
+
+                    // Action Buttons Row (Edit | Frames | Perks)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Button(
+                            onClick = onOpenAccount,
+                            shape = CircleShape,
+                            colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = onAccent),
+                            modifier = Modifier.weight(1f).height(40.dp),
+                        ) {
+                            Text("✏ Edit", fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
+                        }
+                        Button(
+                            onClick = { onTabSelect(SettingsTab.Shop) },
+                            shape = CircleShape,
+                            colors = ButtonDefaults.buttonColors(containerColor = AppColors.surfaceVariant, contentColor = text),
+                            modifier = Modifier.weight(1f).height(40.dp),
+                        ) {
+                            Text("🛍 Frames", fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
+                        }
+                        Button(
+                            onClick = { onTabSelect(SettingsTab.Level) },
+                            shape = CircleShape,
+                            colors = ButtonDefaults.buttonColors(containerColor = AppColors.surfaceVariant, contentColor = text),
+                            modifier = Modifier.weight(1f).height(40.dp),
+                        ) {
+                            Text("★ Perks", fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
+                        }
+                    }
+                }
+            }
+
+            // Right Block: 2x2 Bento Action Tiles (Profile, Store, Berries, Level)
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    BentoNavCard(
+                        title = "Profile",
+                        subtitle = "Account & Photo",
+                        icon = Icons.Default.Person,
+                        iconColor = Color(0xFF8B5CF6),
+                        onClick = onOpenAccount,
+                        modifier = Modifier.weight(1f),
+                    )
+                    BentoNavCard(
+                        title = "Store",
+                        subtitle = "Frames & Stickers",
+                        icon = Icons.Default.ShoppingBag,
+                        iconColor = Color(0xFFEC4899),
+                        onClick = { onTabSelect(SettingsTab.Shop) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    BentoNavCard(
+                        title = "Berries",
+                        subtitle = "Balance & Claim",
+                        icon = Icons.Default.Star,
+                        iconColor = Color(0xFFF59E0B),
+                        onClick = { onTabSelect(SettingsTab.Berries) },
+                        modifier = Modifier.weight(1f),
+                    )
+                    BentoNavCard(
+                        title = "Level",
+                        subtitle = "Rank & Leaderboard",
+                        icon = Icons.Default.EmojiEvents,
+                        iconColor = Color(0xFFEAB308),
+                        onClick = { onTabSelect(SettingsTab.Level) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+        }
+
+        // ROW 2: App Settings Bento Row (4 Columns)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            BentoNavCard(
+                title = "Servers",
+                subtitle = "Source Priority",
+                icon = Icons.Default.Dns,
+                iconColor = Color(0xFF3B82F6),
+                onClick = { onTabSelect(SettingsTab.Servers) },
+                modifier = Modifier.weight(1f),
+            )
+            BentoNavCard(
+                title = "Extensions",
+                subtitle = "ASX Engines & Repos",
+                icon = Icons.Default.Extension,
+                iconColor = Color(0xFF06B6D4),
+                onClick = { onTabSelect(SettingsTab.Extensions) },
+                modifier = Modifier.weight(1f),
+            )
+            BentoNavCard(
+                title = "Preferences",
+                subtitle = "Playback & Audio",
+                icon = Icons.Default.Settings,
+                iconColor = Color(0xFFA855F7),
+                onClick = { onTabSelect(SettingsTab.Preferences) },
+                modifier = Modifier.weight(1f),
+            )
+            BentoNavCard(
+                title = "Appearance",
+                subtitle = "Theme & Layout",
+                icon = Icons.Default.Visibility,
+                iconColor = Color(0xFF6366F1),
+                onClick = { onTabSelect(SettingsTab.Appearance) },
+                modifier = Modifier.weight(1f),
+            )
+        }
+
+        // ROW 3: Integration & System Bento Row (4 Columns)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            BentoNavCard(
+                title = "Sync",
+                subtitle = "MAL & AniList",
+                icon = Icons.Default.Sync,
+                iconColor = Color(0xFF14B8A6),
+                onClick = { onTabSelect(SettingsTab.Sync) },
+                modifier = Modifier.weight(1f),
+            )
+            BentoNavCard(
+                title = "Backup",
+                subtitle = "Restore & Export",
+                icon = Icons.Default.Sync,
+                iconColor = Color(0xFF0EA5E9),
+                onClick = { onTabSelect(SettingsTab.Backup) },
+                modifier = Modifier.weight(1f),
+            )
+            BentoNavCard(
+                title = "Discord",
+                subtitle = "Rich Presence",
+                icon = Icons.Default.Link,
+                iconColor = Color(0xFF5865F2),
+                onClick = { onTabSelect(SettingsTab.Discord) },
+                modifier = Modifier.weight(1f),
+            )
+            BentoNavCard(
+                title = "Storage",
+                subtitle = "Cache & Downloads",
+                icon = Icons.Default.Storage,
+                iconColor = Color(0xFF64748B),
+                onClick = { onTabSelect(SettingsTab.Storage) },
+                modifier = Modifier.weight(1f),
+            )
+        }
+
+        // ROW 4: Security & Utility Bento Row (4 Columns)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            BentoNavCard(
+                title = "Security",
+                subtitle = "App Lock & Password",
+                icon = Icons.Default.Security,
+                iconColor = Color(0xFFEF4444),
+                onClick = { onTabSelect(SettingsTab.Security) },
+                modifier = Modifier.weight(1f),
+            )
+            BentoNavCard(
+                title = "Sessions",
+                subtitle = "Active Devices",
+                icon = Icons.Default.Devices,
+                iconColor = Color(0xFF8B5CF6),
+                onClick = { onTabSelect(SettingsTab.Sessions) },
+                modifier = Modifier.weight(1f),
+            )
+            BentoNavCard(
+                title = "Status",
+                subtitle = "Service Health",
+                icon = Icons.Default.Info,
+                iconColor = Color(0xFF10B981),
+                onClick = { onTabSelect(SettingsTab.Status) },
+                modifier = Modifier.weight(1f),
+            )
+            BentoNavCard(
+                title = "Notifications",
+                subtitle = "Episode Alerts",
+                icon = Icons.Default.Notifications,
+                iconColor = Color(0xFFF43F5E),
+                onClick = { onTabSelect(SettingsTab.Notifications) },
+                modifier = Modifier.weight(1f),
+            )
+        }
+
+        // ROW 5: Developer & Debug Tools (4 Columns)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            BentoNavCard(
+                title = "Developer",
+                subtitle = "Debug Tools & Logs",
+                icon = Icons.Default.BugReport,
+                iconColor = Color(0xFFE11D48),
+                onClick = { onTabSelect(SettingsTab.Developer) },
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(modifier = Modifier.weight(3f))
         }
     }
 }
@@ -7250,25 +7792,30 @@ private fun ProfileTab(
     onEquipFrame: (com.r3ap3redit.anisurgex.data.models.BffShopItem?) -> Unit = {},
     onChatProfilePrivacyChange: (Boolean) -> Unit = {},
     onBuyPremium: () -> Unit = {},
+    onTabSelect: (SettingsTab) -> Unit = {},
 ) {
     val pickPfp = com.r3ap3redit.anisurgex.platform.rememberProfileImagePicker(onPickCustomPfp)
-    Column(modifier = Modifier.fillMaxWidth()) {
-        if (uiState.showProfileAccount) {
-            SettingsPageHeader(
-                title = "Account",
-                subtitle = "Email, photo, and username stay on Anisurge only",
-                onBack = onCloseAccount,
-                icon = Icons.Default.Person,
-                iconColor = settingsIconColor(SettingsTab.Profile),
-            )
-        } else {
-            SettingsPageHeader(
-                title = "Profile",
-                subtitle = "Account, photo, frames, and premium",
-                icon = Icons.Default.Person,
-                iconColor = settingsIconColor(SettingsTab.Profile),
-            )
-        }
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val isDesktopBento = maxWidth >= 600.dp
+        Column(modifier = Modifier.fillMaxWidth()) {
+            if (!isDesktopBento || uiState.showProfileAccount) {
+                if (uiState.showProfileAccount) {
+                    SettingsPageHeader(
+                        title = "Account",
+                        subtitle = "Email, photo, and username stay on Anisurge only",
+                        onBack = onCloseAccount,
+                        icon = Icons.Default.Person,
+                        iconColor = settingsIconColor(SettingsTab.Profile),
+                    )
+                } else {
+                    SettingsPageHeader(
+                        title = "Profile",
+                        subtitle = "Account, photo, frames, and premium",
+                        icon = Icons.Default.Person,
+                        iconColor = settingsIconColor(SettingsTab.Profile),
+                    )
+                }
+            }
 
         if (uiState.isOffline && uiState.userProfile == null) {
             OfflineState(
@@ -7321,41 +7868,57 @@ private fun ProfileTab(
             )
         } else {
             val user = uiState.userProfile
-            ProfileSummaryCard(
-                user = user,
-                onClick = onOpenAccount,
-                showChevron = true,
-                isUploadingPfp = uiState.isUploadingPfp,
-                onChangePfp = pickPfp,
-            )
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val isDesktopBento = maxWidth >= 600.dp
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    if (isDesktopBento) {
+                        DesktopBentoDashboard(
+                            uiState = uiState,
+                            onTabSelect = onTabSelect,
+                            onOpenAccount = onOpenAccount,
+                            onBuyPremium = onBuyPremium,
+                        )
+                        Spacer(Modifier.height(20.dp))
+                    } else {
+                        ProfileSummaryCard(
+                            user = user,
+                            onClick = onOpenAccount,
+                            showChevron = true,
+                            isUploadingPfp = uiState.isUploadingPfp,
+                            onChangePfp = pickPfp,
+                        )
 
-            Spacer(Modifier.height(12.dp))
-            PremiumProfileCard(
-                uiState = uiState,
-                onBuyPremium = onBuyPremium,
-            )
+                        Spacer(Modifier.height(12.dp))
+                        PremiumProfileCard(
+                            uiState = uiState,
+                            onBuyPremium = onBuyPremium,
+                        )
 
-            Spacer(Modifier.height(12.dp))
-            ChangePfpButton(
-                isUploading = uiState.isUploadingPfp,
-                onClick = pickPfp,
-            )
-
-            Spacer(Modifier.height(12.dp))
-            SettingCard(
-                title = "Animated frames",
-                description = "Tap a frame to equip — saves instantly for profile and chat",
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                ProfileFramePickerSection(
-                    user = user,
-                    ownedFrames = uiState.shopOwned,
-                    selectedItemId = user.equippedFrameItemId,
-                    isSaving = uiState.isSavingEquippedFrame,
-                    isLoadingOwned = uiState.isLoadingOwnedFrames,
-                    showChrome = false,
-                    onSelectFrame = onEquipFrame,
-                )
+                        Spacer(Modifier.height(12.dp))
+                        ChangePfpButton(
+                            isUploading = uiState.isUploadingPfp,
+                            onClick = pickPfp,
+                        )
+                        Spacer(Modifier.height(12.dp))
+                    }
+                }
+            }
+            if (!isDesktopBento) {
+                SettingCard(
+                    title = "Animated frames",
+                    description = "Tap a frame to equip — saves instantly for profile and chat",
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    ProfileFramePickerSection(
+                        user = user,
+                        ownedFrames = uiState.shopOwned,
+                        selectedItemId = user.equippedFrameItemId,
+                        isSaving = uiState.isSavingEquippedFrame,
+                        isLoadingOwned = uiState.isLoadingOwnedFrames,
+                        showChrome = false,
+                        onSelectFrame = onEquipFrame,
+                    )
+                }
             }
 
             if (!user.bio.isNullOrBlank() || !user.website.isNullOrBlank()) {
@@ -7388,6 +7951,7 @@ private fun ProfileTab(
             // ════════ XP moved to Level tab ════════
         }
     }
+}
 }
 
 @OptIn(ExperimentalFoundationApi::class)

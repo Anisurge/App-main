@@ -489,7 +489,7 @@ fun HomeScreen(
                             .fillMaxSize()
                             .hazeSource(state = hazeState)
                             .padding(
-                                top = if (isHomeTab) 0.dp else topBarHeight,
+                                top = if (isHomeTab || currentTab == AnisugTab.Settings) 0.dp else topBarHeight,
                                 // Full-height bar only: reserve space. Floating liquid dock: 0.
                                 bottom = if (useFloatingBottomBar) 0.dp else bottomBarHeight,
                             )
@@ -539,33 +539,35 @@ fun HomeScreen(
                     }
 
                     // Top Bar — measured so non-home tabs know how tall it is
-                    MobileTopBar(
-                        avatarUrl = homeState.userProfile?.effectiveAvatar,
-                        avatarFrameUrl = homeState.userProfile?.equippedFrameUrl,
-                        avatarOuterFrameUrl = homeState.userProfile?.equippedOuterFrameUrl,
-                        onDownloadClick = {
-                            prevTabIndex = AnisugTab.entries.indexOf(currentTab)
-                            currentTab = AnisugTab.Downloads
-                        },
-                        onProfileClick = {
-                            settingsViewModel.openMobileSettingsDetail(SettingsTab.Profile)
-                            settingsViewModel.onTabSelected(SettingsTab.Profile)
-                            switchTab(AnisugTab.Settings, SettingsTab.Profile)
-                        },
-                        onLiveChatClick = onLiveChatClick,
-                        onAnnouncementsClick = onAnnouncementsClick,
-                        onGamesClick = onGamesClick,
-                        onAiChatClick = onAiChatClick,
-                        onW2gClick = onW2gClick,
-                        chatUnreadCount = chatUnreadCount,
-                        announcementUnreadCount = announcementUnreadCount,
-                        useQuickActionMenu = settingsState.quickActionMenu,
-                        hazeState = hazeState,
-                        scrimProgress = topScrimProgress,
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .onGloballyPositioned { topBarHeightPx = it.size.height }
-                    )
+                    if (currentTab != AnisugTab.Settings) {
+                        MobileTopBar(
+                            avatarUrl = homeState.userProfile?.effectiveAvatar,
+                            avatarFrameUrl = homeState.userProfile?.equippedFrameUrl,
+                            avatarOuterFrameUrl = homeState.userProfile?.equippedOuterFrameUrl,
+                            onDownloadClick = {
+                                prevTabIndex = AnisugTab.entries.indexOf(currentTab)
+                                currentTab = AnisugTab.Downloads
+                            },
+                            onProfileClick = {
+                                settingsViewModel.openMobileSettingsDetail(SettingsTab.Profile)
+                                settingsViewModel.onTabSelected(SettingsTab.Profile)
+                                switchTab(AnisugTab.Settings, SettingsTab.Profile)
+                            },
+                            onLiveChatClick = onLiveChatClick,
+                            onAnnouncementsClick = onAnnouncementsClick,
+                            onGamesClick = onGamesClick,
+                            onAiChatClick = onAiChatClick,
+                            onW2gClick = onW2gClick,
+                            chatUnreadCount = chatUnreadCount,
+                            announcementUnreadCount = announcementUnreadCount,
+                            useQuickActionMenu = settingsState.quickActionMenu,
+                            hazeState = hazeState,
+                            scrimProgress = topScrimProgress,
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .onGloballyPositioned { topBarHeightPx = it.size.height }
+                        )
+                    }
 
                     // Bottom Bar — measured so content knows how tall it is
                     if (useFloatingBottomBar) {

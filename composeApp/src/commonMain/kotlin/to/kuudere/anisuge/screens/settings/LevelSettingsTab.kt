@@ -584,8 +584,8 @@ private fun LeaderboardCard(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(22.dp))
-                                .background(if (isMe) XP_COLOR.copy(alpha = 0.15f) else Color(0xFF14141F))
-                                .border(1.dp, if (isMe) XP_COLOR.copy(alpha = 0.4f) else Color.White.copy(alpha = 0.08f), RoundedCornerShape(22.dp))
+                                .background(if (isMe) XP_COLOR.copy(alpha = 0.15f) else if (AppColors.isDark) Color(0xFF14141F) else AppColors.surface)
+                                .border(1.dp, if (isMe) XP_COLOR.copy(alpha = 0.4f) else if (AppColors.isDark) Color.White.copy(alpha = 0.08f) else AppColors.border, RoundedCornerShape(22.dp))
                                 .padding(horizontal = 16.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
