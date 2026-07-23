@@ -686,7 +686,7 @@ private fun IosDiscoverHeroBanner(
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Text(
-            text = "Featured Pick",
+            text = "Discover Spotlight",
             color = AppColors.text,
             fontSize = 20.sp,
             fontWeight = FontWeight.Bold,
@@ -696,7 +696,7 @@ private fun IosDiscoverHeroBanner(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(180.dp)
+                .height(200.dp)
                 .clip(RoundedCornerShape(24.dp))
                 .background(AppColors.surfaceVariant)
                 .border(
@@ -728,40 +728,80 @@ private fun IosDiscoverHeroBanner(
                         Brush.verticalGradient(
                             listOf(
                                 Color.Transparent,
-                                Color.Black.copy(alpha = 0.85f)
+                                Color.Black.copy(alpha = 0.75f)
                             )
                         )
                     )
             )
 
-            // Content at bottom
-            Column(
+            // Inset Frosted Glass Box at bottom matching Image 2
+            Box(
                 modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                    .fillMaxWidth()
+                    .align(Alignment.BottomCenter)
+                    .padding(12.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Color.Black.copy(alpha = 0.65f))
+                    .border(0.5.dp, Color.White.copy(alpha = 0.15f), RoundedCornerShape(16.dp))
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
             ) {
                 Row(
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text(
-                        text = item.resolveDisplayTitle(),
-                        color = Color.White,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
+                    Column(
+                        modifier = Modifier.weight(1f).padding(end = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = item.resolveDisplayTitle(),
+                            color = Color.White,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        val count = item.epCount
+                        Text(
+                            text = "${item.type ?: "Anime"} • ${if (count != null && count > 0) "$count Eps" else "Airing"} • Sub & Dub",
+                            color = Color.White.copy(alpha = 0.70f),
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
 
-                Text(
-                    text = "Featured Spotlight • Sub & Dub Available",
-                    color = Color.White.copy(alpha = 0.70f),
-                    fontSize = 12.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                    if ((item.score ?: 0) > 0) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(AppColors.accent)
+                                .padding(horizontal = 10.dp, vertical = 6.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    Icons.Default.Star,
+                                    contentDescription = null,
+                                    tint = AppColors.onAccent,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Text(
+                                    text = (item.score?.toDouble() ?: 0.0).let { d ->
+                                        val i = d.toInt()
+                                        if (d == i.toDouble()) "$i.0" else "${(d * 10).toInt() / 10.0}"
+                                    },
+                                    color = AppColors.onAccent,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
     }
