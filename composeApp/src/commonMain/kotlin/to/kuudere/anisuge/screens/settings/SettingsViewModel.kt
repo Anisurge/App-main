@@ -468,6 +468,9 @@ class SettingsViewModel(
         }
 
         viewModelScope.launch {
+            serverRepository.refreshServers()
+        }
+        viewModelScope.launch {
             serverRepository.userPriority.collect { priority ->
                 val collapsed = priority.collapseToBaseServerPriority()
                 _uiState.update { it.copy(serverPriority = collapsed, hasServerPriorityChanges = false) }

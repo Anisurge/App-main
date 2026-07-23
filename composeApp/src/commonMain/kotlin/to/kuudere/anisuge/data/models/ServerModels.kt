@@ -185,7 +185,13 @@ val FALLBACK_SERVERS = listOf(
         type = "sub_dub",
         active = true,
         playerType = PlayerType.WEBVIEW
-    ),  // embed/iframe version
+    ),
+    ServerInfo(id = "2dhive", label = "2d dive", type = "sub_dub", active = true),
+    ServerInfo(id = "animeya", label = "animeya", type = "sub_dub", active = true),
+    ServerInfo(id = "anineko", label = "anineko", type = "sub_dub", active = true),
+    ServerInfo(id = "twodhive", label = "2dive", type = "sub_dub", active = true),
+    ServerInfo(id = "animeheaven", label = "animeheaven", type = "sub_dub", active = true),
+    ServerInfo(id = "mkissa", label = "mkissa", type = "sub_dub", active = true),
     // Legacy / deprecated servers (kept for offline fallback)
     ServerInfo(id = "zen", label = "Zen", type = "sub_dub", active = true),
     ServerInfo(id = "zen2", label = "Zen-2", type = "sub_dub", active = false),
