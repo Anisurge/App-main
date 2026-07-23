@@ -1106,9 +1106,21 @@ private fun HeroCarousel(
                                         1.0f to Color.Transparent,
                                     )
                                 }
+                                // Center spotlight radial vignette
+                                val radialSpotlight = Brush.radialGradient(
+                                    center = androidx.compose.ui.geometry.Offset(size.width * 0.5f, size.height * 0.38f),
+                                    radius = size.width * 0.72f,
+                                    colorStops = arrayOf(
+                                        0.0f to Color.Transparent,
+                                        0.52f to Color.Transparent,
+                                        0.82f to Color.Black.copy(alpha = 0.22f),
+                                        1.0f to Color.Black.copy(alpha = 0.48f),
+                                    ),
+                                )
                                 onDrawBehind {
                                     drawRect(brush = horizontalGradient, size = size)
                                     drawRect(brush = verticalGradient, size = size)
+                                    drawRect(brush = radialSpotlight, size = size)
                                 }
                             }
                         )
@@ -1151,30 +1163,57 @@ private fun HeroCarousel(
 
                                 Spacer(Modifier.height(10.dp))
 
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    val genresText = animItem.genres.take(4).joinToString("  ·  ")
-                                    if (!genresText.isNullOrEmpty()) {
-                                        Text(
-                                            genresText,
-                                            color = heroMuted,
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.Medium,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.weight(1f, fill = false),
-                                        )
-                                    }
-
-                                    if (animItem.malScore != null && animItem.malScore > 0) {
-                                        Text(
-                                            "★ ${animItem.malScore}",
-                                            color = heroMuted,
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.Medium,
-                                        )
+                                // Genre pills row (desktop)
+                                val desktopGenres = animItem.genres.take(4)
+                                if (desktopGenres.isNotEmpty()) {
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        modifier = Modifier.padding(bottom = 2.dp),
+                                    ) {
+                                        desktopGenres.forEach { genre ->
+                                            Box(
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(7.dp))
+                                                    .background(Color.White.copy(alpha = 0.13f))
+                                                    .border(0.5.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(7.dp))
+                                                    .padding(horizontal = 8.dp, vertical = 3.dp),
+                                            ) {
+                                                Text(
+                                                    genre,
+                                                    color = Color.White.copy(alpha = 0.88f),
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.Medium,
+                                                    maxLines = 1,
+                                                )
+                                            }
+                                        }
+                                        if (animItem.malScore != null && animItem.malScore > 0) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(7.dp))
+                                                    .background(Color(0xFFFACC15).copy(alpha = 0.20f))
+                                                    .border(0.5.dp, Color(0xFFFACC15).copy(alpha = 0.45f), RoundedCornerShape(7.dp))
+                                                    .padding(horizontal = 8.dp, vertical = 3.dp),
+                                            ) {
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                                ) {
+                                                    Icon(
+                                                        Icons.Default.Star,
+                                                        contentDescription = null,
+                                                        tint = Color(0xFFFACC15),
+                                                        modifier = Modifier.size(11.dp),
+                                                    )
+                                                    Text(
+                                                        "${animItem.malScore}",
+                                                        color = Color(0xFFFACC15),
+                                                        fontSize = 11.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                    )
+                                                }
+                                            }
+                                        }
                                     }
                                 }
 
@@ -1727,16 +1766,36 @@ private fun FanCarousel(
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize(),
                     )
-                    // Readability scrims
+
+                    // ── Center spotlight radial glow (focus the mid-image) ──────
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .drawWithCache {
+                                val radial = Brush.radialGradient(
+                                    center = androidx.compose.ui.geometry.Offset(size.width * 0.5f, size.height * 0.38f),
+                                    radius = size.width * 0.7f,
+                                    colorStops = arrayOf(
+                                        0.0f to Color.Transparent,
+                                        0.55f to Color.Transparent,
+                                        0.85f to Color.Black.copy(alpha = 0.28f),
+                                        1.0f to Color.Black.copy(alpha = 0.55f),
+                                    ),
+                                )
+                                onDrawBehind { drawRect(brush = radial, size = size) }
+                            },
+                    )
+
+                    // Readability scrims (vertical + horizontal)
                     Box(
                         Modifier
                             .fillMaxSize()
                             .background(
                                 Brush.verticalGradient(
-                                    0.0f to Color.Black.copy(alpha = 0.35f),
-                                    0.28f to Color.Transparent,
-                                    0.55f to Color.Black.copy(alpha = 0.25f),
-                                    0.78f to Color.Black.copy(alpha = 0.72f),
+                                    0.0f to Color.Black.copy(alpha = 0.30f),
+                                    0.22f to Color.Transparent,
+                                    0.50f to Color.Black.copy(alpha = 0.18f),
+                                    0.72f to Color.Black.copy(alpha = 0.68f),
                                     1.0f to bg,
                                 ),
                             ),
@@ -1746,11 +1805,42 @@ private fun FanCarousel(
                             .fillMaxSize()
                             .background(
                                 Brush.horizontalGradient(
-                                    0.0f to Color.Black.copy(alpha = 0.45f),
-                                    0.55f to Color.Transparent,
+                                    0.0f to Color.Black.copy(alpha = 0.40f),
+                                    0.50f to Color.Transparent,
                                 ),
                             ),
                     )
+
+                    // ── Score badge (top-right) ──────────────────────────────
+                    if ((item.malScore ?: 0) > 0) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(top = 14.dp, end = 14.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(Color.Black.copy(alpha = 0.55f))
+                                .border(0.5.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(10.dp))
+                                .padding(horizontal = 10.dp, vertical = 5.dp),
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Icon(
+                                    Icons.Default.Star,
+                                    contentDescription = null,
+                                    tint = Color(0xFFFACC15),
+                                    modifier = Modifier.size(12.dp),
+                                )
+                                Text(
+                                    "${item.malScore}",
+                                    color = Color.White,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                        }
+                    }
 
                     // Bottom content stack
                     Column(
@@ -1764,16 +1854,38 @@ private fun FanCarousel(
                             verticalAlignment = Alignment.Bottom,
                             horizontalArrangement = Arrangement.spacedBy(14.dp),
                         ) {
-                            AsyncImage(
-                                model = poster,
-                                contentDescription = item.resolveDisplayTitle(),
-                                contentScale = ContentScale.Crop,
+                            // ── Poster card (enhanced) ────────────────────────
+                            Box(
                                 modifier = Modifier
                                     .width(96.dp)
                                     .aspectRatio(0.68f)
                                     .clip(RoundedCornerShape(14.dp))
-                                    .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(14.dp)),
-                            )
+                                    .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(14.dp))
+                                    .drawWithCache {
+                                        // subtle drop shadow ring
+                                        onDrawBehind {}
+                                    },
+                            ) {
+                                AsyncImage(
+                                    model = poster,
+                                    contentDescription = item.resolveDisplayTitle(),
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                                // Bottom mini-scrim on poster for depth
+                                Box(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .fillMaxHeight(0.35f)
+                                        .align(Alignment.BottomCenter)
+                                        .background(
+                                            Brush.verticalGradient(
+                                                listOf(Color.Transparent, Color.Black.copy(alpha = 0.40f))
+                                            )
+                                        ),
+                                )
+                            }
+
                             Column(Modifier.weight(1f).padding(bottom = 2.dp)) {
                                 Text(
                                     text = item.resolveDisplayTitle(),
@@ -1786,18 +1898,44 @@ private fun FanCarousel(
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 Spacer(Modifier.height(6.dp))
+
+                                // ── Genre pills row ──────────────────────────
+                                val genres = item.genres.take(3)
+                                if (genres.isNotEmpty()) {
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        modifier = Modifier.padding(bottom = 5.dp),
+                                    ) {
+                                        genres.forEach { genre ->
+                                            Box(
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(6.dp))
+                                                    .background(Color.White.copy(alpha = 0.15f))
+                                                    .border(0.5.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(6.dp))
+                                                    .padding(horizontal = 7.dp, vertical = 3.dp),
+                                            ) {
+                                                Text(
+                                                    genre,
+                                                    color = Color.White.copy(alpha = 0.90f),
+                                                    fontSize = 10.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    maxLines = 1,
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+
                                 val type = item.type ?: "TV"
-                                val genres = item.genres.take(2).joinToString(" · ")
                                 val meta = buildString {
                                     append(type)
-                                    if (genres.isNotEmpty()) append(" · ").append(genres)
                                     if (item.malScore != null && item.malScore > 0) {
                                         append("  ·  ★ ").append(item.malScore)
                                     }
                                 }
                                 Text(
                                     meta,
-                                    color = Color.White.copy(alpha = 0.72f),
+                                    color = Color.White.copy(alpha = 0.65f),
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Medium,
                                     maxLines = 1,
@@ -1874,7 +2012,7 @@ private fun FanCarousel(
 
                         Spacer(Modifier.height(12.dp))
 
-                        // Page indicator
+                        // Page indicator pills
                         val activeReal = realIndex(pagerState.currentPage)
                         Row(
                             Modifier.fillMaxWidth(),

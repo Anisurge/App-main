@@ -27,6 +27,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.geometry.Offset as GeomOffset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -111,25 +114,25 @@ fun SearchScreen(
                     contentPadding = PaddingValues(
                         start = hPadding,
                         end = hPadding,
-                        top = 12.dp,
+                        top = 2.dp,
                         bottom = if (isSmall) 156.dp else 100.dp
                     ),
                     horizontalArrangement = Arrangement.spacedBy(itemSpacing),
                     verticalArrangement = Arrangement.spacedBy(itemSpacing)
                 ) {
                     // 1. Window controls for desktop
-                    item(span = { GridItemSpan(maxLineSpan) }) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(bottom = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.End
-                        ) {
-                            com.r3ap3redit.anisurgex.platform.WindowManagementButtons(
-                                onClose = onExit,
-                                modifier = Modifier.padding(top = 4.dp)
-                            )
+                    if (com.r3ap3redit.anisurgex.platform.isDesktopPlatform) {
+                        item(span = { GridItemSpan(maxLineSpan) }) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.End
+                            ) {
+                                com.r3ap3redit.anisurgex.platform.WindowManagementButtons(
+                                    onClose = onExit,
+                                )
+                            }
                         }
                     }
 
@@ -192,7 +195,7 @@ fun SearchScreen(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
-                                text = if (state.keyword.isBlank() && !hasActiveFilters(state)) "Discover" else strings.search,
+                                text = if (state.keyword.isNotBlank() || hasActiveFilters(state)) strings.search else "Spotlight",
                                 color = AppColors.text,
                                 fontSize = 18.sp,
                                 fontWeight = FontWeight.Bold
@@ -345,108 +348,108 @@ private fun IosSearchBar(
     activeFilterCount: Int
 ) {
     val strings = LocalAppStrings.current
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .height(48.dp)
-                .clip(RoundedCornerShape(24.dp))
-                .background(AppColors.surface)
-                .border(0.5.dp, AppColors.border, RoundedCornerShape(24.dp))
-                .padding(horizontal = 16.dp),
-            contentAlignment = Alignment.CenterStart
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth()
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(52.dp)
+                    .clip(RoundedCornerShape(26.dp))
+                    .background(AppColors.surface)
+                    .border(0.5.dp, AppColors.border, RoundedCornerShape(26.dp))
+                    .padding(horizontal = 16.dp),
+                contentAlignment = Alignment.CenterStart
             ) {
-                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                    if (value.isEmpty()) {
-                        Text(
-                            text = "Search...",
-                            color = AppColors.textMuted,
-                            fontSize = 14.sp
-                        )
-                    }
-                    BasicTextField(
-                        value = value,
-                        onValueChange = onValueChange,
-                        modifier = Modifier.fillMaxWidth(),
-                        textStyle = TextStyle(color = AppColors.text, fontSize = 14.sp, fontWeight = FontWeight.Medium),
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        keyboardActions = KeyboardActions(onSearch = { onSearch() }),
-                        singleLine = true,
-                        cursorBrush = SolidColor(AppColors.accent)
-                    )
-                }
-
-                if (value.isNotEmpty()) {
-                    Box(
-                        modifier = Modifier
-                            .size(24.dp)
-                            .clip(CircleShape)
-                            .background(AppColors.surfaceVariant)
-                            .clickable { onValueChange("") },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            Icons.Default.Close,
-                            contentDescription = "Clear",
-                            tint = AppColors.textMuted,
-                            modifier = Modifier.size(14.dp)
-                        )
-                    }
-                    Spacer(Modifier.width(8.dp))
-                }
-
-                Icon(
-                    Icons.Default.Search,
-                    contentDescription = null,
-                    tint = AppColors.textMuted,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-        }
-
-        // Filter button with badge
-        Box(
-            modifier = Modifier
-                .size(48.dp)
-                .clip(CircleShape)
-                .background(if (activeFilterCount > 0) AppColors.accent.copy(alpha = 0.20f) else AppColors.surface)
-                .border(
-                    width = if (activeFilterCount > 0) 1.dp else 0.5.dp,
-                    color = if (activeFilterCount > 0) AppColors.accent.copy(alpha = 0.60f) else AppColors.border,
-                    shape = CircleShape
-                )
-                .clickable(onClick = onOpenFilters),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                Icons.Default.Tune,
-                contentDescription = strings.filters,
-                tint = if (activeFilterCount > 0) AppColors.accent else AppColors.textMuted,
-                modifier = Modifier.size(20.dp)
-            )
-            if (activeFilterCount > 0) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .offset(x = 2.dp, y = (-2).dp)
-                        .size(16.dp)
-                        .clip(CircleShape)
-                        .background(AppColors.accent),
-                    contentAlignment = Alignment.Center
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth()
                 ) {
+                    Icon(
+                        Icons.Default.Search,
+                        contentDescription = null,
+                        tint = AppColors.textMuted,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                        if (value.isEmpty()) {
+                            Text(
+                                text = "Search anime...",
+                                color = AppColors.textMuted,
+                                fontSize = 15.sp
+                            )
+                        }
+                        BasicTextField(
+                            value = value,
+                            onValueChange = onValueChange,
+                            modifier = Modifier.fillMaxWidth(),
+                            textStyle = TextStyle(color = AppColors.text, fontSize = 15.sp, fontWeight = FontWeight.Medium),
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                            keyboardActions = KeyboardActions(onSearch = { onSearch() }),
+                            singleLine = true,
+                            cursorBrush = SolidColor(AppColors.accent)
+                        )
+                    }
+
+                    if (value.isNotEmpty()) {
+                        Spacer(Modifier.width(8.dp))
+                        Box(
+                            modifier = Modifier
+                                .size(24.dp)
+                                .clip(CircleShape)
+                                .background(AppColors.surfaceVariant)
+                                .clickable { onValueChange("") },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                Icons.Default.Close,
+                                contentDescription = "Clear",
+                                tint = AppColors.textMuted,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Filter button
+            val hasFilters = activeFilterCount > 0
+            Box(
+                modifier = Modifier
+                    .height(52.dp)
+                    .clip(RoundedCornerShape(26.dp))
+                    .background(
+                        if (hasFilters) AppColors.accent.copy(alpha = 0.16f)
+                        else AppColors.surface
+                    )
+                    .border(
+                        width = if (hasFilters) 1.dp else 0.5.dp,
+                        color = if (hasFilters) AppColors.accent.copy(alpha = 0.60f) else AppColors.border,
+                        shape = RoundedCornerShape(26.dp)
+                    )
+                    .clickable(onClick = onOpenFilters)
+                    .padding(horizontal = 16.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(
+                        Icons.Default.Tune,
+                        contentDescription = strings.filters,
+                        tint = if (hasFilters) AppColors.accent else AppColors.textMuted,
+                        modifier = Modifier.size(18.dp)
+                    )
                     Text(
-                        text = activeFilterCount.toString(),
-                        color = AppColors.onAccent,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold
+                        text = if (hasFilters) "$activeFilterCount" else "Filters",
+                        color = if (hasFilters) AppColors.accent else AppColors.textMuted,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
                     )
                 }
             }
@@ -455,20 +458,29 @@ private fun IosSearchBar(
 }
 
 // ─── 2. iOS Category Pills ────────────────────────────────────────────────────
+private data class CategoryPillData(
+    val label: String,
+    val sort: String? = null,
+    val format: String? = null,
+    val genre: String? = null,
+    val icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    val activeColor: Color = Color.Unspecified,
+)
+
 @Composable
 private fun IosCategoryPills(
     state: SearchUiState,
     viewModel: SearchViewModel
 ) {
     val categories = listOf(
-        CategoryPillData("Trending", sort = "Popularity"),
-        CategoryPillData("Top Rated", sort = "Score"),
-        CategoryPillData("Latest", sort = "Latest"),
-        CategoryPillData("Movies", format = "Movie"),
-        CategoryPillData("TV Shows", format = "TV"),
-        CategoryPillData("Action", genre = "Action"),
-        CategoryPillData("Romance", genre = "Romance"),
-        CategoryPillData("Sci-Fi", genre = "Sci-Fi"),
+        CategoryPillData("Trending", sort = "Popularity", icon = Icons.Default.Whatshot, activeColor = Color(0xFFFF6B00)),
+        CategoryPillData("Top Rated", sort = "Score", icon = Icons.Default.Star, activeColor = Color(0xFFEAB308)),
+        CategoryPillData("Latest", sort = "Latest", icon = Icons.Default.AccessTime, activeColor = Color(0xFF3B82F6)),
+        CategoryPillData("Movies", format = "Movie", icon = Icons.Default.Movie, activeColor = Color(0xFF8B5CF6)),
+        CategoryPillData("TV Shows", format = "TV", icon = Icons.Default.Tv, activeColor = Color(0xFF06B6D4)),
+        CategoryPillData("Action", genre = "Action", icon = Icons.Default.Bolt, activeColor = Color(0xFFEF4444)),
+        CategoryPillData("Romance", genre = "Romance", icon = Icons.Default.Favorite, activeColor = Color(0xFFEC4899)),
+        CategoryPillData("Sci-Fi", genre = "Sci-Fi", icon = Icons.Default.RocketLaunch, activeColor = Color(0xFF14B8A6)),
     )
 
     Row(
@@ -480,8 +492,10 @@ private fun IosCategoryPills(
     ) {
         categories.forEach { cat ->
             val isSelected = isCategorySelected(cat, state)
-            val bg = if (isSelected) AppColors.accent else AppColors.surface
-            val textColor = if (isSelected) AppColors.onAccent else AppColors.text
+            val resolvedColor = if (cat.activeColor != Color.Unspecified) cat.activeColor else AppColors.accent
+            val bg = if (isSelected) resolvedColor else AppColors.surface
+            val textColor = if (isSelected) Color.White else AppColors.text
+            val iconTint = if (isSelected) Color.White else resolvedColor
 
             Box(
                 modifier = Modifier
@@ -489,33 +503,37 @@ private fun IosCategoryPills(
                     .background(bg)
                     .border(
                         width = if (isSelected) 0.dp else 0.5.dp,
-                        color = AppColors.border,
+                        color = if (isSelected) Color.Transparent else AppColors.border,
                         shape = RoundedCornerShape(22.dp)
                     )
-                    .clickable {
-                        applyCategoryFilter(cat, viewModel)
-                    }
-                    .padding(horizontal = 18.dp, vertical = 10.dp),
+                    .clickable { applyCategoryFilter(cat, viewModel) }
+                    .padding(horizontal = 14.dp, vertical = 9.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = cat.label,
-                    color = textColor,
-                    fontSize = 14.sp,
-                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                    letterSpacing = (-0.2).sp
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    if (cat.icon != null) {
+                        Icon(
+                            cat.icon,
+                            contentDescription = null,
+                            tint = iconTint,
+                            modifier = Modifier.size(14.dp),
+                        )
+                    }
+                    Text(
+                        text = cat.label,
+                        color = textColor,
+                        fontSize = 13.sp,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                        letterSpacing = (-0.1).sp,
+                    )
+                }
             }
         }
     }
 }
-
-private data class CategoryPillData(
-    val label: String,
-    val sort: String? = null,
-    val format: String? = null,
-    val genre: String? = null,
-)
 
 private fun isCategorySelected(cat: CategoryPillData, state: SearchUiState): Boolean {
     if (cat.sort != null && state.selectedSort == cat.sort && state.selectedType == null && state.selectedGenres.isEmpty()) return true
@@ -525,16 +543,47 @@ private fun isCategorySelected(cat: CategoryPillData, state: SearchUiState): Boo
 }
 
 private fun applyCategoryFilter(cat: CategoryPillData, viewModel: SearchViewModel) {
-    if (cat.genre != null) {
-        viewModel.onGenreToggle(cat.genre)
-    } else if (cat.format != null) {
-        viewModel.onTypeChange(if (viewModel.uiState.value.selectedType == cat.format) null else cat.format)
+    val currentState = viewModel.uiState.value
+    if (cat.format != null) {
+        val newFormat = if (currentState.selectedType == cat.format) null else cat.format
+        viewModel.applyPreset(
+            keyword = currentState.keyword,
+            selectedType = newFormat,
+            selectedSort = currentState.selectedSort ?: "Popularity",
+            selectedGenres = emptyList(),
+            selectedSeason = currentState.selectedSeason,
+            selectedYear = currentState.selectedYear,
+            selectedStatus = currentState.selectedStatus,
+            selectedCountry = currentState.selectedCountry,
+        )
     } else if (cat.sort != null) {
-        viewModel.onSortChange(cat.sort)
+        viewModel.applyPreset(
+            keyword = currentState.keyword,
+            selectedSort = cat.sort,
+            selectedType = null,
+            selectedGenres = emptyList(),
+            selectedSeason = currentState.selectedSeason,
+            selectedYear = currentState.selectedYear,
+            selectedStatus = currentState.selectedStatus,
+            selectedCountry = currentState.selectedCountry,
+        )
+    } else if (cat.genre != null) {
+        val isCurrent = currentState.selectedGenres.contains(cat.genre)
+        val newGenres = if (isCurrent) emptyList() else listOf(cat.genre)
+        viewModel.applyPreset(
+            keyword = currentState.keyword,
+            selectedGenres = newGenres,
+            selectedSort = currentState.selectedSort ?: "Popularity",
+            selectedType = null,
+            selectedSeason = currentState.selectedSeason,
+            selectedYear = currentState.selectedYear,
+            selectedStatus = currentState.selectedStatus,
+            selectedCountry = currentState.selectedCountry,
+        )
     }
 }
 
-// ─── 3. iOS Featured Presets Cards (Popular Anime, Movies) ──────────────
+// ─── 3. iOS Featured Presets Cards (Bento Style) ──────────────────────────────
 @Composable
 private fun IosPresetCardsSection(
     viewModel: SearchViewModel
@@ -543,25 +592,159 @@ private fun IosPresetCardsSection(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        PresetCard(
-            title = "Popular Anime",
-            subtitle = "Top Airings & Hits",
-            icon = Icons.Default.Whatshot,
-            iconColor = Color(0xFFFF6B00),
-            badgeText = null,
-            modifier = Modifier.weight(1f),
-            onClick = { viewModel.onSortChange("Popularity") }
-        )
+        // Popular Anime — orange/red flame gradient
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .height(120.dp)
+                .clip(RoundedCornerShape(22.dp))
+                .background(
+                    Brush.linearGradient(
+                        listOf(Color(0xFFFF6B00), Color(0xFFEF4444))
+                    )
+                )
+                .border(1.dp, Color.White.copy(alpha = 0.2f), RoundedCornerShape(22.dp))
+                .clickable {
+                    val current = viewModel.uiState.value
+                    viewModel.applyPreset(
+                        keyword = current.keyword,
+                        selectedSort = "Popularity",
+                        selectedType = null,
+                        selectedGenres = emptyList(),
+                        selectedSeason = current.selectedSeason,
+                        selectedYear = current.selectedYear,
+                        selectedStatus = current.selectedStatus,
+                        selectedCountry = current.selectedCountry,
+                    )
+                }
+                .padding(16.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.18f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        Icons.Default.Whatshot,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+                Icon(
+                    Icons.AutoMirrored.Filled.ArrowForward,
+                    contentDescription = null,
+                    tint = Color.White.copy(alpha = 0.8f),
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+            Column(
+                modifier = Modifier.align(Alignment.BottomStart),
+            ) {
+                Text(
+                    "Popular",
+                    color = Color.White,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = (-0.3).sp,
+                )
+                Text(
+                    "Top Airings & Hits",
+                    color = Color.White.copy(alpha = 0.78f),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier.padding(top = 1.dp),
+                )
+            }
+        }
 
-        PresetCard(
-            title = "Feature Movies",
-            subtitle = "High Rated Films",
-            icon = Icons.Default.Movie,
-            iconColor = AppColors.accent,
-            badgeText = "Top",
-            modifier = Modifier.weight(1f),
-            onClick = { viewModel.onTypeChange("Movie") }
-        )
+        // Feature Movies — purple/indigo gradient
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .height(120.dp)
+                .clip(RoundedCornerShape(22.dp))
+                .background(
+                    Brush.linearGradient(
+                        listOf(Color(0xFF6366F1), Color(0xFF8B5CF6))
+                    )
+                )
+                .border(1.dp, Color.White.copy(alpha = 0.2f), RoundedCornerShape(22.dp))
+                .clickable {
+                    val current = viewModel.uiState.value
+                    val newFormat = if (current.selectedType == "Movie") null else "Movie"
+                    viewModel.applyPreset(
+                        keyword = current.keyword,
+                        selectedType = newFormat,
+                        selectedSort = "Popularity",
+                        selectedGenres = emptyList(),
+                        selectedSeason = current.selectedSeason,
+                        selectedYear = current.selectedYear,
+                        selectedStatus = current.selectedStatus,
+                        selectedCountry = current.selectedCountry,
+                    )
+                }
+                .padding(16.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.18f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        Icons.Default.Movie,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Color.White.copy(alpha = 0.20f))
+                        .padding(horizontal = 7.dp, vertical = 3.dp),
+                ) {
+                    Text(
+                        "Top",
+                        color = Color.White,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+            Column(
+                modifier = Modifier.align(Alignment.BottomStart),
+            ) {
+                Text(
+                    "Movies",
+                    color = Color.White,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = (-0.3).sp,
+                )
+                Text(
+                    "High Rated Films",
+                    color = Color.White.copy(alpha = 0.78f),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier.padding(top = 1.dp),
+                )
+            }
+        }
     }
 }
 
@@ -679,7 +862,7 @@ private fun IosDiscoverHeroBanner(
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Text(
-            text = "Discover Spotlight",
+            text = "Spotlight",
             color = AppColors.text,
             fontSize = 20.sp,
             fontWeight = FontWeight.Bold,
@@ -689,7 +872,7 @@ private fun IosDiscoverHeroBanner(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(200.dp)
+                .height(220.dp)
                 .clip(RoundedCornerShape(24.dp))
                 .background(AppColors.surfaceVariant)
                 .border(
@@ -713,6 +896,25 @@ private fun IosDiscoverHeroBanner(
                 modifier = Modifier.fillMaxSize()
             )
 
+            // Center radial spotlight vignette
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.radialGradient(
+                            center = androidx.compose.ui.geometry.Offset(Float.MAX_VALUE / 2, Float.MAX_VALUE / 2 * 0.8f),
+                            radius = 800f,
+                            colorStops = arrayOf(
+                                0.0f to Color.Transparent,
+                                0.48f to Color.Transparent,
+                                0.82f to Color.Black.copy(alpha = 0.26f),
+                                1.0f to Color.Black.copy(alpha = 0.50f),
+                            ),
+                        )
+                    ),
+            )
+
+
             // Gradient Overlay
             Box(
                 modifier = Modifier
@@ -721,65 +923,83 @@ private fun IosDiscoverHeroBanner(
                         Brush.verticalGradient(
                             listOf(
                                 Color.Transparent,
-                                Color.Black.copy(alpha = 0.75f)
+                                Color.Black.copy(alpha = 0.80f)
                             )
                         )
                     )
             )
 
-            // Inset Frosted Glass Box at bottom matching Image 2
+            // Bottom info area
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .align(Alignment.BottomCenter)
-                    .padding(12.dp)
+                    .padding(14.dp)
                     .clip(RoundedCornerShape(16.dp))
-                    .background(Color.Black.copy(alpha = 0.65f))
-                    .border(0.5.dp, Color.White.copy(alpha = 0.15f), RoundedCornerShape(16.dp))
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                    .background(Color.Black.copy(alpha = 0.60f))
+                    .border(0.5.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(16.dp))
+                    .padding(horizontal = 14.dp, vertical = 12.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Column(
                         modifier = Modifier.weight(1f).padding(end = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Text(
                             text = item.resolveDisplayTitle(),
                             color = Color.White,
-                            fontSize = 17.sp,
+                            fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                        val count = item.epCount
-                        Text(
-                            text = "${item.type ?: "Anime"} • ${if (count != null && count > 0) "$count Eps" else "Airing"} • Sub & Dub",
-                            color = Color.White.copy(alpha = 0.70f),
-                            fontSize = 12.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        // Metadata row: type · episodes · sub/dub
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            val count = item.epCount
+                            val chips = buildList {
+                                item.type?.let { add(it) }
+                                if (count != null && count > 0) add("$count Eps")
+                            }
+                            chips.forEach { chip ->
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(5.dp))
+                                        .background(Color.White.copy(alpha = 0.14f))
+                                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                                ) {
+                                    Text(chip, color = Color.White.copy(alpha = 0.85f), fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                                }
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(5.dp))
+                                    .background(AppColors.accent.copy(alpha = 0.22f))
+                                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                            ) {
+                                Text("Sub & Dub", color = AppColors.accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
                     }
 
                     if ((item.score ?: 0) > 0) {
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(AppColors.accent)
-                                .padding(horizontal = 10.dp, vertical = 6.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(Color(0xFFFACC15).copy(alpha = 0.18f))
+                                .border(0.5.dp, Color(0xFFFACC15).copy(alpha = 0.40f), RoundedCornerShape(10.dp))
+                                .padding(horizontal = 10.dp, vertical = 7.dp)
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Icon(
                                     Icons.Default.Star,
                                     contentDescription = null,
-                                    tint = AppColors.onAccent,
+                                    tint = Color(0xFFFACC15),
                                     modifier = Modifier.size(14.dp)
                                 )
                                 Text(
@@ -787,8 +1007,8 @@ private fun IosDiscoverHeroBanner(
                                         val i = d.toInt()
                                         if (d == i.toDouble()) "$i.0" else "${(d * 10).toInt() / 10.0}"
                                     },
-                                    color = AppColors.onAccent,
-                                    fontSize = 12.sp,
+                                    color = Color(0xFFFACC15),
+                                    fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold
                                 )
                             }

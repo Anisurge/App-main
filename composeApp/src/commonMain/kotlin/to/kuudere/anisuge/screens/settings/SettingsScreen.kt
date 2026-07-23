@@ -90,6 +90,16 @@ import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.SearchOff
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -793,6 +803,7 @@ fun SettingsScreen(
                             onLogout = onLogout,
                             viewModel = viewModel,
                             onOpenHomeLayout = onOpenHomeLayout,
+                            isLoggingOut = isLoggingOut,
                             onTabSelect = { tab ->
                                 selectedTab = tab
                                 viewModel.onTabSelected(tab)
@@ -1012,75 +1023,255 @@ private fun SettingsSearchDialog(
 ) {
     var query by remember { mutableStateOf("") }
     val results = remember(query) { searchSettings(query) }
+    val focusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
     val focusManager = LocalFocusManager.current
-    Dialog(onDismissRequest = { focusManager.safeClearFocus(force = true); onDismiss() }) {
-        Column(
+
+    // Category → color mapping for result icons
+    val categoryColor: (String) -> Color = { cat ->
+        when {
+            cat.contains("Player", ignoreCase = true)     -> Color(0xFF3B82F6)
+            cat.contains("Appearance", ignoreCase = true) -> Color(0xFF8B5CF6)
+            cat.contains("Download", ignoreCase = true)   -> Color(0xFF10B981)
+            cat.contains("Server", ignoreCase = true)     -> Color(0xFFF59E0B)
+            cat.contains("Profile", ignoreCase = true)    -> Color(0xFFEC4899)
+            cat.contains("Backup", ignoreCase = true)     -> Color(0xFF06B6D4)
+            cat.contains("Security", ignoreCase = true)   -> Color(0xFFEF4444)
+            cat.contains("Discord", ignoreCase = true)    -> Color(0xFF5865F2)
+            else                                           -> AppColors.accent
+        }
+    }
+
+    Dialog(
+        onDismissRequest = { focusManager.safeClearFocus(force = true); onDismiss() },
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Box(
             modifier = Modifier
-                .widthIn(max = 620.dp)
                 .fillMaxWidth()
-                .heightIn(max = 620.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(BG)
-                .border(1.dp, BORDER, RoundedCornerShape(8.dp))
-                .padding(16.dp),
+                .padding(horizontal = 16.dp, vertical = 48.dp),
+            contentAlignment = Alignment.TopCenter,
         ) {
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                leadingIcon = {
-                    Icon(Icons.Default.Search, contentDescription = null, tint = MUTED)
-                },
-                trailingIcon = {
-                    IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, contentDescription = "Close", tint = MUTED)
-                    }
-                },
-                placeholder = { Text("Search settings", color = MUTED) },
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = TEXT,
-                    unfocusedTextColor = TEXT,
-                    focusedBorderColor = AppColors.accent,
-                    unfocusedBorderColor = BORDER,
-                ),
-            )
-            Spacer(Modifier.height(12.dp))
-            if (query.isBlank()) {
-                Text(
-                    "Try player, downloads, backup, theme, notifications, or servers.",
-                    color = MUTED,
-                    fontSize = 13.sp,
-                )
-            } else if (results.isEmpty()) {
-                Text("No matching settings", color = MUTED, fontSize = 13.sp)
-            } else {
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(results, key = { it.id }) { entry ->
-                        Row(
+            Column(
+                modifier = Modifier
+                    .widthIn(max = 640.dp)
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(if (AppColors.background == Color.Black) Color(0xFF111111) else AppColors.surface)
+                    .border(1.dp, AppColors.border, RoundedCornerShape(24.dp))
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                // ── Pill search field ──────────────────────────────────────
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(54.dp)
+                        .clip(RoundedCornerShape(27.dp))
+                        .background(AppColors.surfaceVariant)
+                        .border(1.dp, AppColors.border, RoundedCornerShape(27.dp))
+                        .padding(horizontal = 18.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Icon(
+                        Icons.Default.Search,
+                        contentDescription = null,
+                        tint = AppColors.accent,
+                        modifier = Modifier.size(22.dp),
+                    )
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                        if (query.isEmpty()) {
+                            Text(
+                                "Search settings…",
+                                color = AppColors.textMuted,
+                                fontSize = 16.sp,
+                            )
+                        }
+                        BasicTextField(
+                            value = query,
+                            onValueChange = { query = it },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(8.dp))
-                                .clickable { onSelect(entry) }
-                                .padding(horizontal = 12.dp, vertical = 11.dp),
-                            verticalAlignment = Alignment.CenterVertically,
+                                .focusRequester(focusRequester),
+                            textStyle = TextStyle(
+                                color = AppColors.text,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Medium,
+                            ),
+                            singleLine = true,
+                            cursorBrush = SolidColor(AppColors.accent),
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        )
+                    }
+                    if (query.isNotEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .size(26.dp)
+                                .clip(CircleShape)
+                                .background(AppColors.border)
+                                .clickable { query = "" },
+                            contentAlignment = Alignment.Center,
                         ) {
-                            Icon(Icons.Default.Settings, contentDescription = null, tint = AppColors.accent)
-                            Spacer(Modifier.width(12.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(entry.title, color = TEXT, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                                Text(entry.category, color = MUTED, fontSize = 11.sp)
-                            }
                             Icon(
-                                Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                contentDescription = null,
-                                tint = MUTED,
+                                Icons.Default.Close,
+                                contentDescription = "Clear",
+                                tint = AppColors.textMuted,
+                                modifier = Modifier.size(14.dp),
                             )
+                        }
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(AppColors.border.copy(alpha = 0.5f))
+                                .clickable { focusManager.safeClearFocus(force = true); onDismiss() }
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                        ) {
+                            Text("Esc", color = AppColors.textMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+
+                // ── Results / hint ─────────────────────────────────────────
+                if (query.isBlank()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            "QUICK ACCESS",
+                            color = AppColors.textMuted,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.8.sp,
+                            modifier = Modifier.padding(start = 4.dp, bottom = 2.dp),
+                        )
+                        listOf(
+                            "player" to Icons.Default.PlayArrow,
+                            "appearance" to Icons.Default.Palette,
+                            "downloads" to Icons.Default.Download,
+                            "servers" to Icons.Default.Dns,
+                        ).forEach { (kw, icon) ->
+                            val col = categoryColor(kw)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable { query = kw }
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(34.dp)
+                                        .clip(RoundedCornerShape(9.dp))
+                                        .background(col.copy(alpha = 0.16f)),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(icon, contentDescription = null, tint = col, modifier = Modifier.size(16.dp))
+                                }
+                                Text(
+                                    kw.replaceFirstChar { it.uppercase() },
+                                    color = AppColors.text,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Medium,
+                                )
+                                Spacer(Modifier.weight(1f))
+                                Icon(
+                                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                    contentDescription = null,
+                                    tint = AppColors.textMuted,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            }
+                        }
+                    }
+                } else if (results.isEmpty()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            Icons.Default.SearchOff,
+                            contentDescription = null,
+                            tint = AppColors.textMuted,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text("No matching settings for \"$query\"", color = AppColors.textMuted, fontSize = 13.sp)
+                    }
+                } else {
+                    Column(
+                        modifier = Modifier.heightIn(max = 400.dp).verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            "${results.size} RESULT${if (results.size != 1) "S" else ""}",
+                            color = AppColors.textMuted,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.8.sp,
+                            modifier = Modifier.padding(start = 4.dp, bottom = 4.dp),
+                        )
+                        results.forEach { entry ->
+                            val col = categoryColor(entry.category)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(AppColors.surfaceVariant.copy(alpha = 0.6f))
+                                    .clickable { onSelect(entry) }
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(col.copy(alpha = 0.16f)),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        Icons.Default.Settings,
+                                        contentDescription = null,
+                                        tint = col,
+                                        modifier = Modifier.size(17.dp),
+                                    )
+                                }
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        entry.title,
+                                        color = AppColors.text,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                    Text(
+                                        entry.category,
+                                        color = col,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        modifier = Modifier.padding(top = 1.dp),
+                                    )
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(col.copy(alpha = 0.12f))
+                                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                                ) {
+                                    Text("Go →", color = col, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
                         }
                     }
                 }
             }
         }
+    }
+
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(100)
+        try { focusRequester.requestFocus() } catch (_: Exception) {}
     }
 }
 
@@ -2024,7 +2215,7 @@ private fun IosPageHeader(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(AppColors.background.copy(alpha = 0.92f))
+                .background(AppColors.background)
                 .padding(start = 12.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -2156,7 +2347,7 @@ private fun MobileSettingsDetail(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(top = 48.dp)
+                .padding(top = 76.dp)
                 .then(
                     if (!isShopTab && !isExtensionsTab) Modifier.verticalScroll(rememberScrollState()) else Modifier,
                 ),
@@ -2469,6 +2660,7 @@ private fun SettingsContent(
     viewModel: SettingsViewModel,
     onOpenHomeLayout: () -> Unit,
     onTabSelect: (SettingsTab) -> Unit = {},
+    isLoggingOut: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val uriHandler = LocalUriHandler.current
@@ -2493,6 +2685,8 @@ private fun SettingsContent(
                 onChatProfilePrivacyChange = viewModel::setChatProfilePrivate,
                 onBuyPremium = { viewModel.startPremiumCheckout(uriHandler::openUri) },
                 onTabSelect = onTabSelect,
+                onLogout = onLogout,
+                isLoggingOut = isLoggingOut,
             )
 
             is SettingsTab.Shop -> ShopSettingsTab(
@@ -7329,7 +7523,7 @@ private fun MobileProfileAccountDetail(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(top = 48.dp)
+                .padding(top = 76.dp)
                 .verticalScroll(rememberScrollState()),
         ) {
             Box(
@@ -7443,6 +7637,8 @@ private fun DesktopBentoDashboard(
     onTabSelect: (SettingsTab) -> Unit,
     onOpenAccount: () -> Unit,
     onBuyPremium: () -> Unit,
+    onLogout: () -> Unit = {},
+    isLoggingOut: Boolean = false,
 ) {
     val user = uiState.userProfile
     val cardBg = if (AppColors.background == Color.Black) Color(0xFF0C0C0C) else AppColors.surface
@@ -7451,6 +7647,7 @@ private fun DesktopBentoDashboard(
     val muted = AppColors.textMuted
     val accent = AppColors.accent
     val onAccent = AppColors.onAccent
+    val uriHandler = LocalUriHandler.current
 
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -7773,6 +7970,351 @@ private fun DesktopBentoDashboard(
             )
             Spacer(modifier = Modifier.weight(3f))
         }
+
+        // ROW 5b: Premium Card — full width
+        val isPremium = uiState.userProfile?.isPremium == true
+        val premiumExpiry = uiState.userProfile?.premiumExpiresAt?.substringBefore("T")?.takeIf { it.isNotBlank() }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(22.dp))
+                .background(
+                    if (isPremium) {
+                        Brush.linearGradient(listOf(Color(0xFFFBBF24), Color(0xFFD97706)))
+                    } else {
+                        Brush.linearGradient(listOf(Color(0xFFD97706).copy(alpha = 0.20f), Color(0xFFFBBF24).copy(alpha = 0.10f)))
+                    }
+                )
+                .border(
+                    1.dp,
+                    if (isPremium) Color(0xFFFBBF24).copy(alpha = 0.60f) else Color(0xFFFBBF24).copy(alpha = 0.35f),
+                    RoundedCornerShape(22.dp)
+                )
+                .then(
+                    if (!isPremium) Modifier.clickable(enabled = !uiState.isStartingPremiumCheckout) { onBuyPremium() }
+                    else Modifier
+                )
+                .padding(20.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                // Icon
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(
+                            if (isPremium) Color.Black.copy(alpha = 0.18f)
+                            else Color(0xFFFBBF24).copy(alpha = 0.20f)
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (uiState.isStartingPremiumCheckout) {
+                        CircularProgressIndicator(
+                            color = Color(0xFFFBBF24),
+                            modifier = Modifier.size(22.dp),
+                            strokeWidth = 2.dp,
+                        )
+                    } else {
+                        Icon(
+                            Icons.Default.WorkspacePremium,
+                            contentDescription = null,
+                            tint = if (isPremium) Color.White else Color(0xFFFBBF24),
+                            modifier = Modifier.size(26.dp),
+                        )
+                    }
+                }
+
+                // Text block
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            if (isPremium) "Premium Active" else "Upgrade to Premium",
+                            color = if (isPremium) Color.White else text,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+                        if (isPremium) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(Color.Black.copy(alpha = 0.22f))
+                                    .padding(horizontal = 7.dp, vertical = 2.dp),
+                            ) {
+                                Text("PRO ✨", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+                            }
+                        }
+                    }
+                    Text(
+                        when {
+                            isPremium && premiumExpiry != null -> "Active · Renews $premiumExpiry · Downloads, chat perks & shop discounts enabled"
+                            isPremium -> "Downloads, animated profiles, chat perks & shop discounts enabled"
+                            else -> "Unlock downloads, animated profiles, chat perks, shop discount & more"
+                        },
+                        color = if (isPremium) Color.White.copy(alpha = 0.80f) else muted,
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp,
+                        modifier = Modifier.padding(top = 3.dp),
+                    )
+                    if (!isPremium) {
+                        Spacer(Modifier.height(8.dp))
+                        // Mini benefit pills
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf("Downloads", "Chat", "Shop 10%", "Animated PFP").forEach { benefit ->
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .background(Color(0xFFFBBF24).copy(alpha = 0.18f))
+                                        .border(0.5.dp, Color(0xFFFBBF24).copy(alpha = 0.40f), RoundedCornerShape(6.dp))
+                                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                                ) {
+                                    Text(benefit, color = Color(0xFFFBBF24), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (!isPremium) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color(0xFFFBBF24))
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                    ) {
+                        Text("Get Pro", color = Color.Black, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
+                    }
+                }
+            }
+        }
+
+        // ROW 6: Community & Support + Version Info + Logout / Donate
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            // Community & Support wide card (2.5 weight)
+            Box(
+                modifier = Modifier
+                    .weight(2.5f)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(cardBg)
+                    .border(1.dp, cardBorder, RoundedCornerShape(20.dp))
+                    .padding(18.dp),
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Column {
+                            Text(
+                                "Community & Support",
+                                color = text,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Text(
+                                "Official updates, feature requests & giveaways",
+                                color = muted,
+                                fontSize = 11.sp,
+                                modifier = Modifier.padding(top = 2.dp),
+                            )
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        // Discord Pill
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(Color(0xFF5865F2).copy(alpha = 0.18f))
+                                .border(1.dp, Color(0xFF5865F2).copy(alpha = 0.40f), RoundedCornerShape(14.dp))
+                                .clickable { uriHandler.openUri(ANISURGE_DISCORD_URL) }
+                                .padding(12.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Image(
+                                        painter = painterResource(Res.drawable.ic_discord),
+                                        contentDescription = "Discord",
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Discord", color = text, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                }
+                                Icon(
+                                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                    contentDescription = null,
+                                    tint = Color(0xFF5865F2),
+                                    modifier = Modifier.size(15.dp),
+                                )
+                            }
+                        }
+                        // Telegram Pill
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(Color(0xFF24A1DE).copy(alpha = 0.18f))
+                                .border(1.dp, Color(0xFF24A1DE).copy(alpha = 0.40f), RoundedCornerShape(14.dp))
+                                .clickable { uriHandler.openUri(ANISURGE_TELEGRAM_URL) }
+                                .padding(12.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Image(
+                                        painter = painterResource(Res.drawable.ic_telegram),
+                                        contentDescription = "Telegram",
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Telegram", color = text, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                }
+                                Icon(
+                                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                    contentDescription = null,
+                                    tint = Color(0xFF24A1DE),
+                                    modifier = Modifier.size(15.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Version / App info card
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(cardBg)
+                    .border(1.dp, cardBorder, RoundedCornerShape(20.dp))
+                    .padding(18.dp),
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(AppColors.accent.copy(alpha = 0.16f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            Icons.Default.Info,
+                            contentDescription = null,
+                            tint = AppColors.accent,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                    Text(
+                        "Anisurge v$AppVersion",
+                        color = text,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        "Build #$AppBuildNumber · ${PlatformName.replaceFirstChar { it.uppercase() }}" ,
+                        color = muted,
+                        fontSize = 11.sp,
+                    )
+                }
+            }
+
+            // Donate card
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color(0xFFE91E63).copy(alpha = 0.22f), cardBg)
+                        )
+                    )
+                    .border(1.dp, Color(0xFFE91E63).copy(alpha = 0.35f), RoundedCornerShape(20.dp))
+                    .clickable { uriHandler.openUri("https://anisurge.lol/donate") }
+                    .padding(18.dp),
+            ) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Color(0xFFE91E63).copy(alpha = 0.18f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            Icons.Default.Favorite,
+                            contentDescription = null,
+                            tint = Color(0xFFE91E63),
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                    Text("Donate", color = text, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text("Support Anisurge", color = muted, fontSize = 11.sp)
+                }
+            }
+        }
+
+        // Logout row
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(Color(0xFFE50914).copy(alpha = 0.09f))
+                .border(1.dp, Color(0xFFE50914).copy(alpha = 0.22f), RoundedCornerShape(16.dp))
+                .clickable(enabled = !isLoggingOut) { onLogout() }
+                .padding(16.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(Color(0xFFE50914).copy(alpha = 0.18f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (isLoggingOut) {
+                        CircularProgressIndicator(
+                            color = Color(0xFFE50914),
+                            modifier = Modifier.size(16.dp),
+                            strokeWidth = 2.dp,
+                        )
+                    } else {
+                        Icon(
+                            Icons.AutoMirrored.Filled.ExitToApp,
+                            contentDescription = null,
+                            tint = Color(0xFFE50914),
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+                Column {
+                    Text("Logout", color = Color(0xFFE50914), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text("Sign out of your account", color = muted, fontSize = 11.sp)
+                }
+            }
+        }
     }
 }
 
@@ -7798,6 +8340,8 @@ private fun ProfileTab(
     onChatProfilePrivacyChange: (Boolean) -> Unit = {},
     onBuyPremium: () -> Unit = {},
     onTabSelect: (SettingsTab) -> Unit = {},
+    onLogout: () -> Unit = {},
+    isLoggingOut: Boolean = false,
 ) {
     val pickPfp = com.r3ap3redit.anisurgex.platform.rememberProfileImagePicker(onPickCustomPfp)
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
@@ -7882,6 +8426,8 @@ private fun ProfileTab(
                             onTabSelect = onTabSelect,
                             onOpenAccount = onOpenAccount,
                             onBuyPremium = onBuyPremium,
+                            onLogout = onLogout,
+                            isLoggingOut = isLoggingOut,
                         )
                         Spacer(Modifier.height(20.dp))
                     } else {
