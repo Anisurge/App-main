@@ -201,17 +201,17 @@ private val BG_HOVER: Color get() = AppColors.surfaceVariant
 private val BORDER: Color get() = AppColors.border
 private val MUTED: Color get() = AppColors.textMuted
 private val TEXT: Color get() = AppColors.text
-private val SETTINGS_SIDEBAR_W = 260.dp
-private val SETTINGS_CONTENT_MAX = 680.dp
-private val SETTINGS_CARD_R = 16.dp
-private val SETTINGS_ICON_R = 11.dp
+private val SETTINGS_SIDEBAR_W = 280.dp
+private val SETTINGS_CONTENT_MAX = 740.dp
+private val SETTINGS_CARD_R = 22.dp
+private val SETTINGS_ICON_R = 14.dp
 /** Content pane (not pure black — elevated sheet feel). */
 private val SETTINGS_SHEET: Color
-    get() = if (AppColors.isDark) Color(0xFF0E0E12) else AppColors.surface
+    get() = if (AppColors.isDark) Color(0xFF0F0F16) else AppColors.surface
 private val SETTINGS_GROUP: Color
-    get() = if (AppColors.isDark) Color(0xFF16161C) else AppColors.surface
+    get() = if (AppColors.isDark) Color(0xFF14141F) else AppColors.surface
 private val SETTINGS_GROUP_BORDER: Color
-    get() = if (AppColors.isDark) Color(0x22FFFFFF) else AppColors.border
+    get() = if (AppColors.isDark) Color(0x33FFFFFF) else AppColors.border
 
 /** Stable accent colours for nav / list icon badges (inspired by modern settings UIs). */
 private fun settingsIconColor(tab: SettingsTab): Color = when (tab) {
@@ -1187,61 +1187,74 @@ private fun SettingsSidebarProfile(
         ?: user?.username?.takeIf { it.isNotBlank() }
         ?: "Guest"
     val email = user?.email?.takeIf { it.isNotBlank() } ?: "Not signed in"
+    val accent = AppColors.accent
 
-    Row(
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(BG_HOVER.copy(alpha = if (AppColors.isDark) 0.9f else 0.55f))
-            .border(0.5.dp, BORDER, RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(20.dp))
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        accent.copy(alpha = 0.22f),
+                        Color(0xFF141420),
+                    ),
+                ),
+            )
+            .border(1.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(20.dp))
             .clickable(onClick = onOpenProfile)
-            .padding(horizontal = 10.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(horizontal = 12.dp, vertical = 12.dp),
     ) {
-        if (user != null) {
-            com.r3ap3redit.anisurgex.ui.ProfileAvatar(
-                url = user.effectiveAvatar,
-                avatarSize = 40.dp,
-                frameUrl = user.equippedFrameUrl,
-                frameCacheKey = user.equippedFrameItemId,
-                showBundledTestFrame = false,
-                contentDescription = name,
-            )
-        } else {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(AppColors.accent.copy(alpha = 0.2f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(Icons.Default.Person, null, tint = AppColors.accent, modifier = Modifier.size(20.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (user != null) {
+                com.r3ap3redit.anisurgex.ui.ProfileAvatar(
+                    url = user.effectiveAvatar,
+                    avatarSize = 44.dp,
+                    frameUrl = user.equippedFrameUrl,
+                    frameCacheKey = user.equippedFrameItemId,
+                    showBundledTestFrame = false,
+                    contentDescription = name,
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(accent.copy(alpha = 0.2f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.Default.Person, null, tint = accent, modifier = Modifier.size(22.dp))
+                }
             }
-        }
-        Spacer(Modifier.width(10.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                name,
-                color = TEXT,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    name,
+                    color = TEXT,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    email,
+                    color = MUTED,
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 1.dp),
+                )
+            }
+            Icon(
+                Icons.Default.Settings,
+                contentDescription = null,
+                tint = accent,
+                modifier = Modifier.size(18.dp),
             )
-            Text(
-                email,
-                color = MUTED,
-                fontSize = 11.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
         }
-        Icon(
-            Icons.Default.Settings,
-            contentDescription = null,
-            tint = MUTED,
-            modifier = Modifier.size(16.dp),
-        )
     }
 }
 
@@ -1254,12 +1267,12 @@ private fun SettingsNavGroup(
 ) {
     if (items.isEmpty()) return
     Text(
-        title,
+        title.uppercase(),
         color = MUTED,
-        fontSize = 11.sp,
-        fontWeight = FontWeight.SemiBold,
-        letterSpacing = 0.2.sp,
-        modifier = Modifier.padding(start = 8.dp, top = 12.dp, bottom = 6.dp),
+        fontSize = 10.sp,
+        fontWeight = FontWeight.ExtraBold,
+        letterSpacing = 0.8.sp,
+        modifier = Modifier.padding(start = 8.dp, top = 14.dp, bottom = 6.dp),
     )
     items.forEach { item ->
         SettingsNavRow(
@@ -1278,37 +1291,39 @@ private fun SettingsNavRow(
 ) {
     val bg by animateColorAsState(
         targetValue = when {
-            selected -> item.iconColor.copy(alpha = if (AppColors.isDark) 0.16f else 0.12f)
+            selected -> item.iconColor.copy(alpha = 0.22f)
             else -> Color.Transparent
         },
         animationSpec = tween(140),
         label = "settings_nav_bg",
     )
+    val borderColor = if (selected) item.iconColor.copy(alpha = 0.45f) else Color.Transparent
     val labelColor = if (selected) TEXT else MUTED
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 2.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .padding(vertical = 3.dp)
+            .clip(RoundedCornerShape(14.dp))
             .background(bg)
+            .border(1.dp, borderColor, RoundedCornerShape(14.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 7.dp),
+            .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         SettingsIconBadge(
             icon = item.icon,
             color = item.iconColor,
-            size = 32.dp,
-            iconSize = 16.dp,
+            size = 34.dp,
+            iconSize = 17.dp,
             useBeli = item.useBeliIcon,
         )
-        Spacer(modifier = Modifier.width(10.dp))
+        Spacer(modifier = Modifier.width(12.dp))
         Text(
             item.label,
             color = labelColor,
-            fontSize = 13.sp,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            fontSize = 14.sp,
+            fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
@@ -1316,9 +1331,9 @@ private fun SettingsNavRow(
         if (selected) {
             Box(
                 Modifier
-                    .size(6.dp)
+                    .size(8.dp)
                     .clip(CircleShape)
-                    .background(item.iconColor),
+                    .background(item.iconColor)
             )
         }
     }
