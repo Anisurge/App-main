@@ -271,7 +271,15 @@ jobs:
 
       - name: Collect Linux Artifacts
         run: |
+          set -euo pipefail
           mkdir -p dist
+          # Desktop Linux is always x86_64 on this job (ubuntu-latest). Keep "amd64" names for
+          # existing download URLs and also publish "x86_64" aliases for clarity.
+          HOST_ARCH="$(uname -m)"
+          if [[ "$HOST_ARCH" != "x86_64" ]]; then
+            echo "::error::Linux desktop job must run on x86_64 (got $HOST_ARCH)"
+            exit 1
+          fi
           ARCH="amd64"
           DEB_FILE=$(find composeApp/build/compose/binaries/main/deb/ -name '*.deb' | head -n 1 || true)
           RPM_FILE=$(find composeApp/build/compose/binaries/main/rpm/ -name '*.rpm' | head -n 1 || true)
@@ -283,6 +291,12 @@ jobs:
           [[ -n "$RPM_FILE" ]] && cp "$RPM_FILE" "dist/Anisurge-linux-${ARCH}.rpm"
           [[ -n "$APPIMAGE_FILE" ]] && cp "$APPIMAGE_FILE" "dist/Anisurge-linux-${ARCH}.AppImage"
           [[ -n "$ZIP_FILE" ]] && cp "$ZIP_FILE" "dist/Anisurge-linux-${ARCH}-portable.zip"
+          # x86_64 aliases (same bits as amd64)
+          for f in dist/Anisurge-linux-${ARCH}*; do
+            [[ -f "$f" ]] || continue
+            base=$(basename "$f")
+            cp "$f" "dist/${base//amd64/x86_64}"
+          done
           ls -lh dist/
 
       - name: Upload Linux Artifacts
@@ -428,7 +442,11 @@ jobs:
       - name: Collect Windows Artifacts
         shell: bash
         run: |
+          set -euo pipefail
           mkdir -p dist
+          # Desktop Windows ships x86_64 only (windows-latest is amd64).
+          HOST_ARCH="$(uname -m 2>/dev/null || echo unknown)"
+          echo "Windows runner arch: $HOST_ARCH"
           ARCH="x86_64"
           MSI_FILE=$(find composeApp/build/compose/binaries/main/msi/ -name '*.msi' | head -n 1 || true)
           EXE_FILE=$(find composeApp/build/compose/binaries/main/exe/ -name '*.exe' | head -n 1 || true)
@@ -438,6 +456,12 @@ jobs:
           [[ -n "$MSI_FILE" ]] && cp "$MSI_FILE" "dist/Anisurge-win-${ARCH}.msi"
           [[ -n "$EXE_FILE" ]] && cp "$EXE_FILE" "dist/Anisurge-win-${ARCH}-setup.exe"
           [[ -n "$ZIP_FILE" ]] && cp "$ZIP_FILE" "dist/Anisurge-win-${ARCH}-portable.zip"
+          # x64 aliases for site keys / clarity (same as x86_64)
+          for f in dist/Anisurge-win-${ARCH}*; do
+            [[ -f "$f" ]] || continue
+            base=$(basename "$f")
+            cp "$f" "dist/${base//x86_64/x64}"
+          done
           ls -lh dist/
 
       - name: Upload Windows Artifacts
@@ -449,16 +473,35 @@ jobs:
           compression-level: 0
           retention-days: 1
 
+  # Desktop macOS: ship BOTH Apple Silicon (arm64) and Intel (x64 / x86_64).
+  # macos-latest is arm64; x64 uses a Temurin x64 JDK under Rosetta so Intel Macs get a real x86_64 build
+  # (previously both admin "arm64" and "x64" slots pointed at one arm64-only Anisurge-macos.dmg).
   build-macos:
     needs: resolve-version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            java_arch: aarch64
+            use_rosetta: false
+          - arch: x64
+            java_arch: x64
+            use_rosetta: true
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Set up JDK 21
+
+      - name: Install Rosetta (x64 JDK / jpackage under translation)
+        if: matrix.use_rosetta
+        run: softwareupdate --install-rosetta --agree-to-license || true
+
+      - name: Set up JDK 21 (${{ matrix.arch }})
         uses: actions/setup-java@v4
         with:
           java-version: "21"
           distribution: "temurin"
+          architecture: ${{ matrix.java_arch }}
 
       - name: Gradle Cache
         uses: gradle/actions/setup-gradle@v4
@@ -469,37 +512,60 @@ jobs:
       - name: Generate macOS app icon (.icns)
         run: bash scripts/generate-macos-icon.sh
 
-      - name: Build macOS DMG and portable zip
+      - name: Build macOS DMG and portable zip (${{ matrix.arch }})
         env:
           DISCORD_CLIENT_ID: ${{ vars.DISCORD_CLIENT_ID }}
           DISCORD_LARGE_IMAGE_KEY: ${{ vars.DISCORD_LARGE_IMAGE_KEY }}
           DISCORD_SMALL_IMAGE_KEY: ${{ vars.DISCORD_SMALL_IMAGE_KEY }}
         run: |
+          set -euo pipefail
           chmod +x gradlew
-          ./gradlew :composeApp:packageDistributionForCurrentOS :composeApp:createPortableZip --no-daemon \
-            -PappVersion="${{ needs.resolve-version.outputs.version_name }}" \
+          ARCH="${{ matrix.arch }}"
+          echo "Host uname -m: $(uname -m); matrix arch: $ARCH"
+          java -XshowSettings:properties -version 2>&1 | grep -E 'os\.(arch|name)|java.home' || true
+          GRADLE_ARGS=(
+            :composeApp:packageDistributionForCurrentOS
+            :composeApp:createPortableZip
+            --no-daemon
+            -PappVersion="${{ needs.resolve-version.outputs.version_name }}"
             -PappBuildNumber="${{ needs.resolve-version.outputs.build_num }}"
+          )
+          if [[ "${{ matrix.use_rosetta }}" == "true" ]]; then
+            # Force x86_64 process so skiko/jpackage match the x64 Temurin JDK
+            arch -x86_64 ./gradlew "${GRADLE_ARGS[@]}"
+          else
+            ./gradlew "${GRADLE_ARGS[@]}"
+          fi
 
-      - name: Collect macOS Artifacts
+      - name: Collect macOS Artifacts (${{ matrix.arch }})
         run: |
           set -euo pipefail
           mkdir -p dist
+          ARCH="${{ matrix.arch }}"
           DMG_FILE=$(find composeApp/build/compose/binaries/main/dmg/ -name '*.dmg' | head -n 1 || true)
           ZIP_FILE=$(find composeApp/build/distributions/ -name '*.zip' | head -n 1 || true)
 
           if [[ -z "$DMG_FILE" ]]; then
-            echo "::error::No .dmg produced — check packageDistributionForCurrentOS logs"
+            echo "::error::No .dmg produced for $ARCH — check packageDistributionForCurrentOS logs"
             exit 1
           fi
-          # Strip version from filenames for stable download URLs
-          cp "$DMG_FILE" "dist/Anisurge-macos.dmg"
-          [[ -n "$ZIP_FILE" ]] && cp "$ZIP_FILE" "dist/Anisurge-macos-portable.zip"
+          # Arch-tagged names match site keys: arm64-dmg / x64-dmg / arm64-zip / x64-zip
+          cp "$DMG_FILE" "dist/Anisurge-macos-${ARCH}.dmg"
+          [[ -n "$ZIP_FILE" ]] && cp "$ZIP_FILE" "dist/Anisurge-macos-${ARCH}-portable.zip"
+          # Keep legacy untagged names for arm64 so old download URLs keep working
+          if [[ "$ARCH" == "arm64" ]]; then
+            cp "dist/Anisurge-macos-arm64.dmg" "dist/Anisurge-macos.dmg"
+            [[ -f "dist/Anisurge-macos-arm64-portable.zip" ]] && \
+              cp "dist/Anisurge-macos-arm64-portable.zip" "dist/Anisurge-macos-portable.zip"
+          fi
+          echo "macOS $ARCH artifacts:"
           ls -lh dist/
+          file "dist/Anisurge-macos-${ARCH}.dmg" || true
 
-      - name: Upload macOS Artifacts
+      - name: Upload macOS Artifacts (${{ matrix.arch }})
         uses: actions/upload-artifact@v4
         with:
-          name: macos-distributions
+          name: macos-distributions-${{ matrix.arch }}
           path: dist/
           if-no-files-found: error
           compression-level: 0
@@ -598,6 +664,23 @@ jobs:
             echo "::error::Missing Anisurge-tv-*.apk — TV flavor must be in the release"
             exit 1
           fi
+          # Desktop: Windows/Linux are x86_64; macOS must ship both arm64 + Intel x64
+          if ! ls release/Anisurge-win-x86_64* >/dev/null 2>&1; then
+            echo "::error::Missing Windows x86_64 desktop packages"
+            exit 1
+          fi
+          if ! ls release/Anisurge-linux-amd64* >/dev/null 2>&1 && ! ls release/Anisurge-linux-x86_64* >/dev/null 2>&1; then
+            echo "::error::Missing Linux x86_64/amd64 desktop packages"
+            exit 1
+          fi
+          if ! ls release/Anisurge-macos-arm64.dmg >/dev/null 2>&1; then
+            echo "::error::Missing Anisurge-macos-arm64.dmg"
+            exit 1
+          fi
+          if ! ls release/Anisurge-macos-x64.dmg >/dev/null 2>&1; then
+            echo "::error::Missing Anisurge-macos-x64.dmg (Intel / x86_64)"
+            exit 1
+          fi
 
       - name: Write release notes
         env:
@@ -612,11 +695,11 @@ jobs:
           ## Anisurge ${VERSION_NAME} (${BUILD_NUM})
 
           ### Downloads
-          - **Android phone:** \`Anisurge-phone-*-release.apk\` (prefer \`arm64-v8a\` or \`universal\`)
-          - **Android TV:** \`Anisurge-tv-*-release.apk\` (prefer \`arm64-v8a\` or \`universal\`; package id \`com.r3ap3redit.anisurgex.tv\`)
-          - **Windows:** MSI / setup EXE / portable zip
-          - **Linux:** deb / rpm / AppImage / portable zip
-          - **macOS:** DMG / portable zip
+          - **Android phone:** \`Anisurge-phone-*-release.apk\` (arm64-v8a / armeabi-v7a / x86_64 / universal)
+          - **Android TV:** \`Anisurge-tv-*-release.apk\` (same ABIs; package id \`com.r3ap3redit.anisurgex.tv\`)
+          - **Windows (x86_64):** MSI / setup EXE / portable zip (\`Anisurge-win-x86_64.*\`)
+          - **Linux (x86_64 / amd64):** deb / rpm / AppImage / portable zip (\`Anisurge-linux-amd64.*\` or \`*-x86_64.*\`)
+          - **macOS:** Apple Silicon \`Anisurge-macos-arm64.*\` + Intel x86_64 \`Anisurge-macos-x64.*\` (DMG + portable zip)
 
           Built from CI workflow **Build and Release Anisurge-KMP**.
           EOF

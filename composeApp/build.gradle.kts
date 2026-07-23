@@ -613,17 +613,24 @@ if ("linux" in System.getProperty("os.name").lowercase()) {
 
 tasks.register<Zip>("createPortableZip") {
     val osName = System.getProperty("os.name").lowercase()
+    val osArch = System.getProperty("os.arch").lowercase()
     val platform = when {
         osName.contains("win") -> "windows"
         osName.contains("linux") -> "linux"
         osName.contains("mac") -> "macos"
         else -> "portable"
     }
+    // Desktop ships native JVM + skiko for THIS arch (CI: win/linux x86_64, mac arm64+x64).
+    val archLabel = when {
+        osArch == "amd64" || osArch == "x86_64" -> "x86_64"
+        osArch == "aarch64" || osArch == "arm64" -> "arm64"
+        else -> osArch.replace(" ", "")
+    }
 
     group = "compose desktop"
     description = "Creates a portable zip of the application"
     from("build/compose/binaries/main/app")
-    archiveFileName.set("AniSurgeX-${appVersionName}.${appBuildNum}-${platform}-portable.zip")
+    archiveFileName.set("AniSurgeX-${appVersionName}.${appBuildNum}-${platform}-${archLabel}-portable.zip")
     destinationDirectory.set(layout.buildDirectory.dir("distributions"))
     dependsOn("createDistributable")
     // Ensure this runs after other packaging tasks if they are in the graph to avoid implicit dependency warnings
