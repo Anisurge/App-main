@@ -40,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -170,84 +171,134 @@ fun LevelSettingsTab(
 private fun LevelProgressCard(user: com.r3ap3redit.anisurgex.data.models.UserProfile) {
     val tier = RankTier.fromApi(user.rankTier, user.level)
     val title = rankTitleForLevel(user.level, user.rankTitle)
+    val accent = AppColors.accent
+    val isDark = AppColors.isDark
+
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = BG_CARD),
-        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+        shape = RoundedCornerShape(26.dp),
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier.size(44.dp).clip(CircleShape).background(XP_COLOR.copy(alpha = 0.15f)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text("${user.level}", color = XP_COLOR, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                }
-                Spacer(Modifier.width(14.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Level ${user.level}", color = XP_COLOR, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                    Text(title, color = TEXT, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                    Text("${user.xp} XP", color = MUTED, fontSize = 12.sp)
-                }
-                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    LevelRankTag(
-                        level = user.level,
-                        rankTitle = user.rankTitle,
-                        rankTier = tier,
-                        showTitle = false,
-                        compact = false,
-                        fontSize = 11.sp,
-                    )
-                    if (user.canSendChatImages) {
-                        Box(
-                            modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(DAILY_COLOR.copy(alpha = 0.2f))
-                                .padding(horizontal = 10.dp, vertical = 4.dp),
-                        ) {
-                            Text("Chat Images", color = DAILY_COLOR, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(26.dp))
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            if (isDark) accent.copy(alpha = 0.28f) else accent.copy(alpha = 0.15f),
+                            AppColors.surfaceVariant,
+                        ),
+                    ),
+                )
+                .border(1.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(26.dp))
+                .padding(20.dp),
+        ) {
+            Column {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    // Level Badge Circle
+                    Box(
+                        modifier = Modifier
+                            .size(52.dp)
+                            .clip(CircleShape)
+                            .background(accent.copy(alpha = 0.25f))
+                            .border(2.dp, accent, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text("${user.level}", color = TEXT, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                    }
+
+                    Spacer(Modifier.width(14.dp))
+
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            "Level ${user.level}",
+                            color = accent,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(title, color = TEXT, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        Text("${user.xp} Total XP", color = MUTED, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                    }
+
+                    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        LevelRankTag(
+                            level = user.level,
+                            rankTitle = user.rankTitle,
+                            rankTier = tier,
+                            showTitle = false,
+                            compact = false,
+                            fontSize = 11.sp,
+                        )
+                        if (user.canSendChatImages) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(DAILY_COLOR.copy(alpha = 0.2f))
+                                    .border(0.5.dp, DAILY_COLOR.copy(alpha = 0.4f), RoundedCornerShape(10.dp))
+                                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                            ) {
+                                Text("Chat Images 📸", color = DAILY_COLOR, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
                 }
-            }
-            Spacer(Modifier.height(20.dp))
-            val totalForThisLevel = if (user.xpToNext > 0) user.xp + user.xpToNext else user.xp.coerceAtLeast(1)
-            val progress = (user.xp.toFloat() / totalForThisLevel.toFloat()).coerceIn(0f, 1f)
-            LinearProgressIndicator(
-                progress = { progress },
-                modifier = Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp)),
-                color = XP_COLOR,
-                trackColor = LOCKED_COLOR,
-            )
-            Spacer(Modifier.height(8.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("${user.xp} XP", color = MUTED, fontSize = 13.sp)
-                Text("${user.xpToNext} XP to level ${user.level + 1}", color = MUTED, fontSize = 13.sp)
-            }
 
+                Spacer(Modifier.height(20.dp))
+
+                val totalForThisLevel = if (user.xpToNext > 0) user.xp + user.xpToNext else user.xp.coerceAtLeast(1)
+                val progress = (user.xp.toFloat() / totalForThisLevel.toFloat()).coerceIn(0f, 1f)
+
+                LinearProgressIndicator(
+                    progress = { progress },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(12.dp)
+                        .clip(RoundedCornerShape(6.dp)),
+                    color = accent,
+                    trackColor = Color.Black.copy(alpha = 0.3f),
+                )
+
+                Spacer(Modifier.height(10.dp))
+
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("${user.xp} XP", color = TEXT, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text("${user.xpToNext} XP to Level ${user.level + 1}", color = MUTED, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                }
+            }
         }
     }
 }
 
 @Composable
 private fun RankRoadmapCard(currentLevel: Int) {
+    val accent = AppColors.accent
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = BG_CARD),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(24.dp),
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text("Rank Roadmap", color = TEXT, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(4.dp))
+        Column(modifier = Modifier.padding(18.dp)) {
+            Text("Rank Roadmap", color = TEXT, fontSize = 17.sp, fontWeight = FontWeight.Bold)
             Text(
                 "Bronze 1–19 · Silver 20–39 · Gold 40–49 · Diamond 50+",
                 color = MUTED,
                 fontSize = 12.sp,
+                modifier = Modifier.padding(top = 2.dp),
             )
-            Spacer(Modifier.height(12.dp))
+
+            Spacer(Modifier.height(14.dp))
+
             rankRoadmap().forEach { (minLevel, title) ->
                 val unlocked = currentLevel >= minLevel
                 val tier = RankTier.fromLevel(minLevel)
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(if (unlocked) accent.copy(alpha = 0.08f) else Color.Transparent)
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     LevelRankTag(
@@ -256,26 +307,34 @@ private fun RankRoadmapCard(currentLevel: Int) {
                         showTitle = false,
                         compact = true,
                     )
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(10.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             title,
                             color = if (unlocked) TEXT else MUTED,
-                            fontSize = 13.sp,
-                            fontWeight = if (unlocked) FontWeight.SemiBold else FontWeight.Normal,
+                            fontSize = 14.sp,
+                            fontWeight = if (unlocked) FontWeight.Bold else FontWeight.Medium,
                         )
                         Text(
-                            "Level $minLevel",
+                            "Unlocks at Level $minLevel",
                             color = MUTED,
                             fontSize = 11.sp,
                         )
                     }
-                    Text(
-                        if (unlocked) "✓" else "·",
-                        color = if (unlocked) DAILY_COLOR else MUTED,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(24.dp)
+                            .clip(CircleShape)
+                            .background(if (unlocked) DAILY_COLOR.copy(alpha = 0.2f) else Color.White.copy(alpha = 0.05f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            if (unlocked) "✓" else "·",
+                            color = if (unlocked) DAILY_COLOR else MUTED,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
                 }
             }
         }
@@ -287,11 +346,11 @@ private fun HowToGainXpCard() {
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = BG_CARD),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(24.dp),
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text("How to earn XP", color = TEXT, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(12.dp))
+        Column(modifier = Modifier.padding(18.dp)) {
+            Text("How to earn XP", color = TEXT, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(14.dp))
             XP_SOURCES.forEach { (icon, title, sub) -> XpSourceRow(icon, title, sub) }
         }
     }
@@ -299,49 +358,64 @@ private fun HowToGainXpCard() {
 
 @Composable
 private fun XpSourceRow(icon: String, title: String, subtitle: String) {
+    val accent = AppColors.accent
     Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(Color.White.copy(alpha = 0.03f))
+            .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            modifier = Modifier.size(36.dp).clip(CircleShape).background(Color(0xFF1A1020)),
+            modifier = Modifier
+                .size(40.dp)
+                .clip(CircleShape)
+                .background(accent.copy(alpha = 0.15f)),
             contentAlignment = Alignment.Center,
         ) {
-            Text(icon, fontSize = 16.sp)
+            Text(icon, fontSize = 18.sp)
         }
         Spacer(Modifier.width(12.dp))
         Column {
-            Text(title, color = TEXT, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-            Text(subtitle, color = MUTED, fontSize = 12.sp)
+            Text(title, color = TEXT, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            Text(subtitle, color = MUTED, fontSize = 12.sp, fontWeight = FontWeight.Medium)
         }
     }
 }
 
 @Composable
 private fun PerksCard(currentLevel: Int) {
+    val accent = AppColors.accent
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = BG_CARD),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(24.dp),
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text("Unlocks & perks", color = TEXT, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(12.dp))
+        Column(modifier = Modifier.padding(18.dp)) {
+            Text("Unlocks & Perks", color = TEXT, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(14.dp))
             PERKS.forEach { perk ->
                 val unlocked = currentLevel >= perk.level
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(if (unlocked) accent.copy(alpha = 0.08f) else Color.Transparent)
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(32.dp)
+                            .size(34.dp)
                             .clip(CircleShape)
-                            .background(if (unlocked) XP_COLOR.copy(alpha = 0.2f) else LOCKED_COLOR),
+                            .background(if (unlocked) accent.copy(alpha = 0.22f) else LOCKED_COLOR),
                         contentAlignment = Alignment.Center,
                     ) {
                         if (unlocked) {
-                            Text("✓", color = XP_COLOR, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            Text("✓", color = accent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                         } else {
                             Text("${perk.level}", color = MUTED, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         }
@@ -352,17 +426,16 @@ private fun PerksCard(currentLevel: Int) {
                             "Level ${perk.level}",
                             color = if (unlocked) DAILY_COLOR else MUTED,
                             fontSize = 11.sp,
-                            fontWeight = if (unlocked) FontWeight.SemiBold else FontWeight.Normal,
+                            fontWeight = if (unlocked) FontWeight.Bold else FontWeight.Normal,
                         )
                         Text(
                             perk.title,
                             color = if (unlocked) TEXT else MUTED.copy(alpha = 0.6f),
                             fontSize = 14.sp,
-                            fontWeight = FontWeight.Medium
+                            fontWeight = FontWeight.Bold,
                         )
-                        Text(perk.desc, color = MUTED.copy(alpha = 0.5f), fontSize = 11.sp)
+                        Text(perk.desc, color = MUTED.copy(alpha = 0.7f), fontSize = 11.sp)
                     }
-
                 }
             }
         }

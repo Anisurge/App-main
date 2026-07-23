@@ -121,7 +121,7 @@ fun ChatMemberSheet(
                 .navigationBarsPadding(),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(if (isDesktopPlatform) 12.dp else 10.dp),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 20.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 120.dp),
         ) {
             item {
                 ProfileHeader(member, compact = !isDesktopPlatform)
@@ -206,21 +206,34 @@ fun ChatMemberSheet(
                             value = watchlistQuery,
                             onValueChange = { watchlistQuery = it.take(80) },
                             singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 4.dp),
+                            leadingIcon = {
+                                Icon(
+                                    Icons.Default.Search,
+                                    contentDescription = "Search",
+                                    tint = Color.White.copy(alpha = 0.5f),
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            },
                             placeholder = {
                                 Text(
                                     "Search ${member.watchlist.size} saved titles",
-                                    color = Color.White.copy(alpha = 0.38f)
+                                    color = Color.White.copy(alpha = 0.45f),
+                                    fontSize = 13.sp,
                                 )
                             },
                             colors = OutlinedTextFieldDefaults.colors(
-                                focusedTextColor = AppColors.text,
-                                unfocusedTextColor = AppColors.text,
+                                focusedTextColor = Color.White,
+                                unfocusedTextColor = Color.White,
                                 cursorColor = AppColors.accent,
-                                focusedBorderColor = AppColors.border,
-                                unfocusedBorderColor = AppColors.border,
+                                focusedBorderColor = AppColors.accent.copy(alpha = 0.6f),
+                                unfocusedBorderColor = Color.White.copy(alpha = 0.12f),
+                                focusedContainerColor = Color.White.copy(alpha = 0.08f),
+                                unfocusedContainerColor = Color.White.copy(alpha = 0.05f),
                             ),
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(99.dp),
                         )
                     }
 
@@ -263,25 +276,32 @@ private fun ProfileHeader(
     member: ChatMemberProfile,
     compact: Boolean = false,
 ) {
-    val accent = Color(0xFFBF80FF)
-    val corner = if (compact) 20.dp else 24.dp
+    val accent = AppColors.accent
+    val corner = if (compact) 24.dp else 28.dp
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(corner))
-            .background(Color(0xFF121218))
-            .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(corner)),
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        accent.copy(alpha = 0.25f),
+                        Color(0xFF12121A),
+                    ),
+                ),
+            )
+            .border(1.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(corner)),
     ) {
-        // Soft top glow
+        // Soft ambient top glow
         Box(
             Modifier
                 .fillMaxWidth()
-                .height(if (compact) 88.dp else 110.dp)
+                .height(if (compact) 100.dp else 130.dp)
                 .background(
                     Brush.verticalGradient(
                         listOf(
-                            accent.copy(alpha = 0.28f),
-                            accent.copy(alpha = 0.06f),
+                            accent.copy(alpha = 0.35f),
+                            accent.copy(alpha = 0.08f),
                             Color.Transparent,
                         ),
                     ),
@@ -291,18 +311,18 @@ private fun ProfileHeader(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(
-                    horizontal = if (compact) 16.dp else 20.dp,
-                    vertical = if (compact) 16.dp else 20.dp,
+                    horizontal = if (compact) 18.dp else 24.dp,
+                    vertical = if (compact) 18.dp else 24.dp,
                 ),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 12.dp),
+            verticalArrangement = Arrangement.spacedBy(if (compact) 12.dp else 14.dp),
         ) {
             ChatDecoratedAvatar(
                 avatarUrl = member.effectiveAvatarUrl,
                 frameUrl = member.avatarFrameUrl,
                 outerFrameUrl = member.avatarOuterUrl,
                 userId = member.userId,
-                avatarSize = if (compact) 76.dp else 96.dp,
+                avatarSize = if (compact) 82.dp else 100.dp,
                 contentDescription = member.username,
                 playVideo = true,
                 animateFrames = true,
@@ -319,7 +339,7 @@ private fun ProfileHeader(
             ChatUsernameLabel(
                 message = labelMessage,
                 isMine = false,
-                fontSize = if (compact) 19.sp else 23.sp,
+                fontSize = if (compact) 21.sp else 25.sp,
                 fontWeight = FontWeight.Bold,
             )
 
@@ -344,8 +364,9 @@ private fun ProfileHeader(
             member.joinedAt?.let { joined ->
                 Text(
                     text = "Joined ${formatJoinDate(joined)}",
-                    color = Color.White.copy(alpha = 0.42f),
+                    color = Color.White.copy(alpha = 0.5f),
                     fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
                 )
             }
 
@@ -382,19 +403,86 @@ private fun ProfileHeader(
                 }
             }
 
+            // ── 3-Stat Counter Pill Card (Matching Inspiration 3-column pill container!) ──
             if (!member.isBot) {
-                Row(
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(Color.White.copy(alpha = 0.04f))
-                        .border(1.dp, Color.White.copy(alpha = 0.06f), RoundedCornerShape(14.dp))
-                        .padding(vertical = 12.dp, horizontal = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(Color.Black.copy(alpha = 0.35f))
+                        .border(0.5.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(18.dp))
+                        .padding(vertical = 14.dp, horizontal = 10.dp),
                 ) {
-                    ProfileMiniStat("Berries", formatBerries(member.coins), Color(0xFFFFB300))
-                    ProfileMiniStat("Karma", "${member.karmaPoints}", Color(0xFFFFD54F))
-                    ProfileMiniStat("XP", formatXp(member.xp), Color(0xFF4ADE80))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                formatBerries(member.coins),
+                                color = Color(0xFFFFD54F),
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                            )
+                            Text(
+                                "Berries",
+                                color = Color.White.copy(alpha = 0.5f),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier.padding(top = 2.dp),
+                            )
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .width(1.dp)
+                                .height(26.dp)
+                                .background(Color.White.copy(alpha = 0.12f)),
+                        )
+
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                "${member.karmaPoints}",
+                                color = Color(0xFFBF80FF),
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                            )
+                            Text(
+                                "Karma",
+                                color = Color.White.copy(alpha = 0.5f),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier.padding(top = 2.dp),
+                            )
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .width(1.dp)
+                                .height(26.dp)
+                                .background(Color.White.copy(alpha = 0.12f)),
+                        )
+
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                formatXp(member.xp),
+                                color = Color(0xFF4ADE80),
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                            )
+                            Text(
+                                "Total XP",
+                                color = Color.White.copy(alpha = 0.5f),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier.padding(top = 2.dp),
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -473,44 +561,86 @@ private fun ProfileStatPill(
 
 @Composable
 private fun ProfileStatsRow(member: ChatMemberProfile) {
-    Row(
+    val accent = AppColors.accent
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(Color(0xFF16161E))
-            .border(0.5.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(22.dp))
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        accent.copy(alpha = 0.22f),
+                        Color(0xFF141420),
+                    ),
+                ),
+            )
+            .border(1.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(22.dp))
             .padding(vertical = 14.dp, horizontal = 8.dp),
-        horizontalArrangement = Arrangement.SpaceEvenly,
     ) {
-        ProfileMiniStat("Watchlist", member.watchlist.size.toString(), Modifier.weight(1f))
-        ProfileMiniStat("Recent", member.watchHistory.size.toString(), Modifier.weight(1f))
-        ProfileMiniStat("XP", formatXpCompact(member.xp), Modifier.weight(1f))
-        ProfileMiniStat("Karma", member.karmaPoints.toString(), Modifier.weight(1f))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ProfileMiniStat("Watchlist", member.watchlist.size.toString(), Color(0xFFFFD54F), Modifier.weight(1f))
+            
+            Box(
+                modifier = Modifier
+                    .width(1.dp)
+                    .height(24.dp)
+                    .background(Color.White.copy(alpha = 0.12f)),
+            )
+
+            ProfileMiniStat("Recent", member.watchHistory.size.toString(), Color(0xFF4ADE80), Modifier.weight(1f))
+
+            Box(
+                modifier = Modifier
+                    .width(1.dp)
+                    .height(24.dp)
+                    .background(Color.White.copy(alpha = 0.12f)),
+            )
+
+            ProfileMiniStat("XP", formatXpCompact(member.xp), Color(0xFF38BDF8), Modifier.weight(1f))
+
+            Box(
+                modifier = Modifier
+                    .width(1.dp)
+                    .height(24.dp)
+                    .background(Color.White.copy(alpha = 0.12f)),
+            )
+
+            ProfileMiniStat("Karma", member.karmaPoints.toString(), Color(0xFFBF80FF), Modifier.weight(1f))
+        }
     }
 }
 
 @Composable
-private fun ProfileMiniStat(label: String, value: String, modifier: Modifier = Modifier) {
+private fun ProfileMiniStat(
+    label: String,
+    value: String,
+    color: Color,
+    modifier: Modifier = Modifier,
+) {
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(3.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         Text(
             value,
-            color = Color.White,
+            color = color,
             fontSize = 17.sp,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.ExtraBold,
             maxLines = 1,
             softWrap = false,
             overflow = TextOverflow.Ellipsis,
         )
         Text(
             label.uppercase(),
-            color = Color.White.copy(alpha = 0.42f),
+            color = Color.White.copy(alpha = 0.5f),
             fontSize = 9.sp,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = 0.4.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 0.5.sp,
             maxLines = 1,
         )
     }
@@ -526,39 +656,65 @@ private fun ProfileAboutBlock(member: ChatMemberProfile) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(Color(0xFF16161E))
-            .border(0.5.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+            .clip(RoundedCornerShape(20.dp))
+            .background(Color(0xFF14141F))
+            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(20.dp))
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text(
-            "ABOUT",
-            color = Color.White.copy(alpha = 0.45f),
-            fontSize = 11.sp,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = 0.7.sp,
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(
+                "💬",
+                fontSize = 12.sp,
+            )
+            Text(
+                "ABOUT YOU",
+                color = Color.White.copy(alpha = 0.55f),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = 0.8.sp,
+            )
+        }
         bio?.let {
-            Text(it, color = Color.White.copy(alpha = 0.78f), fontSize = 13.sp, lineHeight = 18.sp)
+            Text(
+                it,
+                color = Color.White.copy(alpha = 0.9f),
+                fontSize = 13.sp,
+                lineHeight = 19.sp,
+                fontWeight = FontWeight.Medium,
+            )
         }
         website?.let {
-            Text(
-                it.removePrefix("https://").removePrefix("http://"),
-                color = Color(0xFFBF80FF),
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.clickable {
-                    val target = if (it.startsWith("http://") || it.startsWith("https://")) {
-                        it
-                    } else {
-                        "https://$it"
+            val displayUrl = it.removePrefix("https://").removePrefix("http://")
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color(0xFFBF80FF).copy(alpha = 0.15f))
+                    .border(1.dp, Color(0xFFBF80FF).copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                    .clickable {
+                        val target = if (it.startsWith("http://") || it.startsWith("https://")) it else "https://$it"
+                        runCatching { uriHandler.openUri(target) }
                     }
-                    runCatching { uriHandler.openUri(target) }
-                },
-            )
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text("🔗", fontSize = 11.sp)
+                    Text(
+                        displayUrl,
+                        color = Color(0xFFD8B4FE),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
         }
     }
 }
@@ -609,30 +765,46 @@ private fun ProfileAnimeTile(
 ) {
     Column(
         modifier = Modifier
-            .width(92.dp)
+            .width(106.dp)
             .clickable(onClick = onClick),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        AsyncImage(
-            model = item.imageUrl,
-            contentDescription = item.title,
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(124.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(Color.White.copy(alpha = 0.08f)),
-            contentScale = ContentScale.Crop,
-        )
+                .height(142.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(Color.White.copy(alpha = 0.08f))
+                .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(16.dp)),
+        ) {
+            AsyncImage(
+                model = item.imageUrl,
+                contentDescription = item.title,
+                modifier = Modifier.fillMaxWidth().fillMaxHeight(),
+                contentScale = ContentScale.Crop,
+            )
+            item.subtitle?.takeIf { it.isNotBlank() }?.let { ep ->
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(6.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(Color.Black.copy(alpha = 0.75f))
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                ) {
+                    Text(ep, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
         Text(
             item.title,
             color = Color.White,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.SemiBold,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
             maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            lineHeight = 15.sp,
         )
-        item.subtitle?.takeIf { it.isNotBlank() }?.let {
-            Text(it, color = Color.White.copy(alpha = 0.5f), fontSize = 10.sp, maxLines = 1)
-        }
     }
 }
 
@@ -644,52 +816,77 @@ private fun ProfileWatchlistTile(
 ) {
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(18.dp))
             .background(Color.White.copy(alpha = 0.04f))
-            .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(14.dp))
+            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(18.dp))
             .clickable(onClick = onClick)
-            .padding(8.dp),
-        verticalArrangement = Arrangement.spacedBy(7.dp),
+            .padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        AsyncImage(
-            model = item.imageUrl,
-            contentDescription = item.title,
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(166.dp)
-                .clip(RoundedCornerShape(8.dp))
+                .height(176.dp)
+                .clip(RoundedCornerShape(14.dp))
                 .background(Color.White.copy(alpha = 0.08f)),
-            contentScale = ContentScale.Crop,
-        )
+        ) {
+            AsyncImage(
+                model = item.imageUrl,
+                contentDescription = item.title,
+                modifier = Modifier.fillMaxWidth().fillMaxHeight(),
+                contentScale = ContentScale.Crop,
+            )
+        }
+
         Text(
             item.title,
             color = Color.White,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.ExtraBold,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            lineHeight = 15.sp,
+            lineHeight = 16.sp,
         )
+
         Row(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth(),
         ) {
-            item.subtitle?.takeIf { it.isNotBlank() }?.let {
-                Text(
-                    it.replaceFirstChar { c -> c.uppercase() },
-                    color = Color(0xFFBF80FF),
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                )
+            item.subtitle?.takeIf { it.isNotBlank() }?.let { sub ->
+                val upper = sub.uppercase()
+                val pillBg = when (upper) {
+                    "COMPLETED" -> Color(0xFFBF80FF).copy(alpha = 0.2f)
+                    "WATCHING" -> Color(0xFF4ADE80).copy(alpha = 0.2f)
+                    "PLANNING" -> Color(0xFF38BDF8).copy(alpha = 0.2f)
+                    else -> Color.White.copy(alpha = 0.1f)
+                }
+                val pillTextColor = when (upper) {
+                    "COMPLETED" -> Color(0xFFBF80FF)
+                    "WATCHING" -> Color(0xFF4ADE80)
+                    "PLANNING" -> Color(0xFF38BDF8)
+                    else -> Color.White
+                }
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(pillBg)
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                ) {
+                    Text(
+                        upper,
+                        color = pillTextColor,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                }
             }
-            item.updatedAt?.takeIf { it.isNotBlank() }?.let {
+            item.updatedAt?.takeIf { it.isNotBlank() }?.let { date ->
                 Text(
-                    formatProfileDate(it),
+                    formatProfileDate(date),
                     color = Color.White.copy(alpha = 0.45f),
                     fontSize = 10.sp,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }

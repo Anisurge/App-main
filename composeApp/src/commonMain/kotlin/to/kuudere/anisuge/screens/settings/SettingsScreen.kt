@@ -461,42 +461,106 @@ private fun SupportAndGiveawaysSection(modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(SETTINGS_CARD_R))
-            .background(BG_HOVER.copy(alpha = if (AppColors.isDark) 1f else 0.65f))
-            .border(0.5.dp, BORDER, RoundedCornerShape(SETTINGS_CARD_R))
-            .padding(12.dp),
+            .clip(RoundedCornerShape(22.dp))
+            .background(SETTINGS_GROUP)
+            .border(1.dp, SETTINGS_GROUP_BORDER, RoundedCornerShape(22.dp))
+            .padding(16.dp),
     ) {
         Text(
-            "Support",
+            "Community & Support",
             color = TEXT,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.SemiBold,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Bold,
         )
-        Spacer(Modifier.height(4.dp))
         Text(
-            "Community updates & giveaways",
+            "Official updates, feature requests & giveaways",
             color = MUTED,
             fontSize = 11.sp,
-            lineHeight = 15.sp,
+            modifier = Modifier.padding(top = 2.dp),
         )
-        Spacer(Modifier.height(10.dp))
-        SupportBrandLinkRow(
-            icon = painterResource(Res.drawable.ic_discord),
-            label = "Discord",
-            contentDescription = "Discord",
-            onClick = { uriHandler.openUri(ANISURGE_DISCORD_URL) },
-        )
-        HorizontalDivider(
-            modifier = Modifier.padding(vertical = 4.dp),
-            thickness = 1.dp,
-            color = BORDER,
-        )
-        SupportBrandLinkRow(
-            icon = painterResource(Res.drawable.ic_telegram),
-            label = "Telegram",
-            contentDescription = "Telegram",
-            onClick = { uriHandler.openUri(ANISURGE_TELEGRAM_URL) },
-        )
+
+        Spacer(Modifier.height(14.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            // Discord Pill
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Color(0xFF5865F2).copy(alpha = 0.18f))
+                    .border(1.dp, Color(0xFF5865F2).copy(alpha = 0.4f), RoundedCornerShape(16.dp))
+                    .clickable { uriHandler.openUri(ANISURGE_DISCORD_URL) }
+                    .padding(12.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Image(
+                            painter = painterResource(Res.drawable.ic_discord),
+                            contentDescription = "Discord",
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            "Discord",
+                            color = TEXT,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                    Icon(
+                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = Color(0xFF5865F2),
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+            }
+
+            // Telegram Pill
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Color(0xFF24A1DE).copy(alpha = 0.18f))
+                    .border(1.dp, Color(0xFF24A1DE).copy(alpha = 0.4f), RoundedCornerShape(16.dp))
+                    .clickable { uriHandler.openUri(ANISURGE_TELEGRAM_URL) }
+                    .padding(12.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Image(
+                            painter = painterResource(Res.drawable.ic_telegram),
+                            contentDescription = "Telegram",
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            "Telegram",
+                            color = TEXT,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                    Icon(
+                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = Color(0xFF24A1DE),
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -1509,6 +1573,8 @@ private fun MobileSettingsList(
             platform = displayPlatform,
             userId = uiState.userProfile?.id ?: "Not logged in"
         )
+
+        Spacer(modifier = Modifier.height(140.dp))
     }
 }
 
@@ -1518,14 +1584,11 @@ private fun IosSettingsBentoGrid(
     onItemClick: (SettingsTab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val accent = AppColors.accent
-    val isDark = AppColors.isDark
-
     Row(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        // Left Column: Tall Featured Bento Widget (Store & Cosmetics)
+        // Left Column: Tall Featured Bento Widget (Store & Cosmetics - Vibrant Lime/Emerald)
         Box(
             modifier = Modifier
                 .weight(1f)
@@ -1534,16 +1597,15 @@ private fun IosSettingsBentoGrid(
                 .background(
                     Brush.verticalGradient(
                         listOf(
-                            if (isDark) accent.copy(alpha = 0.85f) else accent,
-                            if (isDark) accent.copy(alpha = 0.45f) else accent.copy(alpha = 0.75f),
+                            Color(0xFFA3E635),
+                            Color(0xFF10B981),
                         ),
                     ),
                 )
-                .border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(26.dp))
+                .border(1.dp, Color.White.copy(alpha = 0.3f), RoundedCornerShape(26.dp))
                 .clickable { onItemClick(SettingsTab.Shop) }
                 .padding(18.dp),
         ) {
-            // Top Bar: Icon + Top-Right Action Arrow ↗
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -1553,7 +1615,7 @@ private fun IosSettingsBentoGrid(
                     modifier = Modifier
                         .size(42.dp)
                         .clip(CircleShape)
-                        .background(Color.Black.copy(alpha = 0.18f)),
+                        .background(Color.Black.copy(alpha = 0.2f)),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -1568,7 +1630,7 @@ private fun IosSettingsBentoGrid(
                     modifier = Modifier
                         .size(32.dp)
                         .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.15f)),
+                        .background(Color.Black.copy(alpha = 0.15f)),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -1580,23 +1642,22 @@ private fun IosSettingsBentoGrid(
                 }
             }
 
-            // Bottom Label
             Column(
                 modifier = Modifier.align(Alignment.BottomStart),
             ) {
                 Text(
                     "Store &\nCosmetics",
-                    color = Color.White,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold,
-                    lineHeight = 21.sp,
+                    color = Color.Black,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    lineHeight = 22.sp,
                     letterSpacing = (-0.3).sp,
                 )
                 Text(
                     "Frames & APNGs",
-                    color = Color.White.copy(alpha = 0.85f),
+                    color = Color.Black.copy(alpha = 0.75f),
                     fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
+                    fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(top = 2.dp),
                 )
             }
@@ -1609,7 +1670,7 @@ private fun IosSettingsBentoGrid(
                 .height(216.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            // Top Bento Card: Sources & Servers
+            // Top Right: Sources & Servers (Golden Lime Yellow)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1617,60 +1678,63 @@ private fun IosSettingsBentoGrid(
                     .clip(RoundedCornerShape(22.dp))
                     .background(
                         Brush.linearGradient(
-                            listOf(Color(0xFFFACC15), Color(0xFFA3E635)),
+                            listOf(
+                                Color(0xFFEAB308),
+                                Color(0xFF84CC16),
+                            ),
                         ),
                     )
-                    .border(0.5.dp, Color.White.copy(alpha = 0.3f), RoundedCornerShape(22.dp))
+                    .border(1.dp, Color.White.copy(alpha = 0.3f), RoundedCornerShape(22.dp))
                     .clickable { onItemClick(SettingsTab.Servers) }
                     .padding(14.dp),
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.Top,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(
                         modifier = Modifier
                             .size(34.dp)
                             .clip(CircleShape)
-                            .background(Color.Black.copy(alpha = 0.15f)),
+                            .background(Color.Black.copy(alpha = 0.2f)),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
                             Icons.Default.Dns,
                             contentDescription = null,
-                            tint = Color(0xFF0F172A),
-                            modifier = Modifier.size(17.dp),
+                            tint = Color.White,
+                            modifier = Modifier.size(16.dp),
                         )
                     }
 
                     Icon(
                         Icons.AutoMirrored.Filled.KeyboardArrowRight,
                         contentDescription = null,
-                        tint = Color(0xFF0F172A).copy(alpha = 0.7f),
-                        modifier = Modifier.size(18.dp),
+                        tint = Color.Black.copy(alpha = 0.8f),
+                        modifier = Modifier.size(16.dp),
                     )
                 }
 
-                Column(modifier = Modifier.align(Alignment.BottomStart)) {
+                Column(
+                    modifier = Modifier.align(Alignment.BottomStart),
+                ) {
                     Text(
                         "Sources & Servers",
-                        color = Color(0xFF0F172A),
+                        color = Color.Black,
                         fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        fontWeight = FontWeight.ExtraBold,
                     )
                     Text(
                         "Suzu, Pahe & Anitaku",
-                        color = Color(0xFF0F172A).copy(alpha = 0.75f),
+                        color = Color.Black.copy(alpha = 0.7f),
                         fontSize = 10.sp,
-                        fontWeight = FontWeight.Medium,
+                        fontWeight = FontWeight.Bold,
                     )
                 }
             }
 
-            // Bottom Bento Card: Playback & Audio
+            // Bottom Right: Playback & Audio (Sky Blue Gradient)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1678,30 +1742,33 @@ private fun IosSettingsBentoGrid(
                     .clip(RoundedCornerShape(22.dp))
                     .background(
                         Brush.linearGradient(
-                            listOf(Color(0xFF38BDF8), Color(0xFF818CF8)),
+                            listOf(
+                                Color(0xFF38BDF8),
+                                Color(0xFF6366F1),
+                            ),
                         ),
                     )
-                    .border(0.5.dp, Color.White.copy(alpha = 0.3f), RoundedCornerShape(22.dp))
+                    .border(1.dp, Color.White.copy(alpha = 0.3f), RoundedCornerShape(22.dp))
                     .clickable { onItemClick(SettingsTab.Preferences) }
                     .padding(14.dp),
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.Top,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(
                         modifier = Modifier
                             .size(34.dp)
                             .clip(CircleShape)
-                            .background(Color.Black.copy(alpha = 0.15f)),
+                            .background(Color.Black.copy(alpha = 0.2f)),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
                             Icons.Default.PlayArrow,
                             contentDescription = null,
                             tint = Color.White,
-                            modifier = Modifier.size(18.dp),
+                            modifier = Modifier.size(16.dp),
                         )
                     }
 
@@ -1709,16 +1776,17 @@ private fun IosSettingsBentoGrid(
                         Icons.AutoMirrored.Filled.KeyboardArrowRight,
                         contentDescription = null,
                         tint = Color.White.copy(alpha = 0.8f),
-                        modifier = Modifier.size(18.dp),
+                        modifier = Modifier.size(16.dp),
                     )
                 }
 
-                Column(modifier = Modifier.align(Alignment.BottomStart)) {
+                Column(
+                    modifier = Modifier.align(Alignment.BottomStart),
+                ) {
                     Text(
                         "Playback & Audio",
                         color = Color.White,
                         fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -1825,24 +1893,22 @@ private fun MobileSettingsItem(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 3.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(BG_CARD)
-            .border(0.5.dp, BORDER, RoundedCornerShape(14.dp))
+            .padding(vertical = 4.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(SETTINGS_GROUP)
+            .border(1.dp, SETTINGS_GROUP_BORDER, RoundedCornerShape(20.dp))
             .clickable(
                 onClick = if (isLoading) ({}) else onClick,
-                indication = null,
-                interactionSource = remember { MutableInteractionSource() },
             )
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (isLoading) {
             Box(
                 Modifier
-                    .size(36.dp)
-                    .clip(RoundedCornerShape(SETTINGS_ICON_R))
-                    .background(tint.copy(alpha = 0.15f)),
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(tint.copy(alpha = 0.2f)),
                 contentAlignment = Alignment.Center,
             ) {
                 CircularProgressIndicator(
@@ -1855,18 +1921,18 @@ private fun MobileSettingsItem(
             SettingsIconBadge(
                 icon = icon,
                 color = tint,
-                size = 36.dp,
-                iconSize = 18.dp,
+                size = 40.dp,
+                iconSize = 20.dp,
                 useBeli = useBeliIcon,
             )
         }
-        Spacer(modifier = Modifier.width(12.dp))
+        Spacer(modifier = Modifier.width(14.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 label,
                 color = TEXT,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
             )
             if (!subtitle.isNullOrBlank()) {
                 Text(
@@ -6552,19 +6618,85 @@ private fun PremiumProfileCard(
 
 @Composable
 private fun PremiumBenefitsList() {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    val accent = Color(0xFFA3E635)
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column {
+                Text(
+                    "Upgrade to Premium",
+                    color = Color.White,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+                Text(
+                    "Unlock 7 exclusive perks instantly",
+                    color = Color.White.copy(alpha = 0.6f),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                )
+            }
+
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(99.dp))
+                    .background(accent)
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+            ) {
+                Text(
+                    "PRO ✨",
+                    color = Color.Black,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+            }
+        }
+
+        Spacer(Modifier.height(4.dp))
+
         PREMIUM_BENEFITS.forEach { benefit ->
             Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Color.White.copy(alpha = 0.04f))
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Icon(
-                    imageVector = Icons.Default.Check,
-                    contentDescription = null,
-                    tint = Color(0xFFFFD54F),
-                    modifier = Modifier.size(12.dp),
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(18.dp)
+                            .clip(CircleShape)
+                            .background(accent.copy(alpha = 0.2f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text("✓", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Text(
+                        benefit,
+                        color = Color.White.copy(alpha = 0.9f),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                }
+
+                Text(
+                    "PRO",
+                    color = accent,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
                 )
-                Text(benefit, color = MUTED, fontSize = 11.sp, lineHeight = 14.sp)
             }
         }
     }
@@ -6668,66 +6800,164 @@ private fun ProfileAccountSection(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        // Identity + photo
-        SettingCard(
-            title = "Profile details",
-            description = "Shown on your account and chat profile",
-            modifier = Modifier.fillMaxWidth(),
+        // Hero Identity + Photo Card
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(26.dp))
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            AppColors.accent.copy(alpha = if (AppColors.isDark) 0.28f else 0.15f),
+                            SETTINGS_GROUP,
+                        ),
+                    ),
+                )
+                .border(1.dp, AppColors.accent.copy(alpha = 0.35f), RoundedCornerShape(26.dp))
+                .padding(20.dp),
         ) {
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(20.dp),
-                verticalAlignment = Alignment.CenterVertically,
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Column(
-                    Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    ProfileDetailItem("Email", user.email ?: "Not provided")
-                    ProfileDetailItem("Berries", formatBerries(user.coins))
-                    ProfileDetailItem(
-                        "Level",
-                        "${user.level} · ${com.r3ap3redit.anisurgex.ui.rankTitleForLevel(user.level, user.rankTitle)} · ${user.xp} XP",
+                // Avatar with Camera Edit Badge Overlay
+                Box(contentAlignment = Alignment.Center) {
+                    com.r3ap3redit.anisurgex.ui.ProfileAvatar(
+                        url = user.effectiveAvatar,
+                        avatarSize = 92.dp,
+                        frameUrl = user.equippedFrameUrl,
+                        frameCacheKey = user.equippedFrameItemId,
+                        showBundledTestFrame = false,
+                        contentDescription = user.displayName,
                     )
-                }
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(contentAlignment = Alignment.Center) {
-                        com.r3ap3redit.anisurgex.ui.ProfileAvatar(
-                            url = user.effectiveAvatar,
-                            avatarSize = 80.dp,
-                            frameUrl = user.equippedFrameUrl,
-                            frameCacheKey = user.equippedFrameItemId,
-                            showBundledTestFrame = false,
-                            contentDescription = user.displayName,
-                        )
-                        if (uiState.isUploadingPfp) {
-                            Box(
-                                Modifier
-                                    .size(80.dp)
-                                    .clip(CircleShape)
-                                    .background(Color.Black.copy(alpha = 0.5f)),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                CircularProgressIndicator(
-                                    color = Color.White,
-                                    modifier = Modifier.size(22.dp),
-                                    strokeWidth = 2.dp,
-                                )
-                            }
+                    if (uiState.isUploadingPfp) {
+                        Box(
+                            Modifier
+                                .size(92.dp)
+                                .clip(CircleShape)
+                                .background(Color.Black.copy(alpha = 0.55f)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            CircularProgressIndicator(
+                                color = Color.White,
+                                modifier = Modifier.size(24.dp),
+                                strokeWidth = 2.dp,
+                            )
+                        }
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .size(28.dp)
+                                .clip(CircleShape)
+                                .background(AppColors.accent)
+                                .border(2.dp, SETTINGS_GROUP, CircleShape)
+                                .clickable(onClick = onPickCustomPfp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                Icons.Default.Add,
+                                contentDescription = "Change photo",
+                                tint = Color.White,
+                                modifier = Modifier.size(16.dp),
+                            )
                         }
                     }
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        if (uiState.isUploadingPfp) "Uploading…" else "Change photo",
-                        color = AppColors.accent,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
-                        modifier = Modifier.clickable(
-                            enabled = !uiState.isUploadingPfp,
-                            onClick = onPickCustomPfp,
-                        ),
-                    )
-                    Text("Max 2.5 MB", color = MUTED, fontSize = 10.sp, modifier = Modifier.padding(top = 2.dp))
+                }
+
+                Spacer(Modifier.height(12.dp))
+
+                Text(
+                    user.displayName ?: user.username ?: "Anonymous",
+                    color = TEXT,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+
+                Text(
+                    if (uiState.isUploadingPfp) "Uploading custom photo…" else "Tap photo to change avatar (Max 2.5 MB)",
+                    color = MUTED,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+
+                Spacer(Modifier.height(18.dp))
+
+                // 3-Column Glass Detail Counter Card (Matching Inspiration Pill Container!)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(Color.Black.copy(alpha = 0.25f))
+                        .border(0.5.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(18.dp))
+                        .padding(vertical = 14.dp, horizontal = 10.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                user.email?.take(14) ?: "Not set",
+                                color = TEXT,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                            )
+                            Text(
+                                "Email",
+                                color = MUTED,
+                                fontSize = 11.sp,
+                                modifier = Modifier.padding(top = 2.dp),
+                            )
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .width(1.dp)
+                                .height(26.dp)
+                                .background(Color.White.copy(alpha = 0.12f)),
+                        )
+
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                formatBerries(user.coins),
+                                color = Color(0xFFFFD54F),
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Text(
+                                "Berries",
+                                color = MUTED,
+                                fontSize = 11.sp,
+                                modifier = Modifier.padding(top = 2.dp),
+                            )
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .width(1.dp)
+                                .height(26.dp)
+                                .background(Color.White.copy(alpha = 0.12f)),
+                        )
+
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                "Lvl ${user.level}",
+                                color = AppColors.accent,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Text(
+                                "${user.xp} XP",
+                                color = MUTED,
+                                fontSize = 11.sp,
+                                modifier = Modifier.padding(top = 2.dp),
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -6858,6 +7088,8 @@ private fun ProfileAccountSection(
                 onChangePassword = onChangePassword,
             )
         }
+
+        Spacer(Modifier.height(180.dp))
     }
 }
 
