@@ -112,13 +112,17 @@ fun AnimeCard(
             .offset(y = -lift)
     ) {
         // ── .image-container ─────────────────────────────────────────────────
-        // aspect-ratio: 3/4; border-radius: 8px; background-color: #1f2937;
         Box(
             Modifier
                 .fillMaxWidth()
                 .aspectRatio(3f / 4f)
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(16.dp))
                 .background(AppColors.surfaceVariant)
+                .border(
+                    width = if (hovered) 1.dp else 0.5.dp,
+                    color = if (hovered) AppColors.accent.copy(alpha = 0.50f) else AppColors.border,
+                    shape = RoundedCornerShape(16.dp)
+                )
         ) {
             // main-image
             val url = when {
@@ -134,17 +138,15 @@ fun AnimeCard(
             )
 
             // ── .rating-badge-top ────────────────────────────────────────────
-            // top:8px; left:8px; padding:2px 4px; border-radius:3px;
-            // bg:rgba(0,0,0,0.8); border:1px solid rgba(255,255,255,0.1);
             if (!badgeText.isNullOrBlank()) {
                 Row(
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .padding(8.dp)
-                        .clip(RoundedCornerShape(3.dp))
-                        .background(Color.Black.copy(alpha = 0.8f))
-                        .border(1.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(3.dp))
-                        .padding(horizontal = 4.dp, vertical = 2.dp),
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Color.Black.copy(alpha = 0.70f))
+                        .border(0.5.dp, Color.White.copy(alpha = 0.15f), RoundedCornerShape(10.dp))
+                        .padding(horizontal = 6.dp, vertical = 3.dp),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -152,7 +154,7 @@ fun AnimeCard(
                         text = badgeText,
                         color = Color.White,
                         fontSize = 10.sp,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.Bold
                     )
                 }
             } else if (showScore && (item.score ?: 0) > 0) {
@@ -167,17 +169,17 @@ fun AnimeCard(
                 }
                 Row(
                     modifier = scoreModifier
-                        .clip(RoundedCornerShape(if (compact) 6.dp else 3.dp))
-                        .background(Color.Black.copy(alpha = 0.75f))
-                        .border(1.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(if (compact) 6.dp else 3.dp))
-                        .padding(horizontal = if (compact) 5.dp else 4.dp, vertical = 2.dp),
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Color.Black.copy(alpha = 0.70f))
+                        .border(0.5.dp, Color.White.copy(alpha = 0.15f), RoundedCornerShape(10.dp))
+                        .padding(horizontal = 6.dp, vertical = 3.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    horizontalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
                     Icon(
                         Icons.Default.Star,
                         contentDescription = null,
-                        tint = Color(0xFFfbbf24),
+                        tint = Color(0xFFFFC107),
                         modifier = Modifier.size(if (compact) 11.dp else 12.dp)
                     )
                     Text(
@@ -186,8 +188,8 @@ fun AnimeCard(
                             if (d == i.toDouble()) "$i.0" else "${(d * 10).toInt() / 10.0}"
                         },
                         color = Color.White,
-                        fontSize = if (compact) 9.sp else 10.sp,
-                        fontWeight = FontWeight.SemiBold
+                        fontSize = if (compact) 9.5.sp else 10.5.sp,
+                        fontWeight = FontWeight.Bold
                     )
                 }
             }
@@ -206,32 +208,29 @@ fun AnimeCard(
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .fillMaxHeight(0.4f)
+                    .fillMaxHeight(0.45f)
                     .align(Alignment.BottomCenter)
                     .drawWithCache {
                         val gradient = Brush.verticalGradient(
                             0f to Color.Transparent,
-                            1f to Color.Black.copy(alpha = 0.55f)
+                            1f to Color.Black.copy(alpha = 0.65f)
                         )
                         onDrawBehind { drawRect(gradient) }
                     }
             )
 
             // ── .episode-badges ──────────────────────────────────────────────
-            // bottom:8px; left:8px; gap:4px;
             Row(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .padding(8.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                // .subtitle-badge → subtitles icon + epCount
                 val subCount = item.subbed.let { if (it > 0) it else item.epCount ?: 0 }
                 EpisodeBadge(
                     icon = Icons.Default.ClosedCaption,
                     count = subCount
                 )
-                // .dubbed-badge → mic icon + dubbedCount
                 val dubCount = item.dubbed
                 if (dubCount > 0) {
                     EpisodeBadge(
@@ -242,7 +241,6 @@ fun AnimeCard(
             }
 
             // ── .hover-overlay ───────────────────────────────────────────────
-            // opacity 0→1 on hover; .play-button scale(0.8)→scale(1)
             val overlayAlpha by animateFloatAsState(
                 targetValue = if (hovered) 1f else 0f,
                 animationSpec = tween(200)
@@ -255,55 +253,48 @@ fun AnimeCard(
                 Box(
                     Modifier
                         .fillMaxSize()
-                        .background(Color.Black.copy(alpha = 0.6f * overlayAlpha)),
+                        .background(Color.Black.copy(alpha = 0.55f * overlayAlpha)),
                     contentAlignment = Alignment.Center
                 ) {
-                    // .play-button: 48px, bg rgba(255,255,255,0.9), border-radius 50%
                     Box(
                         modifier = Modifier
                             .size(48.dp)
                             .scale(playScale)
                             .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.9f)),
+                            .background(Color.White.copy(alpha = 0.92f)),
                         contentAlignment = Alignment.Center
                     ) {
-                        // .play-button .material-icons { font-size: 20px }
                         Icon(
                             Icons.Default.PlayArrow,
                             contentDescription = "Play",
                             tint = Color.Black,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(22.dp)
                         )
                     }
                 }
             }
         }
 
-        // ── .content-section { padding: 0 2px } ─────────────────────────────
-        // margin-bottom: 12px on image-container → Spacer
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(10.dp))
 
         Column(Modifier.padding(horizontal = 2.dp)) {
-            // ── .title-row { gap:8px; margin-bottom:6px } ───────────────────
             Row(
                 verticalAlignment = Alignment.Top,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                // .status-dot: 6px, margin-top:6px
                 Box(
                     Modifier
                         .padding(top = 6.dp)
                         .size(6.dp)
                         .clip(CircleShape)
-                        .background(Color(0xFF3b82f6)) // default blue (Completed)
+                        .background(AppColors.accent)
                 )
-                // .title: font-size:14px; font-weight:500; line-clamp:1
                 Text(
                     text       = item.resolveDisplayTitle(),
                     color      = AppColors.text,
                     fontSize   = 14.sp,
-                    fontWeight = FontWeight.Medium,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines   = if (showFullTitle) Int.MAX_VALUE else 1,
                     overflow   = if (showFullTitle) TextOverflow.Clip else TextOverflow.Ellipsis,
                     lineHeight = 17.sp,
@@ -311,21 +302,16 @@ fun AnimeCard(
                 )
             }
 
-            // margin-bottom: 6px
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(4.dp))
 
-            // ── .metadata-row { gap:6px } ───────────────────────────────────
-            // Svelte shows: {type} • {duration}m
             Row(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (!item.type.isNullOrBlank()) {
-                    // .metadata-item { color:#9ca3af; font-size:12px; font-weight:400 }
                     Text(item.type, color = AppColors.textMuted, fontSize = 12.sp)
                 }
                 if (!item.type.isNullOrBlank()) {
-                    // .metadata-separator { color:#6b7280; font-size:12px }
                     Text("•", color = AppColors.textDim, fontSize = 12.sp)
                 }
                 Text("${item.duration}m", color = AppColors.textMuted, fontSize = 12.sp)
@@ -334,9 +320,6 @@ fun AnimeCard(
     }
 }
 
-// ── .episode-badge ───────────────────────────────────────────────────────────
-// padding:2px 4px; border-radius:3px; font-size:10px; font-weight:600;
-// bg:rgba(0,0,0,0.8); border:1px solid rgba(255,255,255,0.1);
 @Composable
 private fun EpisodeBadge(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
@@ -344,14 +327,13 @@ private fun EpisodeBadge(
 ) {
     Row(
         modifier = Modifier
-            .clip(RoundedCornerShape(3.dp))
-            .background(Color.Black.copy(alpha = 0.8f))
-            .border(1.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(3.dp))
-            .padding(horizontal = 4.dp, vertical = 2.dp),
+            .clip(RoundedCornerShape(10.dp))
+            .background(Color.Black.copy(alpha = 0.70f))
+            .border(0.5.dp, Color.White.copy(alpha = 0.15f), RoundedCornerShape(10.dp))
+            .padding(horizontal = 5.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(2.dp)
+        horizontalArrangement = Arrangement.spacedBy(3.dp)
     ) {
-        // .material-icons { font-size: 12px }
         Icon(
             icon,
             contentDescription = null,
@@ -362,29 +344,27 @@ private fun EpisodeBadge(
             text = count.toString(),
             color = Color.White,
             fontSize = 10.sp,
-            fontWeight = FontWeight.SemiBold
+            fontWeight = FontWeight.Bold
         )
     }
 }
 
-// ── Latest-episode language badge ─────────────────────────────────────────────
-// Top-right pill showing whether the just-aired episode is SUB, DUB, or both.
 @Composable
 private fun LatestLangBadge(
     lang: LatestEpisodeLang,
     modifier: Modifier = Modifier,
 ) {
     val (label, bg) = when (lang) {
-        LatestEpisodeLang.SUB -> "SUB" to Color(0xFF2563EB)        // blue
-        LatestEpisodeLang.DUB -> "DUB" to Color(0xFF9333EA)        // purple
-        LatestEpisodeLang.SUB_DUB -> "SUB·DUB" to Color(0xFF059669) // green
+        LatestEpisodeLang.SUB -> "SUB" to Color(0xFF2563EB)
+        LatestEpisodeLang.DUB -> "DUB" to Color(0xFF9333EA)
+        LatestEpisodeLang.SUB_DUB -> "SUB·DUB" to Color(0xFF059669)
     }
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(3.dp))
+            .clip(RoundedCornerShape(8.dp))
             .background(bg.copy(alpha = 0.92f))
-            .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(3.dp))
-            .padding(horizontal = 5.dp, vertical = 2.dp),
+            .border(0.5.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(8.dp))
+            .padding(horizontal = 6.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(

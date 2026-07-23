@@ -3761,7 +3761,7 @@ private fun plainChatDescription(raw: String): String {
         .take(180)
 }
 
-/** Staff Chat Admin Panel — glass card matching community chat chrome. */
+/** Staff Chat Admin Panel — complete iOS-native redesign. */
 @Composable
 private fun StaffChatAdminSheet(
     notice: String? = null,
@@ -3791,13 +3791,12 @@ private fun StaffChatAdminSheet(
         if (selectedTab == 2) onLoadModeration()
     }
 
-    val panelBg = Color(0xF2141C2C)
-    val fieldBg = Color(0xFF1A2438)
-    val sectionBg = Color.White.copy(alpha = 0.04f)
-    val accent = ChatBrand
-    val danger = Color(0xFFFF5C6A)
-    val warn = Color(0xFFF5A623)
+    val sheetBg = Color(0xFF101014)
+    val cardBg = Color(0xFF1C1C1E)
     val gold = Color(0xFFFFD60A)
+    val accent = ChatBrand
+    val danger = Color(0xFFFF453A)
+    val warn = Color(0xFFFF9F0A)
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -3807,286 +3806,668 @@ private fun StaffChatAdminSheet(
             dismissOnClickOutside = true,
         ),
     ) {
-        Column(
+        Box(
             modifier = Modifier
-                .widthIn(min = 320.dp, max = 460.dp)
-                .fillMaxWidth()
-                .padding(horizontal = 18.dp)
-                .clip(RoundedCornerShape(24.dp))
-                .background(panelBg)
-                .border(
-                    1.dp,
-                    Brush.verticalGradient(
-                        listOf(
-                            Color.White.copy(alpha = 0.16f),
-                            Color.White.copy(alpha = 0.05f),
-                        ),
-                    ),
-                    RoundedCornerShape(24.dp),
-                )
-                .verticalScroll(rememberScrollState())
-                .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.50f))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onDismiss,
+                ),
+            contentAlignment = if (isDesktopPlatform) Alignment.Center else Alignment.BottomCenter,
         ) {
-            // Header
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(gold.copy(alpha = 0.14f))
-                        .border(1.dp, gold.copy(alpha = 0.28f), RoundedCornerShape(12.dp)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        Icons.Default.Security,
-                        contentDescription = null,
-                        tint = gold,
-                        modifier = Modifier.size(20.dp),
+            Column(
+                modifier = Modifier
+                    .widthIn(min = 320.dp, max = 460.dp)
+                    .fillMaxWidth()
+                    .then(
+                        if (isDesktopPlatform) Modifier else Modifier.navigationBarsPadding()
                     )
-                }
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("Staff Admin", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                    Text(
-                        "Community Chat moderation",
-                        color = Color.White.copy(alpha = 0.45f),
-                        fontSize = 12.sp,
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .size(32.dp)
-                        .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.06f))
-                        .border(1.dp, Color.White.copy(alpha = 0.08f), CircleShape)
-                        .clickable(onClick = onDismiss),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        Icons.Default.Close,
-                        contentDescription = "Close",
-                        tint = Color.White.copy(alpha = 0.7f),
-                        modifier = Modifier.size(16.dp),
-                    )
-                }
-            }
-
-            if (!notice.isNullOrBlank()) {
-                Row(
+                    .padding(horizontal = if (isDesktopPlatform) 24.dp else 0.dp)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {},
+                    ),
+            ) {
+                // Sheet surface
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(accent.copy(alpha = 0.12f))
-                        .border(1.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        .clip(
+                            if (isDesktopPlatform) RoundedCornerShape(24.dp)
+                            else RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+                        )
+                        .background(sheetBg)
+                        .border(
+                            0.5.dp,
+                            Color.White.copy(alpha = 0.10f),
+                            if (isDesktopPlatform) RoundedCornerShape(24.dp)
+                            else RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+                        ),
                 ) {
-                    Icon(Icons.Default.CheckCircle, contentDescription = null, tint = accent, modifier = Modifier.size(16.dp))
-                    Text(notice, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                }
-            }
+                    // Drag handle (mobile)
+                    if (!isDesktopPlatform) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.CenterHorizontally)
+                                .padding(top = 10.dp)
+                                .width(36.dp)
+                                .height(5.dp)
+                                .clip(RoundedCornerShape(3.dp))
+                                .background(Color.White.copy(alpha = 0.18f)),
+                        )
+                    }
 
-            // Segmented tabs — glass track
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(Color.White.copy(alpha = 0.05f))
-                    .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(14.dp))
-                    .padding(4.dp),
-                horizontalArrangement = Arrangement.spacedBy(3.dp),
-            ) {
-                listOf("Room" to 0, "Users" to 1, "Restrictions" to 2).forEach { (label, idx) ->
-                    val sel = selectedTab == idx
-                    Box(
+                    Column(
                         modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(11.dp))
-                            .background(if (sel) accent else Color.Transparent)
-                            .clickable { selectedTab = idx }
-                            .padding(vertical = 10.dp),
-                        contentAlignment = Alignment.Center,
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = 16.dp)
+                            .padding(top = if (isDesktopPlatform) 20.dp else 14.dp, bottom = 22.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
-                        Text(
-                            label,
-                            color = if (sel) Color.White else Color.White.copy(alpha = 0.5f),
-                            fontSize = 13.sp,
-                            fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Medium,
-                        )
-                    }
-                }
-            }
-
-            if (selectedTab == 0) {
-                AdminSectionCard(title = "Slowmode", subtitle = "Delay between messages") {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf(0 to "Off", 3 to "3s", 5 to "5s", 10 to "10s", 30 to "30s").forEach { (sec, label) ->
-                            val sel = slowmodeSeconds == sec
+                        // ── Header ────────────────────────────────────────────
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
                             Box(
                                 modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(if (sel) accent else fieldBg)
-                                    .border(
-                                        1.dp,
-                                        if (sel) accent.copy(alpha = 0.5f) else Color.White.copy(alpha = 0.06f),
-                                        RoundedCornerShape(10.dp),
+                                    .size(36.dp)
+                                    .clip(RoundedCornerShape(11.dp))
+                                    .background(
+                                        Brush.linearGradient(
+                                            listOf(gold.copy(alpha = 0.22f), Color(0xFF1C1C1E))
+                                        )
                                     )
-                                    .clickable {
-                                        slowmodeSeconds = sec
-                                        onSetSlowmode(sec)
-                                    }
-                                    .padding(vertical = 10.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    label,
-                                    color = if (sel) Color.White else Color.White.copy(alpha = 0.72f),
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
-                            }
-                        }
-                    }
-                }
-
-                AdminSectionCard(title = "Purge", subtitle = "Remove recent messages from the room") {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        AdminTextField(
-                            value = purgeCountText,
-                            onValueChange = { purgeCountText = it.filter { c -> c.isDigit() }.take(3) },
-                            placeholder = "Count",
-                            modifier = Modifier.weight(1f),
-                            fieldBg = fieldBg,
-                        )
-                        AdminActionButton(
-                            label = "Purge",
-                            color = danger,
-                            onClick = { onPurgeMessages(purgeCountText.toIntOrNull() ?: 10) },
-                        )
-                    }
-                }
-
-                AdminSectionCard(title = "Pinned announcement", subtitle = "Shown at the top of chat") {
-                    AdminTextField(
-                        value = announcementText,
-                        onValueChange = { announcementText = it },
-                        placeholder = "Announcement text…",
-                        modifier = Modifier.fillMaxWidth(),
-                        fieldBg = fieldBg,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    AdminActionButton(
-                        label = if (announcementText.isBlank()) "Clear announcement" else "Post announcement",
-                        color = accent,
-                        onClick = { onSetPinnedAnnouncement(announcementText) },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-            } else if (selectedTab == 1) {
-                AdminSectionCard(title = "Target user", subtitle = "Timeout or ban by username") {
-                    AdminTextField(
-                        value = targetUsername,
-                        onValueChange = { targetUsername = it },
-                        placeholder = "@username",
-                        modifier = Modifier.fillMaxWidth(),
-                        fieldBg = fieldBg,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    AdminTextField(
-                        value = modReason,
-                        onValueChange = { modReason = it },
-                        placeholder = "Reason (optional)",
-                        modifier = Modifier.fillMaxWidth(),
-                        fieldBg = fieldBg,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    AdminTextField(
-                        value = timeoutDurationText,
-                        onValueChange = { timeoutDurationText = it.filter { c -> c.isDigit() }.take(4) },
-                        placeholder = "Timeout minutes",
-                        modifier = Modifier.fillMaxWidth(),
-                        fieldBg = fieldBg,
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        AdminActionButton(
-                            label = "Timeout",
-                            color = warn,
-                            onClick = {
-                                val mins = timeoutDurationText.toIntOrNull() ?: 15
-                                onTimeoutUser(targetUsername.removePrefix("@"), mins, modReason)
-                            },
-                            modifier = Modifier.weight(1f),
-                        )
-                        AdminActionButton(
-                            label = "Ban",
-                            color = danger,
-                            onClick = { onBanUser(targetUsername.removePrefix("@"), modReason) },
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                }
-            } else {
-                AdminSectionCard(title = "Active restrictions", subtitle = "Bans and timeouts in this room") {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(
-                            if (entries.isEmpty()) "Nothing active" else "${entries.size} active",
-                            color = Color.White.copy(alpha = 0.45f),
-                            fontSize = 12.sp,
-                            modifier = Modifier.weight(1f),
-                        )
-                        if (listLoading) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(14.dp),
-                                color = accent,
-                                strokeWidth = 2.dp,
-                            )
-                        } else {
-                            Box(
-                                modifier = Modifier
-                                    .size(30.dp)
-                                    .clip(CircleShape)
-                                    .background(Color.White.copy(alpha = 0.06f))
-                                    .clickable(onClick = onLoadModeration),
+                                    .border(0.5.dp, gold.copy(alpha = 0.30f), RoundedCornerShape(11.dp)),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
-                                    Icons.Default.Refresh,
-                                    contentDescription = "Refresh",
-                                    tint = Color.White.copy(alpha = 0.65f),
-                                    modifier = Modifier.size(15.dp),
+                                    Icons.Default.Security,
+                                    contentDescription = null,
+                                    tint = gold,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    "Staff Admin",
+                                    color = Color.White,
+                                    fontSize = 17.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = (-0.3).sp,
+                                )
+                                Text(
+                                    "Chat moderation",
+                                    color = Color.White.copy(alpha = 0.38f),
+                                    fontSize = 12.sp,
+                                )
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .size(28.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.White.copy(alpha = 0.08f))
+                                    .clickable(onClick = onDismiss),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    Icons.Default.Close,
+                                    contentDescription = "Close",
+                                    tint = Color.White.copy(alpha = 0.55f),
+                                    modifier = Modifier.size(14.dp),
                                 )
                             }
                         }
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    if (entries.isEmpty() && !listLoading) {
-                        Text(
-                            "No active bans or timeouts.",
-                            color = Color.White.copy(alpha = 0.4f),
-                            fontSize = 13.sp,
-                        )
-                    } else {
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            entries.forEach { entry ->
-                                ModerationListRow(
-                                    entry = entry,
-                                    fieldBg = fieldBg,
-                                    accent = accent,
-                                    onReverse = {
-                                        if (entry.type == "ban") onUnban(entry.userId, entry.username)
-                                        else onUntimeout(entry.userId, entry.username)
-                                    },
+
+                        // ── Notice banner ────────────────────────────────────
+                        if (!notice.isNullOrBlank()) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(accent.copy(alpha = 0.12f))
+                                    .border(0.5.dp, accent.copy(alpha = 0.30f), RoundedCornerShape(14.dp))
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Icon(
+                                    Icons.Default.CheckCircle,
+                                    contentDescription = null,
+                                    tint = accent,
+                                    modifier = Modifier.size(16.dp),
                                 )
+                                Text(
+                                    notice,
+                                    color = Color.White.copy(alpha = 0.90f),
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Medium,
+                                )
+                            }
+                        }
+
+                        // ── iOS Segmented control ────────────────────────────
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color(0xFF2C2C2E))
+                                .padding(3.dp),
+                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            listOf("Room" to 0, "Users" to 1, "Restrictions" to 2).forEach { (label, idx) ->
+                                val sel = selectedTab == idx
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(
+                                            if (sel) Color(0xFF3A3A3C)
+                                            else Color.Transparent
+                                        )
+                                        .clickable { selectedTab = idx }
+                                        .padding(vertical = 8.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        label,
+                                        color = if (sel) Color.White else Color.White.copy(alpha = 0.45f),
+                                        fontSize = 13.sp,
+                                        fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal,
+                                        letterSpacing = (-0.2).sp,
+                                    )
+                                }
+                            }
+                        }
+
+                        // ── Tab content ──────────────────────────────────────
+                        when (selectedTab) {
+                                // Room tab — Slowmode
+                            0 -> {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Text(
+                                        "SLOWMODE",
+                                        color = Color.White.copy(alpha = 0.35f),
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        letterSpacing = 0.5.sp,
+                                        modifier = Modifier.padding(start = 4.dp),
+                                    )
+                                    // Horizontal chip row
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        listOf(0 to "Off", 3 to "3s", 5 to "5s", 10 to "10s", 30 to "30s").forEach { (sec, label) ->
+                                            val sel = slowmodeSeconds == sec
+                                            Box(
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .clip(RoundedCornerShape(10.dp))
+                                                    .background(
+                                                        if (sel) accent.copy(alpha = 0.20f)
+                                                        else cardBg
+                                                    )
+                                                    .border(
+                                                        if (sel) 1.dp else 0.5.dp,
+                                                        if (sel) accent.copy(alpha = 0.55f)
+                                                        else Color.White.copy(alpha = 0.08f),
+                                                        RoundedCornerShape(10.dp),
+                                                    )
+                                                    .clickable {
+                                                        slowmodeSeconds = sec
+                                                        onSetSlowmode(sec)
+                                                    }
+                                                    .padding(vertical = 10.dp),
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                Text(
+                                                    label,
+                                                    color = if (sel) accent else Color.White.copy(alpha = 0.70f),
+                                                    fontSize = 13.sp,
+                                                    fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal,
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+
+                                // Purge
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Text(
+                                        "PURGE MESSAGES",
+                                        color = Color.White.copy(alpha = 0.35f),
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        letterSpacing = 0.5.sp,
+                                        modifier = Modifier.padding(start = 4.dp),
+                                    )
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(cardBg)
+                                            .border(0.5.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(12.dp)),
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(44.dp)
+                                                .padding(horizontal = 16.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                        ) {
+                                            Text(
+                                                "Message count",
+                                                color = Color.White,
+                                                fontSize = 17.sp,
+                                                letterSpacing = (-0.3).sp,
+                                            )
+                                            BasicTextField(
+                                                value = purgeCountText,
+                                                onValueChange = { purgeCountText = it.filter { c -> c.isDigit() }.take(3) },
+                                                singleLine = true,
+                                                textStyle = TextStyle(
+                                                    color = Color.White.copy(alpha = 0.50f),
+                                                    fontSize = 17.sp,
+                                                    textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                                                    letterSpacing = (-0.3).sp,
+                                                ),
+                                                cursorBrush = SolidColor(accent),
+                                                modifier = Modifier.width(64.dp),
+                                                decorationBox = { inner ->
+                                                    if (purgeCountText.isEmpty()) {
+                                                        Text(
+                                                            "10",
+                                                            color = Color.White.copy(alpha = 0.25f),
+                                                            fontSize = 17.sp,
+                                                            textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                                                        )
+                                                    }
+                                                    inner()
+                                                },
+                                            )
+                                        }
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(danger.copy(alpha = 0.15f))
+                                            .border(0.5.dp, danger.copy(alpha = 0.28f), RoundedCornerShape(14.dp))
+                                            .clickable { onPurgeMessages(purgeCountText.toIntOrNull() ?: 10) }
+                                            .padding(vertical = 15.dp),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(
+                                            "Purge Messages",
+                                            color = danger,
+                                            fontSize = 16.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            letterSpacing = (-0.2).sp,
+                                        )
+                                    }
+                                }
+
+                                // Pinned announcement
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Text(
+                                        "PINNED ANNOUNCEMENT",
+                                        color = Color.White.copy(alpha = 0.35f),
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        letterSpacing = 0.5.sp,
+                                        modifier = Modifier.padding(start = 6.dp),
+                                    )
+                                    BasicTextField(
+                                        value = announcementText,
+                                        onValueChange = { announcementText = it },
+                                        textStyle = TextStyle(
+                                            color = Color.White,
+                                            fontSize = 15.sp,
+                                            letterSpacing = (-0.2).sp,
+                                        ),
+                                        cursorBrush = SolidColor(accent),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(16.dp))
+                                            .background(cardBg)
+                                            .border(0.5.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(16.dp))
+                                            .padding(horizontal = 18.dp, vertical = 14.dp)
+                                            .heightIn(min = 72.dp),
+                                        decorationBox = { inner ->
+                                            if (announcementText.isEmpty()) {
+                                                Text(
+                                                    "Announcement text…",
+                                                    color = Color.White.copy(alpha = 0.28f),
+                                                    fontSize = 15.sp,
+                                                )
+                                            }
+                                            inner()
+                                        },
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(accent.copy(alpha = 0.18f))
+                                            .border(0.5.dp, accent.copy(alpha = 0.30f), RoundedCornerShape(14.dp))
+                                            .clickable { onSetPinnedAnnouncement(announcementText) }
+                                            .padding(vertical = 15.dp),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(
+                                            if (announcementText.isBlank()) "Clear Announcement" else "Post Announcement",
+                                            color = accent,
+                                            fontSize = 16.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            letterSpacing = (-0.2).sp,
+                                        )
+                                    }
+                                }
+                            }
+
+                            1 -> {
+                                // Users tab
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Text(
+                                        "MODERATION",
+                                        color = Color.White.copy(alpha = 0.35f),
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        letterSpacing = 0.5.sp,
+                                        modifier = Modifier.padding(start = 6.dp),
+                                    )
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(16.dp))
+                                            .background(cardBg)
+                                            .border(0.5.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(16.dp)),
+                                    ) {
+                                        // Username row
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(52.dp)
+                                                .padding(horizontal = 18.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                        ) {
+                                            Text(
+                                                "Username",
+                                                color = Color.White,
+                                                fontSize = 17.sp,
+                                                letterSpacing = (-0.3).sp,
+                                            )
+                                            BasicTextField(
+                                                value = targetUsername,
+                                                onValueChange = { targetUsername = it },
+                                                singleLine = true,
+                                                textStyle = TextStyle(
+                                                    color = Color.White.copy(alpha = 0.50f),
+                                                    fontSize = 17.sp,
+                                                    textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                                                    letterSpacing = (-0.3).sp,
+                                                ),
+                                                cursorBrush = SolidColor(accent),
+                                                modifier = Modifier.weight(1f).padding(start = 16.dp),
+                                                decorationBox = { inner ->
+                                                    if (targetUsername.isEmpty()) {
+                                                        Text(
+                                                            "@username",
+                                                            color = Color.White.copy(alpha = 0.25f),
+                                                            fontSize = 17.sp,
+                                                            textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                                                        )
+                                                    }
+                                                    inner()
+                                                },
+                                            )
+                                        }
+                                        HorizontalDivider(
+                                            color = Color.White.copy(alpha = 0.05f),
+                                            thickness = 0.5.dp,
+                                            modifier = Modifier.padding(start = 18.dp),
+                                        )
+                                        // Reason row
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(52.dp)
+                                                .padding(horizontal = 18.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                        ) {
+                                            Text(
+                                                "Reason",
+                                                color = Color.White,
+                                                fontSize = 17.sp,
+                                                letterSpacing = (-0.3).sp,
+                                            )
+                                            BasicTextField(
+                                                value = modReason,
+                                                onValueChange = { modReason = it },
+                                                singleLine = true,
+                                                textStyle = TextStyle(
+                                                    color = Color.White.copy(alpha = 0.50f),
+                                                    fontSize = 17.sp,
+                                                    textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                                                    letterSpacing = (-0.3).sp,
+                                                ),
+                                                cursorBrush = SolidColor(accent),
+                                                modifier = Modifier.weight(1f).padding(start = 16.dp),
+                                                decorationBox = { inner ->
+                                                    if (modReason.isEmpty()) {
+                                                        Text(
+                                                            "Optional",
+                                                            color = Color.White.copy(alpha = 0.25f),
+                                                            fontSize = 17.sp,
+                                                            textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                                                        )
+                                                    }
+                                                    inner()
+                                                },
+                                            )
+                                        }
+                                        HorizontalDivider(
+                                            color = Color.White.copy(alpha = 0.05f),
+                                            thickness = 0.5.dp,
+                                            modifier = Modifier.padding(start = 18.dp),
+                                        )
+                                        // Timeout duration row
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(52.dp)
+                                                .padding(horizontal = 18.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                        ) {
+                                            Text(
+                                                "Timeout (min)",
+                                                color = Color.White,
+                                                fontSize = 17.sp,
+                                                letterSpacing = (-0.3).sp,
+                                            )
+                                            BasicTextField(
+                                                value = timeoutDurationText,
+                                                onValueChange = { timeoutDurationText = it.filter { c -> c.isDigit() }.take(4) },
+                                                singleLine = true,
+                                                textStyle = TextStyle(
+                                                    color = Color.White.copy(alpha = 0.50f),
+                                                    fontSize = 17.sp,
+                                                    textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                                                    letterSpacing = (-0.3).sp,
+                                                ),
+                                                cursorBrush = SolidColor(accent),
+                                                modifier = Modifier.width(80.dp),
+                                                decorationBox = { inner ->
+                                                    if (timeoutDurationText.isEmpty()) {
+                                                        Text(
+                                                            "15",
+                                                            color = Color.White.copy(alpha = 0.25f),
+                                                            fontSize = 17.sp,
+                                                            textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                                                        )
+                                                    }
+                                                    inner()
+                                                },
+                                            )
+                                        }
+                                    }
+
+                                    // Timeout button (amber)
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(warn.copy(alpha = 0.14f))
+                                            .border(0.5.dp, warn.copy(alpha = 0.26f), RoundedCornerShape(14.dp))
+                                            .clickable {
+                                                val mins = timeoutDurationText.toIntOrNull() ?: 15
+                                                onTimeoutUser(targetUsername.removePrefix("@"), mins, modReason)
+                                            }
+                                            .padding(vertical = 15.dp),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(
+                                            "Timeout User",
+                                            color = warn,
+                                            fontSize = 16.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            letterSpacing = (-0.2).sp,
+                                        )
+                                    }
+
+                                    // Ban button (red destructive)
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(danger.copy(alpha = 0.15f))
+                                            .border(0.5.dp, danger.copy(alpha = 0.28f), RoundedCornerShape(14.dp))
+                                            .clickable { onBanUser(targetUsername.removePrefix("@"), modReason) }
+                                            .padding(vertical = 15.dp),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(
+                                            "Ban User",
+                                            color = danger,
+                                            fontSize = 16.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            letterSpacing = (-0.2).sp,
+                                        )
+                                    }
+                                }
+                            }
+
+                            else -> {
+                                // Restrictions tab
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(start = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(
+                                            "ACTIVE RESTRICTIONS",
+                                            color = Color.White.copy(alpha = 0.35f),
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            letterSpacing = 0.5.sp,
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        if (listLoading) {
+                                            CircularProgressIndicator(
+                                                modifier = Modifier.size(14.dp),
+                                                color = accent,
+                                                strokeWidth = 2.dp,
+                                            )
+                                        } else {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(26.dp)
+                                                    .clip(CircleShape)
+                                                    .background(Color.White.copy(alpha = 0.06f))
+                                                    .clickable(onClick = onLoadModeration),
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                Icon(
+                                                    Icons.Default.Refresh,
+                                                    contentDescription = "Refresh",
+                                                    tint = Color.White.copy(alpha = 0.50f),
+                                                    modifier = Modifier.size(13.dp),
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    if (entries.isEmpty() && !listLoading) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(16.dp))
+                                                .background(cardBg)
+                                                .border(0.5.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(16.dp))
+                                                .padding(vertical = 28.dp),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Text(
+                                                "No active restrictions",
+                                                color = Color.White.copy(alpha = 0.30f),
+                                                fontSize = 15.sp,
+                                            )
+                                        }
+                                    } else {
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(16.dp))
+                                                .background(cardBg)
+                                                .border(0.5.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(16.dp)),
+                                        ) {
+                                            entries.forEachIndexed { i, entry ->
+                                                ModerationListRow(
+                                                    entry = entry,
+                                                    fieldBg = cardBg,
+                                                    accent = accent,
+                                                    onReverse = {
+                                                        if (entry.type == "ban") onUnban(entry.userId, entry.username)
+                                                        else onUntimeout(entry.userId, entry.username)
+                                                    },
+                                                )
+                                                if (i < entries.lastIndex) {
+                                                    HorizontalDivider(
+                                                        color = Color.White.copy(alpha = 0.05f),
+                                                        thickness = 0.5.dp,
+                                                        modifier = Modifier.padding(start = 18.dp),
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -4185,75 +4566,55 @@ private fun ModerationListRow(
     onReverse: () -> Unit,
 ) {
     val isBan = entry.type == "ban"
-    val tagColor = if (isBan) Color(0xFFFF5C5C) else Color(0xFFF5A623)
+    val tagColor = if (isBan) Color(0xFFFF453A) else Color(0xFFFF9F0A)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(fieldBg)
-            .border(1.dp, Color.White.copy(alpha = 0.06f), RoundedCornerShape(10.dp))
-            .padding(horizontal = 10.dp, vertical = 8.dp),
+            .height(56.dp)
+            .padding(horizontal = 18.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        // Type tag
+        // Type dot
         Box(
             modifier = Modifier
-                .clip(RoundedCornerShape(6.dp))
-                .background(tagColor.copy(alpha = 0.18f))
-                .border(1.dp, tagColor.copy(alpha = 0.45f), RoundedCornerShape(6.dp))
-                .padding(horizontal = 6.dp, vertical = 2.dp),
-        ) {
-            Text(
-                if (isBan) "BAN" else "MUTE",
-                color = tagColor,
-                fontSize = 9.sp,
-                fontWeight = FontWeight.Bold,
-            )
-        }
+                .size(8.dp)
+                .clip(CircleShape)
+                .background(tagColor),
+        )
         Column(Modifier.weight(1f)) {
             Text(
                 entry.username.ifBlank { "User" },
                 color = Color.White,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Medium,
+                letterSpacing = (-0.2).sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             val sub = buildString {
+                append(if (isBan) "Banned" else "Timed out")
                 if (!isBan && entry.until != null) {
                     val mins = ((entry.until - kotlinx.datetime.Clock.System.now().toEpochMilliseconds()) / 60000).toInt()
-                    append(if (mins > 0) "${mins}m left" else "expiring")
+                    append(" · ${if (mins > 0) "${mins}m left" else "expiring"}")
                 }
-                if (entry.reason.isNotBlank()) {
-                    if (isNotEmpty()) append(" · ")
-                    append(entry.reason)
-                }
+                if (entry.reason.isNotBlank()) append(" · ${entry.reason}")
             }
-            if (sub.isNotBlank()) {
-                Text(
-                    sub,
-                    color = Color.White.copy(alpha = 0.5f),
-                    fontSize = 11.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-        Box(
-            modifier = Modifier
-                .clip(RoundedCornerShape(8.dp))
-                .background(accent.copy(alpha = 0.16f))
-                .border(1.dp, accent.copy(alpha = 0.4f), RoundedCornerShape(8.dp))
-                .clickable(onClick = onReverse)
-                .padding(horizontal = 10.dp, vertical = 6.dp),
-        ) {
             Text(
-                if (isBan) "Unban" else "Untimeout",
-                color = Color.White,
-                fontSize = 11.5.sp,
-                fontWeight = FontWeight.SemiBold,
+                sub,
+                color = tagColor.copy(alpha = 0.70f),
+                fontSize = 12.sp,
+                letterSpacing = (-0.1).sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
+        Text(
+            if (isBan) "Unban" else "Untimeout",
+            color = accent,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier.clickable(onClick = onReverse),
+        )
     }
 }
