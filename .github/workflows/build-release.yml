@@ -140,7 +140,9 @@ jobs:
             -PappBuildNumber="${{ needs.resolve-version.outputs.build_num }}" \
             -PcrashReporterUrl="$CRASH_REPORTER_URL" \
             -PcrashReporterAppName="$CRASH_REPORTER_APP_NAME" \
-            -PcrashReporterApiKey="$CRASH_REPORTER_API_KEY"
+            -PcrashReporterApiKey="$CRASH_REPORTER_API_KEY" \
+            -PfullAbi=true \
+            -PuniversalApk=true
 
       - name: Collect Android Phone + TV APKs
         run: |

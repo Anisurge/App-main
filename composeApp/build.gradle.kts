@@ -319,17 +319,20 @@ android {
 
     // ── APK size ──────────────────────────────────────────────────────────
     // Native player stack (libmpv + RxFFmpeg/ffmpeg) is ~38MB per ABI.
-    //   arm64-only APK     ≈ 50–55MB   ← default / ship this
+    //   arm64-only APK     ≈ 50–55MB
     //   "slim" universal   ≈ 100–110MB ← arm64 + armeabi-v7a (no x86)
     //   full universal     ≈ 180–200MB ← arm64 + v7a + x86_64 (3 copies of natives)
     // There is no free lunch: a true multi-arch APK must carry every .so set.
-    // Prefer arm64 APKs, or Play App Bundle (AAB) so Google serves one ABI per device.
+    // Prefer arm64 APKs for sideloading, or Play App Bundle (AAB) so Google serves one ABI per device.
     //
-    // Defaults: arm64 only.
-    //   -PfullAbi=true              → also build v7a + x86_64 split APKs
-    //   -PuniversalApk=true         → also emit one multi-ABI APK (slim = arm64+v7a)
-    //   -PuniversalApk=true -PfullAbi=true → fat universal with x86_64 too (~190MB)
-    // TV: ./gradlew :composeApp:assembleTvRelease → anisurgex-tv-arm64-v8a-release.apk
+    // CI default (build-release.yml): -PfullAbi=true -PuniversalApk=true
+    //   → produces arm64-v8a + armeabi-v7a + x86_64 split APKs + universal APK for both phone and TV.
+    //   -PfullAbi=true              → split APKs: arm64 + v7a + x86_64 (no universal)
+    //   -PuniversalApk=true         → slim universal APK: arm64 + v7a (no x86_64)
+    //   -PuniversalApk=true -PfullAbi=true → fat universal + 3 split APKs (~190MB universal)
+    //   (default, no flags)         → arm64-v8a only
+    // Phone:  ./gradlew :composeApp:assemblePhoneRelease -PfullAbi=true -PuniversalApk=true
+    // TV:     ./gradlew :composeApp:assembleTvRelease -PfullAbi=true -PuniversalApk=true
     splits {
         abi {
             isEnable = true
