@@ -139,19 +139,15 @@ class InfoService(
         val normalizedServer = server.lowercase().removeSuffix("-dub").removeSuffix(":dub")
         // flix JWT is IP-bound — without a public IP the master.m3u8 spins forever in-player.
         val flixIp = if (normalizedServer == "flix" || normalizedServer == "flix-if") {
-            resolveFlixClientIp(forceRefresh = false)
+            resolveFlixClientIp(forceRefresh = false) ?: "0.0.0.0"
         } else {
             null
         }
         if (normalizedServer.startsWith("flix")) {
             println(
-                "[InfoService] flix using clientIp=${flixIp ?: "(null)"} for anilistId=$anilistId " +
-                    "ep=$episodeNumber source=$normalizedServer (public IP required for token binding)",
+                "[InfoService] flix using clientIp=${flixIp ?: "0.0.0.0"} for anilistId=$anilistId " +
+                    "ep=$episodeNumber source=$normalizedServer",
             )
-            if (flixIp.isNullOrBlank()) {
-                println("[InfoService] flix aborted — could not resolve public IP")
-                return null
-            }
         }
         val cacheKey = buildString {
             append(anilistId)
@@ -200,14 +196,16 @@ class InfoService(
         }
 
         return try {
-            val response = httpClient.get(AppComponent.STREAMING_URL) {
-                parameter("action", "batch_scrape")
-                parameter("anilistId", anilistId)
-                parameter("episode", episodeNumber)
-                parameter("source", normalizedServer)
-                flixIp?.let { parameter("ip", it) }
-            }
-            response.body<BatchScrapeResponse>().also { body ->
+            kotlinx.coroutines.withTimeoutOrNull(10_000L) {
+                val response = httpClient.get(AppComponent.STREAMING_URL) {
+                    parameter("action", "batch_scrape")
+                    parameter("anilistId", anilistId)
+                    parameter("episode", episodeNumber)
+                    parameter("source", normalizedServer)
+                    parameter("ip", flixIp ?: "0.0.0.0")
+                }
+                response.body<BatchScrapeResponse>()
+            }?.also { body ->
                 cacheVideoStream(cacheKey, body)
                 val subCount = body.sub?.streams?.size ?: 0
                 val dubCount = body.dub?.streams?.size ?: 0

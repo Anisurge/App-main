@@ -130,8 +130,7 @@ fun orderSelectableServerIds(
     val expandedSet = expandedIdsList.toSet()
     if (savedPriority.isEmpty()) {
         val priority = mutableListOf<String>()
-        for (baseId in defaultBaseOrder) {
-            val s = catalog.find { it.id == baseId } ?: continue
+        for (s in catalog) {
             when (s.type) {
                 "sub_dub" -> {
                     priority.add(s.id)
@@ -180,12 +179,12 @@ fun orderSelectableServerIds(
 /** Default catalog matches live GET /api/v1/streaming/servers order.
  *  Legacy/deprecated servers kept at end for offline fallback.
  *  one `source` id per provider; batch_scrape returns both `sub` and `dub`. */
-/** Built-in default MPV source: client-native MegaPlay resolve first, scraper fallback. */
-val BUILTIN_DEFAULT_STREAM_SOURCE_ID = "anikoto-m3"
+/** Built-in default MPV source: flix direct API first. */
+val BUILTIN_DEFAULT_STREAM_SOURCE_ID = "flix"
 
 val FALLBACK_SERVERS = listOf(
-    // Inbuilt default — always merged even if site catalog omits it (ServerRepository localOnlyServers).
-    ServerInfo(id = BUILTIN_DEFAULT_STREAM_SOURCE_ID, label = "Anikoto-M3", type = "sub_dub", active = true),
+    ServerInfo(id = "flix", label = "Flix", type = "sub_dub", active = true),
+    ServerInfo(id = "anikoto-m3", label = "Anikoto-M3", type = "sub_dub", active = true),
     ServerInfo(id = "aniko-sc", label = "Aniko-stream", type = "sub_dub", active = true),
     ServerInfo(id = "miruro", label = "Miruro", type = "sub_dub", active = true),
     ServerInfo(id = "anikage", label = "Anikage", type = "sub_dub", active = true),
@@ -207,6 +206,5 @@ val FALLBACK_SERVERS = listOf(
     ),  // embed/iframe version
     // Legacy / deprecated servers (kept for offline fallback)
     ServerInfo(id = "zen", label = "Zen", type = "sub_dub", active = true),
-    ServerInfo(id = "flix", label = "Flix", type = "sub_dub", active = true),
     ServerInfo(id = "zen2", label = "Zen-2", type = "sub_dub", active = false),
 )

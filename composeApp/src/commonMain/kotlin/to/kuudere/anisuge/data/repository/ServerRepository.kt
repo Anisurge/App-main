@@ -23,6 +23,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import com.r3ap3redit.anisurgex.AppComponent
 import com.r3ap3redit.anisurgex.data.models.FALLBACK_SERVERS
+import com.r3ap3redit.anisurgex.data.models.PlayerType
 import com.r3ap3redit.anisurgex.data.models.ServerInfo
 import com.r3ap3redit.anisurgex.data.models.collapseToBaseServerPriority
 import com.r3ap3redit.anisurgex.data.models.expandForSelection
@@ -53,7 +54,7 @@ class ServerRepository(
         // anikoto-m3 / aniko-sc / miruro often return empty → sequential failovers waste 10–30s
         // before anikage (which works) is even tried.
         val DEFAULT_STREAM_SOURCE_ORDER = listOf(
-            "anikage", "anitaku", "anitaku-1", "anitaku-2", "anidb", "allmanga",
+            "flix", "anikage", "anitaku", "anitaku-1", "anitaku-2", "anidb", "allmanga",
             "suzu", "miruro", "anikoto-m3", "aniko-sc", "megaplay", "anikoto", "flix-if",
         )
 
@@ -69,14 +70,7 @@ class ServerRepository(
             val collapsedPriority = savedPriority.collapseToBaseServerPriority()
             val serverIds = servers.map { it.id }.toSet()
             val order = if (collapsedPriority.isEmpty()) {
-                val priority = mutableListOf<String>()
-                for (baseId in DEFAULT_STREAM_SOURCE_ORDER) {
-                    if (baseId in serverIds) priority.add(baseId)
-                }
-                for (id in servers.map { it.id }) {
-                    if (id !in priority) priority.add(id)
-                }
-                priority
+                servers.map { it.id }
             } else {
                 val result = collapsedPriority.filter { it in serverIds }.toMutableList()
                 for (id in servers.map { it.id }) {
@@ -142,9 +136,10 @@ class ServerRepository(
             .filter { it.active }
             .associateBy { it.id.lowercase() }
         val mergedApiServers = apiServers.map { server ->
-            val label = overrides[server.id] ?: localByLowerId[server.id.lowercase()]?.label ?: server.label
+            val apiLabel = server.label.ifBlank { localByLowerId[server.id.lowercase()]?.label } ?: server.label
+            val label = overrides[server.id] ?: apiLabel
             localByLowerId[server.id.lowercase()]?.let { local ->
-                server.copy(label = label, type = local.type, playerType = local.playerType)
+                server.copy(label = label, type = if (server.type.isNotBlank()) server.type else local.type, playerType = if (server.playerType != PlayerType.MPV) server.playerType else local.playerType)
             } ?: server.copy(label = label)
         }
         val apiIds = mergedApiServers.map { it.id.lowercase() }.toSet()

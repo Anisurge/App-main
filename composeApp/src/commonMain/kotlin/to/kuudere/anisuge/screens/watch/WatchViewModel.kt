@@ -941,17 +941,19 @@ class WatchViewModel(
             val scrapeSource = apiSource
             val watchMalId = currState.episodeData?.malId
                 ?: currState.episodeData?.anime?.malId
-            val response = infoService.getVideoStream(
-                anilistId = anilistId,
-                episodeNumber = episodeNum,
-                server = scrapeSource,
-                malId = watchMalId,
-            )
+            val response = kotlinx.coroutines.withTimeoutOrNull(10_000L) {
+                infoService.getVideoStream(
+                    anilistId = anilistId,
+                    episodeNumber = episodeNum,
+                    server = scrapeSource,
+                    malId = watchMalId,
+                )
+            }
 
             if (!coroutineContext.isActive || generation != streamLoadGeneration) return
 
             if (response == null) {
-                println("[WatchVM] getVideoStream returned NULL server=$serverName apiSource=$scrapeSource anilistId=$anilistId ep=$episodeNum")
+                println("[WatchVM] getVideoStream returned NULL or timed out (>10s) server=$serverName apiSource=$scrapeSource anilistId=$anilistId ep=$episodeNum")
                 if (generation == streamLoadGeneration) {
                     _uiState.update { it.copy(isLoadingVideo = false, loadingMessage = null) }
                     maybeAutoFailoverAfterStreamMiss(serverName)
