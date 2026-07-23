@@ -168,36 +168,42 @@ private fun deepLinkChatLog(message: String) {
     println("[AnisurgeDeepLink] chat $message")
 }
 
-// ── Messaging palette (reference: soft Gemini/Messages bubbles + wallpaper) ─
-private val ChatBg = Color(0xFF0A0E18)
-private val ChatBgMid = Color(0xFF0E1524)
-private val ChatBgDeep = Color(0xFF080C14)
-private val ChatSurface = Color(0xFF141C2C)
-private val ChatSurfaceElevated = Color(0xFF1A2438)
-private val ChatComposerBar = Color(0xCC0C121E) // translucent so wallpaper peeks
-/** Outgoing — deep slate (right-side, reference-style) */
-private val ChatBubbleMine = Color(0xFF3A4258)
-private val ChatBubbleMineDeep = Color(0xFF2E3548)
-/** Incoming — soft messenger blue-violet */
+// ── Messaging palette — Talkior-inspired: art dominates, bubbles are ghost-thin ─
+private val ChatBg = Color(0xFF000000)
+private val ChatBgMid = Color(0xFF010408)
+private val ChatBgDeep = Color(0xFF000000)
+private val ChatSurface = Color(0x22000000)         // nearly transparent — art shows through everything
+private val ChatSurfaceElevated = Color(0x55000000)  // sheets only
+private val ChatComposerBar = Color(0xCC000000)      // composer bottom strip
+/** Outgoing — very dark translucent ghost bubble */
+private val ChatBubbleMine = Color(0xAA000000)       // near-black @ 67%
+private val ChatBubbleMineDeep = Color(0x88000000)
+private val ChatBubbleMineGlass = Brush.verticalGradient(
+    listOf(Color(0xBB0D1220), Color(0x99080E1A))
+)
+/** Incoming — ultra-light frosted translucent teal-indigo */
 private val ChatBubbleOther = Color(0xFF4F63D8)
-private val ChatBubbleOtherSoft = Color(0xFF5B6FE0)
-private val ChatBrand = Color(0xFF6B7CF0)
-private val ChatBrandDeep = Color(0xFF4F63D8)
-private val ChatHairline = Color.White.copy(alpha = 0.09f)
+private val ChatBubbleOtherSoft = Color(0x88203058)  // very translucent
+private val ChatBubbleOtherGlass = Brush.verticalGradient(
+    listOf(Color(0x991B2B54), Color(0x77162244))
+)
+private val ChatBrand = Color(0xFF8B9CF8)
+private val ChatBrandDeep = Color(0xFF5B6FE0)
+private val ChatHairline = Color.White.copy(alpha = 0.08f)
 private val ChatOnline = Color(0xFF34C759)
 private val ChatConnecting = Color(0xFFFFD60A)
 private val ChatOffline = Color(0xFF8E8E93)
 private val ChatError = Color(0xFFFF453A)
 private val ChatProGold = Color(0xFFFFD60A)
 private val ChatStaffBlue = Color(0xFF64D2FF)
-private val ChatLabel = Color.White.copy(alpha = 0.96f)
-private val ChatSecondary = Color.White.copy(alpha = 0.55f)
-private val ChatIconCircle = Color.White.copy(alpha = 0.10f)
-/** Thin edge insets — avoid the big left/right dead zones. */
+private val ChatLabel = Color.White.copy(alpha = 0.97f)
+private val ChatSecondary = Color.White.copy(alpha = 0.60f)
+private val ChatIconCircle = Color(0x55000000)
+/** Side padding */
 private val ChatListSidePad = 6.dp
 private val ChatRowSidePad = 6.dp
-/** Bubble corner radius — full soft pill (reference) */
-private val ChatBubbleRadius = 20.dp
+/** Bubble corner radius — full pill */
+private val ChatBubbleRadius = 22.dp
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -966,7 +972,7 @@ fun LiveChatScreen(
                                 }
                             }
 
-                            // ── Composer zone — liquid glass pill over wallpaper ──
+                            // ── Composer zone — barely-there gradient so art shows through ──
                             Column(
                                 Modifier
                                     .fillMaxWidth()
@@ -974,8 +980,8 @@ fun LiveChatScreen(
                                         Brush.verticalGradient(
                                             listOf(
                                                 Color.Transparent,
-                                                ChatBgDeep.copy(alpha = 0.28f),
-                                                ChatBgDeep.copy(alpha = 0.50f),
+                                                Color.Black.copy(alpha = 0.40f),
+                                                Color.Black.copy(alpha = 0.65f),
                                             ),
                                         ),
                                     )
@@ -1102,8 +1108,8 @@ fun LiveChatScreen(
                                     ) {
                                         if (state.draft.isEmpty()) {
                                             Text(
-                                                if (state.replyingTo != null) "Reply…" else "Your message",
-                                                color = Color.White.copy(alpha = 0.32f),
+                                                if (state.replyingTo != null) "Reply…" else "Message community…",
+                                                color = Color.White.copy(alpha = 0.30f),
                                                 fontSize = 15.sp,
                                             )
                                         }
@@ -1213,124 +1219,133 @@ private fun LiveChatTopBar(
         LiveChatConnectionState.Error -> "Reconnecting"
     }
 
-    // Soft floating toolbar — circular icon chips (Image 2 style)
-    Column(
-        Modifier
+    // ── Clean minimal top bar — inspired design: back + avatar + name/status + icons ──
+    Box(
+        modifier = Modifier
             .fillMaxWidth()
-            .statusBarsPadding(),
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        Color.Black.copy(alpha = 0.75f),
+                        Color.Black.copy(alpha = 0.45f),
+                        Color.Transparent,
+                    )
+                )
+            )
+            .statusBarsPadding()
+            .padding(
+                start = if (isDesktopPlatform) 14.dp else 12.dp,
+                end = if (isDesktopPlatform) 10.dp else 10.dp,
+                top = 10.dp,
+                bottom = 14.dp,
+            ),
     ) {
-        if (isDesktopPlatform) {
-            Spacer(Modifier.fillMaxWidth().height(8.dp))
-        }
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(ChatSurface.copy(alpha = if (isDesktopPlatform) 0.55f else 0.48f))
-                .padding(
-                    start = if (isDesktopPlatform) 12.dp else 10.dp,
-                    end = if (isDesktopPlatform) 8.dp else 10.dp,
-                    top = 10.dp,
-                    bottom = 10.dp,
-                ),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(0.dp),
         ) {
-            ChatCircleIconButton(
-                onClick = onBack,
+            // Back arrow — compact icon, no circle frame
+            Icon(
+                Icons.AutoMirrored.Filled.ArrowBack,
                 contentDescription = "Back",
+                tint = Color.White,
+                modifier = Modifier
+                    .size(22.dp)
+                    .clickable(onClick = onBack),
+            )
+            Spacer(Modifier.width(14.dp))
+            // Avatar circle — small (34dp) to keep header lean
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(
+                        Brush.radialGradient(
+                            listOf(Color(0xFF8B9CF8), Color(0xFF4F63D8))
+                        )
+                    )
+                    .border(1.dp, Color.White.copy(alpha = 0.35f), CircleShape),
+                contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = null,
-                    tint = ChatLabel,
-                    modifier = Modifier.size(18.dp),
+                Text(
+                    "A",
+                    color = Color.White,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
                 )
             }
             Spacer(Modifier.width(10.dp))
+            // Name + status inline — grows to fill available space
             Column(
-                Modifier
-                    .weight(1f)
-                    .padding(end = 8.dp),
-                horizontalAlignment = if (isDesktopPlatform) Alignment.Start else Alignment.CenterHorizontally,
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.Center,
             ) {
                 Text(
                     roomName,
-                    color = ChatLabel,
-                    fontSize = 17.sp,
+                    color = Color.White,
+                    fontSize = 15.sp,
                     fontWeight = FontWeight.SemiBold,
-                    letterSpacing = (-0.25).sp,
+                    letterSpacing = (-0.2).sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.padding(top = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Box(
                         Modifier
-                            .size(7.dp)
+                            .size(5.dp)
                             .clip(CircleShape)
                             .background(statusColor),
                     )
                     Text(
                         statusLabel,
-                        color = ChatSecondary,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
+                        color = Color.White.copy(alpha = 0.70f),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Normal,
                     )
                 }
             }
+            // Bell icon — plain, no circle frame
             Box {
-                ChatCircleIconButton(
-                    onClick = onAnnouncementsClick,
+                Icon(
+                    Icons.Default.Notifications,
                     contentDescription = "Announcements",
-                ) {
-                    Icon(
-                        Icons.Default.Notifications,
-                        contentDescription = null,
-                        tint = ChatSecondary,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
+                    tint = Color.White.copy(alpha = 0.80f),
+                    modifier = Modifier
+                        .size(22.dp)
+                        .clickable(onClick = onAnnouncementsClick),
+                )
                 if (announcementUnreadCount > 0) {
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
-                            .padding(top = 2.dp, end = 2.dp)
-                            .size(9.dp)
+                            .size(7.dp)
                             .clip(CircleShape)
                             .background(ChatError)
-                            .border(1.5.dp, ChatSurface, CircleShape),
+                            .border(1.dp, Color.Black.copy(alpha = 0.5f), CircleShape),
                     )
                 }
             }
             if (isStaff) {
-                Spacer(Modifier.width(6.dp))
-                ChatCircleIconButton(
-                    onClick = onStaffAdminClick,
+                Spacer(Modifier.width(16.dp))
+                Icon(
+                    Icons.Default.Security,
                     contentDescription = "Staff admin",
-                ) {
-                    Icon(
-                        Icons.Default.Security,
-                        contentDescription = null,
-                        tint = ChatProGold,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
+                    tint = ChatProGold,
+                    modifier = Modifier
+                        .size(20.dp)
+                        .clickable(onClick = onStaffAdminClick),
+                )
             }
             if (isDesktopPlatform) {
-                Spacer(Modifier.width(4.dp))
+                Spacer(Modifier.width(12.dp))
                 com.r3ap3redit.anisurgex.platform.WindowManagementButtons(
                     onClose = onExit,
                 )
             }
         }
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(1.dp)
-                .background(ChatHairline),
-        )
     }
 }
 
@@ -1355,25 +1370,26 @@ private fun ChatCircleIconButton(
 
 @Composable
 private fun LiveChatBackground(desktop: Boolean = false) {
-    // Full wallpaper again — scrim only (not opaque navy that hid chat_bg).
+    // Full-bleed wallpaper — light scrim only at bottom for readability.
     Box(Modifier.fillMaxSize()) {
         Image(
             painter = painterResource(Res.drawable.chat_bg),
             contentDescription = null,
             modifier = Modifier.fillMaxSize(),
             contentScale = ContentScale.Crop,
-            alpha = if (desktop) 0.72f else 0.62f,
+            alpha = 1.0f,
         )
-        // Readable text scrim — keeps wallpaper visible (user asked to restore bg).
+        // Slightly more scrim than before — art still dominant but bubbles more readable
         Box(
             Modifier
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
-                        colors = listOf(
-                            ChatBg.copy(alpha = if (desktop) 0.55f else 0.62f),
-                            ChatBgMid.copy(alpha = if (desktop) 0.48f else 0.55f),
-                            ChatBgDeep.copy(alpha = if (desktop) 0.68f else 0.72f),
+                        colorStops = arrayOf(
+                            0.0f to Color.Black.copy(alpha = 0.10f),
+                            0.35f to Color.Black.copy(alpha = 0.08f),
+                            0.65f to Color.Black.copy(alpha = 0.25f),
+                            1.0f to Color.Black.copy(alpha = 0.68f),
                         ),
                     ),
                 ),
@@ -1536,28 +1552,62 @@ private fun PinnedMessageBanner(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // Premium glass card — pin icon + left accent bar + truncated body
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(Color.White.copy(alpha = 0.06f))
-            .border(0.5.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(16.dp))
+            .background(
+                Brush.horizontalGradient(
+                    listOf(
+                        Color(0xFF818CF8).copy(alpha = 0.16f),
+                        Color.White.copy(alpha = 0.05f),
+                    )
+                )
+            )
+            .border(
+                1.dp,
+                Brush.horizontalGradient(
+                    listOf(
+                        Color(0xFF818CF8).copy(alpha = 0.42f),
+                        Color.White.copy(alpha = 0.08f),
+                    )
+                ),
+                RoundedCornerShape(16.dp),
+            )
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(start = 0.dp, end = 8.dp, top = 0.dp, bottom = 0.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(
-            Icons.Default.PushPin,
-            contentDescription = null,
-            tint = ChatSecondary,
-            modifier = Modifier.size(13.dp),
+        // Left accent bar
+        Box(
+            Modifier
+                .width(3.dp)
+                .height(48.dp)
+                .clip(RoundedCornerShape(topStart = 16.dp, bottomStart = 16.dp))
+                .background(Color(0xFF818CF8)),
         )
         Spacer(Modifier.width(10.dp))
-        Column(modifier = Modifier.weight(1f)) {
+        Box(
+            Modifier
+                .size(28.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(Color(0xFF818CF8).copy(alpha = 0.18f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                Icons.Default.PushPin,
+                contentDescription = null,
+                tint = Color(0xFFA5B4FC),
+                modifier = Modifier.size(14.dp),
+            )
+        }
+        Spacer(Modifier.width(10.dp))
+        Column(modifier = Modifier.weight(1f).padding(vertical = 10.dp)) {
             Text(
                 text = "Pinned · ${pinned.username}",
-                color = ChatSecondary,
+                color = Color(0xFFA5B4FC),
                 fontSize = 11.sp,
-                fontWeight = FontWeight.Medium,
+                fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -1591,7 +1641,7 @@ private fun PinnedMessageBanner(
             ) {
                 Text(
                     "Hide",
-                    color = ChatSecondary,
+                    color = Color(0xFFA5B4FC),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
                 )
@@ -1825,15 +1875,25 @@ private fun ChatMessageRow(
                             bottomEnd = r,
                         )
                     }
-                    // Incoming = soft blue; outgoing = deep slate (reference Image 157)
+                    // Ghost bubbles — very thin translucent, art bleeds through
                     val bubbleCardModifier = if (isMine) {
                         Modifier
                             .clip(bubbleShape)
-                            .background(ChatBubbleMine)
+                            .background(Color(0xAA0A1020))
+                            .border(
+                                0.5.dp,
+                                Color.White.copy(alpha = 0.12f),
+                                bubbleShape,
+                            )
                     } else {
                         Modifier
                             .clip(bubbleShape)
-                            .background(ChatBubbleOtherSoft)
+                            .background(Color(0x991B2B54))
+                            .border(
+                                0.5.dp,
+                                Color.White.copy(alpha = 0.14f),
+                                bubbleShape,
+                            )
                     }
                     val finalBubbleCardModifier = if (canOpenOptions) {
                         bubbleCardModifier
