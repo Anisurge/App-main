@@ -319,27 +319,31 @@ android {
 
     // ── APK size ──────────────────────────────────────────────────────────
     // Native player stack (libmpv + RxFFmpeg/ffmpeg) is ~38MB per ABI.
-    //   arm64-only APK     ≈ 50–55MB
+    //   arm64-only APK     ≈ 50–55MB   ← -Parm64Only=true (fast local/debug)
     //   "slim" universal   ≈ 100–110MB ← arm64 + armeabi-v7a (no x86)
     //   full universal     ≈ 180–200MB ← arm64 + v7a + x86_64 (3 copies of natives)
     // There is no free lunch: a true multi-arch APK must carry every .so set.
     // Prefer arm64 APKs for sideloading, or Play App Bundle (AAB) so Google serves one ABI per device.
     //
-    // CI default (build-release.yml): -PfullAbi=true -PuniversalApk=true
-    //   → produces arm64-v8a + armeabi-v7a + x86_64 split APKs + universal APK for both phone and TV.
-    //   -PfullAbi=true              → split APKs: arm64 + v7a + x86_64 (no universal)
-    //   -PuniversalApk=true         → slim universal APK: arm64 + v7a (no x86_64)
-    //   -PuniversalApk=true -PfullAbi=true → fat universal + 3 split APKs (~190MB universal)
-    //   (default, no flags)         → arm64-v8a only
-    // Phone:  ./gradlew :composeApp:assemblePhoneRelease -PfullAbi=true -PuniversalApk=true
-    // TV:     ./gradlew :composeApp:assembleTvRelease -PfullAbi=true -PuniversalApk=true
+    // Default (release / CI / build.sh): arm64-v8a + armeabi-v7a + x86_64 split APKs + universal.
+    //   -Parm64Only=true            → arm64-v8a only (~50MB, faster local builds)
+    //   -PfullAbi=false             → skip v7a/x86_64 splits (pair with universalApk as needed)
+    //   -PuniversalApk=false        → no universal APK (splits only when fullAbi)
+    //   -PuniversalApk=true -PfullAbi=false → slim universal: arm64 + v7a only
+    // Phone:  ./gradlew :composeApp:assemblePhoneRelease
+    // TV:     ./gradlew :composeApp:assembleTvRelease
     splits {
         abi {
             isEnable = true
             reset()
-            val fullAbi = project.findProperty("fullAbi")?.toString()?.toBoolean() == true
-            val wantUniversal = project.findProperty("universalApk")?.toString()?.toBoolean() == true
+            val arm64Only = project.findProperty("arm64Only")?.toString()?.toBoolean() == true
+            // Default true so release builds ship all ABIs again (was gated behind flags).
+            val fullAbi = !arm64Only &&
+                project.findProperty("fullAbi")?.toString()?.toBoolean() != false
+            val wantUniversal = !arm64Only &&
+                project.findProperty("universalApk")?.toString()?.toBoolean() != false
             when {
+                arm64Only -> include("arm64-v8a")
                 // Fat universal (emulators + all phones) — large on purpose
                 wantUniversal && fullAbi -> include("arm64-v8a", "armeabi-v7a", "x86_64")
                 // Slim universal: real phones only (skip x86_64 emulator ABI)

@@ -46,9 +46,13 @@ if [[ "$OSTYPE" == "darwin"* ]]; then
     BUILD_TASKS="$BUILD_TASKS packageDistributionForCurrentOS"
 fi
 
+# Multi-ABI Android APKs: arm64-v8a + armeabi-v7a + x86_64 splits + universal
+# (composeApp defaults to full multi-ABI; flags kept explicit for clarity)
 ./gradlew $BUILD_TASKS --no-daemon \
     -PappVersion="$VERSION_NAME" \
     -PappBuildNumber="$BUILD_NUMBER" \
+    -PfullAbi=true \
+    -PuniversalApk=true \
     $WIN_SIGNING_ARGS
 
 echo "----------------------------------------------------"
