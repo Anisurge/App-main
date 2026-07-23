@@ -649,17 +649,15 @@ actual fun WebViewVideoPlayerSurface(
                 }
             }
 
-            if (shouldLoadDirectly || isFlixIf) {
+            if (shouldLoadDirectly) {
                 Log.d(TAG, "loading webview url=$embedUrl")
                 loadUrl(embedUrl)
             } else {
-                // Megaplay only works when embedded as an iframe. Keep the iframe markup
-                // exactly like the provider expects and use our own neutral parent origin.
-                val exactIframe = "<iframe src=\"${htmlAttrEscape(embedUrl)}\" width=\"100%\" height=\"100%\" frameborder=\"0\" scrolling=\"no\" allow=\"autoplay; fullscreen\" allowfullscreen></iframe>"
+                val baseUrl = if (isFlixIf) "https://flixcloud.cc/" else "https://anisurge.local/"
                 val html = iframeShellHtml(embedUrl)
-                Log.d(TAG, "loading iframe shell exact=$exactIframe")
+                Log.d(TAG, "loading iframe shell baseUrl=$baseUrl embedUrl=$embedUrl")
                 loadDataWithBaseURL(
-                    "https://anisurge.local/",
+                    baseUrl,
                     html,
                     "text/html",
                     "UTF-8",

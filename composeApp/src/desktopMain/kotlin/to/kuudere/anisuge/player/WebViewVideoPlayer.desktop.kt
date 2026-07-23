@@ -23,6 +23,16 @@ import androidx.compose.ui.unit.dp
  * WatchViewModel already auto-skips WEBVIEW servers on desktop and fails over to MPV sources.
  * This surface is a last-resort guard if an embed URL still reaches the UI.
  */
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import java.awt.Desktop
+import java.net.URI
+
 @Composable
 actual fun WebViewVideoPlayerSurface(
     embedUrl: String,
@@ -37,9 +47,51 @@ actual fun WebViewVideoPlayerSurface(
         state.error = null
     }
 
+    val host = remember(embedUrl) {
+        runCatching { URI(embedUrl).host?.removePrefix("www.") }.getOrNull() ?: "Embed Server"
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Color.Black),
-    )
+            .background(Color(0xFF0D0E12)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            modifier = Modifier
+                .padding(24.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(Color.White.copy(alpha = 0.07f))
+                .padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Text(
+                text = "External Iframe Stream ($host)",
+                color = Color.White,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                text = embedUrl,
+                color = Color.White.copy(alpha = 0.6f),
+                fontSize = 12.sp,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+            )
+            Button(
+                onClick = {
+                    runCatching {
+                        if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)) {
+                            Desktop.getDesktop().browse(URI(embedUrl))
+                        }
+                    }
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF6366F1)),
+                shape = RoundedCornerShape(8.dp),
+            ) {
+                Text("Open Stream in Browser", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
 }

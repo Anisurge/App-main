@@ -844,8 +844,8 @@ class WatchViewModel(
                 if (!coroutineContext.isActive || generation != streamLoadGeneration) return
                 val streamSection = if (isDub) response?.dub else response?.sub
                     ?: response?.sub ?: response?.dub
-                val isFlixServer = apiSource.contains("flix", ignoreCase = true) || serverName.contains("flix", ignoreCase = true)
-                val direct = if (isFlixServer) emptyList() else streamSection?.streams.orEmpty().filter { stream ->
+                val isFlixIfOnly = serverName.equals("flix-if", ignoreCase = true)
+                val direct = if (isFlixIfOnly) emptyList() else streamSection?.streams.orEmpty().filter { stream ->
                     isDirectPlayableMediaUrl(stream.url)
                 }
                 if (direct.isNotEmpty()) {
