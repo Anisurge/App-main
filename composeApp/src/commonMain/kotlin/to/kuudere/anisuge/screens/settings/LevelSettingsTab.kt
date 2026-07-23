@@ -448,8 +448,8 @@ private fun LeaderboardCard(
     isLoading: Boolean,
     currentUserId: String?,
 ) {
-    var selectedFilter by remember { mutableStateOf("Global XP") }
-    val filters = remember { listOf("Global XP", "Daily Earned", "Level Ranks") }
+    var selectedFilter by remember { mutableStateOf("Top Members") }
+    val filters = remember { listOf("Top Members", "Gem Elite") }
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -459,14 +459,14 @@ private fun LeaderboardCard(
         Column(modifier = Modifier.padding(18.dp)) {
             // Header Bar with Title + Info
             Row(
-                modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         modifier = Modifier
-                            .size(38.dp)
+                            .size(40.dp)
                             .clip(CircleShape)
                             .background(GOLD_COLOR.copy(alpha = 0.18f)),
                         contentAlignment = Alignment.Center,
@@ -475,23 +475,23 @@ private fun LeaderboardCard(
                             Icons.Default.EmojiEvents,
                             contentDescription = null,
                             tint = GOLD_COLOR,
-                            modifier = Modifier.size(20.dp),
+                            modifier = Modifier.size(22.dp),
                         )
                     }
-                    Spacer(Modifier.width(10.dp))
+                    Spacer(Modifier.width(12.dp))
                     Column {
-                        Text("Leaderboard", color = TEXT, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                        Text("Top community members", color = MUTED, fontSize = 12.sp)
+                        Text("Leaderboard", color = TEXT, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("Top community members", color = MUTED, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                     }
                 }
             }
 
-            // Category Filter Pills (Matches inspiration top pills)
+            // Category Filter Pills (Matches Image 2 Middle Phone: Top Lumés | Gem Elite)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    .padding(bottom = 18.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 filters.forEach { filter ->
                     val isSelected = filter == selectedFilter
@@ -502,14 +502,14 @@ private fun LeaderboardCard(
                                 if (isSelected) Color(0xFFA3E635) else Color.White.copy(alpha = 0.08f)
                             )
                             .clickable { selectedFilter = filter }
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                            .padding(horizontal = 20.dp, vertical = 10.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             filter,
-                            color = if (isSelected) Color(0xFF0F172A) else TEXT,
-                            fontSize = 12.sp,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            color = if (isSelected) Color.Black else TEXT,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.ExtraBold,
                         )
                     }
                 }
@@ -537,7 +537,7 @@ private fun LeaderboardCard(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 12.dp),
+                            .padding(vertical = 14.dp),
                         horizontalArrangement = Arrangement.SpaceEvenly,
                         verticalAlignment = Alignment.Bottom,
                     ) {
@@ -547,7 +547,7 @@ private fun LeaderboardCard(
                                 entry = entry,
                                 rank = 2,
                                 badgeColor = Color(0xFF94A3B8),
-                                avatarSize = 62.dp,
+                                avatarSize = 64.dp,
                                 isMe = entry.userId == currentUserId,
                             )
                         }
@@ -557,7 +557,7 @@ private fun LeaderboardCard(
                             entry = top1,
                             rank = 1,
                             badgeColor = GOLD_COLOR,
-                            avatarSize = 78.dp,
+                            avatarSize = 82.dp,
                             isMe = top1.userId == currentUserId,
                         )
 
@@ -567,7 +567,7 @@ private fun LeaderboardCard(
                                 entry = entry,
                                 rank = 3,
                                 badgeColor = Color(0xFFF97316),
-                                avatarSize = 62.dp,
+                                avatarSize = 64.dp,
                                 isMe = entry.userId == currentUserId,
                             )
                         }
@@ -576,23 +576,23 @@ private fun LeaderboardCard(
                     Spacer(Modifier.height(16.dp))
                 }
 
-                // ── RANKINGS LIST (#4+) ──
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // ── RANKINGS LIST (#4+) (Matches Image 2 Middle Phone List Cards) ──
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     leaderboard.drop(3).take(17).forEach { entry ->
                         val isMe = entry.userId == currentUserId
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(if (isMe) XP_COLOR.copy(alpha = 0.15f) else Color.White.copy(alpha = 0.03f))
-                                .border(0.5.dp, if (isMe) XP_COLOR.copy(alpha = 0.4f) else Color.White.copy(alpha = 0.05f), RoundedCornerShape(16.dp))
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                                .clip(RoundedCornerShape(22.dp))
+                                .background(if (isMe) XP_COLOR.copy(alpha = 0.15f) else Color(0xFF14141F))
+                                .border(1.dp, if (isMe) XP_COLOR.copy(alpha = 0.4f) else Color.White.copy(alpha = 0.08f), RoundedCornerShape(22.dp))
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             // Avatar
                             Box(
                                 modifier = Modifier
-                                    .size(40.dp)
+                                    .size(44.dp)
                                     .clip(CircleShape)
                                     .background(Color.White.copy(alpha = 0.08f)),
                                 contentAlignment = Alignment.Center,
@@ -600,32 +600,39 @@ private fun LeaderboardCard(
                                 Text(
                                     (entry.username ?: "U").take(1).uppercase(),
                                     color = TEXT,
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.ExtraBold,
                                 )
                             }
-                            Spacer(Modifier.width(12.dp))
+                            Spacer(Modifier.width(14.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     entry.username ?: "User",
                                     color = if (isMe) XP_COLOR else TEXT,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.ExtraBold,
                                     maxLines = 1,
                                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                                 )
-                                Text(
-                                    "${formatXpShort(entry.xp)} XP · Level ${entry.level}",
-                                    color = GOLD_COLOR,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Medium,
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    modifier = Modifier.padding(top = 2.dp),
+                                ) {
+                                    Text(
+                                        "${formatXpShort(entry.xp)} XP · Level ${entry.level}",
+                                        color = GOLD_COLOR,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                    Text("✴️", fontSize = 11.sp)
+                                }
                             }
 
-                            // Rank Badge Pill on Right (Matches inspiration rank circle)
+                            // Rank Badge Pill on Right (Matches Image 2 rank circle pill)
                             Box(
                                 modifier = Modifier
-                                    .size(32.dp)
+                                    .size(34.dp)
                                     .clip(CircleShape)
                                     .background(Color.White.copy(alpha = 0.12f)),
                                 contentAlignment = Alignment.Center,
@@ -633,8 +640,8 @@ private fun LeaderboardCard(
                                 Text(
                                     "${entry.rank}",
                                     color = TEXT,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.ExtraBold,
                                 )
                             }
                         }
