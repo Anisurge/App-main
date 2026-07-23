@@ -787,12 +787,14 @@ class WatchViewModel(
         }
 
         val legacyDub = isDubSelectableServerId(serverName)
-        val apiSource = when {
+        val baseSource = when {
             serverName.endsWith("-dub", ignoreCase = true) -> serverName.dropLast(4)
             serverName.endsWith(":dub", ignoreCase = true) -> serverName.dropLast(4)
             else -> serverName
         }
+        val apiSource = if (baseSource.equals("flix-if", ignoreCase = true)) "flix" else baseSource
         val meta = serverRepository.getServerById(serverName)
+            ?: serverRepository.getServerById(baseSource)
             ?: serverRepository.getServerById(apiSource)
         val selectable = serverRepository.getSelectableServerInfo(serverName)
         val isMegaplay = apiSource.equals("megaplay", ignoreCase = true)
