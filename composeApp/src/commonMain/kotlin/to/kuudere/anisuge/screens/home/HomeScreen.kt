@@ -368,66 +368,39 @@ fun HomeScreen(
     BoxWithConstraints(Modifier.fillMaxSize().background(AppColors.background)) {
         val isDesktop = maxWidth >= 800.dp
 
-        Row(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize()) {
             if (isDesktop) {
-                AnisugSidebar(
-                    avatarUrl = homeState.userProfile?.effectiveAvatar,
-                    avatarFrameUrl = homeState.userProfile?.equippedFrameUrl,
-                    avatarOuterFrameUrl = homeState.userProfile?.equippedOuterFrameUrl,
-                    selectedTab = currentTab,
-                    isLiveChatSelected = showDesktopLiveChat,
-                    isLoggingOut = homeState.isLoggingOut,
-                    onTabSelect = { tab, nested ->
-                        showDesktopLiveChat = false
-                        switchTab(tab, nested)
-                    },
-                    onLiveChatClick = { showDesktopLiveChat = true },
-                    onAnnouncementsClick = onAnnouncementsClick,
-                    onGamesClick = onGamesClick,
-                    onAiChatClick = onAiChatClick,
-                    onW2gClick = onW2gClick,
-                    chatUnreadCount = chatUnreadCount,
-                    announcementUnreadCount = announcementUnreadCount,
-                    onLogout = {
-                        showLogoutConfirm = true
-                    },
-                )
-                Box(Modifier.width(1.dp).fillMaxHeight().background(AppColors.border))
-            }
-
-            if (isDesktop) {
-                Column(Modifier.weight(1f).fillMaxHeight()) {
-                    Box(Modifier.weight(1f).fillMaxWidth()) {
-                        if (showDesktopLiveChat) {
-                            LiveChatScreen(
-                                viewModel = liveChatViewModel,
-                                onBack = { showDesktopLiveChat = false },
-                                onSignIn = onLiveChatSignIn,
-                                onAction = onChatAction,
-                                announcementUnreadCount = announcementUnreadCount,
-                                onAnnouncementsClick = onAnnouncementsClick,
-                                onExit = onExit,
-                            )
-                        } else {
-                            AnimatedContent(
-                                targetState = currentTab,
-                                transitionSpec = {
-                                    (fadeIn(tween(220, easing = FastOutSlowInEasing)) + scaleIn(
-                                        initialScale = 0.985f,
-                                        animationSpec = tween(220, easing = FastOutSlowInEasing),
-                                    )).togetherWith(
-                                        fadeOut(tween(150, easing = FastOutSlowInEasing)) + scaleOut(
-                                            targetScale = 0.995f,
-                                            animationSpec = tween(150, easing = FastOutSlowInEasing),
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    if (showDesktopLiveChat) {
+                                LiveChatScreen(
+                                    viewModel = liveChatViewModel,
+                                    onBack = { showDesktopLiveChat = false },
+                                    onSignIn = onLiveChatSignIn,
+                                    onAction = onChatAction,
+                                    announcementUnreadCount = announcementUnreadCount,
+                                    onAnnouncementsClick = onAnnouncementsClick,
+                                    onExit = onExit,
+                                )
+                            } else {
+                                AnimatedContent(
+                                    targetState = currentTab,
+                                    transitionSpec = {
+                                        (fadeIn(tween(220, easing = FastOutSlowInEasing)) + scaleIn(
+                                            initialScale = 0.985f,
+                                            animationSpec = tween(220, easing = FastOutSlowInEasing),
+                                        )).togetherWith(
+                                            fadeOut(tween(150, easing = FastOutSlowInEasing)) + scaleOut(
+                                                targetScale = 0.995f,
+                                                animationSpec = tween(150, easing = FastOutSlowInEasing),
+                                            )
                                         )
-                                    )
-                                }
-                            ) { tab ->
-                                TabContent(
-                                    tab = tab,
-                                    homeState = homeState,
-                                    homeViewModel = homeViewModel,
-                                    searchViewModel = searchViewModel,
+                                    }
+                                ) { tab ->
+                                    TabContent(
+                                        tab = tab,
+                                        homeState = homeState,
+                                        homeViewModel = homeViewModel,
+                                        searchViewModel = searchViewModel,
                                     watchlistViewModel = watchlistViewModel,
                                     scheduleViewModel = scheduleViewModel,
                                     settingsViewModel = settingsViewModel,
@@ -452,7 +425,27 @@ fun HomeScreen(
                             }
                         }
                     }
-                }
+                // ─── Horizontal bottom dock (macOS/iOS style) ──────────────────
+                AnisugSidebar(
+                    avatarUrl = homeState.userProfile?.effectiveAvatar,
+                    avatarFrameUrl = homeState.userProfile?.equippedFrameUrl,
+                    avatarOuterFrameUrl = homeState.userProfile?.equippedOuterFrameUrl,
+                    selectedTab = currentTab,
+                    isLiveChatSelected = showDesktopLiveChat,
+                    isLoggingOut = homeState.isLoggingOut,
+                    onTabSelect = { tab, nested ->
+                        showDesktopLiveChat = false
+                        switchTab(tab, nested)
+                    },
+                    onLiveChatClick = { showDesktopLiveChat = true },
+                    onAnnouncementsClick = onAnnouncementsClick,
+                    onGamesClick = onGamesClick,
+                    onAiChatClick = onAiChatClick,
+                    onW2gClick = onW2gClick,
+                    chatUnreadCount = chatUnreadCount,
+                    announcementUnreadCount = announcementUnreadCount,
+                    onLogout = { showLogoutConfirm = true },
+                )
             } else {
                 // Mobile: Glass layout with overlapping bars
                 val density = LocalDensity.current
@@ -2935,6 +2928,219 @@ private fun SmallBadge(text: String, color: Color = Color.White) {
 
 // ── Sidebar (desktop Windows / Linux rail) ────────────────────────────────
 
+// ─── macOS-style horizontal floating dock (desktop) ─────────────────────────
+
+@Composable
+private fun AnisugBottomDock(
+    avatarUrl: String?,
+    avatarFrameUrl: String? = null,
+    avatarOuterFrameUrl: String? = null,
+    selectedTab: AnisugTab,
+    isLiveChatSelected: Boolean = false,
+    isLoggingOut: Boolean,
+    onTabSelect: (AnisugTab, SettingsTab?) -> Unit,
+    onLiveChatClick: () -> Unit,
+    onAnnouncementsClick: () -> Unit = {},
+    onGamesClick: () -> Unit = {},
+    onAiChatClick: () -> Unit = {},
+    onW2gClick: () -> Unit = {},
+    chatUnreadCount: Int = 0,
+    announcementUnreadCount: Int = 0,
+    onLogout: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    fun tabSelected(tab: AnisugTab) = !isLiveChatSelected && selectedTab == tab
+
+    val downloadTasks by DownloadManager.tasks.collectAsState()
+    val finishedDownloadCount = remember(downloadTasks) {
+        DownloadManager.countFinishedDownloads(downloadTasks)
+    }
+
+    data class DockEntry(
+        val selected: Boolean,
+        val icon: androidx.compose.ui.graphics.vector.ImageVector,
+        val label: String,
+        val badgeCount: Int = 0,
+        val badgeColor: Color = AppColors.accent,
+        val onClick: () -> Unit,
+    )
+
+    val entries = listOf(
+        DockEntry(tabSelected(AnisugTab.Home), Icons.Outlined.Home, "Home") {
+            onTabSelect(AnisugTab.Home, null)
+        },
+        DockEntry(tabSelected(AnisugTab.Search), Icons.Default.Search, "Search") {
+            onTabSelect(AnisugTab.Search, null)
+        },
+        DockEntry(tabSelected(AnisugTab.Bookmarks), Icons.Outlined.Bookmarks, "Watchlist") {
+            onTabSelect(AnisugTab.Bookmarks, null)
+        },
+        DockEntry(tabSelected(AnisugTab.Calendar), Icons.Outlined.CalendarToday, "Schedule") {
+            onTabSelect(AnisugTab.Calendar, null)
+        },
+        DockEntry(
+            tabSelected(AnisugTab.Downloads),
+            Icons.Outlined.Download,
+            "Downloads",
+            badgeCount = finishedDownloadCount,
+        ) { onTabSelect(AnisugTab.Downloads, null) },
+        DockEntry(
+            isLiveChatSelected,
+            Icons.Default.ChatBubbleOutline,
+            "Chat",
+            badgeCount = chatUnreadCount,
+            badgeColor = Color(0xFFE50914),
+        ) { onLiveChatClick() },
+        DockEntry(false, Icons.Default.Notifications, "News", badgeCount = announcementUnreadCount, badgeColor = Color(0xFFE50914)) {
+            onAnnouncementsClick()
+        },
+        DockEntry(false, Icons.Default.AutoAwesome, "AI") { onAiChatClick() },
+        DockEntry(false, Icons.Filled.Star, "Games") { onGamesClick() },
+        DockEntry(tabSelected(AnisugTab.Settings), Icons.Outlined.Settings, "Settings") {
+            onTabSelect(AnisugTab.Settings, null)
+        },
+    )
+
+    // Floating horizontal dock bar
+    Row(
+        modifier = modifier
+            .padding(bottom = 12.dp)
+            .clip(RoundedCornerShape(22.dp))
+            .background(
+                if (AppColors.isDark) Color(0xFF111115).copy(alpha = 0.88f)
+                else AppColors.surface.copy(alpha = 0.92f),
+            )
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // Profile avatar
+        ProfileAvatar(
+            url = avatarUrl,
+            frameUrl = avatarFrameUrl,
+            outerFrameUrl = avatarOuterFrameUrl,
+            avatarSize = 26.dp,
+            showBundledTestFrame = false,
+            modifier = Modifier
+                .padding(end = 6.dp)
+                .clickable { onTabSelect(AnisugTab.Settings, SettingsTab.Profile) },
+            contentDescription = "Profile",
+        )
+
+        // Separator
+        Box(
+            Modifier
+                .width(1.dp)
+                .height(24.dp)
+                .clip(RoundedCornerShape(1.dp))
+                .background(AppColors.border),
+        )
+
+        Spacer(Modifier.width(4.dp))
+
+        // Dock icons
+        entries.forEach { entry ->
+            DockIcon(
+                icon = entry.icon,
+                label = entry.label,
+                isSelected = entry.selected,
+                badgeCount = entry.badgeCount,
+                badgeColor = entry.badgeColor,
+                onClick = entry.onClick,
+            )
+        }
+
+        Spacer(Modifier.width(4.dp))
+
+        // Separator
+        Box(
+            Modifier
+                .width(1.dp)
+                .height(24.dp)
+                .clip(RoundedCornerShape(1.dp))
+                .background(AppColors.border),
+        )
+
+        // Logout
+        Spacer(Modifier.width(4.dp))
+        LogoutButton(isLoggingOut = isLoggingOut, onLogout = onLogout)
+    }
+}
+
+@Composable
+private fun DockIcon(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    isSelected: Boolean,
+    badgeCount: Int = 0,
+    badgeColor: Color = AppColors.accent,
+    onClick: () -> Unit = {},
+) {
+    val inter = remember { MutableInteractionSource() }
+    val hovered by inter.collectIsHoveredAsState()
+    val muted = AppColors.text.copy(alpha = if (AppColors.isDark) 0.40f else 0.45f)
+    val active = AppColors.accent
+    val hover = AppColors.text.copy(alpha = 0.9f)
+    val animatedTint by animateColorAsState(
+        targetValue = when {
+            isSelected -> active
+            hovered -> hover
+            else -> muted
+        },
+        animationSpec = tween(durationMillis = 140),
+        label = "dock_tint",
+    )
+    val scale by animateFloatAsState(
+        targetValue = if (hovered) 1.18f else 1f,
+        animationSpec = tween(durationMillis = 100),
+        label = "dock_scale",
+    )
+    Box(
+        Modifier
+            .size(36.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+                // Lift hovered icon up slightly (macOS dock bounce feel)
+                translationY = if (hovered) -4f else 0f
+            }
+            .hoverable(inter)
+            .clip(RoundedCornerShape(10.dp))
+            .background(
+                if (isSelected) AppColors.accent.copy(alpha = 0.16f)
+                else Color.Transparent,
+            )
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            icon,
+            contentDescription = label,
+            tint = animatedTint,
+            modifier = Modifier.size(19.dp),
+        )
+        // Badge
+        if (badgeCount > 0) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .offset(x = 2.dp, y = (-2).dp)
+                    .size(14.dp)
+                    .clip(CircleShape)
+                    .background(badgeColor),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    if (badgeCount > 9) "9+" else badgeCount.toString(),
+                    color = Color.White,
+                    fontSize = 8.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun AnisugSidebar(
     avatarUrl: String?,
@@ -3019,60 +3225,58 @@ private fun AnisugSidebar(
     val allEntries = primaryEntries + socialEntries + moreEntries
     val sidebarFocus = remember { List(allEntries.size) { FocusRequester() } }
 
-    // Theme-aware icon rail (light: surface, dark: near-black)
+    // Horizontal bottom dock (iOS/macOS inspired)
     DraggableWindowArea(
         modifier = Modifier
-            .width(68.dp)
-            .fillMaxHeight()
+            .fillMaxWidth()
+            .height(54.dp)
     ) {
-        val railBg = if (AppColors.isDark) Color(0xFF0C0C0E) else AppColors.surface
         Box(
             Modifier
                 .fillMaxSize()
-                .background(railBg),
+                .background(
+                    if (AppColors.isDark) Color(0xFF0C0C0E)
+                    else AppColors.surface,
+                ),
+            contentAlignment = Alignment.Center,
         ) {
-            Column(
+            // Top border
+            Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(1.dp).background(AppColors.border))
+
+            Row(
                 Modifier
-                    .fillMaxSize()
-                    .padding(vertical = 16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
+                // Profile avatar
                 ProfileAvatar(
                     url = avatarUrl,
                     frameUrl = avatarFrameUrl,
                     outerFrameUrl = avatarOuterFrameUrl,
-                    avatarSize = 30.dp,
+                    avatarSize = 26.dp,
                     showBundledTestFrame = false,
                     modifier = Modifier
-                        .padding(bottom = 16.dp)
                         .clickable { onTabSelect(AnisugTab.Settings, SettingsTab.Profile) },
                     contentDescription = strings.userAvatar,
                 )
+                Spacer(Modifier.width(12.dp))
+                Box(Modifier.width(1.dp).height(22.dp).background(AppColors.border))
+                Spacer(Modifier.width(12.dp))
 
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .verticalScroll(rememberScrollState())
-                        .focusGroup(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                // All nav icons in a horizontal row
+                Row(
+                    modifier = Modifier.weight(1f).focusGroup(),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     var idx = 0
                     fun entryFocus(): Modifier {
                         val i = idx++
-                        return Modifier.navFocusChain(i, sidebarFocus, horizontal = false)
+                        return Modifier.navFocusChain(i, sidebarFocus, horizontal = true)
                     }
-                    (primaryEntries + socialEntries + moreEntries).forEachIndexed { i, entry ->
-                        if (i == primaryEntries.size || i == primaryEntries.size + socialEntries.size) {
-                            Box(
-                                Modifier
-                                    .padding(vertical = 8.dp)
-                                    .width(20.dp)
-                                    .height(1.dp)
-                                    .background(AppColors.border),
-                            )
-                        }
+                    (primaryEntries + socialEntries + moreEntries).forEach { entry ->
                         SidebarIcon(
                             icon = entry.icon,
                             label = entry.label,
@@ -3085,19 +3289,14 @@ private fun AnisugSidebar(
                     }
                 }
 
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.width(12.dp))
+                Box(Modifier.width(1.dp).height(22.dp).background(AppColors.border))
+                Spacer(Modifier.width(10.dp))
                 val uriHandler = LocalUriHandler.current
                 DonateButton(onClick = { uriHandler.openUri("https://anisurge.lol/donate") })
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.width(6.dp))
                 LogoutButton(isLoggingOut = isLoggingOut, onLogout = onLogout)
             }
-            Box(
-                Modifier
-                    .align(Alignment.CenterEnd)
-                    .fillMaxHeight()
-                    .width(1.dp)
-                    .background(AppColors.border),
-            )
         }
     }
 }
@@ -3114,34 +3313,41 @@ private fun SidebarIcon(
 ) {
     val inter = remember { MutableInteractionSource() }
     val hovered by inter.collectIsHoveredAsState()
-    val muted = AppColors.text.copy(alpha = if (AppColors.isDark) 0.38f else 0.45f)
+    val muted = AppColors.text.copy(alpha = if (AppColors.isDark) 0.40f else 0.45f)
     val active = AppColors.accent
-    val hover = AppColors.text.copy(alpha = 0.85f)
+    val hover = AppColors.text.copy(alpha = 0.9f)
     val animatedTint by animateColorAsState(
         targetValue = when {
             isSelected -> active
             hovered -> hover
             else -> muted
         },
-        animationSpec = tween(durationMillis = 140),
+        animationSpec = tween(durationMillis = 160),
         label = "sidebar_tint",
     )
     val animatedBg by animateColorAsState(
         targetValue = when {
-            isSelected -> AppColors.accent.copy(alpha = if (AppColors.isDark) 0.16f else 0.12f)
-            hovered -> AppColors.text.copy(alpha = if (AppColors.isDark) 0.06f else 0.05f)
+            isSelected -> AppColors.accent.copy(alpha = if (AppColors.isDark) 0.18f else 0.14f)
+            hovered -> AppColors.text.copy(alpha = if (AppColors.isDark) 0.08f else 0.06f)
             else -> Color.Transparent
         },
-        animationSpec = tween(durationMillis = 140),
+        animationSpec = tween(durationMillis = 160),
         label = "sidebar_bg",
+    )
+    // Scale up slightly on hover (dock magnification effect)
+    val scale by animateFloatAsState(
+        targetValue = if (hovered) 1.12f else 1f,
+        animationSpec = tween(durationMillis = 120),
+        label = "sidebar_scale",
     )
     Box(
         modifier
-            .size(40.dp)
+            .size(36.dp)
+            .graphicsLayer { scaleX = scale; scaleY = scale }
             .hoverable(inter)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(10.dp))
             .background(animatedBg)
-            .tvFocusableClick(shape = RoundedCornerShape(12.dp), onClick = onClick),
+            .tvFocusableClick(shape = RoundedCornerShape(10.dp), onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(

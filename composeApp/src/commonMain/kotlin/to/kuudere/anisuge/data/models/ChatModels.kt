@@ -49,6 +49,8 @@ data class ChatReaction(
     val emoji: String = "",
     val count: Int = 0,
     @SerialName("reactedByMe") val reactedByMe: Boolean = false,
+    /** Populated on demand when user long-presses a reaction. */
+    @kotlinx.serialization.Transient val reactedByUsers: List<String> = emptyList(),
 )
 
 /** Fixed emoji set supported by BFF POST /chat/.../reactions. */

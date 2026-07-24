@@ -541,6 +541,30 @@ class ChatService(
             Result.failure(e)
         }
     }
+
+    /** Fetch usernames who reacted with a specific emoji on a message. */
+    suspend fun getReactionUsers(messageId: String, emoji: String): Result<List<String>> {
+        val stored = sessionStore.get()
+            ?: return Result.failure(IllegalStateException("Not signed in"))
+        return try {
+            val encodedEmoji = emoji.encodeToByteArray()
+                .joinToString("") { "%${it.toUByte().toString(16).padStart(2, '0').uppercase()}" }
+            val response = httpClient.get(
+                "${AnisurgeApi.v1Base}/chat/rooms/$GLOBAL_ROOM_SLUG/messages/$messageId/reactions/$encodedEmoji"
+            ) {
+                applyAnisurgeAuth(stored)
+            }
+            if (response.status.isSuccess()) {
+                val body = json.decodeFromString<ReactionUsersResponse>(response.bodyAsText())
+                Result.success(body.users.map { it.username })
+            } else {
+                Result.failure(Exception("Failed to load reactors"))
+            }
+        } catch (e: Exception) {
+            println("[ChatService] getReactionUsers error: ${e.message}")
+            Result.failure(e)
+        }
+    }
 }
 
 @Serializable
@@ -561,6 +585,17 @@ private data class ReactionResponse(
     @SerialName("messageId") val messageId: String = "",
     val reactions: List<ChatReaction> = emptyList(),
     val added: Boolean = false,
+)
+
+@Serializable
+private data class ReactionUsersResponse(
+    val users: List<ReactionUser> = emptyList(),
+)
+
+@Serializable
+private data class ReactionUser(
+    val username: String = "",
+    val userId: String = "",
 )
 
 @Serializable

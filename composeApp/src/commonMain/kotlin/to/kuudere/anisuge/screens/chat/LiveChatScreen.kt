@@ -1856,6 +1856,7 @@ private fun ChatMessageRow(
                                 onAdd = if (onReact != null) {
                                     { showMessageMenu = true }
                                 } else null,
+                                messageId = message.id,
                             )
                         }
                     }
@@ -1877,25 +1878,15 @@ private fun ChatMessageRow(
                             bottomEnd = r,
                         )
                     }
-                    // Ghost bubbles — very thin translucent, art bleeds through
+                    // iOS-style frosted glass bubbles — background shows through
                     val bubbleCardModifier = if (isMine) {
                         Modifier
                             .clip(bubbleShape)
-                            .background(Color(0xAA0A1020))
-                            .border(
-                                0.5.dp,
-                                Color.White.copy(alpha = 0.12f),
-                                bubbleShape,
-                            )
+                            .background(Color(0x55FFFFFF))
                     } else {
                         Modifier
                             .clip(bubbleShape)
-                            .background(Color(0x991B2B54))
-                            .border(
-                                0.5.dp,
-                                Color.White.copy(alpha = 0.14f),
-                                bubbleShape,
-                            )
+                            .background(Color(0x44000000))
                     }
                     val finalBubbleCardModifier = if (canOpenOptions) {
                         bubbleCardModifier
@@ -1992,19 +1983,22 @@ private fun ChatMessageRow(
                             )
                         }
                     }
-                    // Timestamp under bubble (last in group)
+                    // Timestamp — centered frosted pill (iOS style)
                     if (showTimestamp) {
-                        Text(
-                            text = timestamp,
-                            color = Color.White.copy(alpha = 0.38f),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier.padding(
-                                top = 5.dp,
-                                start = if (!isMine) 6.dp else 0.dp,
-                                end = if (isMine) 6.dp else 0.dp,
-                            ),
-                        )
+                        Box(
+                            modifier = Modifier
+                                .padding(top = 6.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color(0x33000000))
+                                .padding(horizontal = 10.dp, vertical = 3.dp),
+                        ) {
+                            Text(
+                                text = timestamp,
+                                color = Color.White.copy(alpha = 0.6f),
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Medium,
+                            )
+                        }
                     }
                     if (message.reactions.isNotEmpty()) {
                         Spacer(Modifier.height(3.dp))
@@ -2015,6 +2009,7 @@ private fun ChatMessageRow(
                             onAdd = if (onReact != null) {
                                 { showMessageMenu = true }
                             } else null,
+                            messageId = message.id,
                         )
                     }
                 }
@@ -2265,6 +2260,7 @@ private fun ChatReactionRow(
     canReact: Boolean,
     onToggle: (String) -> Unit,
     onAdd: (() -> Unit)?,
+    messageId: String = "",
 ) {
     if (reactions.isEmpty()) return
 
@@ -2379,6 +2375,7 @@ private fun ChatReactionRow(
         WhoReactedSheet(
             reaction = reaction,
             allReactions = reactions,
+            messageId = messageId,
             onDismiss = { whoReactedFor = null },
         )
     }
@@ -2389,8 +2386,21 @@ private fun ChatReactionRow(
 private fun WhoReactedSheet(
     reaction: com.r3ap3redit.anisurgex.data.models.ChatReaction,
     allReactions: List<com.r3ap3redit.anisurgex.data.models.ChatReaction>,
+    messageId: String = "",
     onDismiss: () -> Unit,
 ) {
+    // Fetch reactor usernames from BFF
+    var reactorNames by remember(reaction.emoji, messageId) { mutableStateOf<List<String>>(emptyList()) }
+    var loadingNames by remember(reaction.emoji, messageId) { mutableStateOf(false) }
+    LaunchedEffect(reaction.emoji, messageId) {
+        if (messageId.isNotBlank() && reaction.count > 0) {
+            loadingNames = true
+            com.r3ap3redit.anisurgex.AppComponent.chatService
+                .getReactionUsers(messageId, reaction.emoji)
+                .onSuccess { reactorNames = it }
+            loadingNames = false
+        }
+    }
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
@@ -2529,9 +2539,67 @@ private fun WhoReactedSheet(
                             }
                         }
 
-                        // Others count row
+                        // Others — show actual usernames if fetched
                         val othersCount = if (reaction.reactedByMe) reaction.count - 1 else reaction.count
-                        if (othersCount > 0) {
+                        if (loadingNames && reactorNames.isEmpty()) {
+                            Box(
+                                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                CircularProgressIndicator(
+                                    color = AppColors.accent,
+                                    modifier = Modifier.size(20.dp),
+                                    strokeWidth = 2.dp,
+                                )
+                            }
+                        } else if (reactorNames.isNotEmpty()) {
+                            // Show individual reactor names
+                            val namesToShow = if (reaction.reactedByMe) {
+                                reactorNames.filter { it != "You" }
+                            } else {
+                                reactorNames
+                            }
+                            namesToShow.forEach { username ->
+                                if (reaction.reactedByMe || username != "You") {
+                                    HorizontalDivider(
+                                        color = Color.White.copy(alpha = 0.05f),
+                                        thickness = 0.5.dp,
+                                        modifier = Modifier.padding(horizontal = 16.dp),
+                                    )
+                                }
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(36.dp)
+                                            .clip(CircleShape)
+                                            .background(Color.White.copy(alpha = 0.08f)),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(
+                                            username.take(1).uppercase(),
+                                            color = Color.White.copy(alpha = 0.7f),
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Bold,
+                                        )
+                                    }
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            username,
+                                            color = Color.White,
+                                            fontSize = 15.sp,
+                                            fontWeight = FontWeight.Medium,
+                                        )
+                                    }
+                                    Text(reaction.emoji, fontSize = 18.sp)
+                                }
+                            }
+                        } else if (othersCount > 0) {
                             if (reaction.reactedByMe) {
                                 HorizontalDivider(
                                     color = Color.White.copy(alpha = 0.05f),
@@ -2775,17 +2843,12 @@ private fun QuickActionBar(
     onOptions: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val pillShape = RoundedCornerShape(28.dp)
+    val pillShape = RoundedCornerShape(20.dp)
     Row(
         modifier = modifier
             .clip(pillShape)
-            .background(Color(0xF0141420))
-            .border(
-                0.5.dp,
-                Color.White.copy(alpha = 0.14f),
-                pillShape,
-            )
-            .padding(horizontal = 2.dp, vertical = 2.dp),
+            .background(Color(0xE8161620))
+            .padding(horizontal = 4.dp, vertical = 3.dp),
         horizontalArrangement = Arrangement.spacedBy(0.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -2797,16 +2860,12 @@ private fun QuickActionBar(
             )
         }
         if (onReply != null) {
-            if (onReact != null) {
-                Box(Modifier.width(0.5.dp).height(18.dp).background(Color.White.copy(alpha = 0.12f)))
-            }
             QuickAction(
                 icon = Icons.AutoMirrored.Filled.Reply,
                 label = "Reply",
                 onClick = onReply,
             )
         }
-        Box(Modifier.width(0.5.dp).height(18.dp).background(Color.White.copy(alpha = 0.12f)))
         QuickAction(
             icon = Icons.Default.MoreHoriz,
             label = "More",
@@ -2900,26 +2959,28 @@ private fun ChatReplyQuote(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
-            .background(Color.Black.copy(alpha = 0.28f))
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color.White.copy(alpha = 0.08f))
             .clickable(onClick = onClick)
-            .padding(start = 0.dp, end = 8.dp),
+            .padding(start = 0.dp, end = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        // Thin frosted accent bar
         Box(
             Modifier
-                .width(2.dp)
-                .height(36.dp)
-                .background(accent.copy(alpha = 0.85f)),
+                .width(3.dp)
+                .height(30.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(accent.copy(alpha = 0.7f)),
         )
         Column(
             Modifier
                 .weight(1f)
-                .padding(horizontal = 8.dp, vertical = 6.dp),
+                .padding(horizontal = 8.dp, vertical = 4.dp),
         ) {
             Text(
                 username.ifBlank { "User" },
-                color = accent,
+                color = accent.copy(alpha = 0.85f),
                 fontSize = 11.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
@@ -2927,11 +2988,11 @@ private fun ChatReplyQuote(
             )
             Text(
                 body.ifBlank { "Original message" },
-                color = Color.White.copy(alpha = 0.55f),
-                fontSize = 12.sp,
+                color = Color.White.copy(alpha = 0.45f),
+                fontSize = 11.5.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                lineHeight = 15.sp,
+                lineHeight = 14.sp,
             )
         }
     }
