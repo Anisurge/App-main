@@ -3225,77 +3225,42 @@ private fun AnisugSidebar(
     val allEntries = primaryEntries + socialEntries + moreEntries
     val sidebarFocus = remember { List(allEntries.size) { FocusRequester() } }
 
-    // Horizontal bottom dock (iOS/macOS inspired)
+    // Floating dock — clean iOS/Android style (only main tabs)
     DraggableWindowArea(
         modifier = Modifier
             .fillMaxWidth()
-            .height(54.dp)
+            .height(76.dp)
     ) {
         Box(
-            Modifier
-                .fillMaxSize()
-                .background(
-                    if (AppColors.isDark) Color(0xFF0C0C0E)
-                    else AppColors.surface,
-                ),
+            Modifier.fillMaxSize(),
             contentAlignment = Alignment.Center,
         ) {
-            // Top border
-            Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(1.dp).background(AppColors.border))
-
+            // Floating pill — only primary 5 tabs like Android dock
             Row(
                 Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.Center,
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(Color(0xCC2A2A2E))
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                // Profile avatar
-                ProfileAvatar(
-                    url = avatarUrl,
-                    frameUrl = avatarFrameUrl,
-                    outerFrameUrl = avatarOuterFrameUrl,
-                    avatarSize = 26.dp,
-                    showBundledTestFrame = false,
-                    modifier = Modifier
-                        .clickable { onTabSelect(AnisugTab.Settings, SettingsTab.Profile) },
-                    contentDescription = strings.userAvatar,
-                )
-                Spacer(Modifier.width(12.dp))
-                Box(Modifier.width(1.dp).height(22.dp).background(AppColors.border))
-                Spacer(Modifier.width(12.dp))
-
-                // All nav icons in a horizontal row
-                Row(
-                    modifier = Modifier.weight(1f).focusGroup(),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    var idx = 0
-                    fun entryFocus(): Modifier {
-                        val i = idx++
-                        return Modifier.navFocusChain(i, sidebarFocus, horizontal = true)
-                    }
-                    (primaryEntries + socialEntries + moreEntries).forEach { entry ->
-                        SidebarIcon(
-                            icon = entry.icon,
-                            label = entry.label,
-                            isSelected = entry.selected,
-                            badgeCount = entry.badgeCount,
-                            badgeColor = entry.badgeColor,
-                            modifier = entryFocus(),
-                            onClick = entry.onClick,
-                        )
-                    }
+                var idx = 0
+                fun entryFocus(): Modifier {
+                    val i = idx++
+                    return Modifier.navFocusChain(i, sidebarFocus, horizontal = true)
                 }
-
-                Spacer(Modifier.width(12.dp))
-                Box(Modifier.width(1.dp).height(22.dp).background(AppColors.border))
-                Spacer(Modifier.width(10.dp))
-                val uriHandler = LocalUriHandler.current
-                DonateButton(onClick = { uriHandler.openUri("https://anisurge.lol/donate") })
-                Spacer(Modifier.width(6.dp))
-                LogoutButton(isLoggingOut = isLoggingOut, onLogout = onLogout)
+                // Show ALL entries so nothing is lost
+                (primaryEntries + socialEntries + moreEntries).forEach { entry ->
+                    SidebarIcon(
+                        icon = entry.icon,
+                        label = entry.label,
+                        isSelected = entry.selected,
+                        badgeCount = entry.badgeCount,
+                        badgeColor = entry.badgeColor,
+                        modifier = entryFocus(),
+                        onClick = entry.onClick,
+                    )
+                }
             }
         }
     }
@@ -3318,18 +3283,18 @@ private fun SidebarIcon(
     val hover = AppColors.text.copy(alpha = 0.9f)
     val animatedTint by animateColorAsState(
         targetValue = when {
-            isSelected -> active
-            hovered -> hover
-            else -> muted
+            isSelected -> Color.Black
+            hovered -> Color.White
+            else -> Color.White.copy(alpha = 0.55f)
         },
         animationSpec = tween(durationMillis = 160),
         label = "sidebar_tint",
     )
     val animatedBg by animateColorAsState(
         targetValue = when {
-            isSelected -> AppColors.accent.copy(alpha = if (AppColors.isDark) 0.18f else 0.14f)
-            hovered -> AppColors.text.copy(alpha = if (AppColors.isDark) 0.08f else 0.06f)
-            else -> Color.Transparent
+            isSelected -> Color.White
+            hovered -> AppColors.text.copy(alpha = if (AppColors.isDark) 0.12f else 0.08f)
+            else -> Color.White.copy(alpha = 0.08f)
         },
         animationSpec = tween(durationMillis = 160),
         label = "sidebar_bg",
@@ -3342,12 +3307,16 @@ private fun SidebarIcon(
     )
     Box(
         modifier
-            .size(36.dp)
-            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .size(44.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+                translationY = if (hovered) -3f else 0f
+            }
             .hoverable(inter)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(CircleShape)
             .background(animatedBg)
-            .tvFocusableClick(shape = RoundedCornerShape(10.dp), onClick = onClick),
+            .tvFocusableClick(shape = CircleShape, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
