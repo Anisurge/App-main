@@ -372,60 +372,60 @@ fun HomeScreen(
             if (isDesktop) {
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     if (showDesktopLiveChat) {
-                                LiveChatScreen(
-                                    viewModel = liveChatViewModel,
-                                    onBack = { showDesktopLiveChat = false },
-                                    onSignIn = onLiveChatSignIn,
-                                    onAction = onChatAction,
-                                    announcementUnreadCount = announcementUnreadCount,
-                                    onAnnouncementsClick = onAnnouncementsClick,
-                                    onExit = onExit,
-                                )
-                            } else {
-                                AnimatedContent(
-                                    targetState = currentTab,
-                                    transitionSpec = {
-                                        (fadeIn(tween(220, easing = FastOutSlowInEasing)) + scaleIn(
-                                            initialScale = 0.985f,
-                                            animationSpec = tween(220, easing = FastOutSlowInEasing),
-                                        )).togetherWith(
-                                            fadeOut(tween(150, easing = FastOutSlowInEasing)) + scaleOut(
-                                                targetScale = 0.995f,
-                                                animationSpec = tween(150, easing = FastOutSlowInEasing),
-                                            )
-                                        )
-                                    }
-                                ) { tab ->
-                                    TabContent(
-                                        tab = tab,
-                                        homeState = homeState,
-                                        homeViewModel = homeViewModel,
-                                        searchViewModel = searchViewModel,
-                                    watchlistViewModel = watchlistViewModel,
-                                    scheduleViewModel = scheduleViewModel,
-                                    settingsViewModel = settingsViewModel,
-                                    onAnimeClick = onAnimeClick,
-                                    onWatchClick = onWatchClick,
-                                    onWatchOffline = onWatchOffline,
-                                    onLogout = { showLogoutConfirm = true },
-                                    onViewContinueWatchingMore = onViewContinueWatchingMore,
-                                    onWatchlistClick = { showWatchlistFor = it },
-                                    onViewLatestEpisodesMore = onViewLatestEpisodesMore,
-                                    onViewNewOnAppMore = onViewNewOnAppMore,
-                                    onSearchLatest = {
-                                        searchViewModel.onSortChange("Latest")
-                                        searchViewModel.search()
-                                        prevTabIndex = AnisugTab.entries.indexOf(currentTab)
-                                        currentTab = AnisugTab.Search
-                                    },
-                                    onExit = onExit,
-                                    onOpenLayoutEditor = onOpenLayoutEditor,
-                                    initialSettingsTab = initialSettingsTab
+                        LiveChatScreen(
+                            viewModel = liveChatViewModel,
+                            onBack = { showDesktopLiveChat = false },
+                            onSignIn = onLiveChatSignIn,
+                            onAction = onChatAction,
+                            announcementUnreadCount = announcementUnreadCount,
+                            onAnnouncementsClick = onAnnouncementsClick,
+                            onExit = onExit,
+                        )
+                    } else {
+                        AnimatedContent(
+                            targetState = currentTab,
+                            transitionSpec = {
+                                (fadeIn(tween(220, easing = FastOutSlowInEasing)) + scaleIn(
+                                    initialScale = 0.985f,
+                                    animationSpec = tween(220, easing = FastOutSlowInEasing),
+                                )).togetherWith(
+                                    fadeOut(tween(150, easing = FastOutSlowInEasing)) + scaleOut(
+                                        targetScale = 0.995f,
+                                        animationSpec = tween(150, easing = FastOutSlowInEasing),
+                                    )
                                 )
                             }
+                        ) { tab ->
+                            TabContent(
+                                tab = tab,
+                                homeState = homeState,
+                                homeViewModel = homeViewModel,
+                                searchViewModel = searchViewModel,
+                                watchlistViewModel = watchlistViewModel,
+                                scheduleViewModel = scheduleViewModel,
+                                settingsViewModel = settingsViewModel,
+                                onAnimeClick = onAnimeClick,
+                                onWatchClick = onWatchClick,
+                                onWatchOffline = onWatchOffline,
+                                onLogout = { showLogoutConfirm = true },
+                                onViewContinueWatchingMore = onViewContinueWatchingMore,
+                                onWatchlistClick = { showWatchlistFor = it },
+                                onViewLatestEpisodesMore = onViewLatestEpisodesMore,
+                                onViewNewOnAppMore = onViewNewOnAppMore,
+                                onSearchLatest = {
+                                    searchViewModel.onSortChange("Latest")
+                                    searchViewModel.search()
+                                    prevTabIndex = AnisugTab.entries.indexOf(currentTab)
+                                    currentTab = AnisugTab.Search
+                                },
+                                onExit = onExit,
+                                onOpenLayoutEditor = onOpenLayoutEditor,
+                                initialSettingsTab = initialSettingsTab,
+                            )
                         }
                     }
-                // ─── Horizontal bottom dock (macOS/iOS style) ──────────────────
+                }
+                // Bottom dock
                 AnisugSidebar(
                     avatarUrl = homeState.userProfile?.effectiveAvatar,
                     avatarFrameUrl = homeState.userProfile?.equippedFrameUrl,
@@ -3225,31 +3225,44 @@ private fun AnisugSidebar(
     val allEntries = primaryEntries + socialEntries + moreEntries
     val sidebarFocus = remember { List(allEntries.size) { FocusRequester() } }
 
-    // Floating dock — clean iOS/Android style (only main tabs)
-    DraggableWindowArea(
+    // Floating dock — no background, pill floats over content edge
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(76.dp)
+            .height(56.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        Box(
-            Modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center,
+        DraggableWindowArea(
+            modifier = Modifier
         ) {
-            // Floating pill — only primary 5 tabs like Android dock
+            // Floating pill — transparent/frosted background
             Row(
                 Modifier
                     .clip(RoundedCornerShape(999.dp))
-                    .background(Color(0xCC2A2A2E))
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    .background(Color.White.copy(alpha = 0.08f))
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                // Profile avatar
+                ProfileAvatar(
+                    url = avatarUrl,
+                    frameUrl = avatarFrameUrl,
+                    outerFrameUrl = avatarOuterFrameUrl,
+                    avatarSize = 24.dp,
+                    showBundledTestFrame = false,
+                    modifier = Modifier
+                        .padding(horizontal = 2.dp)
+                        .clickable { onTabSelect(AnisugTab.Settings, SettingsTab.Profile) },
+                    contentDescription = strings.userAvatar,
+                )
+
+                // All nav icons
                 var idx = 0
                 fun entryFocus(): Modifier {
                     val i = idx++
                     return Modifier.navFocusChain(i, sidebarFocus, horizontal = true)
                 }
-                // Show ALL entries so nothing is lost
                 (primaryEntries + socialEntries + moreEntries).forEach { entry ->
                     SidebarIcon(
                         icon = entry.icon,
@@ -3261,6 +3274,11 @@ private fun AnisugSidebar(
                         onClick = entry.onClick,
                     )
                 }
+
+                // Donate + Logout
+                val uriHandler = LocalUriHandler.current
+                DonateButton(onClick = { uriHandler.openUri("https://anisurge.lol/donate") })
+                LogoutButton(isLoggingOut = isLoggingOut, onLogout = onLogout)
             }
         }
     }
