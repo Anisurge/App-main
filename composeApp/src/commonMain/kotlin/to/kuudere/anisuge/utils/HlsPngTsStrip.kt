@@ -11,10 +11,10 @@ object HlsPngTsStrip {
 
     fun isDisguisedTsCdnHost(url: String): Boolean {
         val host = url.substringAfter("://", "").substringBefore('/').lowercase()
-        // ipstatp.com is the same ByteDance/ImageX CDN family as ibyteimg/byteimg — it also
-        // serves HLS segments as a 1x1 PNG (with a full IEND chunk) followed by raw MPEG-TS bytes.
-        // Seen behind aniko-sc's nekostream.site playlists (segment/* URLs 302-redirect there).
-        return host.contains("ibyteimg.com") || host.contains("byteimg.com") || host.contains("ipstatp.com")
+        return host.contains("ibyteimg.com") || host.contains("byteimg.com") || host.contains("ipstatp.com") ||
+            host.contains("nukitashi.top") || host.contains("vivibebe.site") || host.contains("krussdomi.com") ||
+            host.contains("4spromax.com") || host.contains("animeapps.top") || host.contains("senshi.live") ||
+            host.contains("ninstream")
     }
 
     /** aniko-sc: playlists on nekostream.site whose segments redirect to the disguised ipstatp.com CDN. */
@@ -53,7 +53,12 @@ object HlsPngTsStrip {
      * Real images/scripts on other hosts are not matched unless the host is also known.
      */
     fun isObfuscatedTsSegmentUrl(url: String): Boolean {
-        if (!isLookaroundSegmentHost(url) && !isMewstreamHlsHost(url)) return false
+        if (!isLookaroundSegmentHost(url) && !isMewstreamHlsHost(url) && !isDisguisedTsCdnHost(url)) {
+            val lower = url.substringBefore('#').substringBefore('?').lowercase()
+            val isKnownMediaExt = lower.endsWith(".m3u8") || lower.endsWith(".mp4") || lower.endsWith(".mkv") ||
+                lower.endsWith(".vtt") || lower.endsWith(".webm") || lower.endsWith(".ts")
+            if (isKnownMediaExt) return false
+        }
         return hasObfuscatedSegmentExtension(url)
     }
 

@@ -29,6 +29,13 @@ data class ServerInfo(
         get() = type == "sub_dub" || type == "sub"
 
     val displayName: String
+        get() = when {
+            label.contains("(Sub)", ignoreCase = true) || label.contains("(Dub)", ignoreCase = true) -> label
+            id.endsWith("-dub", ignoreCase = true) || type == "dub" -> "$label (Dub)"
+            else -> label
+        }
+
+    val baseDisplayName: String
         get() = label
             .replace(" (Sub)", "", ignoreCase = true)
             .replace("(Sub)", "", ignoreCase = true)
@@ -165,6 +172,18 @@ fun orderSelectableServerIds(
 val BUILTIN_DEFAULT_STREAM_SOURCE_ID = "flix"
 
 val FALLBACK_SERVERS = listOf(
+    ServerInfo(id = "bonk", label = "bonk (AnimeKai)", type = "sub_dub", active = true),
+    ServerInfo(id = "anibd", label = "anibd (AniBD)", type = "sub", active = true),
+    ServerInfo(id = "senshi", label = "senshi (Senshi)", type = "sub", active = true),
+    ServerInfo(id = "kaa", label = "kaa (KickAssAnime)", type = "sub_dub", active = true),
+    ServerInfo(id = "kiwi", label = "kiwi (Kwik)", type = "sub_dub", active = true),
+    ServerInfo(id = "pewe", label = "pewe (HLS)", type = "sub_dub", active = true),
+    ServerInfo(id = "bee", label = "bee", type = "sub_dub", active = true),
+    ServerInfo(id = "ally", label = "ally (AllAnime)", type = "sub_dub", active = true),
+    ServerInfo(id = "moo", label = "moo (Miruro)", type = "sub_dub", active = true),
+    ServerInfo(id = "animekai", label = "AnimeKai", type = "sub_dub", active = true),
+    ServerInfo(id = "allanime", label = "AllAnime", type = "sub_dub", active = true),
+    ServerInfo(id = "kickassanime", label = "KickAssAnime", type = "sub_dub", active = true),
     ServerInfo(id = "anikoto-m3", label = "anikoto-m3", type = "sub_dub", active = true),
     ServerInfo(id = "aniko-sc", label = "Aniko-stream", type = "sub_dub", active = true),
     ServerInfo(id = "miruro", label = "miruro", type = "sub_dub", active = true),

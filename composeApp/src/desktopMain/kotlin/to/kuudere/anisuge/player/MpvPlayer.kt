@@ -286,9 +286,10 @@ internal class MpvPlayer(
         // Pure GPU hwdec (auto/vaapi/nvdec) leaves frames on the GPU → black video while
         // audio still plays. Use copy-back when the user wants hwdec, else software decode.
         // (Same class of bug Android already handles with a hwdec=no retry.)
+        val isLinux = System.getProperty("os.name").orEmpty().lowercase().contains("linux")
         val effectiveHwdec = when (val requested = config.hwdec.ifBlank { "auto" }) {
             "no", "none", "off" -> "no"
-            "auto", "yes", "auto-safe" -> "auto-copy"
+            "auto", "yes", "auto-safe" -> if (isLinux) "no" else "auto-copy"
             else -> if (requested.endsWith("-copy") || requested.contains("copy")) requested else "$requested-copy"
         }
         r = mpv.mpv_set_option_string(handle, "hwdec", effectiveHwdec)
@@ -309,7 +310,6 @@ internal class MpvPlayer(
         // Linux: bundled libpipewire (via LD_LIBRARY_PATH for libmpv) is incomplete — no SPA
         // plugins → "pw.loop can't make support.system handle" and silent video.
         // Prefer Pulse (PipeWire-pulse socket) then ALSA; never rely on broken ao=pipewire first.
-        val isLinux = System.getProperty("os.name").orEmpty().lowercase().contains("linux")
         if (isLinux && !config.muted) {
             // Hint SPA plugins for any code path that still loads pipewire.
             ensureSpaPluginDir()
@@ -349,16 +349,17 @@ internal class MpvPlayer(
 
         // Cache: start fast, buffer in background
         mpv.mpv_set_option_string(handle, "cache", "yes")
-        mpv.mpv_set_option_string(handle, "cache-secs", "120")           // 2min buffer is plenty
-        mpv.mpv_set_option_string(handle, "demuxer-readahead-secs", "3") // Start in ~1-2s, pipeline does the rest
-        mpv.mpv_set_option_string(handle, "demuxer-max-bytes", "100M")   // Sweet spot
-        mpv.mpv_set_option_string(handle, "demuxer-max-back-bytes", "50M")
+        mpv.mpv_set_option_string(handle, "cache-secs", "60")            // 1min buffer is plenty
+        mpv.mpv_set_option_string(handle, "demuxer-readahead-secs", "5") // Fast start
+        mpv.mpv_set_option_string(handle, "demuxer-max-bytes", "50M")    // Low RAM & fast pipeline
+        mpv.mpv_set_option_string(handle, "demuxer-max-back-bytes", "25M")
 
         // Network optimizations for HTTP/HLS streaming
-        mpv.mpv_set_option_string(handle, "network-timeout", "10")       // Fail fast → retry faster
+        mpv.mpv_set_option_string(handle, "network-timeout", "5")        // Fail fast → retry faster
         mpv.mpv_set_option_string(handle, "http-persistent", "yes")
         mpv.mpv_set_option_string(handle, "http-keepalive", "yes")
         mpv.mpv_set_option_string(handle, "hls-bitrate", "max")          // Skip quality probing
+        mpv.mpv_set_option_string(handle, "hr-seek", "no")               // Fast segment seek; skip downloading prior frames
         mpv.mpv_set_option_string(handle, "stream-buffer-size", "256k")  // HLS chunks are small
         mpv.mpv_set_option_string(handle, "prefetch-playlist", "yes")
 
@@ -680,8 +681,8 @@ internal class MpvPlayer(
                                                 "(pos=$pos dur=$dur url=$currentUrl)",
                                         )
                                     }
-                                    dur >= 45.0 && pos >= 20.0 && pos >= dur - 2.5 -> {
-                                        // Natural end of episode
+                                    dur >= 45.0 && pos >= 20.0 && pos >= dur - 2.5 && state.peakPlaybackPosition >= (dur - 15.0).coerceAtLeast(30.0) -> {
+                                        // Natural end of episode — user actually watched near the end
                                         state.error = null
                                         if (!config.loop) onFinished?.invoke()
                                     }

@@ -549,7 +549,7 @@ private fun WatchLoadingChrome(
 @Composable
 fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: String = "") {
     val activeWatchLang = uiState.targetLang ?: if (uiState.defaultLang) "dub" else "sub"
-    val dubServers = uiState.servers.filter { com.r3ap3redit.anisurgex.extensions.isDubSelectableServerId(it.id) }
+    val dubServers = uiState.visibleServers.filter { com.r3ap3redit.anisurgex.extensions.isDubSelectableServerId(it.id) }
     val hasDubServers = dubServers.isNotEmpty()
     val activePanel = uiState.activeSidePanel ?: "episodes"
 
@@ -1467,7 +1467,7 @@ private fun AndroidWatchPageLayout(
     val playerKey = "$animeId-${uiState.currentEpisodeNumber}-${offlinePath ?: "online"}"
 
     val activeWatchLang = uiState.targetLang ?: if (uiState.defaultLang) "dub" else "sub"
-    val dubServers = uiState.servers.filter { com.r3ap3redit.anisurgex.extensions.isDubSelectableServerId(it.id) }
+    val dubServers = uiState.visibleServers.filter { com.r3ap3redit.anisurgex.extensions.isDubSelectableServerId(it.id) }
     val hasDubServers = dubServers.isNotEmpty()
     val currentServerIsMegaplay = uiState.currentServer.equals("megaplay", ignoreCase = true) ||
             uiState.currentServer.equals("megaplay-dub", ignoreCase = true)
@@ -1553,9 +1553,9 @@ private fun AndroidWatchPageLayout(
                 }
 
                 if (!uiState.isFullscreen && !useLandscapeTabs && uiState.offlinePath == null) {
-                    if (uiState.servers.isNotEmpty()) {
+                    if (uiState.visibleServers.isNotEmpty()) {
                         InlineServerSelector(
-                            servers = uiState.servers,
+                            servers = uiState.visibleServers,
                             currentServerId = uiState.currentServer,
                             currentLang = activeWatchLang,
                             onLangChange = { viewModel.switchAudioLang(it) },
@@ -1607,9 +1607,9 @@ private fun AndroidWatchPageLayout(
                         .fillMaxHeight()
                         .background(AppColors.background)
                 ) {
-                    if (uiState.servers.isNotEmpty()) {
+                    if (uiState.visibleServers.isNotEmpty()) {
                         InlineServerSelector(
-                            servers = uiState.servers,
+                            servers = uiState.visibleServers,
                             currentServerId = uiState.currentServer,
                             currentLang = activeWatchLang,
                             onLangChange = { viewModel.switchAudioLang(it) },
@@ -3008,7 +3008,7 @@ fun WatchVideoPlayer(
                 episodeTitle = episodeTitle,
             )
             AnimatedWatchSettingsOverlay(visible = uiState.showSettingsOverlay) {
-                val servers = uiState.servers
+                val servers = uiState.visibleServers
                 SettingsOverlay(
                     uiState = uiState,
                     servers = servers,
@@ -3106,7 +3106,7 @@ fun WatchVideoPlayer(
                         lastEmbedProgressSaveBucket = bucket
                         viewModel.saveProgress(effectivePosition, duration, uiState.targetLang ?: "sub")
                         val watchedPercent = if (duration > 0.0) {
-                            (effectivePosition / duration) * 100.0
+                            (embedPlayerState.peakPlaybackPosition.coerceAtLeast(effectivePosition) / duration) * 100.0
                         } else {
                             0.0
                         }
@@ -3286,7 +3286,7 @@ fun WatchVideoPlayer(
                 }
 
                 AnimatedWatchSettingsOverlay(visible = uiState.showSettingsOverlay) {
-                    val servers = uiState.servers
+                    val servers = uiState.visibleServers
                     SettingsOverlay(
                         uiState = uiState,
                         servers = servers,
@@ -3359,7 +3359,7 @@ fun WatchVideoPlayer(
                     episodeTitle = episodeTitle,
                 )
                 AnimatedWatchSettingsOverlay(visible = uiState.showSettingsOverlay) {
-                    val servers = uiState.servers
+                    val servers = uiState.visibleServers
                     SettingsOverlay(
                         uiState = uiState,
                         servers = servers,
@@ -3416,7 +3416,7 @@ fun WatchVideoPlayer(
                     .orEmpty()
             }
             val playbackUrl = remember(currentUrl, streamHeaderKey) {
-                if (shouldUseLocalStreamProxy(currentUrl, uiState.currentServer)) {
+                if (shouldUseLocalStreamProxy(currentUrl, uiState.currentServer, streamHeaders)) {
                     StreamProxy.proxyUrl(currentUrl, streamHeaders)
                 } else {
                     currentUrl
@@ -3434,7 +3434,7 @@ fun WatchVideoPlayer(
                 // Anikoto/Mewstream: MediaCodec often opens audio-only / blank surface on phones
                 // and real TVs. Force software decode; VideoPlayerSurface also re-applies hwdec
                 // as a runtime property (setOption after shared-core init is ignored).
-                hwdec = if (HlsPngTsStrip.isAnikotoFamilyServer(uiState.currentServer)) "no" else "auto",
+                hwdec = if (isDesktopPlatform || HlsPngTsStrip.isAnikotoFamilyServer(uiState.currentServer)) "no" else "auto",
                 startPosition = uiState.savedWatchPosition,
                 fontsDir = uiState.currentFontsDir,
                 embeddedFonts = useEmbeddedFonts,
@@ -3508,7 +3508,7 @@ fun WatchVideoPlayer(
                             trackLang,
                         )
                     }
-                    if (shouldUseLocalStreamProxy(currentUrl, uiState.currentServer)) {
+                    if (shouldUseLocalStreamProxy(currentUrl, uiState.currentServer, streamHeaders)) {
                         StreamProxy.release(currentUrl)
                     }
                 }
@@ -3547,7 +3547,9 @@ fun WatchVideoPlayer(
                 if (uiState.isLoadingVideo) playerState.error = null
             }
             LaunchedEffect(playerState.position) {
-                if (playerState.position > 15.0) playerState.error = null
+                if (playerState.position > 15.0 && playerState.position < (playerState.duration - 5.0).coerceAtLeast(10.0) && playerState.isPlaying) {
+                    playerState.error = null
+                }
             }
             LaunchedEffect(playerState.error) {
                 val error = playerState.error ?: return@LaunchedEffect
@@ -3937,9 +3939,16 @@ fun WatchVideoPlayer(
                         val trackLang = if (currentAudioLabel.contains("eng")) "dub" else "sub"
                         val duration = playerState.duration.takeIf { it > 0 }
                             ?: (playerState.position + 120.0)
-                        viewModel.saveProgress(playerState.position, duration, language = trackLang)
+                        val safePosition = if (playerState.position >= duration - 5.0 && playerState.peakPlaybackPosition < duration - 15.0) {
+                            playerState.peakPlaybackPosition
+                        } else {
+                            playerState.position
+                        }
+                        if (safePosition >= 5.0) {
+                            viewModel.saveProgress(safePosition, duration, language = trackLang)
+                        }
                         val watchedPercent = if (duration > 0.0) {
-                            (playerState.position / duration) * 100.0
+                            (playerState.peakPlaybackPosition.coerceAtLeast(safePosition) / duration) * 100.0
                         } else {
                             0.0
                         }
@@ -4792,7 +4801,7 @@ fun WatchVideoPlayer(
 
             AnimatedWatchSettingsOverlay(visible = uiState.showSettingsOverlay) {
                 val isOffline = uiState.offlinePath != null
-                val servers = if (isOffline) emptyList() else uiState.servers
+                val servers = if (isOffline) emptyList() else uiState.visibleServers
                 Box(Modifier.fillMaxSize().zIndex(50f)) {
                     SettingsOverlay(
                         uiState = uiState,
@@ -4884,7 +4893,7 @@ fun WatchVideoPlayer(
             }
 
             AnimatedWatchSettingsOverlay(visible = uiState.showSettingsOverlay) {
-                val servers = uiState.servers
+                val servers = uiState.visibleServers
                 SettingsOverlay(
                     uiState = uiState,
                     servers = servers,
@@ -4938,7 +4947,11 @@ private fun isWebBasedServer(serverId: String?): Boolean {
     } ?: false
 }
 
-private fun shouldUseLocalStreamProxy(url: String, apiServer: String = ""): Boolean {
+private fun shouldUseLocalStreamProxy(
+    url: String,
+    apiServer: String = "",
+    headers: Map<String, String>? = null,
+): Boolean {
     val lower = url.substringBefore('#').lowercase()
     val path = lower.substringBefore('?')
     val host = lower.substringAfter("://", "").substringBefore('/')
@@ -4951,8 +4964,31 @@ private fun shouldUseLocalStreamProxy(url: String, apiServer: String = ""): Bool
     ) {
         return false
     }
+
+    if (!headers.isNullOrEmpty()) {
+        val referer = headers["Referer"] ?: headers["referer"] ?: headers["Origin"] ?: headers["origin"]
+        if (!referer.isNullOrBlank()) return true
+    }
+
+    val serverKey = apiServer.lowercase().removeSuffix("-dub").removeSuffix(":dub")
+    val isNativeAnililiServer = when (serverKey) {
+        "bonk", "anibd", "senshi", "kaa", "kiwi", "pewe", "bee", "ally", "moo",
+        "animekai", "allanime", "kickassanime" -> true
+        else -> false
+    }
+
+    val isNativeCdnHost = host.contains("animeapps.top") ||
+        host.contains("ninstream") ||
+        host.contains("senshi.live") ||
+        host.contains("4spromax") ||
+        host.contains("anikai") ||
+        host.contains("allanime") ||
+        host.contains("krussdomi")
+
     val isAnitakuLike = apiServer.startsWith("anitaku", ignoreCase = true)
-    return HlsPngTsStrip.isDisguisedTsCdnHost(url) ||
+    return isNativeAnililiServer ||
+            isNativeCdnHost ||
+            HlsPngTsStrip.isDisguisedTsCdnHost(url) ||
             HlsPngTsStrip.isVibeplayerHlsHost(url) ||
             HlsPngTsStrip.isNekostreamHlsHost(url) ||
             HlsPngTsStrip.isMewstreamHlsHost(url) ||

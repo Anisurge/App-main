@@ -3,6 +3,7 @@ package com.r3ap3redit.anisurgex.screens.watch
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -10,6 +11,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import com.r3ap3redit.anisurgex.data.models.BatchScrapeResponse
 import com.r3ap3redit.anisurgex.data.models.BatchScrapeStreamData
 import com.r3ap3redit.anisurgex.data.models.asHttpHeaderMap
@@ -113,12 +116,29 @@ data class WatchUiState(
     val berriesToast: String? = null,
     val reportSnackbar: String? = null,
     val servers: List<ServerInfo> = emptyList(),
+    /** Server IDs that returned no streams for this specific episode (catalog miss — not playback failure). */
+    val noStreamServersThisEpisode: Set<String> = emptySet(),
     val pendingExtensionStreams: PendingExtensionStreams? = null,
     val standaloneExtensionTitle: String? = null,
     /** Non-null when the current server is a WebView/iframe server. Contains the embed page URL. */
     val embedUrl: String? = null,
     val serverFailoverStatus: ServerFailoverStatus? = null,
-)
+) {
+    /**
+     * Servers list filtered by what actually has streams for this episode.
+     * Catalog-miss servers (both sub+dub returned empty) are hidden — except we always keep
+     * the currently active server visible so the user can still see & switch away from it.
+     */
+    val visibleServers: List<ServerInfo>
+        get() {
+            if (noStreamServersThisEpisode.isEmpty()) return servers
+            val currentBase = currentServer.lowercase().removeSuffix("-dub").removeSuffix(":dub")
+            return servers.filter { s ->
+                val base = s.id.lowercase().removeSuffix("-dub").removeSuffix(":dub")
+                base !in noStreamServersThisEpisode || base == currentBase
+            }
+        }
+}
 
 data class WatchEpisodeProgress(
     val currentTime: Double,
@@ -175,6 +195,8 @@ class WatchViewModel(
     /** Servers already tried for this episode when TV auto-failover is running. */
     private var failedAutoServersThisEpisode: MutableSet<String> = linkedSetOf()
     private var autoServerEpisodeKey: String = ""
+    /** Background job that probes all servers to find catalog-miss ones for this episode. */
+    private var serverProbeJob: kotlinx.coroutines.Job? = null
     private var hasSessionEnhancementOverride = false
     private var hasSessionUtilityOverride = false
 
@@ -925,15 +947,53 @@ class WatchViewModel(
 
         try {
             val scrapeSource = apiSource
+            val watchAnilistId = explicitAnilistId
+                ?: currState.episodeData?.anilistId
+                ?: currState.episodeData?.anime?.anilistId
             val watchMalId = currState.episodeData?.malId
                 ?: currState.episodeData?.anime?.malId
-            val response = kotlinx.coroutines.withTimeoutOrNull(10_000L) {
-                infoService.getVideoStream(
-                    anilistId = anilistId,
-                    episodeNumber = episodeNum,
-                    server = scrapeSource,
-                    malId = watchMalId,
+                ?: (if (watchAnilistId != null && watchAnilistId > 0) com.r3ap3redit.anisurgex.AppComponent.malAnilistIdCache.getMalForAnilist(watchAnilistId) else null)
+
+            if (watchAnilistId != null && watchAnilistId > 0 && serverProbeJob == null) {
+                startServerProbeJob(watchAnilistId, episodeNum, serverName, generation)
+            }
+
+            val titleEnglish = currState.episodeData?.title?.english
+                ?: currState.episodeData?.anime?.title?.english
+            val titleRomaji = currState.episodeData?.title?.romaji
+                ?: currState.episodeData?.anime?.title?.romaji
+            val titleDisplay = currState.episodeData?.title?.displayTitle
+                ?: currentAnimeId
+
+            val titles = listOfNotNull(titleEnglish, titleRomaji, titleDisplay, currentAnimeId.replace('-', ' '))
+                .filter { it.isNotBlank() }
+                .distinct()
+
+            val nativeSection = tryNativeProviderStream(
+                apiSource = apiSource,
+                anilistId = watchAnilistId,
+                malId = watchMalId,
+                titles = titles,
+                episodeNum = episodeNum,
+                isDub = isDub,
+            )
+
+            var response = if (nativeSection != null) {
+                com.r3ap3redit.anisurgex.data.models.BatchScrapeResponse(
+                    sub = if (!isDub) nativeSection else null,
+                    dub = if (isDub) nativeSection else null,
                 )
+            } else null
+
+            if (response == null) {
+                response = kotlinx.coroutines.withTimeoutOrNull(10_000L) {
+                    infoService.getVideoStream(
+                        anilistId = anilistId,
+                        episodeNumber = episodeNum,
+                        server = scrapeSource,
+                        malId = watchMalId,
+                    )
+                }
             }
 
             if (!coroutineContext.isActive || generation != streamLoadGeneration) return
@@ -1016,9 +1076,24 @@ class WatchViewModel(
             // Pick the right section based on sub/dub
             var streamSection = if (isDub) dubStreams else subStreams
 
-            // If chosen lang has no streams, fall back to the other
+            // If chosen language has no streams on this server, do not fall back to the opposite language
+            // so auto-server failover can locate a server that actually provides the requested language.
             if (streamSection == null || streamSection.streams.isEmpty()) {
-                streamSection = if (isDub) subStreams else dubStreams
+                println("[WatchVM] No streams for requested lang (isDub=$isDub) on server=$apiSource")
+                // Also check if there are NO streams at all (both sub+dub empty = catalog miss for this episode)
+                val bothEmpty = (subStreams == null || subStreams.streams.isEmpty()) &&
+                    (dubStreams == null || dubStreams.streams.isEmpty())
+                if (bothEmpty && generation == streamLoadGeneration) {
+                    val baseId = serverName.lowercase().removeSuffix("-dub").removeSuffix(":dub")
+                    _uiState.update { s ->
+                        s.copy(noStreamServersThisEpisode = s.noStreamServersThisEpisode + setOf(baseId, "$baseId-dub"))
+                    }
+                }
+                if (generation == streamLoadGeneration) {
+                    _uiState.update { it.copy(isLoadingVideo = false, loadingMessage = null) }
+                    maybeAutoFailoverAfterStreamMiss(serverName)
+                }
+                return
             }
 
             if (streamSection != null && streamSection.streams.isNotEmpty()) {
@@ -1138,7 +1213,14 @@ class WatchViewModel(
                         }
                     }
 
-                    else -> qualities.firstOrNull()?.first ?: "Auto"
+                    else -> {
+                        val nonAuto = qualities.filter { !it.first.equals("Auto", ignoreCase = true) }
+                        nonAuto.firstOrNull { it.first.contains("1080", ignoreCase = true) }?.first
+                            ?: nonAuto.firstOrNull { it.first.contains("720", ignoreCase = true) }?.first
+                            ?: nonAuto.firstOrNull()?.first
+                            ?: qualities.firstOrNull()?.first
+                            ?: "Auto"
+                    }
                 }
                 pendingQualitySelection = null
 
@@ -1226,6 +1308,14 @@ class WatchViewModel(
                     viewModelScope.launch { infoService.prewarmStreamUrl(streamUrl) }
                 }
 
+                // Background-probe all other servers so we know which ones have streams
+                // for this episode — populates noStreamServersThisEpisode so the picker
+                // hides servers the user can't actually use.
+                val probeAnilistId = anilistId
+                val probeEpisode = episodeNum
+                val probeCurrentServer = serverName.lowercase().removeSuffix("-dub").removeSuffix(":dub")
+                startServerProbeJob(probeAnilistId, probeEpisode, probeCurrentServer, generation)
+
                 attachAniskipTimes(
                     streamGeneration = generation,
                     malId = currState.episodeData?.malId,
@@ -1263,6 +1353,63 @@ class WatchViewModel(
                 _uiState.update { it.copy(isLoadingVideo = false, loadingMessage = null, offlinePath = null) }
                 maybeAutoFailoverAfterStreamMiss(serverName)
             }
+        }
+    }
+
+    /**
+     * Parallel background probe for all servers on this episode (except current working one).
+     * Adds servers with zero streams to [WatchUiState.noStreamServersThisEpisode] in parallel
+     * so they disappear from the server picker almost instantly.
+     */
+    private fun startServerProbeJob(
+        anilistId: Int,
+        episodeNumber: Int,
+        skipServer: String,
+        generation: Int,
+    ) {
+        if (anilistId <= 0 || episodeNumber <= 0) return
+        serverProbeJob?.cancel()
+        serverProbeJob = viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            val allServers = serverRepository.getFallbackPriority()
+            val alreadyKnown = _uiState.value.noStreamServersThisEpisode
+            val currentBase = skipServer.lowercase().removeSuffix("-dub").removeSuffix(":dub")
+            val toProbe = allServers
+                .map { it.lowercase().removeSuffix("-dub").removeSuffix(":dub") }
+                .distinct()
+                .filter { it != currentBase && it !in alreadyKnown }
+
+            if (toProbe.isEmpty()) return@launch
+            println("[WatchVM] Parallel background-probing ${toProbe.size} servers for anilistId=$anilistId ep=$episodeNumber")
+
+            val semaphore = kotlinx.coroutines.sync.Semaphore(6)
+            kotlinx.coroutines.coroutineScope {
+                toProbe.map { server ->
+                    async {
+                        semaphore.withPermit {
+                            if (!isActive || generation != streamLoadGeneration) return@withPermit
+                            try {
+                                val resp = infoService.getVideoStream(anilistId, episodeNumber, server)
+                                val hasSub = resp?.sub?.streams?.isNotEmpty() == true
+                                val hasDub = resp?.dub?.streams?.isNotEmpty() == true
+                                if (!hasSub && !hasDub && generation == streamLoadGeneration) {
+                                    _uiState.update { s ->
+                                        s.copy(noStreamServersThisEpisode = s.noStreamServersThisEpisode + setOf(server, "$server-dub"))
+                                    }
+                                }
+                            } catch (_: kotlinx.coroutines.CancellationException) {
+                            } catch (e: Exception) {
+                                println("[WatchVM] probe error server=$server: ${e.message}")
+                                if (generation == streamLoadGeneration) {
+                                    _uiState.update { s ->
+                                        s.copy(noStreamServersThisEpisode = s.noStreamServersThisEpisode + setOf(server, "$server-dub"))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }.awaitAll()
+            }
+            println("[WatchVM] Parallel background-probe done, no-stream servers: ${_uiState.value.noStreamServersThisEpisode.size}")
         }
     }
 
@@ -1817,6 +1964,9 @@ class WatchViewModel(
         if (autoServerEpisodeKey != episodeKey) {
             autoServerEpisodeKey = episodeKey
             failedAutoServersThisEpisode = linkedSetOf()
+            serverProbeJob?.cancel()
+            serverProbeJob = null
+            _uiState.update { it.copy(noStreamServersThisEpisode = emptySet()) }
         }
 
         val current = state.currentServer.lowercase().takeIf { it.isNotBlank() }
@@ -2467,9 +2617,118 @@ class WatchViewModel(
                 )
                 settingsService.updateSettings(updated)
             } catch (e: Exception) {
-                e.printStackTrace()
+                println("[WatchVM] syncPreferencesToServer error: ${e.message}")
             }
         }
+    }
+
+    private suspend fun tryNativeProviderStream(
+        apiSource: String,
+        anilistId: Int?,
+        malId: Int?,
+        titles: List<String>,
+        episodeNum: Int,
+        isDub: Boolean,
+    ): com.r3ap3redit.anisurgex.data.models.BatchScrapeStreamData? {
+        val audioStr = if (isDub) "dub" else "sub"
+        val httpClient = com.r3ap3redit.anisurgex.AppComponent.httpClient
+        val key = when (apiSource.lowercase().removeSuffix("-dub").removeSuffix(":dub")) {
+            "bonk" -> "animekai"
+            "ally" -> "allanime"
+            "kaa" -> "kickassanime"
+            "kiwi", "pewe" -> "animekai"
+            "bee" -> "senshi"
+            "moo" -> "animekai"
+            else -> apiSource.lowercase().removeSuffix("-dub").removeSuffix(":dub")
+        }
+        return runCatching {
+            when (key) {
+                "animekai" -> {
+                    val provider = com.r3ap3redit.anisurgex.data.remote.providers.AnimeKaiProvider(httpClient)
+                    val res = provider.getStreamForAnime(titles, episodeNum, audioStr) ?: return@runCatching null
+                    com.r3ap3redit.anisurgex.data.models.BatchScrapeStreamData(
+                        streams = listOf(
+                            com.r3ap3redit.anisurgex.data.models.StreamInfo(
+                                url = res.url,
+                                quality = res.quality,
+                                headers = com.r3ap3redit.anisurgex.data.models.StreamHeaders(Referer = res.referer),
+                                subtitles = res.subtitles.map {
+                                    com.r3ap3redit.anisurgex.data.models.StreamSubtitle(
+                                        url = it.url,
+                                        label = it.label,
+                                    )
+                                }
+                            )
+                        )
+                    )
+                }
+                "allanime" -> {
+                    val provider = com.r3ap3redit.anisurgex.data.remote.providers.AllAnimeProvider(httpClient)
+                    val res = provider.getStreamForAnime(titles, episodeNum, audioStr) ?: return@runCatching null
+                    com.r3ap3redit.anisurgex.data.models.BatchScrapeStreamData(
+                        streams = listOf(
+                            com.r3ap3redit.anisurgex.data.models.StreamInfo(
+                                url = res.url,
+                                quality = res.quality,
+                                headers = com.r3ap3redit.anisurgex.data.models.StreamHeaders(Referer = res.referer)
+                            )
+                        )
+                    )
+                }
+                "kickassanime" -> {
+                    val provider = com.r3ap3redit.anisurgex.data.remote.providers.KickAssAnimeProvider(httpClient)
+                    val res = provider.getStreamForAnime(titles, episodeNum, audioStr) ?: return@runCatching null
+                    com.r3ap3redit.anisurgex.data.models.BatchScrapeStreamData(
+                        streams = listOf(
+                            com.r3ap3redit.anisurgex.data.models.StreamInfo(
+                                url = res.url,
+                                quality = res.quality,
+                                headers = com.r3ap3redit.anisurgex.data.models.StreamHeaders(Referer = res.referer)
+                            )
+                        )
+                    )
+                }
+                "anibd" -> {
+                    val provider = com.r3ap3redit.anisurgex.data.remote.providers.AniBdProvider(httpClient)
+                    val res = provider.getStreamForAnime(anilistId, titles, episodeNum, audioStr) ?: return@runCatching null
+                    com.r3ap3redit.anisurgex.data.models.BatchScrapeStreamData(
+                        streams = listOf(
+                            com.r3ap3redit.anisurgex.data.models.StreamInfo(
+                                url = res.url,
+                                quality = res.quality,
+                                headers = com.r3ap3redit.anisurgex.data.models.StreamHeaders(Referer = res.referer),
+                                subtitles = res.subtitles.map {
+                                    com.r3ap3redit.anisurgex.data.models.StreamSubtitle(
+                                        url = it.url,
+                                        label = it.label,
+                                    )
+                                }
+                            )
+                        )
+                    )
+                }
+                "senshi" -> {
+                    val provider = com.r3ap3redit.anisurgex.data.remote.providers.SenshiProvider(httpClient)
+                    val res = provider.getStreamForAnime(malId, episodeNum, audioStr) ?: return@runCatching null
+                    com.r3ap3redit.anisurgex.data.models.BatchScrapeStreamData(
+                        streams = listOf(
+                            com.r3ap3redit.anisurgex.data.models.StreamInfo(
+                                url = res.url,
+                                quality = res.quality,
+                                headers = com.r3ap3redit.anisurgex.data.models.StreamHeaders(Referer = res.referer),
+                                subtitles = res.subtitles.map {
+                                    com.r3ap3redit.anisurgex.data.models.StreamSubtitle(
+                                        url = it.url,
+                                        label = it.label,
+                                    )
+                                }
+                            )
+                        )
+                    )
+                }
+                else -> null
+            }
+        }.getOrNull()
     }
 
     companion object {

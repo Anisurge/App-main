@@ -1018,7 +1018,7 @@ internal class LocalStreamProxy {
         output.write("Content-Type: $contentType\r\n".toByteArray())
         if (contentLength >= 0) output.write("Content-Length: $contentLength\r\n".toByteArray())
         extraHeaders.forEach { (name, value) -> output.write("$name: $value\r\n".toByteArray()) }
-        output.write("Connection: close\r\n".toByteArray())
+        output.write("Connection: keep-alive\r\n".toByteArray())
         output.write("Access-Control-Allow-Origin: *\r\n".toByteArray())
         output.write("\r\n".toByteArray())
     }
