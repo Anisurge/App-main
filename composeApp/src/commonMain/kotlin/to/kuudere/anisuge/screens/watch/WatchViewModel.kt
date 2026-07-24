@@ -1933,14 +1933,15 @@ class WatchViewModel(
      * Mid-episode rebuffer (seek / low network) must NOT thrash mirrors — WatchScreen's
      * watchdog blocks those paths. Load failures (no stream URL) always continue here.
      */
-    fun tryNextServerAfterPlaybackFailure(position: Double) {
+    fun tryNextServerAfterPlaybackFailure(position: Double, forceFailover: Boolean = false) {
         val state = _uiState.value
         if (state.offlinePath != null) return
 
         // Safety net for stall callers only: stream already loaded + real mid-play position.
         // Load failures set isLoadingVideo=true / clear streamingData before calling us — allow those.
         val midPlayStall =
-            !state.isLoadingVideo &&
+            !forceFailover &&
+                !state.isLoadingVideo &&
                 state.streamingData != null &&
                 state.embedUrl == null &&
                 position >= HEALTHY_PLAYBACK_SECONDS

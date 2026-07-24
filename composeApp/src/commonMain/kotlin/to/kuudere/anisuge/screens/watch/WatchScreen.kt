@@ -3434,7 +3434,7 @@ fun WatchVideoPlayer(
                 // Anikoto/Mewstream: MediaCodec often opens audio-only / blank surface on phones
                 // and real TVs. Force software decode; VideoPlayerSurface also re-applies hwdec
                 // as a runtime property (setOption after shared-core init is ignored).
-                hwdec = if (isDesktopPlatform || HlsPngTsStrip.isAnikotoFamilyServer(uiState.currentServer)) "no" else "auto",
+                hwdec = if (isDesktopPlatform || HlsPngTsStrip.isAnikotoFamilyServer(uiState.currentServer) || HlsPngTsStrip.isNativeProviderServer(uiState.currentServer)) "no" else "auto",
                 startPosition = uiState.savedWatchPosition,
                 fontsDir = uiState.currentFontsDir,
                 embeddedFonts = useEmbeddedFonts,
@@ -3528,9 +3528,39 @@ fun WatchVideoPlayer(
                 playerState.peakPlaybackDuration = 0.0
             }
 
-            LaunchedEffect(playerState.position) {
-                if (playerState.position > playerState.peakPlaybackPosition) {
-                    playerState.peakPlaybackPosition = playerState.position
+            LaunchedEffect(playerState.position, playerState.duration, playerState.lastUserSeekAtMs) {
+                val pos = playerState.position
+                val dur = playerState.duration
+                val peak = playerState.peakPlaybackPosition
+                val now = Clock.System.now().toEpochMilliseconds()
+                val target = playerState.seekTarget
+                val isUserSeekingToThisPos = if (target != null) {
+                    kotlin.math.abs(pos - target) <= 15.0
+                } else {
+                    isWithinUserSeekCooldown(playerState.lastUserSeekAtMs, now) && (dur <= 0.0 || pos < dur - 15.0)
+                }
+                val isNormalPlaybackStep = playerState.isPlaying && !playerState.isBuffering && (pos - peak <= 15.0)
+
+                if (pos > peak) {
+                    if (isUserSeekingToThisPos || isNormalPlaybackStep || (peak == 0.0 && pos <= 10.0)) {
+                        playerState.peakPlaybackPosition = pos
+                    } else {
+                        println(
+                            "[WatchScreen] Spurious position jump ignored for peakPlaybackPosition: " +
+                                "peak=$peak → pos=$pos (target=$target playing=${playerState.isPlaying} dur=$dur)",
+                        )
+                    }
+                }
+
+                // Detect fatal demuxer EOF jump (e.g. broken Anikage index.txt stream jumping from 0/19s to 428s):
+                // If pos is near duration, but peak playback position never reached near duration and user didn't seek to end,
+                // this is a broken stream error — do not save progress as completed, auto-switch to next server instead.
+                if (dur >= 45.0 && pos >= dur - 5.0 && peak < dur - 30.0 && !isUserSeekingToThisPos && uiState.offlinePath == null) {
+                    println(
+                        "[WatchScreen] Instant demuxer EOF detected on broken server '${uiState.currentServer}' " +
+                            "(pos=$pos dur=$dur peak=$peak target=$target) — triggering auto-server failover",
+                    )
+                    viewModel.tryNextServerAfterPlaybackFailure(uiState.savedWatchPosition.coerceAtLeast(0.0), forceFailover = true)
                 }
             }
 
@@ -4076,8 +4106,11 @@ fun WatchVideoPlayer(
                 )
             }
 
-            LaunchedEffect(playerState.position, playerState.duration, playerState.lastUserSeekAtMs) {
+            LaunchedEffect(playerState.position, playerState.duration, playerState.isPlaying, playerState.isBuffering, playerState.lastUserSeekAtMs) {
                 if (playerState.duration <= 0) return@LaunchedEffect
+                // Must be actively playing — not buffering. Anitaku HLS can push position to
+                // near-duration during a buffer stall at the end, which would falsely trigger auto-next.
+                if (!playerState.isPlaying || playerState.isBuffering || playerState.isPaused) return@LaunchedEffect
                 val now = Clock.System.now().toEpochMilliseconds()
                 if (isWithinUserSeekCooldown(playerState.lastUserSeekAtMs, now)) return@LaunchedEffect
                 val pos = playerState.position
@@ -4588,8 +4621,11 @@ fun WatchVideoPlayer(
                     modifier = Modifier.fillMaxSize()
                 )
 
-                // Next Episode Autoplay Overlay
-                if (!isOffline && playerState.duration > 0 && playerState.hasNextEpisode && playerState.position >= playerState.duration - 15.0) {
+                // Next Episode Autoplay Overlay — only show when actually playing through naturally,
+                // not during a buffer stall near the end (Anitaku can sit at duration-2s while buffering).
+                if (!isOffline && playerState.duration > 0 && playerState.hasNextEpisode &&
+                    playerState.isPlaying && !playerState.isBuffering &&
+                    playerState.position >= playerState.duration - 10.0) {
                     val remaining = (playerState.duration - playerState.position).toInt().coerceAtLeast(0)
                     Box(
                         modifier = Modifier.fillMaxSize().padding(bottom = 132.dp, end = 12.dp),

@@ -102,6 +102,28 @@ object HlsPngTsStrip {
         return false
     }
 
+    /**
+     * Native in-app scraper servers that stream from PNG+TS CDNs (vivibebe.site, etc.).
+     * These servers use AnimeKaiProvider / AllAnimeProvider / KickAssAnimeProvider internally.
+     * On Android, MediaCodec (hwdec=auto) often fails to decode the stripped MPEG-TS segments;
+     * force software decode (hwdec=no) the same way we do for anikoto-m3/aniko-sc.
+     *
+     * Covers: animekai, bonk, moo, kiwi, pewe (→ AnimeKaiProvider)
+     *         ally (→ AllAnimeProvider), kaa (→ KickAssAnimeProvider)
+     *         bee (→ SenshiProvider), anibd (→ AniBdProvider)
+     *         and the direct "allanime" / "kickassanime" / "senshi" / "anibd" server IDs.
+     */
+    fun isNativeProviderServer(apiServer: String?): Boolean {
+        val id = apiServer.orEmpty().lowercase().removeSuffix("-dub").removeSuffix(":dub")
+        return id in setOf(
+            "animekai", "bonk", "moo", "kiwi", "pewe",
+            "ally", "allanime",
+            "kaa", "kickassanime",
+            "bee", "senshi",
+            "anibd",
+        )
+    }
+
     /** Proxied AES HLS (Anikage): Media3 export via local header proxy, not raw segment concat. */
     fun prefersRemoteHlsExport(apiServer: String?, masterUrl: String?): Boolean {
         if (apiServer.equals("anikage", ignoreCase = true)) return true
@@ -117,6 +139,7 @@ object HlsPngTsStrip {
     ): Boolean {
         if (apiServer.equals("anitaku", ignoreCase = true)) return true
         if (isAnikotoFamilyServer(apiServer)) return true
+        if (isNativeProviderServer(apiServer)) return true
         if (masterUrl != null && isVibeplayerHlsHost(masterUrl)) return true
         if (masterUrl != null && isMewstreamHlsHost(masterUrl)) return true
         if (prefersRemoteHlsExport(apiServer, masterUrl)) return false

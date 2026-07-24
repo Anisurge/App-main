@@ -55,6 +55,14 @@ internal fun clampSkipToDuration(skip: SkipData?, durationSec: Double): SkipData
 
 /**
  * Auto-next must not run when mpv ends a failed/broken stream (common on Suzu token expiry).
+ *
+ * Anitaku HLS can buffer through to the very end of the file while the user is still watching
+ * mid-episode — the buffer fills, position reaches near-duration, and mpv fires END_FILE or
+ * the position observer crosses the threshold. All three guards below must pass:
+ *   1. Current position must be within 2.0s of the end (tight window).
+ *   2. Peak position must also be within 90s of the end — the user actually played through those
+ *      last minutes, not just buffered them (stream fills ahead of playback on Anitaku).
+ *   3. Duration must be credible (>= 45s).
  */
 internal fun watchedEnoughForAutoNext(
     positionSec: Double,
@@ -63,12 +71,13 @@ internal fun watchedEnoughForAutoNext(
 ): Boolean {
     if (durationSec < 45.0) return false
     if (positionSec < 20.0) return false
-    // Only a real end-of-file/last-seconds position may advance. A percentage threshold is unsafe:
-    // seeking to ~21m of a 24m episode is >88% but still has minutes left.
-    val atEndNow = positionSec >= durationSec - 2.5
+    // Only a real end-of-file/last-seconds position may advance.
+    val atEndNow = positionSec >= durationSec - 2.0
     if (!atEndNow) return false
-    // Must have played most of the episode forward at least once (not a seek-to-end glitch).
-    if (peakPositionSec < durationSec * 0.75) return false
+    // Peak must be within 90 seconds of the end — the user's playhead was actually near the end,
+    // not just the buffer. On Anitaku, HLS pre-buffers the last ~2 min before playback reaches it.
+    val peakNearEnd = peakPositionSec >= durationSec - 90.0
+    if (!peakNearEnd) return false
     return true
 }
 

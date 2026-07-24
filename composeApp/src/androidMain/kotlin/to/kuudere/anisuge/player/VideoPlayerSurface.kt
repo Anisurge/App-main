@@ -935,7 +935,12 @@ actual fun VideoPlayerSurface(
                             state.position = pos
                             state.duration = dur
                             val stableDuration = maxOf(dur, state.peakPlaybackDuration)
-                            val naturalEnd = stableDuration >= 45.0 && pos >= 20.0 && pos >= stableDuration - 2.5
+                            // Natural EOF: position must be within 2.0s of the end, AND the user's peak
+                            // playback position must have been within 90s of the end (guards against Anitaku
+                            // HLS pre-buffering through EOF while playback is still mid-episode).
+                            val naturalEnd = stableDuration >= 45.0 && pos >= 20.0 &&
+                                pos >= stableDuration - 2.0 &&
+                                state.peakPlaybackPosition >= stableDuration - 90.0
                             if (naturalEnd) {
                                 state.error = null
                                 if (!state.config.loop) currentOnFinished?.invoke()
