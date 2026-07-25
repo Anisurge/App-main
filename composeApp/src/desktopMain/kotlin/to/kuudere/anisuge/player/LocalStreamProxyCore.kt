@@ -25,6 +25,12 @@ internal class LocalStreamProxy {
     private companion object {
         const val DEFAULT_USER_AGENT =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+
+        /**
+         * How long a released session stays resolvable before eviction. Covers the window
+         * where the outgoing mpv instance is still polling the old playlist/segment URLs.
+         */
+        const val RELEASED_SESSION_GRACE_MS = 20_000L
     }
 
     private data class Session(val headers: Map<String, String>)
@@ -32,6 +38,15 @@ internal class LocalStreamProxy {
     private val sessions = ConcurrentHashMap<String, Session>()
     private val urls = ConcurrentHashMap<String, String>()
     private val targets = ConcurrentHashMap<String, String>()
+
+    /**
+     * Sessions that were released but are kept resolvable for a grace period.
+     *
+     * mpv keeps polling the old playlist URL for a short while after we switch servers.
+     * Evicting immediately made those requests 404 against our own proxy, which surfaced
+     * as `avformat_open_input() failed` on the *new* server. Maps sessionId -> release time.
+     */
+    private val releasedSessions = ConcurrentHashMap<String, Long>()
 
     @Volatile
     private var serverSocket: ServerSocket? = null
@@ -45,6 +60,8 @@ internal class LocalStreamProxy {
     }
 
     fun proxyUrl(url: String, headers: Map<String, String>?): String {
+        // Reclaim anything whose grace window has elapsed before allocating a new session.
+        sweepReleasedSessions()
         val sessionId = UUID.randomUUID().toString()
         // Some HLS providers (notably anikoto-m3/mewstream) do not require custom
         // headers, but their segments still need the local proxy to disable broken
@@ -56,9 +73,25 @@ internal class LocalStreamProxy {
     }
 
     fun release(url: String) {
+        // Stop handing this URL out, but keep the session resolvable so late/in-flight
+        // requests from the outgoing player instance still succeed. Actual eviction
+        // happens in [sweepReleasedSessions] once the grace window has passed.
         urls.remove(url)?.let { sessionId ->
-            sessions.remove(sessionId)
-            targets.keys.removeAll { it.startsWith("$sessionId:") }
+            releasedSessions[sessionId] = System.currentTimeMillis()
+        }
+        sweepReleasedSessions()
+    }
+
+    private fun sweepReleasedSessions() {
+        if (releasedSessions.isEmpty()) return
+        val now = System.currentTimeMillis()
+        releasedSessions.entries.removeAll { (sessionId, releasedAt) ->
+            val expired = now - releasedAt >= RELEASED_SESSION_GRACE_MS
+            if (expired) {
+                sessions.remove(sessionId)
+                targets.keys.removeAll { it.startsWith("$sessionId:") }
+            }
+            expired
         }
     }
 

@@ -3540,9 +3540,16 @@ fun WatchVideoPlayer(
                     isWithinUserSeekCooldown(playerState.lastUserSeekAtMs, now) && (dur <= 0.0 || pos < dur - 15.0)
                 }
                 val isNormalPlaybackStep = playerState.isPlaying && !playerState.isBuffering && (pos - peak <= 15.0)
+                // Bootstrap: nothing established yet. HLS streams frequently report their first
+                // position well past 0 (live-edge join, container start offset), so a fixed
+                // "pos <= 10s" gate could never be satisfied and peak stayed pinned at 0.0
+                // forever — which also made every later sample fail `pos - peak <= 15`.
+                // Accept any first sample that is not suspiciously close to the duration,
+                // so the broken-stream "instant EOF at duration" case below still fires.
+                val isFirstSample = peak == 0.0 && (dur <= 0.0 || pos < dur - 30.0)
 
                 if (pos > peak) {
-                    if (isUserSeekingToThisPos || isNormalPlaybackStep || (peak == 0.0 && pos <= 10.0)) {
+                    if (isUserSeekingToThisPos || isNormalPlaybackStep || isFirstSample) {
                         playerState.peakPlaybackPosition = pos
                     } else {
                         println(

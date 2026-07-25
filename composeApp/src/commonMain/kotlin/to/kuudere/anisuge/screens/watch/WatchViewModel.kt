@@ -125,19 +125,16 @@ data class WatchUiState(
     val serverFailoverStatus: ServerFailoverStatus? = null,
 ) {
     /**
-     * Servers list filtered by what actually has streams for this episode.
-     * Catalog-miss servers (both sub+dub returned empty) are hidden — except we always keep
-     * the currently active server visible so the user can still see & switch away from it.
+     * Every known server stays selectable once the list is populated.
+     *
+     * This used to hide servers whose background probe came back empty, but that probe is
+     * unreliable (a scrape can fail transiently or rate-limit while the server is actually
+     * fine) and the user could not retry a server once it had been hidden. Showing all of
+     * them keeps manual failover possible; [noStreamServersThisEpisode] is retained purely
+     * as an advisory hint for labelling.
      */
     val visibleServers: List<ServerInfo>
-        get() {
-            if (noStreamServersThisEpisode.isEmpty()) return servers
-            val currentBase = currentServer.lowercase().removeSuffix("-dub").removeSuffix(":dub")
-            return servers.filter { s ->
-                val base = s.id.lowercase().removeSuffix("-dub").removeSuffix(":dub")
-                base !in noStreamServersThisEpisode || base == currentBase
-            }
-        }
+        get() = servers
 }
 
 data class WatchEpisodeProgress(
@@ -954,9 +951,8 @@ class WatchViewModel(
                 ?: currState.episodeData?.anime?.malId
                 ?: (if (watchAnilistId != null && watchAnilistId > 0) com.r3ap3redit.anisurgex.AppComponent.malAnilistIdCache.getMalForAnilist(watchAnilistId) else null)
 
-            if (watchAnilistId != null && watchAnilistId > 0 && serverProbeJob == null) {
-                startServerProbeJob(watchAnilistId, episodeNum, serverName, generation)
-            }
+            // All-server probe removed: every server stays selectable, so there is nothing
+            // to filter and no reason to fan out dozens of scrape requests during startup.
 
             val titleEnglish = currState.episodeData?.title?.english
                 ?: currState.episodeData?.anime?.title?.english
@@ -1308,13 +1304,11 @@ class WatchViewModel(
                     viewModelScope.launch { infoService.prewarmStreamUrl(streamUrl) }
                 }
 
-                // Background-probe all other servers so we know which ones have streams
-                // for this episode — populates noStreamServersThisEpisode so the picker
-                // hides servers the user can't actually use.
-                val probeAnilistId = anilistId
-                val probeEpisode = episodeNum
-                val probeCurrentServer = serverName.lowercase().removeSuffix("-dub").removeSuffix(":dub")
-                startServerProbeJob(probeAnilistId, probeEpisode, probeCurrentServer, generation)
+                // NOTE: the parallel all-server probe that used to run here has been removed.
+                // Its only consumer was hiding servers from the picker, and every server is
+                // now kept selectable (see WatchUiState.visibleServers). Firing 40-70 scrape
+                // requests per episode load competed for bandwidth with the stream actually
+                // being started, which is what made server startup feel slow.
 
                 attachAniskipTimes(
                     streamGeneration = generation,
