@@ -26,7 +26,7 @@ import com.r3ap3redit.anisurgex.platform.KmpFileSystem
 import android.provider.MediaStore
 
 actual fun getDownloadsDirectory(): String {
-    val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Anisurge")
+    val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Mizuki")
     if (!dir.exists()) {
         try {
             dir.mkdirs()
@@ -330,7 +330,7 @@ private fun publishToMediaStoreDownloads(
     isSubtitle: Boolean = false,
 ): String? {
     // Trailing slash matches what listMediaStoreSiblingSubtitles queries for.
-    val relativePath = "${Environment.DIRECTORY_DOWNLOADS}/Anisurge/$safeAnimeId/ep_$episodeNumber/"
+    val relativePath = "${Environment.DIRECTORY_DOWNLOADS}/Mizuki/$safeAnimeId/ep_$episodeNumber/"
     val collection = if (isSubtitle) {
         // Some OEMs reject non-video rows in Downloads — try Files for sidecars.
         MediaStore.Files.getContentUri("external")
@@ -522,7 +522,7 @@ actual fun openDirectory(path: String) {
         androidAppContext.startActivity(intent)
     } catch (e: Exception) {
         try {
-            val uri = Uri.parse("content://com.android.externalstorage.documents/document/primary%3ADownload%2FAnisurge")
+            val uri = Uri.parse("content://com.android.externalstorage.documents/document/primary%3ADownload%2FMizuki")
             val intent = Intent(Intent.ACTION_VIEW).apply {
                 setDataAndType(uri, DocumentsContract.Document.MIME_TYPE_DIR)
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -542,8 +542,8 @@ actual fun buildDownloadOutputPath(epDir: String, title: String, episodeNumber: 
 private fun deriveRelativePath(outputPath: String): String {
     val extStorage = Environment.getExternalStorageDirectory().absolutePath
     val relative = outputPath.removePrefix(extStorage).trimStart('/')
-    val dir = relative.substringBeforeLast('/', "Download/Anisurge")
-    return if (dir.isBlank()) "Download/Anisurge" else dir
+    val dir = relative.substringBeforeLast('/', "Download/Mizuki")
+    return if (dir.isBlank()) "Download/Mizuki" else dir
 }
 
 actual suspend fun muxToMkv(

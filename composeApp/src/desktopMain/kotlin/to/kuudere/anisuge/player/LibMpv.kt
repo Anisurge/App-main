@@ -95,7 +95,7 @@ internal interface LibMpv : Library {
             val osName = System.getProperty("os.name").lowercase()
 
             // 1a. Windows: next to the app (jpackage layout), PATH dirs, and common install spots.
-            // CI injects mpv-2.dll (and companion DLLs) next to AniSurgeX.exe, under app/, and app/resources/.
+            // CI injects mpv-2.dll (and companion DLLs) next to Mizuki.exe, under app/, and app/resources/.
             if ("win" in osName) {
                 val dllNames = listOf("mpv-2.dll", "libmpv-2.dll", "mpv.dll", "libmpv.dll")
                 fun File.withDlls(): List<String> = dllNames.map { resolve(it).absolutePath }
@@ -138,12 +138,12 @@ internal interface LibMpv : Library {
                     System.getenv("ProgramFiles")?.let {
                         addAll(java.io.File("$it/mpv").withDlls())
                         addAll(java.io.File("$it/Anisurge").withDlls())
-                        addAll(java.io.File("$it/AniSurgeX").withDlls())
+                        addAll(java.io.File("$it/Mizuki").withDlls())
                     }
                     System.getenv("LOCALAPPDATA")?.let {
                         // per-user jpackage install default
-                        addAll(java.io.File("$it/AniSurgeX").withDlls())
-                        addAll(java.io.File("$it/Programs/AniSurgeX").withDlls())
+                        addAll(java.io.File("$it/Mizuki").withDlls())
+                        addAll(java.io.File("$it/Programs/Mizuki").withDlls())
                     }
                 }
                 for (path in winCandidates.distinct()) {
@@ -154,7 +154,7 @@ internal interface LibMpv : Library {
                         }
                     }
                 }
-                println("[LibMpv] no Windows mpv-2.dll found beside app — reinstall or place mpv-2.dll next to AniSurgeX.exe")
+                println("[LibMpv] no Windows mpv-2.dll found beside app — reinstall or place mpv-2.dll next to Mizuki.exe")
             }
 
             // 1b. Linux: prefer *bundled* lib/mpv (shipped like Windows mpv-2.dll), then

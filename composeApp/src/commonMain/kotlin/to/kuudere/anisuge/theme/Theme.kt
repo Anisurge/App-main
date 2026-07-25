@@ -7,7 +7,7 @@ import androidx.compose.ui.graphics.Color
 
 enum class AppThemeId(val id: String, val label: String, val description: String) {
     Light("light", "Light", "Clean light theme"),
-    Default("default", "Anisurge", "Default Anisurge dark theme"),
+    Default("default", "Mizuki", "Default Mizuki dark theme"),
     Amoled("amoled", "AMOLED", "Pure black with soft gray surfaces"),
     Purple("purple", "Purple", "Kuudere purple accent"),
     Red("red", "Cinema Red", "Streaming-style red accent"),

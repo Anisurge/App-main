@@ -223,7 +223,7 @@ private fun ensureDesktopTray(): java.awt.TrayIcon? {
                 g.fillOval(0, 0, 16, 16)
                 g.dispose()
             }
-            val icon = java.awt.TrayIcon(img, "Anisurge").apply {
+            val icon = java.awt.TrayIcon(img, "Mizuki").apply {
                 isImageAutoSize = true
             }
             tray.add(icon)
@@ -261,7 +261,7 @@ actual fun postLocalChatNotification(
     try {
         when {
             "linux" in os -> {
-                ProcessBuilder("notify-send", safeTitle, safeBody, "-a", "Anisurge").start()
+                ProcessBuilder("notify-send", safeTitle, safeBody, "-a", "Mizuki").start()
             }
             "mac" in os -> {
                 val script = "display notification \"${safeBody.replace("\"", "\\\"")}\" with title \"${safeTitle.replace("\"", "\\\"")}\""

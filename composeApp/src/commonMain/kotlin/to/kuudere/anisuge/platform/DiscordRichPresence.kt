@@ -11,7 +11,7 @@ data class DiscordPresenceActivity(
     val startTimestampMillis: Long? = null,
     val endTimestampMillis: Long? = null,
     val largeImageUrl: String? = null,
-    val largeImageText: String = "Anisurge",
+    val largeImageText: String = "Mizuki",
     val smallImageUrl: String? = null,
     val smallImageText: String? = null,
     val buttons: List<DiscordPresenceButton> = emptyList(),

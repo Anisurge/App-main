@@ -308,7 +308,7 @@ private suspend fun captureAndroidScreenshot(
         put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "image/png")
         put(
             android.provider.MediaStore.MediaColumns.RELATIVE_PATH,
-            "${android.os.Environment.DIRECTORY_DOWNLOADS}/Anisurge/Screenshots",
+            "${android.os.Environment.DIRECTORY_DOWNLOADS}/Mizuki/Screenshots",
         )
         put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1)
     }
@@ -329,7 +329,7 @@ private suspend fun captureAndroidScreenshot(
     } finally {
         tempFile.delete()
     }
-    return "Saved to Downloads/Anisurge/Screenshots/$fileName"
+    return "Saved to Downloads/Mizuki/Screenshots/$fileName"
 }
 
 @Composable
@@ -351,16 +351,37 @@ actual fun VideoPlayerSurface(
                     url.startsWith("/") -> url
 
             else -> {
-                // Copy composeResources to temp file
+                // Copy composeResources to temp file.
+                // Cache key must include asset size so APK updates (e.g. new splash.mp4)
+                // are not stuck on a stale same-path cache entry.
                 try {
                     val ext = url.substringAfterLast('.', "mp4")
-                    val tmp = File(context.cacheDir, "cmp_res_${url.hashCode()}.$ext")
-                    if (!tmp.exists()) {
+                    val pathHash = url.hashCode()
+                    val openFd = try {
+                        context.assets.openFd(url)
+                    } catch (_: Exception) {
+                        null
+                    }
+                    if (openFd != null) {
+                        openFd.use { fd ->
+                            val tmp = File(context.cacheDir, "cmp_res_${pathHash}_${fd.length}.$ext")
+                            if (!tmp.exists() || tmp.length() != fd.length) {
+                                fd.createInputStream().use { input ->
+                                    tmp.outputStream().use { output -> input.copyTo(output) }
+                                }
+                            }
+                            tmp.absolutePath
+                        }
+                    } else {
                         context.assets.open(url).use { input ->
-                            tmp.outputStream().use { output -> input.copyTo(output) }
+                            val bytes = input.readBytes()
+                            val tmp = File(context.cacheDir, "cmp_res_${pathHash}_${bytes.size}.$ext")
+                            if (!tmp.exists() || tmp.length() != bytes.size.toLong()) {
+                                tmp.writeBytes(bytes)
+                            }
+                            tmp.absolutePath
                         }
                     }
-                    tmp.absolutePath
                 } catch (e: Exception) {
                     null
                 }

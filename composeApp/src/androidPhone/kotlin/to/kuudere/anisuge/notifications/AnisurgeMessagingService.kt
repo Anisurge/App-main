@@ -37,7 +37,7 @@ class AnisurgeMessagingService : FirebaseMessagingService() {
             ?: data["notification_type"]
             ?: if (message.notification != null) "CHAT_REPLY" else null
             ?: return
-        val title = data["title"] ?: message.notification?.title ?: "Anisurge"
+        val title = data["title"] ?: message.notification?.title ?: "Mizuki"
         val body = data["body"] ?: message.notification?.body ?: return
         val settingsStore = AppComponent.settingsStore
         if (!settingsStore.notificationsEnabledBlocking()) {

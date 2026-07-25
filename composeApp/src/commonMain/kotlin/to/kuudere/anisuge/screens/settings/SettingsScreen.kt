@@ -4510,7 +4510,7 @@ private fun PreferencesTab(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = if (fixedAndroidDownloadPath) {
-                            "Downloads/Anisurge"
+                            "Downloads/Mizuki"
                         } else if (isPathValid) {
                             com.r3ap3redit.anisurgex.platform.formatDisplayPath(uiState.downloadPath)
                         } else {
@@ -5461,7 +5461,7 @@ private fun MobilePreferencesContent(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = if (fixedAndroidDownloadPath) {
-                        "Downloads/Anisurge"
+                        "Downloads/Mizuki"
                     } else if (isPathValid) {
                         com.r3ap3redit.anisurgex.platform.formatDisplayPath(uiState.downloadPath)
                     } else {
@@ -8268,7 +8268,7 @@ private fun DesktopBentoDashboard(
                         )
                     }
                     Text("Donate", color = text, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                    Text("Support Anisurge", color = muted, fontSize = 11.sp)
+                    Text("Support Mizuki", color = muted, fontSize = 11.sp)
                 }
             }
         }

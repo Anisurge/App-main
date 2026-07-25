@@ -584,7 +584,7 @@ fun App(
                     }
                     ConfirmDialog(
                         title = launch.title,
-                        message = launch.body.ifBlank { "Open this notification from Anisurge." },
+                        message = launch.body.ifBlank { "Open this notification from Mizuki." },
                         confirmLabel = if (openUrl != null) launch.actionLabel ?: mediaLabel else "OK",
                         dismissLabel = appStrings.close,
                         isDanger = false,
@@ -1054,7 +1054,7 @@ private fun AppLockOverlay(onUnlock: () -> Unit) {
         scope.launch {
             unlocking = true
             val ok = BiometricLock.authenticate(
-                title = "Unlock Anisurge",
+                title = "Unlock Mizuki",
                 subtitle = "Use fingerprint or face to continue",
             )
             unlocking = false

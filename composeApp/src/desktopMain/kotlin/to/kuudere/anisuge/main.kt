@@ -70,7 +70,7 @@ fun main() = application {
     )
     Window(
         onCloseRequest = ::exitWithCleanup,
-        title = "Anisurge",
+        title = "Mizuki",
         state = windowState,
         undecorated = true,
         // Avoid a bright system chrome flash before Compose paints (Linux AWT).
