@@ -1007,16 +1007,15 @@ fun Project.injectWindowsNativeLibs(appImageRoot: File) {
         src.copyTo(appImageRoot.resolve(src.name), overwrite = true)
     }
 
-    // Light touch: put only mpv-2.dll under app/resources for compose.application.resources.dir
+    // One fat player DLL only (app image root). Do not also copy under app/resources —
+    // that doubled portable zips and tripped CI ("2 mpv DLLs"). LibMpv probes the root first.
     val appDir = appImageRoot.resolve("app")
     if (appDir.isDirectory) {
-        val resourcesDir = appDir.resolve("resources")
-        resourcesDir.mkdirs()
-        destMpv.copyTo(resourcesDir.resolve("mpv-2.dll"), overwrite = true)
-        // Clean duplicate fat libs under app/
         listOf("libmpv-2.dll", "libmpv.dll", "mpv.dll", "mpv-2.dll").forEach { name ->
             val underApp = appDir.resolve(name)
             if (underApp.isFile) underApp.delete()
+            val underRes = appDir.resolve("resources").resolve(name)
+            if (underRes.isFile) underRes.delete()
         }
     }
 

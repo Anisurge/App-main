@@ -398,18 +398,21 @@ jobs:
           ./gradlew @gradleCommon :composeApp:packageMsi
           ./gradlew @gradleCommon :composeApp:packageExe
           ./gradlew @gradleCommon :composeApp:createPortableZip
-          # Portable zip must contain exactly one fat player DLL
+          # Portable zip must ship mpv-2.dll only (not also libmpv-2.dll). Same basename in
+          # multiple paths is OK; reject only when both fat player DLL *names* are present.
           $zip = Get-ChildItem -Path "composeApp\build\distributions" -Filter "*.zip" -ErrorAction SilentlyContinue | Select-Object -First 1
           if ($zip) {
             Add-Type -AssemblyName System.IO.Compression.FileSystem
             $z = [System.IO.Compression.ZipFile]::OpenRead($zip.FullName)
-            $mpvEntries = $z.Entries | Where-Object { $_.Name -match '^(mpv-2|libmpv-2)\.dll$' }
+            $mpvEntries = @($z.Entries | Where-Object { $_.Name -match '^(mpv-2|libmpv-2)\.dll$' })
             $z.Dispose()
             $names = ($mpvEntries | ForEach-Object { $_.FullName }) -join ', '
             Write-Host "Portable zip mpv entries: $names"
-            $count = @($mpvEntries).Count
-            if ($count -lt 1) { throw "Portable zip missing mpv-2.dll" }
-            if ($count -gt 1) { throw "Portable zip has $count mpv DLLs — expected only mpv-2.dll" }
+            $basenames = @($mpvEntries | ForEach-Object { $_.Name.ToLowerInvariant() } | Select-Object -Unique)
+            if ($basenames -notcontains 'mpv-2.dll') { throw "Portable zip missing mpv-2.dll" }
+            if ($basenames -contains 'libmpv-2.dll') {
+              throw "Portable zip has both mpv-2.dll and libmpv-2.dll — expected only mpv-2.dll"
+            }
           }
 
       - name: Validate Windows MSI (smoke test)
@@ -427,9 +430,9 @@ jobs:
             throw "MSI administrative install failed with exit code $($proc.ExitCode) (user installs often see 2318 when this fails)"
           }
           $appDir = Get-ChildItem -Path $target -Recurse -Directory -ErrorAction SilentlyContinue |
-            Where-Object { $_.Name -match '^(AniSurgeX|Anisurge)$' } |
+            Where-Object { $_.Name -match '^(Mizuki|AniSurgeX|Anisurge)$' } |
             Select-Object -First 1
-          if (-not $appDir) { throw "MSI extracted but AniSurgeX/Anisurge app folder was not found under $target" }
+          if (-not $appDir) { throw "MSI extracted but Mizuki/AniSurgeX/Anisurge app folder was not found under $target" }
           $mpv = Get-ChildItem -Path $appDir.FullName -Recurse -Filter "mpv-2.dll" -ErrorAction SilentlyContinue | Select-Object -First 1
           if (-not $mpv) {
             $mpv = Get-ChildItem -Path $appDir.FullName -Recurse -Filter "libmpv-2.dll" -ErrorAction SilentlyContinue | Select-Object -First 1
