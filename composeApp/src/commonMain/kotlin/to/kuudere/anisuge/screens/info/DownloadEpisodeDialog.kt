@@ -899,7 +899,7 @@ fun DownloadEpisodeDialog(
                 ) {
                     Text(
                         text = when {
-                            fixedAndroidDownloadPath -> "Downloads / Anisurge"
+                            fixedAndroidDownloadPath -> "Downloads / Mizuki"
                             isPathValid -> com.r3ap3redit.anisurgex.platform.formatDisplayPath(downloadPath)
                             else -> strings.locationUnavailable
                         },

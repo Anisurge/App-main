@@ -982,7 +982,7 @@ internal class MpvPlayer(
         val mpv = lib ?: error("libmpv is unavailable")
         val outputDir = java.io.File(
             System.getProperty("user.home"),
-            "Downloads/Anisurge/Screenshots",
+            "Downloads/Mizuki/Screenshots",
         ).apply { mkdirs() }
         val output = java.io.File(outputDir, fileName)
         val result = mpv.mpv_command(

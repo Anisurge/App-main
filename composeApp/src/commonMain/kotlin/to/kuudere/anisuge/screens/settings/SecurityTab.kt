@@ -338,7 +338,7 @@ private fun TotpSetupPanel(
 
     MetaGrid(
         items = listOf(
-            "Account" to "Anisurge",
+            "Account" to "Mizuki",
             "Key type" to "Time-based",
             "Details" to "SHA1 · 6 digits · 30s",
         ),

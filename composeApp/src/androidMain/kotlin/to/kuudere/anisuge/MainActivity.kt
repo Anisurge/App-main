@@ -189,7 +189,7 @@ class MainActivity : FragmentActivity() {
 
         AlertDialog.Builder(this)
             .setTitle("Turn on notifications")
-            .setMessage("Allow Anisurge to notify you about new episodes, announcements, and download progress.")
+            .setMessage("Allow Mizuki to notify you about new episodes, announcements, and download progress.")
             .setPositiveButton("Turn on") { _, _ ->
                 requestOrOpenNotificationPermission()
             }

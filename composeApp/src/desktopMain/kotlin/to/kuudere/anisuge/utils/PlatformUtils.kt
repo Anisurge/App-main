@@ -10,7 +10,7 @@ import kotlinx.coroutines.Dispatchers
 
 actual fun getDownloadsDirectory(): String {
     val home = System.getProperty("user.home")
-    val dir = File(home, "Downloads/Anisurge")
+    val dir = File(home, "Downloads/Mizuki")
     if (!dir.exists()) dir.mkdirs()
     return dir.absolutePath
 }

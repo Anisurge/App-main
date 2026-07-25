@@ -111,7 +111,7 @@ actual object DiscordRichPresenceManager {
             put("state", activity.state.trimPresenceField(fallback = "On Anisurge"))
             putJsonObject("assets") {
                 activity.largeImageUrl?.let { put("large_image", it) } ?: put("large_image", largeImageKey)
-                put("large_text", activity.largeImageText.trimPresenceField(fallback = "Anisurge"))
+                put("large_text", activity.largeImageText.trimPresenceField(fallback = "Mizuki"))
                 if (smallImageKey.isNotBlank()) put("small_image", smallImageKey)
                 activity.smallImageText?.trimPresenceField()?.let { put("small_text", it) }
             }

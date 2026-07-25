@@ -190,13 +190,13 @@ actual object DiscordRichPresenceManager {
             gateway.update(
                 DiscordActivity(
                     details = activity.details.trim().ifBlank { "Watching anime" },
-                    state = activity.state.trim().ifBlank { "On Anisurge" },
+                    state = activity.state.trim().ifBlank { "On Mizuki" },
                     startTimestampMillis = activity.startTimestampMillis,
                     endTimestampMillis = activity.endTimestampMillis,
                     largeImageUrl = largeImage,
-                    largeImageText = activity.largeImageText.trimPresenceField("Anisurge"),
+                    largeImageText = activity.largeImageText.trimPresenceField("Mizuki"),
                     smallImageUrl = smallImage,
-                    smallImageText = "Anisurge",
+                    smallImageText = "Mizuki",
                     buttonLabels = activity.buttons.map { it.label },
                     buttonUrls = activity.buttons.map { it.url },
                     applicationId = BuildConfig.DISCORD_CLIENT_ID.trim(),

@@ -270,7 +270,7 @@ class CrashActivity : Activity() {
             val shareIntent = Intent(Intent.ACTION_SEND).apply {
                 type = "text/plain"
                 putExtra(Intent.EXTRA_TEXT, formattedDetails)
-                putExtra(Intent.EXTRA_SUBJECT, "Anisurge Crash Report")
+                putExtra(Intent.EXTRA_SUBJECT, "Mizuki Crash Report")
             }
             startActivity(Intent.createChooser(shareIntent, "Share crash report"))
         })

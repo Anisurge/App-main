@@ -197,7 +197,7 @@ class DiscordGateway(
                 putJsonObject("properties") {
                     put("os", "android")
                     put("browser", "Discord Android")
-                    put("device", "Anisurge")
+                    put("device", "Mizuki")
                 }
             }
         }.toString()))
@@ -226,7 +226,7 @@ class DiscordGateway(
         val activities = activity?.let { value ->
             buildJsonArray {
                 add(buildJsonObject {
-                    put("name", "Anisurge")
+                    put("name", "Mizuki")
                     put("type", 3)
                     put("details", value.details.take(128))
                     put("state", value.state.take(128))

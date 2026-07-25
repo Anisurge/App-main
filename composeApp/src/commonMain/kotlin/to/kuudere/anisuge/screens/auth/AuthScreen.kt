@@ -307,7 +307,7 @@ private fun TvPasswordAuthLayout(state: AuthUiState, viewModel: AuthViewModel) {
                         }
                         Image(
                             painter = painterResource(Res.drawable.logo_txt),
-                            contentDescription = "Anisurge",
+                            contentDescription = "Mizuki",
                             modifier = Modifier.height(44.dp).widthIn(max = 280.dp),
                             contentScale = ContentScale.Fit,
                         )

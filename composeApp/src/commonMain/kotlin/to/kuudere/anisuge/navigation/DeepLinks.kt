@@ -257,7 +257,7 @@ fun resolveDeepLinkUrl(raw: String): ResolvedDeepLink {
             NotificationLaunch(
                 id = 0L,
                 type = "DONATION",
-                title = "Support Anisurge",
+                title = "Support Mizuki",
                 body = "",
                 actionUrl = url,
             ),

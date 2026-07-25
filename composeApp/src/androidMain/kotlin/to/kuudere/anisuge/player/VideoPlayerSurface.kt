@@ -308,7 +308,7 @@ private suspend fun captureAndroidScreenshot(
         put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "image/png")
         put(
             android.provider.MediaStore.MediaColumns.RELATIVE_PATH,
-            "${android.os.Environment.DIRECTORY_DOWNLOADS}/Anisurge/Screenshots",
+            "${android.os.Environment.DIRECTORY_DOWNLOADS}/Mizuki/Screenshots",
         )
         put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1)
     }
@@ -329,7 +329,7 @@ private suspend fun captureAndroidScreenshot(
     } finally {
         tempFile.delete()
     }
-    return "Saved to Downloads/Anisurge/Screenshots/$fileName"
+    return "Saved to Downloads/Mizuki/Screenshots/$fileName"
 }
 
 @Composable

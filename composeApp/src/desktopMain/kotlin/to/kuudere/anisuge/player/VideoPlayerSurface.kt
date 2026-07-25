@@ -71,7 +71,7 @@ actual fun VideoPlayerSurface(
                         "  Arch:           sudo pacman -S mpv"
                 "mac" in os -> "Install mpv (e.g. brew install mpv), then restart Anisurge."
                 "win" in os ->
-                    "Add mpv-2.dll next to AniSurgeX.exe or in the app folder\n" +
+                    "Add mpv-2.dll next to Mizuki.exe or in the app folder\n" +
                         "(download libmpv Windows builds — see native/README.txt), then restart."
                 else -> "libmpv is required for desktop playback."
             }

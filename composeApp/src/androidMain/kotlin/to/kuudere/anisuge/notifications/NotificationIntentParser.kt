@@ -85,7 +85,7 @@ object NotificationIntentParser {
             return NotificationLaunch(
                 id = System.nanoTime(),
                 type = if (webEpisode != null) "NEW_EPISODE" else "ANIME_INFO",
-                title = extraString(intent, "title") ?: "Anisurge",
+                title = extraString(intent, "title") ?: "Mizuki",
                 body = extraString(intent, "body") ?: "",
                 animeId = webAnimeId,
                 episodeNumber = webEpisode,
@@ -409,10 +409,10 @@ object NotificationIntentParser {
     }
 
     private fun defaultTitle(type: String): String = when (normalizeDeepLinkType(type)) {
-        "DONATION" -> "Support Anisurge"
+        "DONATION" -> "Support Mizuki"
         "MAINTENANCE" -> "Maintenance"
         "NEW_EPISODE", "WATCH" -> "New Episode"
         "CHAT", "CHAT_REPLY", "CHAT_MENTION" -> "Community Chat"
-        else -> "Anisurge"
+        else -> "Mizuki"
     }
 }

@@ -30,7 +30,7 @@ fun envOrProperty(name: String, defaultValue: String = ""): String {
 val appVersionName = project.findProperty("appVersion")?.toString() ?: libs.versions.app.version.get()
 val appBuildNum = project.findProperty("appBuildNumber")?.toString()?.toIntOrNull() ?: libs.versions.app.buildNumber.get().toInt()
 val crashReporterUrl = envOrProperty("CRASH_REPORTER_URL")
-val crashReporterAppName = envOrProperty("CRASH_REPORTER_APP_NAME", "AniSurge")
+val crashReporterAppName = envOrProperty("CRASH_REPORTER_APP_NAME", "Mizuki")
 val crashReporterApiKey = envOrProperty("CRASH_REPORTER_API_KEY")
 val discordClientId = envOrProperty("DISCORD_CLIENT_ID")
 val discordLargeImageKey = envOrProperty("DISCORD_LARGE_IMAGE_KEY", "logo")
@@ -287,7 +287,7 @@ android {
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = appBuildNum
         versionName = appVersionName
-        manifestPlaceholders["appLabel"] = "AniSurgeX"
+        manifestPlaceholders["appLabel"] = "Mizuki"
         manifestPlaceholders["forceTvUi"] = "false"
         manifestPlaceholders["activityOrientation"] = "unspecified"
     }
@@ -301,7 +301,7 @@ android {
             dimension = "device"
             applicationIdSuffix = ".tv"
             versionNameSuffix = "-tv"
-            manifestPlaceholders["appLabel"] = "AniSurgeX TV"
+            manifestPlaceholders["appLabel"] = "Mizuki TV"
             manifestPlaceholders["forceTvUi"] = "true"
             manifestPlaceholders["activityOrientation"] = "landscape"
             // Separate package id (.tv) — build with :composeApp:assembleTvRelease
@@ -528,11 +528,11 @@ compose.desktop {
                 onWindows -> targetFormats(TargetFormat.Msi, TargetFormat.Exe)
             }
 
-            packageName = "AniSurgeX"
+            packageName = "Mizuki"
             packageVersion = appVersionName
-            description = "AniSurgeX — Multi-Platform Edition"
-            copyright = "© 2026 AniSurge"
-            vendor = "AniSurge"
+            description = "Mizuki — Multi-Platform Edition"
+            copyright = "© 2026 Mizuki"
+            vendor = "Mizuki"
 
             modules("jdk.security.auth", "jdk.crypto.ec", "java.desktop", "jdk.unsupported")
 
@@ -564,7 +564,7 @@ compose.desktop {
                     upgradeUuid = "d7e9b1a0-3f2d-4e9b-8a1c-5d6e7f8a9b0c"
                     shortcut = true
                     menu = true
-                    menuGroup = "AniSurgeX"
+                    menuGroup = "Mizuki"
                 }
             }
 
@@ -630,7 +630,7 @@ tasks.register<Zip>("createPortableZip") {
     group = "compose desktop"
     description = "Creates a portable zip of the application"
     from("build/compose/binaries/main/app")
-    archiveFileName.set("AniSurgeX-${appVersionName}.${appBuildNum}-${platform}-${archLabel}-portable.zip")
+    archiveFileName.set("Mizuki-${appVersionName}.${appBuildNum}-${platform}-${archLabel}-portable.zip")
     destinationDirectory.set(layout.buildDirectory.dir("distributions"))
     dependsOn("createDistributable")
     // Ensure this runs after other packaging tasks if they are in the graph to avoid implicit dependency warnings
@@ -658,11 +658,11 @@ tasks.register("createWindowsPortableZip") {
     val versionName = appVersionName
     val buildNum = appBuildNum
     val cacheDir = layout.buildDirectory.dir("windows-portable-cache")
-    val stageDir = layout.buildDirectory.dir("compose/binaries/main/windows-portable/AniSurgeX")
+    val stageDir = layout.buildDirectory.dir("compose/binaries/main/windows-portable/Mizuki")
     val distDir = layout.buildDirectory.dir("distributions")
-    val zipName = "AniSurgeX-${versionName}.${buildNum}-windows-portable.zip"
+    val zipName = "Mizuki-${versionName}.${buildNum}-windows-portable.zip"
     val mpvDll = project.file("src/desktopMain/resources/native/mpv-2.dll")
-    val linuxAppJars = layout.buildDirectory.dir("compose/binaries/main/app/AniSurgeX/lib/app")
+    val linuxAppJars = layout.buildDirectory.dir("compose/binaries/main/app/Mizuki/lib/app")
 
     inputs.dir(linuxAppJars)
     inputs.file(mpvDll).optional()
@@ -744,7 +744,7 @@ tasks.register("createWindowsPortableZip") {
             "libskiko-linux",
             "libskiko-macos",
             "dbus-java-transport-native-unixsocket",
-            "AniSurgeX.cfg", // rewritten below
+            "Mizuki.cfg", // rewritten below
         )
         copy {
             from(linuxAppJars) {
@@ -815,7 +815,7 @@ tasks.register("createWindowsPortableZip") {
         // Native PE launcher (cross-built on Linux via zig). jpackage packageExe still
         // requires a Windows host for MSI/setup-style installers.
         val launcherSrc = project.file("native-windows/anisurgex_launcher.c")
-        val launcherExe = project.file("native-windows/AniSurgeX.exe")
+        val launcherExe = project.file("native-windows/Mizuki.exe")
         val zigCandidates = listOf(
             layout.buildDirectory.get().asFile.resolve("windows-portable-cache/zig-linux-x86_64-0.14.0/zig"),
             File("/usr/bin/zig"),
@@ -823,7 +823,7 @@ tasks.register("createWindowsPortableZip") {
         )
         val zig = zigCandidates.firstOrNull { it.canExecute() }
         if (launcherSrc.exists() && zig != null) {
-            println("[createWindowsPortableZip] building AniSurgeX.exe with ${zig.absolutePath}")
+            println("[createWindowsPortableZip] building Mizuki.exe with ${zig.absolutePath}")
             exec {
                 commandLine(
                     zig.absolutePath, "cc",
@@ -848,11 +848,11 @@ tasks.register("createWindowsPortableZip") {
                 into(stage)
             }
         } else {
-            println("[createWindowsPortableZip] WARN: AniSurgeX.exe missing — only .bat launcher will ship")
+            println("[createWindowsPortableZip] WARN: Mizuki.exe missing — only .bat launcher will ship")
         }
 
         // Fallback .bat — prefer javaw (no console); use start so the batch window can exit.
-        val bat = stage.resolve("AniSurgeX.bat")
+        val bat = stage.resolve("Mizuki.bat")
         bat.writeText(
             """
             @echo off
@@ -862,7 +862,7 @@ tasks.register("createWindowsPortableZip") {
             if not exist "%JAVA%" set "JAVA=%DIR%runtime\bin\java.exe"
             set "APPDIR=%DIR%app"
             if not exist "%JAVA%" (
-              echo AniSurgeX: bundled Java runtime not found.
+              echo Mizuki: bundled Java runtime not found.
               echo Expected: %DIR%runtime\bin\javaw.exe
               pause
               exit /b 1
@@ -886,10 +886,10 @@ tasks.register("createWindowsPortableZip") {
         // README for end users
         stage.resolve("README-WINDOWS.txt").writeText(
             """
-            AniSurgeX ${versionName}.${buildNum} — Windows portable
+            Mizuki ${versionName}.${buildNum} — Windows portable
 
-            1. Unzip this folder anywhere (keep the whole AniSurgeX/ directory).
-            2. Double-click AniSurgeX.exe to launch (AniSurgeX.bat is a fallback).
+            1. Unzip this folder anywhere (keep the whole Mizuki/ directory).
+            2. Double-click Mizuki.exe to launch (Mizuki.bat is a fallback).
             3. mpv-2.dll is included for desktop video playback (libmpv).
 
             First launch may take a few seconds while Skiko extracts native libs.
@@ -917,13 +917,13 @@ tasks.register("createWindowsPortableZip") {
         if (zipBin != null) {
             exec {
                 workingDir = stage.parentFile
-                commandLine(zipBin, "-r", "-q", outZip.absolutePath, "AniSurgeX")
+                commandLine(zipBin, "-r", "-q", outZip.absolutePath, "Mizuki")
             }
         } else {
             // Fallback: Gradle Zip archive (slower, but no external tool)
             ant.withGroovyBuilder {
                 "zip"("destfile" to outZip.absolutePath, "duplicate" to "preserve") {
-                    "zipfileset"("dir" to stage.parentFile.absolutePath, "includes" to "AniSurgeX/**")
+                    "zipfileset"("dir" to stage.parentFile.absolutePath, "includes" to "Mizuki/**")
                 }
             }
         }
@@ -949,7 +949,7 @@ tasks.matching { it.name == "desktopProcessResources" }.configureEach {
 
 /**
  * Copy a single libmpv (+ optional companion DLLs / ffmpeg.exe) into the Windows
- * jpackage app image next to AniSurgeX.exe.
+ * jpackage app image next to Mizuki.exe.
  *
  * Rules:
  * - Ship **one** player DLL as `mpv-2.dll` (never both mpv-2.dll and libmpv-2.dll —
@@ -1130,12 +1130,12 @@ fun Project.injectLinuxNativeLibs(appImageRoot: File) {
 /**
  * Fix Linux launchers for bundled libmpv.
  *
- * Do **not** rename the jpackage ELF to `AniSurgeX.bin` and replace it with a shell script:
+ * Do **not** rename the jpackage ELF to `Mizuki.bin` and replace it with a shell script:
  * - A broken trimIndent left leading spaces before `#!/bin/sh`, so the wrapper never ran.
- * - jpackage resolves `lib/app/<exe-name>.cfg` from the real binary name → `AniSurgeX.bin.cfg` missing.
+ * - jpackage resolves `lib/app/<exe-name>.cfg` from the real binary name → `Mizuki.bin.cfg` missing.
  * - File managers show `.bin` as the "app" icon and the script as a text file.
  *
- * Instead: restore any prior `.bin` split, leave the ELF as `bin/AniSurgeX`, and rely on
+ * Instead: restore any prior `.bin` split, leave the ELF as `bin/Mizuki`, and rely on
  * patchelf `$ORIGIN` + LibMpv absolute paths under `lib/mpv/`. AppRun still sets LD_LIBRARY_PATH
  * for AppImage. Shell launchers (if any) get a correct shebang-safe LD_LIBRARY_PATH inject.
  */
@@ -1143,7 +1143,7 @@ fun Project.patchLinuxLaunchersForMpv(appImageRoot: File, @Suppress("UNUSED_PARA
     // Properly escaped for Gradle Kotlin (shell $ must not be eaten by string templates).
     // Every line starts at column 0 so shebang patches stay valid.
     val ldLibraryInject = buildString {
-        appendLine("# Bundled libmpv (AniSurgeX) — set before exec")
+        appendLine("# Bundled libmpv (Mizuki) — set before exec")
         appendLine("""_ANI_ROOT="${'$'}(cd "${'$'}(dirname "${'$'}0")/.." && pwd)"""")
         appendLine("""for _mpv in "${'$'}_ANI_ROOT/lib/mpv" "${'$'}_ANI_ROOT/lib/app/resources/mpv" "${'$'}_ANI_ROOT/lib/app/resources"; do""")
         appendLine("""  if [ -d "${'$'}_mpv" ]; then""")
@@ -1229,7 +1229,7 @@ fun Project.patchLinuxLaunchersForMpv(appImageRoot: File, @Suppress("UNUSED_PARA
             appendLine("""for d in "${'$'}SELF/lib/mpv" "${'$'}SELF/lib/app/resources/mpv"; do""")
             appendLine("""  [ -d "${'$'}d" ] && export LD_LIBRARY_PATH="${'$'}d${'$'}{LD_LIBRARY_PATH:+:${'$'}LD_LIBRARY_PATH}"""")
             appendLine("done")
-            appendLine("for bin in AniSurgeX Anisurge anisurgex; do")
+            appendLine("for bin in Mizuki Anisurge anisurgex; do")
             appendLine("""  [ -x "${'$'}SELF/bin/${'$'}bin" ] && exec "${'$'}SELF/bin/${'$'}bin" "${'$'}@"""")
             appendLine("done")
             appendLine("exit 1")
@@ -1240,9 +1240,9 @@ fun Project.patchLinuxLaunchersForMpv(appImageRoot: File, @Suppress("UNUSED_PARA
 }
 
 fun Project.desktopAppImageRoots(): List<File> = listOf(
-    layout.buildDirectory.get().asFile.resolve("compose/binaries/main/app/AniSurgeX"),
+    layout.buildDirectory.get().asFile.resolve("compose/binaries/main/app/Mizuki"),
     layout.buildDirectory.get().asFile.resolve("compose/binaries/main/app/Anisurge"),
-    layout.buildDirectory.get().asFile.resolve("compose/binaries/main/appimage/AniSurgeX"),
+    layout.buildDirectory.get().asFile.resolve("compose/binaries/main/appimage/Mizuki"),
 )
 
 /**
@@ -1566,14 +1566,14 @@ if (linux) {
         dependsOn("createDistributable")
 
         doLast {
-            val outputDir = layout.buildDirectory.dir("compose/binaries/main/app/AniSurgeX").get().asFile
+            val outputDir = layout.buildDirectory.dir("compose/binaries/main/app/Mizuki").get().asFile
 
             copy {
                 from(projectDir.resolve("linux-appimage")) {
                     include("AppRun", "Anisurge.desktop")
                 }
                 from(project.file("src/desktopMain/resources/logo.png")) {
-                    rename { "AniSurgeX.png" }
+                    rename { "Mizuki.png" }
                 }
                 into(outputDir)
             }
@@ -1592,14 +1592,14 @@ if (linux) {
 
         dependsOn("prepareAppImageDir")
 
-        val appDir = layout.buildDirectory.dir("compose/binaries/main/app/AniSurgeX").get().asFile
+        val appDir = layout.buildDirectory.dir("compose/binaries/main/app/Mizuki").get().asFile
         val outDir = layout.buildDirectory.dir("compose/binaries/main/appimage").get().asFile
         val versionName = appVersionName
         val buildNum = appBuildNum
 
         inputs.dir(appDir)
 
-        val outputFile = outDir.resolve("AniSurgeX-${versionName}.${buildNum}-linux-x86_64.AppImage")
+        val outputFile = outDir.resolve("Mizuki-${versionName}.${buildNum}-linux-x86_64.AppImage")
 
         outputs.file(outputFile)
 
@@ -1607,16 +1607,16 @@ if (linux) {
             outDir.mkdirs()
             copy {
                 from(appDir)
-                into(outDir.resolve("AniSurgeX"))
+                into(outDir.resolve("Mizuki"))
             }
         }
 
         doLast {
             exec {
-                workingDir = outDir.resolve("AniSurgeX")
+                workingDir = outDir.resolve("Mizuki")
                 commandLine("appimagetool", ".", outputFile.absolutePath)
             }
-            delete(outDir.resolve("AniSurgeX"))
+            delete(outDir.resolve("Mizuki"))
         }
     }
 

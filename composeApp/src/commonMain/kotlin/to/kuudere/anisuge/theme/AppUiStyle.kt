@@ -19,9 +19,9 @@ enum class AppUiStyle(
 ) {
     Anisurge(
         id = "anisurge",
-        label = "Anisurge",
-        description = "Default Anisurge look",
-        referenceApp = "Anisurge",
+        label = "Mizuki",
+        description = "Default Mizuki look",
+        referenceApp = "Mizuki",
     ),
     Dantotsu(
         id = "dantotsu",

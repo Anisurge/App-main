@@ -3602,7 +3602,7 @@ private fun MobileTopBar(
             // Logo — left-aligned, slightly taller
             androidx.compose.foundation.Image(
                 painter = painterResource(Res.drawable.logo_txt),
-                contentDescription = "Anisurge",
+                contentDescription = "Mizuki",
                 contentScale = androidx.compose.ui.layout.ContentScale.Fit,
                 modifier = Modifier.height(22.dp),
             )

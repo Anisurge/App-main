@@ -293,7 +293,7 @@ private fun TvRail(
             ) {
                 Image(
                     painter = painterResource(Res.drawable.logo),
-                    contentDescription = "Anisurge",
+                    contentDescription = "Mizuki",
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Fit,
                 )

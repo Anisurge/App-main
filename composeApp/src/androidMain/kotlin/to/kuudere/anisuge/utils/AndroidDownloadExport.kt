@@ -372,7 +372,7 @@ internal fun resolveContentUriToFilePath(path: String): String {
         if (colonIdx <= 0) return path
 
         val storageType = treeDocId.substring(0, colonIdx)   // "primary"
-        val subRoot = treeDocId.substring(colonIdx + 1)       // "Anisurge"
+        val subRoot = treeDocId.substring(colonIdx + 1)       // "Mizuki"
 
         val basePath = when (storageType) {
             "primary" -> Environment.getExternalStorageDirectory().absolutePath
