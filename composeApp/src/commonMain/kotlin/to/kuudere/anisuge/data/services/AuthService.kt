@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.datetime.Clock
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -223,6 +224,7 @@ class AuthService(
     ): com.r3ap3redit.anisurgex.data.models.TvCloudPairPollResponse {
         val response = httpClient.get("${AnisurgeApi.v1Base}/auth/tv/pair/${pairId.trim()}") {
             parameter("secret", pollSecret)
+            parameter("t", Clock.System.now().toEpochMilliseconds())
         }
         if (response.status == HttpStatusCode.Unauthorized) {
             throw Exception("Invalid TV pairing credentials")
