@@ -102,6 +102,7 @@ import anisurge.composeapp.generated.resources.logo
 import anisurge.composeapp.generated.resources.logo_txt
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.painterResource
+import com.r3ap3redit.anisurgex.platform.TvPairingQrCode
 import com.r3ap3redit.anisurgex.platform.isAndroidTvPlatform
 import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.theme.Border
@@ -219,18 +220,34 @@ fun AuthScreen(
 private fun TvPasswordAuthLayout(state: AuthUiState, viewModel: AuthViewModel) {
     val focusManager = LocalFocusManager.current
     val identifierFocus = remember { FocusRequester() }
+    val qrRefreshFocus = remember { FocusRequester() }
 
     LaunchedEffect(state.mode) {
-        // TV: classic credential login only (no QR pairing).
+        // TV: stay on login (or TOTP when password path needs it).
         if (state.mode != AuthMode.LOGIN && state.mode != AuthMode.TOTP_CHALLENGE) {
             focusManager.safeClearFocus(force = true)
             viewModel.setMode(AuthMode.LOGIN)
         }
     }
 
+    // Cloud QR pairing by default (no same-Wi‑Fi).
     LaunchedEffect(Unit) {
+        if (!state.tvUsePasswordLogin) {
+            viewModel.startTvPairing()
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose { viewModel.stopTvPairing() }
+    }
+
+    LaunchedEffect(state.tvUsePasswordLogin, state.mode) {
         delay(140)
-        runCatching { identifierFocus.requestFocus() }
+        if (state.tvUsePasswordLogin) {
+            runCatching { identifierFocus.requestFocus() }
+        } else {
+            runCatching { qrRefreshFocus.requestFocus() }
+        }
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -321,7 +338,7 @@ private fun TvPasswordAuthLayout(state: AuthUiState, viewModel: AuthViewModel) {
                         letterSpacing = (-1).sp,
                     )
                     Text(
-                        text = "Browse, continue watching, and stream anime on your TV with full remote control.",
+                        text = "Sign in with your phone — scan the QR or enter the code. Works on any network.",
                         color = Color.White.copy(alpha = 0.7f),
                         fontSize = 16.sp,
                         lineHeight = 24.sp,
@@ -368,7 +385,7 @@ private fun TvPasswordAuthLayout(state: AuthUiState, viewModel: AuthViewModel) {
                 }
             }
 
-            // Right — glass sign-in card
+            // Right — glass sign-in card (QR cloud login, password fallback)
             Column(
                 modifier = Modifier
                     .weight(0.95f)
@@ -382,7 +399,7 @@ private fun TvPasswordAuthLayout(state: AuthUiState, viewModel: AuthViewModel) {
                 horizontalAlignment = Alignment.Start,
             ) {
                 Text(
-                    "Sign in",
+                    if (state.tvUsePasswordLogin) "Sign in" else "Link this TV",
                     color = Color.White,
                     fontSize = 30.sp,
                     fontWeight = FontWeight.Bold,
@@ -390,19 +407,131 @@ private fun TvPasswordAuthLayout(state: AuthUiState, viewModel: AuthViewModel) {
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "Welcome back to Anisurge",
+                    if (state.tvUsePasswordLogin) {
+                        "Welcome back to Anisurge"
+                    } else {
+                        "Open Anisurge on your phone → Settings → Sessions → Link TV"
+                    },
                     color = Color.White.copy(alpha = 0.55f),
                     fontSize = 15.sp,
                 )
-                Spacer(Modifier.height(28.dp))
-                AuthForm(
-                    state = state,
-                    viewModel = viewModel,
-                    centered = false,
-                    tvMode = true,
-                    externalIdentifierFocus = identifierFocus,
+                Spacer(Modifier.height(24.dp))
+
+                if (state.tvUsePasswordLogin) {
+                    AuthForm(
+                        state = state,
+                        viewModel = viewModel,
+                        centered = false,
+                        tvMode = true,
+                        externalIdentifierFocus = identifierFocus,
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    Text(
+                        "Use phone QR instead",
+                        color = Color.White.copy(alpha = 0.85f),
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier
+                            .tvFocusableClick(onClick = { viewModel.setTvUsePasswordLogin(false) })
+                            .padding(vertical = 10.dp),
+                    )
+                } else {
+                    TvCloudQrPanel(
+                        state = state,
+                        onRefresh = { viewModel.startTvPairing() },
+                        onPassword = { viewModel.setTvUsePasswordLogin(true) },
+                        refreshFocus = qrRefreshFocus,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TvCloudQrPanel(
+    state: AuthUiState,
+    onRefresh: () -> Unit,
+    onPassword: () -> Unit,
+    refreshFocus: FocusRequester,
+) {
+    val payload = state.tvPairingPayload
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        if (payload.isNullOrBlank()) {
+            CircularProgressIndicator(
+                color = Color.White,
+                strokeWidth = 3.dp,
+                modifier = Modifier.size(40.dp),
+            )
+            Spacer(Modifier.height(16.dp))
+            Text(
+                state.tvPairingStatus,
+                color = Color.White.copy(alpha = 0.7f),
+                fontSize = 15.sp,
+            )
+        } else {
+            Box(
+                modifier = Modifier
+                    .size(220.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Color.White)
+                    .padding(12.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                TvPairingQrCode(
+                    payload = payload,
+                    modifier = Modifier.fillMaxSize(),
                 )
             }
+            Spacer(Modifier.height(18.dp))
+            Text(
+                "Or enter this code on your phone",
+                color = Color.White.copy(alpha = 0.5f),
+                fontSize = 13.sp,
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                state.tvUserCode.orEmpty().ifBlank { "————" },
+                color = Color.White,
+                fontSize = 32.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 2.sp,
+            )
+            Spacer(Modifier.height(10.dp))
+            Text(
+                state.tvPairingStatus,
+                color = if (state.tvPairingConnected) Color(0xFF4ADE80) else Color.White.copy(alpha = 0.65f),
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+            )
+        }
+        Spacer(Modifier.height(22.dp))
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                "New code",
+                color = Color.White,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier
+                    .focusRequester(refreshFocus)
+                    .tvFocusableClick(onClick = onRefresh)
+                    .padding(vertical = 10.dp, horizontal = 4.dp),
+            )
+            Text(
+                "Sign in with password",
+                color = Color.White.copy(alpha = 0.75f),
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier
+                    .tvFocusableClick(onClick = onPassword)
+                    .padding(vertical = 10.dp, horizontal = 4.dp),
+            )
         }
     }
 }

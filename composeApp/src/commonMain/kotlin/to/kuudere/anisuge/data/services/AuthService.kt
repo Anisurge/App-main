@@ -4,6 +4,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.get
 import io.ktor.client.request.header
+import io.ktor.client.request.parameter
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
@@ -197,6 +198,76 @@ class AuthService(
         }
         sessionStore.save(upgraded)
         _authState.value = SessionCheckResult.Valid(upgraded)
+    }
+
+    /**
+     * Cloud TV pairing (BFF) — TV starts a short-lived code/QR session.
+     * No LAN / same-Wi‑Fi required.
+     */
+    suspend fun startTvCloudPair(): com.r3ap3redit.anisurgex.data.models.TvCloudPairStartResponse {
+        val response = httpClient.post("${AnisurgeApi.v1Base}/auth/tv/pair/start") {
+            AnisurgeApi.run { applyDeviceSessionHeaders() }
+        }
+        if (response.status != HttpStatusCode.OK) {
+            throw Exception(response.bffErrorMessage("Could not start TV login"))
+        }
+        return response.body()
+    }
+
+    /**
+     * TV polls until phone approves. When [status] is `ready`, tokens are present once.
+     */
+    suspend fun pollTvCloudPair(
+        pairId: String,
+        pollSecret: String,
+    ): com.r3ap3redit.anisurgex.data.models.TvCloudPairPollResponse {
+        val response = httpClient.get("${AnisurgeApi.v1Base}/auth/tv/pair/${pairId.trim()}") {
+            parameter("secret", pollSecret)
+        }
+        if (response.status == HttpStatusCode.Unauthorized) {
+            throw Exception("Invalid TV pairing credentials")
+        }
+        if (response.status != HttpStatusCode.OK) {
+            throw Exception(response.bffErrorMessage("TV login poll failed"))
+        }
+        return response.body()
+    }
+
+    /** Apply tokens returned by a successful cloud TV pair poll. */
+    suspend fun completeTvCloudPair(
+        poll: com.r3ap3redit.anisurgex.data.models.TvCloudPairPollResponse,
+    ): SessionInfo {
+        if (poll.status != "ready") {
+            throw Exception("TV pairing not ready (${poll.status})")
+        }
+        val body = BffAuthResponse(
+            projectRToken = poll.projectRToken,
+            anisurgeToken = poll.anisurgeToken,
+            anisurgeUserId = poll.anisurgeUserId,
+        )
+        return handleAuthResponse(HttpStatusCode.OK, body)
+    }
+
+    /**
+     * Phone: approve a TV user code while logged in.
+     * Creates a TV device session on this account (visible under Settings → Sessions).
+     */
+    suspend fun approveTvCloudPair(userCode: String): com.r3ap3redit.anisurgex.data.models.TvCloudPairApproveResponse {
+        val stored = sessionStore.get()
+            ?: throw Exception("Log in on this phone first")
+        val response = httpClient.post("${AnisurgeApi.v1Base}/auth/tv/pair/approve") {
+            contentType(ContentType.Application.Json)
+            applyAnisurgeAuth(stored)
+            setBody(
+                com.r3ap3redit.anisurgex.data.models.TvCloudPairApproveRequest(
+                    userCode = userCode.trim(),
+                ),
+            )
+        }
+        if (response.status != HttpStatusCode.OK) {
+            throw Exception(response.bffErrorMessage("Could not link TV"))
+        }
+        return response.body()
     }
 
     suspend fun forgotPassword(identifier: String): String {

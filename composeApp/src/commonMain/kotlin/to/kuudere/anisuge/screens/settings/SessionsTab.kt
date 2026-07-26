@@ -31,6 +31,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.r3ap3redit.anisurgex.data.services.AuthDeviceSession
+import com.r3ap3redit.anisurgex.platform.TvQrPairingAction
+import com.r3ap3redit.anisurgex.platform.isAndroidTvPlatform
 import com.r3ap3redit.anisurgex.theme.AppColors
 
 @Composable
@@ -83,6 +85,35 @@ fun SessionsTab(
                         Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = AppColors.accent)
                     }
                 }
+            }
+        }
+
+        // Phone / desktop: link a TV via cloud code (no same Wi‑Fi).
+        if (!isAndroidTvPlatform) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(AppColors.surface)
+                    .border(0.5.dp, AppColors.border, RoundedCornerShape(16.dp))
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    "Link a TV",
+                    color = AppColors.text,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 15.sp,
+                )
+                Text(
+                    "Open Anisurge on your TV, scan the QR or enter the code below. The TV will appear in this list.",
+                    color = AppColors.text.copy(alpha = 0.6f),
+                    fontSize = 13.sp,
+                )
+                TvQrPairingAction(
+                    enabled = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         }
 
@@ -155,6 +186,7 @@ private fun SessionDeviceCard(
     onRevoke: () -> Unit,
 ) {
     val shape = RoundedCornerShape(12.dp)
+    val isTv = sessionLooksLikeTv(session)
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -179,13 +211,27 @@ private fun SessionDeviceCard(
                 fontSize = 15.sp,
                 modifier = Modifier.weight(1f),
             )
-            if (session.current) {
-                Text(
-                    "This device",
-                    color = AppColors.accent,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (isTv) {
+                    Text(
+                        "TV",
+                        color = Color(0xFF38BDF8),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(Color(0xFF38BDF8).copy(alpha = 0.15f))
+                            .padding(horizontal = 8.dp, vertical = 3.dp),
+                    )
+                }
+                if (session.current) {
+                    Text(
+                        "This device",
+                        color = AppColors.accent,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
             }
         }
         Text(session.os.ifBlank { "Unknown OS" }, color = AppColors.text.copy(alpha = 0.8f), fontSize = 13.sp)
@@ -216,9 +262,21 @@ private fun SessionDeviceCard(
                         color = AppColors.error,
                     )
                 } else {
-                    Text("Remove", color = AppColors.error, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        if (isTv) "Remove TV" else "Remove",
+                        color = AppColors.error,
+                        fontWeight = FontWeight.SemiBold,
+                    )
                 }
             }
         }
     }
+}
+
+private fun sessionLooksLikeTv(session: AuthDeviceSession): Boolean {
+    val name = session.deviceName
+    val os = session.os
+    return name.contains("TV", ignoreCase = true) ||
+        os.contains("TV", ignoreCase = true) ||
+        os.contains("Android TV", ignoreCase = true)
 }

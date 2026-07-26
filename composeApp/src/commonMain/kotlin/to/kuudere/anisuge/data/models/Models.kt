@@ -54,6 +54,42 @@ data class TvPairingResponse(
     val message: String? = null,
 )
 
+/** BFF cloud TV pairing — start response. */
+@Serializable
+data class TvCloudPairStartResponse(
+    val pairId: String = "",
+    val userCode: String = "",
+    val pollSecret: String = "",
+    val qrPayload: String = "",
+    val expiresAt: String = "",
+    val expiresInSeconds: Int = 300,
+    val deviceName: String = "",
+)
+
+/** BFF cloud TV pairing — poll (pending / ready tokens / terminal). */
+@Serializable
+data class TvCloudPairPollResponse(
+    val status: String = "pending",
+    val expiresAt: String? = null,
+    val deviceName: String? = null,
+    val projectRToken: String = "",
+    val anisurgeToken: String = "",
+    val anisurgeUserId: String? = null,
+)
+
+@Serializable
+data class TvCloudPairApproveRequest(
+    val userCode: String,
+)
+
+@Serializable
+data class TvCloudPairApproveResponse(
+    val ok: Boolean = false,
+    val deviceName: String = "",
+    val userCode: String = "",
+    val expiresAt: String = "",
+)
+
 @Serializable
 data class AuthResponse(
     val success: Boolean? = null,

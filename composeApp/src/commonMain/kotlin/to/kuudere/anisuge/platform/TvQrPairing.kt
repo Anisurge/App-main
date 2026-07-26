@@ -5,28 +5,9 @@ import androidx.compose.ui.Modifier
 import com.r3ap3redit.anisurgex.data.models.SessionInfo
 
 /**
- * Phone app "Scan TV QR" flow (settings + any future callers). Keep `false` until the feature is product-ready.
- * TV-device QR **login** (auth) uses [TvQrPairingReceiver] separately.
+ * Phone: scan TV QR or enter the on-screen code (cloud BFF pairing — no same Wi‑Fi).
  */
-const val ENABLE_TV_QR_PAIRING_FROM_PHONE = false
-
-data class TvQrPairingEndpoint(
-    val host: String,
-    val port: Int,
-)
-
-expect fun generatePairingNonce(): String
-
-expect class TvQrPairingReceiver() {
-    suspend fun start(
-        nonce: String,
-        expiresAtMillis: Long,
-        onClientConnected: () -> Unit,
-        onSessionReceived: suspend (SessionInfo) -> Unit,
-    ): TvQrPairingEndpoint
-
-    fun stop()
-}
+const val ENABLE_TV_QR_PAIRING_FROM_PHONE = true
 
 @Composable
 expect fun TvPairingQrCode(
@@ -34,8 +15,11 @@ expect fun TvPairingQrCode(
     modifier: Modifier = Modifier,
 )
 
+/**
+ * Settings / sessions: scan QR or type the TV code to approve cloud pairing.
+ */
 @Composable
 expect fun TvQrPairingAction(
     modifier: Modifier = Modifier,
-    enabled: Boolean = false,
+    enabled: Boolean = true,
 )

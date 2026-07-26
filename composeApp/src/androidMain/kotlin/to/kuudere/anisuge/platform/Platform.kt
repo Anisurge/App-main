@@ -611,14 +611,25 @@ actual fun deviceSessionMeta(): DeviceSessionMeta {
     val manufacturer = Build.MANUFACTURER.orEmpty().trim()
     val model = Build.MODEL.orEmpty().trim()
     val name = when {
-        manufacturer.isBlank() && model.isBlank() -> "Android device"
+        manufacturer.isBlank() && model.isBlank() ->
+            if (isAndroidTvPlatform) "Android TV" else "Android device"
         manufacturer.isBlank() -> model
         model.isBlank() -> manufacturer
         model.startsWith(manufacturer, ignoreCase = true) -> model
         else -> "$manufacturer $model"
     }
-    val os = "Android ${Build.VERSION.RELEASE.orEmpty().ifBlank { Build.VERSION.SDK_INT.toString() }}"
-    return DeviceSessionMeta(deviceName = name.take(120), os = os.take(80))
+    val release = Build.VERSION.RELEASE.orEmpty().ifBlank { Build.VERSION.SDK_INT.toString() }
+    return if (isAndroidTvPlatform) {
+        DeviceSessionMeta(
+            deviceName = "TV · $name".take(120),
+            os = "Android TV $release".take(80),
+        )
+    } else {
+        DeviceSessionMeta(
+            deviceName = name.take(120),
+            os = "Android $release".take(80),
+        )
+    }
 }
 
 actual fun randomInstallUuid(): String = UUID.randomUUID().toString()

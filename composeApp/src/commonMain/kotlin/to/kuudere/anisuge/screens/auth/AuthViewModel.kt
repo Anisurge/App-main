@@ -2,15 +2,16 @@ package com.r3ap3redit.anisurgex.screens.auth
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.datetime.Clock
 import com.r3ap3redit.anisurgex.data.services.AuthService
-import com.r3ap3redit.anisurgex.platform.TvQrPairingReceiver
-import com.r3ap3redit.anisurgex.platform.generatePairingNonce
+import com.r3ap3redit.anisurgex.data.services.SettingsStore
 
 enum class AuthMode { LOGIN, REGISTER, FORGOT_PASSWORD, RESET_PASSWORD, TOTP_CHALLENGE }
 
@@ -27,21 +28,25 @@ data class AuthUiState(
     val errorMessage: String?  = null,
     val infoMessage: String?   = null,
     val isSuccess: Boolean     = false,
+    /** Cloud TV QR payload (`anisurge://tv-login?code=…`). */
     val tvPairingPayload: String? = null,
+    val tvUserCode: String? = null,
     val tvPairingStatus: String = "Preparing QR login...",
     val tvPairingExpiresAtMillis: Long = 0L,
     val tvPairingConnected: Boolean = false,
+    /** When true, TV shows password fields instead of QR (fallback). */
+    val tvUsePasswordLogin: Boolean = false,
     val isCustomDomain: Boolean = false,
     val customDomainLabel: String = "",
 )
 
 class AuthViewModel(
     private val authService: AuthService,
-    private val settingsStore: com.r3ap3redit.anisurgex.data.services.SettingsStore,
+    private val settingsStore: SettingsStore,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(AuthUiState())
     val uiState: StateFlow<AuthUiState> = _uiState.asStateFlow()
-    private val tvPairingReceiver = TvQrPairingReceiver()
+    private var tvPairJob: Job? = null
 
     fun setMode(mode: AuthMode) {
         _uiState.value = _uiState.value.copy(
@@ -64,6 +69,15 @@ class AuthViewModel(
     fun onOtpChange(v: String)          { _uiState.value = _uiState.value.copy(otp = v) }
     fun clearError()                    { _uiState.value = _uiState.value.copy(errorMessage = null) }
     fun clearInfo()                     { _uiState.value = _uiState.value.copy(infoMessage = null) }
+
+    fun setTvUsePasswordLogin(usePassword: Boolean) {
+        _uiState.value = _uiState.value.copy(tvUsePasswordLogin = usePassword)
+        if (usePassword) {
+            stopTvPairing()
+        } else {
+            startTvPairing()
+        }
+    }
 
     init {
         viewModelScope.launch {
@@ -92,52 +106,96 @@ class AuthViewModel(
         }
     }
 
+    /** Cloud BFF TV pairing — no LAN. Phone scans QR or enters [userCode]. */
     fun startTvPairing() {
-        tvPairingReceiver.stop()
-        val nonce = generatePairingNonce()
-        val expiresAtMillis = Clock.System.now().toEpochMilliseconds() + 120_000L
+        tvPairJob?.cancel()
         _uiState.value = _uiState.value.copy(
             tvPairingPayload = null,
-            tvPairingStatus = "Starting secure local pairing...",
-            tvPairingExpiresAtMillis = expiresAtMillis,
+            tvUserCode = null,
+            tvPairingStatus = "Starting secure online login...",
+            tvPairingExpiresAtMillis = 0L,
             tvPairingConnected = false,
+            tvUsePasswordLogin = false,
             errorMessage = null,
         )
 
-        viewModelScope.launch {
+        tvPairJob = viewModelScope.launch {
             try {
-                val endpoint = tvPairingReceiver.start(
-                    nonce = nonce,
-                    expiresAtMillis = expiresAtMillis,
-                    onClientConnected = {
-                        _uiState.value = _uiState.value.copy(
-                            tvPairingConnected = true,
-                            tvPairingStatus = "Phone connected, authenticating...",
-                        )
-                    },
-                    onSessionReceived = { session ->
-                        authService.savePairedSession(session)
-                        _uiState.value = _uiState.value.copy(
-                            isSuccess = true,
-                            tvPairingStatus = "Paired successfully",
-                            errorMessage = null,
-                        )
-                    }
-                )
-                val payload = "anisurgex://tv-login?host=${endpoint.host}&port=${endpoint.port}&nonce=$nonce"
+                val start = authService.startTvCloudPair()
+                val expiresAtMillis = runCatching {
+                    // ISO-8601 from BFF
+                    kotlinx.datetime.Instant.parse(start.expiresAt).toEpochMilliseconds()
+                }.getOrElse {
+                    Clock.System.now().toEpochMilliseconds() +
+                        (start.expiresInSeconds.coerceAtLeast(60) * 1000L)
+                }
                 _uiState.value = _uiState.value.copy(
-                    tvPairingPayload = payload,
+                    tvPairingPayload = start.qrPayload.ifBlank {
+                        "anisurge://tv-login?code=${start.userCode}"
+                    },
+                    tvUserCode = start.userCode,
                     tvPairingStatus = "Scan with Anisurge on your phone",
                     tvPairingExpiresAtMillis = expiresAtMillis,
                 )
-                launch {
-                    delay((expiresAtMillis - Clock.System.now().toEpochMilliseconds()).coerceAtLeast(0L))
-                    if (!_uiState.value.isSuccess && _uiState.value.tvPairingExpiresAtMillis == expiresAtMillis) {
-                        tvPairingReceiver.stop()
+
+                val pairId = start.pairId
+                val secret = start.pollSecret
+                while (isActive) {
+                    delay(2_000L)
+                    if (Clock.System.now().toEpochMilliseconds() >= expiresAtMillis) {
                         _uiState.value = _uiState.value.copy(
-                            tvPairingStatus = "QR expired. Generate a new code.",
+                            tvPairingStatus = "Code expired. Generate a new one.",
                             tvPairingConnected = false,
                         )
+                        break
+                    }
+                    val poll = try {
+                        authService.pollTvCloudPair(pairId, secret)
+                    } catch (e: Exception) {
+                        _uiState.value = _uiState.value.copy(
+                            tvPairingStatus = e.message ?: "Waiting for phone…",
+                        )
+                        continue
+                    }
+                    when (poll.status) {
+                        "pending" -> {
+                            _uiState.value = _uiState.value.copy(
+                                tvPairingStatus = "Waiting for phone…",
+                                tvPairingConnected = false,
+                            )
+                        }
+                        "ready" -> {
+                            _uiState.value = _uiState.value.copy(
+                                tvPairingConnected = true,
+                                tvPairingStatus = "Phone approved — signing in…",
+                            )
+                            authService.completeTvCloudPair(poll)
+                            _uiState.value = _uiState.value.copy(
+                                isSuccess = true,
+                                tvPairingStatus = "Signed in on TV",
+                                errorMessage = null,
+                            )
+                            break
+                        }
+                        "expired", "cancelled" -> {
+                            _uiState.value = _uiState.value.copy(
+                                tvPairingStatus = "Code expired. Generate a new one.",
+                                tvPairingConnected = false,
+                            )
+                            break
+                        }
+                        "consumed" -> {
+                            _uiState.value = _uiState.value.copy(
+                                tvPairingStatus = "Code already used. Generate a new one.",
+                                tvPairingConnected = false,
+                            )
+                            break
+                        }
+                        else -> {
+                            _uiState.value = _uiState.value.copy(
+                                tvPairingStatus = "Status: ${poll.status}",
+                            )
+                        }
                     }
                 }
             } catch (e: Exception) {
@@ -151,11 +209,12 @@ class AuthViewModel(
     }
 
     fun stopTvPairing() {
-        tvPairingReceiver.stop()
+        tvPairJob?.cancel()
+        tvPairJob = null
     }
 
     override fun onCleared() {
-        tvPairingReceiver.stop()
+        stopTvPairing()
         super.onCleared()
     }
 
@@ -218,7 +277,7 @@ class AuthViewModel(
                         _uiState.value = _uiState.value.copy(
                             isLoading = false,
                             infoMessage = msg,
-                            mode = AuthMode.RESET_PASSWORD
+                            mode = AuthMode.RESET_PASSWORD,
                         )
                     }
                     AuthMode.RESET_PASSWORD -> {
@@ -233,7 +292,7 @@ class AuthViewModel(
                             mode = AuthMode.LOGIN,
                             password = "",
                             confirmPassword = "",
-                            otp = ""
+                            otp = "",
                         )
                     }
                 }
@@ -243,9 +302,13 @@ class AuthViewModel(
                     raw.contains("No address associated with hostname", ignoreCase = true) ||
                     raw.contains("UnknownHost", ignoreCase = true) ||
                     raw.contains("resolve", ignoreCase = true)
-                val hint = if (isDnsBlock) "\n\nThis domain may be blocked — try switching using the button above." else ""
+                val hint = if (isDnsBlock) {
+                    "\n\nThis domain may be blocked — try switching using the button above."
+                } else {
+                    ""
+                }
                 _uiState.value = _uiState.value.copy(
-                    isLoading    = false,
+                    isLoading = false,
                     errorMessage = "${e.message ?: "Something went wrong"}$hint",
                 )
             }

@@ -7,18 +7,18 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -28,44 +28,21 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
 import com.journeyapps.barcodescanner.CaptureActivity
-import java.io.BufferedReader
-import java.io.InputStreamReader
-import java.net.Inet4Address
-import java.net.NetworkInterface
-import java.net.ServerSocket
-import java.net.Socket
-import java.security.SecureRandom
-import java.util.EnumMap
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.MainScope
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.isActive
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
 import com.r3ap3redit.anisurgex.AppComponent
-import com.r3ap3redit.anisurgex.data.models.SessionInfo
-import com.r3ap3redit.anisurgex.data.models.TvPairingRequest
-import com.r3ap3redit.anisurgex.data.models.TvPairingResponse
-
-private val pairingJson = Json {
-    ignoreUnknownKeys = true
-    encodeDefaults = true
-}
+import com.r3ap3redit.anisurgex.theme.AppColors
+import java.util.EnumMap
+import kotlinx.coroutines.launch
 
 private const val QR_SCAN_ACTION = "com.google.zxing.client.android.SCAN"
 private const val QR_SCAN_FORMATS_EXTRA = "SCAN_FORMATS"
@@ -74,133 +51,19 @@ private const val QR_SCAN_BEEP_EXTRA = "BEEP_ENABLED"
 private const val QR_SCAN_ORIENTATION_LOCKED_EXTRA = "SCAN_ORIENTATION_LOCKED"
 private const val QR_SCAN_RESULT_EXTRA = "SCAN_RESULT"
 
-actual fun generatePairingNonce(): String {
-    val alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789"
-    val random = SecureRandom()
-    return buildString(32) {
-        repeat(32) { append(alphabet[random.nextInt(alphabet.length)]) }
-    }
-}
-
-actual class TvQrPairingReceiver actual constructor() {
-    private var serverSocket: ServerSocket? = null
-    private var scope: CoroutineScope? = null
-    @Volatile private var completed = false
-
-    actual suspend fun start(
-        nonce: String,
-        expiresAtMillis: Long,
-        onClientConnected: () -> Unit,
-        onSessionReceived: suspend (SessionInfo) -> Unit,
-    ): TvQrPairingEndpoint = withContext(Dispatchers.IO) {
-        stop()
-        completed = false
-        val host = findLocalIpv4() ?: throw IllegalStateException("No Wi-Fi/LAN address found")
-        val socket = ServerSocket(0)
-        serverSocket = socket
-        val receiverScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-        scope = receiverScope
-
-        receiverScope.launch {
-            while (isActive && !completed) {
-                val client = try {
-                    socket.accept()
-                } catch (_: Exception) {
-                    break
-                }
-                launch {
-                    handleClient(client, nonce, expiresAtMillis, onClientConnected, onSessionReceived)
-                }
-            }
-        }
-
-        TvQrPairingEndpoint(host = host, port = socket.localPort)
-    }
-
-    actual fun stop() {
-        completed = true
-        runCatching { serverSocket?.close() }
-        serverSocket = null
-        scope?.cancel()
-        scope = null
-    }
-
-    private suspend fun handleClient(
-        socket: Socket,
-        nonce: String,
-        expiresAtMillis: Long,
-        onClientConnected: () -> Unit,
-        onSessionReceived: suspend (SessionInfo) -> Unit,
-    ) {
-        socket.use { client ->
-            // Notify that a client has connected (on main thread)
-            withContext(Dispatchers.Main) {
-                onClientConnected()
-            }
-            val reader = BufferedReader(InputStreamReader(client.getInputStream()))
-            val requestLine = reader.readLine().orEmpty()
-            val headers = mutableMapOf<String, String>()
-            while (true) {
-                val line = reader.readLine() ?: break
-                if (line.isEmpty()) break
-                val key = line.substringBefore(":", "").trim().lowercase()
-                val value = line.substringAfter(":", "").trim()
-                if (key.isNotBlank()) headers[key] = value
-            }
-
-            val contentLength = headers["content-length"]?.toIntOrNull() ?: 0
-            val body = CharArray(contentLength).also { reader.read(it) }.concatToString()
-
-            val response = when {
-                completed -> TvPairingResponse(false, "QR already used")
-                System.currentTimeMillis() > expiresAtMillis -> TvPairingResponse(false, "QR expired")
-                !requestLine.startsWith("POST /pair ") -> TvPairingResponse(false, "Invalid pairing request")
-                else -> runCatching {
-                    val request = pairingJson.decodeFromString<TvPairingRequest>(body)
-                    if (request.nonce != nonce) {
-                        TvPairingResponse(false, "Invalid QR nonce")
-                    } else {
-                        // Save session on main thread
-                        withContext(Dispatchers.Main) {
-                            onSessionReceived(request.session)
-                        }
-                        completed = true
-                        TvPairingResponse(true, "TV paired")
-                    }
-                }.getOrElse {
-                    TvPairingResponse(false, it.message ?: "Malformed pairing payload")
-                }
-            }
-
-            val responseBody = pairingJson.encodeToString(response)
-            val status = if (response.success) "200 OK" else "400 Bad Request"
-            val bytes = responseBody.encodeToByteArray()
-            client.getOutputStream().write(
-                "HTTP/1.1 $status\r\nContent-Type: application/json\r\nContent-Length: ${bytes.size}\r\nConnection: close\r\n\r\n".encodeToByteArray()
-            )
-            client.getOutputStream().write(bytes)
-            client.getOutputStream().flush()
-        }
-    }
-}
-
 @Composable
 actual fun TvPairingQrCode(
     payload: String,
     modifier: Modifier,
 ) {
-    val bitmap = remember(payload) { createQrBitmap(payload, 720) }
-    Box(
-        modifier = modifier
-            .clip(RoundedCornerShape(18.dp))
-            .background(Color.White)
-            .border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(18.dp))
-            .padding(14.dp),
-    ) {
+    val bitmap = remember(payload) {
+        runCatching { createQrBitmap(payload, size = 512) }.getOrNull()
+    }
+    if (bitmap != null) {
         Image(
             bitmap = bitmap.asImageBitmap(),
             contentDescription = "TV login QR code",
-            modifier = Modifier.matchParentSize(),
+            modifier = modifier,
         )
     }
 }
@@ -211,30 +74,24 @@ actual fun TvQrPairingAction(
     enabled: Boolean,
 ) {
     val interactive = enabled && ENABLE_TV_QR_PAIRING_FROM_PHONE
-    if (!interactive) {
-        Column(
-            modifier = modifier,
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Button(
-                onClick = { },
-                enabled = false,
-                colors = ButtonDefaults.buttonColors(
-                    disabledContainerColor = Color.White.copy(alpha = 0.22f),
-                    disabledContentColor = Color.Black.copy(alpha = 0.45f),
-                ),
-            ) {
-                Text("Scan TV QR", fontWeight = FontWeight.SemiBold)
-            }
-        }
-        return
-    }
-
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     var message by remember { mutableStateOf<String?>(null) }
     var isPairing by remember { mutableStateOf(false) }
-    var pairResult by remember { mutableStateOf<PairingResult?>(null) }
+    var manualCode by remember { mutableStateOf("") }
+    var success by remember { mutableStateOf(false) }
+
+    fun approveCode(code: String) {
+        coroutineScope.launch {
+            isPairing = true
+            message = null
+            success = false
+            val result = approveTvCloudCode(code)
+            isPairing = false
+            success = result.success
+            message = result.message
+        }
+    }
 
     val launcher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult(),
@@ -242,48 +99,37 @@ actual fun TvQrPairingAction(
         val contents = result.data?.getStringExtra(QR_SCAN_RESULT_EXTRA)
         if (result.resultCode != Activity.RESULT_OK || contents.isNullOrBlank()) {
             message = "No QR scanned"
-            isPairing = false
             return@rememberLauncherForActivityResult
         }
-
-        coroutineScope.launch {
-            isPairing = true
-            pairResult = null
-            message = null
-            val result = pairWithTv(contents)
-            isPairing = false
-            if (result.success) {
-                pairResult = result
-                message = result.message
-            } else {
-                message = result.message
-            }
+        val code = extractTvUserCode(contents)
+        if (code.isNullOrBlank()) {
+            message = "Not an Anisurge TV QR"
+            return@rememberLauncherForActivityResult
         }
+        approveCode(code)
     }
 
     Column(
-        modifier = modifier,
+        modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         when {
             isPairing -> {
-                // Show loading state during pairing
                 CircularProgressIndicator(
-                    color = Color.White,
+                    color = AppColors.accent,
                     strokeWidth = 3.dp,
-                    modifier = Modifier.size(32.dp)
+                    modifier = Modifier.size(32.dp),
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    "Connecting to TV...",
-                    color = Color.White.copy(alpha = 0.72f),
+                    "Linking TV…",
+                    color = AppColors.text.copy(alpha = 0.72f),
                     fontSize = 14.sp,
                 )
             }
-            pairResult?.success == true -> {
-                // Show success state
+            success -> {
                 Text(
-                    "✓ ${pairResult?.message}",
+                    "✓ ${message ?: "TV linked"}",
                     color = Color(0xFF4CAF50),
                     fontWeight = FontWeight.Medium,
                     fontSize = 14.sp,
@@ -291,40 +137,92 @@ actual fun TvQrPairingAction(
                 Spacer(modifier = Modifier.height(8.dp))
                 Button(
                     onClick = {
-                        pairResult = null
+                        success = false
                         message = null
+                        manualCode = ""
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = AppColors.accent,
+                        contentColor = AppColors.onAccent,
+                    ),
                 ) {
-                    Text("Pair Another TV", fontWeight = FontWeight.SemiBold)
+                    Text("Link another TV", fontWeight = FontWeight.SemiBold)
                 }
             }
             else -> {
-                // Default state - show scan button
-                Button(
-                    onClick = {
-                        val activity = context.findActivity()
-                        if (activity == null) {
-                            message = "Scanner unavailable"
-                        } else {
-                            val intent = Intent(activity, CaptureActivity::class.java).apply {
-                                action = QR_SCAN_ACTION
-                                putExtra(QR_SCAN_FORMATS_EXTRA, "QR_CODE")
-                                putExtra(QR_SCAN_PROMPT_EXTRA, "Scan Anisurge TV QR")
-                                putExtra(QR_SCAN_BEEP_EXTRA, false)
-                                putExtra(QR_SCAN_ORIENTATION_LOCKED_EXTRA, false)
+                if (interactive) {
+                    Button(
+                        onClick = {
+                            val activity = context.findActivity()
+                            if (activity == null) {
+                                message = "Scanner unavailable"
+                            } else {
+                                val intent = Intent(activity, CaptureActivity::class.java).apply {
+                                    action = QR_SCAN_ACTION
+                                    putExtra(QR_SCAN_FORMATS_EXTRA, "QR_CODE")
+                                    putExtra(QR_SCAN_PROMPT_EXTRA, "Scan Anisurge TV QR")
+                                    putExtra(QR_SCAN_BEEP_EXTRA, false)
+                                    putExtra(QR_SCAN_ORIENTATION_LOCKED_EXTRA, false)
+                                }
+                                launcher.launch(intent)
                             }
-                            launcher.launch(intent)
-                        }
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
-                ) {
-                    Text("Scan TV QR", fontWeight = FontWeight.SemiBold)
+                        },
+                        enabled = interactive,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = AppColors.accent,
+                            contentColor = AppColors.onAccent,
+                        ),
+                    ) {
+                        Text("Scan TV QR", fontWeight = FontWeight.SemiBold)
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        "Or type the code from your TV",
+                        color = AppColors.text.copy(alpha = 0.55f),
+                        fontSize = 13.sp,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = manualCode,
+                        onValueChange = {
+                            manualCode = it.uppercase().filter { ch ->
+                                ch.isLetterOrDigit() || ch == '-'
+                            }.take(9)
+                        },
+                        singleLine = true,
+                        label = { Text("Code (e.g. ABCD-EFGH)") },
+                        keyboardOptions = KeyboardOptions(
+                            capitalization = KeyboardCapitalization.Characters,
+                        ),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = AppColors.accent,
+                            cursorColor = AppColors.accent,
+                        ),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Button(
+                        onClick = { approveCode(manualCode) },
+                        enabled = manualCode.replace("-", "").length >= 8,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = AppColors.surface,
+                            contentColor = AppColors.text,
+                        ),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text("Link TV", fontWeight = FontWeight.SemiBold)
+                    }
+                } else {
+                    Text(
+                        "Sign in to link a TV",
+                        color = AppColors.text.copy(alpha = 0.6f),
+                        fontSize = 13.sp,
+                    )
                 }
                 message?.let {
                     Text(
                         text = it,
-                        color = Color.White.copy(alpha = 0.72f),
+                        color = if (success) Color(0xFF4CAF50) else AppColors.error,
                         modifier = Modifier.padding(top = 8.dp),
                         fontSize = 14.sp,
                     )
@@ -353,53 +251,42 @@ private fun createQrBitmap(payload: String, size: Int): Bitmap {
     }
 }
 
-private suspend fun pairWithTv(rawQr: String): PairingResult = withContext(Dispatchers.IO) {
-    val uri = runCatching { Uri.parse(rawQr) }.getOrNull()
-        ?: return@withContext PairingResult(false, "Invalid QR")
-    if (uri.scheme != "anisurge" || uri.host != "tv-login") {
-        return@withContext PairingResult(false, "This is not an Anisurge TV QR")
-    }
-
-    val host = uri.getQueryParameter("host").orEmpty()
-    val port = uri.getQueryParameter("port")?.toIntOrNull()
-    val nonce = uri.getQueryParameter("nonce").orEmpty()
-    if (host.isBlank() || port == null || nonce.isBlank()) {
-        return@withContext PairingResult(false, "Invalid TV QR")
-    }
-
-    val session = AppComponent.sessionStore.get()
-        ?: return@withContext PairingResult(false, "Log in on this phone first")
-    val requestBody = pairingJson.encodeToString(TvPairingRequest(nonce, session)).encodeToByteArray()
-
-    runCatching {
-        Socket(host, port).use { socket ->
-            socket.soTimeout = 8000
-            val output = socket.getOutputStream()
-            output.write(
-                "POST /pair HTTP/1.1\r\nHost: $host:$port\r\nContent-Type: application/json\r\nContent-Length: ${requestBody.size}\r\nConnection: close\r\n\r\n".encodeToByteArray()
-            )
-            output.write(requestBody)
-            output.flush()
-
-            val responseText = socket.getInputStream().readBytes().decodeToString()
-            val body = responseText.substringAfter("\r\n\r\n", "")
-            val response = pairingJson.decodeFromString<TvPairingResponse>(body)
-            if (response.success) {
-                PairingResult(true, "TV paired successfully")
-            } else {
-                PairingResult(false, response.message ?: "TV pairing failed")
-            }
+/** Extract user code from deep link or bare code string. */
+private fun extractTvUserCode(raw: String): String? {
+    val trimmed = raw.trim()
+    if (trimmed.isEmpty()) return null
+    // anisurge://tv-login?code=ABCD-EFGH  (or anisurgex scheme)
+    val uri = runCatching { Uri.parse(trimmed) }.getOrNull()
+    if (uri != null && (uri.scheme == "anisurge" || uri.scheme == "anisurgex") &&
+        uri.host == "tv-login"
+    ) {
+        val code = uri.getQueryParameter("code")
+        if (!code.isNullOrBlank()) return code
+        // Legacy LAN QR still has host/port/nonce — reject with clear message upstream
+        if (!uri.getQueryParameter("host").isNullOrBlank()) {
+            return null
         }
-    }.getOrElse {
-        PairingResult(false, "Could not reach TV. Make sure both devices are on the same Wi-Fi.")
     }
+    // Bare code ABCD-EFGH or ABCDEFGH
+    val compact = trimmed.uppercase().replace(Regex("[^A-Z0-9]"), "")
+    if (compact.length == 8) {
+        return "${compact.take(4)}-${compact.drop(4)}"
+    }
+    return null
 }
 
-private fun findLocalIpv4(): String? {
-    return NetworkInterface.getNetworkInterfaces().asSequence()
-        .filter { it.isUp && !it.isLoopback }
-        .flatMap { it.inetAddresses.asSequence() }
-        .filterIsInstance<Inet4Address>()
-        .firstOrNull { !it.isLoopbackAddress && it.hostAddress?.startsWith("169.254.") != true }
-        ?.hostAddress
+private suspend fun approveTvCloudCode(raw: String): PairingResult {
+    val code = extractTvUserCode(raw) ?: return PairingResult(
+        false,
+        "Invalid code. Use the code or QR shown on your TV (online login).",
+    )
+    return try {
+        val result = AppComponent.authService.approveTvCloudPair(code)
+        PairingResult(
+            true,
+            "Linked ${result.deviceName.ifBlank { "TV" }} — it will finish signing in shortly",
+        )
+    } catch (e: Exception) {
+        PairingResult(false, e.message ?: "Could not link TV")
+    }
 }
