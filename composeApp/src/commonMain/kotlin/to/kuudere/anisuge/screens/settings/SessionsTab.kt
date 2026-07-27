@@ -3,6 +3,7 @@ package com.r3ap3redit.anisurgex.screens.settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -93,22 +94,49 @@ fun SessionsTab(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(18.dp))
                     .background(AppColors.surface)
-                    .border(0.5.dp, AppColors.border, RoundedCornerShape(16.dp))
+                    .border(0.5.dp, AppColors.border, RoundedCornerShape(18.dp))
                     .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color(0xFF38BDF8).copy(alpha = 0.15f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            Icons.Default.Devices,
+                            contentDescription = null,
+                            tint = Color(0xFF38BDF8),
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "Link a TV",
+                            color = AppColors.text,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 16.sp,
+                        )
+                        Text(
+                            "Works on any network · no same Wi‑Fi needed",
+                            color = AppColors.text.copy(alpha = 0.55f),
+                            fontSize = 12.sp,
+                        )
+                    }
+                }
                 Text(
-                    "Link a TV",
-                    color = AppColors.text,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 15.sp,
-                )
-                Text(
-                    "Open Anisurge on your TV, scan the QR or enter the code below. The TV will appear in this list.",
-                    color = AppColors.text.copy(alpha = 0.6f),
+                    "On your TV open Anisurge and stay on the sign-in screen. Scan the QR, or type the code.",
+                    color = AppColors.text.copy(alpha = 0.65f),
                     fontSize = 13.sp,
+                    lineHeight = 18.sp,
                 )
                 TvQrPairingAction(
                     enabled = true,

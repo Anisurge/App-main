@@ -25,10 +25,23 @@ internal object AnisurgeApi {
     /** Device labels for login-session tracking (Settings → Sessions). */
     fun HttpRequestBuilder.applyDeviceSessionHeaders() {
         val meta = deviceSessionMeta()
-        header("X-Device-Name", meta.deviceName)
-        header("X-Device-Os", meta.os)
-        header("X-App-Version", AppVersion)
+        // HTTP headers must stay Latin-1/printable ASCII — Ktor throws on U+00B7 etc.
+        header("X-Device-Name", headerSafe(meta.deviceName))
+        header("X-Device-Os", headerSafe(meta.os))
+        header("X-App-Version", headerSafe(AppVersion))
     }
+
+    private fun headerSafe(value: String): String =
+        value.map { ch ->
+            when {
+                ch.code in 0x20..0x7E -> ch
+                ch == '·' || ch == '•' || ch == '–' || ch == '—' -> '-'
+                else -> ' '
+            }
+        }.joinToString("")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+            .take(120)
 
     fun HttpRequestBuilder.applyAnisurgeAuth(session: SessionInfo) {
         val jwt = session.anisurgeToken?.takeIf { it.isNotBlank() }
