@@ -620,8 +620,10 @@ actual fun deviceSessionMeta(): DeviceSessionMeta {
     }
     val release = Build.VERSION.RELEASE.orEmpty().ifBlank { Build.VERSION.SDK_INT.toString() }
     return if (isAndroidTvPlatform) {
+        // ASCII only — these strings go in HTTP headers (X-Device-Name / X-Device-Os).
+        // Middle-dot (U+00B7) crashes Ktor with "Unexpected char 0xb7".
         DeviceSessionMeta(
-            deviceName = "TV · $name".take(120),
+            deviceName = "TV - $name".take(120),
             os = "Android TV $release".take(80),
         )
     } else {

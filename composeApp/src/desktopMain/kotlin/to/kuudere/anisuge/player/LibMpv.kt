@@ -374,4 +374,3 @@ internal data class MpvEndFileInfo(val reason: Int, val error: Int)
 /** mpv_event_end_file payload: reason@0, error@4 (error valid when reason == REASON_ERROR). */
 internal fun Pointer.mpvEndFileInfo(): MpvEndFileInfo? =
     mpvEventData()?.let { MpvEndFileInfo(it.getInt(0), it.getInt(4)) }
-
