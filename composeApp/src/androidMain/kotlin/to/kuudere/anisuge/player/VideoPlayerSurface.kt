@@ -703,10 +703,13 @@ actual fun VideoPlayerSurface(
         }
 
         // Subtitle options
-        // Use "no" for sub-auto when external subs are provided by the API (matching desktop behaviour).
-        // "fuzzy" would cause mpv to also pick up embedded container subs which we don't want
-        // when we are explicitly loading API-supplied subtitles via sub-add.
-        MPVLib.setOptionString("sub-auto", "no")
+        // Online: "no" — we attach API softsubs via sub-add with real titles.
+        // Offline: "fuzzy" so sibling subtitle_*.vtt/ass next to the video are picked up even if
+        // DownloadManager sidecar discovery misses MediaStore paths.
+        val offlinePlayback = state.config.url.startsWith("file://") ||
+            state.config.url.startsWith("/") ||
+            state.config.url.startsWith("content://")
+        MPVLib.setOptionString("sub-auto", if (offlinePlayback) "fuzzy" else "no")
         MPVLib.setOptionString("embeddedfonts", if (state.config.embeddedFonts) "yes" else "no")
         state.config.fontsDir?.let {
             MPVLib.setOptionString("sub-fonts-dir", it)
@@ -790,12 +793,25 @@ actual fun VideoPlayerSurface(
                                         val type = MPVLib.getPropertyString("track-list/$i/type")
                                         val id = MPVLib.getPropertyInt("track-list/$i/id") ?: continue
                                         val lang = MPVLib.getPropertyString("track-list/$i/lang")
-                                            ?: (if (type == "audio") "Audio $id" else "Subtitle $id")
                                         val title = MPVLib.getPropertyString("track-list/$i/title")
-                                        val label = if (title != null) "$lang - $title" else lang
-
-                                        if (type == "audio") aTracks.add(id to label)
-                                        else if (type == "sub") sTracks.add(id to label)
+                                        if (type == "audio") {
+                                            val label = when {
+                                                !title.isNullOrBlank() && !lang.isNullOrBlank() ->
+                                                    "$lang - $title"
+                                                !title.isNullOrBlank() -> title
+                                                !lang.isNullOrBlank() -> lang
+                                                else -> "Audio $id"
+                                            }
+                                            aTracks.add(id to label)
+                                        } else if (type == "sub") {
+                                            sTracks.add(
+                                                id to com.r3ap3redit.anisurgex.utils.SubtitleTrackLabels.displayLabel(
+                                                    title = title,
+                                                    lang = lang,
+                                                    fallbackId = id,
+                                                ),
+                                            )
+                                        }
                                     }
                                     DebugCaptureManager.log(
                                         "VideoPlayer",
@@ -1205,12 +1221,13 @@ actual fun VideoPlayerSurface(
             } else {
                 withContext(Dispatchers.IO) {
                     val subHeaders = state.config.headers ?: emptyMap()
+                    val title = state.subFileName?.takeIf { it.isNotBlank() } ?: "Subtitle"
                     // Prefer select after a full re-add so toggle-off/on always works.
-                    if (subAddExternal(sub, "select", subHeaders)) {
+                    if (subAddExternal(sub, "select", subHeaders, title = title)) {
                         MPVLib.setPropertyString("sub-visibility", "yes")
                         // sid=auto after select flag is more reliable than assuming track id 1.
                         runCatching { MPVLib.setPropertyString("sid", "auto") }
-                        refreshMpvSubtitleTracks(state)
+                        refreshMpvSubtitleTracks(state, preferredLabels = listOf(title))
                     } else {
                         Log.e(SUB_TAG, "runtime sub select failed: ${sub.take(80)}")
                     }
@@ -1413,45 +1430,65 @@ private fun refreshMpvAudioTracks(state: VideoPlayerState) {
     }
 }
 
-private fun subAddExternal(url: String, flag: String, headers: Map<String, String>): Boolean {
+/**
+ * mpv sub-add: `sub-add <url> [<flags> [<title> [<lang>]]]`
+ * Always pass [title] so the track list shows "English" etc., not `anisuge_sub_XXXX.ass`.
+ */
+private fun subAddExternal(
+    url: String,
+    flag: String,
+    headers: Map<String, String>,
+    title: String,
+    lang: String = com.r3ap3redit.anisurgex.utils.SubtitleTrackLabels.guessLangCode(title),
+): Boolean {
+    val safeTitle = title.trim().ifBlank { "Subtitle" }
     val preferLocalText = url.contains(".vtt", ignoreCase = true) ||
             url.contains(".srt", ignoreCase = true) ||
-            url.contains(".ass", ignoreCase = true)
+            url.contains(".ass", ignoreCase = true) ||
+            url.contains(".ssa", ignoreCase = true) ||
+            url.startsWith("file://") ||
+            url.startsWith("content://") ||
+            (url.startsWith("/") && !url.startsWith("//"))
+    fun cmd(path: String): Boolean = try {
+        MPVLib.command(arrayOf("sub-add", path, flag, safeTitle, lang))
+        true
+    } catch (e: Exception) {
+        Log.w(SUB_TAG, "sub-add failed title=$safeTitle: ${e.message}")
+        false
+    }
     if (url.startsWith("http://") || url.startsWith("https://")) {
         if (preferLocalText) {
             val localPath = com.r3ap3redit.anisurgex.utils.SubtitleUtils.prepareSubtitle(url, headers)
-            if (localPath != null) {
-                try {
-                    MPVLib.command(arrayOf("sub-add", localPath, flag))
-                    Log.i(SUB_TAG, "sub-add cached text [$flag] $localPath")
-                    return true
-                } catch (e: Exception) {
-                    Log.w(SUB_TAG, "cached sub-add failed: ${e.message}")
-                }
+            if (localPath != null && cmd(localPath)) {
+                Log.i(SUB_TAG, "sub-add cached text [$flag] title=$safeTitle $localPath")
+                return true
             }
         }
         return try {
-            MPVLib.command(arrayOf("sub-add", url, flag))
-            Log.i(SUB_TAG, "sub-add remote [$flag] $url")
-            true
+            if (cmd(url)) {
+                Log.i(SUB_TAG, "sub-add remote [$flag] title=$safeTitle")
+                true
+            } else {
+                val localPath = com.r3ap3redit.anisurgex.utils.SubtitleUtils.prepareSubtitle(url, headers)
+                    ?: return false
+                val ok = cmd(localPath)
+                if (ok) Log.i(SUB_TAG, "sub-add local [$flag] title=$safeTitle $localPath")
+                ok
+            }
         } catch (e: Exception) {
             Log.w(SUB_TAG, "remote sub-add failed, downloading: ${e.message}")
             val localPath = com.r3ap3redit.anisurgex.utils.SubtitleUtils.prepareSubtitle(url, headers)
                 ?: return false
-            MPVLib.command(arrayOf("sub-add", localPath, flag))
-            Log.i(SUB_TAG, "sub-add local [$flag] $localPath")
-            true
+            val ok = cmd(localPath)
+            if (ok) Log.i(SUB_TAG, "sub-add local [$flag] title=$safeTitle $localPath")
+            ok
         }
     }
     val localPath = com.r3ap3redit.anisurgex.utils.SubtitleUtils.prepareSubtitle(url, headers) ?: return false
-    return try {
-        MPVLib.command(arrayOf("sub-add", localPath, flag))
-        Log.i(SUB_TAG, "sub-add file [$flag] $localPath")
-        true
-    } catch (e: Exception) {
-        Log.e(SUB_TAG, "sub-add file failed: ${e.message}")
-        false
-    }
+    val ok = cmd(localPath)
+    if (ok) Log.i(SUB_TAG, "sub-add file [$flag] title=$safeTitle $localPath")
+    else Log.e(SUB_TAG, "sub-add file failed title=$safeTitle")
+    return ok
 }
 
 private fun addExternalSubtitles(
@@ -1463,16 +1500,19 @@ private fun addExternalSubtitles(
     Log.i(
         SUB_TAG,
         "Loading ${subs.size} embed/API subtitle(s) headers=${headers.keys} " +
-            "referer=${headers.entries.firstOrNull { it.key.equals("Referer", true) }?.value?.take(40)}",
+            "referer=${headers.entries.firstOrNull { it.key.equals("Referer", true) }?.value?.take(40)} " +
+            "labels=${subs.joinToString { it.second }}",
     )
     // Drop stale external tracks so re-select / episode change does not stack blanks.
     runCatching { MPVLib.command(arrayOf("sub-remove")) }
     var anyAdded = false
     var selected = false
+    val appliedLabels = mutableListOf<String>()
     subs.forEach { (url, label, isDefault) ->
         val flag = if (isDefault || !selected) "select" else "auto"
-        if (subAddExternal(url, flag, headers)) {
+        if (subAddExternal(url, flag, headers, title = label)) {
             anyAdded = true
+            appliedLabels.add(label)
             if (flag == "select") selected = true
         } else {
             Log.e(SUB_TAG, "failed: $label $url")
@@ -1485,21 +1525,37 @@ private fun addExternalSubtitles(
         } catch (_: Exception) {
         }
     }
-    refreshMpvSubtitleTracks(state)
+    refreshMpvSubtitleTracks(state, preferredLabels = appliedLabels)
 }
 
-private fun refreshMpvSubtitleTracks(state: VideoPlayerState) {
+private fun refreshMpvSubtitleTracks(
+    state: VideoPlayerState,
+    preferredLabels: List<String> = emptyList(),
+) {
     try {
         val count = MPVLib.getPropertyInt("track-list/count") ?: 0
         val sTracks = mutableListOf<Pair<Int, String>>()
+        var externalOrdinal = 0
         for (i in 0 until count) {
             val type = MPVLib.getPropertyString("track-list/$i/type") ?: continue
             if (type != "sub") continue
             val id = MPVLib.getPropertyInt("track-list/$i/id") ?: continue
             val lang = MPVLib.getPropertyString("track-list/$i/lang")
-                ?: MPVLib.getPropertyString("track-list/$i/title")
-                ?: "Subtitle $id"
-            sTracks.add(id to lang)
+            val title = MPVLib.getPropertyString("track-list/$i/title")
+            var label = com.r3ap3redit.anisurgex.utils.SubtitleTrackLabels.displayLabel(
+                title = title,
+                lang = lang,
+                fallbackId = id,
+            )
+            // If mpv still exposed a temp filename, replace with the label we passed at sub-add time.
+            if (com.r3ap3redit.anisurgex.utils.SubtitleTrackLabels.isGarbageTitle(title) ||
+                com.r3ap3redit.anisurgex.utils.SubtitleTrackLabels.isGarbageTitle(label)
+            ) {
+                val fallback = preferredLabels.getOrNull(externalOrdinal)
+                if (!fallback.isNullOrBlank()) label = fallback
+            }
+            externalOrdinal++
+            sTracks.add(id to label)
         }
         state.subtitleTracks = sTracks
         if (sTracks.isNotEmpty()) {

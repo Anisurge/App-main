@@ -2972,6 +2972,16 @@ fun WatchVideoPlayer(
 ) {
     var showWatchlistSheet by remember { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }
+    val launchSubtitlePicker = com.r3ap3redit.anisurgex.platform.rememberSubtitleFilePicker { path, name ->
+        viewModel.addExternalSubtitle(path, name)
+    }
+    // TV has no reliable file picker; keep Captions menu usable without it.
+    val onAddExternalSubtitle: (() -> Unit)? =
+        if (isAndroidTvPlatform) null else {
+            {
+                launchSubtitlePicker()
+            }
+        }
 
     if (uiState.isLoadingVideo) {
         val failover = uiState.serverFailoverStatus
@@ -3038,6 +3048,7 @@ fun WatchVideoPlayer(
                     selectedSubtitleTrack = null,
                     onSubtitleTrackSelected = { },
                     onSubtitleSizeSelected = { viewModel.setSubtitleSize(it) },
+                    onAddExternalSubtitle = onAddExternalSubtitle,
                     onWatchlistStatusSelected = { folder -> viewModel.updateWatchlistStatus(folder) },
                     onAutoPlayToggle = { viewModel.setAutoPlay(it) },
                     onAutoNextToggle = { viewModel.setAutoNext(it) },
@@ -3316,6 +3327,7 @@ fun WatchVideoPlayer(
                         selectedSubtitleTrack = null,
                         onSubtitleTrackSelected = { },
                         onSubtitleSizeSelected = { viewModel.setSubtitleSize(it) },
+                        onAddExternalSubtitle = onAddExternalSubtitle,
                         onWatchlistStatusSelected = { folder -> viewModel.updateWatchlistStatus(folder) },
                         onAutoPlayToggle = { viewModel.setAutoPlay(it) },
                         onAutoNextToggle = { viewModel.setAutoNext(it) },
@@ -3389,6 +3401,7 @@ fun WatchVideoPlayer(
                         selectedSubtitleTrack = null,
                         onSubtitleTrackSelected = { },
                         onSubtitleSizeSelected = { viewModel.setSubtitleSize(it) },
+                        onAddExternalSubtitle = onAddExternalSubtitle,
                         onWatchlistStatusSelected = { folder -> viewModel.updateWatchlistStatus(folder) },
                         onAutoPlayToggle = { viewModel.setAutoPlay(it) },
                         onAutoNextToggle = { viewModel.setAutoNext(it) },
@@ -4889,6 +4902,7 @@ fun WatchVideoPlayer(
                         selectedSubtitleTrack = playerState.selectedSubtitleTrack,
                         onSubtitleTrackSelected = { playerState.selectedSubtitleTrack = it },
                         onSubtitleSizeSelected = { viewModel.setSubtitleSize(it) },
+                        onAddExternalSubtitle = onAddExternalSubtitle,
                         onWatchlistStatusSelected = { folder -> viewModel.updateWatchlistStatus(folder) },
                         onAutoPlayToggle = { viewModel.setAutoPlay(it) },
                         onAutoNextToggle = { viewModel.setAutoNext(it) },
@@ -4971,6 +4985,7 @@ fun WatchVideoPlayer(
                     selectedSubtitleTrack = -1,
                     onSubtitleTrackSelected = { },
                     onSubtitleSizeSelected = { viewModel.setSubtitleSize(it) },
+                    onAddExternalSubtitle = onAddExternalSubtitle,
                     onWatchlistStatusSelected = { folder -> viewModel.updateWatchlistStatus(folder) },
                     onAutoPlayToggle = { viewModel.setAutoPlay(it) },
                     onAutoNextToggle = { viewModel.setAutoNext(it) },

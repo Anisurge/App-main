@@ -196,17 +196,29 @@ internal class MpvPlayer(
 
                 val langPtr = mpv.mpv_get_property_string(handle, "track-list/$i/lang")
                 val lang = langPtr?.getString(0)
-                    ?: (if (type == "audio") "Audio $id" else "Subtitle $id")
                 if (langPtr != null) mpv.mpv_free(langPtr)
 
                 val titlePtr = mpv.mpv_get_property_string(handle, "track-list/$i/title")
                 val title = titlePtr?.getString(0)
                 if (titlePtr != null) mpv.mpv_free(titlePtr)
 
-                val label = if (title != null) "$lang - $title" else lang
-
-                if (type == "audio") aTracks.add(id to label)
-                else if (type == "sub") sTracks.add(id to label)
+                if (type == "audio") {
+                    val label = when {
+                        !title.isNullOrBlank() && !lang.isNullOrBlank() -> "$lang - $title"
+                        !title.isNullOrBlank() -> title
+                        !lang.isNullOrBlank() -> lang
+                        else -> "Audio $id"
+                    }
+                    aTracks.add(id to label)
+                } else if (type == "sub") {
+                    sTracks.add(
+                        id to com.r3ap3redit.anisurgex.utils.SubtitleTrackLabels.displayLabel(
+                            title = title,
+                            lang = lang,
+                            fallbackId = id,
+                        ),
+                    )
+                }
             }
         }
         withContext(Dispatchers.Main) {
@@ -545,7 +557,7 @@ internal class MpvPlayer(
         }
     }
 
-    fun setSubFile(url: String) {
+    fun setSubFile(url: String, title: String? = null) {
         // Cancel any in-flight sub-add before starting a new one.
         // This prevents concurrent sub-add calls on the same (or a dying) MPV handle.
         subAddJob?.cancel()
@@ -567,8 +579,16 @@ internal class MpvPlayer(
                 return@launch
             }
 
-            println("[MpvPlayer] sub-add -> ${newFile.absolutePath}")
-            val r = lib?.mpv_command(handle, arrayOf("sub-add", newFile.absolutePath, "select", null))
+            val safeTitle = title?.trim()?.takeIf { it.isNotBlank() }
+                ?: state.subFileName?.trim()?.takeIf { it.isNotBlank() }
+                ?: "Subtitle"
+            val lang = com.r3ap3redit.anisurgex.utils.SubtitleTrackLabels.guessLangCode(safeTitle)
+            // sub-add <url> [<flags> [<title> [<lang>]]] — title must be set or mpv shows anisuge_sub_*.ass
+            println("[MpvPlayer] sub-add -> title=$safeTitle ${newFile.absolutePath}")
+            val r = lib?.mpv_command(
+                handle,
+                arrayOf("sub-add", newFile.absolutePath, "select", safeTitle, lang),
+            )
             println("[MpvPlayer] sub-add result: $r")
             // Ensure the new track is visible (sid can stay "no" after sub-remove).
             lib?.mpv_set_property_string(handle, "sub-visibility", "yes")
@@ -1039,7 +1059,8 @@ internal class MpvPlayer(
         runCatching { mpv.mpv_command(handle, arrayOf("sub-remove", null)) }
         subAddJob = scope.launch(Dispatchers.IO) {
             var selectedAny = false
-            subs.forEach { (url, _name, isDefault) ->
+            val appliedLabels = mutableListOf<String>()
+            subs.forEach { (url, name, isDefault) ->
                 if (ctx != handle) return@forEach
                 val newFile = com.r3ap3redit.anisurgex.utils.SubtitleUtils.prepareSubtitleFile(
                     url,
@@ -1051,13 +1072,17 @@ internal class MpvPlayer(
                 }
                 if (newFile != null) {
                     val flag = if (isDefault) "select" else "auto"
+                    val safeTitle = name.trim().ifBlank { "Subtitle" }
+                    val lang = com.r3ap3redit.anisurgex.utils.SubtitleTrackLabels.guessLangCode(safeTitle)
                     val r = if (ctx == handle) {
+                        // sub-add <url> [<flags> [<title> [<lang>]]]
                         lib?.mpv_command(
                             handle,
-                            arrayOf("sub-add", newFile.absolutePath, flag, null),
+                            arrayOf("sub-add", newFile.absolutePath, flag, safeTitle, lang),
                         )
                     } else null
-                    println("[MpvPlayer] sub-add [$flag] → $r ${newFile.absolutePath}")
+                    println("[MpvPlayer] sub-add [$flag] title=$safeTitle → $r ${newFile.absolutePath}")
+                    appliedLabels.add(safeTitle)
                     if (isDefault || !selectedAny) {
                         selectedAny = true
                         val old = activeTempFile
@@ -1067,13 +1092,36 @@ internal class MpvPlayer(
                         // Keep non-default temp files until process exit; mpv holds the path.
                     }
                 } else {
-                    println("[MpvPlayer] prepareSubtitle failed for ${url.take(80)}")
+                    println("[MpvPlayer] prepareSubtitle failed for ${url.take(80)} ($name)")
                 }
             }
             if (selectedAny && ctx == handle) {
                 mpv.mpv_set_property_string(handle, "sub-visibility", "yes")
                 // Prefer explicit default; fall back to first external track.
                 mpv.mpv_set_property_string(handle, "sid", "auto")
+                // Re-read track list with human labels (title from sub-add).
+                try {
+                    ensureDesktopTracksAndAid(mpv, handle)
+                    // Overlay preferred labels if any garbage titles remain.
+                    val fixed = state.subtitleTracks.mapIndexed { index, (id, label) ->
+                        val preferred = appliedLabels.getOrNull(index)
+                        if (preferred != null &&
+                            com.r3ap3redit.anisurgex.utils.SubtitleTrackLabels.isGarbageTitle(label)
+                        ) {
+                            id to preferred
+                        } else {
+                            id to label
+                        }
+                    }
+                    withContext(Dispatchers.Main) {
+                        state.subtitleTracks = fixed
+                        if (state.selectedSubtitleTrack == null && fixed.isNotEmpty()) {
+                            state.selectedSubtitleTrack = fixed.first().first
+                        }
+                    }
+                } catch (e: Exception) {
+                    println("[MpvPlayer] post sub-add track refresh: ${e.message}")
+                }
             }
         }
     }

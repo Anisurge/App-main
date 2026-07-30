@@ -23,19 +23,23 @@ object SubtitleUtils {
             // DO NOT call tmp.deleteOnExit() — caller manages the lifetime
 
             if (ext == ".sup") {
-                if (url.startsWith("file://")) {
-                    java.io.File(java.net.URI(url)).copyTo(tmp, overwrite = true)
-                } else {
-                    openUrlConnection(url, headers).getInputStream().use { it.copyTo(tmp.outputStream()) }
+                when {
+                    url.startsWith("file://") ->
+                        java.io.File(java.net.URI(url)).copyTo(tmp, overwrite = true)
+                    url.startsWith("/") || (url.length > 2 && url[1] == ':') ->
+                        java.io.File(url).copyTo(tmp, overwrite = true)
+                    else ->
+                        openUrlConnection(url, headers).getInputStream().use { it.copyTo(tmp.outputStream()) }
                 }
                 println("[SubtitleUtils] Prepared PGS subtitle → ${tmp.absolutePath}")
                 return tmp
             }
 
-            val content = if (url.startsWith("file://")) {
-                java.io.File(java.net.URI(url)).readText()
-            } else {
-                openUrlConnection(url, headers).getInputStream().bufferedReader().readText()
+            val content = when {
+                url.startsWith("file://") -> java.io.File(java.net.URI(url)).readText()
+                // Offline sidecars / external picks: absolute filesystem path
+                url.startsWith("/") || (url.length > 2 && url[1] == ':') -> java.io.File(url).readText()
+                else -> openUrlConnection(url, headers).getInputStream().bufferedReader().readText()
             }
 
             val head = content.trimStart().take(80)

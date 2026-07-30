@@ -116,6 +116,8 @@ fun SettingsOverlay(
     selectedSubtitleTrack: Int? = null,
     onSubtitleTrackSelected: (Int?) -> Unit = {},
     onSubtitleSizeSelected: (Int) -> Unit = {},
+    /** Open system file picker for external .ass/.srt/.vtt softsubs. Null = unsupported. */
+    onAddExternalSubtitle: (() -> Unit)? = null,
     onWatchlistStatusSelected: (String) -> Unit = {},
     onAutoPlayToggle: (Boolean) -> Unit = {},
     onAutoNextToggle: (Boolean) -> Unit = {},
@@ -328,14 +330,22 @@ fun SettingsOverlay(
                                     onClick = { currentPage = SettingsMenuPage.AUTOPLAY }
                                 )
 
-                                // 5. Captions
-                                if (uiState.availableSubtitles.isNotEmpty() || subtitleTracks.isNotEmpty()) {
-                                    val currentLabel = if (subtitleTracks.isNotEmpty()) {
-                                        subtitleTracks.find { it.first == selectedSubtitleTrack }?.second ?: "Off"
-                                    } else {
-                                        val selectedSub =
-                                            uiState.availableSubtitles.firstOrNull { it.url == uiState.currentSubtitleUrl }
-                                        selectedSub?.title ?: selectedSub?.resolvedLang ?: "Off"
+                                // 5. Captions — always reachable so users can add external subs offline.
+                                run {
+                                    val currentLabel = when {
+                                        uiState.subtitlesDisabled ||
+                                            (uiState.currentSubtitleUrl == null && selectedSubtitleTrack == null) -> "Off"
+                                        // Prefer API/offline softsub labels over mpv temp filenames.
+                                        uiState.availableSubtitles.isNotEmpty() -> {
+                                            val selectedSub =
+                                                uiState.availableSubtitles.firstOrNull { it.url == uiState.currentSubtitleUrl }
+                                            selectedSub?.title ?: selectedSub?.resolvedLang
+                                                ?: subtitleTracks.find { it.first == selectedSubtitleTrack }?.second
+                                                ?: "On"
+                                        }
+                                        subtitleTracks.isNotEmpty() ->
+                                            subtitleTracks.find { it.first == selectedSubtitleTrack }?.second ?: "On"
+                                        else -> "Off"
                                     }
                                     SettingsMenuItem(
                                         icon = {
@@ -675,15 +685,31 @@ fun SettingsOverlay(
                                 item {
                                     SubMenuItem(
                                         title = "Off",
-                                        isSelected = if (subtitleTracks.isNotEmpty()) selectedSubtitleTrack == null else uiState.currentSubtitleUrl == null,
+                                        isSelected = uiState.subtitlesDisabled ||
+                                            (uiState.currentSubtitleUrl == null && selectedSubtitleTrack == null),
                                         onClick = {
-                                            if (subtitleTracks.isNotEmpty()) onSubtitleTrackSelected(null)
-                                            else onSubtitleSelected(null)
+                                            onSubtitleSelected(null)
+                                            onSubtitleTrackSelected(null)
                                             onDismiss()
                                         }
                                     )
                                 }
-                                if (subtitleTracks.isNotEmpty()) {
+                                // Softsubs from scrape/offline/external always listed by real language name.
+                                if (uiState.availableSubtitles.isNotEmpty()) {
+                                    items(uiState.availableSubtitles) { subData ->
+                                        val url = subData.url
+                                        val label = subData.title ?: subData.resolvedLang ?: "Unknown"
+                                        SubMenuItem(
+                                            title = label,
+                                            isSelected = !uiState.subtitlesDisabled && url == uiState.currentSubtitleUrl,
+                                            onClick = {
+                                                onSubtitleSelected(url)
+                                                onDismiss()
+                                            }
+                                        )
+                                    }
+                                } else if (subtitleTracks.isNotEmpty()) {
+                                    // Container / HLS-only tracks when no API softsub list exists.
                                     items(subtitleTracks) { (id, label) ->
                                         SubMenuItem(
                                             title = label,
@@ -691,14 +717,15 @@ fun SettingsOverlay(
                                             onClick = { onSubtitleTrackSelected(id); onDismiss() }
                                         )
                                     }
-                                } else {
-                                    items(uiState.availableSubtitles) { subData ->
-                                        val url = subData.url
-                                        val label = subData.title ?: subData.resolvedLang ?: "Unknown"
+                                }
+                                if (onAddExternalSubtitle != null) {
+                                    item {
                                         SubMenuItem(
-                                            title = label,
-                                            isSelected = url == uiState.currentSubtitleUrl,
-                                            onClick = { onSubtitleSelected(url); onDismiss() }
+                                            title = "Add external subtitle…",
+                                            isSelected = false,
+                                            onClick = {
+                                                onAddExternalSubtitle.invoke()
+                                            }
                                         )
                                     }
                                 }

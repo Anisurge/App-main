@@ -433,7 +433,26 @@ class WatchViewModel(
                     lp.endsWith(normalizedPath.substringAfterLast('/')))) ||
                 task.id.contains(normalizedPath.substringAfterLast('/').substringBeforeLast('.'), ignoreCase = true)
         }
-        matchingTasks.forEach { task -> task.sidecarPaths.forEach(::addSidecar) }
+        matchingTasks.forEach { task ->
+            task.sidecarPaths.forEach(::addSidecar)
+            // Softsubs often remain in the app work dir (download_work/<taskId>/subtitle_*.vtt)
+            // even after the video is published to MediaStore/Downloads.
+            val workDir = task.workDir?.takeIf { it.isNotBlank() }
+            if (workDir != null) {
+                try {
+                    KmpFileSystem.listDir(workDir).forEach { name ->
+                        val lower = name.lowercase()
+                        if (lower.endsWith(".ass") || lower.endsWith(".vtt") ||
+                            lower.endsWith(".srt") || lower.endsWith(".ssa")
+                        ) {
+                            addSidecar("$workDir/$name")
+                        }
+                    }
+                } catch (e: Exception) {
+                    println("[WatchVM] workDir subtitle scan failed ($workDir): ${e.message}")
+                }
+            }
+        }
 
         // 2) Platform sibling scan (filesystem listDir + MediaStore RELATIVE_PATH query).
         try {
@@ -457,6 +476,37 @@ class WatchViewModel(
                 }
             } catch (e: Exception) {
                 e.printStackTrace()
+            }
+        }
+
+        // 4) Last resort: scan download_work for this anime/episode if tasks were cleared.
+        if (subs.isEmpty() && animeId.isNotBlank()) {
+            try {
+                val workRootCandidates = listOfNotNull(
+                    matchingTasks.firstOrNull()?.workDir?.substringBeforeLast('/'),
+                )
+                // Also try every unfinished/finished task's workDir parent is not enumerable
+                // easily — rely on sibling/MediaStore above. Extra: re-scan all tasks for this anime.
+                DownloadManager.tasks.value
+                    .filter { it.animeId == animeId }
+                    .forEach { task ->
+                        task.sidecarPaths.forEach(::addSidecar)
+                        task.workDir?.let { wd ->
+                            runCatching {
+                                KmpFileSystem.listDir(wd).forEach { name ->
+                                    val lower = name.lowercase()
+                                    if (lower.endsWith(".ass") || lower.endsWith(".vtt") ||
+                                        lower.endsWith(".srt") || lower.endsWith(".ssa")
+                                    ) {
+                                        addSidecar("$wd/$name")
+                                    }
+                                }
+                            }
+                        }
+                    }
+                workRootCandidates.forEach { /* keep for future listDir of work root */ }
+            } catch (e: Exception) {
+                println("[WatchVM] offline subtitle last-resort scan: ${e.message}")
             }
         }
 
@@ -1746,6 +1796,43 @@ class WatchViewModel(
         }
         loadJob = viewModelScope.launch {
             loadVideoStream(server)
+        }
+    }
+
+    /**
+     * Register a user-picked external subtitle (file path or content://) for the current episode.
+     * Makes it selectable in Captions and loads it immediately.
+     */
+    fun addExternalSubtitle(path: String, displayName: String? = null) {
+        val normalized = com.r3ap3redit.anisurgex.utils.MediaPaths.normalizeSeparators(path.trim())
+        if (normalized.isBlank()) return
+        val label = com.r3ap3redit.anisurgex.utils.SubtitleTrackLabels.labelFromFileName(
+            displayName ?: normalized,
+        )
+        val lastSeg = normalized.substringAfterLast('/').substringAfterLast('\\')
+        val ext = lastSeg.substringAfterLast('.', "").substringBefore("?").lowercase()
+        val format = when (ext) {
+            "ass", "ssa" -> ext
+            "srt" -> "srt"
+            "vtt" -> "vtt"
+            else -> "ass"
+        }
+        val url = offlineSubtitleUrl(normalized)
+        val sub = com.r3ap3redit.anisurgex.data.models.SubtitleData(
+            languageName = label,
+            title = label,
+            url = url,
+            format = format,
+            is_default = true,
+        )
+        DebugCaptureManager.log("WatchVM", "addExternalSubtitle label=$label url=${url.take(80)}", "info")
+        _uiState.update { state ->
+            val existing = state.availableSubtitles.filterNot { it.url == url }
+            state.copy(
+                availableSubtitles = existing + sub,
+                currentSubtitleUrl = url,
+                subtitlesDisabled = false,
+            )
         }
     }
 
