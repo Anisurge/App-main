@@ -51,13 +51,27 @@ object BatchSubtitleExtract {
         return fromStreamSection(section)
     }
 
-    fun defaultUrl(subtitles: List<SubtitleData>): String? =
-        subtitles.firstOrNull { sub ->
-            val name = sub.title ?: sub.resolvedLang ?: ""
-            name.equals("english", ignoreCase = true) || name.contains("english", ignoreCase = true)
-        }?.url
-            ?: subtitles.firstOrNull { it.is_default == true }?.url
+    fun defaultUrl(subtitles: List<SubtitleData>): String? {
+        if (subtitles.isEmpty()) return null
+        fun nameOf(sub: SubtitleData) = (sub.title ?: sub.resolvedLang ?: "").trim()
+        // Flix ships Signs/Songs first — that track is pure typesetting and shows as boxes
+        // on mobile. Prefer full dialogue tracks (and plain SRT) over signs-only.
+        fun score(sub: SubtitleData): Int {
+            val n = nameOf(sub).lowercase()
+            val url = sub.url.orEmpty().lowercase()
+            var s = 0
+            if (sub.is_default == true) s += 50
+            if (n.contains("full")) s += 100
+            if (n.contains("english") || n == "en" || n.startsWith("en ") || n.startsWith("en-") || n.startsWith("en_")) s += 40
+            if (n.contains("dialogue") || (n.contains("subtitle") && !n.contains("sign"))) s += 30
+            if (url.endsWith(".srt") || url.contains(".srt?")) s += 20
+            if (n.contains("sign") || n.contains("song") || n.contains("songs")) s -= 80
+            if (n.contains("forced")) s -= 20
+            return s
+        }
+        return subtitles.maxByOrNull { score(it) }?.url
             ?: subtitles.firstOrNull()?.url
+    }
 
     fun trackUrls(
         section: BatchScrapeStreamData?,

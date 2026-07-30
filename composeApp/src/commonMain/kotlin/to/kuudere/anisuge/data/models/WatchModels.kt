@@ -29,6 +29,8 @@ data class BatchScrapeStreamData(
     val streams: List<StreamInfo> = emptyList(),
     @Serializable(with = FlexibleSubtitleUrlSerializer::class)
     val subtitles: String = "",
+    /** ASS style fonts when the scraper provides downloadable TTF/OTF (not all sources). */
+    val fonts: List<FontData> = emptyList(),
     /** Present on some sources (e.g. flix) when the request is invalid or IP is missing. */
     val error: Boolean? = null,
     val message: String? = null,

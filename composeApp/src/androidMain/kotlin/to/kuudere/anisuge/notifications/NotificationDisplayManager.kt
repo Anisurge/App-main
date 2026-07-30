@@ -49,13 +49,19 @@ object NotificationDisplayManager {
             else -> NotificationChannels.ANNOUNCEMENT
         }
 
-        val resolvedMessageId = messageId?.takeIf { it.isNotBlank() }
-            ?: messageIdFromUrl(actionUrl)
-            ?: referenceId?.takeIf { it.isNotBlank() }
-        val deepLink = buildDeepLink(normalizedType, animeId, episodeNumber, actionUrl, resolvedMessageId)
-        // Unique request codes per message so PendingIntent extras aren't reused/stale.
+        val isChat = normalizedType in setOf("CHAT", "CHAT_REPLY", "CHAT_MENTION")
+        // Chat highlight id only — never promote referenceId to messageId (that forced
+        // episode/dev notifications into community chat on tap).
+        val chatMessageId = if (isChat) {
+            messageId?.takeIf { it.isNotBlank() } ?: messageIdFromUrl(actionUrl)
+        } else {
+            null
+        }
+        val deepLink = buildDeepLink(normalizedType, animeId, episodeNumber, actionUrl, chatMessageId)
+        // Unique request codes so PendingIntent extras aren't reused/stale across types.
         val notifId = NOTIF_ID_BASE + (
-            (resolvedMessageId ?: title).hashCode() and 0xFFFF
+            (chatMessageId ?: referenceId ?: "$normalizedType|$animeId|$episodeNumber|$title")
+                .hashCode() and 0xFFFF
             )
 
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(deepLink), context, MainActivity::class.java).apply {
@@ -76,10 +82,7 @@ object NotificationDisplayManager {
             imageUrl?.let { putExtra("imageUrl", it) }
             referenceId?.let { putExtra("referenceId", it) }
             campaign?.let { putExtra("campaign", it) }
-            resolvedMessageId?.let {
-                putExtra("messageId", it)
-                putExtra("referenceId", referenceId ?: it)
-            }
+            chatMessageId?.let { putExtra("messageId", it) }
         }
 
         val pendingIntent = PendingIntent.getActivity(
@@ -114,7 +117,7 @@ object NotificationDisplayManager {
                     flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
                     putExtra("type", normalizedType)
                     putExtra("actionUrl", deepLink)
-                    resolvedMessageId?.let { putExtra("messageId", it) }
+                    chatMessageId?.let { putExtra("messageId", it) }
                 }
                 val chatPending = PendingIntent.getActivity(
                     context, notifId + 2, chatIntent,
@@ -122,18 +125,20 @@ object NotificationDisplayManager {
                 )
                 builder.addAction(0, actionLabel ?: "View Chat", chatPending)
             }
-            "NEW_EPISODE" -> {
+            "NEW_EPISODE", "WATCH", "EPISODE", "RELEASE", "NEW_RELEASE" -> {
                 builder.setPriority(NotificationCompat.PRIORITY_HIGH)
                 if (animeId != null) {
                     val watchUri = "anisurgex://anime/$animeId/episode/${episodeNumber ?: 1}"
                     val watchIntent = Intent(Intent.ACTION_VIEW, Uri.parse(watchUri), context, MainActivity::class.java).apply {
-                        flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
-                        putExtra("type", type)
+                        flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                            Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                            Intent.FLAG_ACTIVITY_CLEAR_TOP
+                        putExtra("type", "NEW_EPISODE")
                         putExtra("title", title)
                         putExtra("body", body)
                         putExtra("animeId", animeId)
                         putExtra("episodeNumber", (episodeNumber ?: 1).toString())
-                        actionUrl?.let { putExtra("actionUrl", it) }
+                        putExtra("actionUrl", watchUri)
                         actionLabel?.let { putExtra("actionLabel", it) }
                         mediaType?.let { putExtra("mediaType", it) }
                         mediaUrl?.let { putExtra("mediaUrl", it) }
@@ -149,7 +154,8 @@ object NotificationDisplayManager {
                 }
             }
             "DONATION" -> builder.setPriority(NotificationCompat.PRIORITY_DEFAULT)
-            "ANNOUNCEMENT" -> builder.setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            "ANNOUNCEMENT", "DEV", "ADMIN", "BROADCAST", "CUSTOM" ->
+                builder.setPriority(NotificationCompat.PRIORITY_DEFAULT)
             "MAINTENANCE" -> builder.setPriority(NotificationCompat.PRIORITY_LOW)
         }
 
@@ -198,7 +204,13 @@ object NotificationDisplayManager {
                 val sep = if (actionUrl.contains('?')) "&" else "?"
                 return "$actionUrl${sep}messageId=${Uri.encode(messageId)}"
             }
-            return actionUrl
+            // Prefer type-correct deep links when actionUrl is a generic announcement/home link
+            // but we have episode fields (common FCM payload shape).
+            val actionLooksGeneric = actionUrl.contains("://announcement", ignoreCase = true) ||
+                actionUrl.contains("://home", ignoreCase = true) ||
+                actionUrl.equals("anisurgex://", ignoreCase = true) ||
+                actionUrl.equals("anisurge://", ignoreCase = true)
+            if (!actionLooksGeneric) return actionUrl
         }
         return when {
             animeId != null && episodeNumber != null ->
@@ -213,6 +225,9 @@ object NotificationDisplayManager {
                     "anisurgex://chat"
                 }
             }
+            type == "DEV" || type == "ADMIN" || type == "BROADCAST" || type == "CUSTOM" ||
+                type == "ANNOUNCEMENT" || type == "ANNOUNCEMENTS" ->
+                "anisurgex://announcement"
             else -> "anisurgex://announcement"
         }
     }

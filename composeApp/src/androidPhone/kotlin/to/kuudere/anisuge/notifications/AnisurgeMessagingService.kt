@@ -31,64 +31,85 @@ class AnisurgeMessagingService : FirebaseMessagingService() {
         val data = message.data
         Log.d(TAG, "Received message: keys=${data.keys} hasNotif=${message.notification != null}")
 
-        // Prefer data payload; fall back to notification title/body when FCM delivers both
-        // (killed-app path: system may also tray-post — we still post so deep-link extras land).
-        val type = data["type"]
-            ?: data["notification_type"]
-            ?: if (message.notification != null) "CHAT_REPLY" else null
-            ?: return
         val title = data["title"] ?: message.notification?.title ?: "Mizuki"
         val body = data["body"] ?: message.notification?.body ?: return
+        val animeId = data["animeId"] ?: data["anime_id"]
+        val episodeNumber = data["episodeNumber"]?.toIntOrNull()
+            ?: data["episode_number"]?.toIntOrNull()
+            ?: data["episode"]?.toIntOrNull()
+            ?: data["ep"]?.toIntOrNull()
+        // Chat message id only — never use referenceId (delivery tracking for other types).
+        val chatMessageId = data["messageId"]
+            ?: data["message_id"]
+            ?: data["chatMessageId"]
+            ?: data["chat_message_id"]
+        val referenceId = data["referenceId"] ?: data["reference_id"]
+        val actionUrlFromData = data["actionUrl"] ?: data["action_url"] ?: data["link"]
+
+        // Infer type from payload fields. Never default everything to CHAT_REPLY.
+        val rawType = data["type"] ?: data["notification_type"]
+        val type = when {
+            !rawType.isNullOrBlank() -> rawType
+            !animeId.isNullOrBlank() && episodeNumber != null -> "NEW_EPISODE"
+            !animeId.isNullOrBlank() -> "ANIME_INFO"
+            actionUrlFromData?.contains("://chat", ignoreCase = true) == true ->
+                if (!chatMessageId.isNullOrBlank()) "CHAT_MENTION" else "CHAT"
+            !chatMessageId.isNullOrBlank() && animeId.isNullOrBlank() -> "CHAT_MENTION"
+            message.notification != null -> "ANNOUNCEMENT"
+            else -> return
+        }
+
         val settingsStore = AppComponent.settingsStore
         if (!settingsStore.notificationsEnabledBlocking()) {
             Log.d(TAG, "Notifications disabled, skipping")
             return
         }
-        if (type.equals("new_episode", ignoreCase = true) &&
+        val normalizedForPrefs = type.uppercase().replace('-', '_')
+        if (normalizedForPrefs in setOf("NEW_EPISODE", "WATCH", "EPISODE", "RELEASE", "NEW_RELEASE") &&
             !settingsStore.notificationsNewEpisodeBlocking()
         ) {
             Log.d(TAG, "New episode notifications disabled, skipping")
             return
         }
 
-        val messageId = data["messageId"]
-            ?: data["message_id"]
-            ?: data["chatMessageId"]
-            ?: data["chat_message_id"]
-            ?: data["referenceId"]
-            ?: data["reference_id"]
-        val isChat = type.equals("chat_reply", ignoreCase = true) ||
-            type.equals("chat_mention", ignoreCase = true) ||
-            type.equals("chat", ignoreCase = true) ||
-            type.equals("CHAT_REPLY", ignoreCase = true) ||
-            type.equals("CHAT_MENTION", ignoreCase = true) ||
-            type.equals("CHAT", ignoreCase = true)
-        val actionUrl = data["actionUrl"]
-            ?: if (isChat) {
-                if (!messageId.isNullOrBlank()) {
-                    "anisurgex://chat?messageId=$messageId"
+        val isChat = normalizedForPrefs in setOf(
+            "CHAT", "CHAT_REPLY", "CHAT_MENTION", "LIVE_CHAT", "COMMUNITY_CHAT",
+        )
+        val actionUrl = when {
+            !actionUrlFromData.isNullOrBlank() -> actionUrlFromData
+            isChat -> {
+                if (!chatMessageId.isNullOrBlank()) {
+                    "anisurgex://chat?messageId=$chatMessageId"
                 } else {
                     "anisurgex://chat"
                 }
-            } else {
-                null
             }
+            !animeId.isNullOrBlank() && episodeNumber != null ->
+                "anisurgex://anime/$animeId/episode/$episodeNumber"
+            !animeId.isNullOrBlank() -> "anisurgex://anime/$animeId"
+            else -> null
+        }
+
+        Log.d(
+            TAG,
+            "Routing type=$type animeId=$animeId ep=$episodeNumber chatMsg=${chatMessageId != null} action=$actionUrl",
+        )
 
         NotificationDisplayManager.showNotification(
             context = this,
             type = type,
             title = title,
             body = body,
-            animeId = data["animeId"],
-            episodeNumber = data["episodeNumber"]?.toIntOrNull(),
+            animeId = animeId,
+            episodeNumber = episodeNumber,
             actionUrl = actionUrl,
             actionLabel = data["actionLabel"],
             mediaType = data["mediaType"],
             mediaUrl = data["mediaUrl"],
             imageUrl = data["imageUrl"],
-            referenceId = data["referenceId"] ?: messageId,
+            referenceId = referenceId,
             campaign = data["campaign"],
-            messageId = messageId,
+            messageId = if (isChat) chatMessageId else null,
         )
     }
 }

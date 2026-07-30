@@ -18,7 +18,10 @@ import com.r3ap3redit.anisurgex.data.models.BatchScrapeStreamData
 import com.r3ap3redit.anisurgex.data.models.asHttpHeaderMap
 import com.r3ap3redit.anisurgex.data.services.DebugCaptureManager
 import com.r3ap3redit.anisurgex.data.models.EpisodeItem
+import com.r3ap3redit.anisurgex.data.models.AUTO_SERVER_ID
+import com.r3ap3redit.anisurgex.data.models.AUTO_SERVER_INFO
 import com.r3ap3redit.anisurgex.data.models.ServerInfo
+import com.r3ap3redit.anisurgex.data.models.isAutoServer
 import com.r3ap3redit.anisurgex.data.models.StreamingData
 import com.r3ap3redit.anisurgex.data.models.WatchInfoResponse
 import com.r3ap3redit.anisurgex.data.models.expandForSelection
@@ -118,6 +121,18 @@ data class WatchUiState(
     val servers: List<ServerInfo> = emptyList(),
     /** Server IDs that returned no streams for this specific episode (catalog miss — not playback failure). */
     val noStreamServersThisEpisode: Set<String> = emptySet(),
+    /**
+     * Selectable server ids that **have** streams for this episode (from parallel probe).
+     * Empty until probe results arrive; Auto mode prefers these.
+     */
+    val availableStreamServersThisEpisode: Set<String> = emptySet(),
+    /** True while Auto is probing which mirrors have this episode. */
+    val isProbingServers: Boolean = false,
+    /**
+     * When true, failed streams rotate automatically (virtual "Auto" server).
+     * When false, user pinned a real server — never thrash away without their consent.
+     */
+    val autoServerMode: Boolean = true,
     val pendingExtensionStreams: PendingExtensionStreams? = null,
     val standaloneExtensionTitle: String? = null,
     /** Non-null when the current server is a WebView/iframe server. Contains the embed page URL. */
@@ -125,17 +140,23 @@ data class WatchUiState(
     val serverFailoverStatus: ServerFailoverStatus? = null,
 ) {
     /**
-     * Servers list filtered by what actually has streams for this episode.
-     * Catalog-miss servers (both sub+dub returned empty) are hidden — except we always keep
-     * the currently active server visible so the user can still see & switch away from it.
+     * Servers list for the picker: virtual **Auto** first, then the full catalog.
+     * Probe misses ([noStreamServersThisEpisode]) only guide Auto failover — they must not
+     * hide rows from the picker (false empty probes made working servers "disappear").
      */
     val visibleServers: List<ServerInfo>
         get() {
-            if (noStreamServersThisEpisode.isEmpty()) return servers
-            val currentBase = currentServer.lowercase().removeSuffix("-dub").removeSuffix(":dub")
-            return servers.filter { s ->
-                val base = s.id.lowercase().removeSuffix("-dub").removeSuffix(":dub")
-                base !in noStreamServersThisEpisode || base == currentBase
+            val real = servers.filterNot { it.isAutoServer() }
+            return listOf(AUTO_SERVER_INFO) + real
+        }
+
+    /** Label for UI: "Auto" while auto-failover is on, else clean server name. */
+    val selectedServerDisplayName: String
+        get() = when {
+            autoServerMode -> "Auto"
+            else -> {
+                val match = servers.find { it.id.equals(currentServer, ignoreCase = true) }
+                match?.baseDisplayName ?: currentServer.ifBlank { "Server" }
             }
         }
 }
@@ -192,11 +213,15 @@ class WatchViewModel(
 
     /** Server explicitly chosen in player settings (not the Settings → priority list default). */
     private var userPinnedStreamServer: String? = null
-    /** Servers already tried for this episode when TV auto-failover is running. */
+    /** Servers already tried for this episode when Auto failover is running. */
     private var failedAutoServersThisEpisode: MutableSet<String> = linkedSetOf()
     private var autoServerEpisodeKey: String = ""
     /** Background job that probes all servers to find catalog-miss ones for this episode. */
     private var serverProbeJob: kotlinx.coroutines.Job? = null
+    /** Delayed Auto failover — cancelled if playback recovers or user picks a server. */
+    private var failoverJob: kotlinx.coroutines.Job? = null
+    /** Wall-clock when the current real server load began (for 10s min dwell). */
+    private var currentServerAttemptStartedAtMs: Long = 0L
     private var hasSessionEnhancementOverride = false
     private var hasSessionUtilityOverride = false
 
@@ -246,7 +271,10 @@ class WatchViewModel(
                     if (idx == -1) Int.MAX_VALUE else idx
                 }
             }.collect { sortedList ->
-                _uiState.update { it.copy(servers = sortedList) }
+                // Keep real catalog rows only — virtual Auto is prepended in visibleServers.
+                _uiState.update {
+                    it.copy(servers = sortedList.filterNot { s -> s.isAutoServer() })
+                }
             }
         }
     }
@@ -271,15 +299,29 @@ class WatchViewModel(
         lastKnownDurationSec = 0.0
         lastPlaybackPositionSec = 0.0
         lastSavedProgressKey = null
+        failoverJob?.cancel()
         if (newAnime) {
             userPinnedStreamServer = null
         }
-        server?.takeIf { it.isNotBlank() }?.let { userPinnedStreamServer = it.lowercase() }
+        val requestedServer = server?.lowercase()?.takeIf { it.isNotBlank() }
+        // Explicit deep-link/continue server pins; otherwise default to Auto mode.
+        val startInAuto = when {
+            offlinePath != null -> false
+            requestedServer == null -> true
+            requestedServer.isAutoServer() || requestedServer == AUTO_SERVER_ID -> true
+            else -> false
+        }
+        if (!startInAuto && requestedServer != null) {
+            userPinnedStreamServer = requestedServer
+        } else if (startInAuto) {
+            userPinnedStreamServer = null
+        }
 
         // Update state IMMEDIATELY (synchronously) to prevent stale data from being used
         // before the coroutine starts. This fixes the bug where switching from online
         // to offline would briefly show the old online video.
         _uiState.update {
+            val episodeChanged = newAnime || it.currentEpisodeNumber != episodeNumber
             it.copy(
                 animeId = animeId,
                 currentEpisodeNumber = episodeNumber,
@@ -287,6 +329,7 @@ class WatchViewModel(
                 isLoadingVideo = offlinePath == null,
                 loadingMessage = when {
                     offlinePath != null -> "Loading offline video..."
+                    startInAuto -> "Finding available servers…"
                     else -> "Fetching streaming URL..."
                 },
                 episodeData = null,
@@ -305,7 +348,13 @@ class WatchViewModel(
                 offlinePath = offlinePath,
                 standaloneExtensionTitle = standaloneExtensionTitle,
                 offlineTitle = offlineTitle,
-                currentServer = server?.lowercase().orEmpty().ifBlank { if (newAnime) "" else it.currentServer },
+                currentServer = when {
+                    offlinePath != null -> it.currentServer
+                    startInAuto -> if (newAnime) "" else it.currentServer
+                    requestedServer != null -> requestedServer
+                    else -> if (newAnime) "" else it.currentServer
+                },
+                autoServerMode = if (offlinePath != null) false else startInAuto,
                 introSkip = if (newAnime) null else it.introSkip,
                 outroSkip = if (newAnime) null else it.outroSkip,
                 thumbnails = if (newAnime) emptyMap() else it.thumbnails,
@@ -314,11 +363,10 @@ class WatchViewModel(
                 // watching; without this reset it accumulates across navigation (probe logs
                 // showed 31 probed servers shrink to 1) until the picker hides servers that
                 // do have streams for the new title.
-                noStreamServersThisEpisode = if (newAnime || it.currentEpisodeNumber != episodeNumber) {
-                    emptySet()
-                } else {
-                    it.noStreamServersThisEpisode
-                },
+                noStreamServersThisEpisode = if (episodeChanged) emptySet() else it.noStreamServersThisEpisode,
+                availableStreamServersThisEpisode = if (episodeChanged) emptySet() else it.availableStreamServersThisEpisode,
+                isProbingServers = false,
+                serverFailoverStatus = null,
             )
         }
 
@@ -719,34 +767,46 @@ class WatchViewModel(
      * continue-watching language), otherwise applies Settings default audio (defaultLang) and picks a
      * selectable server id in that language bucket (`base` = sub, `base-dub` = dub).
      */
+    private fun supportsServerLang(serverId: String, lang: String): Boolean {
+        if (serverId.isAutoServer()) return true
+        // Prefer expanded selectable rows so "suzu" (Sub) is not accepted for dub preference.
+        val selectable = serverRepository.getSelectableServerInfo(serverId)
+        if (selectable != null) {
+            return when (lang) {
+                "dub" -> selectable.type == "dub" ||
+                    (selectable.type == "sub_dub" && isDubSelectableServerId(serverId))
+                "sub" -> selectable.type == "sub" ||
+                    (selectable.type == "sub_dub" && !isDubSelectableServerId(serverId))
+                else -> true
+            }
+        }
+        val info = serverRepository.getServerById(serverId) ?: return false
+        return when (lang) {
+            "dub" -> info.supportsDub && (info.type != "sub")
+            "sub" -> info.supportsSub && (info.type != "dub")
+            else -> true
+        }
+    }
+
     private fun pickStreamServer(reqServer: String?, reqLang: String?): Pair<String, String> {
         val state = _uiState.value
         val preferenceIfUnset = if (state.defaultLang) "dub" else "sub"
         val effectiveLang = normalizeWatchLang(reqLang ?: state.targetLang, preferenceIfUnset)
 
-        fun supportsServerLang(serverId: String, lang: String): Boolean {
-            // Prefer expanded selectable rows so "suzu" (Sub) is not accepted for dub preference.
-            val selectable = serverRepository.getSelectableServerInfo(serverId)
-            if (selectable != null) {
-                return when (lang) {
-                    "dub" -> selectable.type == "dub" ||
-                        (selectable.type == "sub_dub" && isDubSelectableServerId(serverId))
-                    "sub" -> selectable.type == "sub" ||
-                        (selectable.type == "sub_dub" && !isDubSelectableServerId(serverId))
-                    else -> true
+        fun fallbackServerForLang(lang: String): String {
+            val available = state.availableStreamServersThisEpisode
+            val priority = serverRepository.getFallbackPriority()
+            // Prefer probed-available mirrors first (Auto mode parallel probe).
+            if (available.isNotEmpty()) {
+                for (id in priority) {
+                    if (id.isAutoServer()) continue
+                    if (id in failedAutoServersThisEpisode) continue
+                    if (id in available && supportsServerLang(id, lang)) return id
                 }
             }
-            val info = serverRepository.getServerById(serverId) ?: return false
-            return when (lang) {
-                "dub" -> info.supportsDub && (info.type != "sub")
-                "sub" -> info.supportsSub && (info.type != "dub")
-                else -> true
-            }
-        }
-
-        fun fallbackServerForLang(lang: String): String {
-            val priority = serverRepository.getFallbackPriority()
             for (id in priority) {
+                if (id.isAutoServer()) continue
+                if (id in failedAutoServersThisEpisode) continue
                 if (supportsServerLang(id, lang)) return id
             }
             // Last resort: if priority only had base catalog ids, map dub → base-dub when catalog allows.
@@ -760,11 +820,14 @@ class WatchViewModel(
                     }
                 }
             }
-            return priority.firstOrNull() ?: "suzu"
+            return priority.firstOrNull { !it.isAutoServer() } ?: "flix"
         }
 
         if (reqServer != null) {
             val s = reqServer.lowercase()
+            if (s.isAutoServer()) {
+                return effectiveLang to AUTO_SERVER_ID
+            }
             val lang = normalizeWatchLang(reqLang ?: state.targetLang, preferenceIfUnset)
             // Align explicit server with requested language when catalog expands sub_dub → base / base-dub.
             val aligned = when {
@@ -778,15 +841,26 @@ class WatchViewModel(
             return lang to aligned
         }
 
+        // Auto mode (default): resolve to virtual Auto so loadVideoStream runs parallel probe pick.
+        if (state.autoServerMode && userPinnedStreamServer == null) {
+            return effectiveLang to AUTO_SERVER_ID
+        }
+
         userPinnedStreamServer?.takeIf { supportsServerLang(it, effectiveLang) }?.let { pinned ->
             return effectiveLang to pinned
         }
 
         val prior = state.currentServer.lowercase().takeIf {
-            it.isNotBlank() && !it.equals("offline", ignoreCase = true)
+            it.isNotBlank() &&
+                !it.equals("offline", ignoreCase = true) &&
+                !it.isAutoServer()
         }
-        if (prior != null && supportsServerLang(prior, effectiveLang)) {
+        if (prior != null && supportsServerLang(prior, effectiveLang) && !state.autoServerMode) {
             return effectiveLang to prior
+        }
+
+        if (state.autoServerMode) {
+            return effectiveLang to AUTO_SERVER_ID
         }
 
         return effectiveLang to fallbackServerForLang(effectiveLang)
@@ -841,10 +915,18 @@ class WatchViewModel(
             return
         }
 
+        // Virtual Auto (or blank while Auto mode is on) → parallel probe then a real source.
+        if (serverName.isBlank() || serverName.isAutoServer()) {
+            resolveAndLoadAutoServer(explicitAnilistId = explicitAnilistId)
+            return
+        }
+
         DebugCaptureManager.setStreamingServer(serverName)
         DebugCaptureManager.log("WatchVM", "loadVideoStream server=$serverName anilistId=${explicitAnilistId ?: _uiState.value.episodeData?.anilistId} ep=${_uiState.value.currentEpisodeNumber}", "info")
 
         val generation = ++streamLoadGeneration
+        currentServerAttemptStartedAtMs = kotlinx.datetime.Clock.System.now().toEpochMilliseconds()
+        failoverJob?.cancel()
         lastPlaybackSurfaceChangeMs = kotlinx.datetime.Clock.System.now().toEpochMilliseconds()
         lastSkipEpisodeLengthSec = 0.0
         val currState = _uiState.value
@@ -873,12 +955,16 @@ class WatchViewModel(
             serverName.endsWith(":dub", ignoreCase = true) -> serverName.dropLast(4)
             else -> serverName
         }
+        // Scrape source: flix-if reuses the same batch_scrape `source=flix` payload, but the
+        // *player* path must stay separate — flix = m3u8/MPV, flix-if = iframe only.
         val apiSource = if (baseSource.equals("flix-if", ignoreCase = true)) "flix" else baseSource
         val meta = serverRepository.getServerById(serverName)
             ?: serverRepository.getServerById(baseSource)
             ?: serverRepository.getServerById(apiSource)
         val selectable = serverRepository.getSelectableServerInfo(serverName)
         val isMegaplay = apiSource.equals("megaplay", ignoreCase = true)
+        val isNativeFlix = baseSource.equals("flix", ignoreCase = true)
+        val isFlixIframe = baseSource.equals("flix-if", ignoreCase = true)
         // Prefer expanded selectable type (sub vs dub rows), then targetLang / Settings defaultLang.
         val isDub = legacyDub || when (selectable?.type ?: meta?.type) {
             "sub" -> false
@@ -893,10 +979,17 @@ class WatchViewModel(
         // ── WebView / iframe servers ─────────────────────────────────────────
         // Use the in-app player (MPV/Exo) whenever possible so captions + settings work.
         // Pure HTML embeds (Megaplay) only on phone; TV/Desktop auto-switch to a native source.
+        // CRITICAL: `flix` is NEVER WebView — only `flix-if` is the iframe Flix server.
         val isUserPinned = userPinnedStreamServer.equals(serverName, ignoreCase = true) ||
             userPinnedStreamServer.equals(apiSource, ignoreCase = true)
 
-        if (isMegaplay || meta?.playerType == com.r3ap3redit.anisurgex.data.models.PlayerType.WEBVIEW) {
+        val useWebViewPath = !isNativeFlix && (
+            isMegaplay ||
+                isFlixIframe ||
+                meta?.playerType == com.r3ap3redit.anisurgex.data.models.PlayerType.WEBVIEW
+            )
+
+        if (useWebViewPath) {
             if (isMegaplay) {
                 val lang = if (isDub) "dub" else "sub"
                 val resume = currState.savedWatchPosition.coerceAtLeast(0.0).toInt()
@@ -1292,8 +1385,12 @@ class WatchViewModel(
                 // Prefer Aniskip when already loaded; else MegaPlay getSources / batch intro-outro.
                 val skipIntro = currState.introSkip ?: streamSection.intro
                 val skipOutro = currState.outroSkip ?: streamSection.outro
+                // Headers for native flix m3u8 (and any flixcloud CDN URL). Do not treat
+                // flix-if iframe selection as a reason to skip native headers when we fall
+                // through to MPV with direct playlists.
                 val isFlixSource = apiSource.equals("flix", ignoreCase = true) ||
-                    apiSource.startsWith("flix", ignoreCase = true)
+                    baseSource.equals("flix", ignoreCase = true) ||
+                    baseSource.equals("flix-if", ignoreCase = true)
                 val flixDefaultHeaders = if (isFlixSource) {
                     mapOf(
                         "Referer" to "https://flixcloud.cc/",
@@ -1320,6 +1417,7 @@ class WatchViewModel(
                         )
                     },
                     subtitles = subtitles,
+                    fonts = streamSection.fonts.takeIf { it.isNotEmpty() },
                     intro = skipIntro,
                     outro = skipOutro,
                     embedUrl = embedBackupUrl,
@@ -1365,6 +1463,22 @@ class WatchViewModel(
 
                 qualities.firstOrNull { it.first == defaultQuality }?.second?.let { streamUrl ->
                     viewModelScope.launch { infoService.prewarmStreamUrl(streamUrl) }
+                }
+
+                // API-provided ASS fonts (when scraper ships them). Flix often has none —
+                // player still bootstraps system CJK/serif so signs don't render as boxes.
+                val apiFonts = finalStreamData.fonts.orEmpty()
+                if (apiFonts.isNotEmpty()) {
+                    val gen = generation
+                    viewModelScope.launch {
+                        val dir = runCatching {
+                            com.r3ap3redit.anisurgex.utils.downloadFontsAndGetDir(apiFonts)
+                        }.getOrNull()
+                        if (gen == streamLoadGeneration && !dir.isNullOrBlank()) {
+                            _uiState.update { it.copy(currentFontsDir = dir) }
+                            println("[WatchVM] API fonts ready dir=$dir count=${apiFonts.size}")
+                        }
+                    }
                 }
 
                 // Background-probe all other servers so we know which ones have streams
@@ -1416,9 +1530,148 @@ class WatchViewModel(
     }
 
     /**
+     * Auto mode entry: parallel-probe every priority source for this episode, keep only those
+     * that actually return streams, then load the highest-priority available one.
+     */
+    private suspend fun resolveAndLoadAutoServer(explicitAnilistId: Int? = null) {
+        if (_uiState.value.offlinePath != null) return
+        val generation = ++streamLoadGeneration
+        failoverJob?.cancel()
+        val state = _uiState.value
+        val episodeNum = state.currentEpisodeNumber
+        var anilistId = explicitAnilistId ?: state.episodeData?.anilistId
+        if (anilistId == null) {
+            anilistId = infoService.getAnimeDetails(currentAnimeId)?.anilistId
+        }
+        if (anilistId == null || anilistId <= 0) {
+            println("[WatchVM] Auto: no anilistId — cannot probe")
+            _uiState.update {
+                it.copy(
+                    isLoadingVideo = false,
+                    loadingMessage = null,
+                    isProbingServers = false,
+                    autoServerMode = true,
+                    serverFailoverStatus = ServerFailoverStatus(
+                        failedServer = "Auto",
+                        nextServer = "",
+                        isAutoSwitching = false,
+                        message = "Could not resolve anime for Auto",
+                    ),
+                )
+            }
+            return
+        }
+
+        val preferenceIfUnset = if (state.defaultLang) "dub" else "sub"
+        val lang = normalizeWatchLang(state.targetLang, preferenceIfUnset)
+        _uiState.update {
+            it.copy(
+                autoServerMode = true,
+                isProbingServers = true,
+                isLoadingVideo = true,
+                loadingMessage = "Probing servers…",
+                currentServer = "",
+            )
+        }
+        println("[WatchVM] Auto: parallel probe anilistId=$anilistId ep=$episodeNum lang=$lang")
+
+        val priority = serverRepository.getFallbackPriority()
+            .map { it.lowercase() }
+            .filter { it.isNotBlank() && !it.isAutoServer() }
+            .distinct()
+        // Probe unique scrape bases; expand to sub/dub selectable ids for availability set.
+        val bases = priority
+            .map { it.removeSuffix("-dub").removeSuffix(":dub") }
+            .distinct()
+
+        val available = mutableSetOf<String>()
+        val noStream = mutableSetOf<String>()
+        val semaphore = kotlinx.coroutines.sync.Semaphore(8)
+        kotlinx.coroutines.coroutineScope {
+            bases.map { base ->
+                async(kotlinx.coroutines.Dispatchers.IO) {
+                    semaphore.withPermit {
+                        if (!isActive || generation != streamLoadGeneration) return@withPermit
+                        try {
+                            val resp = infoService.getVideoStream(anilistId, episodeNum, base)
+                            val hasSub = resp?.sub?.streams?.isNotEmpty() == true
+                            val hasDub = resp?.dub?.streams?.isNotEmpty() == true
+                            if (!hasSub && !hasDub) {
+                                synchronized(noStream) {
+                                    noStream.add(base)
+                                    noStream.add("$base-dub")
+                                }
+                                return@withPermit
+                            }
+                            synchronized(available) {
+                                if (hasSub) available.add(base)
+                                if (hasDub) available.add("$base-dub")
+                                // sub_dub sources often list both under sub or dub keys inconsistently
+                                if (hasSub || hasDub) {
+                                    available.add(base)
+                                    if (hasDub) available.add("$base-dub")
+                                }
+                            }
+                        } catch (_: kotlinx.coroutines.CancellationException) {
+                        } catch (e: Exception) {
+                            println("[WatchVM] Auto probe error base=$base: ${e.message}")
+                            synchronized(noStream) {
+                                noStream.add(base)
+                                noStream.add("$base-dub")
+                            }
+                        }
+                    }
+                }
+            }.awaitAll()
+        }
+
+        if (generation != streamLoadGeneration) return
+
+        _uiState.update {
+            it.copy(
+                isProbingServers = false,
+                availableStreamServersThisEpisode = available.toSet(),
+                noStreamServersThisEpisode = it.noStreamServersThisEpisode + noStream,
+            )
+        }
+        println(
+            "[WatchVM] Auto probe done available=${available.size} noStream=${noStream.size} " +
+                "sample=${available.take(8)}",
+        )
+
+        val pick = priority.firstOrNull { id ->
+            id !in failedAutoServersThisEpisode &&
+                supportsServerLang(id, lang) &&
+                (available.isEmpty() || id in available ||
+                    id.removeSuffix("-dub").removeSuffix(":dub") in available)
+        } ?: priority.firstOrNull { supportsServerLang(it, lang) }
+
+        if (pick == null) {
+            _uiState.update {
+                it.copy(
+                    isLoadingVideo = false,
+                    loadingMessage = null,
+                    autoServerMode = true,
+                    serverFailoverStatus = ServerFailoverStatus(
+                        failedServer = "Auto",
+                        nextServer = "",
+                        isAutoSwitching = false,
+                        message = "No servers available for this episode",
+                    ),
+                )
+            }
+            return
+        }
+
+        println("[WatchVM] Auto selected server=$pick (lang=$lang)")
+        // Keep autoServerMode=true; load the real source without treating it as a user pin.
+        loadVideoStream(pick, explicitAnilistId = anilistId)
+    }
+
+    /**
      * Parallel background probe for all servers on this episode (except current working one).
-     * Adds servers with zero streams to [WatchUiState.noStreamServersThisEpisode] in parallel
-     * so they disappear from the server picker almost instantly.
+     * Fills [WatchUiState.noStreamServersThisEpisode] + [WatchUiState.availableStreamServersThisEpisode]
+     * so the picker hides dead sources and Auto failover only tries live ones.
      */
     private fun startServerProbeJob(
         anilistId: Int,
@@ -1434,6 +1687,7 @@ class WatchViewModel(
             val currentBase = skipServer.lowercase().removeSuffix("-dub").removeSuffix(":dub")
             val toProbe = allServers
                 .map { it.lowercase().removeSuffix("-dub").removeSuffix(":dub") }
+                .filter { !it.isAutoServer() }
                 .distinct()
                 .filter { it != currentBase && it !in alreadyKnown }
 
@@ -1450,30 +1704,65 @@ class WatchViewModel(
                                 val resp = infoService.getVideoStream(anilistId, episodeNumber, server)
                                 val hasSub = resp?.sub?.streams?.isNotEmpty() == true
                                 val hasDub = resp?.dub?.streams?.isNotEmpty() == true
-                                if (!hasSub && !hasDub && generation == streamLoadGeneration) {
+                                if (generation != streamLoadGeneration) return@withPermit
+                                if (!hasSub && !hasDub) {
                                     _uiState.update { s ->
-                                        s.copy(noStreamServersThisEpisode = s.noStreamServersThisEpisode + setOf(server, "$server-dub"))
+                                        s.copy(
+                                            noStreamServersThisEpisode =
+                                                s.noStreamServersThisEpisode + setOf(server, "$server-dub"),
+                                        )
+                                    }
+                                } else {
+                                    val found = buildSet {
+                                        if (hasSub) add(server)
+                                        if (hasDub) add("$server-dub")
+                                        add(server)
+                                    }
+                                    _uiState.update { s ->
+                                        s.copy(
+                                            availableStreamServersThisEpisode =
+                                                s.availableStreamServersThisEpisode + found,
+                                        )
                                     }
                                 }
                             } catch (_: kotlinx.coroutines.CancellationException) {
                             } catch (e: Exception) {
-                                println("[WatchVM] probe error server=$server: ${e.message}")
-                                if (generation == streamLoadGeneration) {
-                                    _uiState.update { s ->
-                                        s.copy(noStreamServersThisEpisode = s.noStreamServersThisEpisode + setOf(server, "$server-dub"))
-                                    }
-                                }
+                                // Network/timeouts must NOT hide the server — only a successful
+                                // empty scrape response means "no stream for this episode".
+                                println("[WatchVM] probe error server=$server (not hiding): ${e.message}")
                             }
                         }
                     }
                 }.awaitAll()
             }
-            println("[WatchVM] Parallel background-probe done, no-stream servers: ${_uiState.value.noStreamServersThisEpisode.size}")
+            println(
+                "[WatchVM] Parallel background-probe done no-stream=${_uiState.value.noStreamServersThisEpisode.size} " +
+                    "available=${_uiState.value.availableStreamServersThisEpisode.size}",
+            )
         }
     }
 
     private fun maybeAutoFailoverAfterStreamMiss(failedServer: String) {
         val pos = lastPlaybackPositionSec.coerceAtLeast(_uiState.value.savedWatchPosition)
+        if (!_uiState.value.autoServerMode) {
+            // Manual pin: surface the failure, do not yank the user to another mirror.
+            val label = serverRepository.getServerById(failedServer)?.baseDisplayName
+                ?: serverRepository.getServerById(failedServer)?.label
+                ?: failedServer
+            _uiState.update {
+                it.copy(
+                    isLoadingVideo = false,
+                    loadingMessage = null,
+                    serverFailoverStatus = ServerFailoverStatus(
+                        failedServer = label,
+                        nextServer = "",
+                        isAutoSwitching = false,
+                        message = "$label unavailable — pick another server",
+                    ),
+                )
+            }
+            return
+        }
         failedAutoServersThisEpisode.add(failedServer.lowercase())
         if (failedServer.contains("flix", ignoreCase = true)) {
             viewModelScope.launch {
@@ -1989,12 +2278,21 @@ class WatchViewModel(
     ) {
         val state = _uiState.value
         val preferenceIfUnset = if (state.defaultLang) "dub" else "sub"
+        val wantAuto = newServer.isAutoServer()
         val resolvedTargetAudioLang = normalizeWatchLang(
             targetAudioLang ?: state.targetLang
-            ?: if (com.r3ap3redit.anisurgex.extensions.isDubSelectableServerId(newServer)) "dub" else null,
+            ?: if (!wantAuto && com.r3ap3redit.anisurgex.extensions.isDubSelectableServerId(newServer)) "dub" else null,
             preferenceIfUnset,
         )
-        userPinnedStreamServer = newServer.lowercase()
+        failoverJob?.cancel()
+        if (wantAuto) {
+            // Auto: user re-enables rotation; clear pin + fail list for a fresh probe.
+            userPinnedStreamServer = null
+            failedAutoServersThisEpisode = linkedSetOf()
+        } else {
+            // Manual pick: pin this mirror and never auto-rotate away.
+            userPinnedStreamServer = newServer.lowercase()
+        }
         loadJob?.cancel()
         streamLoadGeneration++
         cachedStreamSection = null
@@ -2006,35 +2304,58 @@ class WatchViewModel(
                 targetSubtitleLangCode = targetSubtitleLangCode,
                 showSettingsOverlay = false,
                 isLoadingVideo = true,
-                loadingMessage = "Fetching streaming URL...",
+                loadingMessage = if (wantAuto) "Probing servers…" else "Fetching streaming URL...",
                 streamingData = null,
                 embedUrl = null,
                 availableQualities = emptyList(),
                 availableSubtitles = emptyList(),
                 currentSubtitleUrl = null,
                 subtitlesDisabled = false,
-                currentFontsDir = null
+                currentFontsDir = null,
+                autoServerMode = wantAuto,
+                serverFailoverStatus = null,
+                currentServer = if (wantAuto) "" else newServer.lowercase(),
             )
         }
         loadJob = viewModelScope.launch {
-            loadVideoStream(newServer)
+            loadVideoStream(if (wantAuto) AUTO_SERVER_ID else newServer)
         }
     }
 
     /**
      * Auto failover after playback fails to start or stalls.
-     * Advances to the next **server/source** (not quality labels — Anikage lists duplicate
-     * "VidPlay-1 auto (KOTO)" entries that only thrash the UI).
-     *
-     * Mid-episode rebuffer (seek / low network) must NOT thrash mirrors — WatchScreen's
-     * watchdog blocks those paths. Load failures (no stream URL) always continue here.
+     * Only runs when [WatchUiState.autoServerMode] is true (virtual "Auto" server).
+     * Manual pins never rotate. Minimum [FAILOVER_MIN_DWELL_MS] on each mirror before switch.
      */
     fun tryNextServerAfterPlaybackFailure(position: Double, forceFailover: Boolean = false) {
         val state = _uiState.value
         if (state.offlinePath != null) return
 
+        // Manual server: never thrash — user chose this mirror.
+        if (!state.autoServerMode && !forceFailover) {
+            val label = state.selectedServerDisplayName
+            println("[WatchVM] skip failover (manual pin) server=${state.currentServer}")
+            _uiState.update {
+                it.copy(
+                    isLoadingVideo = false,
+                    loadingMessage = null,
+                    serverFailoverStatus = ServerFailoverStatus(
+                        failedServer = label,
+                        nextServer = "",
+                        isAutoSwitching = false,
+                        message = "$label failed — pick another server or Auto",
+                    ),
+                )
+            }
+            return
+        }
+        // Even forceFailover respects a hard manual pin unless Auto is on.
+        if (!state.autoServerMode) {
+            println("[WatchVM] force failover ignored — not in Auto mode")
+            return
+        }
+
         // Safety net for stall callers only: stream already loaded + real mid-play position.
-        // Load failures set isLoadingVideo=true / clear streamingData before calling us — allow those.
         val midPlayStall =
             !forceFailover &&
                 !state.isLoadingVideo &&
@@ -2050,12 +2371,49 @@ class WatchViewModel(
                 it.copy(
                     isLoadingVideo = false,
                     loadingMessage = null,
-                    // Keep playing current mirror; do not show thrashing failover pill.
                     serverFailoverStatus = null,
                 )
             }
             return
         }
+
+        // Debounce: schedule switch after min dwell so we don't rocket through the list.
+        failoverJob?.cancel()
+        failoverJob = viewModelScope.launch {
+            val now = kotlinx.datetime.Clock.System.now().toEpochMilliseconds()
+            val elapsed = now - currentServerAttemptStartedAtMs
+            val waitMs = (FAILOVER_MIN_DWELL_MS - elapsed).coerceAtLeast(0L)
+            if (waitMs > 0L) {
+                val secs = ((waitMs + 999) / 1000).toInt().coerceAtLeast(1)
+                val currentLabel = state.currentServer.takeIf { it.isNotBlank() }?.let {
+                    serverRepository.getServerById(it)?.baseDisplayName
+                        ?: serverRepository.getServerById(it)?.label
+                        ?: it
+                } ?: "Server"
+                println("[WatchVM] Auto dwell ${waitMs}ms before switch (failed=$currentLabel)")
+                _uiState.update {
+                    it.copy(
+                        isLoadingVideo = true,
+                        loadingMessage = "Trying next in ${secs}s…",
+                        serverFailoverStatus = ServerFailoverStatus(
+                            failedServer = currentLabel,
+                            nextServer = "…",
+                            isAutoSwitching = true,
+                            message = "$currentLabel failed — next in ${secs}s",
+                        ),
+                    )
+                }
+                kotlinx.coroutines.delay(waitMs)
+            }
+            if (!isActive) return@launch
+            if (!_uiState.value.autoServerMode) return@launch
+            performAutoServerFailover(position)
+        }
+    }
+
+    private fun performAutoServerFailover(position: Double) {
+        val state = _uiState.value
+        if (!state.autoServerMode || state.offlinePath != null) return
 
         val episodeKey = "${state.animeId}:${state.currentEpisodeNumber}"
         if (autoServerEpisodeKey != episodeKey) {
@@ -2063,13 +2421,16 @@ class WatchViewModel(
             failedAutoServersThisEpisode = linkedSetOf()
             serverProbeJob?.cancel()
             serverProbeJob = null
-            _uiState.update { it.copy(noStreamServersThisEpisode = emptySet()) }
+            _uiState.update {
+                it.copy(
+                    noStreamServersThisEpisode = emptySet(),
+                    availableStreamServersThisEpisode = emptySet(),
+                )
+            }
         }
 
-        val current = state.currentServer.lowercase().takeIf { it.isNotBlank() }
+        val current = state.currentServer.lowercase().takeIf { it.isNotBlank() && !it.isAutoServer() }
         if (current != null) {
-            // Mark this selectable id and every sibling for the same scrape source
-            // (anikage + anikage-dub) so we never thrash between sub/dub of a dead source.
             markServerAndSourceFailed(current)
             if (current.contains("flix")) {
                 viewModelScope.launch {
@@ -2086,54 +2447,69 @@ class WatchViewModel(
         val preferenceIfUnset = if (state.defaultLang) "dub" else "sub"
         val lang = normalizeWatchLang(state.targetLang, preferenceIfUnset)
 
-        fun supportsServerLang(serverId: String, wantLang: String): Boolean {
-            val info = serverRepository.getServerById(serverId) ?: return false
-            return when (wantLang) {
-                "dub" -> info.supportsDub
-                "sub" -> info.supportsSub
-                else -> true
-            }
-        }
-
         fun scrapeKey(serverId: String): String {
-            val base = serverId.lowercase()
+            return serverId.lowercase()
                 .removeSuffix("-dub")
                 .removeSuffix(":dub")
-            return serverRepository.getServerById(serverId)?.let { s ->
-                // Prefer API source if model has it; else base id
-                s.id.lowercase().removeSuffix("-dub").removeSuffix(":dub")
-            } ?: base
         }
 
         val failedSources = failedAutoServersThisEpisode.map { scrapeKey(it) }.toSet()
+        val available = state.availableStreamServersThisEpisode
 
         val next = serverRepository.getFallbackPriority()
             .asSequence()
             .map { it.lowercase() }
-            .filter { it.isNotBlank() && it !in failedAutoServersThisEpisode }
+            .filter { it.isNotBlank() && !it.isAutoServer() }
+            .filter { it !in failedAutoServersThisEpisode }
             .filter { scrapeKey(it) !in failedSources }
             .filter { supportsServerLang(it, lang) }
+            // Prefer mirrors the parallel probe already confirmed for this episode.
+            .filter {
+                available.isEmpty() ||
+                    it in available ||
+                    scrapeKey(it) in available ||
+                    "$it" in available
+            }
             .firstOrNull()
+            // If probe set is stale/empty, still walk priority.
+            ?: serverRepository.getFallbackPriority()
+                .asSequence()
+                .map { it.lowercase() }
+                .filter { it.isNotBlank() && !it.isAutoServer() }
+                .filter { it !in failedAutoServersThisEpisode }
+                .filter { scrapeKey(it) !in failedSources }
+                .filter { supportsServerLang(it, lang) }
+                .firstOrNull()
 
-        val currentLabel = current?.let { serverRepository.getServerById(it)?.label ?: it.uppercase() } ?: "Server"
-        val nextLabel = next?.let { serverRepository.getServerById(it)?.label ?: it.uppercase() } ?: ""
+        val currentLabel = current?.let {
+            serverRepository.getServerById(it)?.baseDisplayName
+                ?: serverRepository.getServerById(it)?.label
+                ?: it
+        } ?: "Server"
+        val nextLabel = next?.let {
+            serverRepository.getServerById(it)?.baseDisplayName
+                ?: serverRepository.getServerById(it)?.label
+                ?: it
+        } ?: ""
 
         if (next == null) {
             _uiState.update {
                 it.copy(
+                    isLoadingVideo = false,
+                    loadingMessage = null,
                     serverFailoverStatus = ServerFailoverStatus(
                         failedServer = currentLabel,
                         nextServer = "",
                         isAutoSwitching = false,
                         message = "All servers failed for this episode",
-                    )
+                    ),
                 )
             }
             return
         }
 
         println("[WatchVM] auto-server try next=$next after fail current=$current tried=$failedAutoServersThisEpisode")
-        userPinnedStreamServer = null
+        // Stay in Auto mode — do not pin the next candidate.
         loadJob?.cancel()
         streamLoadGeneration++
         cachedStreamSection = null
@@ -2151,6 +2527,7 @@ class WatchViewModel(
                 subtitlesDisabled = false,
                 currentFontsDir = null,
                 currentServer = next,
+                autoServerMode = true,
                 serverFailoverStatus = ServerFailoverStatus(
                     failedServer = currentLabel,
                     nextServer = nextLabel,
@@ -2180,18 +2557,26 @@ class WatchViewModel(
     }
 
     fun onPlaybackStarted(serverName: String) {
-        // Real frames — clear fail list. Flash Connected only after a real failover, not first try.
+        // Real frames — cancel pending Auto switch and clear fail list for this success path.
+        failoverJob?.cancel()
         failedAutoServersThisEpisode.clear()
-        val label = serverRepository.getServerById(serverName)?.label
-            ?: serverName.takeIf { it.isNotBlank() }?.uppercase()
+        val clean = serverRepository.getServerById(serverName)?.baseDisplayName
+            ?: serverRepository.getServerById(serverName)?.label
+            ?: serverName.takeIf { it.isNotBlank() && !it.isAutoServer() }
             ?: ""
+        val label = if (_uiState.value.autoServerMode && clean.isNotBlank()) {
+            "Auto · $clean"
+        } else {
+            clean.ifBlank { if (_uiState.value.autoServerMode) "Auto" else "Server" }
+        }
         _uiState.update { state ->
             val prev = state.serverFailoverStatus ?: return@update state
             val cameFromFailover = prev.failedServer.isNotBlank() ||
                 prev.message.contains("failed", ignoreCase = true) ||
                 prev.message.contains("switching", ignoreCase = true) ||
                 prev.message.contains("trying", ignoreCase = true) ||
-                prev.message.contains("Opening", ignoreCase = true)
+                prev.message.contains("Opening", ignoreCase = true) ||
+                prev.message.contains("next in", ignoreCase = true)
             if (!cameFromFailover) {
                 return@update state.copy(serverFailoverStatus = null)
             }
@@ -2207,6 +2592,7 @@ class WatchViewModel(
     }
 
     fun clearServerFailoverStatus() {
+        failoverJob?.cancel()
         _uiState.update { it.copy(serverFailoverStatus = null) }
     }
 
@@ -2214,6 +2600,7 @@ class WatchViewModel(
     fun clearAutoServerFailures() {
         failedAutoServersThisEpisode.clear()
         autoServerEpisodeKey = ""
+        failoverJob?.cancel()
     }
 
     /**

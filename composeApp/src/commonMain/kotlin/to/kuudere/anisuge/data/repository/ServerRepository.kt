@@ -50,7 +50,8 @@ class ServerRepository(
         /** Default stream `source` order when the user has not saved a custom priority (matches api.md / site catalog).
          *  Updated to reflect the live API order from GET /api/v1/streaming/servers. */
         val DEFAULT_STREAM_SOURCE_ORDER = listOf(
-            "bonk", "anibd", "senshi", "kaa", "kiwi", "pewe", "bee", "ally", "moo",
+            // Native flix (m3u8/MPV) before iframe flix-if.
+            "flix", "bonk", "anibd", "senshi", "kaa", "kiwi", "pewe", "bee", "ally", "moo",
             "animekai", "allanime", "kickassanime",
             "anikoto-m3", "aniko-sc", "miruro", "anikage", "anitaku", "anitaku-1", "anitaku-2",
             "anidb", "allmanga", "suzu", "flix-if", "megaplay", "anikoto", "2dhive", "animeya",
@@ -137,9 +138,25 @@ class ServerRepository(
         val mergedApiServers = apiServers.map { server ->
             val apiLabel = server.label.ifBlank { localByLowerId[server.id.lowercase()]?.label } ?: server.label
             val label = overrides[server.id] ?: apiLabel
-            localByLowerId[server.id.lowercase()]?.let { local ->
-                server.copy(label = label, type = if (server.type.isNotBlank()) server.type else local.type, playerType = if (server.playerType != PlayerType.MPV) server.playerType else local.playerType)
-            } ?: server.copy(label = label)
+            val idLower = server.id.lowercase()
+            // Hard rules: native `flix` is always MPV (m3u8); `flix-if` is always WebView (iframe).
+            // Never let a bad catalog/cache row swap those player types.
+            val forcedPlayer = when (idLower) {
+                "flix" -> PlayerType.MPV
+                "flix-if" -> PlayerType.WEBVIEW
+                else -> null
+            }
+            localByLowerId[idLower]?.let { local ->
+                server.copy(
+                    label = label,
+                    type = if (server.type.isNotBlank()) server.type else local.type,
+                    playerType = forcedPlayer
+                        ?: if (server.playerType != PlayerType.MPV) server.playerType else local.playerType,
+                )
+            } ?: server.copy(
+                label = label,
+                playerType = forcedPlayer ?: server.playerType,
+            )
         }
         val apiIds = mergedApiServers.map { it.id.lowercase() }.toSet()
         val localOnlyServers = localByLowerId.values.map { server ->

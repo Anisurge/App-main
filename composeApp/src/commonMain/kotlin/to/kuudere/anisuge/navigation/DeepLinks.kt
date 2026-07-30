@@ -66,17 +66,16 @@ sealed class ResolvedDeepLink {
 fun resolveDeepLink(launch: NotificationLaunch): ResolvedDeepLink {
     val type = normalizeDeepLinkType(launch.type)
 
-    // Chat notifications have historically arrived with slightly different type names
-    // (and some push providers drop `type` entirely). A chat action URL/message id is
-    // authoritative: never fall back to the Home/announcement destination in that case.
-    if (isChatLike(launch) || messageIdFromLaunch(launch) != null) {
-        return ResolvedDeepLink.Chat(messageIdFromLaunch(launch))
+    // Chat only when type/actionUrl is chat-like — never because referenceId exists
+    // (episode/dev pushes often carry referenceId for analytics and were wrongly routed to chat).
+    if (isChatLike(launch)) {
+        return ResolvedDeepLink.Chat(chatMessageIdFromLaunch(launch))
     }
 
     // Explicit notification types first so chat/settings never lose to stray animeId extras.
     when (type) {
         "CHAT", "CHAT_REPLY", "CHAT_MENTION", "LIVE_CHAT", "COMMUNITY_CHAT" ->
-            return ResolvedDeepLink.Chat(messageIdFromLaunch(launch))
+            return ResolvedDeepLink.Chat(chatMessageIdFromLaunch(launch))
 
         "HOME" -> return ResolvedDeepLink.HomeTab()
         "SEARCH" -> return ResolvedDeepLink.HomeTab(tab = "Search")
@@ -99,20 +98,27 @@ fun resolveDeepLink(launch: NotificationLaunch): ResolvedDeepLink {
         "NEW_ON_APP", "NEW" -> return ResolvedDeepLink.NewOnApp
         "CONTINUE", "CONTINUE_WATCHING" -> return ResolvedDeepLink.ContinueWatching
         "HOME_LAYOUT", "LAYOUT" -> return ResolvedDeepLink.HomeLayout
-        "DONATION", "MAINTENANCE" -> return ResolvedDeepLink.Dialog(launch)
-        "NEW_EPISODE", "WATCH" -> {
+        // Dev / staff broadcast: show title+body dialog (not chat, not announcements list).
+        "DONATION", "MAINTENANCE", "DEV", "ADMIN", "BROADCAST", "CUSTOM" ->
+            return ResolvedDeepLink.Dialog(launch)
+        "NEW_EPISODE", "WATCH", "EPISODE", "RELEASE", "NEW_RELEASE" -> {
             val id = launch.animeId?.takeIf { it.isNotBlank() }
             val ep = launch.episodeNumber
             if (id != null && ep != null) {
                 return ResolvedDeepLink.Watch(id, ep, launch.server, launch.lang)
             }
             if (id != null) return ResolvedDeepLink.Info(id)
+            // Prefer actionUrl watch/info deep link if anime fields missing.
+            launch.actionUrl?.takeIf { it.isNotBlank() }?.let { url ->
+                val fromUrl = resolveDeepLinkUrl(url)
+                if (fromUrl is ResolvedDeepLink.Watch || fromUrl is ResolvedDeepLink.Info) return fromUrl
+            }
         }
         "ANIME_INFO", "INFO" -> {
             launch.animeId?.takeIf { it.isNotBlank() }?.let { return ResolvedDeepLink.Info(it) }
         }
         "ANNOUNCEMENT", "ANNOUNCEMENTS" -> {
-            // Many FCM payloads default to ANNOUNCEMENT; prefer actionUrl when richer.
+            // Prefer a concrete deep link (watch/info/chat) when actionUrl is richer.
             launch.actionUrl?.takeIf { it.isNotBlank() }?.let { url ->
                 val fromUrl = resolveDeepLinkUrl(url)
                 if (fromUrl !is ResolvedDeepLink.None &&
@@ -121,6 +127,17 @@ fun resolveDeepLink(launch: NotificationLaunch): ResolvedDeepLink {
                 ) {
                     return fromUrl
                 }
+            }
+            // Episode-shaped announcement payloads still open the player.
+            val id = launch.animeId?.takeIf { it.isNotBlank() }
+            val ep = launch.episodeNumber
+            if (id != null && ep != null) {
+                return ResolvedDeepLink.Watch(id, ep, launch.server, launch.lang)
+            }
+            if (id != null) return ResolvedDeepLink.Info(id)
+            // Dev text announcement: show dialog with the push body.
+            if (launch.body.isNotBlank() || launch.title.isNotBlank()) {
+                return ResolvedDeepLink.Dialog(launch)
             }
             return ResolvedDeepLink.Announcements
         }
@@ -140,11 +157,7 @@ fun resolveDeepLink(launch: NotificationLaunch): ResolvedDeepLink {
         if (fromUrl !is ResolvedDeepLink.None) return fromUrl
     }
 
-    if (isChatLike(launch)) {
-        return ResolvedDeepLink.Chat(messageIdFromLaunch(launch))
-    }
-
-    // Unknown typed launch with a body → show dialog; bare empty → home.
+    // Unknown typed launch with a body → show dialog (dev/staff messages); bare empty → home.
     if (launch.body.isNotBlank() || launch.title.isNotBlank()) {
         return ResolvedDeepLink.Dialog(launch)
     }
@@ -283,11 +296,18 @@ fun resolveDeepLinkUrl(raw: String): ResolvedDeepLink {
     }
 }
 
-fun messageIdFromLaunch(launch: NotificationLaunch): String? {
+/**
+ * Chat highlight id only. Do **not** fall back to [NotificationLaunch.referenceId]:
+ * new-episode / announcement pushes use referenceId for delivery tracking and that was
+ * forcing every notification into community chat.
+ */
+fun chatMessageIdFromLaunch(launch: NotificationLaunch): String? {
     launch.messageId?.trim()?.takeIf { it.isNotBlank() }?.let { return it }
-    launch.referenceId?.trim()?.takeIf { it.isNotBlank() }?.let { return it }
     return messageIdFromActionUrl(launch.actionUrl)
 }
+
+/** @deprecated Prefer [chatMessageIdFromLaunch] — kept for callers that already guard chat types. */
+fun messageIdFromLaunch(launch: NotificationLaunch): String? = chatMessageIdFromLaunch(launch)
 
 fun messageIdFromActionUrl(actionUrl: String?): String? {
     if (actionUrl.isNullOrBlank()) return null

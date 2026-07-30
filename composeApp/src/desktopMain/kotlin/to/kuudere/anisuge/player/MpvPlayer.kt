@@ -344,7 +344,8 @@ internal class MpvPlayer(
         if (config.fontsDir != null) {
             mpv.mpv_set_option_string(handle, "sub-fonts-dir", config.fontsDir)
         }
-        // Use auto font provider - Windows uses DirectWrite, Linux uses fontconfig
+        // auto: DirectWrite (Windows) / fontconfig (Linux) so system Noto CJK/serif resolve
+        // for flix fansub ASS (Noto Serif, Aver, etc.). API-downloaded fonts still use sub-fonts-dir.
         mpv.mpv_set_option_string(handle, "sub-font-provider", "auto")
         mpv.mpv_set_option_string(handle, "sub-ass", "yes")
         mpv.mpv_set_option_string(handle, "sub-ass-override", "scale")
@@ -715,12 +716,20 @@ internal class MpvPlayer(
                                 val dur = state.duration
                                 when {
                                     !state.hasLoadedMedia || !fileLoaded -> {
-                                        state.isBuffering = false
-                                        state.error = "Stream failed to start — trying another server"
-                                        println(
-                                            "[MpvPlayer] END_FILE before FILE_LOADED $endDetail " +
-                                                "(pos=$pos dur=$dur url=$currentUrl)",
-                                        )
+                                        // Reload / loadfile replace often fires END_FILE before the
+                                        // new open's FILE_LOADED — do not hard-fail (same as Android).
+                                        if (pos > 0.5 || state.peakPlaybackPosition > 0.5) {
+                                            println(
+                                                "[MpvPlayer] END_FILE before FILE_LOADED ignored $endDetail " +
+                                                    "(pos=$pos peak=${state.peakPlaybackPosition})",
+                                            )
+                                        } else {
+                                            state.isBuffering = true
+                                            println(
+                                                "[MpvPlayer] END_FILE before FILE_LOADED soft $endDetail " +
+                                                    "(pos=$pos dur=$dur url=$currentUrl)",
+                                            )
+                                        }
                                     }
                                     dur >= 45.0 && pos >= 20.0 && pos >= dur - 2.5 && state.peakPlaybackPosition >= (dur - 15.0).coerceAtLeast(30.0) -> {
                                         // Natural end of episode — user actually watched near the end

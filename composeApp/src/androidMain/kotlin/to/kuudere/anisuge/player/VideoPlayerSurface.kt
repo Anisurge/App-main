@@ -29,6 +29,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import android.util.Log
+import com.r3ap3redit.anisurgex.platform.androidAppContext
 import java.io.File
 import kotlin.coroutines.resume
 
@@ -71,9 +72,35 @@ private fun applyAndroidEnhancements(context: android.content.Context, settings:
 }
 
 private fun applyAndroidUtilities(settings: PlayerUtilitySettings) {
-    settings.sanitized().mpvProperties(defaultBufferMb = 64).forEach { (property, value) ->
+    val safe = settings.sanitized()
+    val props = safe.mpvProperties(defaultBufferMb = 64).toMutableMap()
+    // Flix ASS references fonts that are never on-device. Unless the user customized
+    // subtitle style, force a known face so libass does not render empty boxes for
+    // missing Aver/Footlight/etc. Prefer CJK-capable system face when present.
+    if (!safe.usesCustomSubtitleStyle()) {
+        props["sub-ass-override"] = "force"
+        props["sub-font"] = preferredAndroidSoftsubFont()
+    }
+    props.forEach { (property, value) ->
         runCatching { MPVLib.setPropertyString(property, value) }
             .onFailure { Log.w("AnisugePlayer", "mpv rejected $property=$value", it) }
+    }
+}
+
+/** Family name that matches a real file we put on sub-fonts-dir (CJK first, then serif). */
+private fun preferredAndroidSoftsubFont(): String {
+    val fontsDir = runCatching {
+        File(androidAppContext.filesDir, "sub-fonts")
+    }.getOrNull()
+    val hasCjk = fontsDir?.list()?.any {
+        it.contains("CJK", ignoreCase = true) || it.contains("Fallback", ignoreCase = true)
+    } == true
+    // DroidSansFallback / Noto Sans CJK cover JP signs; Noto Serif is latin dialogue only.
+    return when {
+        fontsDir?.list()?.any { it.contains("DroidSansFallback", ignoreCase = true) } == true ->
+            "Droid Sans Fallback"
+        hasCjk -> "Noto Sans CJK JP"
+        else -> com.r3ap3redit.anisurgex.utils.AssFontNormalize.DEFAULT_FONT_FAMILY
     }
 }
 
@@ -540,20 +567,13 @@ actual fun VideoPlayerSurface(
         cancelPendingMpvStop()
 
         val configDir = context.filesDir.absolutePath
-        val subfontFile = File(configDir, "subfont.ttf")
-        if (!subfontFile.exists()) {
-            try {
-                val systemFont = File("/system/fonts/Roboto-Regular.ttf")
-                if (systemFont.exists()) {
-                    systemFont.copyTo(subfontFile)
-                } else {
-                    val fallbackFont = File("/system/fonts/DroidSans.ttf")
-                    if (fallbackFont.exists()) fallbackFont.copyTo(subfontFile)
-                }
-            } catch (e: Exception) {
-                e.printStackTrace()
-            }
-        }
+        // Flix/fansub ASS references Noto Serif + specialty fonts; libass falls back to
+        // subfont.ttf for missing fonts/glyphs. Roboto-only = tofu boxes on CJK signs.
+        // Always bootstrap system CJK/serif into sub-fonts and a CJK-capable subfont.ttf.
+        val defaultFontsDir = com.r3ap3redit.anisurgex.utils.SubtitleFontsBootstrap.ensureWithApiDir(
+            context,
+            state.config.fontsDir,
+        )
 
         synchronized(MPVLibLock) {
             if (!isMPVInitialized) {
@@ -711,11 +731,16 @@ actual fun VideoPlayerSurface(
             state.config.url.startsWith("content://")
         MPVLib.setOptionString("sub-auto", if (offlinePlayback) "fuzzy" else "no")
         MPVLib.setOptionString("embeddedfonts", if (state.config.embeddedFonts) "yes" else "no")
-        state.config.fontsDir?.let {
-            MPVLib.setOptionString("sub-fonts-dir", it)
-        }
+        // Always point libass at our bootstrapped dir (system Noto Serif/CJK ± API fonts).
+        // Android mpv builds do not discover /system/fonts without this.
+        // Options only stick before first init; properties work on the shared core after.
+        MPVLib.setOptionString("sub-fonts-dir", defaultFontsDir)
+        MPVLib.setOptionString("sub-font-provider", "none")
         MPVLib.setOptionString("sub-ass", "yes")
-        MPVLib.setOptionString("sub-ass-override", "scale")
+        // force + CJK-capable face: missing fansub faces never tofu (AssFontNormalize rewrites Styles too).
+        val softsubFont = preferredAndroidSoftsubFont()
+        MPVLib.setOptionString("sub-ass-override", "force")
+        MPVLib.setOptionString("sub-font", softsubFont)
         MPVLib.setOptionString("sub-scale", (state.config.subtitleSize / 100.0).toString())
 
         // Only init once
@@ -725,6 +750,10 @@ actual fun VideoPlayerSurface(
                 isMPVInited = true
             }
         }
+        // Re-apply as properties so a warm shared core (already inited) still gets CJK fonts.
+        runCatching { MPVLib.setPropertyString("sub-fonts-dir", defaultFontsDir) }
+        runCatching { MPVLib.setPropertyString("sub-font-provider", "none") }
+        runCatching { MPVLib.setPropertyString("sub-ass", "yes") }
         applyAndroidEnhancements(context, state.enhancements)
         applyAndroidUtilities(state.utilities)
 
@@ -961,12 +990,24 @@ actual fun VideoPlayerSurface(
                                 .getOrNull()?.coerceAtLeast(0.0) ?: state.position
                             val dur = runCatching { MPVLib.getPropertyDouble("duration") }
                                 .getOrNull()?.coerceAtLeast(0.0) ?: state.duration
+                            // loadfile replace / episode reload fires END_FILE on the *previous*
+                            // open. Only treat as dead-stream when we never got FILE_LOADED for
+                            // this open AND playback never advanced (true failed start).
                             if (!state.hasLoadedMedia) {
-                                state.error = "Stream failed to start — trying another server"
-                                state.isBuffering = false
-                                println("[VideoPlayerSurface] END_FILE before FILE_LOADED (pos=$pos dur=$dur)")
-                                DebugCaptureManager.log("VideoPlayer", "END_FILE before FILE_LOADED pos=$pos dur=$dur", "error")
-                                DebugCaptureManager.event("player_end_file_before_loaded", "pos=$pos dur=$dur")
+                                if (pos > 0.5 || state.peakPlaybackPosition > 0.5) {
+                                    println(
+                                        "[VideoPlayerSurface] END_FILE before FILE_LOADED ignored " +
+                                            "(already advanced pos=$pos peak=${state.peakPlaybackPosition})",
+                                    )
+                                    return@post
+                                }
+                                // Short grace: demux often ends/restarts once during HLS open.
+                                state.isBuffering = true
+                                println("[VideoPlayerSurface] END_FILE before FILE_LOADED (pos=$pos dur=$dur) — soft fail")
+                                DebugCaptureManager.log("VideoPlayer", "END_FILE before FILE_LOADED pos=$pos dur=$dur", "warn")
+                                // Defer hard error — WatchScreen watchdog still covers stuck opens.
+                                // Immediate failover here caused "stream failed" flashes on reloads
+                                // that then recovered on the same server.
                                 return@post
                             }
                             state.position = pos
@@ -1197,17 +1238,23 @@ actual fun VideoPlayerSurface(
         state.seekTarget = null
     }
 
-    // Reactively update sub-fonts-dir when the API fonts dir becomes available (may arrive
-    // after the player is already initialised since font download happens in the ViewModel).
+    // Reactively merge API-downloaded fonts into the bootstrap dir when they arrive mid-playback.
     LaunchedEffect(state.config.fontsDir) {
-        state.config.fontsDir?.let { dir ->
-            withContext(Dispatchers.IO) {
-                MPVLib.setOptionString("sub-fonts-dir", dir)
-                // Also disable embedded fonts now that we have API fonts
-                MPVLib.setOptionString("embeddedfonts", "no")
-            }
-            println("[VideoPlayerSurface] Updated sub-fonts-dir: $dir")
+        val dir = withContext(Dispatchers.IO) {
+            com.r3ap3redit.anisurgex.utils.SubtitleFontsBootstrap.ensureWithApiDir(
+                context,
+                state.config.fontsDir,
+            )
         }
+        withContext(Dispatchers.IO) {
+            runCatching { MPVLib.setPropertyString("sub-fonts-dir", dir) }
+            runCatching { MPVLib.setPropertyString("sub-font-provider", "none") }
+            runCatching { MPVLib.setOptionString("sub-fonts-dir", dir) }
+            if (state.config.fontsDir != null) {
+                runCatching { MPVLib.setPropertyString("embeddedfonts", "no") }
+            }
+        }
+        println("[VideoPlayerSurface] Updated sub-fonts-dir: $dir (api=${state.config.fontsDir})")
     }
 
     // Runtime sub change (toggle Off → English, etc.)

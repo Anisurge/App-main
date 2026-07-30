@@ -53,7 +53,12 @@ object SubtitleUtils {
 
             val format = detectFormat(url, content)
             val assContent = when (format) {
-                SubtitleFormat.ASS -> content
+                // Flix 9volt typesets need dialogue simplification on desktop too when
+                // specialty fonts (Hiroshige/Aver/…) are missing from the host.
+                SubtitleFormat.ASS -> AssSoftsubSimplify.forMobilePlayer(
+                    content,
+                    fontFamily = "Noto Sans CJK JP",
+                )
                 SubtitleFormat.SRT -> srtToAss(content)
                 SubtitleFormat.VTT -> vttToAss(content)
                 SubtitleFormat.PGS -> { tmp.delete(); return null }
@@ -108,7 +113,7 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Default,Arial,52,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2.5,1.5,2,80,80,40,1
+Style: Default,Noto Serif,52,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2.5,1.5,2,80,80,40,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text

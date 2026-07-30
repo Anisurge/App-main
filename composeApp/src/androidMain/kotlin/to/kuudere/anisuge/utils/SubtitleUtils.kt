@@ -53,7 +53,12 @@ object SubtitleUtils {
             }
 
             val assContent = when (format) {
-                SubtitleFormat.ASS -> content
+                // Flix 9volt ASS is a full typeset (~1.5MB, drawings + Hiroshige/Aver/etc).
+                // Font remap alone still shows boxes from vector art — simplify to dialogue.
+                SubtitleFormat.ASS -> AssSoftsubSimplify.forMobilePlayer(
+                    content,
+                    fontFamily = "Noto Sans CJK JP",
+                )
                 SubtitleFormat.SRT -> srtToAss(content)
                 SubtitleFormat.VTT -> vttToAss(content)
                 SubtitleFormat.PGS -> {
@@ -69,7 +74,11 @@ object SubtitleUtils {
             val tmp = java.io.File.createTempFile("anisuge_sub_", ".ass")
             tmp.deleteOnExit()
             tmp.writeText(assContent)
-            println("[SubtitleUtils] Prepared subtitle ($format) → ${tmp.absolutePath}")
+            val cueCount = assContent.lineSequence().count { it.startsWith("Dialogue:", ignoreCase = true) }
+            println(
+                "[SubtitleUtils] Prepared subtitle ($format) cues=$cueCount " +
+                    "bytes=${assContent.length} → ${tmp.absolutePath}",
+            )
             tmp.absolutePath
         } catch (e: Exception) {
             println("[SubtitleUtils] Error: ${e.message}")
@@ -242,7 +251,7 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Default,Arial,52,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2.5,1.5,2,80,80,40,1
+Style: Default,Noto Serif,52,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2.5,1.5,2,80,80,40,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text

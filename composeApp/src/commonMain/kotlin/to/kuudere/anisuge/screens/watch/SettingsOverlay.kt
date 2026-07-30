@@ -266,8 +266,17 @@ fun SettingsOverlay(
                             ) {
                                 // 1. Server
                                 if (servers.isNotEmpty()) {
-                                    val currentServerLabel =
-                                        servers.find { it.id == uiState.currentServer }?.label ?: uiState.currentServer
+                                    val currentServerLabel = when {
+                                        uiState.autoServerMode -> "Auto"
+                                        else -> {
+                                            val match = servers.find {
+                                                it.id.equals(uiState.currentServer, ignoreCase = true)
+                                            }
+                                            match?.baseDisplayName
+                                                ?: match?.label
+                                                ?: uiState.currentServer
+                                        }
+                                    }
                                     SettingsMenuItem(
                                         icon = { Icon(getServerIcon(), contentDescription = null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
                                         title = "Server",
@@ -485,6 +494,22 @@ fun SettingsOverlay(
                     }
 
                     SettingsMenuPage.SERVER -> {
+                        val wantDub = when (uiState.targetLang?.lowercase()) {
+                            "dub" -> true
+                            "sub" -> false
+                            else -> uiState.defaultLang
+                        }
+                        val langServers = servers.filter { s ->
+                            if (s.id.equals(com.r3ap3redit.anisurgex.data.models.AUTO_SERVER_ID, ignoreCase = true)) {
+                                true
+                            } else if (wantDub) {
+                                com.r3ap3redit.anisurgex.extensions.isDubSelectableServerId(s.id) ||
+                                    s.type == "dub"
+                            } else {
+                                !com.r3ap3redit.anisurgex.extensions.isDubSelectableServerId(s.id) &&
+                                    s.type != "dub"
+                            }
+                        }
                         Column(modifier = Modifier.fillMaxWidth()) {
                             SubMenuHeader(
                                 "Server",
@@ -493,11 +518,22 @@ fun SettingsOverlay(
                                 backFocusRequester = headerBackFocus,
                             )
                             LazyColumn(modifier = Modifier.heightIn(max = 260.dp).fillMaxWidth()) {
-                                items(servers) { server ->
+                                items(langServers) { server ->
+                                    val isAuto = server.id.equals(
+                                        com.r3ap3redit.anisurgex.data.models.AUTO_SERVER_ID,
+                                        ignoreCase = true,
+                                    )
+                                    val selected = if (isAuto) {
+                                        uiState.autoServerMode
+                                    } else {
+                                        !uiState.autoServerMode &&
+                                            server.id.equals(uiState.currentServer, ignoreCase = true)
+                                    }
                                     SubMenuItem(
-                                        title = server.displayName,
-                                        isSelected = server.id == uiState.currentServer,
-                                        focusRequester = if (server.id == servers.firstOrNull()?.id) pageFirstFocus else null,
+                                        // Language (Sub/Dub) is shown separately — keep server names clean.
+                                        title = if (isAuto) "Auto" else server.baseDisplayName,
+                                        isSelected = selected,
+                                        focusRequester = if (server.id == langServers.firstOrNull()?.id) pageFirstFocus else null,
                                         onClick = { onServerSelected(server.id); onDismiss() }
                                     )
                                 }

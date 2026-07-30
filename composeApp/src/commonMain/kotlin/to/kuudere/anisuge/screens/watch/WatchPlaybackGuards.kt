@@ -97,6 +97,12 @@ internal const val USER_SEEK_REBUFFER_MAX_MS = 90_000L
  */
 internal const val HEALTHY_PLAYBACK_SECONDS = 12.0
 
+/**
+ * Minimum time to stay on a server before Auto mode is allowed to switch away.
+ * Prevents thrashing through the whole list in under a second when scrapes fail fast.
+ */
+internal const val FAILOVER_MIN_DWELL_MS = 10_000L
+
 internal fun isWithinUserSeekCooldown(lastUserSeekAtMs: Long, nowMs: Long): Boolean =
     lastUserSeekAtMs > 0L && nowMs - lastUserSeekAtMs < USER_SEEK_AUTO_BLOCK_MS
 

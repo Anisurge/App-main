@@ -75,7 +75,6 @@ import com.r3ap3redit.anisurgex.player.rememberVideoPlayerState
 import com.r3ap3redit.anisurgex.utils.DownloadManager
 import com.r3ap3redit.anisurgex.utils.HlsPngTsStrip
 import com.r3ap3redit.anisurgex.utils.ProgressiveStreamAccel
-import com.r3ap3redit.anisurgex.screens.info.DownloadEpisodeDialog
 import androidx.compose.ui.graphics.SolidColor
 import coil3.compose.AsyncImage
 import androidx.compose.animation.AnimatedContent
@@ -97,6 +96,7 @@ import kotlinx.coroutines.launch
 import com.r3ap3redit.anisurgex.AppComponent
 import com.r3ap3redit.anisurgex.data.models.ServerInfo
 import com.r3ap3redit.anisurgex.data.models.SessionCheckResult
+import com.r3ap3redit.anisurgex.data.models.isAutoServer
 import com.r3ap3redit.anisurgex.extensions.resolveBridgeProxyStreamUrl
 import com.r3ap3redit.anisurgex.i18n.resolveDisplayTitle
 
@@ -1557,6 +1557,7 @@ private fun AndroidWatchPageLayout(
                         InlineServerSelector(
                             servers = uiState.visibleServers,
                             currentServerId = uiState.currentServer,
+                            autoServerMode = uiState.autoServerMode,
                             currentLang = activeWatchLang,
                             onLangChange = { viewModel.switchAudioLang(it) },
                             onServerSelected = { serverId -> viewModel.switchServer(serverId) },
@@ -1611,6 +1612,7 @@ private fun AndroidWatchPageLayout(
                         InlineServerSelector(
                             servers = uiState.visibleServers,
                             currentServerId = uiState.currentServer,
+                            autoServerMode = uiState.autoServerMode,
                             currentLang = activeWatchLang,
                             onLangChange = { viewModel.switchAudioLang(it) },
                             onServerSelected = { serverId -> viewModel.switchServer(serverId) },
@@ -1644,39 +1646,13 @@ private fun AndroidWatchPageLayout(
             episodeNumber = uiState.currentEpisodeNumber,
             onDismiss = { commentsSheetOpen = false },
         )
-        if (downloadSheetOpen) {
-            DownloadEpisodeDialog(
-                animeId = uiState.animeId,
-                episodeId = uiState.episodeData?.progress?.episodeId ?: "",
-                episodeNumber = uiState.currentEpisodeNumber,
-                anilistId = uiState.streamingAnilistId ?: uiState.episodeData?.anilistId ?: 0,
-                estimatedDurationSeconds = (uiState.episodeData?.progress?.duration ?: 1440.0).toLong(),
-                episodeDisplayTitle = uiState.episodeData?.title?.displayTitle ?: "Episode ${uiState.currentEpisodeNumber}",
-                coverImage = uiState.episodeData?.coverImage?.bestUrl ?: uiState.episodeData?.anime?.coverImage?.bestUrl,
-                infoService = com.r3ap3redit.anisurgex.AppComponent.infoService,
-                serverRepository = com.r3ap3redit.anisurgex.AppComponent.serverRepository,
-                onDismiss = { downloadSheetOpen = false },
-                onStartDownload = { server, subtitleLabels, audioLang, downloadFonts, headers, m3u8Url, preferBatchDub, subtitleTracks ->
-                    DownloadManager.startDownload(
-                        animeId = uiState.animeId,
-                        anilistId = uiState.streamingAnilistId ?: uiState.episodeData?.anilistId ?: 0,
-                        episodeNumber = uiState.currentEpisodeNumber,
-                        title = uiState.episodeData?.title?.displayTitle ?: "Episode ${uiState.currentEpisodeNumber}",
-                        coverImage = uiState.episodeData?.coverImage?.bestUrl ?: uiState.episodeData?.anime?.coverImage?.bestUrl,
-                        server = server,
-                        subtitleLabels = subtitleLabels,
-                        audioLang = audioLang,
-                        downloadFonts = downloadFonts,
-                        headers = headers,
-                        m3u8Url = m3u8Url,
-                        preferBatchDub = preferBatchDub,
-                        useParallelSegments = isPremiumUser,
-                        subtitleTracks = subtitleTracks,
-                    )
-                    downloadSheetOpen = false
-                }
-            )
-        }
+        // Watch download uses the stream already playing — no server picker (current server + quality/subs only).
+        WatchEpisodeDownloadSheet(
+            visible = downloadSheetOpen,
+            uiState = uiState,
+            isPremiumUser = isPremiumUser,
+            onDismiss = { downloadSheetOpen = false },
+        )
     }
 }
 
@@ -1684,17 +1660,26 @@ private fun AndroidWatchPageLayout(
 private fun InlineServerSelector(
     servers: List<ServerInfo>,
     currentServerId: String,
+    autoServerMode: Boolean = false,
     currentLang: String,
     onLangChange: (String) -> Unit,
     onServerSelected: (String) -> Unit,
 ) {
-    val subServers = servers.filter { !com.r3ap3redit.anisurgex.extensions.isDubSelectableServerId(it.id) }
-    val dubServers = servers.filter { com.r3ap3redit.anisurgex.extensions.isDubSelectableServerId(it.id) }
+    val autoRow = servers.filter {
+        it.id.equals(com.r3ap3redit.anisurgex.data.models.AUTO_SERVER_ID, ignoreCase = true)
+    }
+    val nonAuto = servers.filter {
+        !it.id.equals(com.r3ap3redit.anisurgex.data.models.AUTO_SERVER_ID, ignoreCase = true)
+    }
+    val subServers = nonAuto.filter { !com.r3ap3redit.anisurgex.extensions.isDubSelectableServerId(it.id) }
+    val dubServers = nonAuto.filter { com.r3ap3redit.anisurgex.extensions.isDubSelectableServerId(it.id) }
     val activeLang = when (currentLang.lowercase()) {
         "dub" -> "dub"
         else -> "sub"
     }
-    val visibleServers = if (activeLang == "dub") dubServers else subServers
+    val langServers = if (activeLang == "dub") dubServers else subServers
+    // Auto always first; language tab filters real servers only.
+    val visibleServers = autoRow + langServers
 
     val compactServerBar = com.r3ap3redit.anisurgex.platform.isAndroidPlatform &&
         !com.r3ap3redit.anisurgex.platform.isAndroidTvPlatform
@@ -1714,6 +1699,7 @@ private fun InlineServerSelector(
                 ServerChipRow(
                     servers = visibleServers,
                     currentServerId = currentServerId,
+                    autoServerMode = autoServerMode,
                     onServerSelected = onServerSelected,
                     modifier = Modifier.weight(1f),
                 )
@@ -1733,6 +1719,7 @@ private fun InlineServerSelector(
 private fun ServerChipRow(
     servers: List<ServerInfo>,
     currentServerId: String,
+    autoServerMode: Boolean = false,
     onServerSelected: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -1748,7 +1735,15 @@ private fun ServerChipRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             servers.forEach { server ->
-                val isSelected = server.id.equals(currentServerId, ignoreCase = true)
+                val isAuto = server.id.equals(
+                    com.r3ap3redit.anisurgex.data.models.AUTO_SERVER_ID,
+                    ignoreCase = true,
+                )
+                val isSelected = if (isAuto) {
+                    autoServerMode
+                } else {
+                    !autoServerMode && server.id.equals(currentServerId, ignoreCase = true)
+                }
                 val chipShape = RoundedCornerShape(50)
                 val activeAccent = AppColors.accent
                 Box(
@@ -1772,7 +1767,8 @@ private fun ServerChipRow(
                         .padding(horizontal = 18.dp, vertical = 8.dp),
                 ) {
                     Text(
-                        text = server.displayName,
+                        // Sub/Dub is shown via the language control, not the chip name.
+                        text = if (isAuto) "Auto" else server.baseDisplayName,
                         color = if (isSelected) Color.Black else Color.White.copy(alpha = 0.9f),
                         fontSize = 13.sp,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
@@ -2040,7 +2036,14 @@ private fun WatchEpisodeDownloadSheet(
     fun startDownloadNow() {
         val resolved = stream ?: return
         val animeId = uiState.animeId.ifBlank { uiState.episodeData?.animeId.orEmpty() }
-        val anilistId = uiState.episodeData?.anilistId ?: uiState.episodeData?.anime?.anilistId ?: 0
+        val anilistId = uiState.streamingAnilistId
+            ?: uiState.episodeData?.anilistId
+            ?: uiState.episodeData?.anime?.anilistId
+            ?: 0
+        // Never send the virtual "auto" id to the downloader — use the resolved stream server.
+        val downloadServer = uiState.currentServer
+            .takeIf { it.isNotBlank() && !it.isAutoServer() }
+            ?: return
         val prefetchedSubs = uiState.availableSubtitles.mapNotNull { sub ->
             val url = sub.url?.trim().orEmpty()
             if (url.isBlank()) return@mapNotNull null
@@ -2059,7 +2062,7 @@ private fun WatchEpisodeDownloadSheet(
             title = displayTitle,
             coverImage = uiState.episodeData?.coverImage?.bestUrl
                 ?: uiState.episodeData?.anime?.coverImage?.bestUrl,
-            server = uiState.currentServer,
+            server = downloadServer,
             subtitleLabels = selectedSubtitleLabels.toList(),
             audioLang = if (audioMode == "dub") "eng" else "jpn",
             downloadFonts = true,
@@ -2243,13 +2246,15 @@ private fun WatchEpisodeDownloadSheet(
                         else -> startDownloadNow()
                     }
                 },
-                enabled = stream != null && uiState.currentServer.isNotBlank(),
+                enabled = stream != null &&
+                    uiState.currentServer.isNotBlank() &&
+                    !uiState.currentServer.isAutoServer(),
                 modifier = Modifier.fillMaxWidth().height(48.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Color.White),
                 shape = RoundedCornerShape(8.dp),
             ) {
                 Text(
-                    text = "Download with current server",
+                    text = "Download ($serverLabel)",
                     color = Color.Black,
                     fontWeight = FontWeight.Bold,
                     fontSize = 15.sp,
@@ -3359,10 +3364,28 @@ fun WatchVideoPlayer(
                 }
             }.ifBlank { null }
 
+            // Reloading / switching servers clears qualities before the new scrape returns —
+            // that is loading, not failure. Only show "failed" after load settles empty.
+            val stillLoading = uiState.isLoadingVideo ||
+                uiState.isLoading ||
+                !uiState.loadingMessage.isNullOrBlank() ||
+                (uiState.serverFailoverStatus?.isAutoSwitching == true)
+            val failoverMsg = uiState.serverFailoverStatus?.message?.takeIf { it.isNotBlank() }
+            val chromeMessage = when {
+                stillLoading -> failoverMsg
+                    ?: uiState.loadingMessage?.takeIf { it.isNotBlank() }
+                    ?: "Loading stream…"
+                else -> "Stream failed to load for $serverLabel"
+            }
+            val chromeDetail = when {
+                stillLoading -> "Please wait — connecting to $serverLabel"
+                else -> "Tap settings gear or close button to switch servers"
+            }
+
             Box(modifier = modifier.fillMaxSize()) {
                 WatchLoadingChrome(
-                    message = "Stream failed to load for $serverLabel",
-                    detail = "Tap settings gear or close button to switch servers",
+                    message = chromeMessage,
+                    detail = chromeDetail,
                     onBack = onBack,
                     onExit = onExit,
                     showSettings = true,
@@ -3581,7 +3604,9 @@ fun WatchVideoPlayer(
                 // Detect fatal demuxer EOF jump (e.g. broken Anikage index.txt stream jumping from 0/19s to 428s):
                 // If pos is near duration, but peak playback position never reached near duration and user didn't seek to end,
                 // this is a broken stream error — do not save progress as completed, auto-switch to next server instead.
-                if (dur >= 45.0 && pos >= dur - 5.0 && peak < dur - 30.0 && !isUserSeekingToThisPos && uiState.offlinePath == null) {
+                if (dur >= 45.0 && pos >= dur - 5.0 && peak < dur - 30.0 && !isUserSeekingToThisPos &&
+                    uiState.offlinePath == null && uiState.autoServerMode
+                ) {
                     println(
                         "[WatchScreen] Instant demuxer EOF detected on broken server '${uiState.currentServer}' " +
                             "(pos=$pos dur=$dur peak=$peak target=$target) — triggering auto-server failover",
@@ -3610,6 +3635,17 @@ fun WatchVideoPlayer(
             LaunchedEffect(playerState.error) {
                 val error = playerState.error ?: return@LaunchedEffect
                 if (uiState.offlinePath != null) return@LaunchedEffect
+                // Still fetching a stream URL — never treat player teardown as a dead mirror.
+                if (uiState.isLoadingVideo || uiState.isLoading) {
+                    println("[WatchScreen] Ignoring player error while stream loading: ${error.take(120)}")
+                    playerState.error = null
+                    return@LaunchedEffect
+                }
+                if (!uiState.autoServerMode) {
+                    println("[WatchScreen] Player error on manual pin (no auto failover): ${error.take(120)}")
+                    // Leave error visible / clearable — user picks another server or Auto.
+                    return@LaunchedEffect
+                }
                 val now = Clock.System.now().toEpochMilliseconds()
                 // Skip-intro / scrub seeks often glitch HLS demux briefly — never re-fetch servers.
                 if (playerState.hasLoadedMedia &&
@@ -3629,13 +3665,9 @@ fun WatchVideoPlayer(
                         positionSec = playerState.position,
                         peakPositionSec = playerState.peakPlaybackPosition,
                         hasLoadedMedia = playerState.hasLoadedMedia,
-                    ) &&
-                    (error.contains("buffer", ignoreCase = true) ||
-                        error.contains("cache", ignoreCase = true) ||
-                        error.contains("network", ignoreCase = true) ||
-                        error.contains("timeout", ignoreCase = true))
+                    )
                 ) {
-                    println("[WatchScreen] Ignoring soft mid-play error (no failover): ${error.take(120)}")
+                    println("[WatchScreen] Ignoring mid-play error after healthy playback (no failover): ${error.take(120)}")
                     playerState.error = null
                     return@LaunchedEffect
                 }
@@ -3666,8 +3698,18 @@ fun WatchVideoPlayer(
             // Resilient server watchdog: fail over only when a stream never starts.
             // Mid-episode rebuffer (esp. after long seeks on slow networks) is NOT a dead server —
             // switching mirrors causes the infinite "Opening … / Anikage → Anitaku" loop users report.
-            LaunchedEffect(uiState.currentServer, uiState.currentEpisodeNumber, uiState.streamingData) {
+            // Manual server pins never auto-switch (only Auto mode).
+            LaunchedEffect(
+                uiState.currentServer,
+                uiState.currentEpisodeNumber,
+                uiState.streamingData,
+                uiState.autoServerMode,
+            ) {
                 if (uiState.offlinePath != null) return@LaunchedEffect
+                if (!uiState.autoServerMode) {
+                    println("[WatchScreen] Server Watchdog idle — manual pin (${uiState.currentServer})")
+                    return@LaunchedEffect
+                }
                 val server = uiState.currentServer
                 if (server.isBlank()) return@LaunchedEffect
 
@@ -3676,7 +3718,10 @@ fun WatchVideoPlayer(
                 var lastRecordedPos = playerState.position
                 var lastBufferedPos = playerState.bufferedPosition
 
-                while (coroutineContext.isActive && uiState.currentServer == server) {
+                while (coroutineContext.isActive &&
+                    uiState.currentServer == server &&
+                    uiState.autoServerMode
+                ) {
                     kotlinx.coroutines.delay(1000)
                     // User is in settings — never auto-switch (that unmounts the player and closes settings).
                     if (uiState.showSettingsOverlay) {

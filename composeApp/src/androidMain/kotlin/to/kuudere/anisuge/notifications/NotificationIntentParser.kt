@@ -13,6 +13,7 @@ object NotificationIntentParser {
     private val APP_SCHEMES = setOf("anisurgex", "anisurge")
     private val OAUTH_HOSTS = setOf("mal", "anilist", "lunar", "tv-login", "mal-linked", "anilist-linked")
     private val WEB_HOSTS = setOf("www.anisurge.lol", "anisurge.lol")
+    private val CHAT_TYPES = setOf("CHAT", "CHAT_REPLY", "CHAT_MENTION", "LIVE_CHAT", "COMMUNITY_CHAT")
     private val NAV_HOSTS = setOf(
         "donate", "maintenance", "announcement", "announcements",
         "chat", "live-chat", "livechat", "community-chat",
@@ -138,14 +139,15 @@ object NotificationIntentParser {
         }
 
         val actionUrl = extraString(intent, "actionUrl") ?: data.toString()
-        val messageId = data.getQueryParameter("messageId")
+        // Chat message ids only — referenceId is delivery tracking, not a chat id.
+        val chatMessageId = data.getQueryParameter("messageId")
             ?: data.getQueryParameter("message_id")
             ?: extraString(intent, "messageId")
             ?: extraString(intent, "message_id")
             ?: extraString(intent, "chatMessageId")
             ?: extraString(intent, "chat_message_id")
             ?: messageIdFromActionUrl(actionUrl)
-            ?: extraString(intent, "referenceId")
+        val referenceId = extraString(intent, "referenceId")
             ?: extraString(intent, "reference_id")
 
         val settingsTab = when {
@@ -189,7 +191,7 @@ object NotificationIntentParser {
                 host == "maintenance" -> "MAINTENANCE"
                 host == "announcement" || host == "announcements" -> "ANNOUNCEMENT"
                 host == "chat" || host == "live-chat" || host == "livechat" || host == "community-chat" ->
-                    if (!messageId.isNullOrBlank()) "CHAT_MENTION" else "CHAT"
+                    if (!chatMessageId.isNullOrBlank()) "CHAT_MENTION" else "CHAT"
                 host == "home" -> "HOME"
                 host == "search" -> "SEARCH"
                 host == "watchlist" || host == "bookmarks" -> "WATCHLIST"
@@ -220,6 +222,7 @@ object NotificationIntentParser {
         val server = data.getQueryParameter("server") ?: extraString(intent, "server")
         val lang = data.getQueryParameter("lang") ?: extraString(intent, "lang")
 
+        val isChat = type in CHAT_TYPES
         return NotificationLaunch(
             id = System.nanoTime(),
             type = type,
@@ -234,9 +237,9 @@ object NotificationIntentParser {
             mediaType = extraString(intent, "mediaType"),
             mediaUrl = extraString(intent, "mediaUrl"),
             imageUrl = extraString(intent, "imageUrl"),
-            referenceId = extraString(intent, "referenceId") ?: messageId,
+            referenceId = referenceId,
             campaign = extraString(intent, "campaign"),
-            messageId = messageId,
+            messageId = if (isChat) chatMessageId else null,
             homeTab = homeTab,
             settingsTab = settingsTab,
             inviteCode = inviteCode,
@@ -249,41 +252,59 @@ object NotificationIntentParser {
      */
     private fun parseExtras(intent: Intent): NotificationLaunch? {
         // FCM cold-start (killed app) delivers data map as intent extras — no data URI.
-        // Prefer actionUrl deep link host when present so chat wins over stale anime extras.
         val actionUrl = extraString(intent, "actionUrl")
             ?: extraString(intent, "action_url")
             ?: extraString(intent, "link")
             ?: extraString(intent, "click_action")?.takeIf {
                 it.startsWith("anisurgex://") || it.startsWith("anisurge://")
             }
-        val messageId = extraString(intent, "messageId")
+        // Chat message id only — never use referenceId (episode/dev tracking ids).
+        val chatMessageId = extraString(intent, "messageId")
             ?: extraString(intent, "message_id")
             ?: extraString(intent, "chatMessageId")
             ?: extraString(intent, "chat_message_id")
             ?: messageIdFromActionUrl(actionUrl)
-            ?: extraString(intent, "referenceId")
+        val referenceId = extraString(intent, "referenceId")
             ?: extraString(intent, "reference_id")
 
         val rawType = extraString(intent, "type")
+            ?: extraString(intent, "notification_type")
         val inferredFromAction = typeFromActionUrl(actionUrl)
-        // If a messageId is present the push is for a chat mention/reply regardless of
-        // what type the server set — some FCM payloads are malformed (e.g. type=NEW_EPISODE
-        // with a chat messageId). Override to CHAT_MENTION so the resolver skips anime routes.
+        val animeId = extraString(intent, "animeId") ?: extraString(intent, "anime_id")
+        val episodeNumber = parseEpisodeNumber(
+            extraString(intent, "episodeNumber") ?: extraString(intent, "episode_number")
+                ?: extraString(intent, "episode") ?: extraString(intent, "ep"),
+        )
+
+        // Route by explicit type / actionUrl / anime fields. Only treat as chat when
+        // type is chat-like or actionUrl points at chat — not merely because a messageId
+        // or referenceId string is present (that forced every push into community chat).
+        val actionIsChat = inferredFromAction == "CHAT" || inferredFromAction == "CHAT_MENTION"
+        val rawNorm = rawType?.let { normalizeDeepLinkType(it) }
         val effectiveType = when {
-            !messageId.isNullOrBlank() -> "CHAT_MENTION"
-            !rawType.isNullOrBlank() -> rawType
+            rawNorm != null && rawNorm in CHAT_TYPES -> rawNorm
+            actionIsChat -> if (!chatMessageId.isNullOrBlank()) "CHAT_MENTION" else "CHAT"
+            // Chat push with messageId but missing/wrong type (e.g. blank type + messageId).
+            !chatMessageId.isNullOrBlank() &&
+                (rawNorm.isNullOrBlank() || rawNorm == "ANNOUNCEMENT") &&
+                animeId.isNullOrBlank() &&
+                actionUrl.isNullOrBlank() -> "CHAT_MENTION"
+            !rawNorm.isNullOrBlank() -> rawNorm
             inferredFromAction != null -> inferredFromAction
+            !animeId.isNullOrBlank() && episodeNumber != null -> "NEW_EPISODE"
+            !animeId.isNullOrBlank() -> "ANIME_INFO"
             else -> return null
         }
         val type = normalizeDeepLinkType(effectiveType)
+        val isChat = type in CHAT_TYPES
 
         return NotificationLaunch(
             id = System.nanoTime(),
             type = type,
             title = extraString(intent, "title") ?: defaultTitle(type),
             body = extraString(intent, "body") ?: "",
-            animeId = extraString(intent, "animeId"),
-            episodeNumber = parseEpisodeNumber(extraString(intent, "episodeNumber")),
+            animeId = animeId,
+            episodeNumber = episodeNumber,
             server = extraString(intent, "server"),
             lang = extraString(intent, "lang"),
             actionUrl = actionUrl,
@@ -291,9 +312,10 @@ object NotificationIntentParser {
             mediaType = extraString(intent, "mediaType"),
             mediaUrl = extraString(intent, "mediaUrl"),
             imageUrl = extraString(intent, "imageUrl"),
-            referenceId = extraString(intent, "referenceId") ?: messageId,
+            referenceId = referenceId,
             campaign = extraString(intent, "campaign"),
-            messageId = messageId,
+            // Only attach messageId for chat routes so resolvers never treat tracking ids as chat.
+            messageId = if (isChat) chatMessageId else null,
             homeTab = extraString(intent, "homeTab") ?: extraString(intent, "tab"),
             settingsTab = extraString(intent, "settingsTab"),
             inviteCode = extraString(intent, "inviteCode"),

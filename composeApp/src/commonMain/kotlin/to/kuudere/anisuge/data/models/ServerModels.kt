@@ -92,11 +92,33 @@ fun List<ServerInfo>.excludingHidden(hiddenIds: Set<String>): List<ServerInfo> =
 
 fun List<ServerInfo>.excludingUnsupportedPlatformServers(): List<ServerInfo> = this
 
-/** Split catalog `sub_dub` rows into separate Sub vs Dub stream source ids (`base` and `base-dub`) for UI and priority. */
+/**
+ * Virtual stream source that auto-picks / auto-failovers across real servers.
+ * Not a batch_scrape `source` id — never sent to the scraper as-is.
+ */
+const val AUTO_SERVER_ID = "auto"
+
+fun ServerInfo.isAutoServer(): Boolean = id.equals(AUTO_SERVER_ID, ignoreCase = true)
+
+fun String.isAutoServer(): Boolean = equals(AUTO_SERVER_ID, ignoreCase = true)
+
+/** Built-in Auto row for the watch server picker (always first). */
+val AUTO_SERVER_INFO = ServerInfo(
+    id = AUTO_SERVER_ID,
+    label = "Auto",
+    type = "sub_dub",
+    active = true,
+    playerType = PlayerType.MPV,
+)
+
+/**
+ * Split catalog `sub_dub` rows into separate Sub vs Dub stream source ids (`base` and `base-dub`)
+ * for UI and priority. Labels stay clean (no "(Sub)"/"(Dub)" suffix — language is shown separately).
+ */
 fun ServerInfo.expandToSelectable(): List<ServerInfo> = when (type) {
     "sub_dub" -> listOf(
-        copy(label = "$label (Sub)", type = "sub"),
-        copy(id = "${id}-dub", label = "$label (Dub)", type = "dub"),
+        copy(type = "sub"),
+        copy(id = "${id}-dub", type = "dub"),
     )
 
     else -> listOf(this)
@@ -168,10 +190,16 @@ fun orderSelectableServerIds(
 /** Default catalog matches live GET /api/v1/streaming/servers order.
  *  Legacy/deprecated servers kept at end for offline fallback.
  *  one `source` id per provider; batch_scrape returns both `sub` and `dub`. */
-/** Built-in default MPV source: flix direct API first. */
+/**
+ * Built-in default **native** stream source.
+ * - `flix` → batch_scrape m3u8 → MPV/Exo (never iframe)
+ * - `flix-if` → separate WebView server that returns an embed URL
+ */
 val BUILTIN_DEFAULT_STREAM_SOURCE_ID = "flix"
 
 val FALLBACK_SERVERS = listOf(
+    // Native Flix first — direct m3u8 via batch_scrape (playerType MPV).
+    ServerInfo(id = "flix", label = "Flix", type = "sub_dub", active = true, playerType = PlayerType.MPV),
     ServerInfo(id = "bonk", label = "bonk (AnimeKai)", type = "sub_dub", active = true),
     ServerInfo(id = "anibd", label = "anibd (AniBD)", type = "sub", active = true),
     ServerInfo(id = "senshi", label = "senshi (Senshi)", type = "sub", active = true),
@@ -194,6 +222,7 @@ val FALLBACK_SERVERS = listOf(
     ServerInfo(id = "anidb", label = "AniDB", type = "sub_dub", active = true),
     ServerInfo(id = "allmanga", label = "All anime", type = "sub_dub", active = true),
     ServerInfo(id = "suzu", label = "Suzu", type = "sub_dub", active = true),
+    // Iframe-only Flix player (embed URL) — not the same as native `flix`.
     ServerInfo(id = "flix-if", label = "Flix-IF", type = "sub_dub", active = true, playerType = PlayerType.WEBVIEW),
     ServerInfo(id = "megaplay", label = "Megaplay", type = "sub_dub", active = true, playerType = PlayerType.WEBVIEW),
     ServerInfo(id = "anikoto", label = "Aniko", type = "sub_dub", active = true, playerType = PlayerType.WEBVIEW),
