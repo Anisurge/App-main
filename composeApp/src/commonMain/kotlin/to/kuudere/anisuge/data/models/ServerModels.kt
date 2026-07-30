@@ -187,8 +187,9 @@ fun orderSelectableServerIds(
     return result
 }
 
-/** Default catalog matches live GET /api/v1/streaming/servers order.
- *  Legacy/deprecated servers kept at end for offline fallback.
+/** Offline fallback catalog — mirrors live GET /api/v1/streaming/servers only.
+ *  Do not list dead alias/local-only sources (bonk, anibd, senshi, kaa, …); they
+ *  were never on the site catalog and only cluttered the picker when merge kept local-only rows.
  *  one `source` id per provider; batch_scrape returns both `sub` and `dub`. */
 /**
  * Built-in default **native** stream source.
@@ -198,20 +199,7 @@ fun orderSelectableServerIds(
 val BUILTIN_DEFAULT_STREAM_SOURCE_ID = "flix"
 
 val FALLBACK_SERVERS = listOf(
-    // Native Flix first — direct m3u8 via batch_scrape (playerType MPV).
-    ServerInfo(id = "flix", label = "Flix", type = "sub_dub", active = true, playerType = PlayerType.MPV),
-    ServerInfo(id = "bonk", label = "bonk (AnimeKai)", type = "sub_dub", active = true),
-    ServerInfo(id = "anibd", label = "anibd (AniBD)", type = "sub", active = true),
-    ServerInfo(id = "senshi", label = "senshi (Senshi)", type = "sub", active = true),
-    ServerInfo(id = "kaa", label = "kaa (KickAssAnime)", type = "sub_dub", active = true),
-    ServerInfo(id = "kiwi", label = "kiwi (Kwik)", type = "sub_dub", active = true),
-    ServerInfo(id = "pewe", label = "pewe (HLS)", type = "sub_dub", active = true),
-    ServerInfo(id = "bee", label = "bee", type = "sub_dub", active = true),
-    ServerInfo(id = "ally", label = "ally (AllAnime)", type = "sub_dub", active = true),
-    ServerInfo(id = "moo", label = "moo (Miruro)", type = "sub_dub", active = true),
-    ServerInfo(id = "animekai", label = "AnimeKai", type = "sub_dub", active = true),
-    ServerInfo(id = "allanime", label = "AllAnime", type = "sub_dub", active = true),
-    ServerInfo(id = "kickassanime", label = "KickAssAnime", type = "sub_dub", active = true),
+    ServerInfo(id = "animekai", label = "animekai", type = "sub_dub", active = true, playerType = PlayerType.MPV),
     ServerInfo(id = "anikoto-m3", label = "anikoto-m3", type = "sub_dub", active = true),
     ServerInfo(id = "aniko-sc", label = "Aniko-stream", type = "sub_dub", active = true),
     ServerInfo(id = "miruro", label = "miruro", type = "sub_dub", active = true),
@@ -232,4 +220,5 @@ val FALLBACK_SERVERS = listOf(
     ServerInfo(id = "twodhive", label = "2dive", type = "sub_dub", active = true, playerType = PlayerType.MPV),
     ServerInfo(id = "animeheaven", label = "animeheaven", type = "sub_dub", active = true, playerType = PlayerType.MPV),
     ServerInfo(id = "mkissa", label = "mkissa", type = "sub_dub", active = true, playerType = PlayerType.MPV),
+    ServerInfo(id = "flix", label = "flix", type = "sub_dub", active = true, playerType = PlayerType.MPV),
 )

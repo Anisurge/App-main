@@ -47,15 +47,13 @@ class ServerRepository(
         private const val REFRESH_INTERVAL_MS = 15 * 60 * 1000L
         private const val CACHE_VALIDITY_MS = 60 * 60 * 1000L
 
-        /** Default stream `source` order when the user has not saved a custom priority (matches api.md / site catalog).
-         *  Updated to reflect the live API order from GET /api/v1/streaming/servers. */
+        /** Default stream `source` order when the user has not saved a custom priority.
+         *  Mirrors live GET /api/v1/streaming/servers (no dead local-only aliases). */
         val DEFAULT_STREAM_SOURCE_ORDER = listOf(
-            // Native flix (m3u8/MPV) before iframe flix-if.
-            "flix", "bonk", "anibd", "senshi", "kaa", "kiwi", "pewe", "bee", "ally", "moo",
-            "animekai", "allanime", "kickassanime",
-            "anikoto-m3", "aniko-sc", "miruro", "anikage", "anitaku", "anitaku-1", "anitaku-2",
-            "anidb", "allmanga", "suzu", "flix-if", "megaplay", "anikoto", "2dhive", "animeya",
-            "anineko", "twodhive", "animeheaven", "mkissa",
+            "animekai", "anikoto-m3", "aniko-sc", "miruro", "anikage",
+            "anitaku", "anitaku-1", "anitaku-2", "anidb", "allmanga", "suzu",
+            "flix-if", "megaplay", "anikoto", "2dhive", "animeya",
+            "anineko", "twodhive", "animeheaven", "mkissa", "flix",
         )
 
         /**
