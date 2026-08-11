@@ -2,6 +2,8 @@ package com.r3ap3redit.anisurgex.screens.games
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -51,24 +53,26 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -78,11 +82,16 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
+import coil3.request.ImageRequest
+import coil3.size.Size as CoilSize
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.datetime.Clock
 import kotlinx.datetime.Instant
 import com.r3ap3redit.anisurgex.data.models.BffAnimeGameItem
 import com.r3ap3redit.anisurgex.data.models.BffCoinFlipResponse
+import com.r3ap3redit.anisurgex.data.models.BffWheelSpinResponse
 import com.r3ap3redit.anisurgex.platform.PlatformBackHandler
 import com.r3ap3redit.anisurgex.screens.settings.BELI_SYMBOL
 import com.r3ap3redit.anisurgex.theme.AppColors
@@ -108,18 +117,16 @@ private enum class GameKind(
     val title: String,
     val subtitle: String,
     val category: GameCategory,
-    val badge: String?,
     val accent: Color,
-    val playersCount: String,
     val iconEmoji: String,
 ) {
-    Wheel("Berry Wheel", "Daily free spin & prizes", GameCategory.Helper, "FREE DAILY", IosAmberGold, "98.4K Plays", "🎡"),
-    HigherLower("Higher / Lower", "Compare ratings & build streaks", GameCategory.PlayFun, "HOT", IosNeonLime, "124.8K Plays", "⚔️"),
-    Guess("Anime Guess", "Timed blur & pixel poster rounds", GameCategory.PlayFun, "POPULAR", IosIceBlue, "87.3K Plays", "🎨"),
-    Mines("Mines Sweeper", "Reveal safe gems & cash out", GameCategory.Helper, "BETA", IosElectricViolet, "64.9K Plays", "💣"),
-    Coin("Coin Flip", "Pick a side & wager Berries", GameCategory.Helper, "1.72x", IosCoralRed, "45.1K Plays", "🪙"),
-    Crash("Crash Rocket", "Cash out before rocket breaks", GameCategory.Helper, "50x MAX", Color(0xFFFF8A65), "52.0K Plays", "🚀"),
-    Trivia("Anime Trivia", "Test knowledge for rewards", GameCategory.PlayFun, "REWARDS", IosEmerald, "110.5K Plays", "🧠"),
+    Wheel("Berry Wheel", "Daily free spin & prizes", GameCategory.Helper, IosAmberGold, "🎡"),
+    HigherLower("Higher / Lower", "Compare ratings & build streaks", GameCategory.PlayFun, IosNeonLime, "⚔️"),
+    Guess("Anime Guess", "Timed blur & pixel poster rounds", GameCategory.PlayFun, IosIceBlue, "🎨"),
+    Mines("Mines Sweeper", "Reveal safe gems & cash out", GameCategory.Helper, IosElectricViolet, "💣"),
+    Coin("Coin Flip", "Pick a side & wager Berries", GameCategory.Helper, IosCoralRed, "🪙"),
+    Crash("Crash Rocket", "Cash out before rocket breaks", GameCategory.Helper, Color(0xFFFF8A65), "🚀"),
+    Trivia("Anime Trivia", "Test knowledge for rewards", GameCategory.PlayFun, IosEmerald, "🧠"),
 }
 
 private val visibleGames = listOf(
@@ -144,6 +151,62 @@ private val fallbackWheelSegments = listOf(
     WheelSegmentUi("฿50", 50, Color(0xFFEF4444)),
     WheelSegmentUi("JACKPOT", 100, Color(0xFFEC4899)),
 )
+
+/** Normalize angle into [0, 360). */
+private fun Float.norm360(): Float {
+    var v = this % 360f
+    if (v < 0f) v += 360f
+    return v
+}
+
+/**
+ * Absolute wheel rotation (mod 360) that puts [segmentIndex] under the fixed top pointer.
+ * Segments are drawn from -90° (top) clockwise; pointer is fixed at top.
+ */
+private fun wheelLandingMod(segmentIndex: Int, segmentCount: Int): Float {
+    if (segmentCount <= 0) return 0f
+    val sweep = 360f / segmentCount
+    val midFromTop = segmentIndex * sweep + sweep / 2f
+    return (360f - midFromTop).norm360()
+}
+
+/**
+ * Resolve the segment the BFF actually awarded. Prefer prizeLabel (server always returns
+ * the chosen segment label even when prize amount is daily-capped).
+ */
+private fun resolveWheelSegmentIndex(
+    segments: List<WheelSegmentUi>,
+    result: BffWheelSpinResponse,
+): Int {
+    val label = result.prizeLabel.trim()
+    if (label.isNotEmpty()) {
+        val byExact = segments.indexOfFirst { it.label.equals(label, ignoreCase = true) }
+        if (byExact >= 0) return byExact
+        val byContains = segments.indexOfFirst {
+            it.label.contains(label, ignoreCase = true) || label.contains(it.label, ignoreCase = true)
+        }
+        if (byContains >= 0) return byContains
+        // "1 Berry" ↔ prize 1, "Jackpot" ↔ 100, etc.
+        val byPrizeFromLabel = when {
+            label.contains("jackpot", ignoreCase = true) -> segments.indexOfFirst { it.prize == 100 }
+            else -> {
+                val digits = Regex("(\\d+)").find(label)?.groupValues?.getOrNull(1)?.toIntOrNull()
+                if (digits != null) segments.indexOfFirst { it.prize == digits } else -1
+            }
+        }
+        if (byPrizeFromLabel >= 0) return byPrizeFromLabel
+    }
+    val byPrize = segments.indexOfFirst { it.prize == result.prize }
+    return byPrize.takeIf { it >= 0 } ?: 0
+}
+
+/** Advance [current] forward by at least [extraSpins] full turns so final mod 360 == [targetMod]. */
+private fun advanceToLanding(current: Float, targetMod: Float, extraSpins: Int = 3): Float {
+    val curMod = current.norm360()
+    var delta = (targetMod - curMod).norm360()
+    if (delta < 40f) delta += 360f // avoid a tiny snap that looks wrong
+    return current + delta + extraSpins * 360f
+}
 
 @Composable
 fun GamesScreen(
@@ -538,20 +601,6 @@ private fun BentoHeroSpotlight(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(AppColors.accent)
-                            .padding(horizontal = 10.dp, vertical = 4.dp),
-                    ) {
-                        Text(
-                            if (canFreeWheel) "FREE SPIN READY" else "FEATURED GAME",
-                            color = AppColors.onAccent,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Black,
-                        )
-                    }
-
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
                             if (canFreeWheel) "Berry Daily Wheel" else "Anime Higher / Lower",
@@ -655,14 +704,6 @@ private fun BentoAsymmetricGameGrid(
                     }
 
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(Color.Black)
-                                .padding(horizontal = 8.dp, vertical = 3.dp),
-                        ) {
-                            Text("HOT", color = IosNeonLime, fontSize = 9.sp, fontWeight = FontWeight.Black)
-                        }
                         Text(
                             "Higher / Lower",
                             color = Color.Black,
@@ -866,19 +907,7 @@ private fun IosListGameRows(
                     }
 
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(game.title, color = AppColors.text, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                            game.badge?.let { badgeText ->
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(999.dp))
-                                        .background(game.accent)
-                                        .padding(horizontal = 6.dp, vertical = 2.dp),
-                                ) {
-                                    Text(badgeText, color = Color.Black, fontSize = 9.sp, fontWeight = FontWeight.Black)
-                                }
-                            }
-                        }
+                        Text(game.title, color = AppColors.text, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                         Text(game.subtitle, color = AppColors.textMuted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
 
@@ -967,36 +996,51 @@ private fun WheelGame(viewModel: GamesViewModel, state: GamesUiState) {
         }
         ?: fallbackWheelSegments
     val busy = state.busyAction == "wheel"
-    var spinRotation by remember { mutableStateOf(0f) }
+    var spinRotation by remember { mutableFloatStateOf(0f) }
     var lastSpinKey by remember { mutableStateOf<String?>(null) }
     var revealedSpinKey by remember { mutableStateOf<String?>(null) }
+    var landingAnim by remember { mutableStateOf(false) }
     val resultKey = state.wheelResult?.let { "${it.prize}:${it.prizeLabel}:${it.coins}" }
+
+    // Keep spinning while the BFF request is in flight (server decides the prize).
     LaunchedEffect(busy, resultKey) {
-        if (busy) {
+        if (busy && resultKey == null) {
             revealedSpinKey = null
-            spinRotation += 1260f
-        } else if (resultKey != null && resultKey != lastSpinKey) {
-            revealedSpinKey = null
-            val segmentIndex = segments.indexOfFirst { it.prize == state.wheelResult.prize }
-                .takeIf { it >= 0 }
-                ?: 0
-            val sweep = 360f / segments.size
-            val targetInsideSegment = segmentIndex * sweep + sweep / 2f
-            spinRotation += 1080f + (360f - targetInsideSegment)
-            lastSpinKey = resultKey
+            landingAnim = false
+            while (isActive) {
+                spinRotation += 360f
+                delay(280)
+            }
         }
     }
+
+    // When the server result arrives, land exactly on the awarded segment.
     LaunchedEffect(resultKey) {
-        if (resultKey == null) {
+        val result = state.wheelResult
+        if (result == null || resultKey == null) {
             revealedSpinKey = null
-        } else {
-            delay(2300)
+            return@LaunchedEffect
+        }
+        if (resultKey == lastSpinKey) return@LaunchedEffect
+        revealedSpinKey = null
+        landingAnim = true
+        val segmentIndex = resolveWheelSegmentIndex(segments, result)
+        val targetMod = wheelLandingMod(segmentIndex, segments.size)
+        spinRotation = advanceToLanding(spinRotation, targetMod, extraSpins = 4)
+        lastSpinKey = resultKey
+        delay(2600)
+        if (isActive) {
             revealedSpinKey = resultKey
+            landingAnim = false
         }
     }
+
     val rotation by animateFloatAsState(
         targetValue = spinRotation,
-        animationSpec = tween(if (busy) 1200 else 2200),
+        animationSpec = tween(
+            durationMillis = if (landingAnim) 2600 else if (busy) 280 else 400,
+            easing = if (landingAnim) FastOutSlowInEasing else LinearEasing,
+        ),
         label = "wheel",
     )
 
@@ -1240,11 +1284,12 @@ private fun CoinFlipGame(viewModel: GamesViewModel, state: GamesUiState) {
     val busy = state.busyAction == "coin"
     var revealedCoinKey by remember { mutableStateOf<String?>(null) }
     val coinResultKey = state.coinFlipResult?.let { "${it.result}:${it.won}:${it.coins}" }
-    LaunchedEffect(busy, coinResultKey) {
+    LaunchedEffect(coinResultKey, busy) {
         if (busy || coinResultKey == null) {
             revealedCoinKey = null
         } else {
-            delay(1400)
+            // Wait for land animation (spin until BFF, then ~1.6s settle).
+            delay(1700)
             revealedCoinKey = coinResultKey
         }
     }
@@ -1258,7 +1303,11 @@ private fun CoinFlipGame(viewModel: GamesViewModel, state: GamesUiState) {
             ChoiceButton("🪙  Tails", choice == "tails", Modifier.weight(1f)) { choice = "tails" }
         }
 
-        CoinFace(result = visibleCoinResult, spinResult = state.coinFlipResult, choice = choice, busy = busy)
+        CoinFace(
+            bffResult = state.coinFlipResult,
+            revealedResult = visibleCoinResult,
+            busy = busy,
+        )
         BetStepper(bet = bet, maxBet = maxBet, onChange = { bet = it })
 
         // Payout info
@@ -1310,63 +1359,106 @@ private fun CoinFlipGame(viewModel: GamesViewModel, state: GamesUiState) {
     }
 }
 
+/**
+ * Two-sided coin: H on the front (0°), T on the back (180°).
+ * Spins continuously until the BFF returns, then lands on the server [result].
+ */
 @Composable
-private fun CoinFace(result: BffCoinFlipResponse?, spinResult: BffCoinFlipResponse?, choice: String, busy: Boolean) {
-    var coinTurns by remember { mutableStateOf(0f) }
+private fun CoinFace(
+    bffResult: BffCoinFlipResponse?,
+    revealedResult: BffCoinFlipResponse?,
+    busy: Boolean,
+) {
+    var coinTurns by remember { mutableFloatStateOf(0f) }
     var lastResultKey by remember { mutableStateOf<String?>(null) }
-    val resultKey = spinResult?.let { "${it.result}:${it.won}:${it.coins}" }
+    var landingAnim by remember { mutableStateOf(false) }
+    val resultKey = bffResult?.let { "${it.result}:${it.won}:${it.coins}" }
+    val density = LocalDensity.current.density
+
+    // Spin while waiting for BFF (server is the source of truth for heads/tails).
     LaunchedEffect(busy, resultKey) {
-        if (busy) {
-            coinTurns += 900f
-        } else if (resultKey != null && resultKey != lastResultKey) {
-            val finalSide = if (spinResult.result == "tails") 180f else 0f
-            coinTurns = (coinTurns + 1080f).let { base ->
-                base - (base % 360f) + finalSide
+        if (busy && resultKey == null) {
+            landingAnim = false
+            while (isActive) {
+                coinTurns += 360f
+                delay(220)
             }
-            lastResultKey = resultKey
         }
     }
+
+    // Land on BFF result: heads → 0° face, tails → 180° face.
+    LaunchedEffect(resultKey) {
+        val result = bffResult
+        if (result == null || resultKey == null || resultKey == lastResultKey) return@LaunchedEffect
+        landingAnim = true
+        val targetMod = if (result.result.equals("tails", ignoreCase = true)) 180f else 0f
+        coinTurns = advanceToLanding(coinTurns, targetMod, extraSpins = 4)
+        lastResultKey = resultKey
+        delay(1600)
+        if (isActive) landingAnim = false
+    }
+
     val rotation by animateFloatAsState(
         targetValue = coinTurns,
-        animationSpec = tween(if (busy) 900 else 1300),
+        animationSpec = tween(
+            durationMillis = if (landingAnim) 1600 else if (busy) 220 else 300,
+            easing = if (landingAnim) FastOutSlowInEasing else LinearEasing,
+        ),
         label = "coin",
     )
+
+    val norm = rotation.norm360()
+    // True when the back face (tails) is toward the camera.
+    val showingBack = norm > 90f && norm < 270f
+    val settled = revealedResult != null
+    val colors = when {
+        settled && revealedResult.won -> listOf(Color(0xFF4ADE80), Color(0xFF16A34A))
+        settled && !revealedResult.won -> listOf(IosCoralRed, Color(0xFFBE123C))
+        else -> listOf(Color(0xFFFCD34D), Color(0xFFD97706))
+    }
+    val faceLetter = if (showingBack) "T" else "H"
+    val faceName = if (showingBack) "TAILS" else "HEADS"
+    val statusLine = when {
+        settled -> if (revealedResult.won) "WIN" else "LOSE"
+        busy -> "FLIPPING"
+        else -> faceName
+    }
+
     Box(
         modifier = Modifier
             .size(150.dp)
-            .graphicsLayer { rotationY = rotation }
-            .clip(CircleShape)
-            .background(
-                Brush.radialGradient(
-                    colors = if (result?.won == true) {
-                        listOf(Color(0xFF4ADE80), Color(0xFF16A34A))
-                    } else if (result != null) {
-                        listOf(IosCoralRed, Color(0xFFBE123C))
-                    } else {
-                        listOf(Color(0xFFFCD34D), Color(0xFFD97706))
-                    },
-                ),
-            )
-            .border(5.dp, Color.White.copy(alpha = 0.25f), CircleShape),
+            .graphicsLayer {
+                rotationY = rotation
+                cameraDistance = 14f * density
+            },
         contentAlignment = Alignment.Center,
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                when (result?.result ?: choice) {
-                    "heads" -> "H"
-                    "tails" -> "T"
-                    else -> "?"
-                },
-                color = Color.White,
-                fontWeight = FontWeight.Black,
-                fontSize = 48.sp,
-            )
-            Text(
-                result?.let { if (it.won) "WIN" else "LOSE" } ?: choice.uppercase(),
-                color = Color.White.copy(alpha = 0.8f),
-                fontWeight = FontWeight.Bold,
-                fontSize = 13.sp,
-            )
+        // When the back is visible, counter-rotate the content so T is not mirrored.
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    if (showingBack) rotationY = 180f
+                }
+                .clip(CircleShape)
+                .background(Brush.radialGradient(colors = colors))
+                .border(5.dp, Color.White.copy(alpha = 0.25f), CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    faceLetter,
+                    color = Color.White,
+                    fontWeight = FontWeight.Black,
+                    fontSize = 48.sp,
+                )
+                Text(
+                    statusLine,
+                    color = Color.White.copy(alpha = 0.85f),
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp,
+                )
+            }
         }
     }
 }
@@ -1791,8 +1883,34 @@ private fun AnimeGuessGame(viewModel: GamesViewModel, state: GamesUiState) {
     }
 }
 
+/**
+ * Poster for Anime Guess. Avoids Modifier.blur (RenderEffect / API 31+ only — silent no-op
+ * on many phones). Instead we decode at a tiny Coil size and scale up:
+ * - blur  → soft low-res upscale
+ * - pixel → chunky nearest-neighbor blocks
+ */
 @Composable
 private fun GuessPoster(imageUrl: String, mode: String) {
+    val context = LocalPlatformContext.current
+    val request = remember(imageUrl, mode) {
+        val decodeSize = when (mode.lowercase()) {
+            // Very small decode + nearest neighbor = real pixelation on every GPU.
+            "pixel" -> CoilSize(10, 14)
+            // Soft mushy upscale that reads as blur without RenderEffect.
+            "blur" -> CoilSize(18, 26)
+            else -> CoilSize.ORIGINAL
+        }
+        ImageRequest.Builder(context)
+            .data(imageUrl)
+            .size(decodeSize)
+            .build()
+    }
+    val filter = when (mode.lowercase()) {
+        "pixel" -> FilterQuality.None
+        "blur" -> FilterQuality.Low
+        else -> FilterQuality.Medium
+    }
+
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -1802,30 +1920,45 @@ private fun GuessPoster(imageUrl: String, mode: String) {
         contentAlignment = Alignment.Center,
     ) {
         AsyncImage(
-            model = imageUrl,
+            model = request,
             contentDescription = "Anime guess poster",
             contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .fillMaxSize()
-                .then(if (mode == "blur") Modifier.blur(24.dp) else Modifier)
-                .then(if (mode == "pixel") Modifier.blur(10.dp) else Modifier),
+            filterQuality = filter,
+            modifier = Modifier.fillMaxSize(),
         )
-        if (mode == "pixel") {
+        // Extra haze so silhouettes stay hard to read even if the decode cache is warm.
+        if (mode.equals("blur", ignoreCase = true)) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.radialGradient(
+                            colors = listOf(
+                                Color.Transparent,
+                                Color.Black.copy(alpha = 0.35f),
+                                Color.Black.copy(alpha = 0.55f),
+                            ),
+                        ),
+                    ),
+            )
+        }
+        if (mode.equals("pixel", ignoreCase = true)) {
+            // Light grid overlay reinforces the blocky look.
             Canvas(Modifier.fillMaxSize()) {
-                val step = 28.dp.toPx()
+                val step = 16.dp.toPx()
                 var x = 0f
                 while (x < size.width) {
-                    drawLine(Color.Black.copy(alpha = 0.22f), Offset(x, 0f), Offset(x, size.height), 3f)
+                    drawLine(Color.Black.copy(alpha = 0.18f), Offset(x, 0f), Offset(x, size.height), 1.5f)
                     x += step
                 }
                 var y = 0f
                 while (y < size.height) {
-                    drawLine(Color.Black.copy(alpha = 0.22f), Offset(0f, y), Offset(size.width, y), 3f)
+                    drawLine(Color.Black.copy(alpha = 0.18f), Offset(0f, y), Offset(size.width, y), 1.5f)
                     y += step
                 }
             }
         }
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.18f)))
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.12f)))
     }
 }
 

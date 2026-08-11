@@ -59,7 +59,8 @@ class GamesViewModel(
                             canFreeWheel = if (freeSpin) false else state.status?.canFreeWheel ?: false,
                         ),
                     )
-                    delay(2300)
+                    // Match wheel land animation (~2.6s) before toasting the BFF prize.
+                    delay(2800)
                     if (state.wheelResult == result) {
                         state = state.copy(
                             toast = if (result.prize > 0) "+${result.prize} Berries" else "No prize this spin",
@@ -82,7 +83,8 @@ class GamesViewModel(
                         coinFlipResult = result,
                         status = state.status?.copy(coins = result.coins),
                     )
-                    delay(1400)
+                    // Match coin land animation (~1.6s) so toast agrees with face.
+                    delay(1800)
                     if (state.coinFlipResult == result) {
                         state = state.copy(
                             toast = if (result.won) "Won ${result.payout} Berries" else "Lost $bet Berries",
