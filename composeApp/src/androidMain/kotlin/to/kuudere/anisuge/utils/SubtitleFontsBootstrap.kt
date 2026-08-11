@@ -8,44 +8,62 @@ import java.io.File
 /**
  * Prepares a local directory of subtitle fonts for libass/mpv.
  *
- * Flix softsubs are styled ASS. Android mpv with `sub-font-provider=none` only sees fonts
- * we put on [sub-fonts-dir]. We **copy** (not just symlink) a real TTF whose family name is
- * [AssFontNormalize.DEFAULT_FONT_FAMILY] ("Noto Serif"), and also ship CJK coverage so
- * Japanese signs don't tofu when libass falls back to [subfont.ttf].
+ * Android mpv with `sub-font-provider=none` only sees fonts on [sub-fonts-dir].
+ * Flix packs multi-language ASS (Arabic, Thai, CJK, Latin). Roboto alone → boxes for
+ * Arabic (adb: Glyph 0x627 not found). We install:
+ * - Roboto (Latin / default Style)
+ * - Noto Naskh Arabic
+ * - Noto Sans Thai (when present)
+ * - Noto Sans CJK as subfont.ttf fallback for CJK signs
  */
 object SubtitleFontsBootstrap {
     private const val TAG = "SubFonts"
     /** Bump to force re-bootstrap after font strategy changes. */
-    private const val MARKER = ".bootstrap_v4"
+    private const val MARKER = ".bootstrap_v6"
+    private const val FAMILY_FILE = ".primary_family"
+
+    /** Last resolved Latin primary family (usually Roboto). */
+    @Volatile
+    var primaryFamily: String = AssFontNormalize.DEFAULT_FONT_FAMILY
+        private set
 
     fun ensure(context: Context): String {
         val fontsDir = File(context.filesDir, "sub-fonts").apply { mkdirs() }
         val marker = File(fontsDir, MARKER)
+        val familyFile = File(fontsDir, FAMILY_FILE)
         val configDir = context.filesDir
         val subfontFile = File(configDir, "subfont.ttf")
-        val primary = File(fontsDir, "NotoSerif-Regular.ttf")
+        val primary = File(fontsDir, "Roboto-Regular.ttf")
+        val arabic = File(fontsDir, "NotoNaskhArabic-Regular.ttf")
 
         val needsBootstrap = !marker.exists() ||
+            !familyFile.exists() ||
             !subfontFile.exists() ||
             subfontFile.length() == 0L ||
             !primary.exists() ||
-            primary.length() < 50_000L
+            primary.length() < 20_000L ||
+            !arabic.exists() ||
+            arabic.length() < 20_000L
 
         if (needsBootstrap) {
-            // Remove stale markers from older strategies.
             fontsDir.listFiles()?.filter { it.name.startsWith(".bootstrap") }?.forEach { it.delete() }
             placeSystemFonts(fontsDir)
-            installPrimaryAndFallback(configDir, fontsDir)
+            val family = installPrimaryAndFallback(configDir, fontsDir)
+            primaryFamily = family
+            runCatching { familyFile.writeText(family) }
             runCatching { marker.writeText(System.currentTimeMillis().toString()) }
             Log.i(
                 TAG,
-                "bootstrapped fontsDir=${fontsDir.absolutePath} " +
+                "bootstrapped fontsDir=${fontsDir.absolutePath} family=$family " +
                     "files=${fontsDir.list()?.joinToString()} " +
-                    "subfont=${subfontFile.length()} primary=${primary.length()}",
+                    "subfont=${subfontFile.length()} primary=${primary.length()} " +
+                    "arabic=${arabic.length()}",
             )
         } else {
-            // Keep CJK fallback present if user wiped files.
-            if (fontsDir.list()?.none { it.contains("CJK", ignoreCase = true) } == true) {
+            primaryFamily = familyFile.readText().trim()
+                .ifBlank { AssFontNormalize.DEFAULT_FONT_FAMILY }
+            // Ensure script fonts still present after partial wipe.
+            if (!arabic.exists() || arabic.length() < 20_000L) {
                 placeSystemFonts(fontsDir)
                 installPrimaryAndFallback(configDir, fontsDir)
             }
@@ -77,14 +95,20 @@ object SubtitleFontsBootstrap {
             File("/product/fonts"),
             File("/system_ext/fonts"),
         )
-        // Prefer full copy for small TTFs (reliable). Symlink only huge CJK TTCs.
+        // Small TTFs: copy (reliable). Huge CJK: link.
         val copyNames = listOf(
-            "NotoSerif-Regular.ttf",
-            "NotoSerif-Bold.ttf",
-            "NotoSerif-Italic.ttf",
-            "NotoSerif-BoldItalic.ttf",
             "Roboto-Regular.ttf",
             "Roboto-Bold.ttf",
+            "Roboto-Medium.ttf",
+            "Roboto-Italic.ttf",
+            "NotoNaskhArabic-Regular.ttf",
+            "NotoNaskhArabic-Bold.ttf",
+            "NotoNaskhArabicUI-Regular.ttf",
+            "NotoSansThai-Regular.ttf",
+            "NotoSansThaiUI-Regular.ttf",
+            "NotoSansThaiUI-Bold.ttf",
+            "NotoSerif-Regular.ttf",
+            "NotoSerif-Bold.ttf",
             "DroidSans.ttf",
             "DroidSans-Bold.ttf",
             "DroidSansFallback.ttf",
@@ -118,8 +142,83 @@ object SubtitleFontsBootstrap {
         }
     }
 
-    private fun installPrimaryAndFallback(configDir: File, fontsDir: File) {
-        // subfont.ttf = libass missing-glyph / missing-face fallback. Prefer CJK coverage.
+    /**
+     * Install primary dialogue face + script faces + CJK subfont fallback.
+     * @return Latin family name for default Style lines.
+     */
+    private fun installPrimaryAndFallback(configDir: File, fontsDir: File): String {
+        val primaryCandidates = listOf(
+            Triple(
+                "Roboto-Regular.ttf",
+                "Roboto",
+                listOf(
+                    File(fontsDir, "Roboto-Regular.ttf"),
+                    File("/system/fonts/Roboto-Regular.ttf"),
+                    File("/system/product/fonts/Roboto-Regular.ttf"),
+                ),
+            ),
+            Triple(
+                "NotoSerif-Regular.ttf",
+                "Noto Serif",
+                listOf(
+                    File(fontsDir, "NotoSerif-Regular.ttf"),
+                    File("/system/fonts/NotoSerif-Regular.ttf"),
+                ),
+            ),
+            Triple(
+                "DroidSans.ttf",
+                "Droid Sans",
+                listOf(
+                    File(fontsDir, "DroidSans.ttf"),
+                    File("/system/fonts/DroidSans.ttf"),
+                ),
+            ),
+        )
+
+        var family = AssFontNormalize.DEFAULT_FONT_FAMILY
+        var placedPrimary: File? = null
+        for ((fileName, fam, sources) in primaryCandidates) {
+            val src = sources.firstOrNull { it.isFile && it.length() > 20_000L } ?: continue
+            val dst = File(fontsDir, fileName)
+            runCatching {
+                if (!dst.exists() || dst.length() != src.length()) {
+                    src.copyTo(dst, overwrite = true)
+                }
+                family = fam
+                placedPrimary = dst
+                Log.i(TAG, "primary face=$fam file=${dst.absolutePath} (${dst.length()} bytes)")
+                break
+            }.onFailure { Log.w(TAG, "primary $fileName failed: ${it.message}") }
+        }
+        if (placedPrimary == null) {
+            Log.e(TAG, "NO primary softsub font found — Latin subs may show boxes")
+        }
+
+        // Arabic — required for flix multi-lang (Adobe Arabic / Erai Arabic tracks).
+        ensureNamedFace(
+            fontsDir,
+            fileName = "NotoNaskhArabic-Regular.ttf",
+            sources = listOf(
+                File("/system/fonts/NotoNaskhArabic-Regular.ttf"),
+                File("/system/fonts/NotoNaskhArabicUI-Regular.ttf"),
+                File(fontsDir, "NotoNaskhArabic-Regular.ttf"),
+            ),
+            label = AssFontNormalize.ARABIC_FONT_FAMILY,
+        )
+        // Thai
+        ensureNamedFace(
+            fontsDir,
+            fileName = "NotoSansThaiUI-Regular.ttf",
+            sources = listOf(
+                File("/system/fonts/NotoSansThaiUI-Regular.ttf"),
+                File("/system/fonts/NotoSansThai-Regular.ttf"),
+                File(fontsDir, "NotoSansThaiUI-Regular.ttf"),
+            ),
+            label = AssFontNormalize.THAI_FONT_FAMILY,
+        )
+
+        // subfont.ttf = libass missing-glyph fallback. Prefer CJK (JP signs), then Arabic
+        // is handled via Style Fontname = Noto Naskh Arabic (not via this single fallback).
         val subfontFile = File(configDir, "subfont.ttf")
         val cjkSources = listOf(
             File(fontsDir, "NotoSansCJK-Regular.ttc"),
@@ -128,11 +227,12 @@ object SubtitleFontsBootstrap {
             File("/system/fonts/NotoSerifCJK-Regular.ttc"),
             File(fontsDir, "DroidSansFallback.ttf"),
             File("/system/fonts/DroidSansFallback.ttf"),
-            File(fontsDir, "NotoSerif-Regular.ttf"),
-            File("/system/fonts/NotoSerif-Regular.ttf"),
+            File(fontsDir, "NotoNaskhArabic-Regular.ttf"),
+            placedPrimary,
+            File(fontsDir, "Roboto-Regular.ttf"),
             File("/system/fonts/Roboto-Regular.ttf"),
         )
-        val cjk = cjkSources.firstOrNull { it.isFile && it.length() > 0L }
+        val cjk = cjkSources.firstOrNull { it != null && it.isFile && it.length() > 0L }
         if (cjk != null) {
             val need = !subfontFile.exists() ||
                 subfontFile.length() == 0L ||
@@ -141,23 +241,32 @@ object SubtitleFontsBootstrap {
                 runCatching {
                     subfontFile.delete()
                     if (!linkOrCopy(cjk, subfontFile)) {
-                        // Last resort: use serif TTF as subfont (no CJK, but better than nothing)
-                        val serif = File(fontsDir, "NotoSerif-Regular.ttf")
-                        if (serif.isFile) serif.copyTo(subfontFile, overwrite = true)
+                        cjk.copyTo(subfontFile, overwrite = true)
                     }
                     Log.i(TAG, "subfont.ttf ← ${cjk.absolutePath} (${subfontFile.length()} bytes)")
                 }.onFailure { Log.w(TAG, "subfont install failed: ${it.message}") }
             }
         }
 
-        // Ensure primary dialogue face exists as a real file (family "Noto Serif").
-        val primary = File(fontsDir, "NotoSerif-Regular.ttf")
-        if (!primary.isFile || primary.length() < 50_000L) {
-            val src = File("/system/fonts/NotoSerif-Regular.ttf")
-            if (src.isFile) {
-                runCatching { src.copyTo(primary, overwrite = true) }
-            }
+        return family
+    }
+
+    private fun ensureNamedFace(
+        fontsDir: File,
+        fileName: String,
+        sources: List<File>,
+        label: String,
+    ) {
+        val dst = File(fontsDir, fileName)
+        if (dst.isFile && dst.length() > 20_000L) return
+        val src = sources.firstOrNull { it.isFile && it.length() > 20_000L } ?: run {
+            Log.w(TAG, "no system font for $label ($fileName)")
+            return
         }
+        runCatching {
+            src.copyTo(dst, overwrite = true)
+            Log.i(TAG, "script face=$label file=${dst.absolutePath} (${dst.length()} bytes)")
+        }.onFailure { Log.w(TAG, "script face $label failed: ${it.message}") }
     }
 
     private fun linkOrCopy(src: File, dst: File): Boolean {

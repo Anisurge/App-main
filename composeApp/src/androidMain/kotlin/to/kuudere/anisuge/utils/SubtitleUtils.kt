@@ -41,26 +41,31 @@ object SubtitleUtils {
             }
 
             val format = detectFormat(url, content)
-            if (format == SubtitleFormat.VTT) {
-                if (!content.contains("-->")) {
-                    println("[SubtitleUtils] VTT has no cues for ${url.take(80)}")
-                    return null
-                }
-                val tmp = java.io.File.createTempFile("anisuge_sub_", ".vtt")
-                tmp.writeText(content)
-                android.util.Log.i("AnisugeSubs", "Prepared VTT → ${tmp.absolutePath}")
-                return tmp.absolutePath
+            // Always convert VTT/SRT → ASS for libmpv. Raw VTT often attaches with sub=0
+            // on Android (anikoto-m3 / lostproject softsubs) even when download succeeds.
+            // Desktop already converts; keep parity so CC toggle actually shows text.
+            if (format == SubtitleFormat.VTT && !content.contains("-->")) {
+                println("[SubtitleUtils] VTT has no cues for ${url.take(80)}")
+                return null
             }
 
+            // Script-aware face: Arabic tracks need Noto Naskh Arabic (Roboto/CJK = boxes).
+            // See adb: Glyph 0x627 not found in font for (Roboto, 400, 0) + subfont=CJK.
+            val latin = SubtitleFontsBootstrap.primaryFamily
+                .ifBlank { AssFontNormalize.DEFAULT_FONT_FAMILY }
+            val softsubFont = AssFontNormalize.familyForContent(content, latinFallback = latin)
+            android.util.Log.i(
+                "AnisugeSubs",
+                "softsubFont=$softsubFont (latinFallback=$latin) sample=${content.take(80).replace('\n', ' ')}",
+            )
             val assContent = when (format) {
-                // Flix 9volt ASS is a full typeset (~1.5MB, drawings + Hiroshige/Aver/etc).
-                // Font remap alone still shows boxes from vector art — simplify to dialogue.
+                // Always rebuild ASS to one installed face (script-aware).
                 SubtitleFormat.ASS -> AssSoftsubSimplify.forMobilePlayer(
                     content,
-                    fontFamily = "Noto Sans CJK JP",
+                    fontFamily = softsubFont,
                 )
-                SubtitleFormat.SRT -> srtToAss(content)
-                SubtitleFormat.VTT -> vttToAss(content)
+                SubtitleFormat.SRT -> srtToAss(content, fontFamily = softsubFont)
+                SubtitleFormat.VTT -> vttToAss(content, fontFamily = softsubFont)
                 SubtitleFormat.PGS -> {
                     println("[SubtitleUtils] PGS format should be handled earlier")
                     return null
@@ -243,7 +248,7 @@ object SubtitleUtils {
             .replace("&nbsp;", " ").replace("&#39;", "'").replace("&quot;", "\"")
     }
 
-    private fun assHeader() = """[Script Info]
+    private fun assHeader(fontFamily: String = AssFontNormalize.DEFAULT_FONT_FAMILY) = """[Script Info]
 ScriptType: v4.00+
 PlayResX: 1920
 PlayResY: 1080
@@ -251,14 +256,17 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Default,Noto Serif,52,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2.5,1.5,2,80,80,40,1
+Style: Default,$fontFamily,52,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2.5,1.5,2,80,80,40,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 """
 
-    private fun srtToAss(srt: String): String {
-        val sb = StringBuilder(assHeader())
+    private fun srtToAss(
+        srt: String,
+        fontFamily: String = AssFontNormalize.DEFAULT_FONT_FAMILY,
+    ): String {
+        val sb = StringBuilder(assHeader(fontFamily))
         val lines = srt.lines()
         var i = 0
         while (i < lines.size) {
@@ -289,8 +297,11 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         return sb.toString()
     }
 
-    private fun vttToAss(vtt: String): String {
-        val sb = StringBuilder(assHeader())
+    private fun vttToAss(
+        vtt: String,
+        fontFamily: String = AssFontNormalize.DEFAULT_FONT_FAMILY,
+    ): String {
+        val sb = StringBuilder(assHeader(fontFamily))
         val lines = vtt.lines()
         var i = 0
         val timingRe = Regex("""(\d{2}:\d{2}:\d{2}\.\d{3}|\d{2}:\d{2}\.\d{3})\s*-->\s*(\d{2}:\d{2}:\d{2}\.\d{3}|\d{2}:\d{2}\.\d{3})""")
@@ -379,8 +390,18 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         conn.setRequestProperty("User-Agent", ua)
         var referer = headers?.entries?.firstOrNull { it.key.equals("Referer", ignoreCase = true) }?.value
         // anikoto-m3 / aniko-sc softsubs on lostproject always need megaplay Referer.
-        if (referer.isNullOrBlank() && url.contains("lostproject", ignoreCase = true)) {
+        // Force it even if stream headers carried a different host (megap.shiora.top etc.) —
+        // those often 403 the VTT while megaplay.buzz works.
+        if (url.contains("lostproject", ignoreCase = true)) {
             referer = "https://megaplay.buzz/"
+        }
+        // flix vault CDN softsubs
+        if (referer.isNullOrBlank() && (
+                url.contains("rundowncdn", ignoreCase = true) ||
+                    url.contains("flixcloud", ignoreCase = true)
+                )
+        ) {
+            referer = "https://flixcloud.cc/"
         }
         referer?.let { conn.setRequestProperty("Referer", it) }
         headers?.entries?.firstOrNull { it.key.equals("Origin", ignoreCase = true) }?.value

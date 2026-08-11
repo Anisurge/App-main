@@ -59,7 +59,7 @@ internal fun clampSkipToDuration(skip: SkipData?, durationSec: Double): SkipData
  * Anitaku HLS can buffer through to the very end of the file while the user is still watching
  * mid-episode — the buffer fills, position reaches near-duration, and mpv fires END_FILE or
  * the position observer crosses the threshold. All three guards below must pass:
- *   1. Current position must be within 2.0s of the end (tight window).
+ *   1. Current (or peak) position must be within a few seconds of the end.
  *   2. Peak position must also be within 90s of the end — the user actually played through those
  *      last minutes, not just buffered them (stream fills ahead of playback on Anitaku).
  *   3. Duration must be credible (>= 45s).
@@ -70,9 +70,10 @@ internal fun watchedEnoughForAutoNext(
     peakPositionSec: Double = positionSec,
 ): Boolean {
     if (durationSec < 45.0) return false
-    if (positionSec < 20.0) return false
-    // Only a real end-of-file/last-seconds position may advance.
-    val atEndNow = positionSec >= durationSec - 2.0
+    val effectivePos = maxOf(positionSec, peakPositionSec)
+    if (effectivePos < 20.0) return false
+    // HLS often freezes a few seconds short of duration at EOF — 5s window is still "ended".
+    val atEndNow = effectivePos >= durationSec - 5.0
     if (!atEndNow) return false
     // Peak must be within 90 seconds of the end — the user's playhead was actually near the end,
     // not just the buffer. On Anitaku, HLS pre-buffers the last ~2 min before playback reaches it.
@@ -82,11 +83,20 @@ internal fun watchedEnoughForAutoNext(
 }
 
 /**
- * After a manual seek / Skip Intro, block auto-skip, auto-next, and server failover while HLS rebuffers.
+ * After a manual seek / Skip Intro, block auto-skip and server failover while HLS rebuffers.
  * Long forward seeks on slow networks often need 30–60s of rebuffer — 20s was far too short and caused
  * infinite "Anikage → Anitaku → …" failover loops.
+ *
+ * Auto-next uses a much shorter [USER_SEEK_AUTO_NEXT_BLOCK_MS] so auto-skip outro / late scrubs
+ * near the end of an episode still allow advancing when the file finishes.
  */
 internal const val USER_SEEK_AUTO_BLOCK_MS = 55_000L
+
+/** Brief block after a seek so scrubbing to the last second does not instantly auto-next. */
+internal const val USER_SEEK_AUTO_NEXT_BLOCK_MS = 4_000L
+
+internal fun isWithinUserSeekAutoNextCooldown(lastUserSeekAtMs: Long, nowMs: Long): Boolean =
+    lastUserSeekAtMs > 0L && nowMs - lastUserSeekAtMs < USER_SEEK_AUTO_NEXT_BLOCK_MS
 
 /** Hard cap: never treat post-seek rebuffer as a dead server for longer than this. */
 internal const val USER_SEEK_REBUFFER_MAX_MS = 90_000L

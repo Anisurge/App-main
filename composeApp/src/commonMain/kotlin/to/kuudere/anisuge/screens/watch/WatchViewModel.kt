@@ -1026,10 +1026,12 @@ class WatchViewModel(
         val isMegaplay = apiSource.equals("megaplay", ignoreCase = true)
         val isNativeFlix = baseSource.equals("flix", ignoreCase = true)
         val isFlixIframe = baseSource.equals("flix-if", ignoreCase = true)
-        // Prefer expanded selectable type (sub vs dub rows), then targetLang / Settings defaultLang.
-        val isDub = legacyDub || when (selectable?.type ?: meta?.type) {
-            "sub" -> false
-            "dub" -> true
+        // Expanded selectable ids are authoritative: `base-dub` / type=dub always request dub
+        // streams. Never serve sub when the user picked a dub chip (debug: anikoto-m3-dub → lang=sub).
+        val isDub = when {
+            legacyDub -> true
+            selectable?.type == "dub" || meta?.type == "dub" -> true
+            selectable?.type == "sub" || meta?.type == "sub" -> false
             else -> {
                 val lang = currState.targetLang
                     ?: if (currState.defaultLang) "dub" else "sub"
@@ -1519,6 +1521,10 @@ class WatchViewModel(
                         introSkip = skipIntro ?: state.introSkip,
                         outroSkip = skipOutro ?: state.outroSkip,
                         serverFailoverStatus = failoverStatus,
+                        // Keep UI + progress in sync with the mirror that actually loaded
+                        // (auto failover may have moved off the user's first pick).
+                        currentServer = serverName,
+                        targetLang = streamLang,
                     )
                 }
 
@@ -2297,10 +2303,20 @@ class WatchViewModel(
 
         val resumePosition = lastPlaybackPositionSec.coerceAtLeast(state.savedWatchPosition)
         val keepCurrent = langServers.any { it.id.equals(state.currentServer, ignoreCase = true) }
-        val nextServer = if (keepCurrent) {
-            state.currentServer
-        } else {
-            langServers.firstOrNull()?.id ?: return
+        // Prefer the same provider in the other language (anikoto-m3 ↔ anikoto-m3-dub)
+        // instead of jumping to whatever is first in priority (often a dead dub mirror).
+        val currentBase = state.currentServer
+            .removeSuffix("-dub")
+            .removeSuffix(":dub")
+            .lowercase()
+        val sibling = langServers.firstOrNull { server ->
+            val base = server.id.removeSuffix("-dub").removeSuffix(":dub").lowercase()
+            base == currentBase
+        }?.id
+        val nextServer = when {
+            keepCurrent -> state.currentServer
+            sibling != null -> sibling
+            else -> langServers.firstOrNull()?.id ?: return
         }
 
         changeServerWithState(
@@ -2314,8 +2330,14 @@ class WatchViewModel(
 
     fun switchServer(serverId: String) {
         val state = _uiState.value
-        val targetAudioLang = state.targetLang
-            ?: if (com.r3ap3redit.anisurgex.extensions.isDubSelectableServerId(serverId)) "dub" else if (state.defaultLang) "dub" else "sub"
+        // Server chip encodes language (`*-dub` / `:dub`). Always align targetLang with the
+        // selected id so we never scrape the opposite section (black screen / wrong audio).
+        val targetAudioLang = when {
+            serverId.isAutoServer() ->
+                state.targetLang ?: if (state.defaultLang) "dub" else "sub"
+            isDubSelectableServerId(serverId) -> "dub"
+            else -> "sub"
+        }
         val resumePosition = lastPlaybackPositionSec.coerceAtLeast(state.savedWatchPosition)
         changeServerWithState(
             newServer = serverId,
@@ -2703,26 +2725,41 @@ class WatchViewModel(
 
     /**
      * Auto-next / natural EOF only — ignores mpv end-of-file from failed streams (Suzu token expiry, etc.).
+     *
+     * @param fromPlayerEof true when the player already confirmed natural end-of-file (onFinished).
+     *   Skips seek/surface cooldowns that would otherwise block auto-next after auto-skip outro
+     *   or a late fullscreen toggle.
      */
     fun tryAutoAdvanceToNextEpisode(
         positionSec: Double,
         durationSec: Double,
         peakPositionSec: Double = positionSec,
         lastUserSeekAtMs: Long = 0L,
+        fromPlayerEof: Boolean = false,
     ): Boolean {
         if (!_uiState.value.autoNext) return false
         if (_uiState.value.offlinePath != null) return false
         val now = kotlinx.datetime.Clock.System.now().toEpochMilliseconds()
-        if (now - lastPlaybackSurfaceChangeMs < 12_000L) return false
-        if (isWithinUserSeekCooldown(lastUserSeekAtMs, now)) return false
-        if (!watchedEnoughForAutoNext(positionSec, durationSec, peakPositionSec)) return false
         if (now - lastAutoEpisodeAdvanceMs < 8_000) return false
+        if (fromPlayerEof) {
+            // Player already classified this as natural EOF — only require a credible watch.
+            val peak = maxOf(positionSec, peakPositionSec)
+            if (peak < 20.0 && durationSec < 45.0) return false
+        } else {
+            // Mid-playback threshold path: guard against seek-to-end false positives.
+            if (now - lastPlaybackSurfaceChangeMs < 12_000L) return false
+            if (isWithinUserSeekAutoNextCooldown(lastUserSeekAtMs, now)) return false
+            if (!watchedEnoughForAutoNext(positionSec, durationSec, peakPositionSec)) return false
+        }
         val nextEp = _uiState.value.episodeData?.episodes
             ?.filter { it.number > _uiState.value.currentEpisodeNumber }
             ?.minByOrNull { it.number }
             ?: return false
         lastAutoEpisodeAdvanceMs = now
-        println("[WatchVM] auto-advance ep ${_uiState.value.currentEpisodeNumber} → ${nextEp.number} (pos=$positionSec dur=$durationSec)")
+        println(
+            "[WatchVM] auto-advance ep ${_uiState.value.currentEpisodeNumber} → ${nextEp.number} " +
+                "(pos=$positionSec dur=$durationSec peak=$peakPositionSec eof=$fromPlayerEof)",
+        )
         onEpisodeSelected(nextEp.number)
         return true
     }

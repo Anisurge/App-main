@@ -74,11 +74,22 @@ private fun applyAndroidEnhancements(context: android.content.Context, settings:
 private fun applyAndroidUtilities(settings: PlayerUtilitySettings) {
     val safe = settings.sanitized()
     val props = safe.mpvProperties(defaultBufferMb = 64).toMutableMap()
-    // Flix ASS references fonts that are never on-device. Unless the user customized
-    // subtitle style, force a known face so libass does not render empty boxes for
-    // missing Aver/Footlight/etc. Prefer CJK-capable system face when present.
-    if (!safe.usesCustomSubtitleStyle()) {
+    // IMPORTANT: do NOT use sub-ass-override=force by default.
+    // force replaces Style Fontname with sub-font (Roboto) and breaks Arabic/Thai/CJK
+    // tracks we rewrote to Noto Naskh Arabic / Noto Sans Thai / CJK.
+    // SubtitleUtils always rewrites ASS to an installed face — keep those Styles.
+    // "scale" still applies sub-scale / margins without stomping the face.
+    if (safe.usesCustomSubtitleStyle()) {
         props["sub-ass-override"] = "force"
+        val userFont = safe.subtitleFont
+        props["sub-font"] = when {
+            userFont.equals("sans-serif", ignoreCase = true) ||
+                userFont.equals("serif", ignoreCase = true) ||
+                userFont.isBlank() -> preferredAndroidSoftsubFont()
+            else -> userFont
+        }
+    } else {
+        props["sub-ass-override"] = "scale"
         props["sub-font"] = preferredAndroidSoftsubFont()
     }
     props.forEach { (property, value) ->
@@ -87,21 +98,13 @@ private fun applyAndroidUtilities(settings: PlayerUtilitySettings) {
     }
 }
 
-/** Family name that matches a real file we put on sub-fonts-dir (CJK first, then serif). */
+/**
+ * Family of the real TTF SubtitleFontsBootstrap put on sub-fonts-dir (Roboto preferred).
+ * Must match ASS Style Fontname after AssSoftsubSimplify.
+ */
 private fun preferredAndroidSoftsubFont(): String {
-    val fontsDir = runCatching {
-        File(androidAppContext.filesDir, "sub-fonts")
-    }.getOrNull()
-    val hasCjk = fontsDir?.list()?.any {
-        it.contains("CJK", ignoreCase = true) || it.contains("Fallback", ignoreCase = true)
-    } == true
-    // DroidSansFallback / Noto Sans CJK cover JP signs; Noto Serif is latin dialogue only.
-    return when {
-        fontsDir?.list()?.any { it.contains("DroidSansFallback", ignoreCase = true) } == true ->
-            "Droid Sans Fallback"
-        hasCjk -> "Noto Sans CJK JP"
-        else -> com.r3ap3redit.anisurgex.utils.AssFontNormalize.DEFAULT_FONT_FAMILY
-    }
+    val boot = com.r3ap3redit.anisurgex.utils.SubtitleFontsBootstrap.primaryFamily
+    return boot.ifBlank { com.r3ap3redit.anisurgex.utils.AssFontNormalize.DEFAULT_FONT_FAMILY }
 }
 
 /**
@@ -737,9 +740,10 @@ actual fun VideoPlayerSurface(
         MPVLib.setOptionString("sub-fonts-dir", defaultFontsDir)
         MPVLib.setOptionString("sub-font-provider", "none")
         MPVLib.setOptionString("sub-ass", "yes")
-        // force + CJK-capable face: missing fansub faces never tofu (AssFontNormalize rewrites Styles too).
+        // scale (not force): ASS Style Fontname from SubtitleUtils wins (Arabic→Noto Naskh,
+        // Thai→Noto Sans Thai, else Roboto). force+Roboto was why Arabic still boxed.
         val softsubFont = preferredAndroidSoftsubFont()
-        MPVLib.setOptionString("sub-ass-override", "force")
+        MPVLib.setOptionString("sub-ass-override", "scale")
         MPVLib.setOptionString("sub-font", softsubFont)
         MPVLib.setOptionString("sub-scale", (state.config.subtitleSize / 100.0).toString())
 
@@ -1013,14 +1017,16 @@ actual fun VideoPlayerSurface(
                             state.position = pos
                             state.duration = dur
                             val stableDuration = maxOf(dur, state.peakPlaybackDuration)
-                            // Natural EOF: position must be within 2.0s of the end, AND the user's peak
-                            // playback position must have been within 90s of the end (guards against Anitaku
-                            // HLS pre-buffering through EOF while playback is still mid-episode).
-                            val naturalEnd = stableDuration >= 45.0 && pos >= 20.0 &&
-                                pos >= stableDuration - 2.0 &&
+                            val effectivePos = maxOf(pos, state.peakPlaybackPosition)
+                            // Natural EOF: within a few seconds of the end (HLS often stops short of
+                            // duration), AND peak was near the end (guards Anitaku mid-episode prebuffer).
+                            val naturalEnd = stableDuration >= 45.0 && effectivePos >= 20.0 &&
+                                effectivePos >= stableDuration - 5.0 &&
                                 state.peakPlaybackPosition >= stableDuration - 90.0
                             if (naturalEnd) {
                                 state.error = null
+                                // Snap reported position so auto-next sees a clear end.
+                                if (pos < state.peakPlaybackPosition) state.position = state.peakPlaybackPosition
                                 if (!state.config.loop) currentOnFinished?.invoke()
                             } else if (state.isBuffering || isSeeking.value) {
                                 println("[VideoPlayerSurface] END_FILE during buffer/seek ignored (pos=$pos dur=$dur)")
@@ -1504,12 +1510,16 @@ private fun subAddExternal(
         false
     }
     if (url.startsWith("http://") || url.startsWith("https://")) {
+        // Always download+rewrite text softsubs locally. Remote .ass keeps Impress BT /
+        // Helvetica Rounded Style lines → empty boxes under sub-font-provider=none.
         if (preferLocalText) {
             val localPath = com.r3ap3redit.anisurgex.utils.SubtitleUtils.prepareSubtitle(url, headers)
             if (localPath != null && cmd(localPath)) {
                 Log.i(SUB_TAG, "sub-add cached text [$flag] title=$safeTitle $localPath")
                 return true
             }
+            Log.w(SUB_TAG, "prepareSubtitle failed for text sub title=$safeTitle — not adding raw remote ASS")
+            return false
         }
         return try {
             if (cmd(url)) {

@@ -57,7 +57,7 @@ object SubtitleUtils {
                 // specialty fonts (Hiroshige/Aver/…) are missing from the host.
                 SubtitleFormat.ASS -> AssSoftsubSimplify.forMobilePlayer(
                     content,
-                    fontFamily = "Noto Sans CJK JP",
+                    fontFamily = AssFontNormalize.familyForContent(content),
                 )
                 SubtitleFormat.SRT -> srtToAss(content)
                 SubtitleFormat.VTT -> vttToAss(content)
@@ -92,9 +92,9 @@ object SubtitleUtils {
         val ua = headers?.entries?.firstOrNull { it.key.equals("User-Agent", ignoreCase = true) }?.value
             ?: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
         conn.setRequestProperty("User-Agent", ua)
-        // lostproject / mewstream softsubs require stream Referer (megaplay.buzz). Do not invent Origin.
+        // lostproject / mewstream softsubs require megaplay Referer (force — other hosts 403 VTT).
         var referer = headers?.entries?.firstOrNull { it.key.equals("Referer", ignoreCase = true) }?.value
-        if (referer.isNullOrBlank() && url.contains("lostproject", ignoreCase = true)) {
+        if (url.contains("lostproject", ignoreCase = true)) {
             referer = "https://megaplay.buzz/"
         }
         referer?.let { conn.setRequestProperty("Referer", it) }
@@ -113,7 +113,7 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Default,Noto Serif,52,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2.5,1.5,2,80,80,40,1
+Style: Default,Roboto,52,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2.5,1.5,2,80,80,40,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text

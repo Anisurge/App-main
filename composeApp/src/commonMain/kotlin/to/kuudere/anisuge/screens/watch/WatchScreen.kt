@@ -1564,23 +1564,6 @@ private fun AndroidWatchPageLayout(
                         )
                     }
 
-                    if (isWebBasedServer(uiState.currentServer)) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 4.dp)
-                                .background(Color(0x33_FFB74D), RoundedCornerShape(6.dp))
-                                .padding(horizontal = 12.dp, vertical = 6.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                "For better performance in this server, please download and watch",
-                                color = Color(0xFF_FFB74D),
-                                fontSize = 12.sp,
-                            )
-                        }
-                    }
-
                     EpisodeListContent(
                         uiState = uiState,
                         viewModel = viewModel,
@@ -3241,6 +3224,7 @@ fun WatchVideoPlayer(
                                 completeDur,
                                 maxOf(embedPlayerState.peakPlaybackPosition, completePos),
                                 embedPlayerState.lastUserSeekAtMs,
+                                fromPlayerEof = true,
                             )
                         }
                     },
@@ -4179,17 +4163,24 @@ fun WatchVideoPlayer(
 
             LaunchedEffect(playerState.position, playerState.duration, playerState.isPlaying, playerState.isBuffering, playerState.lastUserSeekAtMs) {
                 if (playerState.duration <= 0) return@LaunchedEffect
-                // Must be actively playing — not buffering. Anitaku HLS can push position to
-                // near-duration during a buffer stall at the end, which would falsely trigger auto-next.
-                if (!playerState.isPlaying || playerState.isBuffering || playerState.isPaused) return@LaunchedEffect
-                val now = Clock.System.now().toEpochMilliseconds()
-                if (isWithinUserSeekCooldown(playerState.lastUserSeekAtMs, now)) return@LaunchedEffect
+                // Prefer active playback. At true EOF HLS often buffers while isPlaying flips false —
+                // still allow advance when peak/position prove we reached the end.
                 val pos = playerState.position
                 val dur = maxOf(playerState.duration, playerState.peakPlaybackDuration)
+                val atNaturalEnd = watchedEnoughForAutoNext(pos, dur, playerState.peakPlaybackPosition)
+                if (!atNaturalEnd) {
+                    // Mid-episode: only advance while actively playing (not buffer-stalled near end).
+                    if (!playerState.isPlaying || playerState.isBuffering || playerState.isPaused) {
+                        return@LaunchedEffect
+                    }
+                } else if (playerState.isPaused) {
+                    // User paused at the end / credits — do not force next.
+                    return@LaunchedEffect
+                }
+                val now = Clock.System.now().toEpochMilliseconds()
+                if (isWithinUserSeekAutoNextCooldown(playerState.lastUserSeekAtMs, now)) return@LaunchedEffect
 
-                if (playerState.hasNextEpisode &&
-                    watchedEnoughForAutoNext(pos, dur, playerState.peakPlaybackPosition)
-                ) {
+                if (playerState.hasNextEpisode && atNaturalEnd) {
                     if (viewModel.tryAutoAdvanceToNextEpisode(
                             pos,
                             dur,
@@ -4549,11 +4540,14 @@ fun WatchVideoPlayer(
                                 if (currentAudioLabel.contains("eng")) "dub" else "sub",
                             )
                         } else {
+                            val endPos = maxOf(playerState.position, playerState.peakPlaybackPosition)
+                            val endDur = maxOf(playerState.duration, playerState.peakPlaybackDuration)
                             viewModel.tryAutoAdvanceToNextEpisode(
-                                playerState.position,
-                                maxOf(playerState.duration, playerState.peakPlaybackDuration),
+                                endPos,
+                                endDur,
                                 playerState.peakPlaybackPosition,
                                 playerState.lastUserSeekAtMs,
+                                fromPlayerEof = true,
                             )
                         }
                     }
@@ -5046,14 +5040,6 @@ fun WatchVideoPlayer(
             }
         }
     }
-}
-
-private fun isWebBasedServer(serverId: String?): Boolean {
-    return serverId?.let { id ->
-        id.equals("anikoto-m3", ignoreCase = true) ||
-            id.equals("aniko-sc", ignoreCase = true) ||
-            (id.startsWith("ext:", ignoreCase = true) && id.contains("anokoto", ignoreCase = true))
-    } ?: false
 }
 
 private fun shouldUseLocalStreamProxy(

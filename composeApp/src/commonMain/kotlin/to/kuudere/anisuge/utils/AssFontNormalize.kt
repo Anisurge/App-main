@@ -3,23 +3,58 @@ package com.r3ap3redit.anisurgex.utils
 /**
  * Rewrite ASS Style Fontname / `\fn` tags so libass never asks for missing fansub faces.
  *
- * Flix packs reference Aver, Footlight, FOT-*, Masqualero, etc. without shipping fonts.
- * On Android, even "Noto Sans CJK JP" is unreliable as a family name against TTC collections
- * in mpv's `sub-font-provider=none` mode — so we force every face onto a single simple name
- * that matches a real TTF we install as [DEFAULT_FONT_FAMILY] (see SubtitleFontsBootstrap).
+ * Real flix API packs use Impress BT, Helvetica Rounded, Gandhi Sans, etc. without shipping
+ * fonts. On Android mpv with `sub-font-provider=none`, only fonts on [sub-fonts-dir] resolve.
+ * We force every face onto [DEFAULT_FONT_FAMILY] ("Roboto") which matches the TTF
+ * SubtitleFontsBootstrap installs (Roboto is on virtually every Android device).
  */
 object AssFontNormalize {
-    /** Must match the family name inside the TTF we install as the softsub face. */
-    const val DEFAULT_FONT_FAMILY = "Noto Serif"
+    /**
+     * Must match the family name inside the primary TTF we install.
+     * Roboto > Noto Serif: Roboto is always present on Android; Noto Serif often is not.
+     */
+    const val DEFAULT_FONT_FAMILY = "Roboto"
+
+    /** Installed via SubtitleFontsBootstrap from /system/fonts. */
+    const val ARABIC_FONT_FAMILY = "Noto Naskh Arabic"
+    const val THAI_FONT_FAMILY = "Noto Sans Thai"
+    const val CJK_FONT_FAMILY = "Noto Sans CJK JP"
 
     /**
-     * @param forceAll when true, rewrite *every* face (including Noto Serif) onto [fallback]
+     * Pick a real installed face for the dominant script in [text].
+     * Roboto has Latin/Cyrillic but **no Arabic/Thai**; CJK subfont has no Arabic either —
+     * adb showed Glyph 0x627… missing for Arabic flix tracks (Tomb Raider King).
+     */
+    fun familyForContent(text: String, latinFallback: String = DEFAULT_FONT_FAMILY): String {
+        var arabic = 0
+        var thai = 0
+        var cjk = 0
+        for (ch in text) {
+            val c = ch.code
+            when {
+                c in 0x0600..0x06FF || c in 0x0750..0x077F || c in 0x08A0..0x08FF ||
+                    c in 0xFB50..0xFDFF || c in 0xFE70..0xFEFF -> arabic++
+                c in 0x0E00..0x0E7F -> thai++
+                c in 0x3040..0x30FF || c in 0x3400..0x4DBF || c in 0x4E00..0x9FFF ||
+                    c in 0xAC00..0xD7AF -> cjk++
+            }
+        }
+        // Need a clear majority of non-Latin script; avoid flipping on a single sign.
+        return when {
+            arabic >= 12 && arabic >= thai && arabic >= cjk -> ARABIC_FONT_FAMILY
+            thai >= 12 && thai >= cjk -> THAI_FONT_FAMILY
+            cjk >= 12 -> CJK_FONT_FAMILY
+            else -> latinFallback
+        }
+    }
+
+    /**
+     * @param forceAll when true, rewrite *every* face onto [fallback]
      * so only one installed font is required. Default true for max reliability on Android.
-     * Prefer a CJK-capable [fallback] (e.g. "Noto Sans CJK JP") so Japanese signs aren't tofu.
      */
     fun forDevice(
         ass: String,
-        fallback: String = "Noto Sans CJK JP",
+        fallback: String = DEFAULT_FONT_FAMILY,
         forceAll: Boolean = true,
     ): String {
         fun mapFont(raw: String): String {
@@ -27,9 +62,9 @@ object AssFontNormalize {
             if (name.isEmpty()) return fallback
             if (forceAll) return fallback
             val lower = name.lowercase()
-            if (lower.startsWith("noto serif") ||
+            if (lower.startsWith("roboto") ||
+                lower.startsWith("noto serif") ||
                 lower.startsWith("noto sans") ||
-                lower.startsWith("roboto") ||
                 lower.startsWith("droid") ||
                 lower == "arial" ||
                 lower == "sans-serif" ||

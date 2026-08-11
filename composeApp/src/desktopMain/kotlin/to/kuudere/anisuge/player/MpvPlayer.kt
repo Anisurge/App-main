@@ -1,5 +1,6 @@
 package com.r3ap3redit.anisurgex.player
 
+import com.r3ap3redit.anisurgex.utils.AssFontNormalize
 import com.sun.jna.Library
 import com.sun.jna.Pointer
 import kotlinx.coroutines.CoroutineScope
@@ -344,11 +345,12 @@ internal class MpvPlayer(
         if (config.fontsDir != null) {
             mpv.mpv_set_option_string(handle, "sub-fonts-dir", config.fontsDir)
         }
-        // auto: DirectWrite (Windows) / fontconfig (Linux) so system Noto CJK/serif resolve
-        // for flix fansub ASS (Noto Serif, Aver, etc.). API-downloaded fonts still use sub-fonts-dir.
+        // auto: system fonts. ASS is rewritten with a script-aware face in SubtitleUtils.
+        // scale (not force): keep Style Fontname so Arabic→Noto Naskh etc. still apply.
         mpv.mpv_set_option_string(handle, "sub-font-provider", "auto")
         mpv.mpv_set_option_string(handle, "sub-ass", "yes")
         mpv.mpv_set_option_string(handle, "sub-ass-override", "scale")
+        mpv.mpv_set_option_string(handle, "sub-font", AssFontNormalize.DEFAULT_FONT_FAMILY)
         mpv.mpv_set_option_string(handle, "sub-scale", (config.subtitleSize / 100.0).toString())
 
         // UI: We disabled mpv's built-in OSC because we now render the
@@ -731,9 +733,13 @@ internal class MpvPlayer(
                                             )
                                         }
                                     }
-                                    dur >= 45.0 && pos >= 20.0 && pos >= dur - 2.5 && state.peakPlaybackPosition >= (dur - 15.0).coerceAtLeast(30.0) -> {
+                                    dur >= 45.0 &&
+                                        maxOf(pos, state.peakPlaybackPosition) >= 20.0 &&
+                                        maxOf(pos, state.peakPlaybackPosition) >= dur - 5.0 &&
+                                        state.peakPlaybackPosition >= (dur - 90.0).coerceAtLeast(30.0) -> {
                                         // Natural end of episode — user actually watched near the end
                                         state.error = null
+                                        if (pos < state.peakPlaybackPosition) state.position = state.peakPlaybackPosition
                                         if (!config.loop) onFinished?.invoke()
                                     }
                                     dur <= 0.0 && pos <= 0.5 -> {
