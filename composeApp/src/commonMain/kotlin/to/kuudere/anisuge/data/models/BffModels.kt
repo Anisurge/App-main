@@ -134,11 +134,17 @@ data class BffDiscordIntegration(
 
 fun BffPublicUser.toUserProfile(): UserProfile {
     val ago = (profileExtra?.get("ago") as? JsonPrimitive)?.contentOrNull
-    val isPremium = (profileExtra?.get("isPremium") as? JsonPrimitive)?.booleanOrNull == true
     val resolvedPremiumPlan = premiumPlan
         ?: (profileExtra?.get("premiumPlan") as? JsonPrimitive)?.contentOrNull
     val resolvedPremiumExpiresAt = premiumExpiresAt
         ?: (profileExtra?.get("premiumExpiresAt") as? JsonPrimitive)?.contentOrNull
+    val isPremiumFlag = (profileExtra?.get("isPremium") as? JsonPrimitive)?.booleanOrNull == true
+    val isPremiumFromExpiry = runCatching {
+        val exp = resolvedPremiumExpiresAt?.trim()?.takeIf { it.isNotEmpty() } ?: return@runCatching false
+        kotlinx.datetime.Instant.parse(exp).toEpochMilliseconds() >
+            kotlinx.datetime.Clock.System.now().toEpochMilliseconds()
+    }.getOrDefault(false)
+    val isPremium = isPremiumFlag || isPremiumFromExpiry
     val animatedPfpUnlocked =
         (profileExtra?.get("animatedPfpUnlocked") as? JsonPrimitive)?.booleanOrNull == true
     val mp4PfpUnlocked =

@@ -149,6 +149,19 @@ data class UserProfile(
 ) {
     val effectiveId: String? get() = id ?: userId
     val effectiveAvatar: String? get() = pfp ?: avatar
+
+    /**
+     * True if BFF says premium or [premiumExpiresAt] is still in the future.
+     * Used by the temporary pre-release premium-only login gate.
+     */
+    fun hasActivePremium(): Boolean {
+        if (isPremium) return true
+        val exp = premiumExpiresAt?.trim()?.takeIf { it.isNotEmpty() } ?: return false
+        return runCatching {
+            val ms = kotlinx.datetime.Instant.parse(exp).toEpochMilliseconds()
+            ms > kotlinx.datetime.Clock.System.now().toEpochMilliseconds()
+        }.getOrDefault(false)
+    }
 }
 
 @Serializable

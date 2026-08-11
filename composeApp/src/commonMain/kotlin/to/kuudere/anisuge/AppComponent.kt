@@ -26,6 +26,17 @@ import com.r3ap3redit.anisurgex.data.services.SearchService
 
 object AppComponent {
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    /**
+     * TEMP / pre-release only: only Premium accounts may stay signed in.
+     *
+     * **REMOVE / set false for the real public release.**
+     * When true:
+     * - Login / signup / 2FA that yields a non-premium profile is rejected and session cleared
+     * - Existing sessions on upgrade/install are logged out after `/me` if not premium
+     */
+    const val REQUIRE_PREMIUM_LOGIN: Boolean = true
+
     /** Project-R catalog, social, notifications, settings writes. */
     const val PROJECT_R_BASE_URL = "https://api.reanime.to/api/v1"
     @Deprecated("Use PROJECT_R_BASE_URL", ReplaceWith("PROJECT_R_BASE_URL"))
