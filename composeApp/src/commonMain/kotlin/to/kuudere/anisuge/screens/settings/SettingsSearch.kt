@@ -16,6 +16,7 @@ val SETTINGS_SEARCH_ENTRIES = listOf(
     SettingsSearchEntry("autonext", "Auto next episode", "Preferences", listOf("playback", "next"), SettingsTab.Preferences),
     SettingsSearchEntry("skip-intro", "Skip intro", "Preferences", listOf("opening", "aniskip"), SettingsTab.Preferences),
     SettingsSearchEntry("skip-outro", "Skip outro", "Preferences", listOf("ending", "credits"), SettingsTab.Preferences),
+    SettingsSearchEntry("include-hentai", "Include Hentai", "Preferences", listOf("nsfw", "adult", "18+", "hentai", "hanime"), SettingsTab.Preferences),
     SettingsSearchEntry("audio-language", "Default audio language", "Preferences", listOf("dub", "sub"), SettingsTab.Preferences),
     SettingsSearchEntry("subtitle-size", "Subtitle size", "Preferences", listOf("captions", "text"), SettingsTab.Preferences),
     SettingsSearchEntry("player-enhancements", "Player enhancements", "Preferences", listOf("anime4k", "shader", "brightness", "contrast"), SettingsTab.Preferences),

@@ -28,6 +28,8 @@ class SearchService(
         studio: String? = null,
         watchlist: String? = null,
         facets: Boolean? = null,
+        /** When true, catalog search includes adult/hentai titles (`include_adult=true`). */
+        includeAdult: Boolean = false,
     ): SearchResponse? {
         val stored = sessionStore.get()
         val response = httpClient.get("${AppComponent.PROJECT_R_BASE_URL}/search") {
@@ -46,6 +48,7 @@ class SearchService(
             studio?.let { parameter("studio", it) }
             watchlist?.let { parameter("watchlist", it) }
             facets?.let { parameter("facets", it) }
+            if (includeAdult) parameter("include_adult", true)
             if (stored != null) header("Authorization", "Bearer ${stored.token}")
         }
         return response.body<SearchResponse>()

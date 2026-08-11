@@ -32,6 +32,7 @@ import com.r3ap3redit.anisurgex.data.models.StorageInfo
 import com.r3ap3redit.anisurgex.data.models.UserSettings
 import com.r3ap3redit.anisurgex.data.models.AnimeItem
 import com.r3ap3redit.anisurgex.data.models.collapseToBaseServerPriority
+import com.r3ap3redit.anisurgex.data.models.isHentaiServer
 import com.r3ap3redit.anisurgex.data.repository.ServerRepository
 import com.r3ap3redit.anisurgex.data.services.CommunityService
 import com.r3ap3redit.anisurgex.data.services.SettingsService
@@ -116,6 +117,8 @@ data class SettingsUiState(
     val appLocale: AppLocale = AppLocale.default,
     val preferRomajiAnimeTitles: Boolean = false,
     val showFullAnimeTitles: Boolean = false,
+    /** Preferences → Include Hentai (local only; not synced as playback prefs). */
+    val includeHentai: Boolean = false,
     val themeId: AppThemeId = AppThemeId.Default,
     val uiStyle: AppUiStyle = AppUiStyle.Anisurge,
     val legacyScheduleUi: Boolean = false,
@@ -477,7 +480,16 @@ class SettingsViewModel(
             }
         }
         viewModelScope.launch {
-            serverRepository.servers.collect { servers ->
+            kotlinx.coroutines.flow.combine(
+                serverRepository.servers,
+                settingsStore.includeHentaiFlow,
+            ) { servers, includeHentai ->
+                if (includeHentai) {
+                    servers
+                } else {
+                    servers.filterNot { it.isHentaiServer() }
+                }
+            }.collect { servers ->
                 _uiState.update { it.copy(availableServers = servers) }
             }
         }
@@ -597,6 +609,11 @@ class SettingsViewModel(
         viewModelScope.launch {
             settingsStore.showFullAnimeTitlesFlow.collect { v ->
                 _uiState.update { it.copy(showFullAnimeTitles = v) }
+            }
+        }
+        viewModelScope.launch {
+            settingsStore.includeHentaiFlow.collect { v ->
+                _uiState.update { it.copy(includeHentai = v) }
             }
         }
         viewModelScope.launch {
@@ -1459,6 +1476,10 @@ class SettingsViewModel(
 
     fun setShowFullAnimeTitles(enabled: Boolean) {
         viewModelScope.launch { settingsStore.setShowFullAnimeTitles(enabled) }
+    }
+
+    fun setIncludeHentai(enabled: Boolean) {
+        viewModelScope.launch { settingsStore.setIncludeHentai(enabled) }
     }
 
     fun setThemeId(themeId: AppThemeId) {

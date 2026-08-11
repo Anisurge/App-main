@@ -280,7 +280,9 @@ fun App(
                 AppComponent.searchService,
             )
         }
-        val searchVm = remember { SearchViewModel(AppComponent.searchService) }
+        val searchVm = remember {
+            SearchViewModel(AppComponent.searchService, AppComponent.settingsStore)
+        }
         val infoVm = remember {
             AnimeInfoViewModel(
                 AppComponent.infoService,

@@ -59,6 +59,8 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         val APP_LOCALE_KEY = stringPreferencesKey("app_locale")
         val PREFER_ROMAJI_ANIME_TITLES_KEY = booleanPreferencesKey("prefer_romaji_anime_titles")
         val SHOW_FULL_ANIME_TITLES_KEY = booleanPreferencesKey("show_full_anime_titles")
+        /** When true: search uses include_adult=true; adult titles unlock hentai-named stream servers. */
+        val INCLUDE_HENTAI_KEY = booleanPreferencesKey("include_hentai")
         val VIDEO_SCALE_MODE_KEY = stringPreferencesKey("video_scale_mode")
         val THEME_ID_KEY = stringPreferencesKey("theme_id")
         val UI_STYLE_KEY = stringPreferencesKey("ui_style")
@@ -134,6 +136,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
     val appLocaleFlow: Flow<String> = prefsData.map { it[APP_LOCALE_KEY] ?: "en" }
     val preferRomajiAnimeTitlesFlow: Flow<Boolean> = prefsData.map { it[PREFER_ROMAJI_ANIME_TITLES_KEY] ?: false }
     val showFullAnimeTitlesFlow: Flow<Boolean> = prefsData.map { it[SHOW_FULL_ANIME_TITLES_KEY] ?: false }
+    val includeHentaiFlow: Flow<Boolean> = prefsData.map { it[INCLUDE_HENTAI_KEY] ?: false }
     val videoScaleModeFlow: Flow<String> = prefsData.map { preferences ->
         preferences[VIDEO_SCALE_MODE_KEY]?.takeIf { it == "Fit" || it == "Zoom" || it == "Stretch" } ?: "Fit"
     }
@@ -443,6 +446,10 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
 
     suspend fun setShowFullAnimeTitles(enabled: Boolean) {
         dataStore.edit { it[SHOW_FULL_ANIME_TITLES_KEY] = enabled }
+    }
+
+    suspend fun setIncludeHentai(enabled: Boolean) {
+        dataStore.edit { it[INCLUDE_HENTAI_KEY] = enabled }
     }
 
     suspend fun setVideoScaleMode(mode: String) {

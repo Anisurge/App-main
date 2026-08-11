@@ -1305,7 +1305,7 @@ private fun FilterSelectChip(
 // ─── Filter Constants ───────────────────────────────────────────────────────
 val KUUDERE_GENRES = listOf(
     "Action", "Adventure", "Comedy", "Drama", "Ecchi", "Fantasy",
-    "Horror", "Mahou Shoujo", "Mecha", "Music", "Mystery",
+    "Hentai", "Horror", "Mahou Shoujo", "Mecha", "Music", "Mystery",
     "Psychological", "Romance", "Sci-Fi", "Slice of Life",
     "Sports", "Supernatural", "Suspense", "Thriller"
 )

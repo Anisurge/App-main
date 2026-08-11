@@ -26,7 +26,10 @@ import com.r3ap3redit.anisurgex.data.models.StreamingData
 import com.r3ap3redit.anisurgex.data.models.WatchInfoResponse
 import com.r3ap3redit.anisurgex.data.models.expandForSelection
 import com.r3ap3redit.anisurgex.data.models.excludingUnsupportedPlatformServers
+import com.r3ap3redit.anisurgex.data.models.filterForHentaiPreference
+import com.r3ap3redit.anisurgex.data.models.filterIdsForHentaiPreference
 import com.r3ap3redit.anisurgex.data.models.hidesServer
+import com.r3ap3redit.anisurgex.data.models.isHentaiServer
 import com.r3ap3redit.anisurgex.data.models.orderSelectableServerIds
 import com.r3ap3redit.anisurgex.data.models.SubtitleData
 import com.r3ap3redit.anisurgex.data.models.SourceData
@@ -119,6 +122,10 @@ data class WatchUiState(
     val berriesToast: String? = null,
     val reportSnackbar: String? = null,
     val servers: List<ServerInfo> = emptyList(),
+    /** Preferences → Include Hentai. */
+    val includeHentai: Boolean = false,
+    /** Current title is adult (is_adult / Hentai genre). */
+    val isAdultContent: Boolean = false,
     /** Server IDs that returned no streams for this specific episode (catalog miss — not playback failure). */
     val noStreamServersThisEpisode: Set<String> = emptySet(),
     /**
@@ -146,7 +153,9 @@ data class WatchUiState(
      */
     val visibleServers: List<ServerInfo>
         get() {
-            val real = servers.filterNot { it.isAutoServer() }
+            val real = servers
+                .filterNot { it.isAutoServer() }
+                .filterForHentaiPreference(includeHentai, isAdultContent)
             return listOf(AUTO_SERVER_INFO) + real
         }
 
@@ -231,6 +240,11 @@ class WatchViewModel(
         viewModelScope.launch { settingsStore.autoSkipIntroFlow.collect { v -> _uiState.update { it.copy(autoSkipIntro = v) } } }
         viewModelScope.launch { settingsStore.autoSkipOutroFlow.collect { v -> _uiState.update { it.copy(autoSkipOutro = v) } } }
         viewModelScope.launch { settingsStore.defaultLangFlow.collect { v -> _uiState.update { it.copy(defaultLang = v) } } }
+        viewModelScope.launch {
+            settingsStore.includeHentaiFlow.collect { v ->
+                _uiState.update { it.copy(includeHentai = v) }
+            }
+        }
         viewModelScope.launch { settingsStore.syncPercentageFlow.collect { v -> _uiState.update { it.copy(syncPercentage = v) } } }
         viewModelScope.launch { settingsStore.subtitleSizeFlow.collect { v -> _uiState.update { it.copy(subtitleSize = v) } } }
         viewModelScope.launch { settingsStore.videoScaleModeFlow.collect { v -> _uiState.update { it.copy(videoScaleMode = v) } } }
@@ -325,6 +339,7 @@ class WatchViewModel(
             it.copy(
                 animeId = animeId,
                 currentEpisodeNumber = episodeNumber,
+                isAdultContent = if (newAnime) false else it.isAdultContent,
                 isLoading = true,
                 isLoadingVideo = offlinePath == null,
                 loadingMessage = when {
@@ -609,6 +624,17 @@ class WatchViewModel(
         if (_uiState.value.defaultLang != storedDefaultLang) {
             _uiState.update { it.copy(defaultLang = storedDefaultLang) }
         }
+        val storedIncludeHentai =
+            runCatching { settingsStore.includeHentaiFlow.first() }.getOrDefault(_uiState.value.includeHentai)
+        // Resolve adult flag before server pick so hentai-only mirrors apply on first stream.
+        val isAdult = resolveIsAdultContent(currentAnimeId)
+        _uiState.update {
+            it.copy(
+                defaultLang = storedDefaultLang,
+                includeHentai = storedIncludeHentai,
+                isAdultContent = isAdult,
+            )
+        }
 
         val (streamLang, streamServer) = pickStreamServer(reqServer, reqLang)
 
@@ -788,6 +814,40 @@ class WatchViewModel(
         }
     }
 
+    /** Adult title if AniList is_adult or genres include Hentai. */
+    private suspend fun resolveIsAdultContent(animeId: String): Boolean {
+        if (animeId.isBlank()) return false
+        val details = runCatching {
+            infoService.getAnimeDetails(animeId, includeEpisodes = false)
+        }.getOrNull() ?: return false
+        if (details.isAdult) return true
+        return details.genres.any { it.equals("Hentai", ignoreCase = true) }
+    }
+
+    /** True when this selectable/source id is a hentai catalog row (id or label contains "hentai"). */
+    private fun isHentaiSourceId(serverId: String): Boolean {
+        val lower = serverId.lowercase()
+        if (lower.contains("hentai")) return true
+        val base = lower.removeSuffix("-dub").removeSuffix(":dub")
+        val info = serverRepository.getServerById(base)
+            ?: serverRepository.getSelectableServerInfo(serverId)
+            ?: serverRepository.getServerById(serverId)
+        return info?.isHentaiServer() == true
+    }
+
+    /**
+     * Stream priority with hentai preference applied:
+     * adult + includeHentai → only hentai-named servers; else exclude them.
+     */
+    private fun contentAwarePriority(): List<String> {
+        val state = _uiState.value
+        return serverRepository.getFallbackPriority().filterIdsForHentaiPreference(
+            includeHentai = state.includeHentai,
+            isAdultContent = state.isAdultContent,
+            isHentaiId = { isHentaiSourceId(it) },
+        )
+    }
+
     private fun pickStreamServer(reqServer: String?, reqLang: String?): Pair<String, String> {
         val state = _uiState.value
         val preferenceIfUnset = if (state.defaultLang) "dub" else "sub"
@@ -795,7 +855,7 @@ class WatchViewModel(
 
         fun fallbackServerForLang(lang: String): String {
             val available = state.availableStreamServersThisEpisode
-            val priority = serverRepository.getFallbackPriority()
+            val priority = contentAwarePriority()
             // Prefer probed-available mirrors first (Auto mode parallel probe).
             if (available.isNotEmpty()) {
                 for (id in priority) {
@@ -820,7 +880,8 @@ class WatchViewModel(
                     }
                 }
             }
-            return priority.firstOrNull { !it.isAutoServer() } ?: "flix"
+            return priority.firstOrNull { !it.isAutoServer() }
+                ?: if (state.includeHentai && state.isAdultContent) "hanime" else "flix"
         }
 
         if (reqServer != null) {
@@ -1575,7 +1636,7 @@ class WatchViewModel(
         }
         println("[WatchVM] Auto: parallel probe anilistId=$anilistId ep=$episodeNum lang=$lang")
 
-        val priority = serverRepository.getFallbackPriority()
+        val priority = contentAwarePriority()
             .map { it.lowercase() }
             .filter { it.isNotBlank() && !it.isAutoServer() }
             .distinct()
@@ -1682,7 +1743,7 @@ class WatchViewModel(
         if (anilistId <= 0 || episodeNumber <= 0) return
         serverProbeJob?.cancel()
         serverProbeJob = viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-            val allServers = serverRepository.getFallbackPriority()
+            val allServers = contentAwarePriority()
             val alreadyKnown = _uiState.value.noStreamServersThisEpisode
             val currentBase = skipServer.lowercase().removeSuffix("-dub").removeSuffix(":dub")
             val toProbe = allServers
@@ -2229,7 +2290,9 @@ class WatchViewModel(
             else -> !com.r3ap3redit.anisurgex.extensions.isDubSelectableServerId(serverId)
         }
 
-        val langServers = state.servers.filter { inLangBucket(it.id, normalized) }
+        val langServers = state.servers
+            .filterForHentaiPreference(state.includeHentai, state.isAdultContent)
+            .filter { inLangBucket(it.id, normalized) }
         if (langServers.isEmpty()) return
 
         val resumePosition = lastPlaybackPositionSec.coerceAtLeast(state.savedWatchPosition)
@@ -2456,7 +2519,7 @@ class WatchViewModel(
         val failedSources = failedAutoServersThisEpisode.map { scrapeKey(it) }.toSet()
         val available = state.availableStreamServersThisEpisode
 
-        val next = serverRepository.getFallbackPriority()
+        val next = contentAwarePriority()
             .asSequence()
             .map { it.lowercase() }
             .filter { it.isNotBlank() && !it.isAutoServer() }
@@ -2472,7 +2535,7 @@ class WatchViewModel(
             }
             .firstOrNull()
             // If probe set is stale/empty, still walk priority.
-            ?: serverRepository.getFallbackPriority()
+            ?: contentAwarePriority()
                 .asSequence()
                 .map { it.lowercase() }
                 .filter { it.isNotBlank() && !it.isAutoServer() }
@@ -2607,7 +2670,9 @@ class WatchViewModel(
      * Get the list of available server IDs for UI display
      */
     fun getAvailableServers(): List<ServerInfo> {
+        val state = _uiState.value
         return serverRepository.getAvailableServers()
+            .filterForHentaiPreference(state.includeHentai, state.isAdultContent)
     }
 
     /**

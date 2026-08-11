@@ -2416,6 +2416,7 @@ private fun MobileSettingsDetail(
                         onAutoNextChange = viewModel::setAutoNext,
                         onSkipIntroChange = viewModel::setSkipIntro,
                         onSkipOutroChange = viewModel::setSkipOutro,
+                        onIncludeHentaiChange = viewModel::setIncludeHentai,
                         onDefaultLangChange = viewModel::setDefaultLang,
                         onSyncPercentageChange = viewModel::setSyncPercentage,
                         onSubtitleSizeChange = viewModel::setSubtitleSize,
@@ -2720,6 +2721,7 @@ private fun SettingsContent(
                 onAutoNextChange = viewModel::setAutoNext,
                 onSkipIntroChange = viewModel::setSkipIntro,
                 onSkipOutroChange = viewModel::setSkipOutro,
+                onIncludeHentaiChange = viewModel::setIncludeHentai,
                 onDefaultLangChange = viewModel::setDefaultLang,
                 onSyncPercentageChange = viewModel::setSyncPercentage,
                 onSubtitleSizeChange = viewModel::setSubtitleSize,
@@ -4319,6 +4321,7 @@ private fun PreferencesTab(
     onAutoNextChange: (Boolean) -> Unit,
     onSkipIntroChange: (Boolean) -> Unit,
     onSkipOutroChange: (Boolean) -> Unit,
+    onIncludeHentaiChange: (Boolean) -> Unit,
     onDefaultLangChange: (Boolean) -> Unit,
     onSyncPercentageChange: (Int) -> Unit,
     onSubtitleSizeChange: (Int) -> Unit,
@@ -4400,6 +4403,13 @@ private fun PreferencesTab(
                     checked = uiState.settings.skipOutro,
                     onCheckedChange = onSkipOutroChange,
                     caption = strings.skipOutroDescription,
+                )
+                HorizontalDivider(color = BORDER, thickness = 0.5.dp)
+                SettingsToggleRow(
+                    title = strings.includeHentai,
+                    checked = uiState.includeHentai,
+                    onCheckedChange = onIncludeHentaiChange,
+                    caption = strings.includeHentaiDescription,
                 )
             }
         }
@@ -5246,6 +5256,7 @@ private fun MobilePreferencesContent(
     onAutoNextChange: (Boolean) -> Unit,
     onSkipIntroChange: (Boolean) -> Unit,
     onSkipOutroChange: (Boolean) -> Unit,
+    onIncludeHentaiChange: (Boolean) -> Unit,
     onDefaultLangChange: (Boolean) -> Unit,
     onSyncPercentageChange: (Int) -> Unit,
     onSubtitleSizeChange: (Int) -> Unit,
@@ -5327,6 +5338,12 @@ private fun MobilePreferencesContent(
             description = strings.skipOutroDescription,
             checked = uiState.settings.skipOutro,
             onCheckedChange = onSkipOutroChange
+        )
+        MobileSettingRow(
+            title = strings.includeHentai,
+            description = strings.includeHentaiDescription,
+            checked = uiState.includeHentai,
+            onCheckedChange = onIncludeHentaiChange
         )
         if (isAndroidPlatform || isDesktopPlatform) {
             Text("Player enhancements", color = TEXT, fontSize = 16.sp, fontWeight = FontWeight.Medium)

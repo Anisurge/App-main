@@ -93,6 +93,49 @@ fun List<ServerInfo>.excludingHidden(hiddenIds: Set<String>): List<ServerInfo> =
 fun List<ServerInfo>.excludingUnsupportedPlatformServers(): List<ServerInfo> = this
 
 /**
+ * Hentai / NSFW catalog rows — site labels intentionally include "hentai"
+ * (e.g. `oppai-hentai`, `hanime-hentai`, `cit-hentai`). Match id or label.
+ */
+fun ServerInfo.isHentaiServer(): Boolean {
+    val idLower = id.lowercase()
+    val labelLower = label.lowercase()
+    return idLower.contains("hentai") || labelLower.contains("hentai")
+}
+
+fun String.isHentaiServerId(): Boolean {
+    val lower = lowercase()
+    if (lower.contains("hentai")) return true
+    val base = when {
+        endsWith("-dub", ignoreCase = true) -> dropLast(4)
+        endsWith(":dub", ignoreCase = true) -> dropLast(4)
+        else -> this
+    }
+    return base.contains("hentai", ignoreCase = true)
+}
+
+/**
+ * Server picker rules for the Include Hentai preference:
+ * - Adult title + preference on → only hentai-named servers
+ * - Otherwise → hide all hentai-named servers (safe for the general catalog)
+ */
+fun List<ServerInfo>.filterForHentaiPreference(
+    includeHentai: Boolean,
+    isAdultContent: Boolean,
+): List<ServerInfo> = when {
+    includeHentai && isAdultContent -> filter { it.isHentaiServer() }
+    else -> filterNot { it.isHentaiServer() }
+}
+
+fun List<String>.filterIdsForHentaiPreference(
+    includeHentai: Boolean,
+    isAdultContent: Boolean,
+    isHentaiId: (String) -> Boolean = { it.isHentaiServerId() },
+): List<String> = when {
+    includeHentai && isAdultContent -> filter { isHentaiId(it) }
+    else -> filterNot { isHentaiId(it) }
+}
+
+/**
  * Virtual stream source that auto-picks / auto-failovers across real servers.
  * Not a batch_scrape `source` id — never sent to the scraper as-is.
  */
@@ -221,4 +264,8 @@ val FALLBACK_SERVERS = listOf(
     ServerInfo(id = "animeheaven", label = "animeheaven", type = "sub_dub", active = true, playerType = PlayerType.MPV),
     ServerInfo(id = "mkissa", label = "mkissa", type = "sub_dub", active = true, playerType = PlayerType.MPV),
     ServerInfo(id = "flix", label = "flix", type = "sub_dub", active = true, playerType = PlayerType.MPV),
+    // NSFW — only shown when Preferences → Include Hentai is on and the title is adult.
+    ServerInfo(id = "oppai", label = "oppai-hentai", type = "sub_dub", active = true, playerType = PlayerType.MPV),
+    ServerInfo(id = "hanime", label = "hanime-hentai", type = "sub", active = true, playerType = PlayerType.MPV),
+    ServerInfo(id = "hentaicity", label = "cit-hentai", type = "sub_dub", active = true, playerType = PlayerType.MPV),
 )

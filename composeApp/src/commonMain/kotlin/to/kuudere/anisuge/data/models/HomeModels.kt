@@ -66,6 +66,7 @@ data class AnimeItem(
     // Fields from search results
     @SerialName("anilist_id") val anilistId: Int? = null,
     @SerialName("mal_id") val malId: Int? = null,
+    @SerialName("is_adult") val isAdult: Boolean = false,
 ) {
     fun displayTitle(preferRomajiTitles: Boolean): String = title.displayTitle(preferRomajiTitles)
     val displayTitle: String get() = title.displayTitle

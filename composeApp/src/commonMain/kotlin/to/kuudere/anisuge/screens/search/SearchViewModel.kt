@@ -12,6 +12,7 @@ import kotlinx.coroutines.launch
 import com.r3ap3redit.anisurgex.data.models.AnimeItem
 import com.r3ap3redit.anisurgex.data.services.SearchFiltersMapper
 import com.r3ap3redit.anisurgex.data.services.SearchService
+import com.r3ap3redit.anisurgex.data.services.SettingsStore
 import com.r3ap3redit.anisurgex.utils.isNetworkError
 
 data class SearchUiState(
@@ -30,9 +31,14 @@ data class SearchUiState(
     val selectedSort: String? = "Popularity",
     val selectedCountry: String? = null,
     val isOffline: Boolean = false,
+    /** Mirrors Preferences → Include Hentai (search `include_adult=true`). */
+    val includeHentai: Boolean = false,
 )
 
-class SearchViewModel(private val searchService: SearchService) : ViewModel() {
+class SearchViewModel(
+    private val searchService: SearchService,
+    private val settingsStore: SettingsStore,
+) : ViewModel() {
     private val _uiState = MutableStateFlow(SearchUiState())
     val uiState: StateFlow<SearchUiState> = _uiState.asStateFlow()
 
@@ -42,7 +48,17 @@ class SearchViewModel(private val searchService: SearchService) : ViewModel() {
     private var requestJob: Job? = null
 
     init {
-        search()
+        viewModelScope.launch {
+            settingsStore.includeHentaiFlow.collect { enabled ->
+                val prev = _uiState.value.includeHentai
+                if (prev == enabled && _uiState.value.results.isNotEmpty()) return@collect
+                _uiState.value = _uiState.value.copy(includeHentai = enabled)
+                // Preference flipped (or first emission) → re-run search with/without adult.
+                if (prev != enabled || _uiState.value.results.isEmpty()) {
+                    search()
+                }
+            }
+        }
     }
 
     fun applyPreset(
@@ -189,6 +205,7 @@ class SearchViewModel(private val searchService: SearchService) : ViewModel() {
                 year = SearchFiltersMapper.yearForApi(year),
                 sort = SearchFiltersMapper.sortForApi(sort),
                 country = SearchFiltersMapper.countryForApi(country),
+                includeAdult = currentState.includeHentai,
             )
 
             if (response != null) {
