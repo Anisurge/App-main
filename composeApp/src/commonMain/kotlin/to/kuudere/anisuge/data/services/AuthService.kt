@@ -61,7 +61,8 @@ class AuthService(
          * Remove with that flag for public release.
          */
         const val PREMIUM_LOGIN_ONLY_MESSAGE =
-            "This build is for Premium members only. Free accounts will work again in the public release."
+            "Anisurge is exclusive to Premium users for now. " +
+                "We'll open the app to everyone soon — public release planned before October."
     }
 
     /** Full session after password (and optional 2FA) login. */
