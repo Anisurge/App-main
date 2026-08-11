@@ -40,16 +40,25 @@ fun SplashScreen(
 
     // Do NOT use muted=true on the shared Android MPV core — mute sticks across navigation
     // and silent-watch bugs (anikoto-m3 etc.). Silence splash with volume=0 instead.
+    // Play full splash animation faster so warm starts feel snappy without cutting mid-clip.
+    val splashSpeed = 1.75
     val playerState = rememberVideoPlayerState(
         url          = "composeResources/anisurge.composeapp.generated.resources/drawable/splash.mp4",
         loop         = false,
         muted        = false,
         showControls = false,
         enableSubs   = false,
-    ).also { it.volume = 0.0 }
+        speed        = splashSpeed,
+    ).also {
+        it.volume = 0.0
+        it.playbackSpeed = splashSpeed
+    }
 
+    // Failsafe only if onFinished never fires (broken player / hung network asset).
+    // Do not cut the animation early when auth is ready — wait for the full (sped-up) clip.
     LaunchedEffect(Unit) {
-        delay(1500)
+        // ~typical splash length / 1.75 + margin; onFinished usually wins first.
+        delay(8_000)
         videoFinished = true
     }
 

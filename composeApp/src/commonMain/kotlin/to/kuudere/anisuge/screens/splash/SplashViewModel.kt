@@ -10,8 +10,9 @@ import kotlinx.coroutines.withTimeout
 import com.r3ap3redit.anisurgex.data.services.AnalyticsPingService
 import com.r3ap3redit.anisurgex.data.services.AuthService
 import com.r3ap3redit.anisurgex.data.models.SessionCheckResult
-import com.r3ap3redit.anisurgex.data.services.UpdateService
 import com.r3ap3redit.anisurgex.data.services.HomeService
+import com.r3ap3redit.anisurgex.data.services.SessionStore
+import com.r3ap3redit.anisurgex.data.services.UpdateService
 
 sealed interface SplashDestination {
     data object Waiting : SplashDestination
@@ -26,6 +27,7 @@ class SplashViewModel(
     private val updateService: UpdateService,
     private val homeService: HomeService,
     private val analyticsPingService: AnalyticsPingService,
+    private val sessionStore: SessionStore = com.r3ap3redit.anisurgex.AppComponent.sessionStore,
 ) : ViewModel() {
     private val _destination = MutableStateFlow<SplashDestination>(SplashDestination.Waiting)
     val destination: StateFlow<SplashDestination> = _destination.asStateFlow()
@@ -41,36 +43,42 @@ class SplashViewModel(
     }
 
     private fun performInitialChecks() = viewModelScope.launch {
-        // Step 1 & 2: Parallelize User Verification and Update Check
-        _status.value = "Initializing..."
-        
-        val authJob = viewModelScope.launch {
-            _status.value = "Verifying user..."
-            runCatching {
-                withTimeout(20_000) { authService.checkSession() }
+        _status.value = "Starting…"
+
+        // Warm / returning users: valid local tokens → leave splash immediately.
+        // Network verify + update check continue in the background (do not block UI).
+        val stored = runCatching { sessionStore.get() }.getOrNull()
+        if (stored != null &&
+            sessionStore.isValid(stored) &&
+            !sessionStore.requiresBffRelogin(stored)
+        ) {
+            _status.value = "Welcome back"
+            _destination.value = SplashDestination.GoHome
+            viewModelScope.launch {
+                runCatching { withTimeout(12_000) { authService.checkSession() } }
             }
+            viewModelScope.launch {
+                runCatching { withTimeout(12_000) { updateService.checkUpdate() } }
+            }
+            return@launch
         }
 
-        val updateJob = viewModelScope.launch {
-            _status.value = "Checking for updates..."
-            runCatching {
-                withTimeout(12_000) { updateService.checkUpdate() }
-            }
+        // First open / expired / no session: verify quickly, never wait on updates.
+        _status.value = "Checking session…"
+        val authResult = runCatching {
+            withTimeout(10_000) { authService.checkSession() }
+        }.getOrElse { authService.authState.value }
+
+        // Update check is non-blocking — forced update UI can open after home if needed.
+        viewModelScope.launch {
+            runCatching { withTimeout(12_000) { updateService.checkUpdate() } }
         }
-
-        authJob.join()
-        val authResult = authService.authState.value
-
-        // Do not block splash on home data fetch — HomeScreen will load it lazily for faster perceived startup
-        updateJob.join()
 
         _status.value = "Ready"
-        
-        // Final destination resolution
         _destination.value = when (authResult) {
-            is SessionCheckResult.Valid        -> SplashDestination.GoHome
+            is SessionCheckResult.Valid -> SplashDestination.GoHome
             is SessionCheckResult.NetworkError -> SplashDestination.GoHomeOffline
-            else                               -> SplashDestination.GoAuth
+            else -> SplashDestination.GoAuth
         }
     }
 }

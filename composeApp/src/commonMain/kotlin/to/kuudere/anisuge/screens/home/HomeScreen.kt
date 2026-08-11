@@ -264,10 +264,10 @@ fun HomeScreen(
     val liveChatState by liveChatViewModel.uiState.collectAsState()
     val chatUnreadCount = liveChatState.unreadCount
 
-    // Keep a background chat connection alive (when signed in) so the unread badge counts new
-    // messages even while the chat screen is closed.
+    // Chat WS for unread badge — delay so first home paint is not competing with chat.
     LaunchedEffect(homeState.userProfile?.effectiveId) {
         if (homeState.userProfile != null) {
+            kotlinx.coroutines.delay(1_200)
             liveChatViewModel.ensureBackgroundConnection()
         }
     }
@@ -332,6 +332,10 @@ fun HomeScreen(
                 settingsViewModel.closeProfileAccount()
             }
         }
+        // Schedule data only when Calendar tab is opened — not at app start.
+        if (currentTab == AnisugTab.Calendar) {
+            scheduleViewModel.ensureLoaded()
+        }
     }
 
     val interceptsAppExitBack =
@@ -382,19 +386,13 @@ fun HomeScreen(
                             onExit = onExit,
                         )
                     } else {
+                        // Short fade only — scale + 220ms dual anims felt clanky under Haze.
                         AnimatedContent(
                             targetState = currentTab,
                             transitionSpec = {
-                                (fadeIn(tween(220, easing = FastOutSlowInEasing)) + scaleIn(
-                                    initialScale = 0.985f,
-                                    animationSpec = tween(220, easing = FastOutSlowInEasing),
-                                )).togetherWith(
-                                    fadeOut(tween(150, easing = FastOutSlowInEasing)) + scaleOut(
-                                        targetScale = 0.995f,
-                                        animationSpec = tween(150, easing = FastOutSlowInEasing),
-                                    )
-                                )
-                            }
+                                fadeIn(tween(90)) togetherWith fadeOut(tween(70))
+                            },
+                            label = "desktop_tab",
                         ) { tab ->
                             TabContent(
                                 tab = tab,
@@ -487,19 +485,13 @@ fun HomeScreen(
                                 bottom = if (useFloatingBottomBar) 0.dp else bottomBarHeight,
                             )
                     ) {
+                        // Snappy tab switch: short fade only (no scale under blur chrome).
                         AnimatedContent(
                             targetState = currentTab,
                             transitionSpec = {
-                                (fadeIn(tween(220, easing = FastOutSlowInEasing)) + scaleIn(
-                                    initialScale = 0.985f,
-                                    animationSpec = tween(220, easing = FastOutSlowInEasing),
-                                )).togetherWith(
-                                    fadeOut(tween(150, easing = FastOutSlowInEasing)) + scaleOut(
-                                        targetScale = 0.995f,
-                                        animationSpec = tween(150, easing = FastOutSlowInEasing),
-                                    )
-                                )
-                            }
+                                fadeIn(tween(90)) togetherWith fadeOut(tween(70))
+                            },
+                            label = "mobile_tab",
                         ) { tab ->
                             TabContent(
                                 tab = tab,

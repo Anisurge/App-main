@@ -385,23 +385,23 @@ fun App(
             notificationReminderMinutes,
         ) {
             if (authState is SessionCheckResult.Valid) {
-                scheduleVm.refreshWatchlist()
-                // Keep the first chat page's avatars/frames warm before a notification
-                // or a user tap opens Community Chat.
-                liveChatVm.ensureBackgroundConnection()
+                // Defer non-critical work so first home frame is not fighting chat/FCM/watchlist.
+                kotlinx.coroutines.delay(900)
                 if (notificationsEnabled) {
                     com.r3ap3redit.anisurgex.platform.startNotificationListenerService()
                 } else {
                     com.r3ap3redit.anisurgex.platform.stopNotificationListenerService()
                 }
-                // On every login / app session: check BFF for FCM device; register if missing
-                // (retries while Firebase token is still warming up after cold start).
                 AppComponent.notificationService.ensureRegisteredOnAppOpen(
                     enabled = notificationsEnabled,
                     newEpisodes = notificationsNewEpisodes,
                     reminderMinutes = notificationReminderMinutes,
                     force = false,
                 )
+                kotlinx.coroutines.delay(400)
+                // Chat badge warm + schedule my-list filter — after home has painted.
+                liveChatVm.ensureBackgroundConnection()
+                scheduleVm.refreshWatchlist()
             }
         }
 
@@ -615,13 +615,11 @@ fun App(
                         SplashScreen(
                             viewModel = splashVm,
                             onNavigateToAuth = {
+                                // Never park on Update spinner while check is still null —
+                                // that made every launch feel stuck. Only force Update when known.
                                 val targetRoute = if (updateState.isUpdateAvailable == true) {
                                     Screen.Update(Screen.Auth.route).route
-                                } else if (updateState.isUpdateAvailable == null) {
-                                    // Still checking, go to Update screen which shows spinner
-                                    Screen.Update(Screen.Auth.route).route
                                 } else {
-                                    // Definitely NO update, skip to Auth
                                     Screen.Auth.route
                                 }
 
@@ -633,11 +631,7 @@ fun App(
                                 val nextRoute = Screen.Home().route
                                 val targetRoute = if (updateState.isUpdateAvailable == true) {
                                     Screen.Update(nextRoute).route
-                                } else if (updateState.isUpdateAvailable == null) {
-                                    // Still checking, go to Update screen which shows spinner
-                                    Screen.Update(nextRoute).route
                                 } else {
-                                    // Definitely NO update, skip to Home
                                     nextRoute
                                 }
 

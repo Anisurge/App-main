@@ -7,13 +7,15 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.datetime.Clock
 import com.r3ap3redit.anisurgex.data.models.ScheduleAnime
 import com.r3ap3redit.anisurgex.data.services.ScheduleService
 import com.r3ap3redit.anisurgex.data.services.WatchlistService
 import com.r3ap3redit.anisurgex.utils.isNetworkError
 
 data class ScheduleUiState(
-    val isLoading: Boolean = true,
+    /** False until Calendar tab loads — avoids app-start work. */
+    val isLoading: Boolean = false,
     val schedule: Map<String, List<ScheduleAnime>> = emptyMap(),
     val timezone: String = "UTC",
     val year: Int? = null,
@@ -49,16 +51,38 @@ class ScheduleViewModel(
     private val _uiState = MutableStateFlow(ScheduleUiState())
     val uiState: StateFlow<ScheduleUiState> = _uiState
 
-    init {
-        refresh()
+    private var hasLoadedOnce = false
+    private var lastSoftRefreshAtMs = 0L
+
+    /**
+     * Called when the Calendar tab becomes visible. Does not fetch at app start
+     * so home→schedule is not competing with home networking on cold open.
+     */
+    fun ensureLoaded() {
+        if (hasLoadedOnce && _uiState.value.schedule.isNotEmpty()) {
+            val now = Clock.System.now().toEpochMilliseconds()
+            // Soft revalidate at most every 60s when re-opening the tab.
+            if (now - lastSoftRefreshAtMs > 60_000L) {
+                lastSoftRefreshAtMs = now
+                refresh(showLoading = false)
+            }
+            return
+        }
+        lastSoftRefreshAtMs = Clock.System.now().toEpochMilliseconds()
+        refresh(showLoading = true)
         refreshWatchlist()
     }
 
-    fun refresh() {
+    fun refresh(showLoading: Boolean = true) {
         scope.launch {
-            _uiState.update { it.copy(isLoading = true, error = null) }
+            if (showLoading) {
+                _uiState.update { it.copy(isLoading = true, error = null) }
+            } else {
+                _uiState.update { it.copy(error = null) }
+            }
             try {
                 val resp = scheduleService.fetchSchedule(tz = _uiState.value.timezone, year = _uiState.value.year, month = _uiState.value.month)
+                hasLoadedOnce = true
                 _uiState.update {
                     it.copy(
                         isLoading = false,
