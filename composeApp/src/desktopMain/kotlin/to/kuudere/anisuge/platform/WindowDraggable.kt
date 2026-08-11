@@ -28,7 +28,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.WindowScope
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowState
@@ -89,6 +91,46 @@ private fun workAreaBounds(window: AwtWindow? = null): Rectangle {
         (screen.width - left - right).coerceAtLeast(400),
         (screen.height - top - bottom).coerceAtLeast(300),
     )
+}
+
+/** AWT pixel → Compose dp for this window's graphics config (per-monitor DPI). */
+private fun awtPxToDp(px: Int, window: AwtWindow): androidx.compose.ui.unit.Dp {
+    val scale = try {
+        window.graphicsConfiguration?.defaultTransform?.scaleX?.takeIf { it > 0.0 } ?: 1.0
+    } catch (_: Exception) {
+        1.0
+    }
+    return (px / scale).toFloat().dp
+}
+
+/** Keep Compose [WindowState] in lockstep with AWT bounds so the UI actually fills the frame. */
+private fun syncComposeWindowState(windowState: WindowState, bounds: Rectangle, window: AwtWindow) {
+    try {
+        windowState.placement = WindowPlacement.Floating
+        windowState.position = WindowPosition(awtPxToDp(bounds.x, window), awtPxToDp(bounds.y, window))
+        windowState.size = DpSize(awtPxToDp(bounds.width, window), awtPxToDp(bounds.height, window))
+    } catch (_: Exception) {
+    }
+}
+
+/** Apply AWT bounds + Compose size so maximize/restore isn't "half empty" on Windows. */
+private fun applyWindowBounds(
+    window: AwtWindow,
+    windowState: WindowState,
+    bounds: Rectangle,
+    frame: Frame?,
+    extendedState: Int = Frame.NORMAL,
+) {
+    try {
+        frame?.extendedState = extendedState
+    } catch (_: Exception) {
+    }
+    try {
+        window.setBounds(bounds)
+        window.revalidate()
+    } catch (_: Exception) {
+    }
+    syncComposeWindowState(windowState, bounds, window)
 }
 
 /** Center a floating window on the monitor that contains [window] (or primary). */
@@ -228,15 +270,13 @@ internal fun restoreFloatingWindow(window: AwtWindow, windowState: WindowState) 
     try {
         EventQueue.invokeLater {
             try {
-                if (frame != null) frame.extendedState = Frame.NORMAL
-                window.setBounds(target)
-                window.revalidate()
+                applyWindowBounds(window, windowState, target, frame, Frame.NORMAL)
             } catch (_: Exception) {
             }
         }
     } catch (_: Exception) {
         try {
-            window.setBounds(target)
+            applyWindowBounds(window, windowState, target, frame, Frame.NORMAL)
         } catch (_: Exception) {
         }
     }
@@ -270,6 +310,8 @@ internal fun maximizeWindow(window: AwtWindow, windowState: WindowState) {
         }
 
         // Always keep Compose placement Floating — Maximized desyncs size with AWT/DWM.
+        // Still sync size/position so the Compose scene fills the AWT frame (Windows bug:
+        // AWT grew but content stayed 1280×800 — looked like maximize "didn't work").
         workAreaMaximized = true
         windowState.placement = WindowPlacement.Floating
 
@@ -278,14 +320,12 @@ internal fun maximizeWindow(window: AwtWindow, windowState: WindowState) {
             // undecorated frames (DWM/Wine often leave a strip or wrong offset).
             EventQueue.invokeLater {
                 try {
-                    frame?.extendedState = Frame.NORMAL
-                    // Re-query after EDT hop — GC may update after NORMAL.
                     val live = workAreaBounds(window)
-                    window.setBounds(live)
-                    window.revalidate()
+                    applyWindowBounds(window, windowState, live, frame, Frame.NORMAL)
                     EventQueue.invokeLater {
                         try {
-                            window.setBounds(workAreaBounds(window))
+                            val again = workAreaBounds(window)
+                            applyWindowBounds(window, windowState, again, frame, Frame.NORMAL)
                         } catch (_: Exception) {
                         }
                     }
@@ -294,19 +334,20 @@ internal fun maximizeWindow(window: AwtWindow, windowState: WindowState) {
             }
         } else {
             try {
-                frame?.extendedState = Frame.MAXIMIZED_BOTH
+                applyWindowBounds(window, windowState, area, frame, Frame.MAXIMIZED_BOTH)
             } catch (_: Exception) {
-            }
-            try {
-                window.setBounds(area)
-            } catch (_: Exception) {
+                try {
+                    window.setBounds(area)
+                    syncComposeWindowState(windowState, area, window)
+                } catch (_: Exception) {
+                }
             }
         }
     } catch (_: Exception) {
         try {
-            window.setBounds(workAreaBounds(window))
+            val fallback = workAreaBounds(window)
+            applyWindowBounds(window, windowState, fallback, frame, Frame.NORMAL)
             workAreaMaximized = true
-            windowState.placement = WindowPlacement.Floating
         } catch (_: Exception) {
         }
     }
@@ -436,7 +477,11 @@ actual fun WindowManagementButtons(
     onClose: () -> Unit,
     modifier: Modifier,
     flat: Boolean,
+    force: Boolean,
 ) {
+    // App root draws one fixed chrome; skip scrollable/header copies (player flat chrome stays).
+    if (!force && !flat && LocalDesktopFixedChromeActive.current) return
+
     val windowState = LocalWindowState.current
     val window = LocalWindowScope.current.window
     val iconTint = Color.White.copy(alpha = 0.92f)

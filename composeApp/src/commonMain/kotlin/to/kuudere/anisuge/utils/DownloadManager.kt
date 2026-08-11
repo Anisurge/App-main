@@ -1126,9 +1126,19 @@ object DownloadManager {
             return
         }
         val downloadRoot = AppComponent.settingsStore.downloadPathFlow.first()
-        val videoFileName = videoPath.substringAfterLast('/').ifBlank {
-            buildCompletedFileName(task.title, task.episodeNumber, videoPath.substringAfterLast('.', "mkv"))
-        }
+        // Must use MediaPaths.fileName — Windows work paths use `\`, and substringAfterLast('/')
+        // would keep the full absolute path as the "name", so publish never lands under the user folder.
+        val ext = MediaPaths.fileName(videoPath).substringAfterLast('.', "mkv")
+        val videoFileName = MediaPaths.sanitizeDownloadFileName(
+            MediaPaths.fileName(videoPath).ifBlank {
+                buildCompletedFileName(task.title, task.episodeNumber, ext)
+            },
+            fallback = buildCompletedFileName(task.title, task.episodeNumber, ext),
+        )
+        downloadLog(
+            taskId,
+            "publishing video name=$videoFileName size=$sizeBytes root=${downloadRoot.ifBlank { "(default)" }}",
+        )
         val publishedVideo = publishCompletedDownloadFile(
             tempPath = videoPath,
             fileName = videoFileName,
@@ -1138,14 +1148,17 @@ object DownloadManager {
             downloadRoot = downloadRoot,
         )
         if (publishedVideo == null) {
-            abortDownload(taskId, "failed to publish final file")
+            abortDownload(taskId, "failed to publish final file to download folder")
             return
         }
 
         // Per-sidecar: keep published URI when possible, otherwise retain the work-dir path.
         // Do NOT drop unpublishable sidecars when a sibling publish succeeds (old ifEmpty bug).
         val publishedSidecars = sidecarPaths.mapNotNull { sidecar ->
-            val name = sidecar.substringAfterLast('/').ifBlank { "subtitle.vtt" }
+            val name = MediaPaths.sanitizeDownloadFileName(
+                MediaPaths.fileName(sidecar),
+                fallback = "subtitle.vtt",
+            )
             val published = publishCompletedDownloadFile(
                 tempPath = sidecar,
                 fileName = name,
@@ -1968,8 +1981,17 @@ object DownloadManager {
         if (isTaskCancelled(taskId)) return
         val task = tasks.value.find { it.id == taskId } ?: return
         scope.launch {
+            val label = "${task.title} · Ep ${task.episodeNumber}"
             removeFailedTaskSync(task)
             println("[Download] removed failed task $taskId: $reason")
+            // Surface failures that used to look like "download finished" then vanished.
+            runCatching {
+                com.r3ap3redit.anisurgex.platform.postLocalChatNotification(
+                    title = "Download failed",
+                    body = "$label — $reason. Removed so you can retry.",
+                    messageId = null,
+                )
+            }
         }
     }
 

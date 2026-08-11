@@ -99,6 +99,8 @@ import com.r3ap3redit.anisurgex.screens.update.UpdateScreen
 import com.r3ap3redit.anisurgex.screens.update.UpdateViewModel
 import com.r3ap3redit.anisurgex.platform.AppLockController
 import com.r3ap3redit.anisurgex.platform.BiometricLock
+import com.r3ap3redit.anisurgex.platform.DesktopFixedWindowChrome
+import com.r3ap3redit.anisurgex.platform.LocalDesktopFixedChromeActive
 import com.r3ap3redit.anisurgex.platform.LockScreenOrientation
 import com.r3ap3redit.anisurgex.platform.PlatformBackHandler
 import com.r3ap3redit.anisurgex.platform.isAndroidTvPlatform
@@ -362,7 +364,10 @@ fun App(
             )
         }
         val navBackStackEntry by navController.currentBackStackEntryAsState()
-        val isWatchScreen = navBackStackEntry?.destination?.route?.startsWith("watch/") == true
+        val currentNavRoute = navBackStackEntry?.destination?.route.orEmpty()
+        val isWatchScreen = currentNavRoute.startsWith("watch/")
+        // Player surfaces draw their own flat −□×; hide the global fixed chrome there.
+        val showDesktopWindowChrome = !isWatchScreen && !currentNavRoute.startsWith("w2g-room/")
         val updateState by updateVm.state.collectAsState()
         val authState by AppComponent.authService.authState.collectAsState()
         val notificationsEnabled by AppComponent.settingsStore.notificationsEnabledFlow.collectAsState(initial = true)
@@ -554,6 +559,7 @@ fun App(
         CompositionLocalProvider(
             LocalAppStrings provides appStrings,
             LocalPreferRomajiAnimeTitles provides preferRomajiAnimeTitles,
+            LocalDesktopFixedChromeActive provides showDesktopWindowChrome,
         ) {
             Box(modifier = Modifier.fillMaxSize().background(AppColors.background)) {
 
@@ -1011,6 +1017,12 @@ fun App(
                         )
                     }
                 }
+
+                // Fixed top-right − □ × so controls never scroll away or vanish on tab switch.
+                DesktopFixedWindowChrome(
+                    onClose = onAppExit,
+                    visible = showDesktopWindowChrome,
+                )
 
                 // ── Global Level-Up Overlay ──────────────────────────────────
                 val levelUpEvent by LevelUpTrigger.current.collectAsState()

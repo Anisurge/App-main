@@ -868,8 +868,9 @@ fun LiveChatScreen(
                                                         ChatMessageRow(
                                                             message = message,
                                                             isMine = message.userId == state.currentUserId,
+                                                            // First in a run: name + badges; last: pfp (Telegram-style).
                                                             showHeader = isFirstInGroup,
-                                                            showAvatar = isFirstInGroup,
+                                                            showAvatar = isLastInGroup,
                                                             showTimestamp = isLastInGroup,
                                                             isHighlighted = message.id == highlightMessageId,
                                                             knownStaff = state.knownStaffUsernames,
@@ -1739,7 +1740,7 @@ private fun ChatMessageRow(
                 .fillMaxWidth()
                 .padding(horizontal = ChatRowSidePad),
             horizontalArrangement = if (isMine) Arrangement.End else Arrangement.Start,
-            // Avatar sits on the bubble baseline (reference messaging apps)
+            // Avatar sits on the bubble baseline of the last message in a run
             verticalAlignment = Alignment.Bottom,
         ) {
             if (!isMine) {
@@ -1770,14 +1771,18 @@ private fun ChatMessageRow(
                 modifier = Modifier
                     .weight(1f, fill = false)
                     .widthIn(max = if (isDesktopPlatform) 900.dp else 520.dp)
-                    .padding(end = if (isMine) 2.dp else 0.dp, start = if (isMine) 24.dp else 0.dp),
+                    .padding(
+                        end = if (isMine) 0.dp else 0.dp,
+                        start = if (isMine) 24.dp else 0.dp,
+                    ),
                 horizontalAlignment = if (isMine) Alignment.End else Alignment.Start,
             ) {
                 val stickerOnly = message.body.isBlank() &&
                         message.metadata.sticker != null &&
                         message.metadata.anime == null &&
                         message.metadata.actions.isEmpty()
-                if (showHeader && !isMine) {
+                // First message in a consecutive run: name + badges (own + others)
+                if (showHeader) {
                     Row(
                         modifier = Modifier
                             .padding(bottom = 4.dp, start = 2.dp, end = 2.dp),
@@ -2015,9 +2020,26 @@ private fun ChatMessageRow(
                 }
             }
 
-            // Sent: small trailing inset
+            // Own messages: pfp on the last bubble in a consecutive run (right side)
             if (isMine) {
-                Spacer(Modifier.width(4.dp))
+                if (showAvatar) {
+                    Spacer(Modifier.width(6.dp))
+                    ChatDecoratedAvatar(
+                        avatarUrl = message.effectiveAvatarUrl,
+                        frameUrl = message.avatarFrameUrl,
+                        outerFrameUrl = null,
+                        modifier = Modifier
+                            .padding(bottom = if (showTimestamp) 16.dp else 2.dp)
+                            .clickable(onClick = onProfileClick),
+                        avatarSize = avatarSize,
+                        contentDescription = message.username,
+                        userId = message.userId,
+                        playVideo = false,
+                        animateFrames = true,
+                    )
+                } else {
+                    Spacer(Modifier.width(avatarGutter))
+                }
             }
         }
 
@@ -2028,7 +2050,7 @@ private fun ChatMessageRow(
                     .fillMaxWidth()
                     .padding(
                         start = if (isMine) 0.dp else avatarGutter,
-                        end = if (isMine) 8.dp else 0.dp,
+                        end = if (isMine) avatarGutter else 0.dp,
                         top = 4.dp,
                     ),
                 contentAlignment = if (isMine) Alignment.CenterEnd else Alignment.CenterStart,

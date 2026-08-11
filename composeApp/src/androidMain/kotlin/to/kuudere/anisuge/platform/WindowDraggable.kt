@@ -18,6 +18,7 @@ actual fun WindowManagementButtons(
     onClose: () -> Unit,
     modifier: Modifier,
     flat: Boolean,
+    force: Boolean,
 ) {
     // No-op for Android
 }

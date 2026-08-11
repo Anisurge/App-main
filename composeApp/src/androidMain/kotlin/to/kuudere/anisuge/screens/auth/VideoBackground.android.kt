@@ -1,61 +1,87 @@
 package com.r3ap3redit.anisurgex.screens.auth
 
-import android.media.MediaPlayer
-import android.net.Uri
 import android.view.ViewGroup
 import android.widget.FrameLayout
-import android.widget.VideoView
+import androidx.annotation.OptIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.PlayerView
 import com.r3ap3redit.anisurgex.R
 import com.r3ap3redit.anisurgex.platform.androidAppContext
 
+/**
+ * Full-bleed looping auth background.
+ *
+ * VideoView letterboxes (black bars) even with SCALE_TO_FIT_WITH_CROPPING.
+ * ExoPlayer + [AspectRatioFrameLayout.RESIZE_MODE_ZOOM] crops to cover the screen.
+ */
 @Composable
+@OptIn(UnstableApi::class)
 actual fun VideoBackground(
     videoUrl: String,
-    modifier: Modifier
+    modifier: Modifier,
 ) {
     val context = androidAppContext
-    val videoView = remember {
-        VideoView(context).apply {
-            isFocusable = false
-            isFocusableInTouchMode = false
+    val player = remember {
+        ExoPlayer.Builder(context).build().apply {
+            repeatMode = Player.REPEAT_MODE_ONE
+            volume = 0f
+            playWhenReady = true
+            videoScalingMode = C.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING
+            // Prefer bundled asset (works offline); remote URL is legacy fallback only.
+            val localUri = "android.resource://${context.packageName}/${R.raw.auth_bg}"
+            setMediaItem(MediaItem.fromUri(localUri))
+            prepare()
         }
     }
-    val videoHost = remember(videoView) {
-        com.r3ap3redit.anisurgex.ui.wrapNonFocusableForCompose(context, videoView)
-    }
-    val videoUri = Uri.parse("android.resource://${context.packageName}/${R.raw.auth_bg}")
 
-    DisposableEffect(Unit) {
-        videoView.setVideoURI(videoUri)
-        videoView.setOnPreparedListener { mp ->
-            mp.isLooping = true
-            mp.setVolume(0f, 0f)
-            mp.setVideoScalingMode(MediaPlayer.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING)
-            videoView.start()
-        }
-        videoView.setOnErrorListener { _, _, _ ->
-            true // Suppress error dialogs
-        }
-
+    DisposableEffect(player) {
         onDispose {
-            runCatching { videoView.clearFocus() }
-            videoView.stopPlayback()
+            runCatching { player.release() }
         }
     }
 
     AndroidView(
-        factory = { videoHost },
-        modifier = modifier,
-        onRelease = { com.r3ap3redit.anisurgex.ui.clearFocusQuietly(view = it) },
-    ) { host ->
-        host.layoutParams = FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.MATCH_PARENT
-        )
-    }
+        factory = { ctx ->
+            PlayerView(ctx).apply {
+                useController = false
+                // Cover: scale until both axes fill, crop overflow (no black bars).
+                resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                this.player = player
+                layoutParams = FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                )
+                // Hide the default shutter so we never flash a black frame.
+                setShutterBackgroundColor(android.graphics.Color.TRANSPARENT)
+                setBackgroundColor(android.graphics.Color.BLACK)
+                // Avoid TV/phone focus stealing from auth text fields.
+                isFocusable = false
+                isFocusableInTouchMode = false
+                descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
+            }
+        },
+        modifier = modifier.clipToBounds(),
+        update = { view ->
+            if (view.player !== player) {
+                view.player = player
+            }
+            if (!player.isPlaying && player.playWhenReady) {
+                runCatching { player.play() }
+            }
+        },
+        onRelease = { view ->
+            view.player = null
+        },
+    )
 }

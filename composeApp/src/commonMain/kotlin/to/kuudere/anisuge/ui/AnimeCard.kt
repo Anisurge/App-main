@@ -73,6 +73,11 @@ fun AnimeCard(
     compact: Boolean = false,
     /** Control visibility of score/rating badges. */
     showScore: Boolean = true,
+    /**
+     * Spring scale-in on first compose. Default off — home/search LazyRows reuse items
+     * and the enter animation causes scroll jank when many cards compose at once.
+     */
+    animateEnter: Boolean = false,
     /** TV: park focus + explicit D-pad neighbors via [tvFocusableClick]. */
     focusRequester: androidx.compose.ui.focus.FocusRequester? = null,
     focusProps: (androidx.compose.ui.focus.FocusProperties.() -> Unit)? = null,
@@ -85,23 +90,32 @@ fun AnimeCard(
     // translateY(-4px) on hover
     val lift by animateDpAsState(if (hovered) 4.dp else 0.dp, tween(200))
 
-    // Dantotsu-inspired fast snappy scale pop on appear (overshoot-like via spring)
-    var entered by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { entered = true }
+    // Optional enter pop — disabled by default for list performance (no graphicsLayer).
+    var entered by remember(animateEnter) { mutableStateOf(!animateEnter) }
+    LaunchedEffect(animateEnter) {
+        if (animateEnter) entered = true
+    }
     val enterScale by animateFloatAsState(
         targetValue = if (entered) 1f else 0.88f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessHigh
-        )
+            stiffness = Spring.StiffnessHigh,
+        ),
+        label = "anime_card_enter",
     )
 
     Column(
         modifier = modifier
-            .graphicsLayer {
-                scaleX = enterScale
-                scaleY = enterScale
-            }
+            .then(
+                if (animateEnter) {
+                    Modifier.graphicsLayer {
+                        scaleX = enterScale
+                        scaleY = enterScale
+                    }
+                } else {
+                    Modifier
+                },
+            )
             .hoverable(inter)
             .tvFocusableClick(
                 focusRequester = focusRequester,

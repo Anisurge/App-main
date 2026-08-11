@@ -58,6 +58,10 @@ data class LiveChatUiState(
     val currentUserFrameUrl: String? = null,
     val currentUserOuterFrameUrl: String? = null,
     val currentUsername: String? = null,
+    /** Local profile fields used to paint own-message name row / badges when WS payload is thin. */
+    val currentUserLevel: Int = 1,
+    val currentUserRankTitle: String? = null,
+    val currentUserRankTier: String? = null,
     val hasMoreOlder: Boolean = false,
     val hasMoreNewer: Boolean = false,
     val isLoadingOlder: Boolean = false,
@@ -160,6 +164,9 @@ class LiveChatViewModel(
                 currentUserFrameUrl = profile?.equippedFrameUrl,
                 currentUserOuterFrameUrl = profile?.equippedOuterFrameUrl,
                 currentUsername = profile?.displayName ?: profile?.username,
+                currentUserLevel = profile?.level?.takeIf { it > 0 } ?: 1,
+                currentUserRankTitle = profile?.rankTitle,
+                currentUserRankTier = profile?.rankTier,
                 isPremium = profile?.isPremium == true,
                 isCurrentUserStaff = staff,
                 canSendChatImages = canImages,
@@ -186,6 +193,12 @@ class LiveChatViewModel(
             avatarUrl = message.avatarUrl?.takeIf { it.isNotBlank() } ?: state.currentUserAvatar,
             avatarFrameUrl = state.currentUserFrameUrl ?: message.avatarFrameUrl,
             avatarOuterUrl = state.currentUserOuterFrameUrl ?: message.avatarOuterUrl,
+            isPremium = message.isPremium || state.isPremium,
+            isStaff = message.isStaff || state.isCurrentUserStaff,
+            // Prefer richer of server payload vs local profile (defaults to 1 either side).
+            level = maxOf(message.level.coerceAtLeast(1), state.currentUserLevel.coerceAtLeast(1)),
+            rankTitle = message.rankTitle ?: state.currentUserRankTitle,
+            rankTier = message.rankTier ?: state.currentUserRankTier,
         )
     }
 

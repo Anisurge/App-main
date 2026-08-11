@@ -70,13 +70,43 @@ actual fun publishCompletedDownloadFile(
     downloadRoot: String,
 ): String? {
     return try {
-        val safeId = animeId.replace("[^A-Za-z0-9]".toRegex(), "_")
-        val root = downloadRoot.ifBlank { getDownloadsDirectory() }
-        val dest = File(root, "$safeId/ep_$episodeNumber/$fileName")
-        dest.parentFile?.mkdirs()
-        File(tempPath).copyTo(dest, overwrite = true)
-        dest.takeIf { it.exists() && it.length() > 0L }?.absolutePath
+        val src = File(tempPath)
+        if (!src.isFile || src.length() <= 0L) {
+            println("[Download] publish skipped: missing/empty source=$tempPath")
+            return null
+        }
+        val safeId = animeId.replace("[^A-Za-z0-9]".toRegex(), "_").ifBlank { "anime" }
+        val root = File(downloadRoot.ifBlank { getDownloadsDirectory() })
+        // Single segment only — never embed absolute Windows paths as the child name.
+        val safeName = MediaPaths.sanitizeDownloadFileName(fileName, fallback = src.name.ifBlank { "video.mkv" })
+        val destDir = File(root, "$safeId${File.separator}ep_$episodeNumber")
+        if (!destDir.exists() && !destDir.mkdirs()) {
+            println("[Download] publish failed: cannot create ${destDir.absolutePath}")
+            return null
+        }
+        val dest = File(destDir, safeName)
+        // Prefer atomic rename when work dir is on the same volume; copy otherwise.
+        val moved = try {
+            if (dest.exists()) dest.delete()
+            src.renameTo(dest) && dest.isFile && dest.length() > 0L
+        } catch (_: Exception) {
+            false
+        }
+        if (!moved) {
+            src.copyTo(dest, overwrite = true)
+        }
+        val out = dest.takeIf { it.isFile && it.length() > 0L }?.absolutePath
+        if (out == null) {
+            println(
+                "[Download] publish failed: dest empty/missing " +
+                    "root=${root.absolutePath} dest=${dest.absolutePath} srcLen=${src.length()}",
+            )
+        } else {
+            println("[Download] published → $out (${dest.length()} bytes)")
+        }
+        out
     } catch (e: Exception) {
+        println("[Download] publish exception: ${e.message}")
         e.printStackTrace()
         null
     }
@@ -276,19 +306,44 @@ private fun findBundledFfmpeg(): String? {
     return try {
         val osName = System.getProperty("os.name").lowercase()
         val isWindows = "win" in osName
+        val binaryName = if (isWindows) "ffmpeg.exe" else "ffmpeg"
         val resourceName = if (isWindows) "/native/ffmpeg.exe" else "/native/ffmpeg"
 
-        // Extract bundled ffmpeg from resources to a cache directory
-        val cacheDir = java.io.File(getCacheDirectory(), "bin")
+        // 1) Already extracted under ~/.anisug/bin
+        val cacheDir = File(getCacheDirectory(), "bin")
         cacheDir.mkdirs()
-        val cachedFile = java.io.File(cacheDir, if (isWindows) "ffmpeg.exe" else "ffmpeg")
-
-        // Only extract once (cache hit)
+        val cachedFile = File(cacheDir, binaryName)
         if (cachedFile.isFile && cachedFile.length() > 0) {
             return cachedFile.absolutePath
         }
 
-        // Extract from classpath resource
+        // 2) Next to the app (Windows portable / jpackage ships ffmpeg.exe beside the exe)
+        val probeDirs = mutableListOf<File>()
+        System.getProperty("compose.application.resources.dir")?.let { probeDirs += File(it) }
+        System.getProperty("user.dir")?.let { probeDirs += File(it) }
+        runCatching {
+            val codeSource = object {}::class.java.protectionDomain?.codeSource?.location
+            codeSource?.toURI()?.let { uri ->
+                val jarOrDir = File(uri)
+                probeDirs += if (jarOrDir.isFile) jarOrDir.parentFile else jarOrDir
+                // portable: app/lib/*.jar → look at app/ and zip root
+                jarOrDir.parentFile?.parentFile?.let { probeDirs += it }
+                jarOrDir.parentFile?.parentFile?.parentFile?.let { probeDirs += it }
+            }
+        }
+        for (dir in probeDirs.filterNotNull().distinct()) {
+            listOf(
+                File(dir, binaryName),
+                File(dir, "native/$binaryName"),
+                File(dir, "app/$binaryName"),
+                File(dir, "app/native/$binaryName"),
+            ).firstOrNull { it.isFile && it.length() > 0 }?.let {
+                println("[FFmpeg] Using app-adjacent binary ${it.absolutePath}")
+                return it.absolutePath
+            }
+        }
+
+        // 3) Extract from classpath resource into cache
         val resourceStream = object {}::class.java.getResourceAsStream(resourceName)
         if (resourceStream != null) {
             cachedFile.outputStream().use { out ->
@@ -299,9 +354,21 @@ private fun findBundledFfmpeg(): String? {
             return cachedFile.absolutePath
         }
 
+        // 4) System PATH
+        val pathEnv = System.getenv("PATH").orEmpty()
+        val pathSep = if (isWindows) ";" else ":"
+        for (dir in pathEnv.split(pathSep)) {
+            if (dir.isBlank()) continue
+            val candidate = File(dir.trim(), binaryName)
+            if (candidate.isFile && candidate.length() > 0) {
+                println("[FFmpeg] Using PATH binary ${candidate.absolutePath}")
+                return candidate.absolutePath
+            }
+        }
+
         null
     } catch (e: Exception) {
-        println("[FFmpeg] Failed to extract bundled binary: ${e.message}")
+        println("[FFmpeg] Failed to locate binary: ${e.message}")
         null
     }
 }

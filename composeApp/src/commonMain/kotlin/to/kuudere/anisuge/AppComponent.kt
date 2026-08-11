@@ -46,7 +46,9 @@ object AppComponent {
                     isLenient         = true
                 })
             }
-            install(Logging) { level = LogLevel.ALL }
+            // NONE in release — LogLevel.ALL logs every body (streams, progress, posters)
+            // and tanks UI responsiveness / GC on home and watch.
+            install(Logging) { level = LogLevel.NONE }
             install(HttpTimeout) {
                 requestTimeoutMillis = 90_000
                 connectTimeoutMillis = 30_000

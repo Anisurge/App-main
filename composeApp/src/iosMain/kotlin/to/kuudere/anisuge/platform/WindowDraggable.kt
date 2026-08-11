@@ -19,6 +19,7 @@ actual fun WindowManagementButtons(
     onClose: () -> Unit,
     modifier: Modifier,
     flat: Boolean,
+    force: Boolean,
 ) {
     // iOS has no window chrome
 }

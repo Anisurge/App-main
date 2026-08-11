@@ -147,6 +147,54 @@ private fun formatDayChip(dateStr: String, today: String): Pair<String, String> 
     return label to d.toString().padStart(2, '0')
 }
 
+/** One show+episode that may land as multiple API rows (raw / sub / dub). */
+private data class ScheduleReleaseGroup(
+    val primary: ScheduleAnime,
+    /** Normalized tags in display order: RAW, SUB, DUB. */
+    val airTypes: List<String>,
+)
+
+private val AIR_TYPE_ORDER = listOf("raw", "sub", "dub")
+
+private fun normalizeAirType(raw: String?): String {
+    val t = raw.orEmpty().trim().lowercase()
+    return when {
+        t.isBlank() -> "raw"
+        t.startsWith("raw") -> "raw"
+        t.startsWith("sub") || t.contains("softsub") || t == "cc" -> "sub"
+        t.startsWith("dub") || t.contains("english") -> "dub"
+        else -> t
+    }
+}
+
+/**
+ * Collapse raw/sub/dub rows for the same anime + episode into one card with tags.
+ * Prefer SUB (then RAW) as the primary metadata row.
+ */
+private fun mergeScheduleReleases(episodes: List<ScheduleAnime>): List<ScheduleReleaseGroup> {
+    if (episodes.isEmpty()) return emptyList()
+    val groups = linkedMapOf<String, MutableList<ScheduleAnime>>()
+    for (ep in episodes) {
+        val idKey = ep.anilistId?.toString()
+            ?: ep.malId?.toString()
+            ?: ep.activeSlug.ifBlank { ep.route }
+        val key = "$idKey|${ep.displayEpisodeNumber}"
+        groups.getOrPut(key) { mutableListOf() }.add(ep)
+    }
+    return groups.values.map { list ->
+        val types = list.map { normalizeAirType(it.airType) }
+            .distinct()
+            .sortedBy { type ->
+                val idx = AIR_TYPE_ORDER.indexOf(type)
+                if (idx >= 0) idx else 50
+            }
+        val primary = list.firstOrNull { normalizeAirType(it.airType) == "sub" }
+            ?: list.firstOrNull { normalizeAirType(it.airType) == "raw" }
+            ?: list.first()
+        ScheduleReleaseGroup(primary = primary, airTypes = types.ifEmpty { listOf("raw") })
+    }
+}
+
 @Composable
 fun ScheduleScreen(
     viewModel: ScheduleViewModel,
@@ -224,7 +272,11 @@ fun ScheduleScreen(
                     sortedDates.filter { it >= today }.ifEmpty { sortedDates }
                 }
                 var selectedDate by remember(visibleDates) { mutableStateOf(visibleDates.firstOrNull() ?: today) }
-                val selectedEpisodes = visibleSchedule[selectedDate].orEmpty()
+                // Merge raw/sub/dub rows for the same show+ep into one card with tags.
+                val mergedByDate = remember(visibleSchedule) {
+                    visibleSchedule.mapValues { (_, eps) -> mergeScheduleReleases(eps) }
+                }
+                val selectedReleases = mergedByDate[selectedDate].orEmpty()
                 val listState = rememberLazyListState()
                 val coroutineScope = rememberCoroutineScope()
 
@@ -236,8 +288,8 @@ fun ScheduleScreen(
                 val dayFocuses = remember(visibleDates.size) {
                     List(visibleDates.size.coerceAtLeast(1)) { FocusRequester() }
                 }
-                val cardFocuses = remember(selectedDate, selectedEpisodes.size) {
-                    List(selectedEpisodes.size.coerceAtLeast(1)) { FocusRequester() }
+                val cardFocuses = remember(selectedDate, selectedReleases.size) {
+                    List(selectedReleases.size.coerceAtLeast(1)) { FocusRequester() }
                 }
 
                 LaunchedEffect(visibleDates, selectedDate, state.isLoading) {
@@ -282,26 +334,10 @@ fun ScheduleScreen(
                         ),
                         verticalArrangement = Arrangement.spacedBy(if (isTv) 14.dp else 18.dp),
                     ) {
-                        if (!isTv) {
-                            item(key = "header") {
-                                ScheduleHeader(
-                                    selectedDate = selectedDate,
-                                    today = today,
-                                    totalDays = visibleDates.size,
-                                    totalEpisodes = visibleDates.sumOf { visibleSchedule[it].orEmpty().size },
-                                    timezone = state.timezone,
-                                    onExit = onExit,
-                                )
-                            }
-                        } else {
+                        // Hero "Release Schedule" stats card removed — go straight to filters/days.
+                        if (isTv) {
                             item(key = "tv-header") {
                                 Column(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
-                                    Text(
-                                        "Release Schedule",
-                                        color = Color.White,
-                                        fontSize = 26.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                    )
                                     Text(
                                         "← → days  ·  ↑↓ cards  ·  OK open",
                                         color = MUTED,
@@ -332,7 +368,7 @@ fun ScheduleScreen(
                                     DayChip(
                                         date = date,
                                         today = today,
-                                        count = visibleSchedule[date].orEmpty().size,
+                                        count = mergedByDate[date].orEmpty().size,
                                         selected = date == selectedDate,
                                         focusRequester = if (isTv) dayFocuses.getOrNull(index) else null,
                                         focusProps = if (isTv) {
@@ -340,7 +376,7 @@ fun ScheduleScreen(
                                                 if (index > 0) left = dayFocuses[index - 1]
                                                 if (index < dayFocuses.lastIndex) right = dayFocuses[index + 1]
                                                 up = filterAllFocus
-                                                down = if (selectedEpisodes.isNotEmpty()) {
+                                                down = if (selectedReleases.isNotEmpty()) {
                                                     cardFocuses.first()
                                                 } else {
                                                     FocusRequester.Cancel
@@ -373,7 +409,7 @@ fun ScheduleScreen(
                                         fontWeight = FontWeight.ExtraBold,
                                     )
                                     Text(
-                                        "${selectedEpisodes.size} scheduled release${if (selectedEpisodes.size == 1) "" else "s"}",
+                                        "${selectedReleases.size} scheduled release${if (selectedReleases.size == 1) "" else "s"}",
                                         color = MUTED,
                                         fontSize = 13.sp,
                                     )
@@ -384,22 +420,24 @@ fun ScheduleScreen(
                             }
                         }
 
-                        if (selectedEpisodes.isEmpty()) {
+                        if (selectedReleases.isEmpty()) {
                             item(key = "empty-day") {
                                 EmptyDayCard(myListOnly = state.myListOnly)
                             }
                         } else {
-                            selectedEpisodes.chunked(columns).forEachIndexed { rowIndex, row ->
+                            selectedReleases.chunked(columns).forEachIndexed { rowIndex, row ->
                                 item(key = "row-$selectedDate-$rowIndex") {
                                     Row(
                                         modifier = Modifier.fillMaxWidth().focusGroup(),
                                         horizontalArrangement = Arrangement.spacedBy(14.dp),
                                     ) {
-                                        row.forEachIndexed { colIndex, anime ->
+                                        row.forEachIndexed { colIndex, group ->
+                                            val anime = group.primary
                                             val flatIndex = rowIndex * columns + colIndex
                                             val cardFr = cardFocuses.getOrNull(flatIndex)
                                             ScheduleReleaseCard(
                                                 anime = anime,
+                                                airTypes = group.airTypes,
                                                 onClick = { onAnimeClick(anime.activeSlug) },
                                                 onWatchlistClick = { watchlistAnime = anime },
                                                 modifier = Modifier.weight(1f),
@@ -425,7 +463,7 @@ fun ScheduleScreen(
                                                                 .takeIf { it >= 0 } ?: 0
                                                             dayFocuses.getOrElse(dayIdx) { dayFocuses.first() }
                                                         }
-                                                        down = if (downIdx < selectedEpisodes.size) {
+                                                        down = if (downIdx < selectedReleases.size) {
                                                             cardFocuses[downIdx]
                                                         } else {
                                                             FocusRequester.Cancel
@@ -548,7 +586,7 @@ private fun LegacyScheduleContent(
             }
 
             dates.forEach { date ->
-                val episodes = schedule[date].orEmpty()
+                val releases = mergeScheduleReleases(schedule[date].orEmpty())
                 item(key = "legacy-date-$date") {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
@@ -558,23 +596,26 @@ private fun LegacyScheduleContent(
                             fontWeight = FontWeight.Bold,
                         )
                         Text(
-                            "${episodes.size} ${if (episodes.size == 1) "release" else "releases"}",
+                            "${releases.size} ${if (releases.size == 1) "release" else "releases"}",
                             color = MUTED,
                             fontSize = 12.sp,
                         )
                     }
                 }
-                if (episodes.isEmpty()) {
+                if (releases.isEmpty()) {
                     item(key = "legacy-empty-$date") { EmptyDayCard(myListOnly = myListOnly) }
                 } else {
                     itemsIndexed(
-                        episodes,
-                        key = { index, anime -> "$date-${anime.activeSlug}-${anime.displayEpisodeNumber}-$index" },
-                    ) { index, anime ->
+                        releases,
+                        key = { index, group ->
+                            "$date-${group.primary.activeSlug}-${group.primary.displayEpisodeNumber}-$index"
+                        },
+                    ) { _, group ->
                         LegacyScheduleRow(
-                            anime = anime,
-                            onClick = { onAnimeClick(anime.activeSlug) },
-                            onWatchlistClick = { onWatchlistClick(anime) },
+                            anime = group.primary,
+                            airTypes = group.airTypes,
+                            onClick = { onAnimeClick(group.primary.activeSlug) },
+                            onWatchlistClick = { onWatchlistClick(group.primary) },
                         )
                     }
                 }
@@ -592,6 +633,7 @@ private fun LegacyScheduleContent(
 @Composable
 private fun LegacyScheduleRow(
     anime: ScheduleAnime,
+    airTypes: List<String> = listOf(normalizeAirType(anime.airType)),
     onClick: () -> Unit,
     onWatchlistClick: () -> Unit,
 ) {
@@ -636,6 +678,14 @@ private fun LegacyScheduleRow(
                 MetaChip(icon = false, text = LocalAppStrings.current.episodeShort(anime.displayEpisodeNumber))
                 MetaChip(icon = true, text = anime.time.ifBlank { anime.airingStatus.ifBlank { "TBA" } })
             }
+            Spacer(Modifier.height(7.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                airTypes.map { it.uppercase() }.ifEmpty {
+                    listOf(normalizeAirType(anime.airType).uppercase())
+                }.forEach { tag ->
+                    AirTypePill(tag)
+                }
+            }
             val format = (anime.type ?: anime.format).ifBlank { "TV" }
             if (format.isNotBlank()) {
                 Spacer(Modifier.height(7.dp))
@@ -652,80 +702,6 @@ private fun LegacyScheduleRow(
         ) {
             Icon(Icons.Outlined.BookmarkBorder, null, tint = Color.White, modifier = Modifier.size(20.dp))
         }
-    }
-}
-
-@Composable
-private fun ScheduleHeader(
-    selectedDate: String,
-    today: String,
-    totalDays: Int,
-    totalEpisodes: Int,
-    timezone: String,
-    onExit: () -> Unit,
-) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(28.dp))
-            .background(
-                Brush.linearGradient(
-                    listOf(
-                        Color(0xFF1A0D2A),
-                        Color(0xFF080808),
-                        Color.Black,
-                    )
-                )
-            )
-            .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(28.dp))
-            .padding(22.dp),
-    ) {
-        Column(Modifier.fillMaxWidth().padding(end = 64.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(42.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(Color.White.copy(alpha = 0.12f)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(Icons.Outlined.CalendarToday, null, tint = Color.White, modifier = Modifier.size(22.dp))
-                }
-                Spacer(Modifier.width(12.dp))
-                Column {
-                    Text("Release Schedule", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
-                    Text("Track upcoming episodes by day", color = MUTED, fontSize = 13.sp)
-                }
-            }
-
-            Spacer(Modifier.height(20.dp))
-
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StatPill("$totalEpisodes", "Episodes")
-                StatPill("$totalDays", "Days")
-                StatPill(if (selectedDate == today) "Today" else "Upcoming", "Viewing")
-                StatPill(timezone, "Timezone")
-            }
-        }
-
-        com.r3ap3redit.anisurgex.platform.WindowManagementButtons(
-            onClose = onExit,
-            modifier = Modifier.align(Alignment.TopEnd),
-        )
-    }
-}
-
-@Composable
-private fun StatPill(value: String, label: String) {
-    Column(
-        modifier = Modifier
-            .clip(RoundedCornerShape(16.dp))
-            .background(Color.White.copy(alpha = 0.08f))
-            .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-    ) {
-        Text(value, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-        Text(label, color = MUTED, fontSize = 11.sp, maxLines = 1)
     }
 }
 
@@ -793,6 +769,7 @@ private fun DayChip(
 @Composable
 private fun ScheduleReleaseCard(
     anime: ScheduleAnime,
+    airTypes: List<String> = listOf(normalizeAirType(anime.airType)),
     onClick: () -> Unit,
     onWatchlistClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -806,6 +783,9 @@ private fun ScheduleReleaseCard(
     val bg by animateColorAsState(if (hovered) CARD_HOVER else CARD, tween(220, easing = FastOutSlowInEasing))
     val scale by animateFloatAsState(if (hovered) 1.012f else 1f, tween(220, easing = FastOutSlowInEasing))
     val shape = RoundedCornerShape(22.dp)
+    val tags = airTypes.map { it.uppercase() }.ifEmpty {
+        listOf(normalizeAirType(anime.airType).uppercase())
+    }
 
     Column(
         modifier = modifier
@@ -849,10 +829,13 @@ private fun ScheduleReleaseCard(
 
             Row(
                 modifier = Modifier.align(Alignment.TopStart).padding(12.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Pill(strings.episodeShort(anime.displayEpisodeNumber), selected = true)
-                anime.airType.takeIf { it.isNotBlank() }?.let { Pill(it.uppercase(), selected = false) }
+                // RAW / SUB / DUB as tags on the same card (not separate rows)
+                tags.forEach { tag ->
+                    AirTypePill(tag)
+                }
             }
 
             if (anime.averageScore != null && anime.averageScore > 0) {
@@ -954,6 +937,30 @@ private fun Pill(text: String, selected: Boolean) {
             .clip(RoundedCornerShape(999.dp))
             .background(if (selected) Color.White else Color.Black.copy(alpha = 0.58f))
             .border(1.dp, Color.White.copy(alpha = if (selected) 0f else 0.18f), RoundedCornerShape(999.dp))
+            .padding(horizontal = 9.dp, vertical = 5.dp),
+    )
+}
+
+/** Distinct colors so RAW / SUB / DUB read as tags, not duplicate cards. */
+@Composable
+private fun AirTypePill(tag: String) {
+    val upper = tag.uppercase()
+    val (bg, fg) = when (upper) {
+        "RAW" -> Color(0xFF2A2A32) to Color(0xFFE8E8ED)
+        "SUB" -> Color(0xFF1A3A5C) to Color(0xFF9AD0FF)
+        "DUB" -> Color(0xFF3A2A12) to Color(0xFFFFD48A)
+        else -> Color.Black.copy(alpha = 0.58f) to Color.White
+    }
+    Text(
+        upper,
+        color = fg,
+        fontSize = 10.sp,
+        fontWeight = FontWeight.ExtraBold,
+        maxLines = 1,
+        modifier = Modifier
+            .clip(RoundedCornerShape(999.dp))
+            .background(bg.copy(alpha = 0.92f))
+            .border(1.dp, fg.copy(alpha = 0.28f), RoundedCornerShape(999.dp))
             .padding(horizontal = 9.dp, vertical = 5.dp),
     )
 }

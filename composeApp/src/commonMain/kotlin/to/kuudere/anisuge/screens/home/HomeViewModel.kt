@@ -348,7 +348,13 @@ class HomeViewModel(
 
     fun refresh(force: Boolean = false) {
         scope.launch {
-            _uiState.update { it.copy(isLoading = true, isOffline = false, error = null) }
+            // Soft refresh: keep existing rows visible (no full-screen blank flash).
+            val coldStart = !itHasHomeContent()
+            if (coldStart) {
+                _uiState.update { it.copy(isLoading = true, isOffline = false, error = null) }
+            } else {
+                _uiState.update { it.copy(isOffline = false, error = null) }
+            }
             try {
                 val authCheck = async { authService.checkSession() }
                 val homeData = async { homeService.fetchHomeData(forceRefresh = force) }

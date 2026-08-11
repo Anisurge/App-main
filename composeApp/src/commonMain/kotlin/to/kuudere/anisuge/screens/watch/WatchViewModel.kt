@@ -814,6 +814,30 @@ class WatchViewModel(
         }
     }
 
+    /**
+     * Probe set is **language-specific**:
+     * - `anikoto-m3` means sub streams exist
+     * - `anikoto-m3-dub` means dub streams exist
+     *
+     * Never treat base-id availability as "dub works" — that caused endless Auto failover
+     * on dub (every source looked available, then batch_scrape.dub was empty → spin forever).
+     */
+    private fun isProbedAvailableForLang(
+        serverId: String,
+        lang: String,
+        available: Set<String>,
+    ): Boolean {
+        if (available.isEmpty()) return true // probe not finished — allow try
+        val id = serverId.lowercase()
+        if (id in available) return true
+        // Sub rows may be listed as base only; dub rows must be the explicit `-dub` id.
+        if (lang == "sub" && !isDubSelectableServerId(id)) {
+            val base = id.removeSuffix("-dub").removeSuffix(":dub")
+            return base in available
+        }
+        return false
+    }
+
     /** Adult title if AniList is_adult or genres include Hentai. */
     private suspend fun resolveIsAdultContent(animeId: String): Boolean {
         if (animeId.isBlank()) return false
@@ -861,7 +885,9 @@ class WatchViewModel(
                 for (id in priority) {
                     if (id.isAutoServer()) continue
                     if (id in failedAutoServersThisEpisode) continue
-                    if (id in available && supportsServerLang(id, lang)) return id
+                    if (supportsServerLang(id, lang) && isProbedAvailableForLang(id, lang, available)) {
+                        return id
+                    }
                 }
             }
             for (id in priority) {
@@ -1026,18 +1052,13 @@ class WatchViewModel(
         val isMegaplay = apiSource.equals("megaplay", ignoreCase = true)
         val isNativeFlix = baseSource.equals("flix", ignoreCase = true)
         val isFlixIframe = baseSource.equals("flix-if", ignoreCase = true)
-        // Expanded selectable ids are authoritative: `base-dub` / type=dub always request dub
-        // streams. Never serve sub when the user picked a dub chip (debug: anikoto-m3-dub → lang=sub).
-        val isDub = when {
-            legacyDub -> true
-            selectable?.type == "dub" || meta?.type == "dub" -> true
-            selectable?.type == "sub" || meta?.type == "sub" -> false
-            else -> {
-                val lang = currState.targetLang
-                    ?: if (currState.defaultLang) "dub" else "sub"
-                lang.equals("dub", ignoreCase = true)
-            }
-        }
+        // Language is driven by selectable id (`*-dub`) first, then targetLang (Dub tab).
+        // Expand-to-selectable marks base rows as type="sub" — that must not force sub audio
+        // when the user is on the Dub tab.
+        val preferenceIfUnset = if (currState.defaultLang) "dub" else "sub"
+        val wantLang = normalizeWatchLang(currState.targetLang, preferenceIfUnset)
+        val isDub = legacyDub || wantLang == "dub" ||
+            selectable?.type == "dub" || meta?.type == "dub"
 
         // ── WebView / iframe servers ─────────────────────────────────────────
         // Use the in-app player (MPV/Exo) whenever possible so captions + settings work.
@@ -1295,16 +1316,34 @@ class WatchViewModel(
             // so auto-server failover can locate a server that actually provides the requested language.
             if (streamSection == null || streamSection.streams.isEmpty()) {
                 println("[WatchVM] No streams for requested lang (isDub=$isDub) on server=$apiSource")
-                // Also check if there are NO streams at all (both sub+dub empty = catalog miss for this episode)
-                val bothEmpty = (subStreams == null || subStreams.streams.isEmpty()) &&
-                    (dubStreams == null || dubStreams.streams.isEmpty())
-                if (bothEmpty && generation == streamLoadGeneration) {
-                    val baseId = serverName.lowercase().removeSuffix("-dub").removeSuffix(":dub")
-                    _uiState.update { s ->
-                        s.copy(noStreamServersThisEpisode = s.noStreamServersThisEpisode + setOf(baseId, "$baseId-dub"))
-                    }
-                }
+                val hasSub = subStreams?.streams?.isNotEmpty() == true
+                val hasDub = dubStreams?.streams?.isNotEmpty() == true
+                val baseId = serverName.lowercase().removeSuffix("-dub").removeSuffix(":dub")
                 if (generation == streamLoadGeneration) {
+                    // Language-specific miss: only hide the empty lang row so the other still works.
+                    val dead = buildSet {
+                        if (!hasSub && !hasDub) {
+                            add(baseId)
+                            add("$baseId-dub")
+                        } else if (isDub && !hasDub) {
+                            add("$baseId-dub")
+                        } else if (!isDub && !hasSub) {
+                            add(baseId)
+                        }
+                    }
+                    if (dead.isNotEmpty()) {
+                        _uiState.update { s ->
+                            s.copy(
+                                noStreamServersThisEpisode = s.noStreamServersThisEpisode + dead,
+                                // Keep accurate probe set for Auto dub picks.
+                                availableStreamServersThisEpisode =
+                                    s.availableStreamServersThisEpisode + buildSet {
+                                        if (hasSub) add(baseId)
+                                        if (hasDub) add("$baseId-dub")
+                                    } - dead,
+                            )
+                        }
+                    }
                     _uiState.update { it.copy(isLoadingVideo = false, loadingMessage = null) }
                     maybeAutoFailoverAfterStreamMiss(serverName)
                 }
@@ -1709,11 +1748,13 @@ class WatchViewModel(
         val pick = priority.firstOrNull { id ->
             id !in failedAutoServersThisEpisode &&
                 supportsServerLang(id, lang) &&
-                (available.isEmpty() || id in available ||
-                    id.removeSuffix("-dub").removeSuffix(":dub") in available)
-        } ?: priority.firstOrNull { supportsServerLang(it, lang) }
+                isProbedAvailableForLang(id, lang, available)
+        } ?: priority.firstOrNull {
+            supportsServerLang(it, lang) && isProbedAvailableForLang(it, lang, available)
+        }
 
         if (pick == null) {
+            val langLabel = if (lang == "dub") "dub" else "sub"
             _uiState.update {
                 it.copy(
                     isLoadingVideo = false,
@@ -1723,7 +1764,7 @@ class WatchViewModel(
                         failedServer = "Auto",
                         nextServer = "",
                         isAutoSwitching = false,
-                        message = "No servers available for this episode",
+                        message = "No $langLabel streams for this episode",
                     ),
                 )
             }
@@ -2309,12 +2350,18 @@ class WatchViewModel(
             .removeSuffix("-dub")
             .removeSuffix(":dub")
             .lowercase()
+        val available = state.availableStreamServersThisEpisode
         val sibling = langServers.firstOrNull { server ->
             val base = server.id.removeSuffix("-dub").removeSuffix(":dub").lowercase()
             base == currentBase
         }?.id
+        val probedFirst = langServers.firstOrNull {
+            isProbedAvailableForLang(it.id, normalized, available)
+        }?.id
         val nextServer = when {
             keepCurrent -> state.currentServer
+            sibling != null && isProbedAvailableForLang(sibling, normalized, available) -> sibling
+            probedFirst != null -> probedFirst
             sibling != null -> sibling
             else -> langServers.firstOrNull()?.id ?: return
         }
@@ -2538,7 +2585,6 @@ class WatchViewModel(
                 .removeSuffix(":dub")
         }
 
-        val failedSources = failedAutoServersThisEpisode.map { scrapeKey(it) }.toSet()
         val available = state.availableStreamServersThisEpisode
 
         val next = contentAwarePriority()
@@ -2546,23 +2592,16 @@ class WatchViewModel(
             .map { it.lowercase() }
             .filter { it.isNotBlank() && !it.isAutoServer() }
             .filter { it !in failedAutoServersThisEpisode }
-            .filter { scrapeKey(it) !in failedSources }
             .filter { supportsServerLang(it, lang) }
-            // Prefer mirrors the parallel probe already confirmed for this episode.
-            .filter {
-                available.isEmpty() ||
-                    it in available ||
-                    scrapeKey(it) in available ||
-                    "$it" in available
-            }
+            // Prefer mirrors the parallel probe already confirmed for this language.
+            .filter { isProbedAvailableForLang(it, lang, available) }
             .firstOrNull()
-            // If probe set is stale/empty, still walk priority.
+            // If probe set is empty, still walk priority (strict lang only).
             ?: contentAwarePriority()
                 .asSequence()
                 .map { it.lowercase() }
                 .filter { it.isNotBlank() && !it.isAutoServer() }
                 .filter { it !in failedAutoServersThisEpisode }
-                .filter { scrapeKey(it) !in failedSources }
                 .filter { supportsServerLang(it, lang) }
                 .firstOrNull()
 
@@ -2626,18 +2665,16 @@ class WatchViewModel(
         }
     }
 
-    /** Mark selectable id and all dub/sub siblings so failover advances to a new source. */
+    /**
+     * Mark this selectable id failed for Auto failover.
+     * Do not auto-fail the sibling language (sub vs dub) — dub can die while sub still works.
+     */
     private fun markServerAndSourceFailed(serverId: String) {
         val id = serverId.lowercase()
         failedAutoServersThisEpisode.add(id)
-        val base = id.removeSuffix("-dub").removeSuffix(":dub")
-        failedAutoServersThisEpisode.add(base)
-        failedAutoServersThisEpisode.add("$base-dub")
-        // Any priority entries that share this scrape base
-        serverRepository.getFallbackPriority().forEach { candidate ->
-            val c = candidate.lowercase()
-            val cBase = c.removeSuffix("-dub").removeSuffix(":dub")
-            if (cBase == base) failedAutoServersThisEpisode.add(c)
+        // Also mark exact aliases with the same selectable id casing/suffix only.
+        if (isDubSelectableServerId(id)) {
+            failedAutoServersThisEpisode.add(id.removeSuffix(":dub") + "-dub")
         }
     }
 

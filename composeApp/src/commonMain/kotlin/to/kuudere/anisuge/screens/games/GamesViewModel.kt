@@ -190,7 +190,8 @@ class GamesViewModel(
                         toast = if (profit > 0) {
                             "Cashed out +$profit profit (${result.winAmount} returned)"
                         } else {
-                            "Cashed out ${result.winAmount} Berries"
+                            if (result.winAmount > 0) "Cashed out ${result.winAmount} Berries"
+                            else "Cashed out — daily game Berry limit reached"
                         },
                     )
                     loadStatus(quiet = true)
@@ -302,7 +303,11 @@ class GamesViewModel(
                             state = result.state,
                         ),
                         status = state.status?.copy(coins = result.coins),
-                        toast = if (result.correct) "Correct: +${result.reward}" else "Wrong. ${result.next?.title ?: game.next.title} was ${result.actual}.",
+                        toast = when {
+                            result.correct && result.reward > 0 -> "Correct: +${result.reward} Berries"
+                            result.correct -> "Correct — daily game Berry limit reached"
+                            else -> "Wrong. ${result.next?.title ?: game.next.title} was ${result.actual}."
+                        },
                     )
                     loadStatus(quiet = true)
                 },
@@ -366,7 +371,13 @@ class GamesViewModel(
                         animeGuessResult = result,
                         animeGuessState = game.copy(state = result.state),
                         status = state.status?.copy(coins = result.coins),
-                        toast = if (result.correct) "Correct: ${result.answer.title}" else "It was ${result.answer.title}",
+                        toast = when {
+                            result.correct && result.reward > 0 ->
+                                "Correct: +${result.reward} Berries — ${result.answer.title}"
+                            result.correct ->
+                                "Correct — daily game Berry limit reached (${result.answer.title})"
+                            else -> "It was ${result.answer.title}"
+                        },
                     )
                     loadStatus(quiet = true)
                 },
@@ -409,7 +420,11 @@ class GamesViewModel(
                         triviaResult = result,
                         triviaState = game.copy(state = result.state, selectedIndex = choiceIndex),
                         status = state.status?.copy(coins = result.coins),
-                        toast = if (result.correct) "Correct: +${result.reward}" else "Wrong answer",
+                        toast = when {
+                            result.correct && result.reward > 0 -> "Correct: +${result.reward} Berries"
+                            result.correct -> "Correct — daily game Berry limit reached"
+                            else -> "Wrong answer"
+                        },
                     )
                     loadStatus(quiet = true)
                 },
