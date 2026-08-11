@@ -84,6 +84,12 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         val DEBUG_CAPTURE_ENABLED_KEY = booleanPreferencesKey("debug_capture_enabled")
         /** Last community chat message id the user has scrolled past (unread resume). */
         val CHAT_LAST_SEEN_MESSAGE_ID_KEY = stringPreferencesKey("chat_last_seen_message_id")
+        /**
+         * Community chat wallpaper preset id (`default`, `midnight`, …, `custom`).
+         * Custom image URL is [CHAT_WALLPAPER_URL_KEY] (premium).
+         */
+        val CHAT_WALLPAPER_PRESET_KEY = stringPreferencesKey("chat_wallpaper_preset")
+        val CHAT_WALLPAPER_URL_KEY = stringPreferencesKey("chat_wallpaper_url")
 
         // MAL tokens
         val MAL_ACCESS_TOKEN_KEY = stringPreferencesKey("mal_access_token")
@@ -118,6 +124,12 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
     val downloadPathFlow: Flow<String> = prefsData.map { it[DOWNLOAD_PATH_KEY] ?: "" }
     val chatLastSeenMessageIdFlow: Flow<String> = prefsData.map {
         it[CHAT_LAST_SEEN_MESSAGE_ID_KEY].orEmpty()
+    }
+    val chatWallpaperPresetFlow: Flow<String> = prefsData.map {
+        it[CHAT_WALLPAPER_PRESET_KEY]?.trim()?.takeIf { id -> id.isNotEmpty() } ?: "default"
+    }
+    val chatWallpaperUrlFlow: Flow<String> = prefsData.map {
+        it[CHAT_WALLPAPER_URL_KEY].orEmpty()
     }
     val notificationsEnabledFlow: Flow<Boolean> = prefsData.map { it[NOTIFICATIONS_ENABLED_KEY] ?: true }
     val notificationsNewEpisodeFlow: Flow<Boolean> = prefsData.map { it[NOTIFICATIONS_NEW_EPISODE_KEY] ?: true }
@@ -300,6 +312,19 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
 
     suspend fun setAutoNext(enabled: Boolean) {
         dataStore.edit { it[AUTO_NEXT_KEY] = enabled }
+    }
+
+    suspend fun setChatWallpaper(preset: String, url: String? = null) {
+        dataStore.edit { prefs ->
+            val id = preset.trim().ifBlank { "default" }
+            prefs[CHAT_WALLPAPER_PRESET_KEY] = id
+            val custom = url?.trim().orEmpty()
+            if (id == "custom" && custom.isNotEmpty()) {
+                prefs[CHAT_WALLPAPER_URL_KEY] = custom
+            } else {
+                prefs.remove(CHAT_WALLPAPER_URL_KEY)
+            }
+        }
     }
 
     suspend fun setChatLastSeenMessageId(messageId: String) {

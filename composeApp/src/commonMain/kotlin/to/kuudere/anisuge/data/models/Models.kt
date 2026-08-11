@@ -132,6 +132,10 @@ data class UserProfile(
     val animatedPfpUnlocked: Boolean = false,
     val mp4PfpUnlocked: Boolean = false,
     val chatProfilePrivate: Boolean = false,
+    /** Premium community chat wallpaper preset (`default`, `midnight`, …, `custom`). */
+    val chatWallpaperPreset: String? = null,
+    /** Premium custom wallpaper image URL when preset is `custom`. */
+    val chatWallpaperUrl: String? = null,
     val nameColor: String? = null,
     val xp: Long = 0,
     val level: Int = 1,

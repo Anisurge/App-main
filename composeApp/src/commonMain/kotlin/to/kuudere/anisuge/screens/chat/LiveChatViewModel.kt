@@ -53,6 +53,12 @@ data class LiveChatUiState(
     val roomName: String = Screen.LiveChat.displayName,
     val connectionState: LiveChatConnectionState = LiveChatConnectionState.Connecting,
     val error: String? = null,
+    /** Community chat wallpaper preset (`default` / gradients / `custom`). */
+    val wallpaperPreset: String = "default",
+    /** Custom image URL when [wallpaperPreset] is `custom` (premium). */
+    val wallpaperUrl: String? = null,
+    val wallpaperSaving: Boolean = false,
+    val wallpaperNotice: String? = null,
     val currentUserId: String? = null,
     val currentUserAvatar: String? = null,
     val currentUserFrameUrl: String? = null,
@@ -138,6 +144,21 @@ class LiveChatViewModel(
                 }
             }
         }
+        viewModelScope.launch {
+            // Local wallpaper prefs (instant paint); profile may override when premium.
+            com.r3ap3redit.anisurgex.AppComponent.settingsStore.chatWallpaperPresetFlow
+                .collect { preset ->
+                    _uiState.update { it.copy(wallpaperPreset = preset) }
+                }
+        }
+        viewModelScope.launch {
+            com.r3ap3redit.anisurgex.AppComponent.settingsStore.chatWallpaperUrlFlow
+                .collect { url ->
+                    _uiState.update {
+                        it.copy(wallpaperUrl = url.takeIf { u -> u.isNotBlank() })
+                    }
+                }
+        }
     }
 
     private fun applyCurrentUserProfile(profile: com.r3ap3redit.anisurgex.data.models.UserProfile?) {
@@ -149,6 +170,19 @@ class LiveChatViewModel(
                 userId = profile?.effectiveId,
             ),
         )
+        // Premium: hydrate wallpaper from account so devices stay in sync.
+        if (profile?.isPremium == true) {
+            val remotePreset = profile.chatWallpaperPreset?.trim().orEmpty()
+            val remoteUrl = profile.chatWallpaperUrl?.trim().orEmpty()
+            if (remotePreset.isNotEmpty()) {
+                viewModelScope.launch {
+                    com.r3ap3redit.anisurgex.AppComponent.settingsStore.setChatWallpaper(
+                        preset = remotePreset,
+                        url = remoteUrl.takeIf { it.isNotEmpty() },
+                    )
+                }
+            }
+        }
         _uiState.update { state ->
             val staff = profile?.isStaff == true
             if (staff) {
@@ -172,6 +206,97 @@ class LiveChatViewModel(
                 canSendChatImages = canImages,
             )
             next.copy(messages = next.messages.map { enrichOwnMessage(it, next) })
+        }
+    }
+
+    fun clearWallpaperNotice() {
+        _uiState.update { it.copy(wallpaperNotice = null) }
+    }
+
+    /**
+     * Apply a chat wallpaper. Free users may only use `default`.
+     * Premium presets sync to BFF `profileExtra`; custom uses uploaded image URL.
+     */
+    fun setChatWallpaper(preset: String, customUrl: String? = null) {
+        viewModelScope.launch { applyChatWallpaper(preset, customUrl) }
+    }
+
+    private suspend fun applyChatWallpaper(preset: String, customUrl: String? = null) {
+        val id = preset.trim().ifBlank { "default" }
+        if (id != "default" && !isCurrentUserPremium && !_uiState.value.isPremium) {
+            _uiState.update {
+                it.copy(
+                    wallpaperSaving = false,
+                    wallpaperNotice = "Custom chat wallpapers are a Premium perk",
+                )
+            }
+            return
+        }
+        if (id == "custom" && customUrl.isNullOrBlank()) {
+            _uiState.update {
+                it.copy(
+                    wallpaperSaving = false,
+                    wallpaperNotice = "Pick an image for a custom wallpaper",
+                )
+            }
+            return
+        }
+        _uiState.update { it.copy(wallpaperSaving = true, wallpaperNotice = null) }
+        val url = if (id == "custom") customUrl?.trim() else null
+        com.r3ap3redit.anisurgex.AppComponent.settingsStore.setChatWallpaper(id, url)
+        _uiState.update {
+            it.copy(
+                wallpaperPreset = id,
+                wallpaperUrl = url,
+                wallpaperSaving = false,
+            )
+        }
+        if (_uiState.value.isPremium || isCurrentUserPremium) {
+            com.r3ap3redit.anisurgex.AppComponent.bffMeService
+                .updateChatWallpaper(id, url)
+                .onFailure { e ->
+                    _uiState.update {
+                        it.copy(
+                            wallpaperNotice = e.message
+                                ?: "Saved on this device; account sync failed",
+                        )
+                    }
+                }
+        }
+    }
+
+    fun setCustomChatWallpaperFromPick(pick: com.r3ap3redit.anisurgex.platform.ChatImagePick) {
+        if (!isCurrentUserPremium && !_uiState.value.isPremium) {
+            _uiState.update {
+                it.copy(wallpaperNotice = "Custom chat wallpapers are a Premium perk")
+            }
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(wallpaperSaving = true, wallpaperNotice = null) }
+            chatService.uploadChatImage(pick).fold(
+                onSuccess = { att ->
+                    val url = att.url.trim()
+                    if (url.isEmpty()) {
+                        _uiState.update {
+                            it.copy(
+                                wallpaperSaving = false,
+                                wallpaperNotice = "Upload returned an empty URL",
+                            )
+                        }
+                        return@fold
+                    }
+                    applyChatWallpaper("custom", url)
+                },
+                onFailure = { e ->
+                    _uiState.update {
+                        it.copy(
+                            wallpaperSaving = false,
+                            wallpaperNotice = e.message ?: "Failed to upload wallpaper",
+                        )
+                    }
+                },
+            )
         }
     }
 

@@ -224,6 +224,51 @@ class BffMeService(
         }
     }
 
+    /**
+     * Premium-only community chat wallpaper. [preset] is a known id or `custom`;
+     * [url] is required when preset is `custom` (https image from chat upload).
+     * Pass preset `default` and null url to clear.
+     */
+    suspend fun updateChatWallpaper(preset: String, url: String? = null): Result<UserProfile> {
+        val stored = sessionStore.get() ?: return Result.failure(IllegalStateException("Not signed in"))
+        val id = preset.trim().ifBlank { "default" }
+        val custom = url?.trim()?.takeIf { it.isNotEmpty() }
+        return try {
+            val response = httpClient.patch("${AnisurgeApi.v1Base}/me") {
+                applyAnisurgeAuth(stored)
+                contentType(ContentType.Application.Json)
+                setBody(
+                    BffPatchProfileExtraRequest(
+                        profileExtra = JsonObject(
+                            buildMap {
+                                put("chatWallpaperPreset", JsonPrimitive(id))
+                                put(
+                                    "chatWallpaperUrl",
+                                    if (id == "custom" && custom != null) {
+                                        JsonPrimitive(custom)
+                                    } else {
+                                        JsonPrimitive("")
+                                    },
+                                )
+                            },
+                        ),
+                    ),
+                )
+            }
+            if (response.status.isSuccess()) {
+                val body: BffMeResponse = response.body()
+                Result.success(body.user.toUserProfile())
+            } else {
+                val message = runCatching {
+                    json.decodeFromString<BffErrorResponse>(response.bodyAsText()).displayMessage()
+                }.getOrElse { "Failed to update wallpaper (${response.status.value})" }
+                Result.failure(Exception(message))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     suspend fun createPremiumCheckoutSession(): Result<BffPremiumCheckoutSessionResponse> {
         val stored = sessionStore.get() ?: return Result.failure(IllegalStateException("Not signed in"))
         return try {

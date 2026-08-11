@@ -549,6 +549,7 @@ fun LiveChatScreen(
     }
 
     var showStaffAdminSheet by remember { mutableStateOf(false) }
+    var showWallpaperSheet by remember { mutableStateOf(false) }
 
     if (showStaffAdminSheet) {
         StaffChatAdminSheet(
@@ -574,9 +575,41 @@ fun LiveChatScreen(
 
     val isDesktopChat = isDesktopPlatform
 
+    // Free users always see default art; premium may use presets / custom image.
+    val effectiveWallpaperPreset =
+        if (state.isPremium) state.wallpaperPreset else "default"
+    val effectiveWallpaperUrl =
+        if (state.isPremium && state.wallpaperPreset == "custom") state.wallpaperUrl else null
+
+    if (showWallpaperSheet) {
+        ChatWallpaperSheet(
+            isPremium = state.isPremium,
+            selectedPreset = effectiveWallpaperPreset,
+            customUrl = state.wallpaperUrl,
+            isSaving = state.wallpaperSaving,
+            notice = state.wallpaperNotice,
+            onDismiss = {
+                showWallpaperSheet = false
+                viewModel.clearWallpaperNotice()
+            },
+            onSelectPreset = { preset ->
+                viewModel.setChatWallpaper(preset)
+            },
+            onPickCustom = { pick ->
+                viewModel.setCustomChatWallpaperFromPick(pick)
+            },
+            onResetDefault = {
+                viewModel.setChatWallpaper("default")
+            },
+        )
+    }
+
     Box(Modifier.fillMaxSize()) {
         // Wallpaper on all platforms (desktop + phone)
-        LiveChatBackground(desktop = isDesktopChat)
+        LiveChatBackground(
+            preset = effectiveWallpaperPreset,
+            customUrl = effectiveWallpaperUrl,
+        )
 
         Scaffold(
             modifier = Modifier.fillMaxSize(),
@@ -588,9 +621,11 @@ fun LiveChatScreen(
                     onlineCount = state.onlineCount,
                     announcementUnreadCount = announcementUnreadCount,
                     isStaff = state.isCurrentUserStaff,
+                    isPremium = state.isPremium,
                     onBack = onBack,
                     onAnnouncementsClick = onAnnouncementsClick,
                     onStaffAdminClick = { showStaffAdminSheet = true },
+                    onWallpaperClick = { showWallpaperSheet = true },
                     onExit = onExit,
                 )
             },
@@ -1203,9 +1238,11 @@ private fun LiveChatTopBar(
     onlineCount: Int,
     announcementUnreadCount: Int,
     isStaff: Boolean = false,
+    isPremium: Boolean = false,
     onBack: () -> Unit,
     onAnnouncementsClick: () -> Unit,
     onStaffAdminClick: () -> Unit = {},
+    onWallpaperClick: () -> Unit = {},
     onExit: () -> Unit,
 ) {
     val statusColor = when (connectionState) {
@@ -1310,7 +1347,18 @@ private fun LiveChatTopBar(
                     )
                 }
             }
+            // Wallpaper (premium custom backgrounds)
+            Spacer(Modifier.width(14.dp))
+            Icon(
+                Icons.Default.Image,
+                contentDescription = if (isPremium) "Chat wallpaper" else "Chat wallpaper (Premium)",
+                tint = if (isPremium) ChatProGold.copy(alpha = 0.95f) else Color.White.copy(alpha = 0.80f),
+                modifier = Modifier
+                    .size(22.dp)
+                    .clickable(onClick = onWallpaperClick),
+            )
             // Bell icon — plain, no circle frame
+            Spacer(Modifier.width(14.dp))
             Box {
                 Icon(
                     Icons.Default.Notifications,
@@ -1371,18 +1419,76 @@ private fun ChatCircleIconButton(
     }
 }
 
+private data class ChatWallpaperPreset(
+    val id: String,
+    val label: String,
+    val colors: List<Color>,
+)
+
+private val ChatWallpaperPresets = listOf(
+    ChatWallpaperPreset("default", "Default", emptyList()),
+    ChatWallpaperPreset(
+        "midnight",
+        "Midnight",
+        listOf(Color(0xFF0B1020), Color(0xFF1A2744), Color(0xFF0A0E18)),
+    ),
+    ChatWallpaperPreset(
+        "ember",
+        "Ember",
+        listOf(Color(0xFF2A0E0E), Color(0xFF6B1D1D), Color(0xFF1A0A08)),
+    ),
+    ChatWallpaperPreset(
+        "aurora",
+        "Aurora",
+        listOf(Color(0xFF0A1F1A), Color(0xFF1B3B4A), Color(0xFF2A1A3A)),
+    ),
+    ChatWallpaperPreset(
+        "slate",
+        "Slate",
+        listOf(Color(0xFF14161C), Color(0xFF2A2F3A), Color(0xFF0E1014)),
+    ),
+    ChatWallpaperPreset(
+        "violet",
+        "Violet",
+        listOf(Color(0xFF1A0F28), Color(0xFF3D1F5C), Color(0xFF120A1C)),
+    ),
+)
+
 @Composable
-private fun LiveChatBackground(desktop: Boolean = false) {
-    // Full-bleed wallpaper with a noticeably darker scrim for readability.
+private fun LiveChatBackground(
+    preset: String = "default",
+    customUrl: String? = null,
+) {
+    // Full-bleed wallpaper with a darker scrim for bubble readability.
     Box(Modifier.fillMaxSize()) {
-        Image(
-            painter = painterResource(Res.drawable.chat_bg),
-            contentDescription = null,
-            modifier = Modifier.fillMaxSize(),
-            contentScale = ContentScale.Crop,
-            alpha = 1.0f,
-        )
-        // Darker scrim — art visible but chat bubbles are clearly readable
+        when {
+            preset == "custom" && !customUrl.isNullOrBlank() -> {
+                AsyncImage(
+                    model = customUrl,
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop,
+                )
+            }
+            preset != "default" -> {
+                val colors = ChatWallpaperPresets.firstOrNull { it.id == preset }?.colors
+                    ?: ChatWallpaperPresets.first { it.id == "midnight" }.colors
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(Brush.verticalGradient(colors)),
+                )
+            }
+            else -> {
+                Image(
+                    painter = painterResource(Res.drawable.chat_bg),
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop,
+                    alpha = 1.0f,
+                )
+            }
+        }
         Box(
             Modifier
                 .fillMaxSize()
@@ -1397,6 +1503,230 @@ private fun LiveChatBackground(desktop: Boolean = false) {
                     ),
                 ),
         )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ChatWallpaperSheet(
+    isPremium: Boolean,
+    selectedPreset: String,
+    customUrl: String?,
+    isSaving: Boolean,
+    notice: String?,
+    onDismiss: () -> Unit,
+    onSelectPreset: (String) -> Unit,
+    onPickCustom: (com.r3ap3redit.anisurgex.platform.ChatImagePick) -> Unit,
+    onResetDefault: () -> Unit,
+) {
+    val pickWallpaper = com.r3ap3redit.anisurgex.platform.rememberChatImagePicker(
+        allowVideo = false,
+        onError = { /* sheet shows wallpaperNotice from ViewModel on upload fail */ },
+        onResult = { pick ->
+            if (isPremium && pick != null) onPickCustom(pick)
+        },
+    )
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .widthIn(max = 440.dp)
+                .clip(RoundedCornerShape(20.dp))
+                .background(ChatSurfaceElevated)
+                .border(1.dp, ChatHairline, RoundedCornerShape(20.dp))
+                .padding(20.dp)
+                .verticalScroll(rememberScrollState()),
+        ) {
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "Chat wallpaper",
+                    color = Color.White,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f),
+                )
+                if (isPremium) {
+                    Text(
+                        "PREMIUM",
+                        color = ChatProGold,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(ChatProGold.copy(alpha = 0.15f))
+                            .padding(horizontal = 8.dp, vertical = 3.dp),
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+                Icon(
+                    Icons.Default.Close,
+                    contentDescription = "Close",
+                    tint = Color.White.copy(alpha = 0.7f),
+                    modifier = Modifier
+                        .size(22.dp)
+                        .clickable(onClick = onDismiss),
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                if (isPremium) {
+                    "Pick a gradient or upload your own image. Saved to your account."
+                } else {
+                    "Upgrade to Premium to unlock custom chat backgrounds."
+                },
+                color = Color.White.copy(alpha = 0.55f),
+                fontSize = 12.sp,
+                lineHeight = 16.sp,
+            )
+            if (!notice.isNullOrBlank()) {
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    notice,
+                    color = AppColors.accent,
+                    fontSize = 12.sp,
+                )
+            }
+            Spacer(Modifier.height(16.dp))
+
+            // Preset grid
+            val rows = ChatWallpaperPresets.chunked(3)
+            rows.forEach { row ->
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    row.forEach { preset ->
+                        val locked = !isPremium && preset.id != "default"
+                        val selected = selectedPreset == preset.id ||
+                            (preset.id == "default" && selectedPreset.isBlank())
+                        Column(
+                            Modifier
+                                .weight(1f)
+                                .clickable(enabled = !isSaving) {
+                                    if (locked) {
+                                        // notice via viewModel only when selecting non-default without premium
+                                        onSelectPreset(preset.id)
+                                    } else {
+                                        onSelectPreset(preset.id)
+                                    }
+                                },
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Box(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .height(72.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .then(
+                                        if (preset.id == "default") {
+                                            Modifier.background(Color(0xFF1A1A24))
+                                        } else {
+                                            Modifier.background(Brush.verticalGradient(preset.colors))
+                                        },
+                                    )
+                                    .border(
+                                        width = if (selected) 2.dp else 1.dp,
+                                        color = if (selected) AppColors.accent
+                                        else Color.White.copy(alpha = 0.12f),
+                                        shape = RoundedCornerShape(12.dp),
+                                    ),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                if (preset.id == "default") {
+                                    Image(
+                                        painter = painterResource(Res.drawable.chat_bg),
+                                        contentDescription = null,
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentScale = ContentScale.Crop,
+                                        alpha = 0.9f,
+                                    )
+                                }
+                                if (locked) {
+                                    Box(
+                                        Modifier
+                                            .fillMaxSize()
+                                            .background(Color.Black.copy(alpha = 0.45f)),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(
+                                            "PRO",
+                                            color = ChatProGold,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                        )
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                preset.label,
+                                color = Color.White.copy(alpha = 0.75f),
+                                fontSize = 11.sp,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                    // pad incomplete rows
+                    repeat(3 - row.size) {
+                        Spacer(Modifier.weight(1f))
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+            }
+
+            // Custom image
+            OutlinedButton(
+                onClick = {
+                    if (isPremium) pickWallpaper() else onSelectPreset("custom")
+                },
+                enabled = !isSaving,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = if (isPremium) Color.White else Color.White.copy(alpha = 0.5f),
+                ),
+            ) {
+                if (isSaving) {
+                    CircularProgressIndicator(
+                        Modifier.size(16.dp),
+                        strokeWidth = 2.dp,
+                        color = AppColors.accent,
+                    )
+                    Spacer(Modifier.width(8.dp))
+                }
+                Text(
+                    if (isPremium) {
+                        if (!customUrl.isNullOrBlank() && selectedPreset == "custom") {
+                            "Change custom image"
+                        } else {
+                            "Upload custom image"
+                        }
+                    } else {
+                        "Upload custom image · Premium"
+                    },
+                    fontWeight = FontWeight.Medium,
+                )
+            }
+
+            if (selectedPreset != "default") {
+                Spacer(Modifier.height(8.dp))
+                TextButton(
+                    onClick = onResetDefault,
+                    enabled = !isSaving,
+                    modifier = Modifier.align(Alignment.CenterHorizontally),
+                ) {
+                    Text("Reset to default", color = Color.White.copy(alpha = 0.65f))
+                }
+            }
+        }
     }
 }
 

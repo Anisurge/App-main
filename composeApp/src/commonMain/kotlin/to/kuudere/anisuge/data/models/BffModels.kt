@@ -145,6 +145,12 @@ fun BffPublicUser.toUserProfile(): UserProfile {
         (profileExtra?.get("mp4PfpUnlocked") as? JsonPrimitive)?.booleanOrNull == true
     val chatProfilePrivate =
         (profileExtra?.get("chatProfilePrivate") as? JsonPrimitive)?.booleanOrNull == true
+    val chatWallpaperPreset =
+        (profileExtra?.get("chatWallpaperPreset") as? JsonPrimitive)?.contentOrNull
+            ?.trim()?.takeIf { it.isNotEmpty() }
+    val chatWallpaperUrl =
+        (profileExtra?.get("chatWallpaperUrl") as? JsonPrimitive)?.contentOrNull
+            ?.trim()?.takeIf { it.isNotEmpty() }
     val resolvedAvatar = customPfpUrl?.takeIf { it.isNotBlank() } ?: avatarUrl
     val equippedMap = equipped
     val frameUrl = equippedMap.stringField("chatAvatarFrame")
@@ -186,6 +192,8 @@ fun BffPublicUser.toUserProfile(): UserProfile {
         animatedPfpUnlocked = animatedPfpUnlocked,
         mp4PfpUnlocked = mp4PfpUnlocked,
         chatProfilePrivate = chatProfilePrivate,
+        chatWallpaperPreset = chatWallpaperPreset,
+        chatWallpaperUrl = chatWallpaperUrl,
         xp = xp,
         level = level,
         xpToNext = xpToNext,
