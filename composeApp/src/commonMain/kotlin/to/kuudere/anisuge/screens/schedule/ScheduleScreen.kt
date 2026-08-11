@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -167,7 +168,13 @@ fun ScheduleScreen(
         state.watchlistMalIds,
     ) { viewModel.visibleSchedule() }
 
-    Box(Modifier.fillMaxSize().background(BG).then(if (isTv) Modifier.focusGroup() else Modifier)) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(BG)
+            .then(if (isTv) Modifier else Modifier.statusBarsPadding())
+            .then(if (isTv) Modifier.focusGroup() else Modifier),
+    ) {
         watchlistAnime?.let { anime ->
             WatchlistBottomSheet(
                 currentFolder = null,
@@ -489,7 +496,12 @@ private fun LegacyScheduleContent(
         sorted.filter { it >= today }.ifEmpty { sorted }
     }
 
-    Box(Modifier.fillMaxSize().background(BG)) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(BG)
+            .statusBarsPadding(),
+    ) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 120.dp),

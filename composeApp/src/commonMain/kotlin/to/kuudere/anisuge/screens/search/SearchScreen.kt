@@ -96,8 +96,14 @@ fun SearchScreen(
 
     Scaffold(
         containerColor = AppColors.background
-    ) { _ ->
-        BoxWithConstraints(Modifier.fillMaxSize().background(AppColors.background)) {
+    ) { paddingValues ->
+        BoxWithConstraints(
+            Modifier
+                .fillMaxSize()
+                .background(AppColors.background)
+                // Respect status bar / scaffold insets (Search previously ignored paddingValues).
+                .padding(paddingValues)
+        ) {
             val isSmall = maxWidth < 800.dp
             val columns = if (isSmall) GridCells.Fixed(3) else GridCells.Adaptive(minSize = 160.dp)
             val hPadding = if (isSmall) 14.dp else 24.dp
@@ -114,7 +120,7 @@ fun SearchScreen(
                     contentPadding = PaddingValues(
                         start = hPadding,
                         end = hPadding,
-                        top = 2.dp,
+                        top = 8.dp,
                         bottom = if (isSmall) 156.dp else 100.dp
                     ),
                     horizontalArrangement = Arrangement.spacedBy(itemSpacing),

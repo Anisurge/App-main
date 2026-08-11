@@ -87,7 +87,12 @@ fun WatchlistScreen(
     val droppedList = state.items.filter { it.folder == "DROPPED" }
     val completedList = state.items.filter { it.folder == "COMPLETED" }
 
-    BoxWithConstraints(Modifier.fillMaxSize().background(AppColors.background)) {
+    BoxWithConstraints(
+        Modifier
+            .fillMaxSize()
+            .background(AppColors.background)
+            .statusBarsPadding()
+    ) {
         val isSmall = maxWidth < 800.dp
         val columns = if (isSmall) GridCells.Fixed(3) else GridCells.Adaptive(minSize = 160.dp)
         val hPadding = if (isSmall) 14.dp else 24.dp

@@ -45,6 +45,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -1662,9 +1663,10 @@ private fun MobileSettingsList(
         modifier = Modifier
             .fillMaxSize()
             .background(BG)
+            .statusBarsPadding()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp)
-            .padding(top = 16.dp, bottom = 156.dp)
+            .padding(top = 12.dp, bottom = 156.dp)
     ) {
         // iOS Large Main Header: Settings
         Text(
@@ -2216,7 +2218,9 @@ private fun IosPageHeader(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(AppColors.background)
-                .padding(start = 12.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
+                // Edge-to-edge: sit below the system status bar (time/battery), not under it.
+                .statusBarsPadding()
+                .padding(start = 12.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
@@ -2347,7 +2351,9 @@ private fun MobileSettingsDetail(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(top = 76.dp)
+                // Clear status bar + floating IosPageHeader (~56dp row under insets).
+                .statusBarsPadding()
+                .padding(top = 56.dp)
                 .then(
                     if (!isShopTab && !isExtensionsTab) Modifier.verticalScroll(rememberScrollState()) else Modifier,
                 ),
@@ -7540,7 +7546,8 @@ private fun MobileProfileAccountDetail(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(top = 76.dp)
+                .statusBarsPadding()
+                .padding(top = 56.dp)
                 .verticalScroll(rememberScrollState()),
         ) {
             Box(
