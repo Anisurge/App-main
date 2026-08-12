@@ -817,6 +817,12 @@ actual fun VideoPlayerSurface(
                                 state.hasLoadedMedia = true
                                 state.isPlaying = true
                                 state.error = null
+                                // Apply speed immediately (splash 2.5x etc.) — LaunchedEffect alone
+                                // often runs after a large chunk of the short clip already played at 1x.
+                                val desiredSpeed = state.playbackSpeed
+                                if (desiredSpeed > 0.0 && desiredSpeed != 1.0) {
+                                    runCatching { MPVLib.setPropertyDouble("speed", desiredSpeed) }
+                                }
 
                                 try {
                                     val count = MPVLib.getPropertyInt("track-list/count") ?: 0
@@ -1018,11 +1024,18 @@ actual fun VideoPlayerSurface(
                             state.duration = dur
                             val stableDuration = maxOf(dur, state.peakPlaybackDuration)
                             val effectivePos = maxOf(pos, state.peakPlaybackPosition)
-                            // Natural EOF: within a few seconds of the end (HLS often stops short of
-                            // duration), AND peak was near the end (guards Anitaku mid-episode prebuffer).
-                            val naturalEnd = stableDuration >= 45.0 && effectivePos >= 20.0 &&
+                            // Long episode / HLS: require near-end progress so mid-stream END_FILE
+                            // (Anitaku prebuffer, seek, replace) does not fire auto-next.
+                            val longNaturalEnd = stableDuration >= 45.0 && effectivePos >= 20.0 &&
                                 effectivePos >= stableDuration - 5.0 &&
                                 state.peakPlaybackPosition >= stableDuration - 90.0
+                            // Short local assets (splash ~2.5s): long-stream heuristics never match
+                            // (duration < 45), so onFinished never fired and UI hung on failsafe.
+                            val shortNaturalEnd = stableDuration in 0.4..44.999 &&
+                                effectivePos >= maxOf(0.15, stableDuration - 0.4) &&
+                                (state.peakPlaybackPosition >= maxOf(0.1, stableDuration * 0.35) ||
+                                    effectivePos >= stableDuration - 0.25)
+                            val naturalEnd = longNaturalEnd || shortNaturalEnd
                             if (naturalEnd) {
                                 state.error = null
                                 // Snap reported position so auto-next sees a clear end.

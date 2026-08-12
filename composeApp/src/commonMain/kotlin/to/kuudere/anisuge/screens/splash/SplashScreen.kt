@@ -37,11 +37,12 @@ fun SplashScreen(
     val destination by viewModel.destination.collectAsState()
     val status by viewModel.status.collectAsState()
     var videoFinished by remember { mutableStateOf(false) }
+    var canLeaveEarly by remember { mutableStateOf(false) }
 
     // Do NOT use muted=true on the shared Android MPV core — mute sticks across navigation
     // and silent-watch bugs (anikoto-m3 etc.). Silence splash with volume=0 instead.
-    // Play full splash animation faster so warm starts feel snappy without cutting mid-clip.
-    val splashSpeed = 1.75
+    // splash.mp4 ≈ 2.54s; 2.5x ≈ 1.0s of brand. Leave on EOF or after min brand once session is ready.
+    val splashSpeed = 2.5
     val playerState = rememberVideoPlayerState(
         url          = "composeResources/anisurge.composeapp.generated.resources/drawable/splash.mp4",
         loop         = false,
@@ -54,21 +55,28 @@ fun SplashScreen(
         it.playbackSpeed = splashSpeed
     }
 
-    // Failsafe only if onFinished never fires (broken player / hung network asset).
-    // Do not cut the animation early when auth is ready — wait for the full (sped-up) clip.
+    // Min brand beat: after this, leave as soon as destination is ready (don't wait full clip).
     LaunchedEffect(Unit) {
-        // ~typical splash length / 1.75 + margin; onFinished usually wins first.
-        delay(8_000)
+        delay(800)
+        canLeaveEarly = true
+    }
+
+    // Failsafe only if onFinished never fires (broken player). Was 8s — felt frozen after clip.
+    // 2.54s / 2.5 + MPV open margin ≈ 2.0s wall.
+    LaunchedEffect(Unit) {
+        delay(2_100)
         videoFinished = true
     }
 
-    LaunchedEffect(destination, videoFinished) {
-        if (videoFinished && destination != SplashDestination.Waiting) {
-            when (destination) {
-                is SplashDestination.GoHome,
-                is SplashDestination.GoHomeOffline -> onNavigateToHome()
-                else -> onNavigateToAuth()
-            }
+    val shouldLeave = videoFinished ||
+        (canLeaveEarly && destination != SplashDestination.Waiting)
+
+    LaunchedEffect(destination, videoFinished, canLeaveEarly) {
+        if (!shouldLeave || destination == SplashDestination.Waiting) return@LaunchedEffect
+        when (destination) {
+            is SplashDestination.GoHome,
+            is SplashDestination.GoHomeOffline -> onNavigateToHome()
+            else -> onNavigateToAuth()
         }
     }
 

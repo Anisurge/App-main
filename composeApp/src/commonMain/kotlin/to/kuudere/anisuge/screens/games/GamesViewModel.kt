@@ -5,7 +5,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import com.r3ap3redit.anisurgex.AppComponent
 import com.r3ap3redit.anisurgex.data.models.BffAnimeGameItem
@@ -20,27 +23,88 @@ import com.r3ap3redit.anisurgex.data.models.BffMinesRevealResponse
 import com.r3ap3redit.anisurgex.data.models.BffTriviaAnswerResponse
 import com.r3ap3redit.anisurgex.data.models.BffWheelSpinResponse
 import com.r3ap3redit.anisurgex.data.services.BffGamesService
+import com.r3ap3redit.anisurgex.data.services.SessionStore
 
 class GamesViewModel(
     private val bffGamesService: BffGamesService = AppComponent.bffGamesService,
+    private val sessionStore: SessionStore = AppComponent.sessionStore,
 ) : ViewModel() {
 
     var state by mutableStateOf(GamesUiState())
         private set
 
+    private var statusJob: Job? = null
+    /** Last Anisurge JWT we successfully loaded status for (or attempted after sign-in). */
+    private var lastSessionToken: String? = null
+
     init {
-        loadStatus()
+        // Games VM is created at app start (before splash session restore). Load only when
+        // a real Anisurge JWT appears — never stick on a permanent "Not signed in" error.
+        viewModelScope.launch {
+            sessionStore.sessionFlow
+                .map { it?.anisurgeToken?.takeIf { t -> t.isNotBlank() } }
+                .distinctUntilChanged()
+                .collect { token ->
+                    if (token == null) {
+                        lastSessionToken = null
+                        state = state.copy(
+                            loading = false,
+                            status = null,
+                            error = null,
+                        )
+                        return@collect
+                    }
+                    if (token != lastSessionToken || state.status == null) {
+                        lastSessionToken = token
+                        loadStatus(quiet = state.status != null)
+                    }
+                }
+        }
+    }
+
+    /**
+     * Call when Games screen becomes visible. Retries if session is ready but status is empty
+     * or the last load failed (e.g. BFF blip / early cold start).
+     */
+    fun ensureLoaded() {
+        viewModelScope.launch {
+            val token = sessionStore.get()?.anisurgeToken?.takeIf { it.isNotBlank() }
+            if (token == null) {
+                // Session still restoring — keep quiet; sessionFlow will fire load.
+                if (state.status == null) {
+                    state = state.copy(loading = true, error = null)
+                }
+                return@launch
+            }
+            lastSessionToken = token
+            if (state.status == null || state.error != null) {
+                loadStatus(quiet = state.status != null)
+            }
+        }
     }
 
     fun loadStatus(quiet: Boolean = false) {
-        viewModelScope.launch {
-            if (!quiet) state = state.copy(loading = true)
+        statusJob?.cancel()
+        statusJob = viewModelScope.launch {
+            if (!quiet) state = state.copy(loading = true, error = null)
             bffGamesService.fetchStatus().fold(
                 onSuccess = { status ->
                     state = state.copy(loading = false, status = status, error = null)
                 },
                 onFailure = { e ->
-                    state = state.copy(loading = false, error = e.message)
+                    val msg = e.message.orEmpty()
+                    val notSignedIn = msg.contains("Not signed in", ignoreCase = true) ||
+                        msg.contains("Missing Anisurge", ignoreCase = true)
+                    // If JWT vanished mid-flight, sessionFlow will reload — don't sticky-error.
+                    if (notSignedIn) {
+                        val stillSignedIn = sessionStore.get()?.anisurgeToken?.isNotBlank() == true
+                        state = state.copy(
+                            loading = stillSignedIn && state.status == null,
+                            error = if (stillSignedIn) msg else null,
+                        )
+                    } else {
+                        state = state.copy(loading = false, error = msg.ifBlank { "Failed to load games" })
+                    }
                 },
             )
         }

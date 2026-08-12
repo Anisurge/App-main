@@ -4,6 +4,7 @@ import android.app.ActivityManager
 import android.app.Application
 import android.content.ComponentCallbacks2
 import coil3.ImageLoader
+import coil3.disk.DiskCache
 import coil3.memory.MemoryCache
 import coil3.SingletonImageLoader
 import coil3.request.allowRgb565
@@ -11,6 +12,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import okio.Path.Companion.toOkioPath
 import com.r3ap3redit.anisurgex.data.services.AnimatedFrameBytesCache
 import com.r3ap3redit.anisurgex.platform.androidAppContext
 import com.r3ap3redit.anisurgex.platform.DiscordRichPresenceManager
@@ -30,33 +32,50 @@ class AnisurgeApplication : Application() {
 
         // Initialize Coil with memory limits to prevent OOM on low-RAM devices (4GB budget phones).
         // Default Coil ~25% of heap + APNG caches + player buffers caused 512MB growth-limit OOMs.
+        // Disk cache keeps PFPs warm across Settings remounts without re-hitting the network.
         val activityManager = getSystemService(ActivityManager::class.java)
         val isLowRamDevice = activityManager?.isLowRamDevice ?: false
         val memoryClassMb = activityManager?.memoryClass ?: 256
         val memoryCachePercent = when {
-            isLowRamDevice || memoryClassMb <= 192 -> 0.08
-            memoryClassMb <= 256 -> 0.12
-            else -> 0.16
+            isLowRamDevice || memoryClassMb <= 192 -> 0.10
+            memoryClassMb <= 256 -> 0.14
+            else -> 0.18
+        }
+        val diskCacheBytes = when {
+            isLowRamDevice || memoryClassMb <= 192 -> 48L * 1024 * 1024
+            else -> 96L * 1024 * 1024
         }
         val memoryCache = MemoryCache.Builder()
             .maxSizePercent(this, memoryCachePercent)
             .build()
+        val diskCache = DiskCache.Builder()
+            .directory(cacheDir.resolve("coil_image_cache").toOkioPath())
+            .maxSizeBytes(diskCacheBytes)
+            .build()
         val coilImageLoader = ImageLoader.Builder(this)
             .memoryCache(memoryCache)
+            .diskCache(diskCache)
             .allowRgb565(true)
             .build()
         SingletonImageLoader.setUnsafe(coilImageLoader)
 
-        // React to system memory pressure: drop APNG raw byte cache (decoded frames are per-composable and GC'd on dispose)
+        // Memory pressure: do NOT wipe on UI_HIDDEN (tab away / brief background) — that made
+        // Settings PFP + frames re-download every re-entry. Only hard-clear under real pressure.
         val appCtx = this
         registerComponentCallbacks(object : ComponentCallbacks2 {
             override fun onTrimMemory(level: Int) {
-                // Clear earlier and more often — UI_HIDDEN alone is not enough on 512MB heaps.
-                if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE ||
-                    level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN
-                ) {
-                    AnimatedFrameBytesCache.onLowMemory()
-                    SingletonImageLoader.get(appCtx).memoryCache?.clear()
+                when {
+                    level >= ComponentCallbacks2.TRIM_MEMORY_COMPLETE ||
+                        level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL -> {
+                        AnimatedFrameBytesCache.onLowMemory()
+                        SingletonImageLoader.get(appCtx).memoryCache?.clear()
+                    }
+                    level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW ||
+                        level >= ComponentCallbacks2.TRIM_MEMORY_MODERATE -> {
+                        // Soft: drop unpinned chat frames; keep equipped ring + Coil PFPs.
+                        AnimatedFrameBytesCache.trimSoft()
+                    }
+                    // UI_HIDDEN / BACKGROUND: leave caches hot for instant Settings re-entry.
                 }
             }
             override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {}

@@ -339,7 +339,16 @@ class SettingsViewModel(
         const val SHOP_PREFETCH_CONCURRENCY = 2
         const val TRACKING_SYNC_CONCURRENCY = 3
         const val TRACKING_IMPORT_CONCURRENCY = 3
+        /** Reuse profile from memory when re-opening Settings; soft-refresh after this. */
+        const val PROFILE_CACHE_TTL_MS = 90_000L
+        const val SHOP_INVENTORY_CACHE_TTL_MS = 120_000L
     }
+
+    /** Epoch ms of last successful `/v1/me` (or seeded auth profile). */
+    private var profileFetchedAtMs: Long = 0L
+    private var shopInventoryFetchedAtMs: Long = 0L
+    private var profileLoadJob: Job? = null
+    private var shopInventoryLoadJob: Job? = null
 
     private data class TrackerImportResult(
         val imported: Boolean,
@@ -370,22 +379,63 @@ class SettingsViewModel(
     private var playbackSettingsSyncGeneration = 0
 
     init {
-        viewModelScope.launch {
-            authService.authState.collect { result ->
-                if (result is SessionCheckResult.Valid) {
+        // Seed from current session so Settings never flashes a spinner when we already know the user.
+        when (val existing = authService.authState.value) {
+            is SessionCheckResult.Valid -> {
+                val user = existing.user
+                if (user != null) {
+                    profileFetchedAtMs = Clock.System.now().toEpochMilliseconds()
                     _uiState.update {
                         it.copy(
                             isSignedIn = true,
-                            userProfile = result.user ?: it.userProfile,
+                            userProfile = user,
+                            shopCoins = user.coins,
+                            isLoadingProfile = false,
+                        )
+                    }
+                    prefetchEquippedFrame(user)
+                } else {
+                    _uiState.update { it.copy(isSignedIn = true) }
+                }
+            }
+            else -> Unit
+        }
+
+        viewModelScope.launch {
+            authService.authState.collect { result ->
+                if (result is SessionCheckResult.Valid) {
+                    val incoming = result.user
+                    val previous = _uiState.value.userProfile
+                    // Prefer keeping a richer BFF profile over a thin session seed.
+                    val keepExisting = previous != null &&
+                        incoming != null &&
+                        previous.id == incoming.id &&
+                        !previous.effectiveAvatar.isNullOrBlank() &&
+                        incoming.effectiveAvatar.isNullOrBlank()
+                    val nextProfile = when {
+                        keepExisting -> previous
+                        incoming != null -> incoming
+                        else -> previous
+                    }
+                    if (nextProfile != null && profileFetchedAtMs == 0L) {
+                        profileFetchedAtMs = Clock.System.now().toEpochMilliseconds()
+                    }
+                    _uiState.update {
+                        it.copy(
+                            isSignedIn = true,
+                            userProfile = nextProfile,
+                            shopCoins = nextProfile?.coins ?: it.shopCoins,
                             isLoadingProfile = false,
                         )
                     }
                     loadSettings()
                     loadTrackingState()
-                    loadShopInventory()
-                    prefetchEquippedFrame(result.user)
+                    loadShopInventory(force = false)
+                    prefetchEquippedFrame(nextProfile)
                 } else if (result is SessionCheckResult.NoSession || result is SessionCheckResult.Expired) {
-                    _uiState.update { it.copy(userProfile = null, isSignedIn = false) }
+                    profileFetchedAtMs = 0L
+                    shopInventoryFetchedAtMs = 0L
+                    _uiState.update { it.copy(userProfile = null, isSignedIn = false, isLoadingProfile = false) }
                 }
             }
         }
@@ -657,12 +707,23 @@ class SettingsViewModel(
 
     fun refresh() {
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoadingProfile = true, isLoading = true) }
+            val hasCachedProfile = _uiState.value.userProfile != null
+            // Soft refresh: keep the profile card visible while we revalidate.
+            _uiState.update {
+                it.copy(
+                    isLoadingProfile = !hasCachedProfile,
+                    isLoading = !hasCachedProfile,
+                )
+            }
             val result = authService.checkSession()
             if (result is SessionCheckResult.Valid) {
                 _uiState.update { it.copy(isSignedIn = true) }
-                loadUserProfile()
-                loadShopInventory()
+                loadUserProfileInternal(force = true)
+                loadShopInventoryInternal(force = true)
+            } else if (result is SessionCheckResult.NoSession || result is SessionCheckResult.Expired) {
+                profileFetchedAtMs = 0L
+                shopInventoryFetchedAtMs = 0L
+                _uiState.update { it.copy(userProfile = null, isSignedIn = false) }
             }
             _uiState.update { it.copy(isLoadingProfile = false, isLoading = false) }
         }
@@ -894,7 +955,7 @@ class SettingsViewModel(
                 onSuccess = { session ->
                     openUrl(session.checkoutUrl)
                     delay(1200)
-                    loadUserProfile()
+                    loadUserProfile(force = true)
                 },
                 onFailure = { e ->
                     _uiState.update {
@@ -917,20 +978,21 @@ class SettingsViewModel(
     fun onTabSelected(tab: SettingsTab) {
         when (tab) {
             is SettingsTab.Profile -> {
-                loadUserProfile()
-                loadShopInventory()
+                // Cache-first: show existing profile instantly; network only when stale/missing.
+                loadUserProfile(force = false)
+                loadShopInventory(force = false)
             }
 
             is SettingsTab.Shop -> {
                 loadShop()
                 if (_uiState.value.userProfile == null) {
-                    loadUserProfile()
+                    loadUserProfile(force = false)
                 }
             }
 
             is SettingsTab.Berries -> {
-                loadUserProfile()
-                loadShopInventory()
+                loadUserProfile(force = false)
+                loadShopInventory(force = false)
                 loadRewardsStatus()
                 loadBerryPacks()
             }
@@ -938,14 +1000,14 @@ class SettingsViewModel(
             is SettingsTab.Sync -> {
                 loadTrackingState()
                 if (_uiState.value.userProfile == null && authService.authState.value is SessionCheckResult.Valid) {
-                    loadUserProfile()
+                    loadUserProfile(force = false)
                 }
             }
 
             is SettingsTab.Backup -> Unit
             is SettingsTab.Connect -> {
                 if (_uiState.value.userProfile == null && authService.authState.value is SessionCheckResult.Valid) {
-                    loadUserProfile()
+                    loadUserProfile(force = false)
                 }
             }
 
@@ -1568,64 +1630,89 @@ class SettingsViewModel(
     }
 
     // Profile
-    fun loadUserProfile() {
-        viewModelScope.launch {
-            // Guest / no session: never surface raw hostnames or BFF transport errors.
-            if (authService.authState.value !is SessionCheckResult.Valid) {
+    fun loadUserProfile(force: Boolean = false) {
+        profileLoadJob?.cancel()
+        profileLoadJob = viewModelScope.launch {
+            loadUserProfileInternal(force)
+        }
+    }
+
+    private suspend fun loadUserProfileInternal(force: Boolean = false) {
+        // Guest / no session: never surface raw hostnames or BFF transport errors.
+        if (authService.authState.value !is SessionCheckResult.Valid) {
+            profileFetchedAtMs = 0L
+            _uiState.update {
+                it.copy(
+                    isLoadingProfile = false,
+                    isOffline = false,
+                    userProfile = null,
+                    isSignedIn = false,
+                    // Clear prior BFF errors so Profile shows "Please log in", not a snackbar host.
+                    errorMessage = null,
+                )
+            }
+            return
+        }
+
+        val cached = _uiState.value.userProfile
+        val now = Clock.System.now().toEpochMilliseconds()
+        if (!force && cached != null && profileFetchedAtMs > 0L &&
+            (now - profileFetchedAtMs) < PROFILE_CACHE_TTL_MS
+        ) {
+            _uiState.update { it.copy(isLoadingProfile = false, isOffline = false) }
+            return
+        }
+
+        // Soft revalidate: only show the spinner when we have nothing to paint yet.
+        _uiState.update {
+            it.copy(
+                isLoadingProfile = cached == null,
+                isOffline = false,
+            )
+        }
+        bffMeService.fetchMe().fold(
+            onSuccess = { profile ->
+                profileFetchedAtMs = Clock.System.now().toEpochMilliseconds()
+                _uiState.update {
+                    it.copy(
+                        userProfile = profile,
+                        shopCoins = profile.coins,
+                        isLoadingProfile = false,
+                        isOffline = false,
+                        errorMessage = null,
+                        usernameDraft = if (it.showProfileAccount) it.usernameDraft else profile.username.orEmpty(),
+                        bioDraft = if (it.showProfileAccount) it.bioDraft else profile.bio.orEmpty(),
+                        websiteDraft = if (it.showProfileAccount) it.websiteDraft else profile.website.orEmpty(),
+                    )
+                }
+                prefetchEquippedFrame(profile)
+                if (_uiState.value.shopOwned.isEmpty()) {
+                    loadShopInventory(force = false)
+                }
+            },
+            onFailure = { e ->
+                val offline = e.isNetworkError()
+                val notSignedIn = e.message?.contains("Not signed in", ignoreCase = true) == true
+                if (notSignedIn) profileFetchedAtMs = 0L
                 _uiState.update {
                     it.copy(
                         isLoadingProfile = false,
-                        isOffline = false,
-                        userProfile = null,
-                        isSignedIn = false,
-                        // Clear prior BFF errors so Profile shows "Please log in", not a snackbar host.
-                        errorMessage = null,
+                        isOffline = offline && it.userProfile == null,
+                        // Offline → OfflineState UI; guest → login prompt; else human message.
+                        // Keep prior profile when offline so the card does not blank out.
+                        errorMessage = when {
+                            offline || notSignedIn -> null
+                            else -> e.message?.takeIf { msg ->
+                                // Never flash bare hostnames in the Profile pane / snackbar.
+                                !msg.matches(Regex("""(?i)^([a-z0-9-]+\.)+[a-z]{2,}$"""))
+                            } ?: "Failed to load user profile"
+                        },
+                        userProfile = if (notSignedIn) null else it.userProfile,
+                        isSignedIn = if (notSignedIn) false else it.isSignedIn,
                     )
                 }
-                return@launch
-            }
-            _uiState.update { it.copy(isLoadingProfile = true, isOffline = false) }
-            bffMeService.fetchMe().fold(
-                onSuccess = { profile ->
-                    _uiState.update {
-                        it.copy(
-                            userProfile = profile,
-                            shopCoins = profile.coins,
-                            isLoadingProfile = false,
-                            isOffline = false,
-                            errorMessage = null,
-                            usernameDraft = if (it.showProfileAccount) it.usernameDraft else profile.username.orEmpty(),
-                            bioDraft = if (it.showProfileAccount) it.bioDraft else profile.bio.orEmpty(),
-                            websiteDraft = if (it.showProfileAccount) it.websiteDraft else profile.website.orEmpty(),
-                        )
-                    }
-                    prefetchEquippedFrame(profile)
-                    if (_uiState.value.shopOwned.isEmpty()) {
-                        loadShopInventory()
-                    }
-                },
-                onFailure = { e ->
-                    val offline = e.isNetworkError()
-                    val notSignedIn = e.message?.contains("Not signed in", ignoreCase = true) == true
-                    _uiState.update {
-                        it.copy(
-                            isLoadingProfile = false,
-                            isOffline = offline,
-                            // Offline → OfflineState UI; guest → login prompt; else human message.
-                            errorMessage = when {
-                                offline || notSignedIn -> null
-                                else -> e.message?.takeIf { msg ->
-                                    // Never flash bare hostnames in the Profile pane / snackbar.
-                                    !msg.matches(Regex("""(?i)^([a-z0-9-]+\.)+[a-z]{2,}$"""))
-                                } ?: "Failed to load user profile"
-                            },
-                            userProfile = if (notSignedIn) null else it.userProfile,
-                            isSignedIn = if (notSignedIn) false else it.isSignedIn,
-                        )
-                    }
-                },
-            )
-        }
+            },
+        )
     }
 
     fun openProfileAccount() {
@@ -1980,32 +2067,59 @@ class SettingsViewModel(
 
     private fun prefetchEquippedFrame(profile: UserProfile?) {
         if (profile == null) return
-        val url = resolveProfileMediaUrl(profile.equippedFrameUrl) ?: return
         viewModelScope.launch(Dispatchers.Default) {
-            AnimatedFrameBytesCache.load(url, itemId = profile.equippedFrameItemId)
+            // Pin equipped ring + outer so Settings Home↔Settings never re-downloads the frame.
+            resolveProfileMediaUrl(profile.equippedFrameUrl)?.let { url ->
+                AnimatedFrameBytesCache.load(
+                    url,
+                    itemId = profile.equippedFrameItemId,
+                    pin = true,
+                )
+            }
+            resolveProfileMediaUrl(profile.equippedOuterFrameUrl)?.let { url ->
+                AnimatedFrameBytesCache.load(url, pin = true)
+            }
+            // Warm Coil memory/disk for the profile photo (static PFP).
+            resolveProfileMediaUrl(profile.effectiveAvatar)?.let { avatarUrl ->
+                com.r3ap3redit.anisurgex.ui.prefetchProfileImage(avatarUrl)
+            }
         }
     }
 
-    fun loadShopInventory() {
-        viewModelScope.launch {
-            _uiState.update { it.copy(isLoadingOwnedFrames = true) }
-            bffShopService.fetchOwned().fold(
-                onSuccess = { body ->
-                    viewModelScope.launch {
-                        prefetchShopFrameAnimations(body.owned)
-                    }
-                    _uiState.update {
-                        it.copy(
-                            shopOwned = body.owned,
-                            isLoadingOwnedFrames = false,
-                        )
-                    }
-                },
-                onFailure = {
-                    _uiState.update { it.copy(isLoadingOwnedFrames = false) }
-                },
-            )
+    fun loadShopInventory(force: Boolean = false) {
+        shopInventoryLoadJob?.cancel()
+        shopInventoryLoadJob = viewModelScope.launch {
+            loadShopInventoryInternal(force)
         }
+    }
+
+    private suspend fun loadShopInventoryInternal(force: Boolean = false) {
+        val hasOwned = _uiState.value.shopOwned.isNotEmpty()
+        val now = Clock.System.now().toEpochMilliseconds()
+        if (!force && hasOwned && shopInventoryFetchedAtMs > 0L &&
+            (now - shopInventoryFetchedAtMs) < SHOP_INVENTORY_CACHE_TTL_MS
+        ) {
+            _uiState.update { it.copy(isLoadingOwnedFrames = false) }
+            return
+        }
+        _uiState.update { it.copy(isLoadingOwnedFrames = !hasOwned) }
+        bffShopService.fetchOwned().fold(
+            onSuccess = { body ->
+                shopInventoryFetchedAtMs = Clock.System.now().toEpochMilliseconds()
+                viewModelScope.launch {
+                    prefetchShopFrameAnimations(body.owned)
+                }
+                _uiState.update {
+                    it.copy(
+                        shopOwned = body.owned,
+                        isLoadingOwnedFrames = false,
+                    )
+                }
+            },
+            onFailure = {
+                _uiState.update { it.copy(isLoadingOwnedFrames = false) }
+            },
+        )
     }
 
     fun setShopKind(kind: String) {

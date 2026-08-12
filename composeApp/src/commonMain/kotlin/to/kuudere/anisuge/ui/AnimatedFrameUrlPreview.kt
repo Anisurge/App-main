@@ -47,13 +47,22 @@ fun AnimatedFrameUrlPreview(
     /** Chat/message lists pass false so APNG does not recompose every frame while scrolling. */
     isPlaying: Boolean = true,
 ) {
+    // Prefer RAM, then promote disk→RAM synchronously in remember so remounts skip the spinner.
     var bytes by remember(url, cacheKey) {
-        mutableStateOf(AnimatedFrameBytesCache.peekMemory(url))
+        mutableStateOf(
+            AnimatedFrameBytesCache.peekMemory(url)
+                ?: AnimatedFrameBytesCache.promoteFromDisk(url),
+        )
     }
     var loading by remember(url, cacheKey) { mutableStateOf(bytes == null) }
 
     LaunchedEffect(url, cacheKey) {
         AnimatedFrameBytesCache.peekMemory(url)?.let { cached ->
+            bytes = cached
+            loading = false
+            return@LaunchedEffect
+        }
+        AnimatedFrameBytesCache.promoteFromDisk(url)?.let { cached ->
             bytes = cached
             loading = false
             return@LaunchedEffect

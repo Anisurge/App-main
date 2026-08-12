@@ -18,6 +18,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
+import coil3.request.ImageRequest
+import coil3.request.crossfade
 
 @Composable
 fun ProfileAvatar(
@@ -157,8 +160,19 @@ private fun ProfileAvatarContent(
                 )
             }
             else -> {
+                // Stable cache keys + no crossfade so re-entering Settings paints from Coil cache
+                // without a blank → fade blink.
+                val context = LocalPlatformContext.current
+                val request = remember(resolved) {
+                    ImageRequest.Builder(context)
+                        .data(resolved)
+                        .memoryCacheKey(resolved)
+                        .diskCacheKey(resolved)
+                        .crossfade(false)
+                        .build()
+                }
                 AsyncImage(
-                    model = resolved,
+                    model = request,
                     contentDescription = contentDescription,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),

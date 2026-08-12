@@ -76,7 +76,10 @@ private fun ApngImageDecoderOverlay(
     androidx.compose.runtime.LaunchedEffect(url, cacheKey) {
         val decoded = withContext(Dispatchers.IO) {
             runCatching {
-                val bytes = AnimatedFrameBytesCache.load(url, itemId = cacheKey)
+                // RAM first, then disk→RAM, then network — avoids blank ring on Settings re-entry.
+                val bytes = AnimatedFrameBytesCache.peekMemory(url)
+                    ?: AnimatedFrameBytesCache.promoteFromDisk(url)
+                    ?: AnimatedFrameBytesCache.load(url, itemId = cacheKey)
                     ?: return@runCatching null
                 ImageDecoder.decodeDrawable(ImageDecoder.createSource(bytes))
             }.getOrNull()

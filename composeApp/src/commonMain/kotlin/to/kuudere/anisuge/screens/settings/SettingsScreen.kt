@@ -1705,7 +1705,8 @@ private fun MobileSettingsList(
                     }
                 }
             }
-        } else if (!uiState.isLoadingProfile && uiState.userProfile != null) {
+        } else if (uiState.userProfile != null) {
+            // Always paint cached profile immediately — never swap the card for a spinner on re-entry.
             ProfileSummaryCard(
                 user = uiState.userProfile,
                 modifier = Modifier.padding(vertical = 16.dp),
@@ -8396,7 +8397,8 @@ private fun ProfileTab(
                 isLoading = uiState.isLoadingProfile,
                 modifier = Modifier.fillMaxWidth().height(400.dp),
             )
-        } else if (uiState.isLoadingProfile) {
+        } else if (uiState.isLoadingProfile && uiState.userProfile == null) {
+            // Spinner only on first load — never hide a cached profile for a soft refresh.
             Box(modifier = Modifier.fillMaxWidth().height(200.dp), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = AppColors.accent, strokeWidth = 2.dp)
             }
@@ -8679,7 +8681,8 @@ private fun MobileProfileContent(
             isLoading = uiState.isLoadingProfile,
             modifier = Modifier.fillMaxWidth().height(400.dp)
         )
-    } else if (uiState.isLoadingProfile) {
+    } else if (uiState.isLoadingProfile && uiState.userProfile == null) {
+        // First load only — re-entering Settings keeps the cached profile painted.
         Box(modifier = Modifier.fillMaxWidth().height(200.dp), contentAlignment = Alignment.Center) {
             CircularProgressIndicator(color = Color.White)
         }

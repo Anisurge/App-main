@@ -218,6 +218,10 @@ fun GamesScreen(
 ) {
     val state = viewModel.state
     var selectedGame by remember { mutableStateOf<GameKind?>(null) }
+    // Re-load when opening Games — VM is long-lived and may have failed before session was ready.
+    LaunchedEffect(Unit) {
+        viewModel.ensureLoaded()
+    }
     PlatformBackHandler(enabled = selectedGame != null) {
         selectedGame = null
     }
