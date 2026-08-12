@@ -2425,6 +2425,7 @@ private fun MobileSettingsDetail(
                         onSkipOutroChange = viewModel::setSkipOutro,
                         onIncludeHentaiChange = viewModel::setIncludeHentai,
                         onDefaultLangChange = viewModel::setDefaultLang,
+                        onRememberAudioLangChange = viewModel::setRememberAudioLang,
                         onSyncPercentageChange = viewModel::setSyncPercentage,
                         onSubtitleSizeChange = viewModel::setSubtitleSize,
                         onDownloadPathChange = viewModel::setDownloadPath,
@@ -2730,6 +2731,7 @@ private fun SettingsContent(
                 onSkipOutroChange = viewModel::setSkipOutro,
                 onIncludeHentaiChange = viewModel::setIncludeHentai,
                 onDefaultLangChange = viewModel::setDefaultLang,
+                onRememberAudioLangChange = viewModel::setRememberAudioLang,
                 onSyncPercentageChange = viewModel::setSyncPercentage,
                 onSubtitleSizeChange = viewModel::setSubtitleSize,
                 onDownloadPathChange = viewModel::setDownloadPath,
@@ -4330,6 +4332,7 @@ private fun PreferencesTab(
     onSkipOutroChange: (Boolean) -> Unit,
     onIncludeHentaiChange: (Boolean) -> Unit,
     onDefaultLangChange: (Boolean) -> Unit,
+    onRememberAudioLangChange: (Boolean) -> Unit = {},
     onSyncPercentageChange: (Int) -> Unit,
     onSubtitleSizeChange: (Int) -> Unit,
     onDownloadPathChange: (String) -> Unit,
@@ -4364,6 +4367,13 @@ private fun PreferencesTab(
             SubDubDefaultSelector(
                 dubSelected = uiState.settings.defaultLang,
                 onSelect = onDefaultLangChange,
+            )
+            Spacer(Modifier.height(8.dp))
+            SettingsToggleRow(
+                title = "Remember Sub/Dub choice",
+                checked = uiState.rememberAudioLang,
+                onCheckedChange = onRememberAudioLangChange,
+                caption = "Skip the Sub/Dub prompt when starting an episode",
             )
         }
 
@@ -5265,6 +5275,7 @@ private fun MobilePreferencesContent(
     onSkipOutroChange: (Boolean) -> Unit,
     onIncludeHentaiChange: (Boolean) -> Unit,
     onDefaultLangChange: (Boolean) -> Unit,
+    onRememberAudioLangChange: (Boolean) -> Unit = {},
     onSyncPercentageChange: (Int) -> Unit,
     onSubtitleSizeChange: (Int) -> Unit,
     onDownloadPathChange: (String) -> Unit,
@@ -5299,6 +5310,13 @@ private fun MobilePreferencesContent(
         SubDubDefaultSelector(
             dubSelected = uiState.settings.defaultLang,
             onSelect = onDefaultLangChange,
+        )
+        Spacer(Modifier.height(8.dp))
+        SettingsToggleRow(
+            title = "Remember Sub/Dub choice",
+            checked = uiState.rememberAudioLang,
+            onCheckedChange = onRememberAudioLangChange,
+            caption = "Skip the Sub/Dub prompt when starting an episode",
         )
 
         HorizontalDivider(thickness = 1.dp, color = BORDER, modifier = Modifier.padding(vertical = 16.dp))

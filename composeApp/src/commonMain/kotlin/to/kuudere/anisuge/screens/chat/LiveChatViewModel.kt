@@ -926,9 +926,12 @@ class LiveChatViewModel(
     }
 
     fun sendMessage() {
-        val text = _uiState.value.draft.trim()
-        val image = _uiState.value.pendingImage
-        if ((text.isEmpty() && image == null) || _uiState.value.isSending) return
+        val state = _uiState.value
+        val text = state.draft.trim()
+        val image = state.pendingImage
+        if (text.isEmpty() && image == null) return
+        // Image upload still serializes via isSending; pure text is optimistic + concurrent.
+        if (image != null && state.isSending) return
         if (text.equals("/anime", ignoreCase = true) || text.startsWith("/anime ", ignoreCase = true)) {
             val query = text.drop("/anime".length).trim()
             _uiState.update { it.copy(draft = "") }
@@ -951,6 +954,34 @@ class LiveChatViewModel(
                 startCooldownTimer(COOLDOWN_MS - elapsed)
                 return
             }
+        }
+
+        // WhatsApp-style: paint bubble + clear composer immediately for text (no image).
+        if (image == null) {
+            val localId = nextLocalMessageId()
+            val optimistic = buildOptimisticMessage(
+                localId = localId,
+                body = text,
+                metadata = null,
+                replySource = state.replyingTo,
+            ) ?: return
+            lastSentAtMs = Clock.System.now().toEpochMilliseconds()
+            _uiState.update {
+                it.copy(
+                    draft = "",
+                    replyingTo = null,
+                    error = null,
+                    cooldownSecondsLeft = 0,
+                    messages = appendMessageFast(it.messages, optimistic),
+                )
+            }
+            if (!isCurrentUserPremium) {
+                startCooldownTimer(COOLDOWN_MS)
+            }
+            viewModelScope.launch {
+                postChatMessage(text, localId = localId, replyToIdOverride = optimistic.replyTo?.id)
+            }
+            return
         }
 
         viewModelScope.launch {
@@ -1053,7 +1084,7 @@ class LiveChatViewModel(
     }
 
     fun sendSticker(sticker: Sticker) {
-        if (_uiState.value.isSending) return
+        val state = _uiState.value
         if (!isCurrentUserPremium) {
             val now = Clock.System.now().toEpochMilliseconds()
             val elapsed = now - lastSentAtMs
@@ -1070,14 +1101,36 @@ class LiveChatViewModel(
             }
         }
 
-        val text = _uiState.value.draft.trim()
+        val text = state.draft.trim()
+        val localId = nextLocalMessageId()
+        val meta = ChatMessageMetadata(kind = "sticker", sticker = sticker.toMessage())
+        val optimistic = buildOptimisticMessage(
+            localId = localId,
+            body = text,
+            metadata = meta,
+            replySource = state.replyingTo,
+        ) ?: return
+        lastSentAtMs = Clock.System.now().toEpochMilliseconds()
+        _uiState.update {
+            it.copy(
+                draft = "",
+                replyingTo = null,
+                error = null,
+                cooldownSecondsLeft = 0,
+                messages = appendMessageFast(it.messages, optimistic),
+            )
+        }
+        if (!isCurrentUserPremium) {
+            startCooldownTimer(COOLDOWN_MS)
+        }
         viewModelScope.launch {
-            _uiState.update { it.copy(isSending = true, error = null, cooldownSecondsLeft = 0) }
-            postChatMessage(text, stickerId = sticker.id)
-            lastSentAtMs = Clock.System.now().toEpochMilliseconds()
-            if (!isCurrentUserPremium) {
-                startCooldownTimer(COOLDOWN_MS)
-            }
+            postChatMessage(
+                text,
+                metadata = meta,
+                stickerId = sticker.id,
+                localId = localId,
+                replyToIdOverride = optimistic.replyTo?.id,
+            )
         }
     }
 
@@ -1187,8 +1240,11 @@ class LiveChatViewModel(
         metadata: ChatMessageMetadata? = null,
         stickerId: String? = null,
         imagePick: ChatImagePick? = null,
+        localId: String? = null,
+        replyToIdOverride: String? = null,
     ) {
-        val replyToId = _uiState.value.replyingTo?.id?.takeIf { it.isNotBlank() }
+        val replyToId = replyToIdOverride
+            ?: _uiState.value.replyingTo?.id?.takeIf { it.isNotBlank() }
         val sendMetadata = if (imagePick != null) {
             chatService.uploadChatImage(imagePick).fold(
                 onSuccess = { attachment ->
@@ -1228,16 +1284,21 @@ class LiveChatViewModel(
                     ),
                     snapshot,
                 )
-                prefetchChatFrames(listOf(enriched))
+                // Frames already warm for own avatar; skip per-send prefetch fan-out.
                 _uiState.update { state ->
-                    val merged = mergeMessages(state.messages, listOf(enriched))
+                    val withoutLocal = stripOptimisticPlaceholders(
+                        messages = state.messages,
+                        localId = localId,
+                        confirmed = enriched,
+                    )
                     state.copy(
-                        draft = "",
+                        // Optimistic path already cleared draft; image path still clears here.
+                        draft = if (localId != null) state.draft else "",
                         pendingImage = if (imagePick != null) null else state.pendingImage,
                         isSending = false,
-                        messages = merged,
+                        messages = mergeMessages(withoutLocal, listOf(enriched)),
                         error = null,
-                        replyingTo = null,
+                        replyingTo = if (localId != null) state.replyingTo else null,
                     )
                 }
                 // Trigger level-up overlay if chat XP caused a level-up; unlock images at 10+.
@@ -1252,14 +1313,102 @@ class LiveChatViewModel(
                 }
             },
             onFailure = { e ->
-                _uiState.update {
-                    it.copy(
+                _uiState.update { state ->
+                    val restoredDraft = if (
+                        localId != null &&
+                        state.draft.isBlank() &&
+                        text.isNotBlank()
+                    ) {
+                        text
+                    } else {
+                        state.draft
+                    }
+                    state.copy(
                         isSending = false,
                         error = e.message ?: "Failed to send",
+                        draft = restoredDraft,
+                        messages = if (localId != null) {
+                            state.messages.filter { it.id != localId }
+                        } else {
+                            state.messages
+                        },
                     )
                 }
             },
         )
+    }
+
+    private var localMessageSeq: Long = 0L
+
+    private fun nextLocalMessageId(): String {
+        localMessageSeq += 1
+        return "local-${Clock.System.now().toEpochMilliseconds()}-$localMessageSeq"
+    }
+
+    private fun buildOptimisticMessage(
+        localId: String,
+        body: String,
+        metadata: ChatMessageMetadata?,
+        replySource: ChatMessage?,
+    ): ChatMessage? {
+        val state = _uiState.value
+        val userId = state.currentUserId?.takeIf { it.isNotBlank() } ?: return null
+        val reply = replySource?.let { src ->
+            com.r3ap3redit.anisurgex.data.models.ChatReplyTo(
+                id = src.id,
+                userId = src.userId,
+                username = src.username,
+                body = src.body.take(160),
+            )
+        }
+        return ChatMessage(
+            id = localId,
+            body = body,
+            metadata = metadata ?: ChatMessageMetadata(),
+            userId = userId,
+            username = state.currentUsername.orEmpty().ifBlank { "You" },
+            avatarUrl = state.currentUserAvatar,
+            avatarFrameUrl = state.currentUserFrameUrl,
+            avatarOuterUrl = state.currentUserOuterFrameUrl,
+            createdAt = Clock.System.now().toString(),
+            isPremium = state.isPremium,
+            isStaff = state.isCurrentUserStaff,
+            level = state.currentUserLevel.coerceAtLeast(1),
+            rankTitle = state.currentUserRankTitle,
+            rankTier = state.currentUserRankTier,
+            replyTo = reply,
+        )
+    }
+
+    /** O(1) append when list is already time-ordered (normal live chat path). */
+    private fun appendMessageFast(existing: List<ChatMessage>, message: ChatMessage): List<ChatMessage> {
+        if (message.id.isBlank()) return existing
+        if (existing.any { it.id == message.id }) return existing
+        val last = existing.lastOrNull()
+        return if (last == null || message.createdAt >= last.createdAt) {
+            existing + message
+        } else {
+            mergeMessages(existing, listOf(message))
+        }
+    }
+
+    private fun stripOptimisticPlaceholders(
+        messages: List<ChatMessage>,
+        localId: String?,
+        confirmed: ChatMessage,
+    ): List<ChatMessage> {
+        if (messages.isEmpty()) return messages
+        val confirmedStickerId = confirmed.metadata.sticker?.id
+        return messages.filterNot { m ->
+            if (!m.id.startsWith("local-")) return@filterNot false
+            if (localId != null && m.id == localId) return@filterNot true
+            // HTTP + WS race: drop matching optimistic own bubble.
+            if (m.userId != confirmed.userId || m.body != confirmed.body) return@filterNot false
+            when {
+                confirmedStickerId != null -> m.metadata.sticker?.id == confirmedStickerId
+                else -> m.metadata.sticker == null
+            }
+        }
     }
 
     private fun mergeImageMetadata(
@@ -1511,14 +1660,39 @@ class LiveChatViewModel(
                         val updatedTyping = snapshot.typingUsers.filter { it.userId != senderId }
 
                         val incoming = enrichOwnMessage(event.message, snapshot)
-                        prefetchChatFrames(listOf(incoming))
+                        // Prefetch only frames we have not seen — skip own echoes (already cached).
+                        if (senderId != selfId) {
+                            prefetchChatFrames(listOf(incoming))
+                        }
                         detectStaffStatus(listOf(incoming))
                         _uiState.update { state ->
-                            // New/live rows carry current equipped frames from BFF — apply to
-                            // that user's older bubbles already on screen so equip swaps show.
-                            val merged = mergeMessages(state.messages, listOf(incoming))
+                            val base = if (selfId != null && senderId == selfId) {
+                                stripOptimisticPlaceholders(state.messages, localId = null, confirmed = incoming)
+                            } else {
+                                state.messages
+                            }
+                            // Fast append when already at the live tail; avoid full re-sort/re-enrich.
+                            val merged = if (
+                                base.isNotEmpty() &&
+                                base.none { it.id == incoming.id } &&
+                                incoming.createdAt >= base.last().createdAt
+                            ) {
+                                base + incoming
+                            } else {
+                                mergeMessages(base, listOf(incoming))
+                            }
+                            // Cosmetics remap is O(n) — only when frame/avatar fields present on payload.
+                            val withCosmetics = if (
+                                !incoming.avatarFrameUrl.isNullOrBlank() ||
+                                !incoming.avatarOuterUrl.isNullOrBlank() ||
+                                !incoming.avatarUrl.isNullOrBlank()
+                            ) {
+                                applyLatestUserCosmetics(merged, listOf(incoming))
+                            } else {
+                                merged
+                            }
                             state.copy(
-                                messages = applyLatestUserCosmetics(merged, listOf(incoming)),
+                                messages = withCosmetics,
                                 typingUsers = updatedTyping,
                                 error = null,
                                 connectionState = LiveChatConnectionState.Connected,
@@ -1779,10 +1953,23 @@ class LiveChatViewModel(
         incoming: List<ChatMessage>,
     ): List<ChatMessage> {
         if (incoming.isEmpty()) return existing
+        // Hot path: single new id at the tail — no LinkedHashMap / full sort / re-enrich.
+        if (incoming.size == 1 && existing.isNotEmpty()) {
+            val m = incoming[0]
+            if (
+                m.id.isNotBlank() &&
+                existing.none { it.id == m.id } &&
+                m.createdAt >= existing.last().createdAt
+            ) {
+                return existing + enrichOwnMessage(m, _uiState.value)
+            }
+        }
         val snapshot = _uiState.value
         val byId = linkedMapOf<String, ChatMessage>()
+        // Keep existing rows as-is (already enriched when inserted). Re-mapping every
+        // message on each WS tick was O(n) allocations and janked long sessions.
         for (m in existing) {
-            if (m.id.isNotBlank()) byId[m.id] = enrichOwnMessage(m, snapshot)
+            if (m.id.isNotBlank()) byId[m.id] = m
         }
         for (m in incoming) {
             if (m.id.isBlank()) continue

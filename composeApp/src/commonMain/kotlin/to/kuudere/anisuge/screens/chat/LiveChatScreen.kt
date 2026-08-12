@@ -2057,6 +2057,9 @@ private fun ChatMessageRow(
         )
     }
 
+    // Optimistic own sends use local-* ids until HTTP/WS confirms.
+    val isPendingSend = message.id.startsWith("local-")
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -2064,6 +2067,7 @@ private fun ChatMessageRow(
             .then(rowModifier)
             .then(highlightBorder)
             .padding(top = topPadding)
+            .graphicsLayer { alpha = if (isPendingSend) 0.72f else 1f }
     ) {
         Row(
             Modifier

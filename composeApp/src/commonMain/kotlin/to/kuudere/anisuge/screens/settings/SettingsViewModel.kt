@@ -119,6 +119,11 @@ data class SettingsUiState(
     val showFullAnimeTitles: Boolean = false,
     /** Preferences → Include Hentai (local only; not synced as playback prefs). */
     val includeHentai: Boolean = false,
+    /**
+     * When true, info/watch-now skips Sub/Dub picker and uses [UserSettings.defaultLang].
+     * Local only; set via picker checkbox or Preferences.
+     */
+    val rememberAudioLang: Boolean = false,
     val themeId: AppThemeId = AppThemeId.Default,
     val uiStyle: AppUiStyle = AppUiStyle.Anisurge,
     val legacyScheduleUi: Boolean = false,
@@ -497,6 +502,11 @@ class SettingsViewModel(
                 if (!_uiState.value.hasSettingsChanges) {
                     _uiState.update { it.copy(settings = it.settings.copy(defaultLang = v)) }
                 }
+            }
+        }
+        viewModelScope.launch {
+            settingsStore.rememberAudioLangFlow.collect { v ->
+                _uiState.update { it.copy(rememberAudioLang = v) }
             }
         }
         viewModelScope.launch {
@@ -2506,6 +2516,13 @@ class SettingsViewModel(
     }
 
     fun setDefaultLang(enabled: Boolean) = persistPlaybackPreference { it.copy(defaultLang = enabled) }
+
+    fun setRememberAudioLang(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsStore.setRememberAudioLang(enabled)
+            _uiState.update { it.copy(rememberAudioLang = enabled) }
+        }
+    }
     fun setAutoNext(enabled: Boolean) = persistPlaybackPreference { it.copy(autoNext = enabled) }
     fun setAutoPlay(enabled: Boolean) = persistPlaybackPreference { it.copy(autoPlay = enabled) }
     fun setSkipIntro(enabled: Boolean) = persistPlaybackPreference { it.copy(skipIntro = enabled) }

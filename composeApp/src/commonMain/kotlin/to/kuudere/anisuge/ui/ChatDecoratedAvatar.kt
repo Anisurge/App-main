@@ -24,6 +24,10 @@ fun ChatDecoratedAvatar(
     /** Used to warm frame cache for this chatter's ring frame. */
     userId: String? = null,
     playVideo: Boolean = false,
+    /**
+     * Chat message rows and profile sheets should animate equipped APNG rings.
+     * Pass false only for very dense lists (e.g. comments) if scroll janks.
+     */
     animateFrames: Boolean = true,
 ) {
     // Never key ShopFrameCache by userId alone — that freezes the first equipped

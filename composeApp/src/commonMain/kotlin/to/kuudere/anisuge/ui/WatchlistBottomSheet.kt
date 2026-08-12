@@ -172,13 +172,15 @@ fun WatchlistBottomSheet(
 @Composable
 fun AudioLangPickerDialog(
     episodeLabel: String? = null,
-    onSelectSub: () -> Unit,
-    onSelectDub: () -> Unit,
+    onSelectSub: (savePreference: Boolean) -> Unit,
+    onSelectDub: (savePreference: Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val isTv = isAndroidTvPlatform
     val subFocus = remember { FocusRequester() }
     val dubFocus = remember { FocusRequester() }
+    // Off by default — only skip future Sub/Dub prompts when the user opts in.
+    var savePreference by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         delay(if (isTv) 140 else 60)
@@ -236,7 +238,7 @@ fun AudioLangPickerDialog(
                         focusRequester = subFocus,
                         focusProps = { right = dubFocus },
                         isTv = isTv,
-                        onClick = onSelectSub,
+                        onClick = { onSelectSub(savePreference) },
                         modifier = Modifier.weight(1f).height(if (isTv) 140.dp else 120.dp),
                     )
                     AudioLangCard(
@@ -246,9 +248,44 @@ fun AudioLangPickerDialog(
                         focusRequester = dubFocus,
                         focusProps = { left = subFocus },
                         isTv = isTv,
-                        onClick = onSelectDub,
+                        onClick = { onSelectDub(savePreference) },
                         modifier = Modifier.weight(1f).height(if (isTv) 140.dp else 120.dp),
                     )
+                }
+
+                Spacer(Modifier.height(20.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable { savePreference = !savePreference }
+                        .padding(horizontal = 4.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Start,
+                ) {
+                    Checkbox(
+                        checked = savePreference,
+                        onCheckedChange = { savePreference = it },
+                        colors = CheckboxDefaults.colors(
+                            checkedColor = Color(0xFF8B9CF8),
+                            uncheckedColor = Color.White.copy(alpha = 0.35f),
+                            checkmarkColor = Color.White,
+                        ),
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "Remember my choice",
+                            color = Color.White.copy(alpha = 0.9f),
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                        Text(
+                            "Skip this prompt next time · change in Settings → Preferences",
+                            color = Color.White.copy(alpha = 0.4f),
+                            fontSize = 12.sp,
+                        )
+                    }
                 }
             }
         }

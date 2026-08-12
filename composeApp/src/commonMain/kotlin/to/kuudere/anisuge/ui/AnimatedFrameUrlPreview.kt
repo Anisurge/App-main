@@ -47,12 +47,9 @@ fun AnimatedFrameUrlPreview(
     /** Chat/message lists pass false so APNG does not recompose every frame while scrolling. */
     isPlaying: Boolean = true,
 ) {
-    // Prefer RAM, then promote disk→RAM synchronously in remember so remounts skip the spinner.
+    // Only peek RAM on the composition thread — disk promote was sync IO and janked chat scroll.
     var bytes by remember(url, cacheKey) {
-        mutableStateOf(
-            AnimatedFrameBytesCache.peekMemory(url)
-                ?: AnimatedFrameBytesCache.promoteFromDisk(url),
-        )
+        mutableStateOf(AnimatedFrameBytesCache.peekMemory(url))
     }
     var loading by remember(url, cacheKey) { mutableStateOf(bytes == null) }
 
@@ -62,12 +59,8 @@ fun AnimatedFrameUrlPreview(
             loading = false
             return@LaunchedEffect
         }
-        AnimatedFrameBytesCache.promoteFromDisk(url)?.let { cached ->
-            bytes = cached
-            loading = false
-            return@LaunchedEffect
-        }
-        loading = true
+        loading = bytes == null
+        // Disk + network off the main thread via load() (promoteFromDisk is also fine on Default).
         val loaded = AnimatedFrameBytesCache.load(url, itemId = cacheKey)
         loading = false
         if (loaded != null) {

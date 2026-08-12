@@ -102,7 +102,9 @@ fun AnimeInfoScreen(
     val pendingExtensionMatch by AppComponent.extensionManager.pendingMatch.collectAsState()
     // Settings → Preferences default audio (true = Dub). Do not hardcode "sub" on play.
     val preferDub by AppComponent.settingsStore.defaultLangFlow.collectAsState(initial = false)
+    val rememberAudioLang by AppComponent.settingsStore.rememberAudioLangFlow.collectAsState(initial = false)
     val preferredWatchLang = if (preferDub) "dub" else "sub"
+    val scope = rememberCoroutineScope()
 
     var showLangPicker by remember { mutableStateOf(false) }
     var pendingWatchSlug by remember { mutableStateOf("") }
@@ -111,7 +113,25 @@ fun AnimeInfoScreen(
     fun requestWatch(slug: String, episode: Int) {
         pendingWatchSlug = slug
         pendingWatchEpisode = episode
-        showLangPicker = true
+        // Saved preference: stream immediately with default Sub/Dub (no prompt).
+        if (rememberAudioLang) {
+            onWatchEpisode(slug, preferredWatchLang, episode)
+        } else {
+            showLangPicker = true
+        }
+    }
+
+    fun applyWatchLang(lang: String, savePreference: Boolean) {
+        showLangPicker = false
+        val slug = pendingWatchSlug
+        val episode = pendingWatchEpisode
+        if (savePreference) {
+            scope.launch {
+                AppComponent.settingsStore.setDefaultLang(lang == "dub")
+                AppComponent.settingsStore.setRememberAudioLang(true)
+            }
+        }
+        onWatchEpisode(slug, lang, episode)
     }
 
     pendingExtensionMatch?.let { pending ->
@@ -350,14 +370,8 @@ fun AnimeInfoScreen(
     if (showLangPicker) {
         AudioLangPickerDialog(
             episodeLabel = pendingWatchEpisode.toString(),
-            onSelectSub = {
-                showLangPicker = false
-                onWatchEpisode(pendingWatchSlug, "sub", pendingWatchEpisode)
-            },
-            onSelectDub = {
-                showLangPicker = false
-                onWatchEpisode(pendingWatchSlug, "dub", pendingWatchEpisode)
-            },
+            onSelectSub = { save -> applyWatchLang("sub", save) },
+            onSelectDub = { save -> applyWatchLang("dub", save) },
             onDismiss = { showLangPicker = false },
         )
     }

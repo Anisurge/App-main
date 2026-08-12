@@ -41,6 +41,8 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         val AUTO_SKIP_INTRO_KEY = booleanPreferencesKey("auto_skip_intro")
         val AUTO_SKIP_OUTRO_KEY = booleanPreferencesKey("auto_skip_outro")
         val DEFAULT_LANG_KEY = booleanPreferencesKey("default_lang")
+        /** When true, skip Sub/Dub picker and always use [DEFAULT_LANG_KEY]. Default off. */
+        val REMEMBER_AUDIO_LANG_KEY = booleanPreferencesKey("remember_audio_lang")
         val SYNC_PERCENTAGE_KEY = androidx.datastore.preferences.core.intPreferencesKey("sync_percentage")
         val SUBTITLE_SIZE_KEY = androidx.datastore.preferences.core.intPreferencesKey("subtitle_size")
         val SERVER_PRIORITY_KEY = stringPreferencesKey("server_priority")
@@ -119,6 +121,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
     val autoSkipIntroFlow: Flow<Boolean> = prefsData.map { it[AUTO_SKIP_INTRO_KEY] ?: false }
     val autoSkipOutroFlow: Flow<Boolean> = prefsData.map { it[AUTO_SKIP_OUTRO_KEY] ?: false }
     val defaultLangFlow: Flow<Boolean> = prefsData.map { it[DEFAULT_LANG_KEY] ?: false }
+    val rememberAudioLangFlow: Flow<Boolean> = prefsData.map { it[REMEMBER_AUDIO_LANG_KEY] ?: false }
     val syncPercentageFlow: Flow<Int> = prefsData.map { it[SYNC_PERCENTAGE_KEY] ?: 80 }
     val subtitleSizeFlow: Flow<Int> = prefsData.map { it[SUBTITLE_SIZE_KEY] ?: 100 }
     val downloadPathFlow: Flow<String> = prefsData.map { it[DOWNLOAD_PATH_KEY] ?: "" }
@@ -357,6 +360,10 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
 
     suspend fun setDefaultLang(enabled: Boolean) {
         dataStore.edit { it[DEFAULT_LANG_KEY] = enabled }
+    }
+
+    suspend fun setRememberAudioLang(enabled: Boolean) {
+        dataStore.edit { it[REMEMBER_AUDIO_LANG_KEY] = enabled }
     }
 
     suspend fun setSyncPercentage(percentage: Int) {
