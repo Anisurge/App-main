@@ -9,6 +9,8 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.infiniteRepeatable
@@ -485,11 +487,12 @@ fun HomeScreen(
                                 bottom = if (useFloatingBottomBar) 0.dp else bottomBarHeight,
                             )
                     ) {
-                        // Snappy tab switch: short fade only (no scale under blur chrome).
+                        // Smooth fluid tab switch
                         AnimatedContent(
                             targetState = currentTab,
                             transitionSpec = {
-                                fadeIn(tween(90)) togetherWith fadeOut(tween(70))
+                                (fadeIn(tween(180, easing = FastOutSlowInEasing)) + scaleIn(initialScale = 0.988f, animationSpec = tween(180, easing = FastOutSlowInEasing)))
+                                    .togetherWith(fadeOut(tween(120)))
                             },
                             label = "mobile_tab",
                         ) { tab ->
@@ -811,7 +814,23 @@ private fun HomeContent(
                     )
                 }
 
-                Spacer(Modifier.height(if (isDesktopPlatform) 8.dp else 2.dp))
+                Spacer(Modifier.height(if (isDesktopPlatform) 8.dp else 4.dp))
+
+                // Quick discovery bento chips strip
+                HomeQuickActionsBar(
+                    onRandomClick = {
+                        val candidates = (state.latestAired + state.trendingWeek + state.recommended).filter { it.activeSlug.isNotBlank() }
+                        if (candidates.isNotEmpty()) {
+                            val pick = candidates.random()
+                            onAnimeClick(pick.activeSlug)
+                        }
+                    },
+                    onLatestClick = onViewLatestEpisodesMore,
+                    onNewOnClick = onViewNewOnAppMore,
+                    onCustomizeClick = onOpenLayoutEditor,
+                )
+
+                Spacer(Modifier.height(if (isDesktopPlatform) 10.dp else 6.dp))
 
                 val orderedRows = state.layout.rows.filter { it.visible }.map { it.id }
                 val nonEmptyRows = orderedRows.filter { state.hasDataForRow(it) }
@@ -2069,12 +2088,12 @@ private fun ContinueWatchingRow(
             val server = item.server
             val episode = item.displayEpisode.coerceAtLeast(1)
             val cardScale by animateFloatAsState(
-                if (hovered) 1.02f else 1f,
-                tween(160),
+                if (hovered) 1.03f else 1f,
+                spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
                 label = "cw_scale",
             )
-            val cardW = if (mobile) 168.dp else 200.dp
-            val corner = if (mobile) 14.dp else 12.dp
+            val cardW = if (mobile) 176.dp else 210.dp
+            val corner = 16.dp
 
             Column(
                 Modifier
@@ -2091,9 +2110,10 @@ private fun ContinueWatchingRow(
                         .fillMaxWidth()
                         .aspectRatio(16f / 9f)
                         .clip(RoundedCornerShape(corner))
+                        .background(AppColors.surfaceVariant)
                         .border(
                             1.dp,
-                            Color.White.copy(alpha = if (hovered) 0.16f else 0.08f),
+                            if (hovered) AppColors.accent.copy(alpha = 0.5f) else Color.White.copy(alpha = 0.12f),
                             RoundedCornerShape(corner),
                         ),
                 ) {
@@ -2103,100 +2123,114 @@ private fun ContinueWatchingRow(
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize(),
                     )
-                    val progress =
-                        if (item.duration > 0) (item.progress / item.duration).toFloat().coerceIn(0f, 1f) else 0f
-                    // Track
-                    Box(
-                        Modifier
-                            .align(Alignment.BottomStart)
-                            .fillMaxWidth()
-                            .height(3.dp)
-                            .background(Color.White.copy(alpha = 0.18f))
-                    ) {
-                        Box(
-                            Modifier
-                                .fillMaxWidth(progress)
-                                .fillMaxSize()
-                                .background(AppColors.accent)
-                        )
-                    }
-                    if (hovered) {
-                        Box(
-                            Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.38f)),
-                        ) {
-                            Box(
-                                Modifier
-                                    .align(Alignment.Center)
-                                    .size(40.dp)
-                                    .clip(CircleShape)
-                                    .background(Color.White),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    Icons.Default.PlayArrow, null,
-                                    tint = Color.Black,
-                                    modifier = Modifier.size(22.dp).offset(x = 1.dp)
-                                )
-                            }
-                            Box(
-                                Modifier
-                                    .align(Alignment.TopEnd)
-                                    .padding(8.dp)
-                                    .size(28.dp)
-                                    .clip(CircleShape)
-                                    .background(Color.Black.copy(alpha = 0.55f))
-                                    .clickable { onRemove(item) },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    Icons.Default.Close,
-                                    contentDescription = "Remove",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(14.dp),
-                                )
-                            }
-                        }
-                    }
 
+                    // Top badges row
                     Row(
                         Modifier
-                            .align(Alignment.BottomStart)
+                            .align(Alignment.TopStart)
                             .fillMaxWidth()
-                            .padding(horizontal = 8.dp, vertical = 8.dp),
+                            .padding(8.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
                             "EP $episode",
                             color = Color.White,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(6.dp))
-                                .background(Color.Black.copy(alpha = 0.5f))
+                                .background(Color.Black.copy(alpha = 0.65f))
+                                .border(0.5.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(6.dp))
                                 .padding(horizontal = 7.dp, vertical = 3.dp),
                         )
-                        Text(
-                            "${formatDuration(item.progress)}/${formatDuration(item.duration)}",
-                            color = Color.White.copy(alpha = 0.9f),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(Color.Black.copy(alpha = 0.5f))
-                                .padding(horizontal = 7.dp, vertical = 3.dp),
+                        if (item.duration > 0) {
+                            Text(
+                                "${formatDuration(item.progress)} / ${formatDuration(item.duration)}",
+                                color = Color.White.copy(alpha = 0.92f),
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(Color.Black.copy(alpha = 0.65f))
+                                    .border(0.5.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(6.dp))
+                                    .padding(horizontal = 6.dp, vertical = 3.dp),
+                            )
+                        }
+                    }
+
+                    // Centered ambient play icon
+                    Box(
+                        Modifier
+                            .align(Alignment.Center)
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(Color.Black.copy(alpha = if (hovered) 0.6f else 0.35f))
+                            .border(1.dp, Color.White.copy(alpha = if (hovered) 0.8f else 0.35f), CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            Icons.Default.PlayArrow,
+                            contentDescription = "Play",
+                            tint = Color.White,
+                            modifier = Modifier.size(20.dp).offset(x = 1.dp),
+                        )
+                    }
+
+                    if (hovered) {
+                        Box(
+                            Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(6.dp)
+                                .size(24.dp)
+                                .clip(CircleShape)
+                                .background(Color.Black.copy(alpha = 0.70f))
+                                .clickable { onRemove(item) },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                Icons.Default.Close,
+                                contentDescription = "Remove",
+                                tint = Color.White,
+                                modifier = Modifier.size(13.dp),
+                            )
+                        }
+                    }
+
+                    val progress =
+                        if (item.duration > 0) (item.progress / item.duration).toFloat().coerceIn(0f, 1f) else 0f
+                    // Progress Track
+                    Box(
+                        Modifier
+                            .align(Alignment.BottomStart)
+                            .fillMaxWidth()
+                            .height(4.dp)
+                            .background(Color.Black.copy(alpha = 0.45f))
+                    ) {
+                        Box(
+                            Modifier
+                                .fillMaxWidth(progress)
+                                .fillMaxSize()
+                                .background(
+                                    Brush.horizontalGradient(
+                                        listOf(
+                                            AppColors.accent,
+                                            AppColors.accent.copy(alpha = 0.85f),
+                                        )
+                                    )
+                                )
                         )
                     }
                 }
                 Spacer(Modifier.height(if (mobile) 7.dp else 8.dp))
                 Text(
                     item.resolveDisplayTitle(),
-                    color = AppColors.text.copy(alpha = 0.92f),
-                    fontSize = if (mobile) 12.sp else 13.sp,
+                    color = AppColors.text,
+                    fontSize = if (mobile) 13.sp else 14.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    fontWeight = FontWeight.Medium,
-                    lineHeight = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    lineHeight = 16.sp,
                 )
             }
         }
@@ -2261,17 +2295,29 @@ private fun SectionHeader(title: String, onViewMore: (() -> Unit)?) {
         Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
-            .padding(top = 10.dp, bottom = 10.dp),
+            .padding(top = 14.dp, bottom = 10.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            title,
-            color = AppColors.text,
-            fontSize = if (isDesktopPlatform) 17.sp else 18.sp,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = (-0.25).sp,
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Box(
+                Modifier
+                    .width(3.5.dp)
+                    .height(16.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(AppColors.accent)
+            )
+            Text(
+                title,
+                color = AppColors.text,
+                fontSize = if (isDesktopPlatform) 18.sp else 19.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = (-0.3).sp,
+            )
+        }
         if (onViewMore != null) {
             Row(
                 Modifier
@@ -2280,10 +2326,15 @@ private fun SectionHeader(title: String, onViewMore: (() -> Unit)?) {
                         if (isDesktopPlatform) Color.Transparent
                         else AppColors.surfaceVariant.copy(alpha = 0.55f),
                     )
+                    .border(
+                        width = 0.5.dp,
+                        color = Color.White.copy(alpha = 0.08f),
+                        shape = RoundedCornerShape(999.dp)
+                    )
                     .clickable { onViewMore() }
-                    .padding(horizontal = if (isDesktopPlatform) 8.dp else 10.dp, vertical = 5.dp),
+                    .padding(horizontal = if (isDesktopPlatform) 10.dp else 12.dp, vertical = 5.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Text(
                     "See All",
@@ -2343,6 +2394,105 @@ private fun MalScoreBadge(score: Double) {
             .padding(horizontal = 8.dp, vertical = 4.dp)
     ) {
         Text("MAL $score", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun HomeQuickActionsBar(
+    onRandomClick: () -> Unit,
+    onLatestClick: () -> Unit,
+    onNewOnClick: () -> Unit,
+    onCustomizeClick: () -> Unit,
+) {
+    val mobile = !isDesktopPlatform
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = if (mobile) 16.dp else 20.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        QuickActionChip(
+            icon = Icons.Default.AutoAwesome,
+            label = "Surprise Me",
+            accentColor = Color(0xFFBF80FF),
+            modifier = Modifier.weight(1f),
+            onClick = onRandomClick,
+        )
+        QuickActionChip(
+            icon = Icons.Default.PlayArrow,
+            label = "Latest",
+            accentColor = Color(0xFF00E5FF),
+            modifier = Modifier.weight(1f),
+            onClick = onLatestClick,
+        )
+        QuickActionChip(
+            icon = Icons.Default.Star,
+            label = "New",
+            accentColor = Color(0xFFFFD54F),
+            modifier = Modifier.weight(1f),
+            onClick = onNewOnClick,
+        )
+        QuickActionChip(
+            icon = Icons.Default.Layers,
+            label = "Edit",
+            accentColor = Color(0xFF69F0AE),
+            modifier = Modifier.weight(1f),
+            onClick = onCustomizeClick,
+        )
+    }
+}
+
+@Composable
+private fun QuickActionChip(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    accentColor: Color,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val inter = remember { MutableInteractionSource() }
+    val hovered by inter.collectIsHoveredAsState()
+    val scale by animateFloatAsState(
+        if (hovered) 1.04f else 1f,
+        spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
+        label = "chip_scale",
+    )
+
+    Row(
+        modifier = modifier
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .hoverable(inter)
+            .clip(RoundedCornerShape(12.dp))
+            .background(AppColors.surfaceVariant.copy(alpha = if (hovered) 0.85f else 0.50f))
+            .border(
+                width = 0.5.dp,
+                color = if (hovered) accentColor.copy(alpha = 0.6f) else Color.White.copy(alpha = 0.10f),
+                shape = RoundedCornerShape(12.dp),
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 9.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            icon,
+            contentDescription = null,
+            tint = accentColor,
+            modifier = Modifier.size(15.dp),
+        )
+        Spacer(Modifier.width(5.dp))
+        Text(
+            label,
+            color = AppColors.text,
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -4145,19 +4295,19 @@ private fun BottomBarIcon(
 ) {
     val animatedBg by animateColorAsState(
         targetValue = if (isSelected) Color.White else Color.White.copy(alpha = 0.18f),
-        animationSpec = tween(durationMillis = 200),
+        animationSpec = spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
         label = "dockBg"
     )
 
     val animatedTint by animateColorAsState(
         targetValue = if (isSelected) Color.Black else Color.White.copy(alpha = 0.92f),
-        animationSpec = tween(durationMillis = 200),
+        animationSpec = tween(durationMillis = 180),
         label = "dockTint"
     )
 
     val animatedScale by animateFloatAsState(
-        targetValue = if (isSelected) 1.05f else 1f,
-        animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+        targetValue = if (isSelected) 1.08f else 1f,
+        animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMediumLow),
         label = "dockScale"
     )
 

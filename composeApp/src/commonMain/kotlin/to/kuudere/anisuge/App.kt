@@ -30,10 +30,14 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import com.r3ap3redit.anisurgex.navigation.Screen
 import com.r3ap3redit.anisurgex.navigation.NotificationLaunch
 import com.r3ap3redit.anisurgex.navigation.PendingDeepLinkHolder
@@ -610,6 +614,22 @@ fun App(
                 NavHost(
                     navController = navController,
                     startDestination = navStartDestination,
+                    enterTransition = {
+                        fadeIn(tween(240, easing = FastOutSlowInEasing)) +
+                            slideInHorizontally(tween(260, easing = FastOutSlowInEasing)) { it / 6 }
+                    },
+                    exitTransition = {
+                        fadeOut(tween(180, easing = FastOutLinearInEasing)) +
+                            slideOutHorizontally(tween(200, easing = FastOutLinearInEasing)) { -it / 8 }
+                    },
+                    popEnterTransition = {
+                        fadeIn(tween(200, easing = FastOutSlowInEasing)) +
+                            slideInHorizontally(tween(220, easing = FastOutSlowInEasing)) { -it / 8 }
+                    },
+                    popExitTransition = {
+                        fadeOut(tween(180, easing = FastOutLinearInEasing)) +
+                            slideOutHorizontally(tween(220, easing = FastOutLinearInEasing)) { it / 6 }
+                    },
                 ) {
                     composable(Screen.Splash.route) {
                         SplashScreen(
