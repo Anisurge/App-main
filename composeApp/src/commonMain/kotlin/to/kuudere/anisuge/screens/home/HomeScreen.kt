@@ -551,6 +551,7 @@ fun HomeScreen(
                             useQuickActionMenu = settingsState.quickActionMenu,
                             hazeState = hazeState,
                             scrimProgress = topScrimProgress,
+                            onExit = onExit,
                             modifier = Modifier
                                 .align(Alignment.TopCenter)
                                 .onGloballyPositioned { topBarHeightPx = it.size.height }
@@ -807,11 +808,6 @@ private fun HomeContent(
                             expandedCarousel = useExpandedCarousel
                         )
                     }
-
-                    com.r3ap3redit.anisurgex.platform.WindowManagementButtons(
-                        onClose = onExit,
-                        modifier = Modifier.align(Alignment.TopEnd).padding(12.dp)
-                    )
                 }
 
                 Spacer(Modifier.height(if (isDesktopPlatform) 8.dp else 4.dp))
@@ -1140,32 +1136,6 @@ private fun HeroCarousel(
                             verticalAlignment = Alignment.Bottom
                         ) {
                             Column(Modifier.weight(1f, fill = false).widthIn(max = 680.dp).padding(bottom = 4.dp)) {
-                                // Spotlight Badge
-                                Row(
-                                    Modifier
-                                        .clip(RoundedCornerShape(20.dp))
-                                        .background(Color.White.copy(alpha = 0.15f))
-                                        .border(0.5.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(20.dp))
-                                        .padding(horizontal = 12.dp, vertical = 5.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                ) {
-                                    Box(
-                                        Modifier
-                                            .size(7.dp)
-                                            .clip(CircleShape)
-                                            .background(AppColors.accent)
-                                    )
-                                    Text(
-                                        "#${targetIndex + 1} Spotlight",
-                                        color = Color.White,
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                    )
-                                }
-
-                                Spacer(Modifier.height(10.dp))
-
                                 Text(
                                     text = animItem.resolveDisplayTitle(),
                                     color = heroText,
@@ -1765,75 +1735,6 @@ private fun FanCarousel(
                             ),
                     )
                     Box(
-                        Modifier
-                            .fillMaxSize()
-                            .background(
-                                Brush.horizontalGradient(
-                                    0.0f to Color.Black.copy(alpha = 0.40f),
-                                    0.50f to Color.Transparent,
-                                ),
-                            ),
-                    )
-
-                    // ── Spotlight Tag & Score Top Row ──────────────────────────
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 16.dp, start = 16.dp, end = 16.dp)
-                            .align(Alignment.TopStart),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        // Spotlight Badge
-                        Row(
-                            Modifier
-                                .clip(RoundedCornerShape(20.dp))
-                                .background(Color.Black.copy(alpha = 0.55f))
-                                .border(0.5.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(20.dp))
-                                .padding(horizontal = 10.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp),
-                        ) {
-                            Box(
-                                Modifier
-                                    .size(6.dp)
-                                    .clip(CircleShape)
-                                    .background(AppColors.accent)
-                            )
-                            Text(
-                                "#${realIndex(fakePage) + 1} Spotlight",
-                                color = Color.White,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                        }
-
-                        if ((item.malScore ?: 0) > 0) {
-                            Row(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(20.dp))
-                                    .background(Color.Black.copy(alpha = 0.55f))
-                                    .border(0.5.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(20.dp))
-                                    .padding(horizontal = 10.dp, vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                Icon(
-                                    Icons.Default.Star,
-                                    contentDescription = null,
-                                    tint = Color(0xFFFACC15),
-                                    modifier = Modifier.size(12.dp),
-                                )
-                                Text(
-                                    "${item.malScore}",
-                                    color = Color.White,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                )
-                            }
-                        }
-                    }
-
                     // Bottom content stack
                     Column(
                         Modifier
@@ -2186,46 +2087,38 @@ private fun TopRankedAnimeSection(
     showScore: Boolean = true,
 ) {
     if (items.isEmpty()) return
-    Column {
-        SectionHeader(title = title, onViewMore = null)
-        val listState = rememberLazyListState()
-        val coroutineScope = rememberCoroutineScope()
-        LazyRow(
-            state = listState,
-            contentPadding = PaddingValues(horizontal = 20.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-            modifier = Modifier.draggable(
-                orientation = Orientation.Horizontal,
-                state = rememberDraggableState { delta ->
-                    coroutineScope.launch {
-                        listState.scrollBy(-delta)
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val isXlScreen = maxWidth >= 1280.dp
+        val cardWidth = if (isXlScreen) 168.dp else 148.dp
+        Column {
+            SectionHeader(title = title, onViewMore = null)
+            val listState = rememberLazyListState()
+            val coroutineScope = rememberCoroutineScope()
+            LazyRow(
+                state = listState,
+                contentPadding = PaddingValues(horizontal = 20.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                modifier = Modifier.draggable(
+                    orientation = Orientation.Horizontal,
+                    state = rememberDraggableState { delta ->
+                        coroutineScope.launch {
+                            listState.scrollBy(-delta)
+                        }
                     }
-                }
-            )
-        ) {
-            itemsIndexed(items.take(10)) { index, item ->
-                Row(
-                    verticalAlignment = Alignment.Bottom,
-                    modifier = Modifier.clickable { onItemClick(item) }
-                ) {
-                    Text(
-                        text = "${index + 1}",
-                        fontSize = 72.sp,
-                        fontWeight = FontWeight.Black,
-                        color = Color.White.copy(alpha = 0.16f),
-                        letterSpacing = (-4).sp,
-                        modifier = Modifier.offset(x = 10.dp, y = 4.dp)
-                    )
+                )
+            ) {
+                itemsIndexed(items.take(10)) { index, item ->
                     com.r3ap3redit.anisurgex.ui.AnimeCard(
                         item = item,
-                        modifier = Modifier.width(148.dp),
+                        modifier = Modifier.width(cardWidth),
                         showScore = showScore,
+                        rankIndex = index,
                         onClick = { onItemClick(item) }
                     )
                 }
             }
+            Spacer(Modifier.height(24.dp))
         }
-        Spacer(Modifier.height(24.dp))
     }
 }
 
@@ -2358,7 +2251,7 @@ private fun SpotlightTag(index: Int) {
                 .background(Color(0xFFBF80FF), CircleShape)
         )
         Spacer(Modifier.width(8.dp))
-        Text("#${index + 1} Spotlight", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        Text("#${index + 1} Featured", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -2609,8 +2502,8 @@ private fun MinimalisticHomeContent(
 
         // Trending
         if (state.trendingWeek.isNotEmpty()) {
-            MinimalisticSectionHeader(title = strings.trendingWeekTitle ?: "Trending this week")
-            MinimalisticMediaRow(
+            TopRankedAnimeSection(
+                title = strings.trendingWeekTitle ?: "Trending this week",
                 items = state.trendingWeek,
                 onItemClick = { onAnimeClick(it.activeSlug) },
                 showScore = showScore,
@@ -2619,44 +2512,43 @@ private fun MinimalisticHomeContent(
 
         // Latest Episodes
         if (state.latestAired.isNotEmpty()) {
-            MinimalisticSectionHeader(
+            AnimeSection(
                 title = strings.latestEpisodesTitle ?: "Latest episodes",
-                onMore = onViewLatestEpisodesMore,
-            )
-            MinimalisticMediaRow(
                 items = state.latestAired,
                 onItemClick = { onAnimeClick(it.activeSlug) },
                 showScore = showScore,
+                showLatestLangBadge = true,
+                onViewMoreClick = onViewLatestEpisodesMore,
             )
         }
 
         // New on App
         if (state.newOnSite.isNotEmpty()) {
-            MinimalisticSectionHeader(
+            AnimeSection(
                 title = strings.newOnAppTitle ?: "New on Anisurge",
-                onMore = onViewNewOnAppMore,
-            )
-            MinimalisticMediaRow(
                 items = state.newOnSite,
                 onItemClick = { onAnimeClick(it.activeSlug) },
                 showScore = showScore,
+                onViewMoreClick = onViewNewOnAppMore,
             )
         }
 
         // Recommended or New Seasons if present
         if (state.recommended.isNotEmpty()) {
-            MinimalisticSectionHeader(title = strings.recommendedTitle ?: "Recommended for you")
-            MinimalisticMediaRow(
+            AnimeSection(
+                title = strings.recommendedTitle ?: "Recommended for you",
                 items = state.recommended,
                 onItemClick = { onAnimeClick(it.activeSlug) },
                 showScore = showScore,
+                showViewMore = false,
             )
         } else if (state.newSeasons.isNotEmpty()) {
-            MinimalisticSectionHeader(title = strings.newSeasonsTitle ?: "New seasons")
-            MinimalisticMediaRow(
+            AnimeSection(
+                title = strings.newSeasonsTitle ?: "New seasons",
                 items = state.newSeasons,
                 onItemClick = { onAnimeClick(it.activeSlug) },
                 showScore = showScore,
+                showViewMore = false,
             )
         }
 
@@ -3691,6 +3583,7 @@ private fun MobileTopBar(
     hazeState: HazeState,
     /** 0 = fully clear over hero (no black strip); 1 = black→transparent readability scrim. */
     scrimProgress: Float = 1f,
+    onExit: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var quickMenuExpanded by remember { mutableStateOf(false) }
@@ -3699,12 +3592,11 @@ private fun MobileTopBar(
         DownloadManager.countFinishedDownloads(downloadTasks)
     }
     val p = scrimProgress.coerceIn(0f, 1f)
-    // Soft black → transparent wash (only after scroll on Home; always on other tabs).
     val scrimBrush = Brush.verticalGradient(
         colors = listOf(
-            Color.Black.copy(alpha = 0.82f * p),
-            Color.Black.copy(alpha = 0.48f * p),
-            Color.Black.copy(alpha = 0.14f * p),
+            Color.Black.copy(alpha = 0.85f * p),
+            Color.Black.copy(alpha = 0.50f * p),
+            Color.Black.copy(alpha = 0.15f * p),
             Color.Transparent,
         )
     )
@@ -3718,7 +3610,7 @@ private fun MobileTopBar(
                     Modifier.hazeEffect(
                         state = hazeState,
                         style = HazeStyle(
-                            tints = listOf(HazeTint(Color.Black.copy(alpha = 0.30f * p))),
+                            tints = listOf(HazeTint(Color.Black.copy(alpha = 0.35f * p))),
                             blurRadius = 40.dp,
                             noiseFactor = 0.02f,
                         )
@@ -3733,47 +3625,54 @@ private fun MobileTopBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 20.dp, end = 14.dp, top = 6.dp, bottom = 6.dp),
+                .padding(start = 18.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // Logo — left-aligned, slightly taller
-            androidx.compose.foundation.Image(
-                painter = painterResource(Res.drawable.logo_txt),
-                contentDescription = "Mizuki",
-                contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-                modifier = Modifier.height(22.dp),
-            )
-
-            // Right side: icon cluster + avatar
+            // Brand Logo
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                // Chat bubble — bare icon, no circle
+                androidx.compose.foundation.Image(
+                    painter = painterResource(Res.drawable.logo_txt),
+                    contentDescription = "Mizuki",
+                    contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                    modifier = Modifier.height(24.dp),
+                )
+            }
+
+            // Right side: interactive glass pills cluster
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                // Live Chat button
                 Box(contentAlignment = Alignment.TopEnd) {
                     Box(
                         modifier = Modifier
-                            .size(40.dp)
+                            .size(36.dp)
                             .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.08f))
+                            .border(0.5.dp, Color.White.copy(alpha = 0.14f), CircleShape)
                             .clickable(onClick = onLiveChatClick),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
                             Icons.Default.ChatBubbleOutline,
                             contentDescription = "Community chat",
-                            tint = Color.White.copy(alpha = 0.90f),
-                            modifier = Modifier.size(22.dp),
+                            tint = Color.White.copy(alpha = 0.92f),
+                            modifier = Modifier.size(18.dp),
                         )
                     }
                     if (chatUnreadCount > 0) {
                         Box(
                             modifier = Modifier
-                                .padding(top = 6.dp, end = 6.dp)
+                                .padding(top = 2.dp, end = 2.dp)
                                 .size(8.dp)
                                 .clip(CircleShape)
                                 .background(Color(0xFFFF3B30))
-                                .border(1.5.dp, Color.Black.copy(alpha = 0.3f), CircleShape),
+                                .border(1.5.dp, Color.Black.copy(alpha = 0.4f), CircleShape),
                         )
                     }
                 }
@@ -3783,8 +3682,10 @@ private fun MobileTopBar(
                     Box(modifier = Modifier.zIndex(2f)) {
                         Box(
                             modifier = Modifier
-                                .size(40.dp)
+                                .size(36.dp)
                                 .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.08f))
+                                .border(0.5.dp, Color.White.copy(alpha = 0.14f), CircleShape)
                                 .clickable { quickMenuExpanded = !quickMenuExpanded },
                             contentAlignment = Alignment.Center,
                         ) {
@@ -3792,7 +3693,7 @@ private fun MobileTopBar(
                                 if (quickMenuExpanded) Icons.Default.Close else Icons.Default.Menu,
                                 contentDescription = if (quickMenuExpanded) "Close" else "Quick menu",
                                 tint = if (quickMenuExpanded) AppColors.accent else Color.White.copy(alpha = 0.90f),
-                                modifier = Modifier.size(22.dp),
+                                modifier = Modifier.size(18.dp),
                             )
                         }
 
@@ -3802,14 +3703,14 @@ private fun MobileTopBar(
                             offset = DpOffset(x = (-170).dp, y = 10.dp),
                             modifier = Modifier
                                 .width(220.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(Color(0xF22C2C3E))
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(Color(0xF21C1C28))
                                 .border(
                                     BorderStroke(
                                         0.5.dp,
                                         Color.White.copy(alpha = 0.12f),
                                     ),
-                                    RoundedCornerShape(14.dp),
+                                    RoundedCornerShape(16.dp),
                                 )
                                 .hazeEffect(
                                     state = hazeState,
@@ -3915,12 +3816,12 @@ private fun MobileTopBar(
                 // Profile avatar — clean circle, minimal border
                 Box(
                     modifier = Modifier
-                        .size(34.dp)
+                        .size(36.dp)
                         .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.12f))
+                        .background(Color.White.copy(alpha = 0.10f))
                         .border(
                             1.dp,
-                            Color.White.copy(alpha = 0.30f),
+                            Color.White.copy(alpha = 0.25f),
                             CircleShape,
                         )
                         .clickable(onClick = onProfileClick),
@@ -3930,9 +3831,18 @@ private fun MobileTopBar(
                         url = avatarUrl,
                         frameUrl = avatarFrameUrl,
                         outerFrameUrl = avatarOuterFrameUrl,
-                        avatarSize = 32.dp,
+                        avatarSize = 34.dp,
                         showBundledTestFrame = false,
                         contentDescription = "Profile",
+                    )
+                }
+
+                // Desktop window controls (if running on desktop platform)
+                if (isDesktopPlatform) {
+                    Spacer(Modifier.width(2.dp))
+                    com.r3ap3redit.anisurgex.platform.WindowManagementButtons(
+                        onClose = onExit,
+                        modifier = Modifier.padding(start = 2.dp),
                     )
                 }
             }
