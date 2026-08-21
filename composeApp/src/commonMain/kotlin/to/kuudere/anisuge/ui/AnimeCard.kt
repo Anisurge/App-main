@@ -289,46 +289,43 @@ fun AnimeCard(
             }
         }
 
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(8.dp))
 
         Column(Modifier.padding(horizontal = 2.dp)) {
-            Row(
-                verticalAlignment = Alignment.Top,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Box(
-                    Modifier
-                        .padding(top = 6.dp)
-                        .size(6.dp)
-                        .clip(CircleShape)
-                        .background(AppColors.accent)
-                )
-                Text(
-                    text       = item.resolveDisplayTitle(),
-                    color      = AppColors.text,
-                    fontSize   = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines   = if (showFullTitle) Int.MAX_VALUE else 1,
-                    overflow   = if (showFullTitle) TextOverflow.Clip else TextOverflow.Ellipsis,
-                    lineHeight = 17.sp,
-                    modifier   = Modifier.weight(1f)
-                )
+            Text(
+                text       = item.resolveDisplayTitle(),
+                color      = AppColors.text,
+                fontSize   = 13.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines   = if (showFullTitle) Int.MAX_VALUE else 2,
+                overflow   = if (showFullTitle) TextOverflow.Clip else TextOverflow.Ellipsis,
+                lineHeight = 17.sp,
+                modifier   = Modifier.fillMaxWidth()
+            )
+
+            Spacer(Modifier.height(3.dp))
+
+            val metaText = buildString {
+                if (!item.type.isNullOrBlank()) append(item.type)
+                val epOrDur = when {
+                    item.epCount != null && item.epCount!! > 0 -> "${item.epCount} eps"
+                    !item.duration.isNullOrBlank() && item.duration != "0" -> "${item.duration}m"
+                    else -> ""
+                }
+                if (epOrDur.isNotBlank()) {
+                    if (isNotEmpty()) append(" • ")
+                    append(epOrDur)
+                }
             }
-
-            Spacer(Modifier.height(4.dp))
-
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (!item.type.isNullOrBlank()) {
-                    Text(item.type, color = AppColors.textMuted, fontSize = 12.sp)
-                }
-                if (!item.type.isNullOrBlank()) {
-                    Text("•", color = AppColors.textDim, fontSize = 12.sp)
-                }
-                Text("${item.duration}m", color = AppColors.textMuted, fontSize = 12.sp)
+            if (metaText.isNotBlank()) {
+                Text(
+                    text = metaText,
+                    color = AppColors.textMuted,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     }
