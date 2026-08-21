@@ -1,20 +1,13 @@
 package com.r3ap3redit.anisurgex.ui
 
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.hoverable
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.*
@@ -28,12 +21,17 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
@@ -44,21 +42,13 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.r3ap3redit.anisurgex.data.models.AnimeItem
 import com.r3ap3redit.anisurgex.data.models.LatestEpisodeLang
-import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.data.models.latestEpisodeLang
 import com.r3ap3redit.anisurgex.i18n.resolveDisplayTitle
+import com.r3ap3redit.anisurgex.theme.AppColors
 
 /**
- * Reusable anime card — 1:1 replica of the SvelteKit AnimeCard.svelte.
- *
- * Layout (matches CSS exactly):
- *  ┌──────────────────────┐
- *  │ ★ 8.5                │  ← .rating-badge-top  (top:8, left:8)
- *  │                      │
- *  │  CC 12  🎤 3         │  ← .episode-badges    (bottom:8, left:8)
- *  └──────────────────────┘     .image-container   (aspect-ratio:3/4, border-radius:8px, margin-bottom:12px)
- *  ● Title                     .title-row          (gap:8px, margin-bottom:6px)
- *    TV • 24m                  .metadata-row        (gap:6px)
+ * Modern Anime Card with smooth Apple-inspired motion physics,
+ * glassmorphic badges, smart score normalization, and clean metadata hierarchy.
  */
 @Composable
 fun AnimeCard(
@@ -67,16 +57,13 @@ fun AnimeCard(
     badgeText: String? = null,
     /** When true, shows a SUB / DUB / SUB·DUB badge for the latest aired episode (top-right). */
     showLatestLangBadge: Boolean = false,
-    /** When true, wraps the title instead of clamping it to one line. */
+    /** When true, wraps the title instead of clamping it to two lines. */
     showFullTitle: Boolean = false,
     /** Dantotsu compact mode: smaller visual, corner score. */
     compact: Boolean = false,
     /** Control visibility of score/rating badges. */
     showScore: Boolean = true,
-    /**
-     * Spring scale-in on first compose. Default off — home/search LazyRows reuse items
-     * and the enter animation causes scroll jank when many cards compose at once.
-     */
+    /** Spring scale-in on first compose. */
     animateEnter: Boolean = false,
     /** TV: park focus + explicit D-pad neighbors via [tvFocusableClick]. */
     focusRequester: androidx.compose.ui.focus.FocusRequester? = null,
@@ -84,23 +71,29 @@ fun AnimeCard(
     onDpad: ((androidx.compose.ui.input.key.Key) -> Boolean)? = null,
     onClick: () -> Unit,
 ) {
-    val inter   = remember { MutableInteractionSource() }
+    val inter = remember { MutableInteractionSource() }
     val hovered by inter.collectIsHoveredAsState()
 
-    // translateY(-4px) on hover
-    val lift by animateDpAsState(if (hovered) 4.dp else 0.dp, tween(200))
+    // Smooth hover elevation lift
+    val lift by animateDpAsState(
+        targetValue = if (hovered) 4.dp else 0.dp,
+        animationSpec = spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
+        label = "card_lift",
+    )
+    val cardScale by animateFloatAsState(
+        targetValue = if (hovered) 1.035f else 1f,
+        animationSpec = spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
+        label = "card_scale",
+    )
 
-    // Optional enter pop — disabled by default for list performance (no graphicsLayer).
+    // Optional enter pop
     var entered by remember(animateEnter) { mutableStateOf(!animateEnter) }
     LaunchedEffect(animateEnter) {
         if (animateEnter) entered = true
     }
     val enterScale by animateFloatAsState(
-        targetValue = if (entered) 1f else 0.88f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessHigh,
-        ),
+        targetValue = if (entered) 1f else 0.90f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessHigh),
         label = "anime_card_enter",
     )
 
@@ -114,7 +107,7 @@ fun AnimeCard(
                     }
                 } else {
                     Modifier
-                },
+                }
             )
             .hoverable(inter)
             .tvFocusableClick(
@@ -124,54 +117,62 @@ fun AnimeCard(
                 onClick = onClick,
             )
             .offset(y = -lift)
+            .graphicsLayer {
+                scaleX = cardScale
+                scaleY = cardScale
+            }
     ) {
-        // ── .image-container ─────────────────────────────────────────────────
+        // ── Poster Container ─────────────────────────────────────────────────
         Box(
             Modifier
                 .fillMaxWidth()
-                .aspectRatio(3f / 4f)
-                .clip(RoundedCornerShape(20.dp))
+                .aspectRatio(3f / 4.2f)
+                .clip(RoundedCornerShape(16.dp))
                 .background(AppColors.surfaceVariant)
                 .border(
-                    width = if (hovered) 1.5.dp else 1.dp,
-                    color = if (hovered) AppColors.accent else Color.White.copy(alpha = 0.12f),
-                    shape = RoundedCornerShape(20.dp)
+                    width = if (hovered) 1.5.dp else 0.5.dp,
+                    color = if (hovered) AppColors.accent.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.12f),
+                    shape = RoundedCornerShape(16.dp),
                 )
         ) {
-            // main-image
             val url = when {
                 item.imageUrl.startsWith("http") -> item.imageUrl
-                item.imageUrl.isNotBlank()        -> "https://api.reanime.to/img/poster/${item.imageUrl}"
-                else                              -> ""
+                item.imageUrl.isNotBlank() -> "https://api.reanime.to/img/poster/${item.imageUrl}"
+                else -> ""
             }
             AsyncImage(
-                model              = url,
+                model = url,
                 contentDescription = item.resolveDisplayTitle(),
-                contentScale       = ContentScale.Crop,
-                modifier           = Modifier.fillMaxSize()
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
             )
 
-            // ── .rating-badge-top ────────────────────────────────────────────
+            // ── Rating Badge (Top-Start) ────────────────────────────────────
             if (!badgeText.isNullOrBlank()) {
                 Row(
                     modifier = Modifier
                         .align(Alignment.TopStart)
-                        .padding(8.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(Color.Black.copy(alpha = 0.70f))
-                        .border(0.5.dp, Color.White.copy(alpha = 0.15f), RoundedCornerShape(10.dp))
+                        .padding(7.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Color.Black.copy(alpha = 0.75f))
+                        .border(0.5.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(8.dp))
                         .padding(horizontal = 6.dp, vertical = 3.dp),
                     horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
                         text = badgeText,
                         color = Color.White,
                         fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
                     )
                 }
             } else if (showScore && (item.score ?: 0) > 0) {
+                val rawScore = item.score?.toDouble() ?: 0.0
+                // Normalize 100-point scores (AniList/ReAnime) to 10-point scale: e.g. 88 -> 8.8
+                val normalizedScore = if (rawScore > 10.0) rawScore / 10.0 else rawScore
+                val formattedScore = "${((normalizedScore * 10).toInt() / 10.0).let { if (it == it.toInt().toDouble()) "${it.toInt()}.0" else "$it" }}"
+
                 val scoreModifier = if (compact) {
                     Modifier
                         .align(Alignment.BottomEnd)
@@ -179,110 +180,127 @@ fun AnimeCard(
                 } else {
                     Modifier
                         .align(Alignment.TopStart)
-                        .padding(8.dp)
+                        .padding(7.dp)
                 }
                 Row(
                     modifier = scoreModifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(Color.Black.copy(alpha = 0.70f))
-                        .border(0.5.dp, Color.White.copy(alpha = 0.15f), RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Color.Black.copy(alpha = 0.75f))
+                        .border(0.5.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(8.dp))
                         .padding(horizontal = 6.dp, vertical = 3.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
                     Icon(
                         Icons.Default.Star,
                         contentDescription = null,
-                        tint = Color(0xFFFFC107),
-                        modifier = Modifier.size(if (compact) 11.dp else 12.dp)
+                        tint = Color(0xFFFFB800),
+                        modifier = Modifier.size(if (compact) 10.dp else 11.dp),
                     )
                     Text(
-                        text = (item.score?.toDouble() ?: 0.0).let { d ->
-                            val i = d.toInt()
-                            if (d == i.toDouble()) "$i.0" else "${(d * 10).toInt() / 10.0}"
-                        },
+                        text = formattedScore,
                         color = Color.White,
                         fontSize = if (compact) 9.5.sp else 10.5.sp,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
                     )
                 }
             }
 
-            // ── Latest-episode language badge (top-right, opt-in) ────────────
+            // ── Latest-Episode Language Badge (Top-End) ────────────────────
             if (showLatestLangBadge) {
                 item.latestEpisodeLang?.let { lang ->
                     LatestLangBadge(
                         lang = lang,
-                        modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
+                        modifier = Modifier.align(Alignment.TopEnd).padding(7.dp),
                     )
                 }
             }
 
-            // Bottom gradient for badge readability
+            // ── Multi-layer Bottom Gradient for Tag Legibility ───────────────
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .fillMaxHeight(0.45f)
+                    .fillMaxHeight(0.40f)
                     .align(Alignment.BottomCenter)
                     .drawWithCache {
                         val gradient = Brush.verticalGradient(
                             0f to Color.Transparent,
-                            1f to Color.Black.copy(alpha = 0.65f)
+                            1f to Color.Black.copy(alpha = 0.75f),
                         )
                         onDrawBehind { drawRect(gradient) }
                     }
             )
 
-            // ── .episode-badges ──────────────────────────────────────────────
+            // ── Episode / Format Badges (Bottom-Start) ──────────────────────
+            val subCount = item.subbed.let { if (it > 0) it else item.epCount ?: 0 }
+            val dubCount = item.dubbed
+            val hasEpisodes = subCount > 0 || dubCount > 0
+
             Row(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
-                    .padding(8.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    .padding(7.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                val subCount = item.subbed.let { if (it > 0) it else item.epCount ?: 0 }
-                EpisodeBadge(
-                    icon = Icons.Default.ClosedCaption,
-                    count = subCount
-                )
-                val dubCount = item.dubbed
+                if (subCount > 0) {
+                    EpisodeBadge(
+                        icon = Icons.Default.ClosedCaption,
+                        count = subCount,
+                    )
+                }
                 if (dubCount > 0) {
                     EpisodeBadge(
                         icon = Icons.Default.Mic,
-                        count = dubCount
+                        count = dubCount,
+                    )
+                }
+                // If no sub/dub info is available, show format pill (e.g. MOVIE, OVA) if present
+                if (!hasEpisodes && !item.type.isNullOrBlank() && item.type.uppercase() != "TV") {
+                    Text(
+                        text = item.type.uppercase(),
+                        color = Color.White.copy(alpha = 0.90f),
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(Color.Black.copy(alpha = 0.65f))
+                            .border(0.5.dp, Color.White.copy(alpha = 0.15f), RoundedCornerShape(6.dp))
+                            .padding(horizontal = 5.dp, vertical = 2.dp),
                     )
                 }
             }
 
-            // ── .hover-overlay ───────────────────────────────────────────────
+            // ── Hover / Focus Play Overlay ──────────────────────────────────
             val overlayAlpha by animateFloatAsState(
                 targetValue = if (hovered) 1f else 0f,
-                animationSpec = tween(200)
+                animationSpec = tween(180),
+                label = "overlay_alpha",
             )
             val playScale by animateFloatAsState(
-                targetValue = if (hovered) 1f else 0.8f,
-                animationSpec = tween(200)
+                targetValue = if (hovered) 1f else 0.75f,
+                animationSpec = spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
+                label = "play_scale",
             )
             if (overlayAlpha > 0f) {
                 Box(
                     Modifier
                         .fillMaxSize()
-                        .background(Color.Black.copy(alpha = 0.55f * overlayAlpha)),
-                    contentAlignment = Alignment.Center
+                        .background(Color.Black.copy(alpha = 0.45f * overlayAlpha)),
+                    contentAlignment = Alignment.Center,
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(48.dp)
+                            .size(42.dp)
                             .scale(playScale)
                             .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.92f)),
-                        contentAlignment = Alignment.Center
+                            .background(Color.White.copy(alpha = 0.94f)),
+                        contentAlignment = Alignment.Center,
                     ) {
                         Icon(
                             Icons.Default.PlayArrow,
                             contentDescription = "Play",
                             tint = Color.Black,
-                            modifier = Modifier.size(22.dp)
+                            modifier = Modifier.size(22.dp).offset(x = 1.dp),
                         )
                     }
                 }
@@ -291,19 +309,24 @@ fun AnimeCard(
 
         Spacer(Modifier.height(8.dp))
 
-        Column(Modifier.padding(horizontal = 2.dp)) {
+        // ── Title & Metadata Hierarchy ───────────────────────────────────────
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 2.dp)
+        ) {
             Text(
-                text       = item.resolveDisplayTitle(),
-                color      = AppColors.text,
-                fontSize   = 13.5.sp,
+                text = item.resolveDisplayTitle(),
+                color = AppColors.text,
+                fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
-                maxLines   = if (showFullTitle) Int.MAX_VALUE else 2,
-                overflow   = if (showFullTitle) TextOverflow.Clip else TextOverflow.Ellipsis,
-                lineHeight = 17.sp,
-                modifier   = Modifier.fillMaxWidth()
+                maxLines = if (showFullTitle) Int.MAX_VALUE else 2,
+                overflow = if (showFullTitle) TextOverflow.Clip else TextOverflow.Ellipsis,
+                lineHeight = 16.5.sp,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 34.dp),
             )
 
-            Spacer(Modifier.height(3.dp))
+            Spacer(Modifier.height(2.dp))
 
             val metaText = buildString {
                 if (!item.type.isNullOrBlank()) append(item.type)
@@ -321,11 +344,13 @@ fun AnimeCard(
                 Text(
                     text = metaText,
                     color = AppColors.textMuted,
-                    fontSize = 11.5.sp,
+                    fontSize = 11.sp,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+            } else {
+                Spacer(Modifier.height(14.dp))
             }
         }
     }
@@ -334,28 +359,28 @@ fun AnimeCard(
 @Composable
 private fun EpisodeBadge(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
-    count: Int
+    count: Int,
 ) {
     Row(
         modifier = Modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(Color.Black.copy(alpha = 0.70f))
-            .border(0.5.dp, Color.White.copy(alpha = 0.15f), RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(6.dp))
+            .background(Color.Black.copy(alpha = 0.72f))
+            .border(0.5.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(6.dp))
             .padding(horizontal = 5.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(3.dp)
+        horizontalArrangement = Arrangement.spacedBy(2.5.dp),
     ) {
         Icon(
             icon,
             contentDescription = null,
             tint = Color.White,
-            modifier = Modifier.size(12.dp)
+            modifier = Modifier.size(11.dp),
         )
         Text(
             text = count.toString(),
             color = Color.White,
-            fontSize = 10.sp,
-            fontWeight = FontWeight.Bold
+            fontSize = 9.5.sp,
+            fontWeight = FontWeight.Bold,
         )
     }
 }
@@ -372,16 +397,16 @@ private fun LatestLangBadge(
     }
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(8.dp))
-            .background(bg.copy(alpha = 0.92f))
-            .border(0.5.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(8.dp))
-            .padding(horizontal = 6.dp, vertical = 2.dp),
+            .clip(RoundedCornerShape(6.dp))
+            .background(bg.copy(alpha = 0.90f))
+            .border(0.5.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(6.dp))
+            .padding(horizontal = 5.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = label,
             color = Color.White,
-            fontSize = 9.sp,
+            fontSize = 8.5.sp,
             fontWeight = FontWeight.Bold,
         )
     }
