@@ -4,14 +4,19 @@ import com.r3ap3redit.anisurgex.data.models.AiChatAnimeCard
 import com.r3ap3redit.anisurgex.data.models.AiChatMessageRequest
 import com.r3ap3redit.anisurgex.data.models.AiChatProxyMessage
 import com.r3ap3redit.anisurgex.data.models.AiChatProxyRequest
+import com.r3ap3redit.anisurgex.data.remote.providers.NativeProviderParsers
 import com.r3ap3redit.anisurgex.data.services.AnisurgeApi.applyAnisurgeAuth
 import io.ktor.client.HttpClient
+import io.ktor.client.request.get
+import io.ktor.client.request.header
 import io.ktor.client.request.preparePost
+import io.ktor.client.request.parameter
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
+import io.ktor.http.decodeURLQueryComponent
 import io.ktor.http.isSuccess
 import io.ktor.utils.io.readUTF8Line
 import kotlinx.coroutines.flow.Flow
@@ -49,48 +54,44 @@ class AiChatService(
             history.takeLast(20).forEach { add(AiChatProxyMessage(it.role, it.content)) }
             add(AiChatProxyMessage(role = "user", content = message))
         }
-        val text = StringBuilder()
-        val first = runCompletion(
-            stored = stored,
-            request = AiChatProxyRequest(
-                messages = baseMessages,
-                tools = SEARCH_ANIME_TOOL,
-                toolChoice = "auto",
-            ),
-        ) { token ->
-            text.append(token)
-            emit(AiChatToken.Chunk(token))
-        }
+        val messages = baseMessages.toMutableList()
+        var finalText = ""
+        var latestAnime: AiChatAnimeCard? = null
 
-        val searchCall = first.toolCalls.firstOrNull { it.functionName == "search_anime_catalog" }
-        if (searchCall != null) {
-            val titles = parseTitles(searchCall.arguments)
-            if (titles.isNotEmpty()) {
-                val search = searchAnime(titles)
-                search.primaryCard?.let { emit(AiChatToken.AnimeCard(it)) }
-                val toolMessages = baseMessages + listOf(
-                    AiChatProxyMessage(
-                        role = "assistant",
-                        content = null,
-                        toolCalls = JsonArray(listOf(searchCall.toJson())),
-                    ),
-                    AiChatProxyMessage(
-                        role = "tool",
-                        content = search.textSummary,
-                        toolCallId = searchCall.id,
-                    ),
-                )
-                runCompletion(
-                    stored = stored,
-                    request = AiChatProxyRequest(messages = toolMessages, maxTokens = 1000),
-                ) { token ->
-                    text.append(token)
-                    emit(AiChatToken.Chunk(token))
+        for (step in 0 until MAX_AGENT_STEPS) {
+            val result = runCompletion(
+                stored = stored,
+                request = AiChatProxyRequest(messages = messages, tools = AGENT_TOOLS, toolChoice = "auto"),
+            )
+            if (result.toolCalls.isEmpty()) {
+                finalText = result.text
+                break
+            }
+
+            messages += AiChatProxyMessage(
+                role = "assistant",
+                content = result.text.takeIf { it.isNotBlank() },
+                toolCalls = JsonArray(result.toolCalls.map { it.toJson() }),
+            )
+            result.toolCalls.forEach { call ->
+                val toolResult = executeTool(call)
+                toolResult.anime?.let {
+                    latestAnime = it
+                    emit(AiChatToken.AnimeCard(it))
                 }
+                messages += AiChatProxyMessage(
+                    role = "tool",
+                    content = toolResult.text,
+                    toolCallId = call.id,
+                )
+            }
+            if (step == MAX_AGENT_STEPS - 1) {
+                finalText = "I gathered the available results, but I could not finish the answer in time. Please try again."
             }
         }
 
-        emit(AiChatToken.Done(text.toString()))
+        if (finalText.isNotBlank()) emit(AiChatToken.Chunk(finalText))
+        emit(AiChatToken.Done(finalText, latestAnime))
     }
 
     private suspend fun buildUserContext(): String {
@@ -118,6 +119,7 @@ class AiChatService(
         Be helpful, concise, and natural. The creator and owner of Anisurge is R3AP3R editz; speak of them with respect.
         Write GitHub-flavored Markdown under 800 characters. Never include image URLs.
         Use anisurge:// links for useful navigation. When recommending one specific anime, call search_anime_catalog first.
+        Use search_web for current, latest, or recent information and cite the result URLs you rely on.
 
         User context:
         $userContext
@@ -133,7 +135,6 @@ class AiChatService(
     private suspend fun runCompletion(
         stored: com.r3ap3redit.anisurgex.data.models.SessionInfo,
         request: AiChatProxyRequest,
-        onToken: suspend (String) -> Unit,
     ): ProviderResult {
         return httpClient.preparePost("${AnisurgeApi.v1Base}/ai-chat/message") {
             applyAnisurgeAuth(stored)
@@ -156,7 +157,6 @@ class AiChatService(
                 val delta = obj["choices"]?.jsonArray?.firstOrNull()?.jsonObject?.get("delta")?.jsonObject ?: continue
                 delta["content"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotEmpty() }?.let {
                     fullText.append(it)
-                    onToken(it)
                 }
                 delta["tool_calls"]?.jsonArray?.forEach { raw ->
                     val call = raw.jsonObject
@@ -170,6 +170,32 @@ class AiChatService(
             }
             ProviderResult(fullText.toString(), accumulated.values.map { it.toToolCall() })
         }
+    }
+
+    private suspend fun executeTool(call: ToolCall): ToolResult = when (call.functionName) {
+        "search_anime_catalog" -> {
+            val titles = parseTitles(call.arguments)
+            val result = searchAnime(titles)
+            ToolResult(result.textSummary, result.primaryCard)
+        }
+        "search_web" -> ToolResult(searchWeb(parseWebQuery(call.arguments)))
+        else -> ToolResult("Unknown tool: ${call.functionName}")
+    }
+
+    private fun parseWebQuery(arguments: String): String = runCatching {
+        json.parseToJsonElement(arguments).jsonObject["query"]?.jsonPrimitive?.contentOrNull.orEmpty()
+    }.getOrDefault("").take(180)
+
+    private suspend fun searchWeb(query: String): String {
+        if (query.isBlank()) return "No web query was provided."
+        val html = runCatching {
+            httpClient.get("https://html.duckduckgo.com/html/") {
+                parameter("q", query)
+                header("User-Agent", "Mozilla/5.0 Anisurge/1.0")
+            }.bodyAsText()
+        }.getOrNull() ?: return "Web search is unavailable right now."
+
+        return parseWebSearchResults(html).ifBlank { "No web results found for: $query" }
     }
 
     private suspend fun searchAnime(titles: List<String>): SearchResult {
@@ -215,6 +241,7 @@ class AiChatService(
 
     private data class ProviderResult(val text: String, val toolCalls: List<ToolCall>)
     private data class SearchResult(val textSummary: String, val primaryCard: AiChatAnimeCard?)
+    private data class ToolResult(val text: String, val anime: AiChatAnimeCard? = null)
     private data class AnimeCandidate(val item: com.r3ap3redit.anisurgex.data.models.AnimeItem, val score: Int)
 
     private class ToolCallAccumulator {
@@ -247,7 +274,9 @@ class AiChatService(
     )
 
     companion object {
-        private val SEARCH_ANIME_TOOL = JsonArray(listOf(
+        private const val MAX_AGENT_STEPS = 4
+
+        private val AGENT_TOOLS = JsonArray(listOf(
             buildJsonObject {
                 put("type", JsonPrimitive("function"))
                 put("function", buildJsonObject {
@@ -264,9 +293,54 @@ class AiChatService(
                         put("required", JsonArray(listOf(JsonPrimitive("titles"))))
                     })
                 })
-            }
+            },
+            buildJsonObject {
+                put("type", JsonPrimitive("function"))
+                put("function", buildJsonObject {
+                    put("name", JsonPrimitive("search_web"))
+                    put("description", JsonPrimitive("Search current public web results for recent news, release updates, or facts not in the catalog."))
+                    put("parameters", buildJsonObject {
+                        put("type", JsonPrimitive("object"))
+                        put("properties", buildJsonObject {
+                            put("query", buildJsonObject {
+                                put("type", JsonPrimitive("string"))
+                                put("description", JsonPrimitive("A focused web search query."))
+                            })
+                        })
+                        put("required", JsonArray(listOf(JsonPrimitive("query"))))
+                    })
+                })
+            },
         ))
     }
+}
+
+internal fun parseWebSearchResults(html: String, limit: Int = 8): String {
+    val starts = Regex(
+        """<div\s+class=["'][^"']*\bresult\b[^"']*\bresults_links\b[^"']*["'][^>]*>""",
+        RegexOption.IGNORE_CASE,
+    ).findAll(html).map { it.range.first }.toList()
+    val anchor = { className: String ->
+        Regex(
+            """<a\b[^>]*\bclass=["'][^"']*\b${Regex.escape(className)}\b[^"']*["'][^>]*>(.*?)</a>""",
+            setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL),
+        )
+    }
+    val titleAnchor = anchor("result__a")
+    val snippetAnchor = anchor("result__snippet")
+
+    return starts.asSequence().take(limit.coerceIn(1, 10)).mapIndexedNotNull { index, start ->
+        val block = html.substring(start, starts.getOrElse(index + 1) { html.length })
+        val titleMatch = titleAnchor.find(block) ?: return@mapIndexedNotNull null
+        val rawUrl = NativeProviderParsers.attr(titleMatch.value.substringBefore('>') + ">", "href")
+        val url = runCatching {
+            rawUrl.substringAfter("uddg=", rawUrl).substringBefore("&").decodeURLQueryComponent()
+        }.getOrDefault(rawUrl)
+        val title = NativeProviderParsers.stripTags(titleMatch.groupValues[1]).take(300)
+        val snippet = snippetAnchor.find(block)?.groupValues?.getOrNull(1)
+            ?.let(NativeProviderParsers::stripTags).orEmpty().take(500)
+        if (title.isBlank() || !url.startsWith("http")) null else "- $title\n  $snippet\n  $url"
+    }.joinToString("\n")
 }
 
 sealed class AiChatToken {
