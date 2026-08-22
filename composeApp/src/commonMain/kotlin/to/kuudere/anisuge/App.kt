@@ -978,6 +978,7 @@ fun App(
                                     launchSingleTop = true
                                 }
                             },
+                            onAction = handleChatAction,
                             onExit = onAppExit,
                         )
                     }

@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,6 +15,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.ClickableText
 import androidx.compose.material3.Text
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -46,18 +49,18 @@ private val BlockquoteBg = Color.White.copy(alpha = 0.03f)
 @Composable
 fun AiChatMarkdownText(
     text: String,
-    onAnimeClick: (animeId: String) -> Unit,
+    onAction: (url: String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val blocks = remember(text) { parseBlocks(text) }
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         for (block in blocks) {
             when (block) {
-                is Block.Paragraph -> InlineMarkdownParagraph(block.text, onAnimeClick)
-                is Block.Header -> HeaderBlock(block.text, block.level, onAnimeClick)
-                is Block.BulletList -> BulletListBlock(block.items, onAnimeClick)
-                is Block.OrderedList -> OrderedListBlock(block.items, onAnimeClick)
-                is Block.Blockquote -> BlockquoteBlock(block.text, onAnimeClick)
+                is Block.Paragraph -> InlineMarkdownParagraph(block.text, onAction)
+                is Block.Header -> HeaderBlock(block.text, block.level, onAction)
+                is Block.BulletList -> BulletListBlock(block.items, onAction)
+                is Block.OrderedList -> OrderedListBlock(block.items, onAction)
+                is Block.Blockquote -> BlockquoteBlock(block.text, onAction)
                 is Block.CodeBlock -> CodeBlockBlock(block.code)
                 is Block.Image -> ImageBlock(block.url, block.alt)
             }
@@ -186,7 +189,7 @@ private fun parseBlocks(text: String): List<Block> {
 
 // ── Inline Parsing ────────────────────────────────────────────────────────────
 
-private data class InlineSegment(
+internal data class InlineSegment(
     val text: String,
     val bold: Boolean = false,
     val italic: Boolean = false,
@@ -194,7 +197,7 @@ private data class InlineSegment(
     val linkUrl: String? = null,
 )
 
-private fun parseInline(text: String): List<InlineSegment> {
+internal fun parseInline(text: String): List<InlineSegment> {
     val segments = mutableListOf<InlineSegment>()
     var i = 0
     val sb = StringBuilder()
@@ -215,11 +218,19 @@ private fun parseInline(text: String): List<InlineSegment> {
             }
             text[i] == '[' -> {
                 val cb = text.indexOf(']', i)
-                if (cb > i + 1 && cb + 1 < text.length && text[cb + 1] == '(') {
-                    val cp = text.indexOf(')', cb + 2)
-                    if (cp > cb + 2) {
+                val openParen = when {
+                    cb > i + 1 && cb + 1 < text.length && text[cb + 1] == '(' -> cb + 1
+                    cb > i + 1 && cb + 2 < text.length && text[cb + 1] == '\\' && text[cb + 2] == '(' -> cb + 2
+                    else -> -1
+                }
+                if (openParen >= 0) {
+                    val cp = text.indexOf(')', openParen + 1)
+                    if (cp > openParen + 1) {
                         flush()
-                        segments.add(InlineSegment(text.substring(i + 1, cb), linkUrl = text.substring(cb + 2, cp)))
+                        segments.add(InlineSegment(
+                            text.substring(i + 1, cb),
+                            linkUrl = text.substring(openParen + 1, cp).trimEnd('\\'),
+                        ))
                         i = cp + 1
                     } else { sb.append(text[i]); i++ }
                 } else { sb.append(text[i]); i++ }
@@ -239,7 +250,8 @@ private fun parseInline(text: String): List<InlineSegment> {
                 if (end > i + 1) { flush(); segments.add(InlineSegment(text.substring(i + 1, end), italic = true)); i = end + 1 }
                 else { sb.append(text[i]); i++ }
             }
-            text.regionMatches(i, "anisurgex://", 0, 11, ignoreCase = true) -> {
+            text.regionMatches(i, "anisurgex://", 0, 12, ignoreCase = true) ||
+                text.regionMatches(i, "anisurge://", 0, 11, ignoreCase = true) -> {
                 val end = text.indexOfAny(charArrayOf(' ', '\n', ')'), i).let { if (it == -1) text.length else it }
                 if (end > i) { flush(); segments.add(InlineSegment(text.substring(i, end), linkUrl = text.substring(i, end))); i = end }
                 else { sb.append(text[i]); i++ }
@@ -258,7 +270,10 @@ private fun parseInline(text: String): List<InlineSegment> {
 }
 
 private fun buildInlineAnnotatedString(text: String): AnnotatedString {
-    val segments = parseInline(text)
+    return buildInlineAnnotatedString(parseInline(text))
+}
+
+private fun buildInlineAnnotatedString(segments: List<InlineSegment>): AnnotatedString {
     return buildAnnotatedString {
         for (seg in segments) {
             when {
@@ -295,44 +310,84 @@ private fun buildInlineAnnotatedString(text: String): AnnotatedString {
     }
 }
 
+internal fun isAiChatActionLink(url: String?): Boolean = url?.let {
+    it.startsWith("anisurge://", ignoreCase = true) ||
+        it.startsWith("anisurgex://", ignoreCase = true)
+} == true
+
+@Composable
+private fun InlineMarkdownContent(
+    text: String,
+    style: TextStyle,
+    onAction: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val segments = remember(text) { parseInline(text) }
+    val actions = segments.filter { isAiChatActionLink(it.linkUrl) }
+    if (actions.isEmpty()) {
+        val annotated = remember(text) { buildInlineAnnotatedString(segments) }
+        ClickableText(
+            text = annotated,
+            style = style,
+            modifier = modifier,
+            onClick = { offset ->
+                annotated.getStringAnnotations("URL", offset, offset).firstOrNull()?.let { onAction(it.item) }
+            },
+        )
+        return
+    }
+
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        val remaining = buildInlineAnnotatedString(segments.filterNot { isAiChatActionLink(it.linkUrl) })
+        if (remaining.text.isNotBlank()) {
+            ClickableText(
+                text = remaining,
+                style = style,
+                onClick = { offset ->
+                    remaining.getStringAnnotations("URL", offset, offset).firstOrNull()?.let { onAction(it.item) }
+                },
+            )
+        }
+        actions.forEach { action ->
+            OutlinedButton(
+                onClick = { action.linkUrl?.let(onAction) },
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = LinkColor),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+            ) {
+                Text(action.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
+}
+
 // ── Block Composables ─────────────────────────────────────────────────────────
 
 @Composable
-private fun InlineMarkdownParagraph(text: String, onAnimeClick: (String) -> Unit) {
-    val annotated = remember(text) { buildInlineAnnotatedString(text) }
-    ClickableText(
-        text = annotated,
+private fun InlineMarkdownParagraph(text: String, onAction: (String) -> Unit) {
+    InlineMarkdownContent(
+        text = text,
         style = TextStyle(color = TextPrimary, fontSize = 14.sp, lineHeight = 20.sp),
-        onClick = { offset ->
-            annotated.getStringAnnotations("URL", offset, offset).firstOrNull()?.let { a ->
-                handleLinkClick(a.item, onAnimeClick)
-            }
-        },
+        onAction = onAction,
     )
 }
 
 @Composable
-private fun HeaderBlock(text: String, level: Int, onAnimeClick: (String) -> Unit) {
+private fun HeaderBlock(text: String, level: Int, onAction: (String) -> Unit) {
     val fontSize = when (level) { 1 -> 20.sp; 2 -> 17.sp; else -> 15.sp }
-    val annotated = remember(text) { buildInlineAnnotatedString(text) }
-    ClickableText(
-        text = annotated,
+    InlineMarkdownContent(
+        text = text,
         style = TextStyle(
             color = TextPrimary,
             fontWeight = FontWeight.Bold,
             fontSize = fontSize,
             lineHeight = fontSize * 1.3,
         ),
-        onClick = { offset ->
-            annotated.getStringAnnotations("URL", offset, offset).firstOrNull()?.let { a ->
-                handleLinkClick(a.item, onAnimeClick)
-            }
-        },
+        onAction = onAction,
     )
 }
 
 @Composable
-private fun BulletListBlock(items: List<String>, onAnimeClick: (String) -> Unit) {
+private fun BulletListBlock(items: List<String>, onAction: (String) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         for (item in items) {
             Row(verticalAlignment = Alignment.Top) {
@@ -343,16 +398,11 @@ private fun BulletListBlock(items: List<String>, onAnimeClick: (String) -> Unit)
                     lineHeight = 20.sp,
                     modifier = Modifier.padding(end = 8.dp),
                 )
-                val annotated = remember(item) { buildInlineAnnotatedString(item) }
-                ClickableText(
-                    text = annotated,
+                InlineMarkdownContent(
+                    text = item,
                     style = TextStyle(color = TextPrimary, fontSize = 14.sp, lineHeight = 20.sp),
                     modifier = Modifier.weight(1f),
-                    onClick = { offset ->
-                        annotated.getStringAnnotations("URL", offset, offset).firstOrNull()?.let { a ->
-                            handleLinkClick(a.item, onAnimeClick)
-                        }
-                    },
+                    onAction = onAction,
                 )
             }
         }
@@ -360,7 +410,7 @@ private fun BulletListBlock(items: List<String>, onAnimeClick: (String) -> Unit)
 }
 
 @Composable
-private fun OrderedListBlock(items: List<String>, onAnimeClick: (String) -> Unit) {
+private fun OrderedListBlock(items: List<String>, onAction: (String) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         for ((index, item) in items.withIndex()) {
             Row(verticalAlignment = Alignment.Top) {
@@ -371,16 +421,11 @@ private fun OrderedListBlock(items: List<String>, onAnimeClick: (String) -> Unit
                     lineHeight = 20.sp,
                     modifier = Modifier.padding(end = 8.dp).width(24.dp),
                 )
-                val annotated = remember(item) { buildInlineAnnotatedString(item) }
-                ClickableText(
-                    text = annotated,
+                InlineMarkdownContent(
+                    text = item,
                     style = TextStyle(color = TextPrimary, fontSize = 14.sp, lineHeight = 20.sp),
                     modifier = Modifier.weight(1f),
-                    onClick = { offset ->
-                        annotated.getStringAnnotations("URL", offset, offset).firstOrNull()?.let { a ->
-                            handleLinkClick(a.item, onAnimeClick)
-                        }
-                    },
+                    onAction = onAction,
                 )
             }
         }
@@ -388,8 +433,7 @@ private fun OrderedListBlock(items: List<String>, onAnimeClick: (String) -> Unit
 }
 
 @Composable
-private fun BlockquoteBlock(text: String, onAnimeClick: (String) -> Unit) {
-    val annotated = remember(text) { buildInlineAnnotatedString(text) }
+private fun BlockquoteBlock(text: String, onAction: (String) -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -405,15 +449,11 @@ private fun BlockquoteBlock(text: String, onAnimeClick: (String) -> Unit) {
                 .background(BlockquoteBar, RoundedCornerShape(2.dp))
         )
         Spacer(Modifier.width(8.dp))
-        ClickableText(
-            text = annotated,
+        InlineMarkdownContent(
+            text = text,
             style = TextStyle(color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp, fontStyle = FontStyle.Italic),
             modifier = Modifier.weight(1f),
-            onClick = { offset ->
-                annotated.getStringAnnotations("URL", offset, offset).firstOrNull()?.let { a ->
-                    handleLinkClick(a.item, onAnimeClick)
-                }
-            },
+            onAction = onAction,
         )
     }
 }
@@ -453,14 +493,5 @@ private fun ImageBlock(url: String, alt: String) {
                 .heightIn(max = 240.dp),
             contentScale = ContentScale.Fit,
         )
-    }
-}
-
-// ── Link Handler ──────────────────────────────────────────────────────────────
-
-private fun handleLinkClick(url: String, onAnimeClick: (String) -> Unit) {
-    val animeMatch = Regex("^anisurgex://anime/(\\d+)").find(url)
-    if (animeMatch != null) {
-        onAnimeClick(animeMatch.groupValues[1])
     }
 }

@@ -91,6 +91,7 @@ fun AiChatScreen(
     viewModel: AiChatViewModel,
     onBack: () -> Unit,
     onAnimeClick: (animeId: String) -> Unit = {},
+    onAction: (url: String) -> Unit = {},
     onExit: () -> Unit = {},
 ) {
     val state = viewModel.state
@@ -158,7 +159,7 @@ fun AiChatScreen(
                     }
 
                     items(state.messages, key = { it.id }) { msg ->
-                        MessageBubble(msg = msg, onAnimeClick = onAnimeClick)
+                        MessageBubble(msg = msg, onAnimeClick = onAnimeClick, onAction = onAction)
                     }
 
                     if (state.streaming) {
@@ -292,7 +293,11 @@ private fun AiChatTopBar(
 // ── Message Bubbles ───────────────────────────────────────────────────────────
 
 @Composable
-private fun MessageBubble(msg: AiChatUiMessage, onAnimeClick: (String) -> Unit) {
+private fun MessageBubble(
+    msg: AiChatUiMessage,
+    onAnimeClick: (String) -> Unit,
+    onAction: (String) -> Unit,
+) {
     val isUser = msg.role == "user"
     Column(
         Modifier.fillMaxWidth(),
@@ -349,7 +354,7 @@ private fun MessageBubble(msg: AiChatUiMessage, onAnimeClick: (String) -> Unit) 
                 } else {
                     AiChatMarkdownText(
                         text = msg.content,
-                        onAnimeClick = onAnimeClick,
+                        onAction = onAction,
                     )
                 }
             }
