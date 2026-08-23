@@ -1734,7 +1734,6 @@ private fun FanCarousel(
                                 ),
                             ),
                     )
-                    Box(
                     // Bottom content stack
                     Column(
                         Modifier

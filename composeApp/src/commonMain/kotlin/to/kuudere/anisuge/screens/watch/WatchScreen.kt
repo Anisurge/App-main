@@ -299,7 +299,18 @@ fun WatchScreen(
 
     Scaffold(
         containerColor = Color.Black,
-        snackbarHost = { SnackbarHost(snackbarHostState) }
+        snackbarHost = {
+            // Anchor snackbars (berries reward, sync messages) at the top so they
+            // don't cover the subtitles at the bottom of the player.
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding(),
+                contentAlignment = Alignment.TopCenter
+            ) {
+                SnackbarHost(snackbarHostState)
+            }
+        }
     ) { paddingValues ->
         Box(
             modifier = Modifier
