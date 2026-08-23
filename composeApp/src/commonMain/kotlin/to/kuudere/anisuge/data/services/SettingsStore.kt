@@ -16,7 +16,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import com.r3ap3redit.anisurgex.data.models.LayoutConfig
-import com.r3ap3redit.anisurgex.data.models.Entitlements
 import com.r3ap3redit.anisurgex.data.models.AiChatUiMessage
 import com.r3ap3redit.anisurgex.platform.randomInstallUuid
 import com.r3ap3redit.anisurgex.player.PlayerEnhancementSettings
@@ -95,9 +94,6 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         val CHAT_WALLPAPER_URL_KEY = stringPreferencesKey("chat_wallpaper_url")
         val SKIP_EXTERNAL_PLAYER_HINT_KEY = booleanPreferencesKey("skip_external_player_hint")
         val LAST_EXTERNAL_PLAYER_ID_KEY = stringPreferencesKey("last_external_player_id")
-
-        // Feature entitlements (server-controlled tier limits)
-        val ENTITLEMENTS_KEY = stringPreferencesKey("entitlements_json")
 
         // MAL tokens
         val MAL_ACCESS_TOKEN_KEY = stringPreferencesKey("mal_access_token")
@@ -731,24 +727,5 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
             if (url.isNullOrBlank()) prefs.remove(BFF_API_URL_KEY)
             else prefs[BFF_API_URL_KEY] = url
         }
-    }
-
-    // ── Feature entitlements ─────────────────────────────────────────────
-
-    suspend fun getEntitlements(): com.r3ap3redit.anisurgex.data.models.Entitlements {
-        return prefsData.map { prefs ->
-            prefs[ENTITLEMENTS_KEY]?.let {
-                try { json.decodeFromString<com.r3ap3redit.anisurgex.data.models.Entitlements>(it) }
-                catch (_: Exception) { null }
-            }
-        }.first() ?: com.r3ap3redit.anisurgex.data.models.Entitlements()
-    }
-
-    suspend fun saveEntitlements(entitlements: com.r3ap3redit.anisurgex.data.models.Entitlements) {
-        dataStore.edit { it[ENTITLEMENTS_KEY] = json.encodeToString(entitlements) }
-    }
-
-    suspend fun clearEntitlements() {
-        dataStore.edit { it.remove(ENTITLEMENTS_KEY) }
     }
 }
