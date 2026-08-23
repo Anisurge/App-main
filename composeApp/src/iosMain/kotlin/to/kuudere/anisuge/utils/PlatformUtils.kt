@@ -95,6 +95,25 @@ actual fun publishCompletedDownloadFile(
     }
 }
 
+actual fun publishSidecarNextToVideo(
+    tempPath: String,
+    videoPublishedPath: String,
+    fileName: String,
+    mimeType: String,
+    animeId: String,
+    episodeNumber: Int,
+    downloadRoot: String,
+): String? {
+    val parent = videoPublishedPath.substringBeforeLast('/', "")
+    if (parent.isNotBlank()) {
+        val dest = "$parent/$fileName"
+        if (publishTempDownloadOutput(tempPath, dest)) return dest
+    }
+    return publishCompletedDownloadFile(
+        tempPath, fileName, mimeType, animeId, episodeNumber, downloadRoot,
+    )
+}
+
 actual fun deleteDownloadedFile(path: String): Boolean = try {
     NSFileManager.defaultManager.removeItemAtPath(path, error = null)
     true

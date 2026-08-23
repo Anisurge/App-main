@@ -300,6 +300,43 @@ actual fun publishCompletedDownloadFile(
     }
 }
 
+actual fun publishSidecarNextToVideo(
+    tempPath: String,
+    videoPublishedPath: String,
+    fileName: String,
+    mimeType: String,
+    animeId: String,
+    episodeNumber: Int,
+    downloadRoot: String,
+): String? {
+    val tempFile = File(tempPath)
+    if (!tempFile.exists() || tempFile.length() == 0L) return null
+    val safeId = animeId.replace("[^A-Za-z0-9]".toRegex(), "_")
+    // 1) Same filesystem folder as a real video file.
+    if (!videoPublishedPath.startsWith("content://")) {
+        val parent = File(videoPublishedPath).parentFile
+        if (parent != null) {
+            runCatching {
+                val dest = File(parent, fileName)
+                tempFile.copyTo(dest, overwrite = true)
+                dest.takeIf { it.exists() && it.length() > 0L }?.absolutePath
+            }.getOrNull()?.let { return it }
+        }
+    }
+    // 2) Same MediaStore Downloads/Mizuki/{id}/ep_N/ folder as the video.
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        val media = publishToMediaStoreDownloads(
+            tempFile, fileName, mimeType, safeId, episodeNumber, isSubtitle = true,
+        )
+        if (media != null) return media
+    }
+    // 3) App-private fallback the offline player can always read.
+    return publishToAppOfflineFolder(tempFile, fileName, safeId, episodeNumber)
+        ?: publishCompletedDownloadFile(
+            tempPath, fileName, mimeType, animeId, episodeNumber, downloadRoot,
+        )
+}
+
 /** Always-writable location so offline subs survive when MediaStore rejects VTT/SRT/ASS. */
 private fun publishToAppOfflineFolder(
     tempFile: File,

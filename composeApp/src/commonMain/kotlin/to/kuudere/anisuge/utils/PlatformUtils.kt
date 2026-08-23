@@ -24,6 +24,17 @@ expect fun publishCompletedDownloadFile(
     downloadRoot: String,
 ): String?
 
+/** Write a subtitle sidecar next to an already-published video (same folder / same MediaStore dir). */
+expect fun publishSidecarNextToVideo(
+    tempPath: String,
+    videoPublishedPath: String,
+    fileName: String,
+    mimeType: String,
+    animeId: String,
+    episodeNumber: Int,
+    downloadRoot: String,
+): String?
+
 expect fun deleteDownloadedFile(path: String): Boolean
 
 expect fun deleteDownloadWorkDirectory(path: String): Boolean

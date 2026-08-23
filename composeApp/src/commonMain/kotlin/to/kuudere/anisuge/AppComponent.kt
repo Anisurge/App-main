@@ -35,7 +35,7 @@ object AppComponent {
      * - Login / signup / 2FA that yields a non-premium profile is rejected and session cleared
      * - Existing sessions on upgrade/install are logged out after `/me` if not premium
      */
-    const val REQUIRE_PREMIUM_LOGIN: Boolean = true
+    const val REQUIRE_PREMIUM_LOGIN: Boolean = false
 
     /** Project-R catalog, social, notifications, settings writes. */
     const val PROJECT_R_BASE_URL = "https://api.reanime.to/api/v1"

@@ -137,15 +137,15 @@ class InfoService(
     ): BatchScrapeResponse? {
         DebugCaptureManager.log("InfoService", "getVideoStream anilistId=$anilistId ep=$episodeNumber server=$server", "info")
         val normalizedServer = server.lowercase().removeSuffix("-dub").removeSuffix(":dub")
-        // flix JWT is IP-bound — without a public IP the master.m3u8 spins forever in-player.
-        val flixIp = if (normalizedServer == "flix" || normalizedServer == "flix-if") {
+        // flix JWT and HD-2 tokens are IP-bound — without a public IP the playlist never opens.
+        val clientIp = if (needsPublicClientIp(normalizedServer)) {
             resolveFlixClientIp(forceRefresh = false) ?: "0.0.0.0"
         } else {
             null
         }
-        if (normalizedServer.startsWith("flix")) {
+        if (needsPublicClientIp(normalizedServer)) {
             println(
-                "[InfoService] flix using clientIp=${flixIp ?: "0.0.0.0"} for anilistId=$anilistId " +
+                "[InfoService] $normalizedServer using clientIp=${clientIp ?: "0.0.0.0"} for anilistId=$anilistId " +
                     "ep=$episodeNumber source=$normalizedServer",
             )
         }
@@ -159,9 +159,9 @@ class InfoService(
                 append(":mal:")
                 append(malId)
             }
-            if (!flixIp.isNullOrBlank()) {
+            if (!clientIp.isNullOrBlank()) {
                 append(':')
-                append(flixIp)
+                append(clientIp)
             }
         }
         val now = currentTimeMillis()
@@ -202,7 +202,7 @@ class InfoService(
                     parameter("anilistId", anilistId)
                     parameter("episode", episodeNumber)
                     parameter("source", normalizedServer)
-                    parameter("ip", flixIp ?: "0.0.0.0")
+                    parameter("ip", clientIp ?: "0.0.0.0")
                 }
                 response.body<BatchScrapeResponse>()
             }?.also { body ->
@@ -258,11 +258,20 @@ class InfoService(
         null
     }
 
-    /** Drop flix stream cache after a failed open so the next try rebinds a fresh IP token. */
+    private fun needsPublicClientIp(server: String): Boolean {
+        val id = server.lowercase().removeSuffix("-dub").removeSuffix(":dub")
+        return id == "flix" || id == "flix-if" || id == "hd2" || id == "hd-2"
+    }
+
+    private fun isIpBoundCacheKey(key: String): Boolean {
+        return key.contains(":flix") || key.contains(":hd2") || key.contains(":hd-2")
+    }
+
+    /** Drop IP-bound stream cache (flix / HD-2) after a failed open so the next try rebinds a fresh token. */
     suspend fun invalidateFlixStreamCache(anilistId: Int? = null, episodeNumber: Int? = null) {
         videoStreamCacheLock.withLock {
             if (anilistId == null) {
-                videoStreamCache.keys.filter { it.contains(":flix") }.toList().forEach(videoStreamCache::remove)
+                videoStreamCache.keys.filter(::isIpBoundCacheKey).toList().forEach(videoStreamCache::remove)
             } else {
                 val prefix = buildString {
                     append(anilistId)
@@ -273,7 +282,7 @@ class InfoService(
                     }
                 }
                 videoStreamCache.keys
-                    .filter { it.startsWith(prefix) && it.contains(":flix") }
+                    .filter { it.startsWith(prefix) && isIpBoundCacheKey(it) }
                     .toList()
                     .forEach(videoStreamCache::remove)
             }

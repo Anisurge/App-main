@@ -135,8 +135,20 @@ data class SubtitleData(
     @SerialName("default") val is_default: Boolean? = false,
     val title: String? = null,
     val format: String? = null,
+    /** Local file vs live scrape while playing a downloaded episode. */
+    val isOnline: Boolean = false,
+    val headers: Map<String, String>? = null,
 ) {
     val resolvedLang: String? get() = languageName ?: language ?: lang
+    val displayLabel: String
+        get() {
+            val base = (title ?: resolvedLang ?: "Unknown").trim()
+            return if (isOnline && !base.contains("(online)", ignoreCase = true)) {
+                "$base (online)"
+            } else {
+                base
+            }
+        }
 }
 
 @Serializable

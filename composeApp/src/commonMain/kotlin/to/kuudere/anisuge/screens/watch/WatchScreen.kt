@@ -1480,6 +1480,7 @@ private fun AndroidWatchPageLayout(
     var commentsSheetOpen by remember { mutableStateOf(false) }
     var downloadSheetOpen by remember { mutableStateOf(false) }
     var showMegaplayReportDialog by remember { mutableStateOf(false) }
+    val launchExternalPlayer = rememberExternalPlayerLauncher(viewModel)
     val playerKey = "$animeId-${uiState.currentEpisodeNumber}-${offlinePath ?: "online"}"
 
     val activeWatchLang = uiState.targetLang ?: if (uiState.defaultLang) "dub" else "sub"
@@ -1584,6 +1585,7 @@ private fun AndroidWatchPageLayout(
                         uiState = uiState,
                         viewModel = viewModel,
                         onCommentsClick = { commentsSheetOpen = true },
+                        onPlayExternalClick = launchExternalPlayer,
                         onDownloadClick = if (currentServerIsMegaplay) {
                             { showMegaplayReportDialog = true }
                         } else {
@@ -1622,6 +1624,7 @@ private fun AndroidWatchPageLayout(
                         uiState = uiState,
                         viewModel = viewModel,
                         onCommentsClick = { commentsSheetOpen = true },
+                        onPlayExternalClick = launchExternalPlayer,
                         onDownloadClick = if (currentServerIsMegaplay) {
                             { showMegaplayReportDialog = true }
                         } else {
@@ -1954,19 +1957,21 @@ private fun WatchEpisodeActionButton(
         ) {
             Icon(
                 imageVector = icon,
-                contentDescription = null,
+                contentDescription = label.ifBlank { "External player" },
                 tint = accent,
                 modifier = Modifier.size(if (compact) 17.dp else 19.dp),
             )
-            Spacer(Modifier.width(if (compact) 6.dp else 8.dp))
-            Text(
-                text = label,
-                color = Color.White,
-                fontSize = if (compact) 13.sp else 14.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            if (label.isNotBlank()) {
+                Spacer(Modifier.width(if (compact) 6.dp else 8.dp))
+                Text(
+                    text = label,
+                    color = Color.White,
+                    fontSize = if (compact) 13.sp else 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }
@@ -2288,6 +2293,7 @@ private fun EpisodeListContent(
     viewModel: WatchViewModel,
     onCommentsClick: (() -> Unit)? = null,
     onDownloadClick: (() -> Unit)? = null,
+    onPlayExternalClick: (() -> Unit)? = null,
     downloadActionLabel: String = "Download",
     modifier: Modifier = Modifier,
     currentLang: String = "sub",
@@ -2434,6 +2440,7 @@ private fun EpisodeListContent(
                         isPageDropdownExpanded = isPageDropdownExpanded,
                         onPageDropdownClick = { isPageDropdownExpanded = !isPageDropdownExpanded },
                         onCommentsClick = onCommentsClick,
+                        onPlayExternalClick = onPlayExternalClick,
                         onDownloadClick = onDownloadClick,
                         downloadProgress = downloadButtonProgress,
                         downloadButtonLabel = if (downloadActionLabel == "Download") downloadButtonLabel else downloadActionLabel,
@@ -2549,6 +2556,7 @@ private fun EpisodeListHeader(
     isPageDropdownExpanded: Boolean,
     onPageDropdownClick: () -> Unit,
     onCommentsClick: (() -> Unit)? = null,
+    onPlayExternalClick: (() -> Unit)? = null,
     onDownloadClick: (() -> Unit)? = null,
     downloadProgress: Float? = null,
     downloadButtonLabel: String = "Download",
@@ -2565,7 +2573,7 @@ private fun EpisodeListHeader(
     val searchHeight = if (compactMobile) 42.dp else 50.dp
 
     Column(verticalArrangement = Arrangement.spacedBy(headerGap)) {
-        if (onCommentsClick != null || onDownloadClick != null) {
+        if (onCommentsClick != null || onDownloadClick != null || onPlayExternalClick != null) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -2575,6 +2583,15 @@ private fun EpisodeListHeader(
                         label = "Comments",
                         icon = Icons.AutoMirrored.Filled.Comment,
                         modifier = Modifier.weight(1f),
+                        compact = compactMobile,
+                        onClick = onClick,
+                    )
+                }
+                onPlayExternalClick?.let { onClick ->
+                    WatchEpisodeActionButton(
+                        label = "",
+                        icon = Icons.Default.OpenInNew,
+                        modifier = Modifier.width(if (compactMobile) 44.dp else 48.dp),
                         compact = compactMobile,
                         onClick = onClick,
                     )
@@ -2971,6 +2988,7 @@ fun WatchVideoPlayer(
         viewModel.addExternalSubtitle(path, name)
     }
     // TV has no reliable file picker; keep Captions menu usable without it.
+    val launchExternalPlayer = rememberExternalPlayerLauncher(viewModel)
     val onAddExternalSubtitle: (() -> Unit)? =
         if (isAndroidTvPlatform) null else {
             {
@@ -3024,16 +3042,7 @@ fun WatchVideoPlayer(
                         val lang = selectedSub?.title ?: selectedSub?.resolvedLang
                         viewModel.setSubtitle(url, lang)
                     },
-                    onServerSelected = { serverLabel ->
-                        val currentSub = uiState.availableSubtitles.firstOrNull { it.url == uiState.currentSubtitleUrl }
-                        viewModel.changeServerWithState(
-                            newServer = serverLabel,
-                            position = uiState.savedWatchPosition,
-                            targetAudioLang = uiState.targetLang,
-                            targetSubtitleLang = currentSub?.title ?: currentSub?.resolvedLang,
-                            targetSubtitleLangCode = currentSub?.language ?: currentSub?.lang,
-                        )
-                    },
+                    onServerSelected = { serverId -> viewModel.switchServer(serverId) },
                     onSpeedSelected = { viewModel.setSpeed(it) },
                     onCycleAudio = { },
                     audioTracks = emptyList(),
@@ -3055,6 +3064,8 @@ fun WatchVideoPlayer(
                     onScreenshot = { },
                     onSleepTimerChanged = viewModel::setSleepTimer,
                     onSleepAfterEpisodeChanged = viewModel::setSleepAfterEpisode,
+                    onPlayExternal = launchExternalPlayer,
+                    onDownloadSubtitle = { viewModel.downloadSubtitleTrack(it) },
                 )
             }
         }
@@ -3304,16 +3315,7 @@ fun WatchVideoPlayer(
                             val lang = selectedSub?.title ?: selectedSub?.resolvedLang
                             viewModel.setSubtitle(url, lang)
                         },
-                        onServerSelected = { serverLabel ->
-                            val currentSub = uiState.availableSubtitles.firstOrNull { it.url == uiState.currentSubtitleUrl }
-                            viewModel.changeServerWithState(
-                                newServer = serverLabel,
-                                position = uiState.savedWatchPosition,
-                                targetAudioLang = uiState.targetLang,
-                                targetSubtitleLang = currentSub?.title ?: currentSub?.resolvedLang,
-                                targetSubtitleLangCode = currentSub?.language ?: currentSub?.lang,
-                            )
-                        },
+                        onServerSelected = { serverId -> viewModel.switchServer(serverId) },
                         onSpeedSelected = { viewModel.setSpeed(it) },
                         onCycleAudio = { },
                         audioTracks = emptyList(),
@@ -3335,6 +3337,8 @@ fun WatchVideoPlayer(
                         onScreenshot = { },
                         onSleepTimerChanged = viewModel::setSleepTimer,
                         onSleepAfterEpisodeChanged = viewModel::setSleepAfterEpisode,
+                        onPlayExternal = launchExternalPlayer,
+                        onDownloadSubtitle = { viewModel.downloadSubtitleTrack(it) },
                     )
                 }
             }
@@ -3396,16 +3400,7 @@ fun WatchVideoPlayer(
                             val lang = selectedSub?.title ?: selectedSub?.resolvedLang
                             viewModel.setSubtitle(url, lang)
                         },
-                        onServerSelected = { newServerLabel ->
-                            val currentSub = uiState.availableSubtitles.firstOrNull { it.url == uiState.currentSubtitleUrl }
-                            viewModel.changeServerWithState(
-                                newServer = newServerLabel,
-                                position = uiState.savedWatchPosition,
-                                targetAudioLang = uiState.targetLang,
-                                targetSubtitleLang = currentSub?.title ?: currentSub?.resolvedLang,
-                                targetSubtitleLangCode = currentSub?.language ?: currentSub?.lang,
-                            )
-                        },
+                        onServerSelected = { serverId -> viewModel.switchServer(serverId) },
                         onSpeedSelected = { viewModel.setSpeed(it) },
                         onCycleAudio = { },
                         audioTracks = emptyList(),
@@ -3427,6 +3422,8 @@ fun WatchVideoPlayer(
                         onScreenshot = { },
                         onSleepTimerChanged = viewModel::setSleepTimer,
                         onSleepAfterEpisodeChanged = viewModel::setSleepAfterEpisode,
+                        onPlayExternal = launchExternalPlayer,
+                        onDownloadSubtitle = { viewModel.downloadSubtitleTrack(it) },
                     )
                 }
             }
@@ -4924,20 +4921,9 @@ fun WatchVideoPlayer(
                             val lang = selectedSub?.title ?: selectedSub?.resolvedLang
                             viewModel.setSubtitle(url, lang)
                         },
-                        onServerSelected = { serverLabel ->
+                        onServerSelected = { serverId ->
                             if (isOffline) return@SettingsOverlay
-                            val currentSubData =
-                                uiState.availableSubtitles.firstOrNull { it.url == uiState.currentSubtitleUrl }
-                            val targetSubtitleLang = currentSubData?.title ?: currentSubData?.resolvedLang
-                            val targetSubtitleLangCode = currentSubData?.language ?: currentSubData?.lang
-
-                            viewModel.changeServerWithState(
-                                newServer = serverLabel,
-                                position = playerState.position,
-                                targetAudioLang = uiState.targetLang,
-                                targetSubtitleLang = targetSubtitleLang,
-                                targetSubtitleLangCode = targetSubtitleLangCode
-                            )
+                            viewModel.switchServer(serverId)
                         },
                         onSpeedSelected = { viewModel.setSpeed(it) },
                         onCycleAudio = { playerState.cycleAudio = true },
@@ -4960,6 +4946,8 @@ fun WatchVideoPlayer(
                         onScreenshot = { playerState.screenshotRequestCount++ },
                         onSleepTimerChanged = viewModel::setSleepTimer,
                         onSleepAfterEpisodeChanged = viewModel::setSleepAfterEpisode,
+                        onPlayExternal = launchExternalPlayer,
+                        onDownloadSubtitle = { viewModel.downloadSubtitleTrack(it) },
                     )
                 }
             }
@@ -5013,15 +5001,7 @@ fun WatchVideoPlayer(
                         val lang = selectedSub?.title ?: selectedSub?.resolvedLang
                         viewModel.setSubtitle(url, lang)
                     },
-                    onServerSelected = { serverLabel ->
-                        viewModel.changeServerWithState(
-                            newServer = serverLabel,
-                            position = uiState.savedWatchPosition,
-                            targetAudioLang = uiState.targetLang,
-                            targetSubtitleLang = null,
-                            targetSubtitleLangCode = null
-                        )
-                    },
+                    onServerSelected = { serverId -> viewModel.switchServer(serverId) },
                     onSpeedSelected = { viewModel.setSpeed(it) },
                     onCycleAudio = { },
                     audioTracks = emptyList(),
@@ -5043,10 +5023,19 @@ fun WatchVideoPlayer(
                     onScreenshot = { },
                     onSleepTimerChanged = viewModel::setSleepTimer,
                     onSleepAfterEpisodeChanged = viewModel::setSleepAfterEpisode,
+                    onPlayExternal = launchExternalPlayer,
+                    onDownloadSubtitle = { viewModel.downloadSubtitleTrack(it) },
                 )
             }
         }
     }
+}
+
+private fun isLocalPlaybackUrl(url: String): Boolean {
+    val lower = url.substringBefore('#').lowercase()
+    return lower.startsWith("content://") ||
+        lower.startsWith("file:") ||
+        (lower.startsWith("/") && !lower.startsWith("//") && !lower.startsWith("/proxy/"))
 }
 
 private fun shouldUseLocalStreamProxy(
@@ -5054,6 +5043,9 @@ private fun shouldUseLocalStreamProxy(
     apiServer: String = "",
     headers: Map<String, String>? = null,
 ): Boolean {
+    // Downloaded episodes are file:// or content:// — never send those through the HTTP
+    // proxy (java.net.URL cannot open content://, and mpv already reads the URI directly).
+    if (isLocalPlaybackUrl(url) || apiServer.equals("offline", ignoreCase = true)) return false
     val lower = url.substringBefore('#').lowercase()
     val path = lower.substringBefore('?')
     val host = lower.substringAfter("://", "").substringBefore('/')
@@ -5099,7 +5091,9 @@ private fun shouldUseLocalStreamProxy(
             ProgressiveStreamAccel.shouldAccelerate(url) ||
             isAnitakuLike ||
             path.endsWith(".jpg") ||
-            path.endsWith(".jpeg")
+            path.endsWith(".jpeg") ||
+            path.endsWith(".image") ||
+            path.contains("~tplv-")
 }
 
 private fun formatTime(seconds: Double): String {

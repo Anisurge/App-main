@@ -336,6 +336,191 @@ object DownloadManager {
         )
     }
 
+    /**
+     * Fetch selected captions only and place them next to an existing download,
+     * or under the anime/episode folder if no video is present yet.
+     */
+    fun startSubtitleOnlyDownload(
+        animeId: String,
+        anilistId: Int,
+        episodeNumber: Int,
+        title: String,
+        coverImage: String?,
+        server: String,
+        subtitleLabels: List<String>,
+        headers: Map<String, String>? = null,
+        m3u8Url: String? = null,
+        preferBatchDub: Boolean = false,
+        subtitleTracks: List<Pair<String, String>> = emptyList(),
+    ) {
+        val taskId = "${animeId}_${episodeNumber}_subs"
+        clearCancelled(taskId)
+        val existing = tasks.value.find { it.id == taskId }
+        if (existing != null && isJobActive(taskId) && !existing.isPaused) return
+        if (existing != null && existing.status.startsWith("Failed")) {
+            scope.launch { removeFailedTaskSync(existing) }
+        }
+        val task = DownloadTask(
+            id = taskId,
+            animeId = animeId,
+            title = title,
+            episodeNumber = episodeNumber,
+            coverImage = coverImage,
+            progress = 0f,
+            status = "Downloading subtitles...",
+            serverId = server,
+            anilistId = anilistId,
+            selectedSubtitleLabels = subtitleLabels,
+            selectedSubtitleTracks = subtitleTracks.map { (url, label) ->
+                DownloadSubtitleTrack(url = url, label = label)
+            },
+            headers = headers,
+            streamUrl = m3u8Url,
+            preferBatchDub = preferBatchDub,
+        )
+        tasks.update { list ->
+            if (list.any { it.id == taskId }) list.map { if (it.id == taskId) task else it } else list + task
+        }
+        saveTasks()
+        val job = scope.launch {
+            executeSubtitleOnlyDownload(
+                taskId = taskId,
+                animeId = animeId,
+                anilistId = anilistId,
+                episodeNumber = episodeNumber,
+                title = title,
+                server = server,
+                subtitleLabels = subtitleLabels,
+                preferBatchDub = preferBatchDub,
+                headers = headers,
+                m3u8Url = m3u8Url,
+                subtitleTracks = subtitleTracks,
+            )
+        }
+        updateTask(taskId) { it.copy(job = job) }
+    }
+
+    private suspend fun executeSubtitleOnlyDownload(
+        taskId: String,
+        animeId: String,
+        anilistId: Int,
+        episodeNumber: Int,
+        title: String,
+        server: String,
+        subtitleLabels: List<String>,
+        preferBatchDub: Boolean,
+        headers: Map<String, String>?,
+        m3u8Url: String?,
+        subtitleTracks: List<Pair<String, String>>,
+    ) {
+        try {
+            updateTask(taskId) { it.copy(status = "Fetching captions...", progress = 0.1f) }
+            val epDir = prepareTaskWorkDir(taskId, existingWorkDir = null, resetPublishedPaths = true)
+            val tracks = subtitleTracks.toMutableList()
+            if (tracks.isEmpty() && anilistId > 0) {
+                val legacyDub = server.endsWith("-dub", ignoreCase = true)
+                val apiSource = if (legacyDub) server.dropLast(4) else server
+                val response = runCatching {
+                    AppComponent.infoService.getVideoStream(anilistId, episodeNumber, apiSource)
+                }.getOrNull()
+                val section = if (preferBatchDub || legacyDub) response?.dub else response?.sub
+                BatchSubtitleExtract.fromStreamSection(section).forEach { sub ->
+                    val url = sub.url?.trim().orEmpty()
+                    if (url.isBlank()) return@forEach
+                    val label = (sub.title ?: sub.resolvedLang)?.trim().orEmpty().ifBlank { "Default" }
+                    if (subtitleLabels.isNotEmpty() &&
+                        subtitleLabels.none { it.equals(label, ignoreCase = true) }
+                    ) {
+                        return@forEach
+                    }
+                    tracks.add(url to label)
+                }
+            }
+            val requestHeaders = (headers ?: emptyMap()).toMutableMap()
+            val playlistUrl = m3u8Url.orEmpty()
+            val playlistText = if (playlistUrl.startsWith("http")) {
+                runCatching {
+                    httpClient.get(playlistUrl) {
+                        requestHeaders.forEach { (k, v) -> header(k, v) }
+                    }.bodyAsText()
+                }.getOrDefault("")
+            } else {
+                ""
+            }
+            val collected = mutableListOf<Pair<String, String>>()
+            collectDownloadedSubtitles(
+                epDir = epDir,
+                apiSubtitleTracks = tracks,
+                masterPlaylistUrl = playlistUrl.ifBlank { "https://anisurge.lol/" },
+                masterPlaylist = playlistText,
+                headers = requestHeaders,
+                out = collected,
+            )
+            if (collected.isEmpty()) {
+                abortDownload(taskId, "no subtitles downloaded")
+                return
+            }
+            val downloadRoot = AppComponent.settingsStore.downloadPathFlow.first()
+            val videoTask = tasks.value.find {
+                it.id == "${animeId}_$episodeNumber" && !it.localPath.isNullOrBlank()
+            }
+            val videoPath = videoTask?.localPath
+            val videoBase = videoPath?.let { MediaPaths.fileName(it).substringBeforeLast('.') }
+                ?: MediaPaths.sanitizeDownloadFileName(
+                    "${title.replace("[^A-Za-z0-9 ]".toRegex(), "").trim()}_Ep_$episodeNumber",
+                    fallback = "Episode_$episodeNumber",
+                )
+            val published = collected.mapNotNull { (path, label) ->
+                val ext = MediaPaths.fileName(path).substringAfterLast('.', "vtt")
+                val name = sidecarFileName(videoBase, label, ext)
+                if (!videoPath.isNullOrBlank()) {
+                    publishSidecarNextToVideo(
+                        tempPath = path,
+                        videoPublishedPath = videoPath,
+                        fileName = name,
+                        mimeType = subtitleMimeType(name),
+                        animeId = animeId,
+                        episodeNumber = episodeNumber,
+                        downloadRoot = downloadRoot,
+                    )
+                } else {
+                    publishCompletedDownloadFile(
+                        tempPath = path,
+                        fileName = name,
+                        mimeType = subtitleMimeType(name),
+                        animeId = animeId,
+                        episodeNumber = episodeNumber,
+                        downloadRoot = downloadRoot,
+                    )
+                }
+            }
+            if (published.isEmpty()) {
+                abortDownload(taskId, "failed to save subtitle files")
+                return
+            }
+            val mergedSidecars = ((videoTask?.sidecarPaths ?: emptyList()) + published).distinct()
+            if (videoTask != null) {
+                updateTask(videoTask.id) { it.copy(sidecarPaths = mergedSidecars) }
+            }
+            updateTask(taskId) {
+                it.copy(
+                    status = "Finished",
+                    progress = 1f,
+                    localPath = published.first(),
+                    sidecarPaths = published,
+                    job = null,
+                    downloadSpeed = "",
+                    eta = "",
+                )
+            }
+            downloadLog(taskId, "subtitle-only saved ${published.size} file(s)")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            abortDownload(taskId, e.message ?: "subtitle download failed")
+        }
+    }
+
     fun startSeasonBatchDownload(
         episodes: List<BatchEpisodeDownload>,
         server: String,
@@ -1154,13 +1339,22 @@ object DownloadManager {
 
         // Per-sidecar: keep published URI when possible, otherwise retain the work-dir path.
         // Do NOT drop unpublishable sidecars when a sibling publish succeeds (old ifEmpty bug).
+        val videoBaseName = MediaPaths.fileName(publishedVideo).substringBeforeLast('.')
+            .ifBlank { MediaPaths.fileName(videoPath).substringBeforeLast('.') }
         val publishedSidecars = sidecarPaths.mapNotNull { sidecar ->
+            val originalName = MediaPaths.fileName(sidecar)
+            val ext = originalName.substringAfterLast('.', "vtt").ifBlank { "vtt" }
+            val labelHint = originalName
+                .substringBeforeLast('.')
+                .replace(Regex("""(?i)^subtitle[_\-\s]*"""), "")
+                .ifBlank { "und" }
             val name = MediaPaths.sanitizeDownloadFileName(
-                MediaPaths.fileName(sidecar),
-                fallback = "subtitle.vtt",
+                sidecarFileName(videoBaseName, labelHint, ext),
+                fallback = "$videoBaseName.$ext",
             )
-            val published = publishCompletedDownloadFile(
+            val published = publishSidecarNextToVideo(
                 tempPath = sidecar,
+                videoPublishedPath = publishedVideo,
                 fileName = name,
                 mimeType = subtitleMimeType(name),
                 animeId = task.animeId,
@@ -1216,6 +1410,13 @@ object DownloadManager {
         val safeTitle = title.replace("[^A-Za-z0-9 ]".toRegex(), "").trim().ifBlank { "Episode" }
         val ext = extension.trimStart('.').ifBlank { "mkv" }
         return "${safeTitle}_Ep_$episodeNumber.$ext"
+    }
+
+    private fun sidecarFileName(videoBase: String, label: String, ext: String): String {
+        val lang = label.replace("[^A-Za-z0-9]+".toRegex(), "_").trim('_').ifBlank { "und" }
+        val base = videoBase.ifBlank { "episode" }
+        val cleanExt = ext.trimStart('.').ifBlank { "vtt" }
+        return "$base.$lang.$cleanExt"
     }
 
     private fun subtitleMimeType(fileName: String): String {

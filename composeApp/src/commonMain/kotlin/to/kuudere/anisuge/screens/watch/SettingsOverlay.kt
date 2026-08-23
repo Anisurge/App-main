@@ -129,6 +129,8 @@ fun SettingsOverlay(
     onScreenshot: () -> Unit = {},
     onSleepTimerChanged: (Int?) -> Unit = {},
     onSleepAfterEpisodeChanged: (Boolean) -> Unit = {},
+    onPlayExternal: (() -> Unit)? = null,
+    onDownloadSubtitle: ((String?) -> Unit)? = null,
 ) {
     var currentPage by remember { mutableStateOf(uiState.initialSettingsPage ?: SettingsMenuPage.MAIN) }
     var isSubtitleSizeDragging by remember { mutableStateOf(false) }
@@ -368,6 +370,25 @@ fun SettingsOverlay(
                                         title = "Captions",
                                         subtitle = "$currentLabel · ${uiState.subtitleSize}%",
                                         onClick = { currentPage = SettingsMenuPage.SUBTITLES }
+                                    )
+                                }
+
+                                if (onPlayExternal != null) {
+                                    SettingsMenuItem(
+                                        icon = {
+                                            Icon(
+                                                Icons.Default.PlayArrow,
+                                                contentDescription = null,
+                                                tint = SettingsIcon,
+                                                modifier = Modifier.size(20.dp),
+                                            )
+                                        },
+                                        title = "Play in external player",
+                                        subtitle = "VLC, MX, mpv, Just Player…",
+                                        onClick = {
+                                            onPlayExternal.invoke()
+                                            onDismiss()
+                                        },
                                     )
                                 }
 
@@ -734,15 +755,30 @@ fun SettingsOverlay(
                                 if (uiState.availableSubtitles.isNotEmpty()) {
                                     items(uiState.availableSubtitles) { subData ->
                                         val url = subData.url
-                                        val label = subData.title ?: subData.resolvedLang ?: "Unknown"
-                                        SubMenuItem(
-                                            title = label,
-                                            isSelected = !uiState.subtitlesDisabled && url == uiState.currentSubtitleUrl,
-                                            onClick = {
-                                                onSubtitleSelected(url)
-                                                onDismiss()
+                                        val label = subData.displayLabel
+                                        Column {
+                                            SubMenuItem(
+                                                title = label,
+                                                isSelected = !uiState.subtitlesDisabled && url == uiState.currentSubtitleUrl,
+                                                onClick = {
+                                                    onSubtitleSelected(url)
+                                                    onDismiss()
+                                                }
+                                            )
+                                            if (subData.isOnline && onDownloadSubtitle != null && !url.isNullOrBlank()) {
+                                                Text(
+                                                    "Download then use",
+                                                    color = AppColors.accent,
+                                                    fontSize = 12.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    modifier = Modifier
+                                                        .padding(start = 20.dp, bottom = 8.dp)
+                                                        .clickable {
+                                                            onDownloadSubtitle.invoke(url)
+                                                        },
+                                                )
                                             }
-                                        )
+                                        }
                                     }
                                 } else if (subtitleTracks.isNotEmpty()) {
                                     // Container / HLS-only tracks when no API softsub list exists.

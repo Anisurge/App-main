@@ -11,10 +11,25 @@ object HlsPngTsStrip {
 
     fun isDisguisedTsCdnHost(url: String): Boolean {
         val host = url.substringAfter("://", "").substringBefore('/').lowercase()
-        return host.contains("ibyteimg.com") || host.contains("byteimg.com") || host.contains("ipstatp.com") ||
+        if (host.contains("ibyteimg.com") || host.contains("byteimg.com") || host.contains("ipstatp.com") ||
             host.contains("nukitashi.top") || host.contains("vivibebe.site") || host.contains("krussdomi.com") ||
             host.contains("4spromax.com") || host.contains("animeapps.top") || host.contains("senshi.live") ||
-            host.contains("ninstream")
+            host.contains("ninstream") ||
+            host.contains("tiktokcdn") || host.contains("byteoversea") || host.contains("ibytedtos") ||
+            host.contains("bytegecko") || host.contains("toutiaovod") || host.contains("snssdk.com")
+        ) {
+            return true
+        }
+        // MegaPlay/mewstream now serves ByteDance VOD objects (`~tplv-…-origin.image`).
+        // Hostnames rotate; the path is the stable signal. Treat as PNG-wrapped MPEG-TS
+        // so LocalStreamProxy strips + forces video/mp2t (downloads already sniff PNG bytes).
+        return isBytedanceImageSegment(url)
+    }
+
+    /** ByteDance/TikTok VOD objects used as HLS segments (`…~tplv-d5opwmad15-…-origin.image`). */
+    fun isBytedanceImageSegment(url: String): Boolean {
+        val path = url.substringBefore('#').substringBefore('?').lowercase()
+        return path.contains("~tplv-") || path.endsWith(".image") || path.contains("-origin.image")
     }
 
     /** aniko-sc: playlists on nekostream.site whose segments redirect to the disguised ipstatp.com CDN. */
@@ -72,7 +87,8 @@ object HlsPngTsStrip {
         return path.endsWith(".jpg") || path.endsWith(".jpeg") || path.endsWith(".png") ||
             path.endsWith(".webp") || path.endsWith(".gif") || path.endsWith(".ico") ||
             path.endsWith(".html") || path.endsWith(".htm") || path.endsWith(".js") ||
-            path.endsWith(".css") || path.endsWith(".txt") || path.endsWith(".svg")
+            path.endsWith(".css") || path.endsWith(".txt") || path.endsWith(".svg") ||
+            path.endsWith(".image")
     }
 
     /**

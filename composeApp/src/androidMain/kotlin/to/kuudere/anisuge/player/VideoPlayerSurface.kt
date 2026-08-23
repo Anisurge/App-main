@@ -35,6 +35,56 @@ import kotlin.coroutines.resume
 
 private const val SUB_TAG = "AnisugeSubs"
 
+/**
+ * libmpv cannot open Android `content://` URIs (no ContentResolver). Prefer a readable
+ * filesystem path from MediaStore; otherwise hand off a detached fd (`fdclose://`).
+ */
+private fun resolveContentUriForMpv(context: android.content.Context, url: String): String {
+    val uri = Uri.parse(url)
+    val resolver = context.contentResolver
+    runCatching {
+        val projection = arrayOf(
+            android.provider.MediaStore.MediaColumns.DATA,
+            android.provider.MediaStore.MediaColumns.DISPLAY_NAME,
+            android.provider.MediaStore.MediaColumns.RELATIVE_PATH,
+        )
+        resolver.query(uri, projection, null, null, null)?.use { c ->
+            if (!c.moveToFirst()) return@use
+            val dataIdx = c.getColumnIndex(android.provider.MediaStore.MediaColumns.DATA)
+            if (dataIdx >= 0) {
+                val data = c.getString(dataIdx)
+                if (!data.isNullOrBlank() && File(data).canRead()) {
+                    println("[VideoPlayerSurface] content URI → path $data")
+                    return data
+                }
+            }
+            val nameIdx = c.getColumnIndex(android.provider.MediaStore.MediaColumns.DISPLAY_NAME)
+            val relIdx = c.getColumnIndex(android.provider.MediaStore.MediaColumns.RELATIVE_PATH)
+            val name = if (nameIdx >= 0) c.getString(nameIdx) else null
+            val rel = if (relIdx >= 0) c.getString(relIdx) else null
+            if (!name.isNullOrBlank() && !rel.isNullOrBlank()) {
+                val candidate = File(
+                    android.os.Environment.getExternalStorageDirectory(),
+                    "${rel.trimEnd('/')}/$name",
+                )
+                if (candidate.canRead()) {
+                    println("[VideoPlayerSurface] content URI → reconstructed ${candidate.absolutePath}")
+                    return candidate.absolutePath
+                }
+            }
+        }
+    }
+    return runCatching {
+        val pfd = resolver.openFileDescriptor(uri, "r") ?: return url
+        val fd = pfd.detachFd()
+        println("[VideoPlayerSurface] content URI → fdclose://$fd")
+        "fdclose://$fd"
+    }.getOrElse { e ->
+        println("[VideoPlayerSurface] content URI unresolved $url: ${e.message}")
+        url
+    }
+}
+
 private fun ensureAndroidShaderFiles(context: android.content.Context, preset: ShaderPreset): List<String> {
     if (preset.files.isEmpty()) return emptyList()
     val shaderDir = File(context.filesDir, "mpv/Shaders").apply { mkdirs() }
@@ -176,9 +226,11 @@ private fun applyMpvRuntimeString(name: String, value: String) {
 private fun applyMpvHwdec(mode: String) {
     val m = mode.ifBlank { "auto" }
     applyMpvRuntimeString("hwdec", m)
-    // Copy-back is more reliable on flaky TV MediaCodec paths than pure surface zero-copy.
-    if (m == "auto" || m == "yes") {
-        // Prefer auto; if the device later fails open we fall back to software via recovery.
+    if (m.equals("no", ignoreCase = true)) {
+        // Splash inits the shared core with MediaCodec. Force software on this open
+        // or anikoto-m3 stays on a dead hw decoder (black, no video-params).
+        runCatching { MPVLib.command(arrayOf("set", "hwdec", "no")) }
+        runCatching { MPVLib.setPropertyString("hwdec-current", "no") }
     }
     Log.i(
         "AnisugePlayer",
@@ -376,8 +428,9 @@ actual fun VideoPlayerSurface(
     val resolvedUrl = remember(state.config.url) {
         val url = state.config.url
         when {
+            url.startsWith("content://") -> resolveContentUriForMpv(context, url)
             url.startsWith("http://") || url.startsWith("https://") ||
-                    url.startsWith("file://") || url.startsWith("content://") ||
+                    url.startsWith("file://") ||
                     url.startsWith("/") -> url
 
             else -> {
@@ -426,6 +479,7 @@ actual fun VideoPlayerSurface(
     }
 
     val isSeeking = remember { mutableStateOf(false) }
+    val attachIdRef = remember { intArrayOf(0) }
     val wrappedView = remember(resolvedUrl) {
         // Wrap in a ViewGroup that refuses focus traversal so AndroidView removal
         // does not trigger rootViewRequestFocus into a Compose subtree with a pending
@@ -444,6 +498,9 @@ actual fun VideoPlayerSurface(
                     }
                     pendingDetachRunnable = null
 
+                    cancelPendingMpvStop()
+                    mpvSurfaceAttachId += 1
+                    attachIdRef[0] = mpvSurfaceAttachId
                     MPVLib.attachSurface(holder.surface)
                     applyMpvRuntimeString("force-window", "yes")
                     // Restore Video Output immediately — must be synchronous so mpv
@@ -467,9 +524,12 @@ actual fun VideoPlayerSurface(
                                 null
                             }
 
-                            val sameLoadedOrOpeningUrl = currentPath == resolvedUrl || lastMpvPlaybackUrl == resolvedUrl
+                            // Only skip loadfile when mpv is actually demuxing this path.
+                            // lastMpvPlaybackUrl is a "we asked to open" flag — using it here
+                            // raced LaunchedEffect and hydrated a file that never loaded (black).
+                            val alreadyOpen = currentPath == resolvedUrl
 
-                            if (!sameLoadedOrOpeningUrl) {
+                            if (!alreadyOpen) {
                                 // New file — only use the API-provided start position.
                                 // Never use state.position here: it belongs to the PREVIOUS
                                 // file and would seek the new episode to the wrong timestamp.
@@ -601,6 +661,7 @@ actual fun VideoPlayerSurface(
         // apply via property/command so Anikoto's hwdec=no and TV recovery actually stick.
         MPVLib.setOptionString("profile", "fast")
         applyMpvHwdec(state.config.hwdec)
+        // Same as 0.19.2: keep yuv420p so software-decoded anikoto-m3 TS actually paints.
         applyMpvRuntimeString("vf", "format=yuv420p")
         applyMpvRuntimeString("vd-lavc-film-grain", "cpu")
 
@@ -967,11 +1028,28 @@ actual fun VideoPlayerSurface(
                                         // Also recover when intended software decode but sticky hwdec stayed on.
                                         val stickyHwdecMismatch =
                                             state.config.hwdec.equals("no", ignoreCase = true) && stillOnHwdec
-                                        if (playbackAdvanced && hasAudio &&
-                                            (noVideoOutput || stickyHwdecMismatch)
+                                        // Phone logs (RMX5398): MediaCodec opens, video-params never
+                                        // appear, AND audio-codec stays unavailable — old probe
+                                        // required advancing audio, so recovery never ran.
+                                        val anikotoLike = state.config.hwdec.equals("no", ignoreCase = true)
+                                        val deadOpen = noVideoParams && !playbackAdvanced
+                                        if ((playbackAdvanced && hasAudio &&
+                                                (noVideoOutput || stickyHwdecMismatch)) ||
+                                            (anikotoLike && (noVideoOutput || stickyHwdecMismatch || deadOpen))
                                         ) {
                                             retriedWithSoftwareDecode.value = true
-                                            val resumeAt = after.coerceAtLeast(state.position).coerceAtLeast(0.0)
+                                            val duration = runCatching { MPVLib.getPropertyDouble("duration") }
+                                                .getOrNull()?.coerceAtLeast(0.0) ?: 0.0
+                                            val rawResume = after.coerceAtLeast(state.position).coerceAtLeast(0.0)
+                                            // PNG-misdetect / finished-episode continue reports pos≈duration.
+                                            // Reloading there immediately END_FILEs. Prefer the intended start,
+                                            // else 0.
+                                            val resumeAt = if (duration > 5.0 && rawResume >= duration - 2.0) {
+                                                val intended = state.config.startPosition
+                                                if (intended > 1.0 && intended < duration - 5.0) intended else 0.0
+                                            } else {
+                                                rawResume
+                                            }
                                             println(
                                                 "[VideoPlayerSurface] Blank video while audio advances " +
                                                     "(h=$videoHeight codec=$videoCodec vid=$vid vo=$voConfigured " +
@@ -1105,7 +1183,7 @@ actual fun VideoPlayerSurface(
                     if (pendingDetachRunnable === detachGuardRunnable) {
                         MPVLib.detachSurface()
                     }
-                    scheduleMpvStopIfSurfaceNotReattached(resolvedUrl)
+                    scheduleMpvStopIfSurfaceNotReattached(resolvedUrl, attachIdRef[0])
                 } catch (e: Exception) {
                     e.printStackTrace()
                 }
@@ -1416,6 +1494,8 @@ actual fun VideoPlayerSurface(
 private var isMPVInitialized = false
 private var isMPVInited = false
 private var lastMpvPlaybackUrl: String? = null
+/** Bumps on every surface attach so a delayed stop from the previous view cannot kill the new HLS open. */
+private var mpvSurfaceAttachId: Int = 0
 private val mpvStopHandler = Handler(Looper.getMainLooper())
 private var pendingMpvStop: Runnable? = null
 /** Tracked so surfaceCreated can cancel any pending delayed detach before attaching a new surface. */
@@ -1428,11 +1508,13 @@ private fun cancelPendingMpvStop() {
     pendingMpvStop = null
 }
 
-private fun scheduleMpvStopIfSurfaceNotReattached(url: String) {
+private fun scheduleMpvStopIfSurfaceNotReattached(url: String, attachIdAtDetach: Int) {
     cancelPendingMpvStop()
     pendingMpvStop = Runnable {
         pendingMpvStop = null
         try {
+            // A new surface already took over (server remount / orientation) — leave playback alone.
+            if (attachIdAtDetach != mpvSurfaceAttachId) return@Runnable
             val currentPath = runCatching { MPVLib.getPropertyString("path") }.getOrNull()
             if (currentPath == url) {
                 MPVLib.command(arrayOf<String>("stop"))

@@ -879,7 +879,8 @@ internal class LocalStreamProxy {
                 HlsPngTsStrip.isObfuscatedTsSegmentUrl(targetUrl) -> "/segment.ts"
             fromPlaylistLine && (
                 HlsPngTsStrip.isLikelyObfuscatedTsSegmentUrl(targetUrl) ||
-                    lowerUrl.endsWith(".jpg") || lowerUrl.endsWith(".jpeg")
+                    lowerUrl.endsWith(".jpg") || lowerUrl.endsWith(".jpeg") ||
+                    lowerUrl.endsWith(".image")
                 ) && !lowerUrl.endsWith(".txt") -> "/segment.ts"
             HlsPngTsStrip.isAnikageHlsHost(targetUrl) ||
                 HlsPngTsStrip.isVibeplayerHlsHost(targetUrl) ||
@@ -923,7 +924,9 @@ internal class LocalStreamProxy {
         return when {
             HlsPngTsStrip.isLikelyObfuscatedTsSegmentUrl(url) ||
                 HlsPngTsStrip.isLookaroundSegmentHost(url) ||
-                lowerUrl.endsWith(".jpg") || lowerUrl.endsWith(".jpeg") -> "video/mp2t"
+                HlsPngTsStrip.isBytedanceImageSegment(url) ||
+                lowerUrl.endsWith(".jpg") || lowerUrl.endsWith(".jpeg") ||
+                lowerUrl.endsWith(".image") -> "video/mp2t"
             HlsPngTsStrip.isDisguisedTsCdnHost(url) -> "video/mp2t"
             else -> contentType.ifBlank { "application/octet-stream" }
         }

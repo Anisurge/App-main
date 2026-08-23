@@ -603,7 +603,8 @@ internal class LocalStreamProxy {
             // Nested playlist lines that look like obfuscated segments
             fromPlaylistLine && (
                 HlsPngTsStrip.isLikelyObfuscatedTsSegmentUrl(targetUrl) ||
-                    lowerUrl.endsWith(".jpg") || lowerUrl.endsWith(".jpeg")
+                    lowerUrl.endsWith(".jpg") || lowerUrl.endsWith(".jpeg") ||
+                    lowerUrl.endsWith(".image")
                 ) && !lowerUrl.endsWith(".txt") -> "/segment.ts"
             // Top-level masters (Anikage etc.) often omit .m3u8 — force HLS demuxer name
             HlsPngTsStrip.isAnikageHlsHost(targetUrl) ||
@@ -651,7 +652,9 @@ internal class LocalStreamProxy {
         return when {
             HlsPngTsStrip.isLikelyObfuscatedTsSegmentUrl(url) ||
                 HlsPngTsStrip.isLookaroundSegmentHost(url) ||
-                lowerUrl.endsWith(".jpg") || lowerUrl.endsWith(".jpeg") -> "video/mp2t"
+                HlsPngTsStrip.isBytedanceImageSegment(url) ||
+                lowerUrl.endsWith(".jpg") || lowerUrl.endsWith(".jpeg") ||
+                lowerUrl.endsWith(".image") -> "video/mp2t"
             HlsPngTsStrip.isDisguisedTsCdnHost(url) -> "video/mp2t"
             else -> contentType.ifBlank { "application/octet-stream" }
         }

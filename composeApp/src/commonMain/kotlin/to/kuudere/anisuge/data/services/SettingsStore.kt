@@ -92,6 +92,8 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
          */
         val CHAT_WALLPAPER_PRESET_KEY = stringPreferencesKey("chat_wallpaper_preset")
         val CHAT_WALLPAPER_URL_KEY = stringPreferencesKey("chat_wallpaper_url")
+        val SKIP_EXTERNAL_PLAYER_HINT_KEY = booleanPreferencesKey("skip_external_player_hint")
+        val LAST_EXTERNAL_PLAYER_ID_KEY = stringPreferencesKey("last_external_player_id")
 
         // MAL tokens
         val MAL_ACCESS_TOKEN_KEY = stringPreferencesKey("mal_access_token")
@@ -125,6 +127,10 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
     val syncPercentageFlow: Flow<Int> = prefsData.map { it[SYNC_PERCENTAGE_KEY] ?: 80 }
     val subtitleSizeFlow: Flow<Int> = prefsData.map { it[SUBTITLE_SIZE_KEY] ?: 100 }
     val downloadPathFlow: Flow<String> = prefsData.map { it[DOWNLOAD_PATH_KEY] ?: "" }
+    val skipExternalPlayerHintFlow: Flow<Boolean> =
+        prefsData.map { it[SKIP_EXTERNAL_PLAYER_HINT_KEY] ?: false }
+    val lastExternalPlayerIdFlow: Flow<String> =
+        prefsData.map { it[LAST_EXTERNAL_PLAYER_ID_KEY].orEmpty() }
     val chatLastSeenMessageIdFlow: Flow<String> = prefsData.map {
         it[CHAT_LAST_SEEN_MESSAGE_ID_KEY].orEmpty()
     }
@@ -394,6 +400,17 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
 
     suspend fun setSubtitleSize(sizePercent: Int) {
         dataStore.edit { it[SUBTITLE_SIZE_KEY] = sizePercent.coerceIn(60, 200) }
+    }
+
+    suspend fun setSkipExternalPlayerHint(skip: Boolean) {
+        dataStore.edit { it[SKIP_EXTERNAL_PLAYER_HINT_KEY] = skip }
+    }
+
+    suspend fun setLastExternalPlayerId(appId: String?) {
+        dataStore.edit {
+            val id = appId?.trim().orEmpty()
+            if (id.isBlank()) it.remove(LAST_EXTERNAL_PLAYER_ID_KEY) else it[LAST_EXTERNAL_PLAYER_ID_KEY] = id
+        }
     }
 
     suspend fun setDownloadPath(path: String) {

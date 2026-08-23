@@ -1749,16 +1749,7 @@ private fun MobileSettingsList(
             )
             Spacer(modifier = Modifier.height(8.dp))
         }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
-                .background(Color(0xFFFFD54F).copy(alpha = 0.07f))
-                .border(1.dp, Color(0xFFFFD54F).copy(alpha = 0.16f), RoundedCornerShape(14.dp))
-                .padding(14.dp),
-        ) {
-            PremiumBenefitsList()
-        }
+        PremiumBenefitsDropdown()
 
         Spacer(modifier = Modifier.height(12.dp))
 
@@ -6989,86 +6980,70 @@ private fun PremiumProfileCard(
 }
 
 @Composable
-private fun PremiumBenefitsList() {
-    val accent = Color(0xFFA3E635)
+private fun PremiumBenefitsDropdown() {
+    val expanded = remember { mutableStateOf(false) }
+    val accent = Color(0xFFFFD54F)
     Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(accent.copy(alpha = 0.07f))
+            .border(1.dp, accent.copy(alpha = 0.16f), RoundedCornerShape(14.dp)),
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { expanded.value = !expanded.value }
+                .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column {
+            Icon(
+                imageVector = Icons.Default.WorkspacePremium,
+                contentDescription = null,
+                tint = accent,
+                modifier = Modifier.size(20.dp),
+            )
+            Spacer(Modifier.width(10.dp))
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
                     "Upgrade to Premium",
-                    color = Color.White,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.ExtraBold,
+                    color = TEXT,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
                 )
                 Text(
-                    "Unlock 7 exclusive perks instantly",
-                    color = Color.White.copy(alpha = 0.6f),
+                    "Unlock downloads, chat perks, shop discount & more",
+                    color = MUTED,
                     fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
                 )
             }
-
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(99.dp))
-                    .background(accent)
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
-            ) {
-                Text(
-                    "PRO ✨",
-                    color = Color.Black,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                )
-            }
+            Icon(
+                imageVector = if (expanded.value) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                contentDescription = null,
+                tint = accent,
+                modifier = Modifier.size(20.dp),
+            )
         }
-
-        Spacer(Modifier.height(4.dp))
-
-        PREMIUM_BENEFITS.forEach { benefit ->
-            Row(
+        AnimatedVisibility(visible = expanded.value) {
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(Color.White.copy(alpha = 0.04f))
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+                    .padding(start = 14.dp, end = 14.dp, bottom = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(18.dp)
-                            .clip(CircleShape)
-                            .background(accent.copy(alpha = 0.2f)),
-                        contentAlignment = Alignment.Center,
+                PREMIUM_BENEFITS.forEach { benefit ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Text("✓", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            benefit,
+                            color = TEXT,
+                            fontSize = 12.sp,
+                        )
                     }
-                    Text(
-                        benefit,
-                        color = Color.White.copy(alpha = 0.9f),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                    )
                 }
-
-                Text(
-                    "PRO",
-                    color = accent,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                )
             }
         }
     }

@@ -112,6 +112,33 @@ actual fun publishCompletedDownloadFile(
     }
 }
 
+actual fun publishSidecarNextToVideo(
+    tempPath: String,
+    videoPublishedPath: String,
+    fileName: String,
+    mimeType: String,
+    animeId: String,
+    episodeNumber: Int,
+    downloadRoot: String,
+): String? {
+    return try {
+        val src = File(tempPath)
+        if (!src.isFile || src.length() <= 0L) return null
+        val parent = File(videoPublishedPath).parentFile
+        if (parent != null && (parent.isDirectory || parent.mkdirs())) {
+            val dest = File(parent, fileName)
+            if (dest.exists()) dest.delete()
+            val moved = runCatching { src.renameTo(dest) && dest.isFile && dest.length() > 0L }.getOrDefault(false)
+            if (!moved) src.copyTo(dest, overwrite = true)
+            dest.takeIf { it.isFile && it.length() > 0L }?.absolutePath?.let { return it }
+        }
+        publishCompletedDownloadFile(tempPath, fileName, mimeType, animeId, episodeNumber, downloadRoot)
+    } catch (e: Exception) {
+        println("[Download] sidecar-next-to-video failed: ${e.message}")
+        publishCompletedDownloadFile(tempPath, fileName, mimeType, animeId, episodeNumber, downloadRoot)
+    }
+}
+
 actual fun deleteDownloadedFile(path: String): Boolean = try {
     val file = File(path)
     !file.exists() || file.delete()

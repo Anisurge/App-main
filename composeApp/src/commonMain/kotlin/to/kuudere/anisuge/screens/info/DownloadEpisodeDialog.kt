@@ -50,6 +50,7 @@ import io.ktor.client.request.header
 import com.r3ap3redit.anisurgex.i18n.LocalAppStrings
 import com.r3ap3redit.anisurgex.platform.PlatformName
 import com.r3ap3redit.anisurgex.theme.AppColors
+import com.r3ap3redit.anisurgex.utils.DownloadManager
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -993,41 +994,84 @@ fun DownloadEpisodeDialog(
                         Text(strings.downloaded, color = Color.Black, fontWeight = FontWeight.Bold)
                     }
                 } else if (!showDirectMp4Picker || isSeasonBatch) {
-                    Button(
-                        onClick = { startDownloadFlow() },
-                        enabled = canDownload || isActive,
-                        modifier = Modifier.fillMaxWidth().height(52.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color.White,
-                            disabledContainerColor = Color.White.copy(alpha = 0.22f),
-                        ),
-                        shape = RoundedCornerShape(14.dp),
+                    val canDownloadSubs = selectedSubDub != null &&
+                        selectedServer.isNotBlank() &&
+                        !isLoadingSubs &&
+                        selectedSubtitleLabels.isNotEmpty() &&
+                        !isSeasonBatch
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        when {
-                            isLoadingSubs -> {
-                                CircularProgressIndicator(
-                                    Modifier.size(18.dp),
-                                    color = Color.Black,
-                                    strokeWidth = 2.dp,
-                                )
-                                Spacer(Modifier.width(10.dp))
-                                Text(strings.preparing, color = Color.Black, fontWeight = FontWeight.Bold)
-                            }
-                            isActive -> Text(
-                                strings.keepDownloadingInBackground,
-                                color = Color.Black,
-                                fontWeight = FontWeight.Bold,
-                            )
-                            isFailed -> Text("Retry download", color = Color.Black, fontWeight = FontWeight.Bold)
-                            else -> {
-                                val sizeText =
-                                    if (estimatedSizeBytes > 0) " · ${formatFileSize(estimatedSizeBytes)}" else ""
-                                Text(
-                                    if (isSeasonBatch) "Start batch$sizeText"
-                                    else "Download$sizeText",
+                        Button(
+                            onClick = { startDownloadFlow() },
+                            enabled = canDownload || isActive,
+                            modifier = Modifier.fillMaxWidth().height(52.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color.White,
+                                disabledContainerColor = Color.White.copy(alpha = 0.22f),
+                            ),
+                            shape = RoundedCornerShape(14.dp),
+                        ) {
+                            when {
+                                isLoadingSubs -> {
+                                    CircularProgressIndicator(
+                                        Modifier.size(18.dp),
+                                        color = Color.Black,
+                                        strokeWidth = 2.dp,
+                                    )
+                                    Spacer(Modifier.width(10.dp))
+                                    Text(strings.preparing, color = Color.Black, fontWeight = FontWeight.Bold)
+                                }
+                                isActive -> Text(
+                                    strings.keepDownloadingInBackground,
                                     color = Color.Black,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 15.sp,
+                                )
+                                isFailed -> Text("Retry download", color = Color.Black, fontWeight = FontWeight.Bold)
+                                else -> {
+                                    val sizeText =
+                                        if (estimatedSizeBytes > 0) " · ${formatFileSize(estimatedSizeBytes)}" else ""
+                                    Text(
+                                        if (isSeasonBatch) "Start batch$sizeText"
+                                        else "Download episode$sizeText",
+                                        color = Color.Black,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 15.sp,
+                                    )
+                                }
+                            }
+                        }
+                        if (canDownloadSubs || selectedSubtitleLabels.isNotEmpty()) {
+                            Button(
+                                onClick = {
+                                    DownloadManager.startSubtitleOnlyDownload(
+                                        animeId = animeId,
+                                        anilistId = anilistId,
+                                        episodeNumber = episodeNumber,
+                                        title = episodeDisplayTitle,
+                                        coverImage = coverImage,
+                                        server = selectedServer,
+                                        subtitleLabels = selectedSubtitleLabels.toList(),
+                                        headers = selectedDownloadHeaders,
+                                        m3u8Url = selectedM3u8,
+                                        preferBatchDub = selectedSubDub == "dub",
+                                        subtitleTracks = selectedSubtitleTracksForDownload(),
+                                    )
+                                },
+                                enabled = canDownloadSubs,
+                                modifier = Modifier.fillMaxWidth().height(48.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color.White.copy(alpha = 0.10f),
+                                    disabledContainerColor = Color.White.copy(alpha = 0.06f),
+                                ),
+                                shape = RoundedCornerShape(14.dp),
+                            ) {
+                                Text(
+                                    "Download subtitles only",
+                                    color = Color.White,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 14.sp,
                                 )
                             }
                         }

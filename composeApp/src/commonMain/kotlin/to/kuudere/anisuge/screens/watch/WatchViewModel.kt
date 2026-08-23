@@ -24,6 +24,7 @@ import com.r3ap3redit.anisurgex.data.models.ServerInfo
 import com.r3ap3redit.anisurgex.data.models.isAutoServer
 import com.r3ap3redit.anisurgex.data.models.StreamingData
 import com.r3ap3redit.anisurgex.data.models.WatchInfoResponse
+
 import com.r3ap3redit.anisurgex.data.models.expandForSelection
 import com.r3ap3redit.anisurgex.data.models.excludingUnsupportedPlatformServers
 import com.r3ap3redit.anisurgex.data.models.filterForHentaiPreference
@@ -73,6 +74,8 @@ data class WatchUiState(
     val episodeProgress: Map<Int, WatchEpisodeProgress> = emptyMap(),
     val currentEpisodeNumber: Int = 1,
     val currentServer: String = "",
+    /** Bumps on every server/episode stream request so the player remounts immediately. */
+    val streamEpoch: Int = 0,
     val streamingData: StreamingData? = null,
     /** Aniskip intro/outro — kept when [streamingData] is cleared during quality/server reload. */
     val introSkip: com.r3ap3redit.anisurgex.data.models.SkipData? = null,
@@ -203,6 +206,15 @@ class WatchViewModel(
 
     /** Bumps when a new stream fetch starts; stale loads must not publish UI state. */
     private var streamLoadGeneration = 0
+
+    private fun nextStreamGeneration(): Int {
+        streamLoadGeneration += 1
+        return streamLoadGeneration
+    }
+
+    private fun isCurrentStream(generation: Int): Boolean {
+        return generation == streamLoadGeneration
+    }
     private var lastAutoEpisodeAdvanceMs = 0L
     private var lastPlaybackSurfaceChangeMs = 0L
     private var pendingQualitySelection: String? = null
@@ -306,7 +318,9 @@ class WatchViewModel(
         // Cancel any ongoing loading IMMEDIATELY before touching state
         // This prevents race conditions when switching between videos
         loadJob?.cancel()
-        streamLoadGeneration++
+        failoverJob?.cancel()
+        serverProbeJob?.cancel()
+        val initGeneration = nextStreamGeneration()
 
         val newAnime = animeId != currentAnimeId
         currentAnimeId = animeId
@@ -364,11 +378,12 @@ class WatchViewModel(
                 standaloneExtensionTitle = standaloneExtensionTitle,
                 offlineTitle = offlineTitle,
                 currentServer = when {
-                    offlinePath != null -> it.currentServer
+                    offlinePath != null -> "offline"
                     startInAuto -> if (newAnime) "" else it.currentServer
                     requestedServer != null -> requestedServer
                     else -> if (newAnime) "" else it.currentServer
                 },
+                streamEpoch = initGeneration,
                 autoServerMode = if (offlinePath != null) false else startInAuto,
                 introSkip = if (newAnime) null else it.introSkip,
                 outroSkip = if (newAnime) null else it.outroSkip,
@@ -586,22 +601,174 @@ class WatchViewModel(
         }
 
         val defaultSub =
-            subs.find { it.url?.contains("subtitle.ass") == true || it.url?.contains("subtitle.vtt") == true }
+            subs.find { !it.isOnline && (it.url?.contains("subtitle.ass") == true || it.url?.contains("subtitle.vtt") == true) }
+                ?: subs.firstOrNull { !it.isOnline }
                 ?: subs.firstOrNull()
 
+        // Start the local file immediately. Online-caption scrape (MegaPlay) is background-only
+        // and must not attach stream Referer headers to the video — that used to send
+        // content:// through LocalStreamProxy, which cannot open it.
         _uiState.update {
             it.copy(
                 isLoading = false,
                 isLoadingVideo = false,
+                loadingMessage = null,
                 currentQuality = "Offline",
                 availableQualities = listOf("Offline" to normalizedPath),
-                availableSubtitles = subs,
+                availableSubtitles = subs.toList(),
                 currentSubtitleUrl = defaultSub?.url,
-                currentFontsDir = dir,
+                currentFontsDir = dir.takeUnless { folder ->
+                    folder.startsWith("content://", ignoreCase = true)
+                },
                 streamingData = null,
-                currentServer = "offline"
+                currentServer = "offline",
             )
         }
+
+        val onlineSubs = fetchOnlineSubtitlesForOfflineEpisode(animeId, episodeNumber)
+        if (_uiState.value.offlinePath != path) return
+        var addedOnline = 0
+        onlineSubs.forEach { remote ->
+            val url = remote.url ?: return@forEach
+            if (!seenSubtitleUrls.add(url)) return@forEach
+            subs.add(remote)
+            addedOnline++
+        }
+        if (addedOnline == 0) return
+        _uiState.update {
+            it.copy(availableSubtitles = subs.toList())
+        }
+    }
+
+    private suspend fun fetchOnlineSubtitlesForOfflineEpisode(
+        animeId: String,
+        episodeNumber: Int,
+    ): List<com.r3ap3redit.anisurgex.data.models.SubtitleData> {
+        return runCatching {
+            val details = infoService.getAnimeDetails(animeId, includeEpisodes = false)
+            val anilistId = details?.anilistId?.takeIf { it > 0 }
+                ?: _uiState.value.episodeData?.anilistId
+                ?: return emptyList()
+            val priority = runCatching { settingsStore.serverPriorityFlow.first() }.getOrDefault(emptyList())
+            val pinned = userPinnedStreamServer
+            val server = pinned?.takeIf { it.isNotBlank() && !it.isAutoServer() }
+                ?: priority.firstOrNull { !it.isAutoServer() }
+                ?: "anikoto-m3"
+            val apiSource = server.removeSuffix("-dub").removeSuffix(":dub")
+            val wantDub = _uiState.value.defaultLang ||
+                com.r3ap3redit.anisurgex.extensions.isDubSelectableServerId(server)
+            val response = infoService.getVideoStream(anilistId, episodeNumber, apiSource)
+            val section = if (wantDub) response?.dub ?: response?.sub else response?.sub ?: response?.dub
+            val headers = section?.streams?.firstOrNull()?.headers?.asHttpHeaderMap().orEmpty()
+            com.r3ap3redit.anisurgex.utils.BatchSubtitleExtract.fromStreamSection(section).mapNotNull { sub ->
+                val url = sub.url?.trim().orEmpty()
+                if (url.isBlank()) return@mapNotNull null
+                val label = (sub.title ?: sub.resolvedLang)?.trim().orEmpty().ifBlank { "Default" }
+                com.r3ap3redit.anisurgex.data.models.SubtitleData(
+                    languageName = label,
+                    title = label,
+                    url = url,
+                    format = sub.format,
+                    isOnline = true,
+                    headers = headers.takeIf { it.isNotEmpty() },
+                )
+            }
+        }.getOrElse { e ->
+            println("[WatchVM] offline online-subs scrape failed: ${e.message}")
+            emptyList()
+        }
+    }
+
+    fun downloadSubtitleTrack(url: String?) {
+        val track = _uiState.value.availableSubtitles.firstOrNull { it.url == url } ?: return
+        val remote = track.url?.trim().orEmpty()
+        if (remote.isBlank() || !remote.startsWith("http")) return
+        val state = _uiState.value
+        val anilistId = state.episodeData?.anilistId ?: state.streamingAnilistId ?: 0
+        DownloadManager.startSubtitleOnlyDownload(
+            animeId = state.animeId.ifBlank { currentAnimeId },
+            anilistId = anilistId,
+            episodeNumber = state.currentEpisodeNumber,
+            title = state.episodeData?.title?.displayTitle(false)
+                ?: state.offlineTitle
+                ?: "Episode",
+            coverImage = null,
+            server = state.currentServer.ifBlank { userPinnedStreamServer.orEmpty() }.ifBlank { "anikoto-m3" },
+            subtitleLabels = listOfNotNull(track.title ?: track.resolvedLang),
+            headers = track.headers,
+            subtitleTracks = listOf(remote to (track.title ?: track.resolvedLang ?: "Default")),
+        )
+        viewModelScope.launch {
+            // Refresh local list after the job can finish (best-effort).
+            kotlinx.coroutines.delay(2500)
+            val path = state.offlinePath ?: return@launch
+            if (_uiState.value.offlinePath == path) {
+                loadOfflineStream(path)
+            }
+        }
+    }
+
+    fun playInExternalPlayer(preferredAppId: String? = null) {
+        val state = _uiState.value
+        val currentUrl = state.availableQualities.find { it.first == state.currentQuality }?.second
+            ?: state.availableQualities.firstOrNull()?.second
+            ?: state.offlinePath
+            ?: return
+        val headers = state.streamingData?.sources?.find { it.url == currentUrl }?.headers
+            ?: state.streamingData?.sources?.firstOrNull()?.headers
+            ?: state.streamingData?.headers
+        val isLocal = state.offlinePath != null ||
+            currentUrl.startsWith("file://") ||
+            currentUrl.startsWith("content://") ||
+            (!currentUrl.startsWith("http://") && !currentUrl.startsWith("https://"))
+        val playUrl = if (!isLocal && shouldProxyForExternal(currentUrl, state.currentServer, headers)) {
+            com.r3ap3redit.anisurgex.player.StreamProxy.proxyUrl(currentUrl, headers)
+        } else {
+            currentUrl
+        }
+        val subs = state.availableSubtitles.mapNotNull { sub ->
+            val url = sub.url ?: return@mapNotNull null
+            url to sub.displayLabel
+        }
+        val title = buildString {
+            val name = state.episodeData?.title?.displayTitle(false) ?: state.offlineTitle.orEmpty()
+            if (name.isNotBlank()) append(name)
+            if (state.currentEpisodeNumber > 0) {
+                if (isNotEmpty()) append(" — ")
+                append("Episode ${state.currentEpisodeNumber}")
+            }
+        }.ifBlank { "Anisurge" }
+        val opened = com.r3ap3redit.anisurgex.player.ExternalPlayer.open(
+            com.r3ap3redit.anisurgex.player.ExternalPlayRequest(
+                url = playUrl,
+                title = title,
+                isLocalFile = isLocal,
+                mimeType = when {
+                    isLocal && playUrl.contains(".mp4", true) -> "video/mp4"
+                    isLocal -> "video/x-matroska"
+                    playUrl.contains(".m3u8", true) -> "application/x-mpegURL"
+                    else -> "video/*"
+                },
+                headers = headers,
+                subtitlePaths = subs,
+                startPositionMs = (lastPlaybackPositionSec.coerceAtLeast(state.savedWatchPosition) * 1000.0).toLong(),
+                preferredAppId = preferredAppId,
+            ),
+        )
+        if (!opened) {
+            _uiState.update { it.copy(berriesToast = "No external player found") }
+        }
+    }
+
+    private fun shouldProxyForExternal(
+        url: String,
+        server: String,
+        headers: Map<String, String>?,
+    ): Boolean {
+        if (!headers.isNullOrEmpty()) return true
+        return com.r3ap3redit.anisurgex.utils.HlsPngTsStrip.isAnikotoFamilyServer(server) ||
+            com.r3ap3redit.anisurgex.utils.HlsPngTsStrip.isMewstreamHlsHost(url) ||
+            com.r3ap3redit.anisurgex.utils.HlsPngTsStrip.isLookaroundSegmentHost(url)
     }
 
     private fun offlineSubtitleUrl(path: String): String {
@@ -612,6 +779,7 @@ class WatchViewModel(
     }
 
     private suspend fun fetchEpisodeData(episodeNumber: Int, reqServer: String? = null, reqLang: String? = null) {
+        val generation = streamLoadGeneration
         if (_uiState.value.offlinePath != null) {
             return
         }
@@ -689,7 +857,11 @@ class WatchViewModel(
             coroutineScope {
                 val streamJob = launch {
                     if (_uiState.value.offlinePath == null && coroutineContext.isActive) {
-                        loadVideoStream(streamServer, resolvedAnilistId ?: data.anilistId)
+                        loadVideoStream(
+                            streamServer,
+                            resolvedAnilistId ?: data.anilistId,
+                            generation = generation,
+                        )
                     }
                 }
                 val loadedEpisodesDeferred = async {
@@ -997,21 +1169,25 @@ class WatchViewModel(
         return (1..n).map { EpisodeItem(number = it, id = "ep-$it") }
     }
 
-    private suspend fun loadVideoStream(serverName: String, explicitAnilistId: Int? = null) {
+    private suspend fun loadVideoStream(
+        serverName: String,
+        explicitAnilistId: Int? = null,
+        generation: Int,
+    ) {
+        if (!coroutineContext.isActive || !isCurrentStream(generation)) return
         if (_uiState.value.offlinePath != null) {
             return
         }
 
         // Virtual Auto (or blank while Auto mode is on) → parallel probe then a real source.
         if (serverName.isBlank() || serverName.isAutoServer()) {
-            resolveAndLoadAutoServer(explicitAnilistId = explicitAnilistId)
+            resolveAndLoadAutoServer(explicitAnilistId = explicitAnilistId, generation = generation)
             return
         }
 
         DebugCaptureManager.setStreamingServer(serverName)
         DebugCaptureManager.log("WatchVM", "loadVideoStream server=$serverName anilistId=${explicitAnilistId ?: _uiState.value.episodeData?.anilistId} ep=${_uiState.value.currentEpisodeNumber}", "info")
 
-        val generation = ++streamLoadGeneration
         currentServerAttemptStartedAtMs = kotlinx.datetime.Clock.System.now().toEpochMilliseconds()
         failoverJob?.cancel()
         lastPlaybackSurfaceChangeMs = kotlinx.datetime.Clock.System.now().toEpochMilliseconds()
@@ -1075,6 +1251,7 @@ class WatchViewModel(
 
         if (useWebViewPath) {
             if (isMegaplay) {
+                if (!coroutineContext.isActive || !isCurrentStream(generation)) return
                 val lang = if (isDub) "dub" else "sub"
                 val resume = currState.savedWatchPosition.coerceAtLeast(0.0).toInt()
                 val iframeUrl =
@@ -1099,7 +1276,7 @@ class WatchViewModel(
             var useNativePlayer = false
             try {
                 val response = infoService.getVideoStream(anilistId, episodeNum, apiSource)
-                if (!coroutineContext.isActive || generation != streamLoadGeneration) return
+                if (!coroutineContext.isActive || !isCurrentStream(generation)) return
                 val streamSection = if (isDub) response?.dub else response?.sub
                     ?: response?.sub ?: response?.dub
                 val direct = streamSection?.streams.orEmpty().filter { stream ->
@@ -1154,6 +1331,7 @@ class WatchViewModel(
         }
 
         // ── Normal mpv path — clear any stale embedUrl ───────────────────────
+        if (!coroutineContext.isActive || !isCurrentStream(generation)) return
         _uiState.update { if (it.embedUrl != null) it.copy(embedUrl = null) else it }
 
         val initialServerLabel = serverRepository.getServerById(serverName)?.label ?: serverName.uppercase()
@@ -1232,11 +1410,11 @@ class WatchViewModel(
                 }
             }
 
-            if (!coroutineContext.isActive || generation != streamLoadGeneration) return
+            if (!coroutineContext.isActive || !isCurrentStream(generation)) return
 
             if (response == null) {
                 println("[WatchVM] getVideoStream returned NULL or timed out (>10s) server=$serverName apiSource=$scrapeSource anilistId=$anilistId ep=$episodeNum")
-                if (generation == streamLoadGeneration) {
+                if (isCurrentStream(generation)) {
                     _uiState.update { it.copy(isLoadingVideo = false, loadingMessage = null) }
                     maybeAutoFailoverAfterStreamMiss(serverName)
                 }
@@ -1319,7 +1497,7 @@ class WatchViewModel(
                 val hasSub = subStreams?.streams?.isNotEmpty() == true
                 val hasDub = dubStreams?.streams?.isNotEmpty() == true
                 val baseId = serverName.lowercase().removeSuffix("-dub").removeSuffix(":dub")
-                if (generation == streamLoadGeneration) {
+                if (isCurrentStream(generation)) {
                     // Language-specific miss: only hide the empty lang row so the other still works.
                     val dead = buildSet {
                         if (!hasSub && !hasDub) {
@@ -1525,7 +1703,7 @@ class WatchViewModel(
                     embedUrl = embedBackupUrl,
                 )
 
-                if (generation != streamLoadGeneration) return
+                if (!isCurrentStream(generation)) return
 
                 // Do NOT clear failedAutoServersThisEpisode here — stream URL ready ≠ playback works.
                 // Clearing caused infinite anikage ↔ anikage-dub thrashing when proxy/open failed.
@@ -1615,7 +1793,7 @@ class WatchViewModel(
                 println("[WatchVM] RAW response: sub=${response?.sub} dub=${response?.dub}")
                 DebugCaptureManager.log("WatchVM", "NO STREAMS server=$serverName apiSource=$apiSource anilistId=$anilistId ep=$episodeNum$extra", "warn")
                 DebugCaptureManager.event("stream_empty", "server=$serverName apiSource=$apiSource anilistId=$anilistId ep=$episodeNum")
-                if (generation == streamLoadGeneration) {
+                if (isCurrentStream(generation)) {
                     _uiState.update { it.copy(isLoadingVideo = false, loadingMessage = null, offlinePath = null) }
                     maybeAutoFailoverAfterStreamMiss(serverName)
                 }
@@ -1628,7 +1806,7 @@ class WatchViewModel(
             e.printStackTrace()
             DebugCaptureManager.log("WatchVM", "loadVideoStream error for server=$serverName: ${e.message}", "error")
             DebugCaptureManager.event("stream_error", "server=$serverName msg=${e.message}")
-            if (generation == streamLoadGeneration) {
+            if (isCurrentStream(generation)) {
                 _uiState.update { it.copy(isLoadingVideo = false, loadingMessage = null, offlinePath = null) }
                 maybeAutoFailoverAfterStreamMiss(serverName)
             }
@@ -1639,9 +1817,12 @@ class WatchViewModel(
      * Auto mode entry: parallel-probe every priority source for this episode, keep only those
      * that actually return streams, then load the highest-priority available one.
      */
-    private suspend fun resolveAndLoadAutoServer(explicitAnilistId: Int? = null) {
+    private suspend fun resolveAndLoadAutoServer(
+        explicitAnilistId: Int? = null,
+        generation: Int,
+    ) {
+        if (!coroutineContext.isActive || !isCurrentStream(generation)) return
         if (_uiState.value.offlinePath != null) return
-        val generation = ++streamLoadGeneration
         failoverJob?.cancel()
         val state = _uiState.value
         val episodeNum = state.currentEpisodeNumber
@@ -1697,7 +1878,7 @@ class WatchViewModel(
             bases.map { base ->
                 async(kotlinx.coroutines.Dispatchers.IO) {
                     semaphore.withPermit {
-                        if (!isActive || generation != streamLoadGeneration) return@withPermit
+                        if (!isActive || !isCurrentStream(generation)) return@withPermit
                         try {
                             val resp = infoService.getVideoStream(anilistId, episodeNum, base)
                             val hasSub = resp?.sub?.streams?.isNotEmpty() == true
@@ -1731,7 +1912,7 @@ class WatchViewModel(
             }.awaitAll()
         }
 
-        if (generation != streamLoadGeneration) return
+        if (!isCurrentStream(generation)) return
 
         _uiState.update {
             it.copy(
@@ -1773,7 +1954,7 @@ class WatchViewModel(
 
         println("[WatchVM] Auto selected server=$pick (lang=$lang)")
         // Keep autoServerMode=true; load the real source without treating it as a user pin.
-        loadVideoStream(pick, explicitAnilistId = anilistId)
+        loadVideoStream(pick, explicitAnilistId = anilistId, generation = generation)
     }
 
     /**
@@ -1807,12 +1988,12 @@ class WatchViewModel(
                 toProbe.map { server ->
                     async {
                         semaphore.withPermit {
-                            if (!isActive || generation != streamLoadGeneration) return@withPermit
+                            if (!isActive || !isCurrentStream(generation)) return@withPermit
                             try {
                                 val resp = infoService.getVideoStream(anilistId, episodeNumber, server)
                                 val hasSub = resp?.sub?.streams?.isNotEmpty() == true
                                 val hasDub = resp?.dub?.streams?.isNotEmpty() == true
-                                if (generation != streamLoadGeneration) return@withPermit
+                                if (!isCurrentStream(generation)) return@withPermit
                                 if (!hasSub && !hasDub) {
                                     _uiState.update { s ->
                                         s.copy(
@@ -1872,7 +2053,10 @@ class WatchViewModel(
             return
         }
         failedAutoServersThisEpisode.add(failedServer.lowercase())
-        if (failedServer.contains("flix", ignoreCase = true)) {
+        if (failedServer.contains("flix", ignoreCase = true) ||
+            failedServer.contains("hd2", ignoreCase = true) ||
+            failedServer.contains("hd-2", ignoreCase = true)
+        ) {
             viewModelScope.launch {
                 runCatching {
                     infoService.invalidateFlixStreamCache(
@@ -1912,7 +2096,7 @@ class WatchViewModel(
                 anilistId = anilistId,
                 malId = malId,
             )
-            if (!coroutineContext.isActive || generation != streamLoadGeneration) return
+            if (!coroutineContext.isActive || !isCurrentStream(generation)) return
             // Expand master HLS "auto" into 360p/720p/1080p like anikoto-m3 batch path.
             val (expandedVideos, expandedFromMaster) = expandExtensionHlsQualities(result.videos)
             val finalResult = result.copy(videos = expandedVideos)
@@ -1940,7 +2124,7 @@ class WatchViewModel(
         } catch (e: Exception) {
             val detail = e.message ?: e::class.simpleName ?: "unknown error"
             println("[WatchVM] extension stream error server=$serverName: $detail")
-            if (generation == streamLoadGeneration) {
+            if (isCurrentStream(generation)) {
                 _uiState.update {
                     it.copy(
                         isLoadingVideo = false,
@@ -2041,7 +2225,7 @@ class WatchViewModel(
         generation: Int,
     ) {
         val video = selectedVideo ?: return
-        if (generation != streamLoadGeneration) return
+        if (!isCurrentStream(generation)) return
         // Include all quality variants as sources so headers/subs resolve when switching quality.
         val streamingData = result.toStreamingData(selectedVideo = null).let { full ->
             // Prefer selected video first in sources for default playback resolution.
@@ -2175,7 +2359,7 @@ class WatchViewModel(
         }
 
         loadJob?.cancel()
-        streamLoadGeneration++
+        val generation = nextStreamGeneration()
         pendingQualitySelection = quality
         _uiState.update {
             it.copy(
@@ -2189,10 +2373,11 @@ class WatchViewModel(
                 currentSubtitleUrl = null,
                 subtitlesDisabled = false,
                 currentFontsDir = null,
+                streamEpoch = generation,
             )
         }
         loadJob = viewModelScope.launch {
-            loadVideoStream(server)
+            loadVideoStream(server, generation = generation)
         }
     }
 
@@ -2302,27 +2487,7 @@ class WatchViewModel(
     }
 
     fun setServer(server: String) {
-        userPinnedStreamServer = server.lowercase()
-        loadJob?.cancel()
-        streamLoadGeneration++
-        cachedStreamSection = null
-        _uiState.update {
-            it.copy(
-                currentServer = server,
-                showSettingsOverlay = false,
-                isLoadingVideo = true,
-                loadingMessage = "Fetching streaming URL...",
-                streamingData = null,
-                availableQualities = emptyList(),
-                availableSubtitles = emptyList(),
-                currentSubtitleUrl = null,
-                subtitlesDisabled = false,
-                currentFontsDir = null
-            )
-        }
-        loadJob = viewModelScope.launch {
-            loadVideoStream(server)
-        }
+        switchServer(server)
     }
 
     fun switchAudioLang(lang: String) {
@@ -2417,6 +2582,7 @@ class WatchViewModel(
             preferenceIfUnset,
         )
         failoverJob?.cancel()
+        serverProbeJob?.cancel()
         if (wantAuto) {
             // Auto: user re-enables rotation; clear pin + fail list for a fresh probe.
             userPinnedStreamServer = null
@@ -2426,7 +2592,7 @@ class WatchViewModel(
             userPinnedStreamServer = newServer.lowercase()
         }
         loadJob?.cancel()
-        streamLoadGeneration++
+        val generation = nextStreamGeneration()
         cachedStreamSection = null
         _uiState.update {
             it.copy(
@@ -2447,10 +2613,14 @@ class WatchViewModel(
                 autoServerMode = wantAuto,
                 serverFailoverStatus = null,
                 currentServer = if (wantAuto) "" else newServer.lowercase(),
+                streamEpoch = generation,
             )
         }
         loadJob = viewModelScope.launch {
-            loadVideoStream(if (wantAuto) AUTO_SERVER_ID else newServer)
+            loadVideoStream(
+                if (wantAuto) AUTO_SERVER_ID else newServer,
+                generation = generation,
+            )
         }
     }
 
@@ -2564,7 +2734,7 @@ class WatchViewModel(
         val current = state.currentServer.lowercase().takeIf { it.isNotBlank() && !it.isAutoServer() }
         if (current != null) {
             markServerAndSourceFailed(current)
-            if (current.contains("flix")) {
+            if (current.contains("flix") || current.contains("hd2") || current.contains("hd-2")) {
                 viewModelScope.launch {
                     runCatching {
                         infoService.invalidateFlixStreamCache(
@@ -2635,7 +2805,7 @@ class WatchViewModel(
         println("[WatchVM] auto-server try next=$next after fail current=$current tried=$failedAutoServersThisEpisode")
         // Stay in Auto mode — do not pin the next candidate.
         loadJob?.cancel()
-        streamLoadGeneration++
+        val generation = nextStreamGeneration()
         cachedStreamSection = null
         _uiState.update {
             it.copy(
@@ -2651,6 +2821,7 @@ class WatchViewModel(
                 subtitlesDisabled = false,
                 currentFontsDir = null,
                 currentServer = next,
+                streamEpoch = generation,
                 autoServerMode = true,
                 serverFailoverStatus = ServerFailoverStatus(
                     failedServer = currentLabel,
@@ -2661,7 +2832,7 @@ class WatchViewModel(
             )
         }
         loadJob = viewModelScope.launch {
-            loadVideoStream(next)
+            loadVideoStream(next, generation = generation)
         }
     }
 
@@ -2810,7 +2981,8 @@ class WatchViewModel(
         }
 
         loadJob?.cancel()
-        streamLoadGeneration++
+        failoverJob?.cancel()
+        val episodeGeneration = nextStreamGeneration()
 
         if (episodeNumber != _uiState.value.currentEpisodeNumber) {
             lastKnownDurationSec = 0.0
@@ -2837,6 +3009,7 @@ class WatchViewModel(
                 subtitlesDisabled = false,
                 currentFontsDir = null,
                 savedWatchPosition = 0.0,
+                streamEpoch = episodeGeneration,
             )
         }
         loadJob = viewModelScope.launch {
