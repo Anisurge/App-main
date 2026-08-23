@@ -96,6 +96,8 @@ import com.r3ap3redit.anisurgex.data.models.BffWheelSpinResponse
 import com.r3ap3redit.anisurgex.platform.PlatformBackHandler
 import com.r3ap3redit.anisurgex.screens.settings.BELI_SYMBOL
 import com.r3ap3redit.anisurgex.theme.AppColors
+import com.r3ap3redit.anisurgex.ui.AppToastBand
+import com.r3ap3redit.anisurgex.ui.AppToastKind
 import kotlin.math.min
 
 // ── Theme-aware accent palette ─────────────────────────────────────────────────
@@ -246,10 +248,17 @@ fun GamesScreen(
 
             // ─── Banners ───────────────────────────────────────────────────
             state.error?.let { error ->
-                MessageBand(text = error, color = AppColors.error, onDismiss = viewModel::clearError)
+                AppToastBand(
+                    message = error,
+                    kind = AppToastKind.Error,
+                    onDismiss = viewModel::clearError,
+                )
             }
             state.toast?.let { toast ->
-                MessageBand(text = toast, color = AppColors.accent, onDismiss = viewModel::clearToast)
+                AppToastBand(
+                    message = toast,
+                    onDismiss = viewModel::clearToast,
+                )
             }
 
             // ─── Loading state ─────────────────────────────────────────────
@@ -367,27 +376,6 @@ private fun IosGamesHeader(
                 com.r3ap3redit.anisurgex.platform.WindowManagementButtons(onClose = onExit)
             }
         }
-    }
-}
-
-@Composable
-private fun MessageBand(
-    text: String,
-    color: Color,
-    onDismiss: () -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(color.copy(alpha = 0.15f))
-            .border(1.dp, color.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
-            .padding(horizontal = 14.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(text, color = color, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-        TextButton(onClick = onDismiss) { Text("OK", color = color, fontWeight = FontWeight.Bold) }
     }
 }
 

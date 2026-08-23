@@ -108,6 +108,9 @@ import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.theme.Border
 import com.r3ap3redit.anisurgex.theme.Muted
 import com.r3ap3redit.anisurgex.ui.SafeRequestFocusEffect
+import com.r3ap3redit.anisurgex.ui.AppToastHost
+import com.r3ap3redit.anisurgex.ui.AppToastKind
+import com.r3ap3redit.anisurgex.ui.showAppToast
 import com.r3ap3redit.anisurgex.ui.TvTheme
 import com.r3ap3redit.anisurgex.ui.safeClearFocus
 import com.r3ap3redit.anisurgex.ui.safeRequestFocus
@@ -138,14 +141,14 @@ fun AuthScreen(
 
     LaunchedEffect(state.errorMessage) {
         state.errorMessage?.let {
-            snackbar.showSnackbar(it)
+            snackbar.showAppToast(message = it, kind = AppToastKind.Error, title = "Sign-in failed")
             viewModel.clearError()
         }
     }
 
     LaunchedEffect(state.infoMessage) {
         state.infoMessage?.let {
-            snackbar.showSnackbar(it)
+            snackbar.showAppToast(it)
             viewModel.clearInfo()
         }
     }
@@ -202,17 +205,10 @@ fun AuthScreen(
             }
         }
 
-        SnackbarHost(
+        AppToastHost(
             hostState = snackbar,
             modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp),
-        ) { data ->
-            Snackbar(
-                snackbarData = data,
-                containerColor = AppColors.accent,
-                contentColor = AppColors.onAccent,
-                shape = RoundedCornerShape(8.dp),
-            )
-        }
+        )
     }
 }
 

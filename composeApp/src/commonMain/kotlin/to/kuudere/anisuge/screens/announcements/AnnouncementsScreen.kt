@@ -74,6 +74,8 @@ import com.r3ap3redit.anisurgex.data.models.AnnouncementPoll
 import com.r3ap3redit.anisurgex.platform.rememberChatImagePicker
 import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.ui.ProfileAvatar
+import com.r3ap3redit.anisurgex.ui.AppToastCard
+import com.r3ap3redit.anisurgex.ui.inferAppToastKind
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -221,13 +223,12 @@ fun AnnouncementsScreen(
             }
 
             state.toast?.let {
-                Surface(
-                    color = Color.Black.copy(alpha = 0.82f),
-                    shape = RoundedCornerShape(999.dp),
+                AppToastCard(
+                    kind = inferAppToastKind(it),
+                    message = it,
+                    onDismiss = viewModel::clearToast,
                     modifier = Modifier.align(Alignment.BottomCenter).padding(18.dp),
-                ) {
-                    Text(it, color = Color.White, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
-                }
+                )
             }
         }
     }

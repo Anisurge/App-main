@@ -51,6 +51,9 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import com.r3ap3redit.anisurgex.ui.safeClearFocus
 import com.r3ap3redit.anisurgex.ui.SafeRequestFocusEffect
 import com.r3ap3redit.anisurgex.ui.tvFocusableClick
+import com.r3ap3redit.anisurgex.ui.AppToastHost
+import com.r3ap3redit.anisurgex.ui.AppToastKind
+import com.r3ap3redit.anisurgex.ui.showAppToast
 import androidx.compose.ui.input.key.*
 import kotlinx.datetime.Clock
 import kotlinx.coroutines.delay
@@ -285,14 +288,19 @@ fun WatchScreen(
 
     LaunchedEffect(uiState.syncSnackbar) {
         uiState.syncSnackbar?.let {
-            snackbarHostState.showSnackbar(it)
+            snackbarHostState.showAppToast(it)
             viewModel.dismissSyncSnackbar()
         }
     }
 
     LaunchedEffect(uiState.berriesToast) {
         uiState.berriesToast?.let {
-            snackbarHostState.showSnackbar(it)
+            val isReward = it.contains("Berries", ignoreCase = true)
+            snackbarHostState.showAppToast(
+                message = it,
+                kind = if (isReward) AppToastKind.Berries else AppToastKind.Error,
+                title = if (isReward) "Berries earned" else null,
+            )
             viewModel.dismissBerriesToast()
         }
     }
@@ -300,16 +308,13 @@ fun WatchScreen(
     Scaffold(
         containerColor = Color.Black,
         snackbarHost = {
-            // Anchor snackbars (berries reward, sync messages) at the top so they
+            // Anchor toasts (berries reward, sync messages) at the top so they
             // don't cover the subtitles at the bottom of the player.
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .statusBarsPadding(),
-                contentAlignment = Alignment.TopCenter
-            ) {
-                SnackbarHost(snackbarHostState)
-            }
+            AppToastHost(
+                hostState = snackbarHostState,
+                alignment = Alignment.TopCenter,
+                modifier = Modifier.statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp),
+            )
         }
     ) { paddingValues ->
         Box(
@@ -2587,21 +2592,12 @@ private fun EpisodeListHeader(
             }
 
             reportMessage?.let { message ->
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onReportMessageDismiss?.invoke() },
-                    color = Color.Black.copy(alpha = 0.78f),
-                    shape = RoundedCornerShape(12.dp),
-                ) {
-                    Text(
-                        text = message,
-                        color = Color.White,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
-                    )
-                }
+                com.r3ap3redit.anisurgex.ui.AppToastCard(
+                    kind = com.r3ap3redit.anisurgex.ui.inferAppToastKind(message),
+                    message = message,
+                    onDismiss = { onReportMessageDismiss?.invoke() },
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         }
 

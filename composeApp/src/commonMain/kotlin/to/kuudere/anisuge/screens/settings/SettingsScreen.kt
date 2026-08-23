@@ -14,6 +14,9 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.foundation.layout.PaddingValues
 import com.r3ap3redit.anisurgex.ui.OfflineState
+import com.r3ap3redit.anisurgex.ui.AppToastHost
+import com.r3ap3redit.anisurgex.ui.AppToastKind
+import com.r3ap3redit.anisurgex.ui.showAppToast
 import androidx.compose.material.icons.outlined.WifiOff
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -659,11 +662,17 @@ fun SettingsScreen(
 
     LaunchedEffect(uiState.errorMessage, uiState.successMessage) {
         uiState.errorMessage?.let {
-            snackbarHostState.showSnackbar(localizedSettingsMessage(it, strings))
+            snackbarHostState.showAppToast(
+                message = localizedSettingsMessage(it, strings),
+                kind = AppToastKind.Error,
+            )
             viewModel.clearMessages()
         }
         uiState.successMessage?.let {
-            snackbarHostState.showSnackbar(localizedSettingsMessage(it, strings))
+            snackbarHostState.showAppToast(
+                message = localizedSettingsMessage(it, strings),
+                kind = AppToastKind.Success,
+            )
             viewModel.clearMessages()
             // Refresh global session on success for security/profile stuff
             if (it.contains("Password", ignoreCase = true) ||
@@ -711,16 +720,12 @@ fun SettingsScreen(
 
     Scaffold(
         snackbarHost = {
-            SnackbarHost(
+            AppToastHost(
                 hostState = snackbarHostState,
-                modifier = Modifier.padding(bottom = if (uiState.floatingBottomNav) 88.dp else 16.dp),
-            ) { data ->
-                Snackbar(
-                    snackbarData = data,
-                    containerColor = if (uiState.errorMessage != null) Color(0xFFBF80FF) else Color(0xFF1B5E20),
-                    contentColor = AppColors.onAccent
-                )
-            }
+                modifier = Modifier
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = if (uiState.floatingBottomNav) 88.dp else 16.dp),
+            )
         },
         containerColor = BG,
         contentWindowInsets = WindowInsets(0)

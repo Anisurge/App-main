@@ -111,6 +111,9 @@ import com.r3ap3redit.anisurgex.extensions.ExtensionSource
 import com.r3ap3redit.anisurgex.extensions.ExtensionRuntimeState
 import com.r3ap3redit.anisurgex.extensions.isAnisurgePack
 import com.r3ap3redit.anisurgex.theme.AppColors
+import com.r3ap3redit.anisurgex.ui.AppToastHost
+import com.r3ap3redit.anisurgex.ui.AppToastKind
+import com.r3ap3redit.anisurgex.ui.showAppToast
 
 private const val DeleteAnimDurationMs = 280L
 
@@ -173,14 +176,14 @@ fun ExtensionsSettings(
 
     LaunchedEffect(operationMessage) {
         operationMessage?.let {
-            snackbarHostState.showSnackbar(it)
+            snackbarHostState.showAppToast(message = it, kind = AppToastKind.Success)
             operationMessage = null
         }
     }
 
     LaunchedEffect(operationError) {
         operationError?.let {
-            snackbarHostState.showSnackbar(it)
+            snackbarHostState.showAppToast(message = it, kind = AppToastKind.Error)
             operationError = null
         }
     }
@@ -453,7 +456,7 @@ fun ExtensionsSettings(
                         )
                     }
                 }
-                SnackbarHost(
+                AppToastHost(
                     hostState = snackbarHostState,
                     modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp),
                 )
