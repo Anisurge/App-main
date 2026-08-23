@@ -1,14 +1,8 @@
 package com.r3ap3redit.anisurgex.ui
 
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -18,14 +12,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.CircularProgressIndicator
@@ -45,7 +37,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -152,8 +143,8 @@ private fun paletteFor(kind: AppToastKind): ToastPalette = when (kind) {
 }
 
 /**
- * The redesigned toast: glass card, kind-tinted rail + icon chip, optional bold title,
- * spring entrance and tap-to-dismiss.
+ * The toast card: minimal glass surface, a single kind-tinted icon, an optional bold
+ * title line, a subtle slide-in and tap-to-dismiss. No rails, glows or close buttons.
  */
 @Composable
 fun AppToastCard(
@@ -170,37 +161,23 @@ fun AppToastCard(
     val enter by animateFloatAsState(
         targetValue = if (shown) 1f else 0f,
         animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
+            dampingRatio = Spring.DampingRatioLowBouncy,
             stiffness = Spring.StiffnessMediumLow,
         ),
         label = "toast_enter",
     )
 
-    // Berries toasts breathe a soft gold glow so rewards read as celebratory.
-    val pulse = if (kind == AppToastKind.Berries) {
-        val transition = rememberInfiniteTransition(label = "toast_pulse")
-        transition.animateFloat(
-            initialValue = 0.45f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(tween(1100), RepeatMode.Reverse),
-            label = "toast_pulse_alpha",
-        ).value
-    } else {
-        1f
-    }
-
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(14.dp)
 
     Surface(
         shape = shape,
-        color = Color.Transparent,
-        shadowElevation = 14.dp,
+        color = AppColors.surface.copy(alpha = 0.98f),
+        shadowElevation = 10.dp,
         modifier = modifier
-            .widthIn(max = 460.dp)
+            .widthIn(max = 420.dp)
             .graphicsLayer {
                 alpha = enter
-                scaleX = 0.94f + 0.06f * enter
-                scaleY = 0.94f + 0.06f * enter
+                translationY = (1f - enter) * -12f
             }
             .then(
                 if (onDismiss != null) {
@@ -213,62 +190,23 @@ fun AppToastCard(
         Row(
             modifier = Modifier
                 .clip(shape)
-                .background(
-                    Brush.horizontalGradient(
-                        listOf(
-                            AppColors.surface.copy(alpha = 0.97f),
-                            AppColors.surfaceVariant.copy(alpha = 0.97f),
-                        )
-                    )
-                )
-                .background(
-                    Brush.horizontalGradient(
-                        listOf(
-                            palette.glow.copy(alpha = 0.16f * pulse),
-                            Color.Transparent,
-                        )
-                    )
-                )
-                .border(
-                    BorderStroke(
-                        width = 1.dp,
-                        brush = Brush.horizontalGradient(
-                            listOf(
-                                palette.accent.copy(alpha = 0.55f * pulse),
-                                palette.accent.copy(alpha = 0.10f),
-                            )
-                        ),
-                    ),
-                    shape = shape,
-                )
-                .padding(start = 10.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
+                .border(1.dp, AppColors.border, shape)
+                .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            // Kind rail
-            Box(
-                modifier = Modifier
-                    .size(width = 3.dp, height = 34.dp)
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(palette.accent, palette.glow.copy(alpha = 0.6f))
-                        )
-                    )
-            )
-
-            ToastIconChip(kind = kind, palette = palette, pulse = pulse)
+            ToastIcon(kind = kind, palette = palette)
 
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+                verticalArrangement = Arrangement.spacedBy(1.dp),
             ) {
                 if (!title.isNullOrBlank()) {
                     Text(
                         text = title,
-                        color = palette.accent,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
+                        color = AppColors.text,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -278,75 +216,48 @@ fun AppToastCard(
                     color = if (title.isNullOrBlank()) AppColors.text else AppColors.textMuted,
                     fontSize = 13.sp,
                     fontWeight = if (title.isNullOrBlank()) FontWeight.Medium else FontWeight.Normal,
-                    maxLines = 3,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-            }
-
-            if (onDismiss != null) {
-                Box(
-                    modifier = Modifier
-                        .size(26.dp)
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(AppColors.text.copy(alpha = 0.06f))
-                        .pointerInput(Unit) { detectTapToDismiss(onDismiss) },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        Icons.Default.Close,
-                        contentDescription = "Dismiss",
-                        tint = AppColors.textMuted,
-                        modifier = Modifier.size(14.dp),
-                    )
-                }
             }
         }
     }
 }
 
 @Composable
-private fun ToastIconChip(kind: AppToastKind, palette: ToastPalette, pulse: Float) {
-    Box(
-        modifier = Modifier
-            .size(32.dp)
-            .clip(RoundedCornerShape(999.dp))
-            .background(palette.accent.copy(alpha = 0.18f * pulse))
-            .border(1.dp, palette.accent.copy(alpha = 0.32f), RoundedCornerShape(999.dp)),
-        contentAlignment = Alignment.Center,
-    ) {
-        when (kind) {
-            AppToastKind.Berries -> Text(
-                text = BELI_GLYPH,
-                color = palette.accent,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.ExtraBold,
-            )
-            AppToastKind.Loading -> CircularProgressIndicator(
-                modifier = Modifier.size(16.dp),
-                color = palette.accent,
-                strokeWidth = 2.dp,
-                trackColor = palette.accent.copy(alpha = 0.18f),
-                strokeCap = StrokeCap.Round,
-            )
-            AppToastKind.Success -> Icon(
-                Icons.Default.CheckCircle,
-                contentDescription = null,
-                tint = palette.accent,
-                modifier = Modifier.size(18.dp),
-            )
-            AppToastKind.Error -> Icon(
-                Icons.Default.ErrorOutline,
-                contentDescription = null,
-                tint = palette.accent,
-                modifier = Modifier.size(18.dp),
-            )
-            AppToastKind.Info -> Icon(
-                Icons.Outlined.Info,
-                contentDescription = null,
-                tint = palette.accent,
-                modifier = Modifier.size(18.dp),
-            )
-        }
+private fun ToastIcon(kind: AppToastKind, palette: ToastPalette) {
+    when (kind) {
+        AppToastKind.Berries -> Text(
+            text = BELI_GLYPH,
+            color = palette.accent,
+            fontSize = 18.sp,
+            fontWeight = FontWeight.ExtraBold,
+        )
+        AppToastKind.Loading -> CircularProgressIndicator(
+            modifier = Modifier.size(16.dp),
+            color = palette.accent,
+            strokeWidth = 2.dp,
+            trackColor = palette.accent.copy(alpha = 0.18f),
+            strokeCap = StrokeCap.Round,
+        )
+        AppToastKind.Success -> Icon(
+            Icons.Default.CheckCircle,
+            contentDescription = null,
+            tint = palette.accent,
+            modifier = Modifier.size(18.dp),
+        )
+        AppToastKind.Error -> Icon(
+            Icons.Default.ErrorOutline,
+            contentDescription = null,
+            tint = palette.accent,
+            modifier = Modifier.size(18.dp),
+        )
+        AppToastKind.Info -> Icon(
+            Icons.Outlined.Info,
+            contentDescription = null,
+            tint = palette.accent,
+            modifier = Modifier.size(18.dp),
+        )
     }
 }
 
@@ -417,12 +328,4 @@ fun AppToastBand(
             modifier = Modifier.fillMaxWidth(),
         )
     }
-}
-
-/** Spacer height matching [AppToastBand] so layouts can reserve room when needed. */
-internal val AppToastBandHeight = 64.dp
-
-@Composable
-internal fun AppToastBandSpacer() {
-    Box(Modifier.height(AppToastBandHeight))
 }
