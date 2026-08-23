@@ -21,6 +21,7 @@ import com.r3ap3redit.anisurgex.data.models.BffErrorResponse
 import com.r3ap3redit.anisurgex.data.models.BffMeResponse
 import com.r3ap3redit.anisurgex.data.models.BffPfpUploadResponse
 import com.r3ap3redit.anisurgex.data.models.UserProfile
+import com.r3ap3redit.anisurgex.data.models.Entitlements
 import com.r3ap3redit.anisurgex.data.models.toUserProfile
 import com.r3ap3redit.anisurgex.data.models.BffConnectReanimeRequest
 import com.r3ap3redit.anisurgex.data.models.BffConnectReanimeResponse
@@ -52,6 +53,25 @@ class BffMeService(
             }
         } catch (e: Exception) {
             println("[BffMeService] fetchMe error: ${e.message}")
+            Result.failure(e)
+        }
+    }
+
+    suspend fun fetchEntitlements(): Result<Entitlements> {
+        val stored = sessionStore.get() ?: return Result.failure(IllegalStateException("Not signed in"))
+        return try {
+            val response = httpClient.get("${AnisurgeApi.v1Base}/me/entitlements") {
+                applyAnisurgeAuth(stored)
+            }
+            if (response.status.isSuccess()) {
+                val body: Entitlements = response.body()
+                Result.success(body)
+            } else {
+                println("[BffMeService] fetchEntitlements ${response.status.value}")
+                Result.failure(Exception("Failed to load entitlements (${response.status.value})"))
+            }
+        } catch (e: Exception) {
+            println("[BffMeService] fetchEntitlements error: ${e.message}")
             Result.failure(e)
         }
     }

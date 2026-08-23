@@ -235,3 +235,17 @@ data class WatchXpResponse(
     val xpToNext: Int = 0,
     val didLevelUp: Boolean = false,
 )
+
+@Serializable
+data class Entitlements(
+    val tier: String = "free",
+    val chatCooldownSec: Int = 5,
+    val maxDownloadBatch: Int = 10,
+    val parallelDownloads: Boolean = false,
+    val canUseStickers: Boolean = false,
+    val canSendImages: Boolean = false,
+    val imageMinLevel: Int = 10,
+    val videoPfp: Boolean = false,
+    val canSetWallpaper: Boolean = false,
+    val maxStickerSlots: Int = 0,
+)
