@@ -737,16 +737,9 @@ fun LiveChatScreen(
                                 ),
                         ) {
                             if (state.error != null) {
-                                Text(
-                                    state.error ?: "",
-                                    color = AppColors.error,
-                                    fontSize = 12.sp,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = if (isDesktopChat) 4.dp else 16.dp, vertical = 8.dp)
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(AppColors.error.copy(alpha = 0.1f))
-                                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                                com.r3ap3redit.anisurgex.ui.AppToastBand(
+                                    message = state.error ?: "",
+                                    kind = com.r3ap3redit.anisurgex.ui.AppToastKind.Error,
                                 )
                             }
 

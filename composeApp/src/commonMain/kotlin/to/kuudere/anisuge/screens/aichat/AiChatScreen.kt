@@ -176,20 +176,11 @@ fun AiChatScreen(
                 exit = fadeOut(tween(200)),
             ) {
                 state.error?.let { err ->
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 4.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(Color(0xFFE50914).copy(alpha = 0.12f))
-                            .padding(horizontal = 14.dp, vertical = 10.dp)
-                    ) {
-                        Text(
-                            text = err,
-                            color = Color(0xFFFF6B6B),
-                            fontSize = 13.sp,
-                        )
-                    }
+                    com.r3ap3redit.anisurgex.ui.AppToastBand(
+                        message = err,
+                        kind = com.r3ap3redit.anisurgex.ui.AppToastKind.Error,
+                        onDismiss = viewModel::clearError,
+                    )
                 }
             }
 
