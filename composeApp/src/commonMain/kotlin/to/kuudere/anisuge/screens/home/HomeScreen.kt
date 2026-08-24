@@ -3252,135 +3252,93 @@ private fun AnisugSidebar(
         },
     )
     val allEntries = primaryEntries + socialEntries + moreEntries
-    val sidebarFocus = remember { List(allEntries.size) { FocusRequester() } }
+    val uriHandler = LocalUriHandler.current
 
-    // Floating dock — no background, pill floats over content edge
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(56.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        DraggableWindowArea(
-            modifier = Modifier
-        ) {
-            // Floating pill — transparent/frosted background
-            Row(
-                Modifier
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(Color.White.copy(alpha = 0.08f))
-                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                // Profile avatar
+    // macOS-style floating dock — cursor-proximity magnification, hover labels.
+    val dockItems = buildList {
+        add(
+            FloatingDockItem(
+                key = "profile",
+                label = strings.profile,
+                onClick = { onTabSelect(AnisugTab.Settings, SettingsTab.Profile) },
+            ) { iconSize ->
                 ProfileAvatar(
                     url = avatarUrl,
                     frameUrl = avatarFrameUrl,
                     outerFrameUrl = avatarOuterFrameUrl,
-                    avatarSize = 24.dp,
+                    avatarSize = iconSize * 1.7f,
                     showBundledTestFrame = false,
-                    modifier = Modifier
-                        .padding(horizontal = 2.dp)
-                        .clickable { onTabSelect(AnisugTab.Settings, SettingsTab.Profile) },
                     contentDescription = strings.userAvatar,
                 )
-
-                // All nav icons
-                var idx = 0
-                fun entryFocus(): Modifier {
-                    val i = idx++
-                    return Modifier.navFocusChain(i, sidebarFocus, horizontal = true)
-                }
-                (primaryEntries + socialEntries + moreEntries).forEach { entry ->
-                    SidebarIcon(
-                        icon = entry.icon,
-                        label = entry.label,
-                        isSelected = entry.selected,
-                        badgeCount = entry.badgeCount,
-                        badgeColor = entry.badgeColor,
-                        modifier = entryFocus(),
-                        onClick = entry.onClick,
+            }
+        )
+        allEntries.forEach { entry ->
+            add(
+                FloatingDockItem(
+                    key = entry.label,
+                    label = entry.label,
+                    onClick = entry.onClick,
+                    selected = entry.selected,
+                    badgeCount = entry.badgeCount,
+                    badgeColor = entry.badgeColor,
+                ) { iconSize ->
+                    Icon(
+                        entry.icon,
+                        contentDescription = entry.label,
+                        tint = if (entry.selected) AppColors.onAccent else AppColors.text.copy(alpha = 0.72f),
+                        modifier = Modifier.size(iconSize),
                     )
                 }
-
-                // Donate + Logout
-                val uriHandler = LocalUriHandler.current
-                DonateButton(onClick = { uriHandler.openUri("https://anisurge.lol/donate") })
-                LogoutButton(isLoggingOut = isLoggingOut, onLogout = onLogout)
-            }
+            )
         }
-    }
-}
-
-@Composable
-private fun SidebarIcon(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
-    isSelected: Boolean,
-    badgeCount: Int = 0,
-    badgeColor: Color = AppColors.accent,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit = {},
-) {
-    val inter = remember { MutableInteractionSource() }
-    val hovered by inter.collectIsHoveredAsState()
-    val muted = AppColors.text.copy(alpha = if (AppColors.isDark) 0.40f else 0.45f)
-    val active = AppColors.accent
-    val hover = AppColors.text.copy(alpha = 0.9f)
-    val animatedTint by animateColorAsState(
-        targetValue = when {
-            isSelected -> Color.Black
-            hovered -> Color.White
-            else -> Color.White.copy(alpha = 0.55f)
-        },
-        animationSpec = tween(durationMillis = 160),
-        label = "sidebar_tint",
-    )
-    val animatedBg by animateColorAsState(
-        targetValue = when {
-            isSelected -> Color.White
-            hovered -> AppColors.text.copy(alpha = if (AppColors.isDark) 0.12f else 0.08f)
-            else -> Color.White.copy(alpha = 0.08f)
-        },
-        animationSpec = tween(durationMillis = 160),
-        label = "sidebar_bg",
-    )
-    // Scale up slightly on hover (dock magnification effect)
-    val scale by animateFloatAsState(
-        targetValue = if (hovered) 1.12f else 1f,
-        animationSpec = tween(durationMillis = 120),
-        label = "sidebar_scale",
-    )
-    Box(
-        modifier
-            .size(44.dp)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-                translationY = if (hovered) -3f else 0f
+        add(
+            FloatingDockItem(
+                key = "donate",
+                label = "Donate",
+                onClick = { uriHandler.openUri("https://anisurge.lol/donate") },
+                tint = Color(0xFFE91E63),
+            ) { iconSize ->
+                Icon(
+                    Icons.Default.Favorite,
+                    contentDescription = "Donate",
+                    tint = Color(0xFFE91E63),
+                    modifier = Modifier.size(iconSize),
+                )
             }
-            .hoverable(inter)
-            .clip(CircleShape)
-            .background(animatedBg)
-            .tvFocusableClick(shape = CircleShape, onClick = onClick),
+        )
+        add(
+            FloatingDockItem(
+                key = "logout",
+                label = strings.logout,
+                onClick = { if (!isLoggingOut) onLogout() },
+                tint = Color(0xFFE50914),
+            ) { iconSize ->
+                if (isLoggingOut) {
+                    CircularProgressIndicator(
+                        color = Color(0xFFE50914),
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.size(iconSize),
+                    )
+                } else {
+                    Icon(
+                        Icons.AutoMirrored.Filled.ExitToApp,
+                        contentDescription = strings.logout,
+                        tint = Color(0xFFE50914),
+                        modifier = Modifier.size(iconSize),
+                    )
+                }
+            }
+        )
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 6.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            icon,
-            contentDescription = label,
-            tint = animatedTint,
-            modifier = Modifier.size(19.dp),
-        )
-        if (badgeCount > 0) {
-            Box(
-                Modifier
-                    .align(Alignment.TopEnd)
-                    .offset(x = (-5).dp, y = 5.dp)
-                    .size(6.dp)
-                    .clip(CircleShape)
-                    .background(badgeColor),
-            )
+        DraggableWindowArea(modifier = Modifier) {
+            FloatingDock(items = dockItems)
         }
     }
 }
@@ -3423,36 +3381,6 @@ private fun LogoutButton(isLoggingOut: Boolean, onLogout: () -> Unit) {
         }
     }
 }
-
-@Composable
-private fun DonateButton(onClick: () -> Unit) {
-    val inter = remember { MutableInteractionSource() }
-    val hovered by inter.collectIsHoveredAsState()
-
-    val bgColor by animateColorAsState(
-        if (hovered) Color(0xFFE91E63).copy(alpha = 0.14f) else Color.Transparent,
-        tween(160),
-        label = "donate_bg",
-    )
-
-    Box(
-        Modifier
-            .size(42.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(bgColor)
-            .hoverable(inter)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            Icons.Default.Favorite,
-            contentDescription = "Donate",
-            tint = Color(0xFFE91E63),
-            modifier = Modifier.size(18.dp),
-        )
-    }
-}
-
 
 @Composable
 private fun DownloadCountBadge(
