@@ -1852,38 +1852,40 @@ private fun FanCarousel(
                                 )
                             }
                         }
+                    }
+                }
+            }
 
-                        Spacer(Modifier.height(10.dp))
-
-                        // Page indicator pills
-                        val activeReal = realIndex(pagerState.currentPage)
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            for (i in items.indices) {
-                                val isActive = activeReal == i
-                                val dotWidth by animateDpAsState(
-                                    if (isActive) 16.dp else 5.dp,
-                                    tween(200),
-                                    label = "hero_dot_w",
-                                )
-                                val dotColor by animateColorAsState(
-                                    if (isActive) Color.White else Color.White.copy(alpha = 0.28f),
-                                    tween(200),
-                                    label = "hero_dot_c",
-                                )
-                                Box(
-                                    Modifier
-                                        .width(dotWidth)
-                                        .height(3.5.dp)
-                                        .clip(RoundedCornerShape(2.dp))
-                                        .background(dotColor),
-                                )
-                                if (i < items.size - 1) Spacer(Modifier.width(4.dp))
-                            }
-                        }
+            // Fixed page indicator — stays anchored while slides swipe
+            if (items.size > 1) {
+                val activeReal = realIndex(pagerState.currentPage)
+                Row(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 10.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    for (i in items.indices) {
+                        val isActive = activeReal == i
+                        val dotWidth by animateDpAsState(
+                            if (isActive) 16.dp else 5.dp,
+                            tween(200),
+                            label = "hero_dot_w",
+                        )
+                        val dotColor by animateColorAsState(
+                            if (isActive) Color.White else Color.White.copy(alpha = 0.28f),
+                            tween(200),
+                            label = "hero_dot_c",
+                        )
+                        Box(
+                            Modifier
+                                .width(dotWidth)
+                                .height(3.5.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(dotColor),
+                        )
+                        if (i < items.size - 1) Spacer(Modifier.width(4.dp))
                     }
                 }
             }
