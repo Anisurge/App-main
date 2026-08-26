@@ -26,6 +26,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.zIndex
@@ -736,14 +738,17 @@ fun SettingsScreen(
             val isLargeScreen = maxWidth >= 900.dp
 
             if (isLargeScreen) {
-                // Desktop: Pure Bento Dashboard Layout (no redundant sidebar or header)
+                // Desktop: Pure Bento Grid Dashboard (No sidebar!)
                 val isShopTab = selectedTab is SettingsTab.Shop
+                val isDashboard = selectedTab is SettingsTab.Profile && !uiState.showProfileAccount
+                val scrollState = rememberScrollState()
+
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(SETTINGS_SHEET)
                         .then(
-                            if (!isShopTab) Modifier.verticalScroll(rememberScrollState()) else Modifier,
+                            if (!isShopTab) Modifier.verticalScroll(scrollState) else Modifier,
                         ),
                     contentAlignment = Alignment.TopCenter,
                 ) {
@@ -751,41 +756,131 @@ fun SettingsScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .then(if (isShopTab) Modifier.fillMaxSize() else Modifier)
-                            .widthIn(max = 1100.dp)
+                            .widthIn(max = 1120.dp)
                             .padding(horizontal = 32.dp, vertical = 24.dp),
                         horizontalAlignment = Alignment.Start,
                     ) {
-                        // Back to Bento Dashboard navigation header on sub-tabs
-                        if (selectedTab !is SettingsTab.Profile) {
+                        // Desktop Header Bar
+                        if (!isDashboard) {
+                            // Sub-tab Navigation Header
+                            val currentNavItem = navItems.find { it.tab == selectedTab }
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(bottom = 20.dp),
                                 verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
-                                Button(
-                                    onClick = {
-                                        selectedTab = SettingsTab.Profile
-                                        viewModel.onTabSelected(SettingsTab.Profile)
-                                    },
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = AppColors.surfaceVariant,
-                                        contentColor = AppColors.text,
-                                    ),
-                                    shape = CircleShape,
-                                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                ) {
+                                    Button(
+                                        onClick = {
+                                            selectedTab = SettingsTab.Profile
+                                            viewModel.onTabSelected(SettingsTab.Profile)
+                                            if (uiState.showProfileAccount) {
+                                                viewModel.closeProfileAccount()
+                                            }
+                                        },
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = AppColors.surfaceVariant,
+                                            contentColor = AppColors.text,
+                                        ),
+                                        shape = CircleShape,
+                                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 9.dp),
+                                    ) {
+                                        Icon(
+                                            Icons.AutoMirrored.Filled.ArrowBack,
+                                            contentDescription = "Back",
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(
+                                            "Back to Settings",
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.Bold,
+                                        )
+                                    }
+
+                                    if (currentNavItem != null) {
+                                        Text(
+                                            currentNavItem.label,
+                                            color = AppColors.text,
+                                            fontSize = 20.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                        )
+                                    }
+                                }
+
+                                // Search button
+                                IconButton(
+                                    onClick = { showSettingsSearch = true },
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clip(CircleShape)
+                                        .background(AppColors.surfaceVariant),
                                 ) {
                                     Icon(
-                                        Icons.AutoMirrored.Filled.ArrowBack,
-                                        contentDescription = "Back",
+                                        Icons.Default.Search,
+                                        contentDescription = "Search settings",
+                                        tint = AppColors.text,
                                         modifier = Modifier.size(18.dp),
                                     )
-                                    Spacer(Modifier.width(8.dp))
+                                }
+                            }
+                        } else {
+                            // Main Bento Dashboard Header: "Settings" title + Quick Search Pill
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = 20.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Column {
                                     Text(
-                                        "Back to Settings",
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.Bold,
+                                        "Settings",
+                                        color = AppColors.text,
+                                        fontSize = 28.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        letterSpacing = (-0.5).sp,
                                     )
+                                    Text(
+                                        "Manage your account, playback, sources and preferences",
+                                        color = AppColors.textMuted,
+                                        fontSize = 13.sp,
+                                        modifier = Modifier.padding(top = 2.dp),
+                                    )
+                                }
+
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    // Quick Search Pill
+                                    Row(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(AppColors.surfaceVariant)
+                                            .border(0.5.dp, AppColors.border, RoundedCornerShape(12.dp))
+                                            .clickable { showSettingsSearch = true }
+                                            .padding(horizontal = 14.dp, vertical = 9.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        Icon(
+                                            Icons.Default.Search,
+                                            contentDescription = "Search",
+                                            tint = AppColors.textMuted,
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                        Text(
+                                            "Search settings…",
+                                            color = AppColors.textMuted,
+                                            fontSize = 13.sp,
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -880,32 +975,10 @@ fun SettingsScreen(
                 }
             }
 
-            // One top-end chrome row for large screens: search + − □ × (no overlap).
-            // Mobile list keeps search alone; window buttons only exist on desktop large layout.
+            // Mobile search overlay highlight
             val onMobileSettingsList =
                 !uiState.showProfileAccount && uiState.mobileSettingsDetailTab == null
-            if (isLargeScreen) {
-                IconButton(
-                    onClick = { showSettingsSearch = true },
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(
-                            top = 10.dp,
-                            end = if (com.r3ap3redit.anisurgex.platform.isDesktopPlatform) 120.dp else 12.dp,
-                        )
-                        .size(34.dp)
-                        .clip(CircleShape)
-                        .background(BG_HOVER)
-                        .border(0.5.dp, BORDER, CircleShape),
-                ) {
-                    Icon(
-                        Icons.Default.Search,
-                        contentDescription = "Search settings",
-                        tint = MUTED,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-            } else if (onMobileSettingsList) {
+            if (!isLargeScreen && onMobileSettingsList) {
                 IconButton(
                     onClick = { showSettingsSearch = true },
                     modifier = Modifier
@@ -1656,6 +1729,8 @@ private fun MobileSettingsList(
     onRetry: () -> Unit = {},
 ) {
     val uriHandler = LocalUriHandler.current
+    var showLogoutConfirm by remember { mutableStateOf(false) }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -1663,7 +1738,8 @@ private fun MobileSettingsList(
             .statusBarsPadding()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp)
-            .padding(top = 12.dp, bottom = 156.dp)
+            .padding(top = 12.dp, bottom = 156.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         // iOS Large Main Header: Settings
         Text(
@@ -1672,7 +1748,6 @@ private fun MobileSettingsList(
             fontSize = 32.sp,
             fontWeight = FontWeight.ExtraBold,
             letterSpacing = (-0.5).sp,
-            modifier = Modifier.padding(bottom = 8.dp),
         )
 
         // Profile Card at the Top
@@ -1680,11 +1755,10 @@ private fun MobileSettingsList(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 16.dp)
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(18.dp))
                     .background(BG_CARD)
                     .padding(20.dp),
-                contentAlignment = Alignment.Center
+                contentAlignment = Alignment.Center,
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(
@@ -1695,18 +1769,14 @@ private fun MobileSettingsList(
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text("Internet connection lost", color = MUTED, fontSize = 14.sp)
-                    TextButton(
-                        onClick = onRetry
-                    ) {
+                    TextButton(onClick = onRetry) {
                         Text("Retry", color = TEXT, fontWeight = FontWeight.Bold)
                     }
                 }
             }
         } else if (uiState.userProfile != null) {
-            // Always paint cached profile immediately — never swap the card for a spinner on re-entry.
             ProfileSummaryCard(
                 user = uiState.userProfile,
-                modifier = Modifier.padding(vertical = 16.dp),
                 onClick = onProfileClick,
                 showChevron = true,
             )
@@ -1715,23 +1785,22 @@ private fun MobileSettingsList(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(100.dp),
-                contentAlignment = Alignment.Center
+                contentAlignment = Alignment.Center,
             ) {
                 CircularProgressIndicator(color = AppColors.accent, modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
             }
-        } else {
-            Spacer(modifier = Modifier.height(16.dp))
         }
 
-        Spacer(modifier = Modifier.height(4.dp))
+        // iOS Bento Widgets Grid (Store, Berries, Servers, Playback)
+        IosSettingsBentoGrid(
+            uiState = uiState,
+            onItemClick = onItemClick,
+        )
 
-        // iOS Bento Widgets Grid (Store, Servers, Playback)
-        IosSettingsBentoGrid(onItemClick = onItemClick, modifier = Modifier.padding(vertical = 8.dp))
-
-        // Quick Controls Circle Row (Theme, Sync, Security, Storage, Status)
-        IosQuickControlsRow(onItemClick = onItemClick, modifier = Modifier.padding(vertical = 12.dp))
-
-        Spacer(modifier = Modifier.height(4.dp))
+        // Quick Controls Circle Row (Theme, Sync, Level, Storage, Status)
+        IosQuickControlsRow(
+            onItemClick = onItemClick,
+        )
 
         if (uiState.userProfile?.isPremium != true) {
             MobileSettingsItem(
@@ -1739,58 +1808,92 @@ private fun MobileSettingsList(
                 label = "Buy Premium",
                 tint = Color(0xFFFFD54F),
                 isLoading = uiState.isStartingPremiumCheckout,
-                onClick = onBuyPremium
+                onClick = onBuyPremium,
             )
-            Spacer(modifier = Modifier.height(8.dp))
         }
         PremiumBenefitsDropdown()
 
-        Spacer(modifier = Modifier.height(12.dp))
-
-        Text(
-            "Account & System",
-            color = TEXT,
-            fontSize = 17.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = (-0.3).sp,
-            modifier = Modifier.padding(bottom = 10.dp, top = 4.dp),
-        )
-
-        // Menu Items — card rows with colored badges (matches desktop)
-        navItems.forEach { item ->
-            MobileSettingsItem(
-                icon = item.icon,
-                label = item.label,
-                useBeliIcon = item.useBeliIcon,
-                tint = item.iconColor,
-                subtitle = item.detailSubtitle,
-                onClick = { onItemClick(item.tab) },
-            )
+        // ── Grouped Categorized Navigation Cards ──
+        val accountGroup = navItems.filter {
+            it.tab in listOf(SettingsTab.Shop, SettingsTab.Berries, SettingsTab.Level, SettingsTab.Sessions)
+        }
+        val playbackGroup = navItems.filter {
+            it.tab in listOf(SettingsTab.Preferences, SettingsTab.Servers, SettingsTab.Extensions, SettingsTab.Sync)
+        }
+        val appGroup = navItems.filter {
+            it.tab in listOf(SettingsTab.Appearance, SettingsTab.Storage, SettingsTab.Backup, SettingsTab.Discord)
+        }
+        val systemGroup = navItems.filter {
+            it.tab in listOf(SettingsTab.Status, SettingsTab.Notifications, SettingsTab.Developer)
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
+        if (accountGroup.isNotEmpty()) {
+            Text(
+                "Account & Rewards",
+                color = TEXT,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = (-0.3).sp,
+                modifier = Modifier.padding(start = 4.dp, top = 2.dp),
+            )
+            MobileSettingsCardGroup(items = accountGroup, onItemClick = onItemClick)
+        }
+
+        if (playbackGroup.isNotEmpty()) {
+            Text(
+                "Playback & Streaming",
+                color = TEXT,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = (-0.3).sp,
+                modifier = Modifier.padding(start = 4.dp, top = 2.dp),
+            )
+            MobileSettingsCardGroup(items = playbackGroup, onItemClick = onItemClick)
+        }
+
+        if (appGroup.isNotEmpty()) {
+            Text(
+                "Customization",
+                color = TEXT,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = (-0.3).sp,
+                modifier = Modifier.padding(start = 4.dp, top = 2.dp),
+            )
+            MobileSettingsCardGroup(items = appGroup, onItemClick = onItemClick)
+        }
+
+        if (systemGroup.isNotEmpty()) {
+            Text(
+                "System & Info",
+                color = TEXT,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = (-0.3).sp,
+                modifier = Modifier.padding(start = 4.dp, top = 2.dp),
+            )
+            MobileSettingsCardGroup(items = systemGroup, onItemClick = onItemClick)
+        }
+
         SupportAndGiveawaysSection()
-        Spacer(modifier = Modifier.height(8.dp))
 
         // Logout
         MobileSettingsItem(
             icon = Icons.AutoMirrored.Filled.ExitToApp,
             label = "Logout",
             tint = Color(0xFFE50914),
-            onClick = onLogout,
-            isLoading = isLoggingOut
+            onClick = { showLogoutConfirm = true },
+            isLoading = isLoggingOut,
         )
 
         MobileSettingsItem(
             icon = Icons.Default.Favorite,
             label = "Donate",
             tint = Color(0xFFE91E63),
-            onClick = { uriHandler.openUri("https://anisurge.lol/donate") }
+            onClick = { uriHandler.openUri("https://anisurge.lol/donate") },
         )
 
-        Spacer(modifier = Modifier.height(24.dp))
-        HorizontalDivider(thickness = 1.dp, color = BORDER)
-        Spacer(modifier = Modifier.height(16.dp))
+        HorizontalDivider(thickness = 0.5.dp, color = BORDER)
 
         // App Stats
         val displayPlatform = PlatformName
@@ -1802,40 +1905,138 @@ private fun MobileSettingsList(
         AppStatsSection(
             version = "$AppVersion+$AppBuildNumber",
             platform = displayPlatform,
-            userId = uiState.userProfile?.id ?: "Not logged in"
+            userId = uiState.userProfile?.id ?: "Not logged in",
         )
 
-        Spacer(modifier = Modifier.height(140.dp))
+        Spacer(modifier = Modifier.height(60.dp))
+    }
+
+    if (showLogoutConfirm) {
+        ConfirmDialog(
+            title = "Log Out",
+            message = "Are you sure you want to log out of Anisurge?",
+            confirmLabel = "Log Out",
+            onConfirm = {
+                showLogoutConfirm = false
+                onLogout()
+            },
+            onDismiss = { showLogoutConfirm = false },
+        )
+    }
+}
+
+@Composable
+private fun MobileSettingsCardGroup(
+    items: List<SettingsNavItem>,
+    onItemClick: (SettingsTab) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (items.isEmpty()) return
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(SETTINGS_GROUP)
+            .border(0.75.dp, SETTINGS_GROUP_BORDER, RoundedCornerShape(18.dp)),
+    ) {
+        items.forEachIndexed { index, item ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onItemClick(item.tab) }
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(item.iconColor.copy(alpha = 0.18f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (item.useBeliIcon) {
+                        Text(
+                            "฿",
+                            color = item.iconColor,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    } else {
+                        Icon(
+                            imageVector = item.icon,
+                            contentDescription = item.label,
+                            tint = item.iconColor,
+                            modifier = Modifier.size(19.dp),
+                        )
+                    }
+                }
+
+                Spacer(Modifier.width(12.dp))
+
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        item.label,
+                        color = TEXT,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    if (!item.detailSubtitle.isNullOrBlank()) {
+                        Text(
+                            item.detailSubtitle,
+                            color = MUTED,
+                            fontSize = 11.5.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 1.dp),
+                        )
+                    }
+                }
+
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = MUTED.copy(alpha = 0.7f),
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+
+            if (index < items.lastIndex) {
+                HorizontalDivider(
+                    thickness = 0.5.dp,
+                    color = Color.White.copy(alpha = 0.06f),
+                    modifier = Modifier.padding(start = 60.dp, end = 12.dp),
+                )
+            }
+        }
     }
 }
 
 // ── iOS Bento Grid Widgets (Inspired by iOS Widget Grid UI) ────────────────
 @Composable
 private fun IosSettingsBentoGrid(
+    uiState: SettingsUiState,
     onItemClick: (SettingsTab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val user = uiState.userProfile
     Row(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        // Left Column: Tall Featured Bento Widget (Store & Cosmetics - Vibrant Lime/Emerald)
+        // Left Column: Tall Featured Bento Widget (Store & Cosmetics)
         Box(
             modifier = Modifier
                 .weight(1f)
-                .height(216.dp)
-                .clip(RoundedCornerShape(26.dp))
+                .height(200.dp)
+                .clip(RoundedCornerShape(24.dp))
                 .background(
                     Brush.verticalGradient(
-                        listOf(
-                            Color(0xFFA3E635),
-                            Color(0xFF10B981),
-                        ),
+                        listOf(Color(0xFF7C3AED), Color(0xFF4338CA))
                     ),
                 )
-                .border(1.dp, Color.White.copy(alpha = 0.3f), RoundedCornerShape(26.dp))
+                .border(0.75.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(24.dp))
                 .clickable { onItemClick(SettingsTab.Shop) }
-                .padding(18.dp),
+                .padding(16.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1844,9 +2045,9 @@ private fun IosSettingsBentoGrid(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(42.dp)
+                        .size(38.dp)
                         .clip(CircleShape)
-                        .background(Color.Black.copy(alpha = 0.2f)),
+                        .background(Color.White.copy(alpha = 0.18f)),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -1859,16 +2060,16 @@ private fun IosSettingsBentoGrid(
 
                 Box(
                     modifier = Modifier
-                        .size(32.dp)
+                        .size(28.dp)
                         .clip(CircleShape)
-                        .background(Color.Black.copy(alpha = 0.15f)),
+                        .background(Color.White.copy(alpha = 0.15f)),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         Icons.AutoMirrored.Filled.KeyboardArrowRight,
                         contentDescription = null,
                         tint = Color.White,
-                        modifier = Modifier.size(18.dp),
+                        modifier = Modifier.size(16.dp),
                     )
                 }
             }
@@ -1878,17 +2079,17 @@ private fun IosSettingsBentoGrid(
             ) {
                 Text(
                     "Store &\nCosmetics",
-                    color = Color.Black,
-                    fontSize = 18.sp,
+                    color = Color.White,
+                    fontSize = 17.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    lineHeight = 22.sp,
+                    lineHeight = 21.sp,
                     letterSpacing = (-0.3).sp,
                 )
                 Text(
                     "Frames & APNGs",
-                    color = Color.Black.copy(alpha = 0.75f),
+                    color = Color.White.copy(alpha = 0.75f),
                     fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.Medium,
                     modifier = Modifier.padding(top = 2.dp),
                 )
             }
@@ -1898,26 +2099,23 @@ private fun IosSettingsBentoGrid(
         Column(
             modifier = Modifier
                 .weight(1f)
-                .height(216.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .height(200.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            // Top Right: Sources & Servers (Golden Lime Yellow)
+            // Top Right: Berries & Rewards
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
-                    .clip(RoundedCornerShape(22.dp))
+                    .clip(RoundedCornerShape(20.dp))
                     .background(
                         Brush.linearGradient(
-                            listOf(
-                                Color(0xFFEAB308),
-                                Color(0xFF84CC16),
-                            ),
+                            listOf(Color(0xFFF59E0B), Color(0xFFD97706))
                         ),
                     )
-                    .border(1.dp, Color.White.copy(alpha = 0.3f), RoundedCornerShape(22.dp))
-                    .clickable { onItemClick(SettingsTab.Servers) }
-                    .padding(14.dp),
+                    .border(0.75.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(20.dp))
+                    .clickable { onItemClick(SettingsTab.Berries) }
+                    .padding(12.dp),
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -1926,23 +2124,23 @@ private fun IosSettingsBentoGrid(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(34.dp)
+                            .size(30.dp)
                             .clip(CircleShape)
-                            .background(Color.Black.copy(alpha = 0.2f)),
+                            .background(Color.White.copy(alpha = 0.22f)),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(
-                            Icons.Default.Dns,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(16.dp),
+                        Text(
+                            "฿",
+                            color = Color.White,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
                         )
                     }
 
                     Icon(
                         Icons.AutoMirrored.Filled.KeyboardArrowRight,
                         contentDescription = null,
-                        tint = Color.Black.copy(alpha = 0.8f),
+                        tint = Color.White.copy(alpha = 0.85f),
                         modifier = Modifier.size(16.dp),
                     )
                 }
@@ -1951,37 +2149,34 @@ private fun IosSettingsBentoGrid(
                     modifier = Modifier.align(Alignment.BottomStart),
                 ) {
                     Text(
-                        "Sources & Servers",
-                        color = Color.Black,
+                        "Berries & Rewards",
+                        color = Color.White,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.ExtraBold,
                     )
                     Text(
-                        "Suzu, Pahe & Anitaku",
-                        color = Color.Black.copy(alpha = 0.7f),
+                        "฿ ${user?.coins ?: 0} • Claim Daily",
+                        color = Color.White.copy(alpha = 0.85f),
                         fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                     )
                 }
             }
 
-            // Bottom Right: Playback & Audio (Sky Blue Gradient)
+            // Bottom Right: Playback & Servers
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
-                    .clip(RoundedCornerShape(22.dp))
+                    .clip(RoundedCornerShape(20.dp))
                     .background(
                         Brush.linearGradient(
-                            listOf(
-                                Color(0xFF38BDF8),
-                                Color(0xFF6366F1),
-                            ),
+                            listOf(Color(0xFF3B82F6), Color(0xFF6366F1))
                         ),
                     )
-                    .border(1.dp, Color.White.copy(alpha = 0.3f), RoundedCornerShape(22.dp))
+                    .border(0.75.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(20.dp))
                     .clickable { onItemClick(SettingsTab.Preferences) }
-                    .padding(14.dp),
+                    .padding(12.dp),
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -1990,23 +2185,23 @@ private fun IosSettingsBentoGrid(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(34.dp)
+                            .size(30.dp)
                             .clip(CircleShape)
-                            .background(Color.Black.copy(alpha = 0.2f)),
+                            .background(Color.White.copy(alpha = 0.20f)),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
                             Icons.Default.PlayArrow,
                             contentDescription = null,
                             tint = Color.White,
-                            modifier = Modifier.size(16.dp),
+                            modifier = Modifier.size(17.dp),
                         )
                     }
 
                     Icon(
                         Icons.AutoMirrored.Filled.KeyboardArrowRight,
                         contentDescription = null,
-                        tint = Color.White.copy(alpha = 0.8f),
+                        tint = Color.White.copy(alpha = 0.85f),
                         modifier = Modifier.size(16.dp),
                     )
                 }
@@ -2018,11 +2213,10 @@ private fun IosSettingsBentoGrid(
                         "Playback & Audio",
                         color = Color.White,
                         fontSize = 13.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        fontWeight = FontWeight.ExtraBold,
                     )
                     Text(
-                        "Auto-skip & subs",
+                        "Auto-skip, subs & speed",
                         color = Color.White.copy(alpha = 0.85f),
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Medium,
@@ -2033,7 +2227,7 @@ private fun IosSettingsBentoGrid(
     }
 }
 
-// ── Quick Controls Circle Row (Matches "Discover" row in inspiration UI) ──────
+// ── Quick Controls Circle Row ────────────────────────────────────────────────
 @Composable
 private fun IosQuickControlsRow(
     onItemClick: (SettingsTab) -> Unit,
@@ -2043,7 +2237,7 @@ private fun IosQuickControlsRow(
         listOf(
             Triple(SettingsTab.Appearance, "Theme", Pair(Icons.Default.Visibility, Color(0xFFA855F7))),
             Triple(SettingsTab.Sync, "Sync", Pair(Icons.Default.Sync, Color(0xFFEC4899))),
-            Triple(SettingsTab.Security, "Security", Pair(Icons.Default.Security, Color(0xFFEF4444))),
+            Triple(SettingsTab.Level, "Level", Pair(Icons.Default.EmojiEvents, Color(0xFFEAB308))),
             Triple(SettingsTab.Storage, "Storage", Pair(Icons.Default.Storage, Color(0xFF10B981))),
             Triple(SettingsTab.Status, "Status", Pair(Icons.Default.Info, Color(0xFF3B82F6))),
         )
@@ -2053,22 +2247,16 @@ private fun IosQuickControlsRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(bottom = 12.dp),
+                .padding(bottom = 10.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 "Quick Controls",
                 color = TEXT,
-                fontSize = 17.sp,
+                fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = (-0.3).sp,
-            )
-            Text(
-                "See all",
-                color = AppColors.accent,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
             )
         }
 
@@ -2081,20 +2269,23 @@ private fun IosQuickControlsRow(
                 val (icon, bgTint) = iconInfo
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.clickable { onItemClick(tab) },
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable { onItemClick(tab) }
+                        .padding(horizontal = 4.dp, vertical = 2.dp),
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(54.dp)
+                            .size(50.dp)
                             .clip(CircleShape)
-                            .background(bgTint)
-                            .border(1.dp, Color.White.copy(alpha = 0.25f), CircleShape),
+                            .background(bgTint.copy(alpha = 0.20f))
+                            .border(0.75.dp, bgTint.copy(alpha = 0.50f), CircleShape),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
                             icon,
                             contentDescription = label,
-                            tint = Color.White,
+                            tint = bgTint,
                             modifier = Modifier.size(22.dp),
                         )
                     }
