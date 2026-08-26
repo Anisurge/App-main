@@ -19,7 +19,6 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-import com.r3ap3redit.anisurgex.screens.search.SearchViewModel
 import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.ui.AnimeCard
 import com.r3ap3redit.anisurgex.ui.OfflineState
@@ -27,17 +26,12 @@ import com.r3ap3redit.anisurgex.ui.OfflineState
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NewOnAppScreen(
-    viewModel: SearchViewModel,
+    viewModel: NewOnAppViewModel,
     onAnimeClick: (String) -> Unit,
     onBack: () -> Unit,
 ) {
     val state by viewModel.uiState.collectAsState()
     val scrollState = rememberLazyGridState()
-
-    LaunchedEffect(Unit) {
-        // "New on App" is effectively the catalog sorted by Latest in this codebase.
-        viewModel.applyPreset(keyword = "", selectedSort = "Latest")
-    }
 
     LaunchedEffect(scrollState) {
         snapshotFlow { scrollState.layoutInfo.visibleItemsInfo.lastOrNull()?.index }
@@ -46,7 +40,7 @@ fun NewOnAppScreen(
             .collectLatest { lastVisibleIndex ->
                 val total = scrollState.layoutInfo.totalItemsCount
                 if (total > 0 && lastVisibleIndex >= total - 6) {
-                    viewModel.search(loadMore = true)
+                    viewModel.loadMore()
                 }
             }
     }
@@ -88,7 +82,7 @@ fun NewOnAppScreen(
 
             val showOffline = state.isOffline && state.results.isEmpty()
             if (showOffline) {
-                OfflineState(onRetry = { viewModel.search() }, isLoading = state.isLoading)
+                OfflineState(onRetry = { viewModel.refresh() }, isLoading = state.isLoading)
                 return@BoxWithConstraints
             }
 
@@ -128,7 +122,7 @@ fun NewOnAppScreen(
                                 Text("Nothing to show yet.", color = Color.White.copy(alpha = 0.7f))
                                 Spacer(Modifier.height(12.dp))
                                 Button(
-                                    onClick = { viewModel.search() },
+                                    onClick = { viewModel.refresh() },
                                     colors = ButtonDefaults.buttonColors(containerColor = AppColors.accent),
                                 ) {
                                     Text("Retry")

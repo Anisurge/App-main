@@ -229,6 +229,10 @@ object AppComponent {
         com.r3ap3redit.anisurgex.data.services.LatestService(sessionStore, httpClient)
     }
 
+    val newOnAppService: com.r3ap3redit.anisurgex.data.services.NewOnAppService by lazy {
+        com.r3ap3redit.anisurgex.data.services.NewOnAppService(httpClient)
+    }
+
     val updateService: com.r3ap3redit.anisurgex.data.services.UpdateService by lazy {
         com.r3ap3redit.anisurgex.data.services.UpdateService(httpClient)
     }

@@ -85,6 +85,7 @@ import com.r3ap3redit.anisurgex.screens.settings.layout.LayoutEditorScreen
 import com.r3ap3redit.anisurgex.screens.latest.LatestEpisodesScreen
 import com.r3ap3redit.anisurgex.screens.latest.LatestViewModel
 import com.r3ap3redit.anisurgex.screens.newonapp.NewOnAppScreen
+import com.r3ap3redit.anisurgex.screens.newonapp.NewOnAppViewModel
 import com.r3ap3redit.anisurgex.screens.tv.TvAppShell
 import com.r3ap3redit.anisurgex.theme.AnisugTheme
 import com.r3ap3redit.anisurgex.theme.AppColors
@@ -340,6 +341,7 @@ fun App(
             )
         }
         val latestVm = remember { LatestViewModel(AppComponent.latestService) }
+        val newOnAppVm = remember { NewOnAppViewModel(AppComponent.newOnAppService) }
         val updateVm = remember { UpdateViewModel(AppComponent.updateService) }
         val liveChatVm = remember {
             LiveChatViewModel(
@@ -899,7 +901,7 @@ fun App(
 
                     composable(Screen.NewOnApp.route) {
                         NewOnAppScreen(
-                            viewModel = searchVm,
+                            viewModel = newOnAppVm,
                             onAnimeClick = { animeId -> navController.navigate(Screen.Info(animeId).route) },
                             onBack = { navController.popBackStack() }
                         )
