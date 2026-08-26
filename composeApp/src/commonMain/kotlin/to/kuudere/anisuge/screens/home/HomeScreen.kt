@@ -431,46 +431,48 @@ fun HomeScreen(
                         }
                     }
 
-                    // Soft Bottom Gradient Scrim so content glides smoothly behind dock
-                    Box(
-                        Modifier
-                            .align(Alignment.BottomCenter)
-                            .fillMaxWidth()
-                            .height(110.dp)
-                            .background(
-                                Brush.verticalGradient(
-                                    0f to Color.Transparent,
-                                    1f to AppColors.background.copy(alpha = 0.88f),
+                    if (!showDesktopLiveChat) {
+                        // Soft Bottom Gradient Scrim so content glides smoothly behind dock
+                        Box(
+                            Modifier
+                                .align(Alignment.BottomCenter)
+                                .fillMaxWidth()
+                                .height(110.dp)
+                                .background(
+                                    Brush.verticalGradient(
+                                        0f to Color.Transparent,
+                                        1f to AppColors.background.copy(alpha = 0.88f),
+                                    )
                                 )
-                            )
-                    )
-
-                    // Floating Glass Dock
-                    Box(
-                        Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(bottom = 14.dp)
-                    ) {
-                        AnisugSidebar(
-                            avatarUrl = homeState.userProfile?.effectiveAvatar,
-                            avatarFrameUrl = homeState.userProfile?.equippedFrameUrl,
-                            avatarOuterFrameUrl = homeState.userProfile?.equippedOuterFrameUrl,
-                            selectedTab = currentTab,
-                            isLiveChatSelected = showDesktopLiveChat,
-                            isLoggingOut = homeState.isLoggingOut,
-                            onTabSelect = { tab, nested ->
-                                showDesktopLiveChat = false
-                                switchTab(tab, nested)
-                            },
-                            onLiveChatClick = { showDesktopLiveChat = true },
-                            onAnnouncementsClick = onAnnouncementsClick,
-                            onGamesClick = onGamesClick,
-                            onAiChatClick = onAiChatClick,
-                            onW2gClick = onW2gClick,
-                            chatUnreadCount = chatUnreadCount,
-                            announcementUnreadCount = announcementUnreadCount,
-                            onLogout = { showLogoutConfirm = true },
                         )
+
+                        // Floating Glass Dock
+                        Box(
+                            Modifier
+                                .align(Alignment.BottomCenter)
+                                .padding(bottom = 14.dp)
+                        ) {
+                            AnisugSidebar(
+                                avatarUrl = homeState.userProfile?.effectiveAvatar,
+                                avatarFrameUrl = homeState.userProfile?.equippedFrameUrl,
+                                avatarOuterFrameUrl = homeState.userProfile?.equippedOuterFrameUrl,
+                                selectedTab = currentTab,
+                                isLiveChatSelected = showDesktopLiveChat,
+                                isLoggingOut = homeState.isLoggingOut,
+                                onTabSelect = { tab, nested ->
+                                    showDesktopLiveChat = false
+                                    switchTab(tab, nested)
+                                },
+                                onLiveChatClick = { showDesktopLiveChat = true },
+                                onAnnouncementsClick = onAnnouncementsClick,
+                                onGamesClick = onGamesClick,
+                                onAiChatClick = onAiChatClick,
+                                onW2gClick = onW2gClick,
+                                chatUnreadCount = chatUnreadCount,
+                                announcementUnreadCount = announcementUnreadCount,
+                                onLogout = { showLogoutConfirm = true },
+                            )
+                        }
                     }
                 }
             } else {

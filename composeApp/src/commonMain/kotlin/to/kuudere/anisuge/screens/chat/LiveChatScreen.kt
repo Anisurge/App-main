@@ -2418,9 +2418,7 @@ private fun ChatMessageRow(
                 contentAlignment = if (isMine) Alignment.CenterEnd else Alignment.CenterStart,
             ) {
                 QuickActionBar(
-                    // If reactions already exist, the '+' button in reaction row handles adding more.
-                    // Don't show React icon in QuickActionBar to avoid double UI.
-                    onReact = if (onReact != null && message.reactions.isEmpty()) ({ showMessageMenu = true }) else null,
+                    onReact = if (onOpenReactionPicker != null) onOpenReactionPicker else if (onReact != null) ({ showMessageMenu = true }) else null,
                     onReply = onReply,
                     onOptions = { showMessageMenu = true },
                 )
@@ -2441,6 +2439,13 @@ private fun ModernMessageActionSheet(
 ) {
     val mobileSheet = !isDesktopPlatform
     val sheetMax = if (mobileSheet) 380.dp else 340.dp
+    val settingsStore = com.r3ap3redit.anisurgex.AppComponent.settingsStore
+    val customReactions by settingsStore.chatCustomReactionsFlow.collectAsState(initial = emptyList())
+    val reactionEmojis = remember(customReactions) {
+        if (customReactions.isNotEmpty()) customReactions.take(8)
+        else com.r3ap3redit.anisurgex.data.models.DEFAULT_CHAT_REACTIONS
+    }
+
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
@@ -2481,7 +2486,7 @@ private fun ModernMessageActionSheet(
                         horizontalArrangement = Arrangement.SpaceEvenly,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        CHAT_REACTION_EMOJIS.forEach { emoji ->
+                        reactionEmojis.forEach { emoji ->
                             val inter = remember { MutableInteractionSource() }
                             val hov by inter.collectIsHoveredAsState()
                             Box(
@@ -2489,7 +2494,7 @@ private fun ModernMessageActionSheet(
                                     .size(40.dp)
                                     .clip(CircleShape)
                                     .background(
-                                        if (hov) Color.White.copy(alpha = 0.10f)
+                                        if (hov) Color.White.copy(alpha = 0.12f)
                                         else Color.Transparent
                                     )
                                     .hoverable(inter)
@@ -2499,7 +2504,7 @@ private fun ModernMessageActionSheet(
                                     },
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Text(emoji, fontSize = 24.sp)
+                                Text(emoji, fontSize = if (emoji.length > 2) 14.sp else 24.sp)
                             }
                         }
                         if (onOpenReactionPicker != null) {
@@ -2724,59 +2729,30 @@ private fun ChatReactionRow(
             }
         }
 
-        // + pill — inline picker (only shows remaining emojis not yet used)
-        if (onAdd != null && reactions.size < CHAT_REACTION_EMOJIS.size) {
-            Box {
-                Box(
-                    modifier = Modifier
-                        .size(30.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xFF242430).copy(alpha = 0.92f))
-                        .border(0.5.dp, Color.White.copy(alpha = 0.14f), CircleShape)
-                        .clickable { showInlinePicker = !showInlinePicker },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        if (showInlinePicker) Icons.Default.Close else Icons.Default.AddReaction,
-                        contentDescription = "Add reaction",
-                        tint = if (showInlinePicker) AppColors.accent else Color.White.copy(alpha = 0.55f),
-                        modifier = Modifier.size(16.dp),
+        // + pill — add more reactions
+        if (onAdd != null) {
+            val interactionSource = remember { MutableInteractionSource() }
+            val isHovered by interactionSource.collectIsHoveredAsState()
+            Box(
+                modifier = Modifier
+                    .size(30.dp)
+                    .clip(CircleShape)
+                    .background(if (isHovered) Color(0xFF323246) else Color(0xFF242430).copy(alpha = 0.92f))
+                    .border(
+                        0.5.dp,
+                        if (isHovered) AppColors.accent.copy(alpha = 0.6f) else Color.White.copy(alpha = 0.14f),
+                        CircleShape
                     )
-                }
-                if (showInlinePicker) {
-                    val alreadyReacted = reactions.map { it.emoji }.toSet()
-                    val remaining = CHAT_REACTION_EMOJIS.filter { it !in alreadyReacted }
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .absoluteOffset(y = (-40).dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(Color(0xFF1A1A26))
-                            .border(0.5.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(16.dp))
-                            .padding(8.dp),
-                    ) {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            remaining.forEach { emoji ->
-                                Box(
-                                    modifier = Modifier
-                                        .size(36.dp)
-                                        .clip(CircleShape)
-                                        .background(Color.White.copy(alpha = 0.06f))
-                                        .clickable {
-                                            onToggle(emoji)
-                                            showInlinePicker = false
-                                        },
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(emoji, fontSize = 18.sp)
-                                }
-                            }
-                        }
-                    }
-                }
+                    .hoverable(interactionSource)
+                    .clickable { onAdd() },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Default.AddReaction,
+                    contentDescription = "Add reaction",
+                    tint = if (isHovered) AppColors.accent else Color.White.copy(alpha = 0.70f),
+                    modifier = Modifier.size(16.dp),
+                )
             }
         }
     }
