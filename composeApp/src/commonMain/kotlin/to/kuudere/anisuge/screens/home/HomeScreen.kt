@@ -376,76 +376,103 @@ fun HomeScreen(
 
         Column(Modifier.fillMaxSize()) {
             if (isDesktop) {
-                Box(Modifier.weight(1f).fillMaxWidth()) {
-                    if (showDesktopLiveChat) {
-                        LiveChatScreen(
-                            viewModel = liveChatViewModel,
-                            onBack = { showDesktopLiveChat = false },
-                            onSignIn = onLiveChatSignIn,
-                            onAction = onChatAction,
-                            announcementUnreadCount = announcementUnreadCount,
-                            onAnnouncementsClick = onAnnouncementsClick,
-                            onExit = onExit,
-                        )
-                    } else {
-                        // Short fade only — scale + 220ms dual anims felt clanky under Haze.
-                        AnimatedContent(
-                            targetState = currentTab,
-                            transitionSpec = {
-                                fadeIn(tween(90)) togetherWith fadeOut(tween(70))
-                            },
-                            label = "desktop_tab",
-                        ) { tab ->
-                            TabContent(
-                                tab = tab,
-                                homeState = homeState,
-                                homeViewModel = homeViewModel,
-                                searchViewModel = searchViewModel,
-                                watchlistViewModel = watchlistViewModel,
-                                scheduleViewModel = scheduleViewModel,
-                                settingsViewModel = settingsViewModel,
-                                onAnimeClick = onAnimeClick,
-                                onWatchClick = onWatchClick,
-                                onWatchOffline = onWatchOffline,
-                                onLogout = { showLogoutConfirm = true },
-                                onViewContinueWatchingMore = onViewContinueWatchingMore,
-                                onWatchlistClick = { showWatchlistFor = it },
-                                onViewLatestEpisodesMore = onViewLatestEpisodesMore,
-                                onViewNewOnAppMore = onViewNewOnAppMore,
-                                onSearchLatest = {
-                                    searchViewModel.onSortChange("Latest")
-                                    searchViewModel.search()
-                                    prevTabIndex = AnisugTab.entries.indexOf(currentTab)
-                                    currentTab = AnisugTab.Search
-                                },
+                Box(Modifier.fillMaxSize()) {
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .hazeSource(state = hazeState)
+                    ) {
+                        if (showDesktopLiveChat) {
+                            LiveChatScreen(
+                                viewModel = liveChatViewModel,
+                                onBack = { showDesktopLiveChat = false },
+                                onSignIn = onLiveChatSignIn,
+                                onAction = onChatAction,
+                                announcementUnreadCount = announcementUnreadCount,
+                                onAnnouncementsClick = onAnnouncementsClick,
                                 onExit = onExit,
-                                onOpenLayoutEditor = onOpenLayoutEditor,
-                                initialSettingsTab = initialSettingsTab,
                             )
+                        } else {
+                            // Short fade only — scale + 220ms dual anims felt clanky under Haze.
+                            AnimatedContent(
+                                targetState = currentTab,
+                                transitionSpec = {
+                                    fadeIn(tween(90)) togetherWith fadeOut(tween(70))
+                                },
+                                label = "desktop_tab",
+                            ) { tab ->
+                                TabContent(
+                                    tab = tab,
+                                    homeState = homeState,
+                                    homeViewModel = homeViewModel,
+                                    searchViewModel = searchViewModel,
+                                    watchlistViewModel = watchlistViewModel,
+                                    scheduleViewModel = scheduleViewModel,
+                                    settingsViewModel = settingsViewModel,
+                                    onAnimeClick = onAnimeClick,
+                                    onWatchClick = onWatchClick,
+                                    onWatchOffline = onWatchOffline,
+                                    onLogout = { showLogoutConfirm = true },
+                                    onViewContinueWatchingMore = onViewContinueWatchingMore,
+                                    onWatchlistClick = { showWatchlistFor = it },
+                                    onViewLatestEpisodesMore = onViewLatestEpisodesMore,
+                                    onViewNewOnAppMore = onViewNewOnAppMore,
+                                    onSearchLatest = {
+                                        searchViewModel.onSortChange("Latest")
+                                        searchViewModel.search()
+                                        prevTabIndex = AnisugTab.entries.indexOf(currentTab)
+                                        currentTab = AnisugTab.Search
+                                    },
+                                    onExit = onExit,
+                                    onOpenLayoutEditor = onOpenLayoutEditor,
+                                    initialSettingsTab = initialSettingsTab,
+                                )
+                            }
                         }
                     }
+
+                    // Soft Bottom Gradient Scrim so content glides smoothly behind dock
+                    Box(
+                        Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .height(110.dp)
+                            .background(
+                                Brush.verticalGradient(
+                                    0f to Color.Transparent,
+                                    1f to AppColors.background.copy(alpha = 0.88f),
+                                )
+                            )
+                    )
+
+                    // Floating Glass Dock
+                    Box(
+                        Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = 14.dp)
+                    ) {
+                        AnisugSidebar(
+                            avatarUrl = homeState.userProfile?.effectiveAvatar,
+                            avatarFrameUrl = homeState.userProfile?.equippedFrameUrl,
+                            avatarOuterFrameUrl = homeState.userProfile?.equippedOuterFrameUrl,
+                            selectedTab = currentTab,
+                            isLiveChatSelected = showDesktopLiveChat,
+                            isLoggingOut = homeState.isLoggingOut,
+                            onTabSelect = { tab, nested ->
+                                showDesktopLiveChat = false
+                                switchTab(tab, nested)
+                            },
+                            onLiveChatClick = { showDesktopLiveChat = true },
+                            onAnnouncementsClick = onAnnouncementsClick,
+                            onGamesClick = onGamesClick,
+                            onAiChatClick = onAiChatClick,
+                            onW2gClick = onW2gClick,
+                            chatUnreadCount = chatUnreadCount,
+                            announcementUnreadCount = announcementUnreadCount,
+                            onLogout = { showLogoutConfirm = true },
+                        )
+                    }
                 }
-                // Bottom dock
-                AnisugSidebar(
-                    avatarUrl = homeState.userProfile?.effectiveAvatar,
-                    avatarFrameUrl = homeState.userProfile?.equippedFrameUrl,
-                    avatarOuterFrameUrl = homeState.userProfile?.equippedOuterFrameUrl,
-                    selectedTab = currentTab,
-                    isLiveChatSelected = showDesktopLiveChat,
-                    isLoggingOut = homeState.isLoggingOut,
-                    onTabSelect = { tab, nested ->
-                        showDesktopLiveChat = false
-                        switchTab(tab, nested)
-                    },
-                    onLiveChatClick = { showDesktopLiveChat = true },
-                    onAnnouncementsClick = onAnnouncementsClick,
-                    onGamesClick = onGamesClick,
-                    onAiChatClick = onAiChatClick,
-                    onW2gClick = onW2gClick,
-                    chatUnreadCount = chatUnreadCount,
-                    announcementUnreadCount = announcementUnreadCount,
-                    onLogout = { showLogoutConfirm = true },
-                )
             } else {
                 // Mobile: Glass layout with overlapping bars
                 val density = LocalDensity.current
@@ -910,7 +937,7 @@ private fun HomeContent(
                     }
                 }
 
-                Spacer(Modifier.height(if (isDesktopPlatform) 56.dp else 156.dp))
+                Spacer(Modifier.height(if (isDesktopPlatform) 110.dp else 160.dp))
             }
         }
     }
@@ -3287,7 +3314,7 @@ private fun AnisugSidebar(
                     Icon(
                         entry.icon,
                         contentDescription = entry.label,
-                        tint = if (entry.selected) AppColors.onAccent else AppColors.text.copy(alpha = 0.72f),
+                        tint = if (entry.selected) Color.Black else AppColors.text.copy(alpha = 0.72f),
                         modifier = Modifier.size(iconSize),
                     )
                 }
