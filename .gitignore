@@ -22,7 +22,7 @@
 #api.md
 AniSurge/
 # Local service clones (own git repos — never commit into App)
-services/
+/services/
 # Legacy sibling path (pre-move)
 /anisurge-extensions/
 anisurge-extensions/
