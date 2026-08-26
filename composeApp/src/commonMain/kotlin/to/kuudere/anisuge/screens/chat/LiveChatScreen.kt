@@ -152,6 +152,7 @@ import com.r3ap3redit.anisurgex.data.models.ChatAnimeCard
 import com.r3ap3redit.anisurgex.data.models.ChatExtensionShare
 import com.r3ap3redit.anisurgex.data.models.ChatImageAttachment
 import com.r3ap3redit.anisurgex.data.models.CHAT_REACTION_EMOJIS
+import com.r3ap3redit.anisurgex.data.models.DEFAULT_CHAT_REACTIONS
 import com.r3ap3redit.anisurgex.data.models.ChatMessage
 import com.r3ap3redit.anisurgex.data.models.ChatTypingUser
 import com.r3ap3redit.anisurgex.data.models.ChatPinnedMessage
@@ -162,6 +163,8 @@ import com.r3ap3redit.anisurgex.ui.ChatUsernameLabel
 import com.r3ap3redit.anisurgex.ui.ChatDecoratedAvatar
 import com.r3ap3redit.anisurgex.ui.StickerInline
 import com.r3ap3redit.anisurgex.ui.StickerPickerDialog
+import com.r3ap3redit.anisurgex.ui.ChatMediaPickerDialog
+import com.r3ap3redit.anisurgex.ui.ChatMediaPickerTab
 import com.r3ap3redit.anisurgex.ui.chatAccentColor
 import com.r3ap3redit.anisurgex.platform.copyToClipboard
 import com.r3ap3redit.anisurgex.platform.rememberChatImagePicker
@@ -223,7 +226,10 @@ fun LiveChatScreen(
     val listState = rememberLazyListState()
     var didInitialScroll by remember { mutableStateOf(false) }
     var messageCountBeforeOlder by remember { mutableIntStateOf(0) }
-    var stickerPickerOpen by remember { mutableStateOf(false) }
+    var mediaPickerOpen by remember { mutableStateOf(false) }
+    var mediaPickerInitialTab by remember { mutableStateOf(ChatMediaPickerTab.EMOJIS) }
+    var mediaPickerIsReaction by remember { mutableStateOf(false) }
+    var reactionTargetMessageId by remember { mutableStateOf<String?>(null) }
     var previewChatImage by remember { mutableStateOf<ChatImageAttachment?>(null) }
     var highlightMessageId by remember { mutableStateOf<String?>(null) }
     /** Local jump target when user taps a reply quote (not a deep-link). */
@@ -530,20 +536,38 @@ fun LiveChatScreen(
         )
     }
 
-    if (stickerPickerOpen) {
-        StickerPickerDialog(
+    if (mediaPickerOpen) {
+        ChatMediaPickerDialog(
+            initialTab = mediaPickerInitialTab,
+            isReactionPicker = mediaPickerIsReaction,
             stickers = state.stickers,
-            isLoading = state.isLoadingStickers,
-            error = state.stickerError,
+            isLoadingStickers = state.isLoadingStickers,
+            stickerError = state.stickerError,
             coins = state.stickerCoins,
             isPremium = state.isPremium,
             purchasingStickerId = state.purchasingStickerId,
-            onRefresh = { viewModel.loadStickers(force = true) },
-            onDismiss = { stickerPickerOpen = false },
-            onPurchase = viewModel::purchaseSticker,
-            onSelect = { sticker ->
-                stickerPickerOpen = false
+            onRefreshStickers = { viewModel.loadStickers(force = true) },
+            onDismiss = {
+                mediaPickerOpen = false
+                mediaPickerIsReaction = false
+                reactionTargetMessageId = null
+            },
+            onPurchaseSticker = viewModel::purchaseSticker,
+            onSelectSticker = { sticker ->
+                mediaPickerOpen = false
                 viewModel.sendSticker(sticker)
+            },
+            onSelectEmoji = { emoji ->
+                if (mediaPickerIsReaction) {
+                    reactionTargetMessageId?.let { msgId ->
+                        viewModel.toggleReaction(msgId, emoji)
+                    }
+                    mediaPickerOpen = false
+                    mediaPickerIsReaction = false
+                    reactionTargetMessageId = null
+                } else {
+                    viewModel.appendDraftEmoji(emoji)
+                }
             },
         )
     }

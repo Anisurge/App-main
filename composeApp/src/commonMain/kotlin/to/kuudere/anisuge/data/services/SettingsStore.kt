@@ -92,6 +92,9 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
          */
         val CHAT_WALLPAPER_PRESET_KEY = stringPreferencesKey("chat_wallpaper_preset")
         val CHAT_WALLPAPER_URL_KEY = stringPreferencesKey("chat_wallpaper_url")
+        val CHAT_CUSTOM_REACTIONS_KEY = stringPreferencesKey("chat_custom_reactions_v1")
+        val CHAT_FAVORITE_EMOJIS_KEY = stringPreferencesKey("chat_favorite_emojis_v1")
+        val CHAT_RECENT_EMOJIS_KEY = stringPreferencesKey("chat_recent_emojis_v1")
         val SKIP_EXTERNAL_PLAYER_HINT_KEY = booleanPreferencesKey("skip_external_player_hint")
         val LAST_EXTERNAL_PLAYER_ID_KEY = stringPreferencesKey("last_external_player_id")
 
@@ -112,20 +115,21 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         val LUNAR_EXPIRES_AT_KEY = longPreferencesKey("lunar_expires_at")
         val LUNAR_USERNAME_KEY = stringPreferencesKey("lunar_username")
         val LUNAR_USER_ID_KEY = stringPreferencesKey("lunar_user_id")
+        val BFF_API_URL_KEY = stringPreferencesKey("bff_api_url")
 
         private val json = Json { ignoreUnknownKeys = true }
     }
 
-    // Continuous binge defaults: auto play + auto next on; skip intro/outro stays off
-    // unless the user opts in (phone, desktop, TV via SettingsStore → WatchViewModel).
+    val appLockEnabledFlow: Flow<Boolean> = prefsData.map { it[APP_LOCK_ENABLED_KEY] ?: false }
+    val debugCaptureEnabledFlow: Flow<Boolean> = prefsData.map { it[DEBUG_CAPTURE_ENABLED_KEY] ?: false }
     val autoPlayFlow: Flow<Boolean> = prefsData.map { it[AUTO_PLAY_KEY] ?: true }
     val autoNextFlow: Flow<Boolean> = prefsData.map { it[AUTO_NEXT_KEY] ?: true }
     val autoSkipIntroFlow: Flow<Boolean> = prefsData.map { it[AUTO_SKIP_INTRO_KEY] ?: false }
     val autoSkipOutroFlow: Flow<Boolean> = prefsData.map { it[AUTO_SKIP_OUTRO_KEY] ?: false }
     val defaultLangFlow: Flow<Boolean> = prefsData.map { it[DEFAULT_LANG_KEY] ?: false }
     val rememberAudioLangFlow: Flow<Boolean> = prefsData.map { it[REMEMBER_AUDIO_LANG_KEY] ?: false }
-    val syncPercentageFlow: Flow<Int> = prefsData.map { it[SYNC_PERCENTAGE_KEY] ?: 80 }
-    val subtitleSizeFlow: Flow<Int> = prefsData.map { it[SUBTITLE_SIZE_KEY] ?: 100 }
+    val syncPercentageFlow: Flow<Int> = prefsData.map { it[SYNC_PERCENTAGE_KEY] ?: 85 }
+    val subtitleSizeFlow: Flow<Int> = prefsData.map { it[SUBTITLE_SIZE_KEY] ?: 20 }
     val downloadPathFlow: Flow<String> = prefsData.map { it[DOWNLOAD_PATH_KEY] ?: "" }
     val skipExternalPlayerHintFlow: Flow<Boolean> =
         prefsData.map { it[SKIP_EXTERNAL_PLAYER_HINT_KEY] ?: false }
@@ -140,6 +144,30 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
     val chatWallpaperUrlFlow: Flow<String> = prefsData.map {
         it[CHAT_WALLPAPER_URL_KEY].orEmpty()
     }
+    val chatCustomReactionsFlow: Flow<List<String>> = prefsData.map { prefs ->
+        val raw = prefs[CHAT_CUSTOM_REACTIONS_KEY]
+        if (raw.isNullOrBlank()) {
+            com.r3ap3redit.anisurgex.data.models.DEFAULT_CHAT_REACTIONS
+        } else {
+            runCatching { json.decodeFromString<List<String>>(raw) }.getOrDefault(com.r3ap3redit.anisurgex.data.models.DEFAULT_CHAT_REACTIONS)
+        }
+    }.distinctUntilChanged()
+    val chatFavoriteEmojisFlow: Flow<List<String>> = prefsData.map { prefs ->
+        val raw = prefs[CHAT_FAVORITE_EMOJIS_KEY]
+        if (raw.isNullOrBlank()) {
+            com.r3ap3redit.anisurgex.data.models.DEFAULT_FAVORITE_EMOJIS
+        } else {
+            runCatching { json.decodeFromString<List<String>>(raw) }.getOrDefault(com.r3ap3redit.anisurgex.data.models.DEFAULT_FAVORITE_EMOJIS)
+        }
+    }.distinctUntilChanged()
+    val chatRecentEmojisFlow: Flow<List<String>> = prefsData.map { prefs ->
+        val raw = prefs[CHAT_RECENT_EMOJIS_KEY]
+        if (raw.isNullOrBlank()) {
+            emptyList()
+        } else {
+            runCatching { json.decodeFromString<List<String>>(raw) }.getOrDefault(emptyList())
+        }
+    }.distinctUntilChanged()
     val notificationsEnabledFlow: Flow<Boolean> = prefsData.map { it[NOTIFICATIONS_ENABLED_KEY] ?: true }
     val notificationsNewEpisodeFlow: Flow<Boolean> = prefsData.map { it[NOTIFICATIONS_NEW_EPISODE_KEY] ?: true }
     val notificationsAnnouncementFlow: Flow<Boolean> = prefsData.map { it[NOTIFICATIONS_ANNOUNCEMENT_KEY] ?: true }
@@ -343,6 +371,48 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
             } else {
                 prefs[CHAT_LAST_SEEN_MESSAGE_ID_KEY] = messageId
             }
+        }
+    }
+
+    suspend fun setChatCustomReactions(emojis: List<String>) {
+        dataStore.edit { prefs ->
+            prefs[CHAT_CUSTOM_REACTIONS_KEY] = json.encodeToString(emojis.filter { it.isNotBlank() }.distinct().take(12))
+        }
+    }
+
+    suspend fun resetChatCustomReactions() {
+        dataStore.edit { it.remove(CHAT_CUSTOM_REACTIONS_KEY) }
+    }
+
+    suspend fun setChatFavoriteEmojis(emojis: List<String>) {
+        dataStore.edit { prefs ->
+            prefs[CHAT_FAVORITE_EMOJIS_KEY] = json.encodeToString(emojis.filter { it.isNotBlank() }.distinct().take(48))
+        }
+    }
+
+    suspend fun toggleChatFavoriteEmoji(emoji: String) {
+        if (emoji.isBlank()) return
+        dataStore.edit { prefs ->
+            val current = prefs[CHAT_FAVORITE_EMOJIS_KEY]?.let {
+                runCatching { json.decodeFromString<List<String>>(it) }.getOrNull()
+            } ?: com.r3ap3redit.anisurgex.data.models.DEFAULT_FAVORITE_EMOJIS
+            val updated = if (current.contains(emoji)) {
+                current - emoji
+            } else {
+                (listOf(emoji) + current).distinct().take(48)
+            }
+            prefs[CHAT_FAVORITE_EMOJIS_KEY] = json.encodeToString(updated)
+        }
+    }
+
+    suspend fun addChatRecentEmoji(emoji: String) {
+        if (emoji.isBlank()) return
+        dataStore.edit { prefs ->
+            val current = prefs[CHAT_RECENT_EMOJIS_KEY]?.let {
+                runCatching { json.decodeFromString<List<String>>(it) }.getOrNull()
+            } ?: emptyList()
+            val updated = (listOf(emoji) + (current - emoji)).take(30)
+            prefs[CHAT_RECENT_EMOJIS_KEY] = json.encodeToString(updated)
         }
     }
 

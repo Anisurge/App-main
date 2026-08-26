@@ -55,13 +55,13 @@ import com.r3ap3redit.anisurgex.data.models.Sticker
 import com.r3ap3redit.anisurgex.data.models.StickerMessage
 import com.r3ap3redit.anisurgex.theme.AppColors
 
-private enum class StickerPickerFilter(val label: String) {
+internal enum class StickerPickerFilter(val label: String) {
     FREE("Free"),
     PAID("Paid"),
     PRO("Pro"),
 }
 
-private fun Sticker.matchesPickerFilter(filter: StickerPickerFilter): Boolean = when (filter) {
+internal fun Sticker.matchesPickerFilter(filter: StickerPickerFilter): Boolean = when (filter) {
     StickerPickerFilter.FREE -> accessMode.equals("free", ignoreCase = true)
     StickerPickerFilter.PAID -> accessMode.equals("sell", ignoreCase = true)
     StickerPickerFilter.PRO -> accessMode.equals("pro", ignoreCase = true)
@@ -336,7 +336,7 @@ fun StickerPickerDialog(
 }
 
 @Composable
-private fun StickerPickerTile(
+internal fun StickerPickerTile(
     sticker: Sticker,
     isPremium: Boolean,
     coins: Int,
@@ -430,7 +430,7 @@ private fun StickerPickerTile(
 }
 
 @Composable
-private fun StickerPickerFilterRow(
+internal fun StickerPickerFilterRow(
     selected: StickerPickerFilter,
     onSelect: (StickerPickerFilter) -> Unit,
 ) {

@@ -53,8 +53,9 @@ data class ChatReaction(
     @kotlinx.serialization.Transient val reactedByUsers: List<String> = emptyList(),
 )
 
-/** Fixed emoji set supported by BFF POST /chat/.../reactions. */
-val CHAT_REACTION_EMOJIS = listOf("👍", "❤️", "😂", "😮", "😢", "🔥", "👏", "🎉")
+val DEFAULT_CHAT_REACTIONS = listOf("👍", "❤️", "😂", "😮", "😢", "🔥", "👏", "🎉")
+val CHAT_REACTION_EMOJIS = DEFAULT_CHAT_REACTIONS
+val DEFAULT_FAVORITE_EMOJIS = listOf("✨", "🌸", "🍙", "🔥", "💀", "😭", "💖", "🫡", "🎉", "💯", "🥺", "🍜", "⚡", "👑", "💎", "🍙")
 
 @Serializable
 @Immutable

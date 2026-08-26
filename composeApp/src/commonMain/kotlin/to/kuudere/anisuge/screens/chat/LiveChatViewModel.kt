@@ -715,6 +715,13 @@ class LiveChatViewModel(
         }
     }
 
+    fun appendDraftEmoji(emoji: String) {
+        if (emoji.isBlank()) return
+        val current = _uiState.value.draft
+        val next = (current + emoji).take(500)
+        onDraftChange(next)
+    }
+
     fun insertSurgeMention() {
         val current = _uiState.value.draft
         val lastAt = current.lastIndexOf('@')
