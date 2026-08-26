@@ -85,6 +85,7 @@ import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.WorkspacePremium
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Sort
@@ -1829,6 +1830,17 @@ private fun MobileSettingsList(
 ) {
     val uriHandler = LocalUriHandler.current
     var showLogoutConfirm by remember { mutableStateOf(false) }
+    var showSettingsSearch by remember { mutableStateOf(false) }
+
+    if (showSettingsSearch) {
+        SettingsSearchDialog(
+            onDismiss = { showSettingsSearch = false },
+            onSelect = { entry ->
+                showSettingsSearch = false
+                onItemClick(entry.tab)
+            },
+        )
+    }
 
     Column(
         modifier = Modifier
@@ -1837,17 +1849,40 @@ private fun MobileSettingsList(
             .statusBarsPadding()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp)
-            .padding(top = 12.dp, bottom = 156.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+            .padding(top = 12.dp, bottom = 120.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        // iOS Large Main Header: Settings
-        Text(
-            "Settings",
-            color = AppColors.text,
-            fontSize = 32.sp,
-            fontWeight = FontWeight.ExtraBold,
-            letterSpacing = (-0.5).sp,
-        )
+        // iOS Large Main Header: Settings + Search Pill
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 4.dp, bottom = 2.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                "Settings",
+                color = AppColors.text,
+                fontSize = 32.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = (-0.5).sp,
+            )
+            IconButton(
+                onClick = { showSettingsSearch = true },
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(AppColors.surfaceVariant)
+                    .border(0.5.dp, AppColors.border, CircleShape),
+            ) {
+                Icon(
+                    Icons.Default.Search,
+                    contentDescription = "Search settings",
+                    tint = AppColors.text,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        }
 
         // Profile Card at the Top
         if (uiState.isOffline && uiState.userProfile == null) {
@@ -2007,7 +2042,7 @@ private fun MobileSettingsList(
             userId = uiState.userProfile?.id ?: "Not logged in",
         )
 
-        Spacer(modifier = Modifier.height(60.dp))
+        Spacer(modifier = Modifier.height(100.dp))
     }
 
     if (showLogoutConfirm) {
@@ -2118,6 +2153,11 @@ private fun IosSettingsBentoGrid(
     modifier: Modifier = Modifier,
 ) {
     val user = uiState.userProfile
+    val isDark = AppColors.isDark
+    val shopAccent = Color(0xFF8B5CF6)
+    val berriesAccent = Color(0xFFF59E0B)
+    val playbackAccent = Color(0xFF3B82F6)
+
     Row(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -2126,71 +2166,79 @@ private fun IosSettingsBentoGrid(
         Box(
             modifier = Modifier
                 .weight(1f)
-                .height(200.dp)
+                .height(216.dp)
                 .clip(RoundedCornerShape(24.dp))
                 .background(
                     Brush.verticalGradient(
-                        listOf(Color(0xFF7C3AED), Color(0xFF4338CA))
+                        listOf(
+                            shopAccent.copy(alpha = if (isDark) 0.22f else 0.12f),
+                            SETTINGS_GROUP,
+                        ),
                     ),
                 )
-                .border(0.75.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(24.dp))
+                .border(0.75.dp, shopAccent.copy(alpha = 0.35f), RoundedCornerShape(24.dp))
                 .clickable { onItemClick(SettingsTab.Shop) }
                 .padding(16.dp),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.18f)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        Icons.Default.ShoppingBag,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-
-                Box(
-                    modifier = Modifier
-                        .size(28.dp)
-                        .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.15f)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(16.dp),
-                    )
-                }
-            }
-
             Column(
-                modifier = Modifier.align(Alignment.BottomStart),
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.SpaceBetween,
             ) {
-                Text(
-                    "Store &\nCosmetics",
-                    color = Color.White,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    lineHeight = 21.sp,
-                    letterSpacing = (-0.3).sp,
-                )
-                Text(
-                    "Frames & APNGs",
-                    color = Color.White.copy(alpha = 0.75f),
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
-                    modifier = Modifier.padding(top = 2.dp),
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(shopAccent.copy(alpha = 0.22f))
+                            .border(0.5.dp, shopAccent.copy(alpha = 0.45f), RoundedCornerShape(12.dp)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            Icons.Default.ShoppingBag,
+                            contentDescription = null,
+                            tint = shopAccent,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(CircleShape)
+                            .background(AppColors.surfaceVariant)
+                            .border(0.5.dp, AppColors.border, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = AppColors.textMuted,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                }
+
+                Column {
+                    Text(
+                        "Store &\nCosmetics",
+                        color = AppColors.text,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        lineHeight = 21.sp,
+                        letterSpacing = (-0.3).sp,
+                    )
+                    Text(
+                        "Frames & Stickers",
+                        color = AppColors.textMuted,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.padding(top = 3.dp),
+                    )
+                }
             }
         }
 
@@ -2198,7 +2246,7 @@ private fun IosSettingsBentoGrid(
         Column(
             modifier = Modifier
                 .weight(1f)
-                .height(200.dp),
+                .height(216.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             // Top Right: Berries & Rewards
@@ -2208,118 +2256,142 @@ private fun IosSettingsBentoGrid(
                     .weight(1f)
                     .clip(RoundedCornerShape(20.dp))
                     .background(
-                        Brush.linearGradient(
-                            listOf(Color(0xFFF59E0B), Color(0xFFD97706))
+                        Brush.horizontalGradient(
+                            listOf(
+                                berriesAccent.copy(alpha = if (isDark) 0.18f else 0.10f),
+                                SETTINGS_GROUP,
+                            ),
                         ),
                     )
-                    .border(0.75.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(20.dp))
+                    .border(0.75.dp, berriesAccent.copy(alpha = 0.32f), RoundedCornerShape(20.dp))
                     .clickable { onItemClick(SettingsTab.Berries) }
-                    .padding(12.dp),
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(30.dp)
-                            .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.22f)),
-                        contentAlignment = Alignment.Center,
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(
-                            "฿",
-                            color = Color.White,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
+                        Box(
+                            modifier = Modifier
+                                .size(28.dp)
+                                .clip(CircleShape)
+                                .background(berriesAccent.copy(alpha = 0.22f))
+                                .border(0.5.dp, berriesAccent.copy(alpha = 0.45f), CircleShape),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                "฿",
+                                color = berriesAccent,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+
+                        Icon(
+                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = AppColors.textMuted,
+                            modifier = Modifier.size(16.dp),
                         )
                     }
 
-                    Icon(
-                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                        contentDescription = null,
-                        tint = Color.White.copy(alpha = 0.85f),
-                        modifier = Modifier.size(16.dp),
-                    )
-                }
-
-                Column(
-                    modifier = Modifier.align(Alignment.BottomStart),
-                ) {
-                    Text(
-                        "Berries & Rewards",
-                        color = Color.White,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                    )
-                    Text(
-                        "฿ ${user?.coins ?: 0} • Claim Daily",
-                        color = Color.White.copy(alpha = 0.85f),
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    )
+                    Column {
+                        Text(
+                            "Berries & Rewards",
+                            color = AppColors.text,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            "฿ ${user?.coins ?: 0} • Claim Daily",
+                            color = Color(0xFFFFD54F),
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 1.dp),
+                        )
+                    }
                 }
             }
 
-            // Bottom Right: Playback & Servers
+            // Bottom Right: Playback & Audio
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
                     .clip(RoundedCornerShape(20.dp))
                     .background(
-                        Brush.linearGradient(
-                            listOf(Color(0xFF3B82F6), Color(0xFF6366F1))
+                        Brush.horizontalGradient(
+                            listOf(
+                                playbackAccent.copy(alpha = if (isDark) 0.18f else 0.10f),
+                                SETTINGS_GROUP,
+                            ),
                         ),
                     )
-                    .border(0.75.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(20.dp))
+                    .border(0.75.dp, playbackAccent.copy(alpha = 0.32f), RoundedCornerShape(20.dp))
                     .clickable { onItemClick(SettingsTab.Preferences) }
-                    .padding(12.dp),
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(30.dp)
-                            .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.20f)),
-                        contentAlignment = Alignment.Center,
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        Box(
+                            modifier = Modifier
+                                .size(28.dp)
+                                .clip(CircleShape)
+                                .background(playbackAccent.copy(alpha = 0.22f))
+                                .border(0.5.dp, playbackAccent.copy(alpha = 0.45f), CircleShape),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                Icons.Default.PlayArrow,
+                                contentDescription = null,
+                                tint = playbackAccent,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
+
                         Icon(
-                            Icons.Default.PlayArrow,
+                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
                             contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(17.dp),
+                            tint = AppColors.textMuted,
+                            modifier = Modifier.size(16.dp),
                         )
                     }
 
-                    Icon(
-                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                        contentDescription = null,
-                        tint = Color.White.copy(alpha = 0.85f),
-                        modifier = Modifier.size(16.dp),
-                    )
-                }
-
-                Column(
-                    modifier = Modifier.align(Alignment.BottomStart),
-                ) {
-                    Text(
-                        "Playback & Audio",
-                        color = Color.White,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                    )
-                    Text(
-                        "Auto-skip, subs & speed",
-                        color = Color.White.copy(alpha = 0.85f),
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Medium,
-                    )
+                    Column {
+                        Text(
+                            "Playback & Audio",
+                            color = AppColors.text,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            "Auto-skip, subs & speed",
+                            color = AppColors.textMuted,
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 1.dp),
+                        )
+                    }
                 }
             }
         }
@@ -2335,29 +2407,22 @@ private fun IosQuickControlsRow(
     val quickItems = remember {
         listOf(
             Triple(SettingsTab.Appearance, "Theme", Pair(Icons.Default.Visibility, Color(0xFFA855F7))),
-            Triple(SettingsTab.Sync, "Sync", Pair(Icons.Default.Sync, Color(0xFFEC4899))),
+            Triple(SettingsTab.Sync, "Sync", Pair(Icons.Default.Sync, Color(0xFF14B8A6))),
             Triple(SettingsTab.Level, "Level", Pair(Icons.Default.EmojiEvents, Color(0xFFEAB308))),
-            Triple(SettingsTab.Storage, "Storage", Pair(Icons.Default.Storage, Color(0xFF10B981))),
-            Triple(SettingsTab.Status, "Status", Pair(Icons.Default.Info, Color(0xFF3B82F6))),
+            Triple(SettingsTab.Storage, "Storage", Pair(Icons.Default.Storage, Color(0xFF0EA5E9))),
+            Triple(SettingsTab.Status, "Status", Pair(Icons.Default.Info, Color(0xFF22C55E))),
         )
     }
 
     Column(modifier = modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 10.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                "Quick Controls",
-                color = TEXT,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = (-0.3).sp,
-            )
-        }
+        Text(
+            "Quick Controls",
+            color = AppColors.text,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = (-0.3).sp,
+            modifier = Modifier.padding(start = 4.dp, bottom = 10.dp),
+        )
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -2369,16 +2434,16 @@ private fun IosQuickControlsRow(
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(14.dp))
                         .clickable { onItemClick(tab) }
-                        .padding(horizontal = 4.dp, vertical = 2.dp),
+                        .padding(horizontal = 4.dp, vertical = 4.dp),
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(50.dp)
+                            .size(48.dp)
                             .clip(CircleShape)
-                            .background(bgTint.copy(alpha = 0.20f))
-                            .border(0.75.dp, bgTint.copy(alpha = 0.50f), CircleShape),
+                            .background(bgTint.copy(alpha = if (AppColors.isDark) 0.16f else 0.12f))
+                            .border(0.75.dp, bgTint.copy(alpha = 0.38f), CircleShape),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
@@ -2390,8 +2455,8 @@ private fun IosQuickControlsRow(
                     }
                     Text(
                         label,
-                        color = TEXT,
-                        fontSize = 11.sp,
+                        color = AppColors.text,
+                        fontSize = 11.5.sp,
                         fontWeight = FontWeight.Medium,
                         modifier = Modifier.padding(top = 6.dp),
                     )
@@ -6873,7 +6938,7 @@ private fun ProfileSummaryCard(
             .background(
                 Brush.verticalGradient(
                     listOf(
-                        if (isDark) accent.copy(alpha = 0.25f) else accent.copy(alpha = 0.12f),
+                        if (isDark) accent.copy(alpha = 0.22f) else accent.copy(alpha = 0.12f),
                         SETTINGS_GROUP,
                     ),
                 ),
@@ -6881,7 +6946,7 @@ private fun ProfileSummaryCard(
             .border(1.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(26.dp))
             .padding(20.dp),
     ) {
-        // Hero Avatar & Display Info (Centered / Large Header layout matching Inspiration)
+        // Hero Avatar & Display Info
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -6936,7 +7001,7 @@ private fun ProfileSummaryCard(
                         user.displayName ?: user.username ?: "Anonymous",
                         color = TEXT,
                         fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.ExtraBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false),
@@ -6947,24 +7012,36 @@ private fun ProfileSummaryCard(
                     }
                 }
 
-                // UID subtext pill with copy action
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .padding(top = 4.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable {
-                            user.id?.let { uid ->
-                                clipboardManager.setText(androidx.compose.ui.text.AnnotatedString(uid))
-                            }
-                        },
+                // UID copy pill with vector icon
+                Surface(
+                    onClick = {
+                        user.id?.let { uid ->
+                            clipboardManager.setText(androidx.compose.ui.text.AnnotatedString(uid))
+                        }
+                    },
+                    shape = RoundedCornerShape(8.dp),
+                    color = AppColors.surfaceVariant.copy(alpha = 0.65f),
+                    border = BorderStroke(0.5.dp, AppColors.border),
+                    modifier = Modifier.padding(top = 4.dp),
                 ) {
-                    Text(
-                        "UID: ${(user.id ?: "").take(10)}… 📋",
-                        color = MUTED,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            "UID: ${(user.id ?: "").take(10)}…",
+                            color = MUTED,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                        Icon(
+                            Icons.Default.ContentCopy,
+                            contentDescription = "Copy UID",
+                            tint = MUTED,
+                            modifier = Modifier.size(12.dp),
+                        )
+                    }
                 }
 
                 if (!user.bio.isNullOrBlank()) {
@@ -6983,13 +7060,14 @@ private fun ProfileSummaryCard(
                 IconButton(
                     onClick = onClick,
                     modifier = Modifier
-                        .size(36.dp)
+                        .size(38.dp)
                         .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.08f)),
+                        .background(AppColors.surfaceVariant)
+                        .border(0.5.dp, AppColors.border, CircleShape),
                 ) {
                     Icon(
                         Icons.Default.Settings,
-                        null,
+                        contentDescription = "Account Settings",
                         tint = TEXT,
                         modifier = Modifier.size(18.dp),
                     )
@@ -6997,16 +7075,16 @@ private fun ProfileSummaryCard(
             }
         }
 
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(16.dp))
 
-        // 3-Stat Counter Pill Card (Matching inspiration 3-column pill container!)
+        // 3-Stat Counter Pill Card
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(18.dp))
-                .background(Color.Black.copy(alpha = 0.25f))
-                .border(0.5.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(18.dp))
-                .padding(vertical = 14.dp, horizontal = 12.dp),
+                .background(if (isDark) Color.Black.copy(alpha = 0.35f) else AppColors.surfaceVariant.copy(alpha = 0.5f))
+                .border(0.5.dp, AppColors.border, RoundedCornerShape(18.dp))
+                .padding(vertical = 12.dp, horizontal = 12.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -7017,8 +7095,8 @@ private fun ProfileSummaryCard(
                     Text(
                         "Lvl ${user.level}",
                         color = TEXT,
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.ExtraBold,
                     )
                     Text(
                         "Rank Tier",
@@ -7031,16 +7109,16 @@ private fun ProfileSummaryCard(
                 Box(
                     modifier = Modifier
                         .width(1.dp)
-                        .height(28.dp)
-                        .background(Color.White.copy(alpha = 0.12f)),
+                        .height(24.dp)
+                        .background(AppColors.border),
                 )
 
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
                         "${user.xp}",
                         color = TEXT,
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.ExtraBold,
                     )
                     Text(
                         "Total XP",
@@ -7053,16 +7131,16 @@ private fun ProfileSummaryCard(
                 Box(
                     modifier = Modifier
                         .width(1.dp)
-                        .height(28.dp)
-                        .background(Color.White.copy(alpha = 0.12f)),
+                        .height(24.dp)
+                        .background(AppColors.border),
                 )
 
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
                         "${user.coins} ฿",
                         color = Color(0xFFFFD54F),
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.ExtraBold,
                     )
                     Text(
                         "Berries",
@@ -7074,40 +7152,65 @@ private fun ProfileSummaryCard(
             }
         }
 
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(12.dp))
 
-        // Quick Action Circle Bar (Inspiration circular icons)
+        // Quick Action Glass Buttons
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            val quickActions = remember {
-                listOf(
-                    Triple("Edit", Icons.Default.Edit, onClick),
-                    Triple("Frames", Icons.Default.ShoppingBag, onClick),
-                    Triple("Perks", Icons.Default.Star, onClick),
-                )
-            }
-            quickActions.forEach { (label, icon, action) ->
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(horizontal = 4.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(Color.White.copy(alpha = 0.06f))
-                        .clickable { action?.invoke() }
-                        .padding(vertical = 10.dp),
-                    contentAlignment = Alignment.Center,
+            Surface(
+                onClick = { onClick?.invoke() },
+                shape = RoundedCornerShape(12.dp),
+                color = AppColors.surfaceVariant,
+                border = BorderStroke(0.5.dp, AppColors.border),
+                modifier = Modifier.weight(1f),
+            ) {
+                Row(
+                    modifier = Modifier.padding(vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center,
-                    ) {
-                        Icon(icon, null, tint = accent, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(label, color = TEXT, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                    }
+                    Icon(Icons.Default.Edit, contentDescription = null, tint = accent, modifier = Modifier.size(15.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Edit", color = TEXT, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+
+            Surface(
+                onClick = { onClick?.invoke() },
+                shape = RoundedCornerShape(12.dp),
+                color = AppColors.surfaceVariant,
+                border = BorderStroke(0.5.dp, AppColors.border),
+                modifier = Modifier.weight(1f),
+            ) {
+                Row(
+                    modifier = Modifier.padding(vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                ) {
+                    Icon(Icons.Default.ShoppingBag, contentDescription = null, tint = Color(0xFFEC4899), modifier = Modifier.size(15.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Frames", color = TEXT, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+
+            Surface(
+                onClick = { onClick?.invoke() },
+                shape = RoundedCornerShape(12.dp),
+                color = AppColors.surfaceVariant,
+                border = BorderStroke(0.5.dp, AppColors.border),
+                modifier = Modifier.weight(1f),
+            ) {
+                Row(
+                    modifier = Modifier.padding(vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                ) {
+                    Icon(Icons.Default.Star, contentDescription = null, tint = Color(0xFFF59E0B), modifier = Modifier.size(15.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Perks", color = TEXT, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -7217,45 +7320,74 @@ private fun PremiumProfileCard(
 @Composable
 private fun PremiumBenefitsDropdown() {
     val expanded = remember { mutableStateOf(false) }
-    val accent = Color(0xFFFFD54F)
+    val gold = Color(0xFFFFD54F)
+    val isDark = AppColors.isDark
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(accent.copy(alpha = 0.07f))
-            .border(1.dp, accent.copy(alpha = 0.16f), RoundedCornerShape(14.dp)),
+            .clip(RoundedCornerShape(18.dp))
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        gold.copy(alpha = if (isDark) 0.14f else 0.08f),
+                        SETTINGS_GROUP,
+                    ),
+                ),
+            )
+            .border(0.75.dp, gold.copy(alpha = 0.35f), RoundedCornerShape(18.dp)),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .clickable { expanded.value = !expanded.value }
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                imageVector = Icons.Default.WorkspacePremium,
-                contentDescription = null,
-                tint = accent,
-                modifier = Modifier.size(20.dp),
-            )
-            Spacer(Modifier.width(10.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    "Upgrade to Premium",
-                    color = TEXT,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(gold.copy(alpha = 0.18f))
+                    .border(0.5.dp, gold.copy(alpha = 0.45f), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Default.WorkspacePremium,
+                    contentDescription = null,
+                    tint = gold,
+                    modifier = Modifier.size(20.dp),
                 )
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "Upgrade to Premium",
+                        color = TEXT,
+                        fontSize = 14.5.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(gold)
+                            .padding(horizontal = 5.dp, vertical = 1.5.dp),
+                    ) {
+                        Text("PRO", color = Color.Black, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
+                    }
+                }
                 Text(
                     "Unlock downloads, chat perks, shop discount & more",
                     color = MUTED,
                     fontSize = 11.sp,
+                    modifier = Modifier.padding(top = 1.dp),
                 )
             }
             Icon(
                 imageVector = if (expanded.value) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
                 contentDescription = null,
-                tint = accent,
+                tint = gold,
                 modifier = Modifier.size(20.dp),
             )
         }
@@ -7263,15 +7395,16 @@ private fun PremiumBenefitsDropdown() {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 14.dp, end = 14.dp, bottom = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                    .padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
+                HorizontalDivider(thickness = 0.5.dp, color = gold.copy(alpha = 0.20f), modifier = Modifier.padding(bottom = 6.dp))
                 PREMIUM_BENEFITS.forEach { benefit ->
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Text("✓", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text("✓", color = gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         Text(
                             benefit,
                             color = TEXT,
