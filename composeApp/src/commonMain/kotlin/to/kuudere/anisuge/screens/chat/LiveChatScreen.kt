@@ -1268,7 +1268,7 @@ private fun LiveChatTopBar(
             .statusBarsPadding()
             .padding(
                 start = if (isDesktopPlatform) 14.dp else 12.dp,
-                end = if (isDesktopPlatform) 10.dp else 10.dp,
+                end = if (isDesktopPlatform) 110.dp else 10.dp,
                 top = 10.dp,
                 bottom = 14.dp,
             ),
@@ -1381,12 +1381,6 @@ private fun LiveChatTopBar(
                     modifier = Modifier
                         .size(20.dp)
                         .clickable(onClick = onStaffAdminClick),
-                )
-            }
-            if (isDesktopPlatform) {
-                Spacer(Modifier.width(12.dp))
-                com.r3ap3redit.anisurgex.platform.WindowManagementButtons(
-                    onClose = onExit,
                 )
             }
         }

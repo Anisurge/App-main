@@ -3600,6 +3600,7 @@ private fun MobileTopBar(
 
             // Right side: interactive glass pills cluster
             Row(
+                modifier = Modifier.padding(end = if (isDesktopPlatform) 100.dp else 0.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
@@ -3790,15 +3791,6 @@ private fun MobileTopBar(
                         avatarSize = 34.dp,
                         showBundledTestFrame = false,
                         contentDescription = "Profile",
-                    )
-                }
-
-                // Desktop window controls (if running on desktop platform)
-                if (isDesktopPlatform) {
-                    Spacer(Modifier.width(2.dp))
-                    com.r3ap3redit.anisurgex.platform.WindowManagementButtons(
-                        onClose = onExit,
-                        modifier = Modifier.padding(start = 2.dp),
                     )
                 }
             }
@@ -4453,17 +4445,6 @@ fun DownloadsTab(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = bottomPad),
         ) {
-            // Window chrome
-            item(key = "dl-chrome") {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = hPad, end = hPad, top = 8.dp),
-                    horizontalArrangement = Arrangement.End,
-                ) {
-                    WindowManagementButtons(onClose = onExit)
-                }
-            }
 
             // Header — same weight as home page titles
             item(key = "dl-header") {

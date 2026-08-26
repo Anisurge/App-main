@@ -547,7 +547,9 @@ private fun LegacyScheduleContent(
         ) {
             item(key = "legacy-header") {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(end = if (com.r3ap3redit.anisurgex.platform.isDesktopPlatform) 110.dp else 0.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
@@ -555,7 +557,6 @@ private fun LegacyScheduleContent(
                         Text("Schedule", color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Bold)
                         Text("Classic release list", color = MUTED, fontSize = 13.sp)
                     }
-                    com.r3ap3redit.anisurgex.platform.WindowManagementButtons(onClose = onExit)
                 }
             }
 

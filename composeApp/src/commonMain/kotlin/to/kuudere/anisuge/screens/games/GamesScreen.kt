@@ -314,7 +314,12 @@ private fun IosGamesHeader(
         modifier = Modifier
             .fillMaxWidth()
             .statusBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(
+                start = 16.dp,
+                top = 12.dp,
+                bottom = 12.dp,
+                end = if (com.r3ap3redit.anisurgex.platform.isDesktopPlatform) 110.dp else 16.dp,
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // Back button — clean circle
@@ -370,10 +375,6 @@ private fun IosGamesHeader(
                 ) {
                     Icon(Icons.Default.Refresh, "Refresh", tint = AppColors.textMuted, modifier = Modifier.size(18.dp))
                 }
-            }
-
-            if (com.r3ap3redit.anisurgex.platform.isDesktopPlatform) {
-                com.r3ap3redit.anisurgex.platform.WindowManagementButtons(onClose = onExit)
             }
         }
     }

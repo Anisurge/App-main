@@ -86,6 +86,11 @@ fun ContinueWatchingScreen(
                         )
                     }
                 },
+                actions = {
+                    if (com.r3ap3redit.anisurgex.platform.isDesktopPlatform) {
+                        androidx.compose.foundation.layout.Spacer(Modifier.padding(end = 110.dp))
+                    }
+                },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = AppColors.background)
             )
         },

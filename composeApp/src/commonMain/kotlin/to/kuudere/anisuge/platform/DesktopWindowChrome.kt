@@ -27,12 +27,15 @@ fun BoxScope.DesktopFixedWindowChrome(
     visible: Boolean = true,
 ) {
     if (!isDesktopPlatform || !visible) return
-    WindowManagementButtons(
-        onClose = onClose,
-        force = true,
+    DraggableWindowArea(
         modifier = Modifier
             .align(Alignment.TopEnd)
-            .padding(top = 6.dp, end = 6.dp)
-            .zIndex(1000f),
-    )
+            .padding(top = 10.dp, end = 12.dp)
+            .zIndex(2000f),
+    ) {
+        WindowManagementButtons(
+            onClose = onClose,
+            force = true,
+        )
+    }
 }

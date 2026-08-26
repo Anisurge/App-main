@@ -2344,11 +2344,6 @@ private fun DesktopLayout(
                                 modifier = Modifier.size(18.dp),
                             )
                         }
-
-                        com.r3ap3redit.anisurgex.platform.WindowManagementButtons(
-                            onClose = onExit,
-                            modifier = Modifier.align(Alignment.TopEnd)
-                        )
                     }
 
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {

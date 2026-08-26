@@ -885,30 +885,24 @@ fun SettingsScreen(
             val onMobileSettingsList =
                 !uiState.showProfileAccount && uiState.mobileSettingsDetailTab == null
             if (isLargeScreen) {
-                Row(
+                IconButton(
+                    onClick = { showSettingsSearch = true },
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(top = 10.dp, end = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    IconButton(
-                        onClick = { showSettingsSearch = true },
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .background(BG_HOVER)
-                            .border(0.5.dp, BORDER, CircleShape),
-                    ) {
-                        Icon(
-                            Icons.Default.Search,
-                            contentDescription = "Search settings",
-                            tint = MUTED,
-                            modifier = Modifier.size(18.dp),
+                        .padding(
+                            top = 10.dp,
+                            end = if (com.r3ap3redit.anisurgex.platform.isDesktopPlatform) 120.dp else 12.dp,
                         )
-                    }
-                    com.r3ap3redit.anisurgex.platform.WindowManagementButtons(
-                        onClose = onExit,
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(BG_HOVER)
+                        .border(0.5.dp, BORDER, CircleShape),
+                ) {
+                    Icon(
+                        Icons.Default.Search,
+                        contentDescription = "Search settings",
+                        tint = MUTED,
+                        modifier = Modifier.size(18.dp),
                     )
                 }
             } else if (onMobileSettingsList) {

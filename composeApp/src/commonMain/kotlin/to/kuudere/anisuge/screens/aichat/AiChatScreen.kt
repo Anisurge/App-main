@@ -222,7 +222,7 @@ private fun AiChatTopBar(
         Row(
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 6.dp),
+                .padding(start = 8.dp, top = 6.dp, bottom = 6.dp, end = if (com.r3ap3redit.anisurgex.platform.isDesktopPlatform) 110.dp else 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = onBack) {
@@ -273,9 +273,6 @@ private fun AiChatTopBar(
                     tint = TextSecondary,
                     modifier = Modifier.size(20.dp),
                 )
-            }
-            if (com.r3ap3redit.anisurgex.platform.isDesktopPlatform) {
-                com.r3ap3redit.anisurgex.platform.WindowManagementButtons(onClose = onExit)
             }
         }
 

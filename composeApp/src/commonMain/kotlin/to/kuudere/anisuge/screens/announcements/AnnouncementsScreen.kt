@@ -140,13 +140,15 @@ fun AnnouncementsScreen(
                     }
                 },
                 actions = {
-                    if (state.isStaff) {
-                        IconButton(onClick = viewModel::openComposer) {
-                            Icon(Icons.Default.Add, contentDescription = "New announcement", tint = AppColors.accent)
+                    Row(
+                        modifier = Modifier.padding(end = if (com.r3ap3redit.anisurgex.platform.isDesktopPlatform) 110.dp else 0.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (state.isStaff) {
+                            IconButton(onClick = viewModel::openComposer) {
+                                Icon(Icons.Default.Add, contentDescription = "New announcement", tint = AppColors.accent)
+                            }
                         }
-                    }
-                    if (com.r3ap3redit.anisurgex.platform.isDesktopPlatform) {
-                        com.r3ap3redit.anisurgex.platform.WindowManagementButtons(onClose = onExit)
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = AppColors.surface.copy(alpha = 0.96f)),

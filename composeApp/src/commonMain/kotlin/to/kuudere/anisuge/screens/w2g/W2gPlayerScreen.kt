@@ -245,6 +245,7 @@ fun W2gPlayerScreen(
                         },
                         actions = {
                             Row(
+                                modifier = Modifier.padding(end = if (com.r3ap3redit.anisurgex.platform.isDesktopPlatform) 110.dp else 0.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(2.dp),
                             ) {
@@ -284,12 +285,6 @@ fun W2gPlayerScreen(
                                         Icons.Outlined.ChatBubbleOutline,
                                         contentDescription = "Room chat",
                                         tint = if (state.chatSheetOpen) AppColors.accent else AppColors.text,
-                                    )
-                                }
-                                if (com.r3ap3redit.anisurgex.platform.isDesktopPlatform) {
-                                    // − □ × always top-right of the room (not over the video)
-                                    com.r3ap3redit.anisurgex.platform.WindowManagementButtons(
-                                        onClose = onExit,
                                     )
                                 }
                             }

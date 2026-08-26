@@ -130,19 +130,7 @@ fun WatchlistScreen(
                 verticalArrangement = Arrangement.spacedBy(itemSpacing),
                 modifier = Modifier.fillMaxSize()
             ) {
-                // Desktop Window Close Button
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 2.dp),
-                        horizontalArrangement = Arrangement.End
-                    ) {
-                        com.r3ap3redit.anisurgex.platform.WindowManagementButtons(onClose = onExit)
-                    }
-                }
-
-                // iOS Search Bar
+                // 1. iOS Search Bar
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     IosSearchBar(
                         value = searchQuery,
@@ -338,7 +326,9 @@ private fun IosSearchBar(
     activeFilterCount: Int
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(end = if (com.r3ap3redit.anisurgex.platform.isDesktopPlatform) 110.dp else 0.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {

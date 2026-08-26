@@ -160,11 +160,13 @@ fun W2gRoomListScreen(
                     }
                 },
                 actions = {
-                    TextButton(onClick = { showCreateSheet = true }) {
-                        Text("Create", color = AppColors.accent, fontWeight = FontWeight.SemiBold)
-                    }
-                    if (com.r3ap3redit.anisurgex.platform.isDesktopPlatform) {
-                        com.r3ap3redit.anisurgex.platform.WindowManagementButtons(onClose = onExit)
+                    Row(
+                        modifier = Modifier.padding(end = if (com.r3ap3redit.anisurgex.platform.isDesktopPlatform) 110.dp else 0.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        TextButton(onClick = { showCreateSheet = true }) {
+                            Text("Create", color = AppColors.accent, fontWeight = FontWeight.SemiBold)
+                        }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(

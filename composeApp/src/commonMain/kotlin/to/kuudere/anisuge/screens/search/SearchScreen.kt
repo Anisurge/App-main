@@ -126,23 +126,7 @@ fun SearchScreen(
                     horizontalArrangement = Arrangement.spacedBy(itemSpacing),
                     verticalArrangement = Arrangement.spacedBy(itemSpacing)
                 ) {
-                    // 1. Window controls for desktop
-                    if (com.r3ap3redit.anisurgex.platform.isDesktopPlatform) {
-                        item(span = { GridItemSpan(maxLineSpan) }) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.End
-                            ) {
-                                com.r3ap3redit.anisurgex.platform.WindowManagementButtons(
-                                    onClose = onExit,
-                                )
-                            }
-                        }
-                    }
-
-                    // 2. iOS Search Bar
+                    // 1. iOS Search Bar
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         IosSearchBar(
                             value = state.keyword,
@@ -356,7 +340,9 @@ private fun IosSearchBar(
     val strings = LocalAppStrings.current
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(end = if (com.r3ap3redit.anisurgex.platform.isDesktopPlatform) 110.dp else 0.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {

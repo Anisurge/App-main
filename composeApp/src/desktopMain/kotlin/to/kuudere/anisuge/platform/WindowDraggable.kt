@@ -484,7 +484,7 @@ actual fun WindowManagementButtons(
 
     val windowState = LocalWindowState.current
     val window = LocalWindowScope.current.window
-    val iconTint = Color.White.copy(alpha = 0.92f)
+    val iconTint = Color.White.copy(alpha = 0.90f)
     // Force recomposition after chrome actions (AWT state alone won't).
     var chromeEpoch by remember { mutableStateOf(0) }
     val maximized = remember(chromeEpoch, windowState.placement, windowState.isMinimized) {
@@ -499,28 +499,27 @@ actual fun WindowManagementButtons(
             .height(38.dp)
     } else {
         modifier
-            .zIndex(10f)
-            .padding(6.dp)
-            .height(28.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .background(Color(0xE6111111))
-            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(8.dp))
-            .padding(horizontal = 1.dp)
+            .zIndex(1000f)
+            .height(30.dp)
+            .clip(RoundedCornerShape(9.dp))
+            .background(Color(0xF2161622))
+            .border(0.75.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(9.dp))
+            .padding(horizontal = 2.dp)
     }
     val btnSize = if (flat) 34.dp else 26.dp
-    val iconSize = if (flat) 16.dp else 14.dp
+    val iconSize = if (flat) 16.dp else 13.dp
     val maxIconSize = if (flat) {
         if (maximized) 14.dp else 15.dp
     } else {
-        if (maximized) 12.dp else 13.dp
+        if (maximized) 11.dp else 12.dp
     }
 
     Row(
         modifier = rowModifier,
-        horizontalArrangement = Arrangement.spacedBy(if (flat) 2.dp else 0.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (flat) 2.dp else 1.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Minimize → taskbar (window), not player PiP / mini-player.
+        // Minimize → taskbar (window)
         IconButton(
             onClick = {
                 minimizeWindow(window, windowState)
@@ -555,7 +554,6 @@ actual fun WindowManagementButtons(
             modifier = Modifier.size(btnSize)
         ) {
             Icon(
-                // Overlapping squares = restore; single square = maximize.
                 imageVector = if (maximized) Icons.Default.FilterNone else Icons.Default.CropSquare,
                 contentDescription = if (maximized) "Restore window" else "Maximize window",
                 tint = iconTint,
