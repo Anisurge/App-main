@@ -115,13 +115,10 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         val LUNAR_EXPIRES_AT_KEY = longPreferencesKey("lunar_expires_at")
         val LUNAR_USERNAME_KEY = stringPreferencesKey("lunar_username")
         val LUNAR_USER_ID_KEY = stringPreferencesKey("lunar_user_id")
-        val BFF_API_URL_KEY = stringPreferencesKey("bff_api_url")
 
         private val json = Json { ignoreUnknownKeys = true }
     }
 
-    val appLockEnabledFlow: Flow<Boolean> = prefsData.map { it[APP_LOCK_ENABLED_KEY] ?: false }
-    val debugCaptureEnabledFlow: Flow<Boolean> = prefsData.map { it[DEBUG_CAPTURE_ENABLED_KEY] ?: false }
     val autoPlayFlow: Flow<Boolean> = prefsData.map { it[AUTO_PLAY_KEY] ?: true }
     val autoNextFlow: Flow<Boolean> = prefsData.map { it[AUTO_NEXT_KEY] ?: true }
     val autoSkipIntroFlow: Flow<Boolean> = prefsData.map { it[AUTO_SKIP_INTRO_KEY] ?: false }

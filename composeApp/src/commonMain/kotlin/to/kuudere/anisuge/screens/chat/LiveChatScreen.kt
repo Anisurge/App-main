@@ -56,6 +56,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Reply
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AddReaction
 import androidx.compose.material.icons.filled.EmojiEmotions
 import androidx.compose.material.icons.filled.Close
@@ -162,7 +163,6 @@ import com.r3ap3redit.anisurgex.utils.Uri
 import com.r3ap3redit.anisurgex.ui.ChatUsernameLabel
 import com.r3ap3redit.anisurgex.ui.ChatDecoratedAvatar
 import com.r3ap3redit.anisurgex.ui.StickerInline
-import com.r3ap3redit.anisurgex.ui.StickerPickerDialog
 import com.r3ap3redit.anisurgex.ui.ChatMediaPickerDialog
 import com.r3ap3redit.anisurgex.ui.ChatMediaPickerTab
 import com.r3ap3redit.anisurgex.ui.chatAccentColor
@@ -954,6 +954,14 @@ fun LiveChatScreen(
                                                             } else {
                                                                 null
                                                             },
+                                                            onOpenReactionPicker = if (!state.needsAuth) {
+                                                                {
+                                                                    reactionTargetMessageId = message.id
+                                                                    mediaPickerIsReaction = true
+                                                                    mediaPickerInitialTab = ChatMediaPickerTab.EMOJIS
+                                                                    mediaPickerOpen = true
+                                                                }
+                                                            } else null,
                                                             readByUsername = if (index == displayMessages.lastIndex) {
                                                                 lastMsgReadBy
                                                             } else {
@@ -1140,7 +1148,10 @@ fun LiveChatScreen(
                                     }
                                     IconButton(
                                         onClick = {
-                                            stickerPickerOpen = true
+                                            mediaPickerInitialTab = ChatMediaPickerTab.EMOJIS
+                                            mediaPickerIsReaction = false
+                                            reactionTargetMessageId = null
+                                            mediaPickerOpen = true
                                             viewModel.loadStickers()
                                         },
                                         enabled = !state.isSending && state.cooldownSecondsLeft == 0,
@@ -1148,7 +1159,7 @@ fun LiveChatScreen(
                                     ) {
                                         Icon(
                                             Icons.Default.EmojiEmotions,
-                                            contentDescription = "Stickers",
+                                            contentDescription = "Emojis & Stickers",
                                             tint = ChatSecondary,
                                             modifier = Modifier.size(18.dp),
                                         )
@@ -2012,6 +2023,7 @@ private fun ChatMessageRow(
     onDelete: (() -> Unit)? = null,
     onPin: (() -> Unit)? = null,
     onReact: ((String) -> Unit)? = null,
+    onOpenReactionPicker: (() -> Unit)? = null,
     readByUsername: String? = null,
 ) {
     val accent = remember(message.userId, isMine) { chatAccentColor(message.userId, isMine) }
@@ -2059,6 +2071,7 @@ private fun ChatMessageRow(
         ModernMessageActionSheet(
             onDismiss = { showMessageMenu = false },
             onReact = onReact,
+            onOpenReactionPicker = onOpenReactionPicker,
             onReply = onReply,
             onPin = onPin,
             onDelete = onDelete,
@@ -2203,7 +2216,9 @@ private fun ChatMessageRow(
                                 reactions = message.reactions,
                                 canReact = onReact != null,
                                 onToggle = { onReact?.invoke(it) },
-                                onAdd = if (onReact != null) {
+                                onAdd = if (onOpenReactionPicker != null) {
+                                    onOpenReactionPicker
+                                } else if (onReact != null) {
                                     { showMessageMenu = true }
                                 } else null,
                                 messageId = message.id,
@@ -2356,7 +2371,9 @@ private fun ChatMessageRow(
                             reactions = message.reactions,
                             canReact = onReact != null,
                             onToggle = { onReact?.invoke(it) },
-                            onAdd = if (onReact != null) {
+                            onAdd = if (onOpenReactionPicker != null) {
+                                onOpenReactionPicker
+                            } else if (onReact != null) {
                                 { showMessageMenu = true }
                             } else null,
                             messageId = message.id,
@@ -2416,6 +2433,7 @@ private fun ChatMessageRow(
 private fun ModernMessageActionSheet(
     onDismiss: () -> Unit,
     onReact: ((String) -> Unit)?,
+    onOpenReactionPicker: (() -> Unit)? = null,
     onReply: (() -> Unit)?,
     onPin: (() -> Unit)?,
     onDelete: (() -> Unit)?,
@@ -2459,7 +2477,7 @@ private fun ModernMessageActionSheet(
                             .clip(RoundedCornerShape(18.dp))
                             .background(Color(0xF0181824))
                             .border(0.5.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(18.dp))
-                            .padding(horizontal = 10.dp, vertical = 10.dp),
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.SpaceEvenly,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -2468,7 +2486,7 @@ private fun ModernMessageActionSheet(
                             val hov by inter.collectIsHoveredAsState()
                             Box(
                                 modifier = Modifier
-                                    .size(44.dp)
+                                    .size(40.dp)
                                     .clip(CircleShape)
                                     .background(
                                         if (hov) Color.White.copy(alpha = 0.10f)
@@ -2481,7 +2499,33 @@ private fun ModernMessageActionSheet(
                                     },
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Text(emoji, fontSize = 26.sp)
+                                Text(emoji, fontSize = 24.sp)
+                            }
+                        }
+                        if (onOpenReactionPicker != null) {
+                            val moreInter = remember { MutableInteractionSource() }
+                            val moreHov by moreInter.collectIsHoveredAsState()
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (moreHov) Color.White.copy(alpha = 0.16f)
+                                        else Color.White.copy(alpha = 0.08f)
+                                    )
+                                    .hoverable(moreInter)
+                                    .clickable {
+                                        onDismiss()
+                                        onOpenReactionPicker()
+                                    },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    Icons.Default.Add,
+                                    contentDescription = "More reactions",
+                                    tint = Color.White.copy(alpha = 0.85f),
+                                    modifier = Modifier.size(20.dp),
+                                )
                             }
                         }
                     }
