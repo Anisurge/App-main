@@ -104,12 +104,15 @@ import com.r3ap3redit.anisurgex.screens.update.UpdateScreen
 import com.r3ap3redit.anisurgex.screens.update.UpdateViewModel
 import com.r3ap3redit.anisurgex.platform.AppLockController
 import com.r3ap3redit.anisurgex.platform.BiometricLock
-import com.r3ap3redit.anisurgex.platform.DesktopFixedWindowChrome
+import com.r3ap3redit.anisurgex.platform.DesktopTitleBar
 import com.r3ap3redit.anisurgex.platform.LocalDesktopFixedChromeActive
 import com.r3ap3redit.anisurgex.platform.LockScreenOrientation
 import com.r3ap3redit.anisurgex.platform.PlatformBackHandler
 import com.r3ap3redit.anisurgex.platform.isAndroidTvPlatform
+import com.r3ap3redit.anisurgex.platform.isDesktopPlatform
 import com.r3ap3redit.anisurgex.ui.ConfirmDialog
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.savedstate.SavedState
 import androidx.savedstate.read
 import androidx.compose.ui.platform.LocalUriHandler
@@ -567,7 +570,15 @@ fun App(
             LocalPreferRomajiAnimeTitles provides preferRomajiAnimeTitles,
             LocalDesktopFixedChromeActive provides showDesktopWindowChrome,
         ) {
-            Box(modifier = Modifier.fillMaxSize().background(AppColors.background)) {
+            Column(modifier = Modifier.fillMaxSize().background(AppColors.background)) {
+                if (isDesktopPlatform && showDesktopWindowChrome) {
+                    DesktopTitleBar(
+                        onClose = onAppExit,
+                        visible = true,
+                    )
+                }
+
+                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
 
                 if (!isWatchScreen) {
                     LockScreenOrientation(landscape = isAndroidTvPlatform)
@@ -1035,12 +1046,6 @@ fun App(
                     }
                 }
 
-                // Fixed top-right − □ × so controls never scroll away or vanish on tab switch.
-                DesktopFixedWindowChrome(
-                    onClose = onAppExit,
-                    visible = showDesktopWindowChrome,
-                )
-
                 // ── Global Level-Up Overlay ──────────────────────────────────
                 val levelUpEvent by LevelUpTrigger.current.collectAsState()
                 levelUpEvent?.let { level ->
@@ -1073,6 +1078,7 @@ fun App(
             }
         }
     }
+}
 }
 
 @Composable

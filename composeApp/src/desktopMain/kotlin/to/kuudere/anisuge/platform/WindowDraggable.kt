@@ -1,14 +1,21 @@
 package com.r3ap3redit.anisurgex.platform
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
@@ -410,57 +417,65 @@ actual fun DraggableWindowArea(
     var dragStartPoint by remember { mutableStateOf<Point?>(null) }
 
     Box(
-        modifier.pointerInput(Unit) {
-            detectDragGestures(
-                onDragStart = { _ ->
-                    // If still "maximized" in state but user starts dragging, snap out of
-                    // maximize first so free-move matches actual window mode.
-                    if (isWindowMaximized(window, windowState)) {
-                        val mouse = java.awt.MouseInfo.getPointerInfo()?.location
-                        restoreFloatingWindow(window, windowState)
-                        // Place window so the cursor stays near the title strip.
-                        if (mouse != null) {
-                            try {
-                                val area = workAreaBounds(window)
-                                val w = window.width.coerceAtLeast(400).coerceAtMost(area.width)
-                                val h = window.height.coerceAtLeast(300).coerceAtMost(area.height)
-                                val x = (mouse.x - w / 2).coerceIn(area.x, area.x + area.width - w)
-                                val y = (mouse.y - 20).coerceIn(area.y, area.y + area.height - h)
-                                window.setBounds(x, y, w, h)
-                            } catch (_: Exception) {
+        modifier = modifier
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onDoubleTap = {
+                        toggleMaximizeWindow(window, windowState)
+                    }
+                )
+            }
+            .pointerInput(Unit) {
+                detectDragGestures(
+                    onDragStart = { _ ->
+                        // If still "maximized" in state but user starts dragging, snap out of
+                        // maximize first so free-move matches actual window mode.
+                        if (isWindowMaximized(window, windowState)) {
+                            val mouse = java.awt.MouseInfo.getPointerInfo()?.location
+                            restoreFloatingWindow(window, windowState)
+                            // Place window so the cursor stays near the title strip.
+                            if (mouse != null) {
+                                try {
+                                    val area = workAreaBounds(window)
+                                    val w = window.width.coerceAtLeast(400).coerceAtMost(area.width)
+                                    val h = window.height.coerceAtLeast(300).coerceAtMost(area.height)
+                                    val x = (mouse.x - w / 2).coerceIn(area.x, area.x + area.width - w)
+                                    val y = (mouse.y - 20).coerceIn(area.y, area.y + area.height - h)
+                                    window.setBounds(x, y, w, h)
+                                } catch (_: Exception) {
+                                }
+                            }
+                        } else {
+                            saveFloatingBounds(window)
+                        }
+                        dragStartPoint = java.awt.MouseInfo.getPointerInfo()?.location
+                    },
+                    onDrag = { change, _ ->
+                        val currentPoint = java.awt.MouseInfo.getPointerInfo()?.location ?: return@detectDragGestures
+                        dragStartPoint?.let { start ->
+                            val dx = currentPoint.x - start.x
+                            val dy = currentPoint.y - start.y
+                            if (dx != 0 || dy != 0) {
+                                // Never move while truly maximized — state should already be floating.
+                                if (!isWindowMaximized(window, windowState)) {
+                                    window.setLocation(window.x + dx, window.y + dy)
+                                    dragStartPoint = currentPoint
+                                }
                             }
                         }
-                    } else {
-                        saveFloatingBounds(window)
-                    }
-                    dragStartPoint = java.awt.MouseInfo.getPointerInfo()?.location
-                },
-                onDrag = { change, _ ->
-                    val currentPoint = java.awt.MouseInfo.getPointerInfo()?.location ?: return@detectDragGestures
-                    dragStartPoint?.let { start ->
-                        val dx = currentPoint.x - start.x
-                        val dy = currentPoint.y - start.y
-                        if (dx != 0 || dy != 0) {
-                            // Never move while truly maximized — state should already be floating.
-                            if (!isWindowMaximized(window, windowState)) {
-                                window.setLocation(window.x + dx, window.y + dy)
-                                dragStartPoint = currentPoint
-                            }
+                        change.consume()
+                    },
+                    onDragEnd = {
+                        dragStartPoint = null
+                        if (!isWindowMaximized(window, windowState)) {
+                            saveFloatingBounds(window)
                         }
-                    }
-                    change.consume()
-                },
-                onDragEnd = {
-                    dragStartPoint = null
-                    if (!isWindowMaximized(window, windowState)) {
-                        saveFloatingBounds(window)
-                    }
-                },
-                onDragCancel = {
-                    dragStartPoint = null
-                },
-            )
-        }
+                    },
+                    onDragCancel = {
+                        dragStartPoint = null
+                    },
+                )
+            }
     ) {
         content()
     }
@@ -469,8 +484,8 @@ actual fun DraggableWindowArea(
 /**
  * Custom window chrome for undecorated desktop windows.
  *
- * Default: dark pill so − □ × stay readable on light hero art.
- * [flat]: bare icon cluster for video player chrome (no second black “tab” over the gradient).
+ * Default: full-height standard titlebar buttons (− □ ×) with desktop standard hover states.
+ * [flat]: rounded glass buttons for video player controls overlay.
  */
 @Composable
 actual fun WindowManagementButtons(
@@ -484,94 +499,180 @@ actual fun WindowManagementButtons(
 
     val windowState = LocalWindowState.current
     val window = LocalWindowScope.current.window
-    val iconTint = Color.White.copy(alpha = 0.90f)
-    // Force recomposition after chrome actions (AWT state alone won't).
     var chromeEpoch by remember { mutableStateOf(0) }
     val maximized = remember(chromeEpoch, windowState.placement, windowState.isMinimized) {
         isWindowMaximized(window, windowState)
     }
 
-    val rowModifier = if (flat) {
-        // Match player glass controls — no pill that reads as a separate window tab.
-        modifier
-            .zIndex(10f)
-            .padding(start = 4.dp)
-            .height(38.dp)
-    } else {
-        modifier
-            .zIndex(1000f)
-            .height(30.dp)
-            .clip(RoundedCornerShape(9.dp))
-            .background(Color(0xF2161622))
-            .border(0.75.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(9.dp))
-            .padding(horizontal = 2.dp)
-    }
-    val btnSize = if (flat) 34.dp else 26.dp
-    val iconSize = if (flat) 16.dp else 13.dp
-    val maxIconSize = if (flat) {
-        if (maximized) 14.dp else 15.dp
-    } else {
-        if (maximized) 11.dp else 12.dp
-    }
+    val minSource = remember { MutableInteractionSource() }
+    val maxSource = remember { MutableInteractionSource() }
+    val closeSource = remember { MutableInteractionSource() }
 
-    Row(
-        modifier = rowModifier,
-        horizontalArrangement = Arrangement.spacedBy(if (flat) 2.dp else 1.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        // Minimize → taskbar (window)
-        IconButton(
-            onClick = {
-                minimizeWindow(window, windowState)
-                chromeEpoch++
-            },
-            modifier = Modifier.size(btnSize)
+    val minHovered by minSource.collectIsHoveredAsState()
+    val maxHovered by maxSource.collectIsHoveredAsState()
+    val closeHovered by closeSource.collectIsHoveredAsState()
+
+    val minBg by animateColorAsState(
+        if (minHovered) Color.White.copy(alpha = if (flat) 0.16f else 0.10f) else Color.Transparent
+    )
+    val maxBg by animateColorAsState(
+        if (maxHovered) Color.White.copy(alpha = if (flat) 0.16f else 0.10f) else Color.Transparent
+    )
+    val closeBg by animateColorAsState(
+        if (closeHovered) Color(0xFFE81123) else Color.Transparent
+    )
+
+    val defaultIconTint = Color.White.copy(alpha = 0.85f)
+    val closeIconTint = if (closeHovered) Color.White else defaultIconTint
+
+    if (flat) {
+        // Player Glass Mode
+        Row(
+            modifier = modifier
+                .zIndex(10f)
+                .padding(start = 4.dp)
+                .height(34.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                Icons.Default.Remove,
-                contentDescription = "Minimize window",
-                tint = iconTint,
-                modifier = Modifier.size(iconSize)
-            )
-        }
+            // Minimize
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(minBg)
+                    .clickable(interactionSource = minSource, indication = null) {
+                        minimizeWindow(window, windowState)
+                        chromeEpoch++
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Default.Remove,
+                    contentDescription = "Minimize window",
+                    tint = defaultIconTint,
+                    modifier = Modifier.size(15.dp)
+                )
+            }
 
-        // Maximize / Restore — use AWT + Compose so □ never "minimizes".
-        IconButton(
-            onClick = {
-                // Leaving iconified first if needed.
-                if (windowState.isMinimized) {
-                    windowState.isMinimized = false
-                    try {
-                        window.asFrame()?.let { frame ->
-                            frame.extendedState = frame.extendedState and Frame.ICONIFIED.inv()
+            // Maximize / Restore
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(maxBg)
+                    .clickable(interactionSource = maxSource, indication = null) {
+                        if (windowState.isMinimized) {
+                            windowState.isMinimized = false
+                            try {
+                                window.asFrame()?.let { frame ->
+                                    frame.extendedState = frame.extendedState and Frame.ICONIFIED.inv()
+                                }
+                            } catch (_: Exception) {}
                         }
-                    } catch (_: Exception) {
-                    }
-                }
-                toggleMaximizeWindow(window, windowState)
-                chromeEpoch++
-            },
-            modifier = Modifier.size(btnSize)
-        ) {
-            Icon(
-                imageVector = if (maximized) Icons.Default.FilterNone else Icons.Default.CropSquare,
-                contentDescription = if (maximized) "Restore window" else "Maximize window",
-                tint = iconTint,
-                modifier = Modifier.size(maxIconSize)
-            )
-        }
+                        toggleMaximizeWindow(window, windowState)
+                        chromeEpoch++
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = if (maximized) Icons.Default.FilterNone else Icons.Default.CropSquare,
+                    contentDescription = if (maximized) "Restore window" else "Maximize window",
+                    tint = defaultIconTint,
+                    modifier = Modifier.size(if (maximized) 13.dp else 14.dp)
+                )
+            }
 
-        // Close app window
-        IconButton(
-            onClick = onClose,
-            modifier = Modifier.size(btnSize)
+            // Close
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(closeBg)
+                    .clickable(interactionSource = closeSource, indication = null, onClick = onClose),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Default.Close,
+                    contentDescription = "Close window",
+                    tint = closeIconTint,
+                    modifier = Modifier.size(15.dp)
+                )
+            }
+        }
+    } else {
+        // Desktop Titlebar Standard Mode
+        Row(
+            modifier = modifier
+                .fillMaxHeight()
+                .zIndex(1000f),
+            horizontalArrangement = Arrangement.Start,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                Icons.Default.Close,
-                contentDescription = "Close window",
-                tint = iconTint,
-                modifier = Modifier.size(iconSize)
-            )
+            // Minimize
+            Box(
+                modifier = Modifier
+                    .width(44.dp)
+                    .fillMaxHeight()
+                    .background(minBg)
+                    .clickable(interactionSource = minSource, indication = null) {
+                        minimizeWindow(window, windowState)
+                        chromeEpoch++
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Default.Remove,
+                    contentDescription = "Minimize window",
+                    tint = defaultIconTint,
+                    modifier = Modifier.size(14.dp)
+                )
+            }
+
+            // Maximize / Restore
+            Box(
+                modifier = Modifier
+                    .width(44.dp)
+                    .fillMaxHeight()
+                    .background(maxBg)
+                    .clickable(interactionSource = maxSource, indication = null) {
+                        if (windowState.isMinimized) {
+                            windowState.isMinimized = false
+                            try {
+                                window.asFrame()?.let { frame ->
+                                    frame.extendedState = frame.extendedState and Frame.ICONIFIED.inv()
+                                }
+                            } catch (_: Exception) {}
+                        }
+                        toggleMaximizeWindow(window, windowState)
+                        chromeEpoch++
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = if (maximized) Icons.Default.FilterNone else Icons.Default.CropSquare,
+                    contentDescription = if (maximized) "Restore window" else "Maximize window",
+                    tint = defaultIconTint,
+                    modifier = Modifier.size(if (maximized) 11.dp else 12.dp)
+                )
+            }
+
+            // Close
+            Box(
+                modifier = Modifier
+                    .width(46.dp)
+                    .fillMaxHeight()
+                    .background(closeBg)
+                    .clickable(interactionSource = closeSource, indication = null, onClick = onClose),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Default.Close,
+                    contentDescription = "Close window",
+                    tint = closeIconTint,
+                    modifier = Modifier.size(14.dp)
+                )
+            }
         }
     }
 }

@@ -1,25 +1,106 @@
 package com.r3ap3redit.anisurgex.platform
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import anisurge.composeapp.generated.resources.Res
+import anisurge.composeapp.generated.resources.logo
+import org.jetbrains.compose.resources.painterResource
 
 /**
- * When true, [DesktopFixedWindowChrome] is already drawn at the app root.
- * Per-screen non-flat [WindowManagementButtons] no-op so −□× are not duplicated
- * inside scrollable headers.
+ * When true, [DesktopTitleBar] or [DesktopFixedWindowChrome] is active.
+ * Per-screen non-flat [WindowManagementButtons] no-op so −□× are not duplicated.
  */
 val LocalDesktopFixedChromeActive = compositionLocalOf { false }
 
 /**
- * Global top-end window chrome that stays fixed above all page content.
- * Use once at the app root so − □ × never scroll away or vanish when switching tabs.
- * No-op on mobile; hide on watch/player routes that draw their own flat chrome.
+ * Global top titlebar for Desktop platforms.
+ * Provides a dedicated, full-width top chrome (height = 34.dp) with draggable area,
+ * branding, and window controls (− □ ×) so page elements never collide or overlap.
+ */
+@Composable
+fun DesktopTitleBar(
+    onClose: () -> Unit,
+    visible: Boolean = true,
+    title: String = "Mizuki",
+    modifier: Modifier = Modifier,
+) {
+    if (!isDesktopPlatform || !visible) return
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(34.dp)
+            .background(Color(0xFF0F0F16))
+            .border(0.5.dp, Color.White.copy(alpha = 0.08f))
+            .zIndex(3000f),
+    ) {
+        // Full-width draggable window area (double click to toggle maximize)
+        DraggableWindowArea(
+            modifier = Modifier.fillMaxWidth().fillMaxHeight(),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .fillMaxHeight()
+                    .padding(start = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                // Left: Logo & App Title
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Image(
+                        painter = painterResource(Res.drawable.logo),
+                        contentDescription = "Logo",
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Text(
+                        text = title,
+                        color = Color.White.copy(alpha = 0.70f),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        letterSpacing = 0.3.sp,
+                    )
+                }
+
+                // Middle: Draggable window space
+                Spacer(Modifier.weight(1f))
+
+                // Right: Window controls
+                WindowManagementButtons(
+                    onClose = onClose,
+                    force = true,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Global top-end window chrome for standalone overlay usage.
  */
 @Composable
 fun BoxScope.DesktopFixedWindowChrome(
@@ -27,11 +108,10 @@ fun BoxScope.DesktopFixedWindowChrome(
     visible: Boolean = true,
 ) {
     if (!isDesktopPlatform || !visible) return
-    DraggableWindowArea(
+    Box(
         modifier = Modifier
             .align(Alignment.TopEnd)
-            .padding(top = 10.dp, end = 12.dp)
-            .zIndex(2000f),
+            .zIndex(3000f),
     ) {
         WindowManagementButtons(
             onClose = onClose,

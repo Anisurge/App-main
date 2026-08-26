@@ -3600,7 +3600,6 @@ private fun MobileTopBar(
 
             // Right side: interactive glass pills cluster
             Row(
-                modifier = Modifier.padding(end = if (isDesktopPlatform) 100.dp else 0.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
