@@ -787,12 +787,12 @@ fun SettingsScreen(
                                     .background(
                                         Brush.horizontalGradient(
                                             listOf(
-                                                if (AppColors.isDark) Color(0xFF1B1B2B) else AppColors.surface,
-                                                if (AppColors.isDark) Color(0xFF141422) else AppColors.surfaceVariant,
+                                                AppColors.surface,
+                                                AppColors.surfaceVariant,
                                             )
                                         )
                                     )
-                                    .border(0.75.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(20.dp))
+                                    .border(0.75.dp, AppColors.border, RoundedCornerShape(20.dp))
                                     .padding(horizontal = 18.dp, vertical = 14.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -883,8 +883,8 @@ fun SettingsScreen(
                                     Row(
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(999.dp))
-                                            .background(Color(0xFF1E1E2C))
-                                            .border(0.5.dp, Color(0xFFFFD54F).copy(alpha = 0.30f), RoundedCornerShape(999.dp))
+                                            .background(AppColors.surfaceVariant)
+                                            .border(0.5.dp, Color(0xFFFFD54F).copy(alpha = 0.35f), RoundedCornerShape(999.dp))
                                             .padding(horizontal = 12.dp, vertical = 6.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(5.dp),
@@ -892,7 +892,7 @@ fun SettingsScreen(
                                         Text("฿", color = Color(0xFFFFD54F), fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                         Text(
                                             "${user?.coins ?: 0}",
-                                            color = Color.White,
+                                            color = AppColors.text,
                                             fontSize = 13.sp,
                                             fontWeight = FontWeight.Bold,
                                         )
@@ -916,8 +916,8 @@ fun SettingsScreen(
                                         modifier = Modifier
                                             .size(38.dp)
                                             .clip(CircleShape)
-                                            .background(Color.White.copy(alpha = 0.08f))
-                                            .border(0.5.dp, Color.White.copy(alpha = 0.14f), CircleShape),
+                                            .background(AppColors.surfaceVariant)
+                                            .border(0.5.dp, AppColors.border, CircleShape),
                                     ) {
                                         Icon(
                                             Icons.Default.Search,
@@ -2505,7 +2505,7 @@ private fun IosPageHeader(
                     )
                 )
                 .border(
-                    BorderStroke(0.5.dp, Color.White.copy(alpha = 0.08f))
+                    BorderStroke(0.5.dp, AppColors.border)
                 )
                 .statusBarsPadding()
                 .padding(start = 12.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
@@ -2516,8 +2516,8 @@ private fun IosPageHeader(
             Surface(
                 onClick = onBack,
                 shape = CircleShape,
-                color = if (AppColors.isDark) Color(0xFF1E1E2E) else AppColors.surfaceVariant,
-                border = BorderStroke(0.5.dp, Color.White.copy(alpha = 0.12f)),
+                color = AppColors.surfaceVariant,
+                border = BorderStroke(0.5.dp, AppColors.border),
                 contentColor = AppColors.text,
             ) {
                 Row(
@@ -7391,13 +7391,13 @@ private fun ProfileAccountSection(
                 .background(
                     Brush.verticalGradient(
                         listOf(
-                            Color(0xFF6366F1).copy(alpha = if (AppColors.isDark) 0.32f else 0.18f),
-                            Color(0xFF8B5CF6).copy(alpha = if (AppColors.isDark) 0.18f else 0.10f),
+                            AppColors.accent.copy(alpha = if (AppColors.isDark) 0.26f else 0.14f),
+                            AppColors.surfaceVariant.copy(alpha = if (AppColors.isDark) 0.16f else 0.08f),
                             SETTINGS_GROUP,
                         ),
                     ),
                 )
-                .border(0.75.dp, Color(0xFF8B5CF6).copy(alpha = 0.35f), RoundedCornerShape(26.dp))
+                .border(0.75.dp, AppColors.accent.copy(alpha = 0.35f), RoundedCornerShape(26.dp))
                 .padding(22.dp),
         ) {
             Column(
@@ -7488,8 +7488,8 @@ private fun ProfileAccountSection(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(16.dp))
-                        .background(Color.Black.copy(alpha = 0.25f))
-                        .border(0.5.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(16.dp))
+                        .background(if (AppColors.isDark) Color.Black.copy(alpha = 0.35f) else AppColors.surfaceVariant.copy(alpha = 0.5f))
+                        .border(0.5.dp, AppColors.border, RoundedCornerShape(16.dp))
                         .padding(vertical = 12.dp, horizontal = 12.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically,
