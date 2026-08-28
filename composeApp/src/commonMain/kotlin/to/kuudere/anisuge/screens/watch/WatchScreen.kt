@@ -616,14 +616,14 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(999.dp))
-                        .background(if (isEpActive) Color.White.copy(alpha = 0.18f) else Color.Transparent)
+                        .background(if (isEpActive) Color.White.copy(alpha = 0.14f) else Color.Transparent)
                         .then(
                             if (isEpActive) Modifier.border(
                                 BorderStroke(
                                     width = 1.dp,
                                     brush = Brush.verticalGradient(
                                         listOf(
-                                            Color.White.copy(alpha = 0.40f),
+                                        Color(0xFFF59E0B).copy(alpha = 0.55f),
                                             Color.White.copy(alpha = 0.10f)
                                         )
                                     )
@@ -640,7 +640,7 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                 ) {
                     Text(
                         text = "Episodes",
-                        color = Color.White.copy(alpha = if (isEpActive) 1f else 0.55f),
+                        color = if (isEpActive) Color.White else Color.White.copy(alpha = 0.55f),
                         fontSize = 12.sp,
                         fontWeight = if (isEpActive) FontWeight.Bold else FontWeight.Medium,
                     )
@@ -651,14 +651,14 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(999.dp))
-                        .background(if (isInfoActive) Color.White.copy(alpha = 0.18f) else Color.Transparent)
+                        .background(if (isInfoActive) Color.White.copy(alpha = 0.14f) else Color.Transparent)
                         .then(
                             if (isInfoActive) Modifier.border(
                                 BorderStroke(
                                     width = 1.dp,
                                     brush = Brush.verticalGradient(
                                         listOf(
-                                            Color.White.copy(alpha = 0.40f),
+                                        Color(0xFFF59E0B).copy(alpha = 0.55f),
                                             Color.White.copy(alpha = 0.10f)
                                         )
                                     )
@@ -775,11 +775,11 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
 
                         BoxWithConstraints(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                             val compact = maxWidth < 340.dp
-                            val heroHeight = if (compact) 220.dp else 250.dp
-                            val posterWidth = if (compact) 116.dp else 130.dp
-                            val posterHeight = if (compact) 170.dp else 190.dp
-                            val heroOverlap = if (compact) 122.dp else 140.dp
-                            val titleSize = if (compact) 20.sp else 24.sp
+                            val heroHeight = if (compact) 156.dp else 176.dp
+                            val posterWidth = if (compact) 84.dp else 96.dp
+                            val posterHeight = if (compact) 124.dp else 140.dp
+                            val heroOverlap = if (compact) 62.dp else 72.dp
+                            val titleSize = if (compact) 18.sp else 20.sp
 
                             Column(Modifier.fillMaxWidth()) {
                                 Box {
@@ -820,8 +820,9 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                                 modifier = Modifier
                                                     .width(posterWidth)
                                                     .height(posterHeight)
-                                                    .clip(RoundedCornerShape(8.dp))
-                                                    .background(AppColors.surfaceVariant)
+                                                    .clip(RoundedCornerShape(12.dp))
+                                                    .background(Color.White.copy(alpha = 0.06f))
+                                                    .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(12.dp))
                                             )
                                             Spacer(Modifier.width(16.dp))
                                             Column(Modifier.weight(1f)) {
@@ -839,8 +840,8 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                                 Box(
                                                     Modifier
                                                         .clip(RoundedCornerShape(999.dp))
-                                                        .background(Color.White.copy(alpha = 0.1f))
-                                                        .border(0.5.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(999.dp))
+                                                        .background(Color(0xFFF59E0B).copy(alpha = 0.10f))
+                                                        .border(1.dp, Color(0xFFF59E0B).copy(alpha = 0.38f), RoundedCornerShape(999.dp))
                                                         .clickable { showWatchlistSheet = true }
                                                         .padding(horizontal = 14.dp, vertical = 8.dp)
                                                 ) {
@@ -848,13 +849,13 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                                         Icon(
                                                             if (episodeData?.folder != null) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                                                             null,
-                                                            tint = Color.White.copy(alpha = 0.9f),
+                                                            tint = Color(0xFFF59E0B),
                                                             modifier = Modifier.size(15.dp)
                                                         )
                                                         Spacer(Modifier.width(6.dp))
                                                         Text(
                                                             text = watchlistButtonLabel,
-                                                            color = Color.White.copy(alpha = 0.9f),
+                                                            color = Color.White.copy(alpha = 0.94f),
                                                             fontSize = 13.sp,
                                                             fontWeight = FontWeight.Medium,
                                                             maxLines = 1,
@@ -902,7 +903,7 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                         if (anime?.genres?.isNotEmpty() == true) {
                                             Text(
                                                 text = "Genres",
-                                                color = AppColors.text,
+                                                color = Color.White.copy(alpha = 0.94f),
                                                 fontSize = 14.sp,
                                                 fontWeight = FontWeight.SemiBold,
                                                 modifier = Modifier.padding(horizontal = 16.dp),
@@ -919,17 +920,17 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                                     Box(
                                                         modifier = Modifier
                                                             .clip(RoundedCornerShape(6.dp))
-                                                            .background(AppColors.surface)
+                                                            .background(Color.White.copy(alpha = 0.045f))
                                                             .border(
                                                                 width = 1.dp,
-                                                                color = AppColors.border,
+                                                                color = Color.White.copy(alpha = 0.10f),
                                                                 shape = RoundedCornerShape(6.dp)
                                                             )
                                                             .padding(horizontal = 10.dp, vertical = 6.dp)
                                                     ) {
                                                         Text(
                                                             text = genre,
-                                                            color = AppColors.textMuted,
+                                                            color = Color.White.copy(alpha = 0.66f),
                                                             fontSize = 12.sp,
                                                         )
                                                     }
@@ -941,7 +942,7 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                         if (animeDescription.isNotBlank()) {
                                             Text(
                                                 text = "Synopsis",
-                                                color = AppColors.text,
+                                                color = Color.White.copy(alpha = 0.94f),
                                                 fontSize = 14.sp,
                                                 fontWeight = FontWeight.SemiBold,
                                                 modifier = Modifier.padding(horizontal = 16.dp),
@@ -949,7 +950,7 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                             Spacer(Modifier.height(8.dp))
                                             Text(
                                                 text = animeDescription,
-                                                color = AppColors.textMuted,
+                                                color = Color.White.copy(alpha = 0.62f),
                                                 fontSize = 13.sp,
                                                 lineHeight = 20.sp,
                                                 modifier = Modifier.padding(horizontal = 16.dp),
@@ -1063,8 +1064,8 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                             LazyColumn(
                                 modifier = Modifier.fillMaxSize(),
                                 state = listState,
-                                contentPadding = PaddingValues(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                                verticalArrangement = Arrangement.spacedBy(7.dp)
                             ) {
                                 if (totalEpisodes == 0) {
                                     item {
@@ -1083,7 +1084,7 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                 } else {
                                     item {
                                         Box(Modifier.fillMaxWidth()) {
-                                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                                 // Apple TV Range & Sub/Dub Header Box
                                                 Box(
                                                     Modifier
@@ -1097,13 +1098,13 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                                             )
                                                         }
                                                         .clip(RoundedCornerShape(16.dp))
-                                                        .background(Color.White.copy(alpha = 0.08f))
+                                                        .background(Color.White.copy(alpha = 0.045f))
                                                         .border(
                                                             BorderStroke(
                                                                 width = 1.dp,
                                                                 brush = Brush.verticalGradient(
                                                                     listOf(
-                                                                        Color.White.copy(alpha = 0.30f),
+                                                                        Color.White.copy(alpha = 0.16f),
                                                                         Color.White.copy(alpha = 0.06f)
                                                                     )
                                                                 )
@@ -1252,7 +1253,7 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                                         modifier = Modifier
                                                             .size(44.dp)
                                                             .clip(RoundedCornerShape(14.dp))
-                                                            .background(Color.White.copy(alpha = 0.06f))
+                                                            .background(Color.White.copy(alpha = 0.04f))
                                                             .border(
                                                                 BorderStroke(
                                                                     width = 1.dp,
@@ -1303,15 +1304,16 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                                     .fillMaxWidth()
                                                     .clip(RoundedCornerShape(14.dp))
                                                     .background(
-                                                        if (isSelected) Color.White.copy(alpha = 0.14f)
-                                                        else Color.White.copy(alpha = 0.05f)
+                                                        if (isSelected) Color(0xFFF59E0B).copy(alpha = 0.09f)
+                                                        else Color.White.copy(alpha = 0.035f)
                                                     )
                                                     .border(
                                                         BorderStroke(
                                                             width = if (isSelected) 1.2.dp else 1.dp,
                                                             brush = Brush.verticalGradient(
                                                                 listOf(
-                                                                    Color.White.copy(alpha = if (isSelected) 0.48f else 0.14f),
+                                                                    if (isSelected) Color(0xFFF59E0B).copy(alpha = 0.65f)
+                                                                    else Color.White.copy(alpha = 0.13f),
                                                                     Color.White.copy(alpha = if (isSelected) 0.10f else 0.03f)
                                                                 )
                                                             )
@@ -1322,7 +1324,7 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                                         shape = RoundedCornerShape(14.dp),
                                                         onClick = { viewModel.onEpisodeSelected(episode.number) },
                                                     )
-                                                    .padding(10.dp),
+                                                    .padding(8.dp),
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
                                                 if (thumbnail != null) {
@@ -1330,7 +1332,7 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                                         model = thumbnail,
                                                         contentDescription = "Episode ${episode.number} Thumbnail",
                                                         modifier = Modifier
-                                                            .width(100.dp)
+                                                            .width(92.dp)
                                                             .aspectRatio(16f / 9f)
                                                             .clip(RoundedCornerShape(10.dp)),
                                                         contentScale = ContentScale.Crop
@@ -1338,7 +1340,7 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                                 } else {
                                                     Box(
                                                         modifier = Modifier
-                                                            .width(100.dp)
+                                                            .width(92.dp)
                                                             .aspectRatio(16f / 9f)
                                                             .clip(RoundedCornerShape(10.dp))
                                                             .background(
@@ -1356,7 +1358,7 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                                         )
                                                     }
                                                 }
-                                                Spacer(Modifier.width(12.dp))
+                                                    Spacer(Modifier.width(10.dp))
 
                                                 Column(Modifier.weight(1f)) {
                                                     Text(
@@ -1380,24 +1382,13 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
 
                                                 if (isSelected) {
                                                     Spacer(Modifier.width(8.dp))
-                                                    Box(
-                                                        Modifier
-                                                            .size(28.dp)
-                                                            .clip(CircleShape)
-                                                            .background(Color.White.copy(alpha = 0.20f))
-                                                            .border(
-                                                                BorderStroke(1.dp, Color.White.copy(alpha = 0.40f)),
-                                                                shape = CircleShape
-                                                            ),
-                                                        contentAlignment = Alignment.Center
-                                                    ) {
-                                                        Icon(
-                                                            Icons.Default.PlayArrow,
-                                                            null,
-                                                            tint = Color.White,
-                                                            modifier = Modifier.size(16.dp)
-                                                        )
-                                                    }
+                                                    Text(
+                                                        "NOW",
+                                                        color = Color(0xFFF59E0B),
+                                                        fontSize = 10.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        letterSpacing = 0.6.sp,
+                                                    )
                                                 }
                                             }
                                         }
@@ -2936,6 +2927,17 @@ fun WatchVideoPlayer(
 ) {
     var showWatchlistSheet by remember { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }
+    LaunchedEffect(uiState.activeSidePanel, uiState.showSettingsOverlay, uiState.isLoadingVideo) {
+        if (
+            isDesktopPlatform &&
+            uiState.activeSidePanel == null &&
+            !uiState.showSettingsOverlay &&
+            !uiState.isLoadingVideo
+        ) {
+            delay(100)
+            runCatching { focusRequester.requestFocus() }
+        }
+    }
     val launchSubtitlePicker = com.r3ap3redit.anisurgex.platform.rememberSubtitleFilePicker { path, name ->
         viewModel.addExternalSubtitle(path, name)
     }
@@ -4348,6 +4350,7 @@ fun WatchVideoPlayer(
 
                                 Key.F -> {
                                     onFullscreenToggle()
+                                    playerState.canvasPointerMoved = now
                                     true
                                 }
 
@@ -4423,8 +4426,40 @@ fun WatchVideoPlayer(
                                     }
                                 }
 
+                                Key.C -> {
+                                    if (uiState.offlinePath == null) {
+                                        viewModel.toggleSettingsOverlay(SettingsMenuPage.SUBTITLES)
+                                        true
+                                    } else false
+                                }
+
+                                Key.E -> {
+                                    if (uiState.offlinePath == null) {
+                                        viewModel.toggleSidePanel("episodes")
+                                        true
+                                    } else false
+                                }
+
+                                Key.I -> {
+                                    if (uiState.offlinePath == null) {
+                                        viewModel.toggleSidePanel("info")
+                                        true
+                                    } else false
+                                }
+
+                                Key.O -> {
+                                    viewModel.toggleSettingsOverlay()
+                                    true
+                                }
+
                                 Key.Escape, Key.Back -> {
-                                    if (uiState.isFullscreen) {
+                                    if (uiState.showSettingsOverlay) {
+                                        viewModel.toggleSettingsOverlay()
+                                        true
+                                    } else if (uiState.activeSidePanel != null) {
+                                        viewModel.toggleSidePanel(null)
+                                        true
+                                    } else if (uiState.isFullscreen) {
                                         onBack()
                                         true
                                     } else if (isAndroidTvPlatform) {
