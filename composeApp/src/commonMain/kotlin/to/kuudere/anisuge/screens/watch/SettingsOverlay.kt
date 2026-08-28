@@ -161,7 +161,7 @@ fun SettingsOverlay(
     )
     val isLandscape = uiState.isFullscreen || isDesktopPlatform
     val sheetShape = if (isLandscape) {
-        RoundedCornerShape(20.dp)
+        RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp, topEnd = 0.dp, bottomEnd = 0.dp)
     } else {
         RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
     }
@@ -175,7 +175,7 @@ fun SettingsOverlay(
                 indication = null,
                 onClick = onDismiss
             ),
-        contentAlignment = if (isLandscape) Alignment.Center else Alignment.BottomCenter
+        contentAlignment = if (isLandscape) Alignment.CenterEnd else Alignment.BottomCenter
     ) {
         pendingHeavyShader?.let { preset ->
             AlertDialog(
@@ -200,22 +200,20 @@ fun SettingsOverlay(
                 .then(
                     if (isLandscape) {
                         Modifier
-                            .fillMaxWidth(0.85f)
-                            .widthIn(min = 600.dp, max = 920.dp)
-                            .fillMaxHeight(0.84f)
-                            .heightIn(min = 440.dp, max = 640.dp)
+                            .fillMaxHeight()
+                            .width(380.dp)
                     } else {
                         Modifier
-                            .widthIn(max = 560.dp)
+                            .widthIn(max = 540.dp)
                             .fillMaxWidth()
-                            .fillMaxHeight(0.84f)
+                            .fillMaxHeight(0.82f)
                     }
                 )
                 .graphicsLayer { alpha = panelAlpha }
                 .mizukiGlass(sheetShape)
                 .clickable(enabled = false, onClick = {}) // block touch propagation
                 .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(vertical = if (isLandscape) 0.dp else 8.dp)
+                .padding(vertical = 8.dp)
                 .animateContentSize(animationSpec = tween(durationMillis = 110))
         ) {
             AnimatedContent(
@@ -250,39 +248,20 @@ fun SettingsOverlay(
             ) { page ->
                 when (page) {
                     SettingsMenuPage.MAIN -> {
-                        if (isLandscape) {
-                            MizukiDesktopSettingsMainPage(
-                                uiState = uiState,
-                                servers = servers,
-                                audioTracks = audioTracks,
-                                selectedAudioTrack = selectedAudioTrack,
-                                selectedSubtitleTrack = selectedSubtitleTrack,
-                                subtitleTracks = subtitleTracks,
-                                enhancementsSupported = enhancementsSupported,
-                                onNavigate = { currentPage = it },
-                                onPlayExternal = onPlayExternal,
-                                onReset = {
-                                    onPlayerEnhancementsChanged(PlayerEnhancementSettings.DEFAULT)
-                                    onPlayerUtilitiesChanged(PlayerUtilitySettings.DEFAULT)
-                                },
-                                onDismiss = onDismiss,
-                            )
-                        } else {
-                            MizukiSettingsMainPage(
-                                uiState = uiState,
-                                servers = servers,
-                                audioTracks = audioTracks,
-                                selectedAudioTrack = selectedAudioTrack,
-                                selectedSubtitleTrack = selectedSubtitleTrack,
-                                subtitleTracks = subtitleTracks,
-                                enhancementsSupported = enhancementsSupported,
-                                firstFocus = pageFirstFocus,
-                                onNavigate = { currentPage = it },
-                                onAutoPlayToggle = onAutoPlayToggle,
-                                onPlayExternal = onPlayExternal,
-                                onDismiss = onDismiss,
-                            )
-                        }
+                        MizukiSettingsMainPage(
+                            uiState = uiState,
+                            servers = servers,
+                            audioTracks = audioTracks,
+                            selectedAudioTrack = selectedAudioTrack,
+                            selectedSubtitleTrack = selectedSubtitleTrack,
+                            subtitleTracks = subtitleTracks,
+                            enhancementsSupported = enhancementsSupported,
+                            firstFocus = pageFirstFocus,
+                            onNavigate = { currentPage = it },
+                            onAutoPlayToggle = onAutoPlayToggle,
+                            onPlayExternal = onPlayExternal,
+                            onDismiss = onDismiss,
+                        )
                     }
 
                     SettingsMenuPage.MORE -> {
