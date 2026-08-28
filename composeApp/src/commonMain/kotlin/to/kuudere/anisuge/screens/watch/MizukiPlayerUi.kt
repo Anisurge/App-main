@@ -67,11 +67,11 @@ internal fun Modifier.mizukiGlass(
             state = hazeState,
             style = HazeStyle(
                 tints = listOf(
-                    HazeTint(Color(0xFF141416).copy(alpha = if (selected) 0.60f else 0.48f)),
-                    HazeTint(Color.White.copy(alpha = if (selected) 0.10f else 0.055f)),
+                    HazeTint(Color(0xFF0F1118).copy(alpha = if (selected) 0.65f else 0.55f)),
+                    HazeTint(Color.White.copy(alpha = if (selected) 0.12f else 0.06f)),
                 ),
-                blurRadius = if (selected) 32.dp else 24.dp,
-                noiseFactor = 0.025f,
+                blurRadius = if (selected) 40.dp else 32.dp,
+                noiseFactor = 0.035f,
             ),
         )
     } else {
@@ -80,8 +80,9 @@ internal fun Modifier.mizukiGlass(
     return opticalGlass.background(
         Brush.verticalGradient(
             listOf(
-                Color.White.copy(alpha = if (selected) 0.16f else 0.09f),
-                if (selected) Color(0xFF2A2113).copy(alpha = 0.78f) else MizukiPlayerTokens.Glass,
+                Color.White.copy(alpha = if (selected) 0.16f else 0.08f),
+                if (selected) Color(0xFF2A2113).copy(alpha = 0.82f) else Color(0xFF12141C).copy(alpha = 0.78f),
+                if (selected) Color(0xFF1E1609).copy(alpha = 0.88f) else Color(0xFF0D0E14).copy(alpha = 0.85f),
             ),
         ),
     )
@@ -90,10 +91,10 @@ internal fun Modifier.mizukiGlass(
             1.dp,
             Brush.verticalGradient(
                 listOf(
-                    if (selected) MizukiPlayerTokens.Amber.copy(alpha = 0.45f)
-                    else MizukiPlayerTokens.BorderBright,
+                    if (selected) MizukiPlayerTokens.Amber.copy(alpha = 0.50f)
+                    else Color.White.copy(alpha = 0.28f),
                     if (selected) MizukiPlayerTokens.Amber.copy(alpha = 0.22f)
-                    else Color.White.copy(alpha = 0.06f),
+                    else Color.White.copy(alpha = 0.08f),
                 ),
             ),
         ),
