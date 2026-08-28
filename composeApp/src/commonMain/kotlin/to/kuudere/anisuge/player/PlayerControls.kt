@@ -500,7 +500,7 @@ fun PlayerControls(
             counter = doubleTapCounter
         )
 
-        // macOS player chrome tokens
+        // Mizuki HUD chrome tokens
         val chromeIcon = Color.White.copy(alpha = 0.92f)
 
         AnimatedVisibility(
@@ -511,9 +511,12 @@ fun PlayerControls(
         ) {
             Box(
                 Modifier
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color.Black.copy(alpha = 0.55f))
-                    .border(0.5.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(12.dp))
+                    .mizukiGlass(
+                        shape = RoundedCornerShape(12.dp),
+                        fill = Color.Black.copy(alpha = 0.62f),
+                        topBorderAlpha = 0.22f,
+                        bottomBorderAlpha = 0.06f,
+                    )
                     .padding(horizontal = 18.dp, vertical = 10.dp)
             ) {
                 Text(
@@ -547,7 +550,7 @@ fun PlayerControls(
                     playerState.pauseRequested || !playerState.isPlaying
                 }
 
-                // ── Top bar (Apple TV: liquid glass close left, volume/settings right) ──
+                // ── Top bar (Mizuki: glass back circle · title · utility dock) ──
                 if (!playerState.isLocked) {
                     Box(
                         Modifier
@@ -556,8 +559,8 @@ fun PlayerControls(
                             .background(
                                 Brush.verticalGradient(
                                     listOf(
-                                        Color.Black.copy(alpha = 0.70f),
-                                        Color.Black.copy(alpha = 0.25f),
+                                        Color.Black.copy(alpha = if (compactControls) 0.85f else 0.90f),
+                                        Color.Black.copy(alpha = 0.28f),
                                         Color.Transparent,
                                     )
                                 )
@@ -689,21 +692,21 @@ fun PlayerControls(
                                 if ((isFullscreen || com.r3ap3redit.anisurgex.platform.isDesktopPlatform) && !simple && pipManager?.isAvailable == true) {
                                     IconButton(
                                         onClick = { pipManager?.requestPip?.invoke(16, 9); recordInteraction(forceShow = false) },
-                                        modifier = Modifier.size(38.dp),
+                                        modifier = Modifier.size(34.dp),
                                     ) {
-                                        Icon(getPictureInPictureIcon(), "Picture in picture", tint = chromeIcon, modifier = Modifier.size(19.dp))
+                                        Icon(getPictureInPictureIcon(), "Picture in picture", tint = chromeIcon, modifier = Modifier.size(18.dp))
                                     }
                                 }
                                 if ((isFullscreen || com.r3ap3redit.anisurgex.platform.isDesktopPlatform) && !simple && castManager?.isAvailable == true && onCastClick != null) {
                                     IconButton(
                                         onClick = { onCastClick(); recordInteraction(forceShow = false) },
-                                        modifier = Modifier.size(38.dp),
+                                        modifier = Modifier.size(34.dp),
                                     ) {
                                         Icon(
                                             if (castSession.isConnected || castSession.isCasting) Icons.Default.CastConnected else Icons.Default.Cast,
                                             "Cast",
-                                            tint = if (castSession.isConnected || castSession.isCasting) Color(0xFFF59E0B) else chromeIcon,
-                                            modifier = Modifier.size(19.dp),
+                                            tint = if (castSession.isConnected || castSession.isCasting) MizukiChrome.AmberLight else chromeIcon,
+                                            modifier = Modifier.size(18.dp),
                                         )
                                     }
                                 }
@@ -1045,7 +1048,7 @@ fun PlayerControls(
                     }
                 }
 
-                // ── Bottom chrome (title · scrubber · chips) ──
+                // ── Bottom chrome (scrubber · times · docks) ──
                 Box(
                     Modifier
                         .fillMaxWidth()
@@ -1055,7 +1058,7 @@ fun PlayerControls(
                                 listOf(
                                     Color.Transparent,
                                     Color.Black.copy(alpha = 0.5f),
-                                    Color.Black.copy(alpha = 0.88f),
+                                    Color.Black.copy(alpha = 0.95f),
                                 )
                             )
                         )
@@ -1066,14 +1069,22 @@ fun PlayerControls(
                             Modifier.fillMaxWidth().padding(24.dp),
                             horizontalArrangement = Arrangement.Start,
                         ) {
-                            IconButton(
-                                onClick = { playerState.isLocked = false; recordInteraction(forceShow = false) },
+                            Box(
                                 modifier = Modifier
                                     .size(44.dp)
-                                    .background(Color.White.copy(alpha = 0.12f), CircleShape)
-                                    .border(0.5.dp, Color.White.copy(alpha = 0.15f), CircleShape),
+                                    .mizukiGlass(shape = CircleShape)
+                                    .clickable {
+                                        playerState.isLocked = false
+                                        recordInteraction(forceShow = false)
+                                    },
+                                contentAlignment = Alignment.Center,
                             ) {
-                                Icon(Icons.Default.Lock, null, tint = Color.White, modifier = Modifier.size(20.dp))
+                                Icon(
+                                    Icons.Default.Lock,
+                                    contentDescription = "Unlock controls",
+                                    tint = MizukiChrome.AmberLight,
+                                    modifier = Modifier.size(20.dp),
+                                )
                             }
                         }
                     } else {
@@ -1631,7 +1642,7 @@ private fun OutlinedPlayerChip(
     val hovered by inter.collectIsHoveredAsState()
 
     val bgAlpha by animateFloatAsState(
-        targetValue = if (hovered && enabled) 0.22f else if (enabled) 0.12f else 0.04f,
+        targetValue = if (hovered && enabled) 0.16f else if (enabled) 0.09f else 0.04f,
         animationSpec = tween(160),
         label = "chip_bg"
     )
@@ -1639,19 +1650,11 @@ private fun OutlinedPlayerChip(
 
     Box(
         Modifier
-            .clip(pill)
-            .background(Color.White.copy(alpha = bgAlpha))
-            .border(
-                BorderStroke(
-                    width = 1.dp,
-                    brush = Brush.verticalGradient(
-                        listOf(
-                            Color.White.copy(alpha = if (enabled) 0.38f else 0.10f),
-                            Color.White.copy(alpha = if (enabled) 0.10f else 0.03f)
-                        )
-                    )
-                ),
+            .mizukiGlass(
                 shape = pill,
+                fill = Color.White.copy(alpha = bgAlpha),
+                topBorderAlpha = if (enabled) 0.30f else 0.10f,
+                bottomBorderAlpha = if (enabled) 0.08f else 0.03f,
             )
             .hoverable(inter)
             .then(
@@ -1669,12 +1672,12 @@ private fun OutlinedPlayerChip(
                 }
             )
             .padding(
-                horizontal = if (tv) 20.dp else if (desktop) 18.dp else 16.dp,
-                vertical = if (tv) 10.dp else if (desktop) 11.dp else 7.dp,
+                horizontal = if (tv) 20.dp else 14.dp,
+                vertical = if (tv) 10.dp else 8.dp,
             ),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (desktop) {
+            if (!tv) {
                 Icon(
                     when (label) {
                         "Episodes" -> Icons.AutoMirrored.Filled.List

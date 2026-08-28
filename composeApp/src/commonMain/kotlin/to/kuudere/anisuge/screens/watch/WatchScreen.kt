@@ -578,6 +578,17 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
     val hasDubServers = dubServers.isNotEmpty()
     val activePanel = uiState.activeSidePanel ?: "episodes"
 
+    if (isDesktopPlatform) {
+        MizukiDesktopSidePanel(
+            uiState = uiState,
+            viewModel = viewModel,
+            activePanel = activePanel,
+            currentLang = activeWatchLang,
+            showLangSelector = hasDubServers,
+        )
+        return
+    }
+
     Column(
         Modifier
             .fillMaxSize()
@@ -1462,6 +1473,234 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun MizukiDesktopSidePanel(
+    uiState: WatchUiState,
+    viewModel: WatchViewModel,
+    activePanel: String,
+    currentLang: String,
+    showLangSelector: Boolean,
+) {
+    Column(Modifier.fillMaxSize().background(Color.Transparent)) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(Color.White.copy(alpha = 0.06f))
+                    .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(999.dp))
+                    .padding(3.dp),
+            ) {
+                DesktopPanelTab("Episodes", activePanel == "episodes") {
+                    viewModel.toggleSidePanel("episodes")
+                }
+                DesktopPanelTab("Info", activePanel == "info") {
+                    viewModel.toggleSidePanel("info")
+                }
+            }
+            Spacer(Modifier.weight(1f))
+            IconButton(
+                onClick = { viewModel.toggleSidePanel(null) },
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.07f))
+                    .border(1.dp, Color.White.copy(alpha = 0.13f), CircleShape),
+            ) {
+                Icon(Icons.Default.Close, "Close panel", tint = Color.White, modifier = Modifier.size(18.dp))
+            }
+        }
+        HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+        AnimatedContent(
+            targetState = activePanel,
+            transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(120)) },
+            modifier = Modifier.weight(1f),
+        ) { panel ->
+            if (panel == "info") {
+                MizukiDesktopInfoPanel(uiState, viewModel)
+            } else {
+                EpisodeListContent(
+                    uiState = uiState,
+                    viewModel = viewModel,
+                    modifier = Modifier.fillMaxSize(),
+                    currentLang = currentLang,
+                    onLangChange = { viewModel.switchAudioLang(it) },
+                    showLangSelector = showLangSelector,
+                    showPortraitOverview = false,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DesktopPanelTab(label: String, selected: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .clip(RoundedCornerShape(999.dp))
+            .background(if (selected) Color.White.copy(alpha = 0.16f) else Color.Transparent)
+            .then(
+                if (selected) Modifier.border(
+                    1.dp,
+                    MizukiPlayerTokens.Amber.copy(alpha = 0.38f),
+                    RoundedCornerShape(999.dp),
+                ) else Modifier
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 18.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            label,
+            color = if (selected) Color.White else MizukiPlayerTokens.TextSecondary,
+            fontSize = 13.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+        )
+    }
+}
+
+@Composable
+private fun MizukiDesktopInfoPanel(uiState: WatchUiState, viewModel: WatchViewModel) {
+    val episodeData = uiState.episodeData
+    val anime = episodeData?.anime
+    val title = anime?.resolveDisplayTitle()?.takeIf { it.isNotBlank() }
+        ?: episodeData?.title?.resolveDisplayTitle()?.takeIf { it.isNotBlank() }
+        ?: "Unknown title"
+    val banner = episodeData?.bannerImage?.takeIf { it.isNotBlank() && it != "null" }
+        ?: episodeData?.coverImage?.bestUrl
+    val cover = episodeData?.coverImage?.bestUrl
+    val synopsis = stripWatchInfoHtml(anime?.description)
+    val chips = listOfNotNull(
+        anime?.format?.takeIf { it.isNotBlank() }?.prettyInfoLabel(),
+        anime?.status?.takeIf { it.isNotBlank() }?.prettyInfoLabel(),
+        anime?.epCount?.let { "$it eps" },
+        anime?.duration?.takeIf { it.isNotBlank() }?.let { if (it.contains("min", true)) it else "$it min" },
+        anime?.season?.takeIf { it.isNotBlank() }?.prettyInfoLabel(),
+        anime?.seasonYear?.toString(),
+        anime?.score?.let { "$it%" },
+    )
+    var showWatchlistSheet by remember { mutableStateOf(false) }
+
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(bottom = 24.dp),
+    ) {
+        item {
+            Box(Modifier.fillMaxWidth().height(230.dp)) {
+                AsyncImage(
+                    model = banner,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxWidth().height(154.dp).blur(18.dp).alpha(0.72f),
+                )
+                Box(
+                    Modifier.fillMaxWidth().height(176.dp).background(
+                        Brush.verticalGradient(
+                            listOf(Color.Transparent, Color(0xFF101216).copy(alpha = 0.55f), Color(0xFF101216)),
+                        ),
+                    ),
+                )
+                Row(
+                    Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.Bottom,
+                ) {
+                    AsyncImage(
+                        model = cover,
+                        contentDescription = "$title cover",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(width = 96.dp, height = 140.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Color.White.copy(alpha = 0.05f))
+                            .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(14.dp)),
+                    )
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f).padding(bottom = 8.dp)) {
+                        Text(
+                            title,
+                            color = Color.White,
+                            fontSize = 20.sp,
+                            lineHeight = 24.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        OutlinedButton(
+                            onClick = { showWatchlistSheet = true },
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                            border = BorderStroke(1.dp, MizukiPlayerTokens.Amber.copy(alpha = 0.45f)),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                            modifier = Modifier.height(38.dp),
+                        ) {
+                            Icon(
+                                if (episodeData?.folder != null) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                                null,
+                                tint = MizukiPlayerTokens.Amber,
+                                modifier = Modifier.size(15.dp),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(episodeData?.folder ?: "Watchlist", fontSize = 12.sp, maxLines = 1)
+                        }
+                    }
+                }
+            }
+        }
+        item {
+            Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                if (chips.isNotEmpty()) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        chips.forEach { chip -> MizukiInfoChip(chip) }
+                    }
+                }
+                if (!anime?.genres.isNullOrEmpty()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                        Text("Genres", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                            anime?.genres.orEmpty().forEach { genre -> MizukiInfoChip(genre) }
+                        }
+                    }
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Synopsis", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        synopsis.ifBlank { "No synopsis available." },
+                        color = MizukiPlayerTokens.TextSecondary,
+                        fontSize = 13.sp,
+                        lineHeight = 20.sp,
+                    )
+                }
+            }
+        }
+    }
+
+    if (showWatchlistSheet) {
+        WatchlistBottomSheet(
+            currentFolder = episodeData?.folder,
+            onSelect = { folder ->
+                showWatchlistSheet = false
+                viewModel.updateWatchlistStatus(folder)
+            },
+            onDismiss = { showWatchlistSheet = false },
+        )
+    }
+}
+
+@Composable
+private fun MizukiInfoChip(text: String) {
+    Box(
+        Modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(Color.White.copy(alpha = 0.045f))
+            .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(10.dp))
+            .padding(horizontal = 10.dp, vertical = 7.dp),
+    ) {
+        Text(text, color = MizukiPlayerTokens.TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.Medium)
     }
 }
 
@@ -2505,7 +2744,9 @@ private fun PortraitPlaybackOverview(
     val title = episode?.title
         ?: episode?.titles?.filterNotNull()?.firstOrNull()
         ?: "Episode ${uiState.currentEpisodeNumber}"
-    val durationMinutes = episode?.duration?.takeIf { it > 0 }?.let { kotlin.math.ceil(it / 60.0).toInt() }
+    val durationMinutes = normalizeEpisodeDurationSeconds(episode?.duration)?.let { seconds ->
+        kotlin.math.ceil(seconds / 60.0).toInt()
+    }
     val sourceLabel = if (uiState.autoServerMode) "Auto" else "Manual"
     val qualityLabel = uiState.currentQuality.ifBlank { "Auto" }
     val audioLabel = if (currentLang.equals("dub", true)) "English" else "Japanese"
@@ -2731,7 +2972,7 @@ private fun EpisodeListRow(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            val episodeDurationLabel = episode.duration?.takeIf { it > 0 }?.let { seconds ->
+            val episodeDurationLabel = normalizeEpisodeDurationSeconds(episode.duration)?.let { seconds ->
                 buildString {
                     append((seconds / 60).toString().padStart(2, '0'))
                     append(":")
@@ -2809,7 +3050,7 @@ private fun EpisodeListRow(
                 )
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(7.dp),
                 ) {
                     Text(
                         text = buildString {
@@ -2823,28 +3064,39 @@ private fun EpisodeListRow(
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Medium,
                     )
-                    // Mizuki: amber "N m left" for a partially watched episode.
-                    if (episodeProgress != null && progressFraction in 0.02..0.95) {
-                        val minutesLeft = ((episodeProgress.duration - episodeProgress.currentTime) / 60.0)
-                            .toInt()
-                            .coerceAtLeast(1)
-                        Text(
-                            text = "${minutesLeft}m left",
-                            color = MizukiPlayerTokens.AmberSoft,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        )
+                    if (isSelected) {
+                        WatchProgressBadge("NOW PLAYING")
                     }
-                    when {
-                        isSelected -> WatchProgressBadge("NOW PLAYING")
-                        episodeProgress != null && progressFraction >= 0.9 -> WatchProgressBadge("WATCHED")
-                        episodeProgress != null && progressFraction > 0.0 -> WatchProgressBadge("IN PROGRESS")
-                        watchedEpisode != null && episode.number < watchedEpisode -> WatchProgressBadge("WATCHED")
-                        watchedEpisode != null && episode.number == watchedEpisode -> {
-                            WatchProgressBadge(
-                                if ((currentProgressSeconds ?: 0.0) > 0.0) "IN PROGRESS" else "LAST WATCHED"
+                }
+
+                if (!isSelected && episodeProgress != null && progressFraction in 0.02..0.95) {
+                    val minutesLeft = ((episodeProgress.duration - episodeProgress.currentTime) / 60.0)
+                        .toInt()
+                        .coerceAtLeast(1)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Box(
+                            Modifier
+                                .weight(1f)
+                                .height(3.dp)
+                                .clip(RoundedCornerShape(99.dp))
+                                .background(Color.White.copy(alpha = 0.16f)),
+                        ) {
+                            Box(
+                                Modifier
+                                    .fillMaxWidth(progressFraction.toFloat())
+                                    .fillMaxHeight()
+                                    .background(MizukiPlayerTokens.Amber),
                             )
                         }
+                        Text(
+                            text = "${minutesLeft}m left",
+                            color = MizukiPlayerTokens.TextSecondary,
+                            fontSize = 11.sp,
+                            maxLines = 1,
+                        )
                     }
                 }
 
@@ -2905,6 +3157,16 @@ private fun EpisodeListRow(
             }
         }
     }
+}
+
+/**
+ * Catalog providers are inconsistent: most return episode duration in seconds, while some
+ * return whole minutes (for example `24`). Values below five minutes are therefore treated
+ * as minute counts; real episode runtimes arrive as 4-digit second values.
+ */
+private fun normalizeEpisodeDurationSeconds(rawDuration: Int?): Int? {
+    val raw = rawDuration?.takeIf { it > 0 } ?: return null
+    return if (raw < 300) raw * 60 else raw
 }
 
 @Composable

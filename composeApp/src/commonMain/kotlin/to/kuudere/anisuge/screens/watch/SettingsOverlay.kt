@@ -7,6 +7,7 @@ import androidx.compose.animation.core.*
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import com.r3ap3redit.anisurgex.theme.AppUiMetrics
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -158,9 +159,12 @@ fun SettingsOverlay(
         targetValue = if (isSubtitleSizeDragging && currentPage == SettingsMenuPage.SUBTITLES) 0.22f else 1f,
         animationSpec = tween(durationMillis = 150)
     )
-    val isLandscapeDrawer = uiState.isFullscreen || isDesktopPlatform
+    val isDesktopModal = isDesktopPlatform
+    val isLandscapeDrawer = uiState.isFullscreen && !isDesktopModal
     val isDesktopDrawer = isDesktopPlatform
-    val sheetShape = if (isLandscapeDrawer) {
+    val sheetShape = if (isDesktopModal) {
+        RoundedCornerShape(20.dp)
+    } else if (isLandscapeDrawer) {
         RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp, topEnd = 0.dp, bottomEnd = 0.dp)
     } else {
         RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
@@ -175,7 +179,11 @@ fun SettingsOverlay(
                 indication = null,
                 onClick = onDismiss
             ),
-        contentAlignment = if (isLandscapeDrawer) Alignment.CenterEnd else Alignment.BottomCenter
+        contentAlignment = when {
+            isDesktopModal -> Alignment.Center
+            isLandscapeDrawer -> Alignment.CenterEnd
+            else -> Alignment.BottomCenter
+        }
     ) {
         pendingHeavyShader?.let { preset ->
             AlertDialog(
@@ -198,7 +206,13 @@ fun SettingsOverlay(
         Box(
             modifier = Modifier
                 .then(
-                    if (isLandscapeDrawer) {
+                    if (isDesktopModal) {
+                        Modifier
+                            .fillMaxWidth(0.72f)
+                            .widthIn(min = 720.dp, max = 1000.dp)
+                            .fillMaxHeight(0.74f)
+                            .heightIn(min = 500.dp, max = 660.dp)
+                    } else if (isLandscapeDrawer) {
                         if (isDesktopDrawer) {
                             Modifier
                                 .fillMaxHeight()
@@ -213,6 +227,7 @@ fun SettingsOverlay(
                         Modifier
                             .widthIn(max = 560.dp)
                             .fillMaxWidth()
+                            .fillMaxHeight(0.84f)
                     }
                 )
                 .graphicsLayer { alpha = panelAlpha }
@@ -225,7 +240,7 @@ fun SettingsOverlay(
                 .border(1.dp, Color.White.copy(alpha = 0.16f), sheetShape)
                 .clickable(enabled = false, onClick = {}) // block touch propagation
                 .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(vertical = if (isDesktopDrawer) 0.dp else 8.dp)
+                .padding(vertical = if (isDesktopModal) 0.dp else 8.dp)
                 .animateContentSize(animationSpec = tween(durationMillis = 110))
         ) {
             AnimatedContent(
@@ -260,15 +275,32 @@ fun SettingsOverlay(
             ) { page ->
                 when (page) {
                     SettingsMenuPage.MAIN -> {
-                        MizukiSettingsMainPage(
-                            uiState = uiState,
-                            selectedSubtitleTrack = selectedSubtitleTrack,
-                            subtitleTracks = subtitleTracks,
-                            firstFocus = pageFirstFocus,
-                            onNavigate = { currentPage = it },
-                            onAutoPlayToggle = onAutoPlayToggle,
-                            onDismiss = onDismiss,
-                        )
+                        if (isDesktopPlatform) {
+                            MizukiDesktopSettingsMainPage(
+                                uiState = uiState,
+                                servers = servers,
+                                selectedSubtitleTrack = selectedSubtitleTrack,
+                                subtitleTracks = subtitleTracks,
+                                enhancementsSupported = enhancementsSupported,
+                                onNavigate = { currentPage = it },
+                                onPlayExternal = onPlayExternal,
+                                onReset = {
+                                    onPlayerEnhancementsChanged(PlayerEnhancementSettings.DEFAULT)
+                                    onPlayerUtilitiesChanged(PlayerUtilitySettings.DEFAULT)
+                                },
+                                onDismiss = onDismiss,
+                            )
+                        } else {
+                            MizukiSettingsMainPage(
+                                uiState = uiState,
+                                selectedSubtitleTrack = selectedSubtitleTrack,
+                                subtitleTracks = subtitleTracks,
+                                firstFocus = pageFirstFocus,
+                                onNavigate = { currentPage = it },
+                                onAutoPlayToggle = onAutoPlayToggle,
+                                onDismiss = onDismiss,
+                            )
+                        }
                         if (false) {
                         Column(modifier = Modifier.fillMaxWidth()) {
                             // Grabber + close
@@ -555,9 +587,15 @@ fun SettingsOverlay(
                     }
 
                     SettingsMenuPage.MORE -> {
-                        Column(Modifier.fillMaxWidth()) {
+                        Column(Modifier.fillMaxSize()) {
                             SubMenuHeader("More Settings", { currentPage = SettingsMenuPage.MAIN }, onDismiss, headerBackFocus)
-                            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 8.dp)) {
+                            Column(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f)
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(bottom = 20.dp),
+                            ) {
                                 if (servers.isNotEmpty()) {
                                     SettingsMenuItem(
                                         icon = { Icon(getServerIcon(), null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
@@ -1524,6 +1562,176 @@ fun SettingsOverlay(
             }
         }
     }
+}
+
+@Composable
+private fun MizukiDesktopSettingsMainPage(
+    uiState: WatchUiState,
+    servers: List<com.r3ap3redit.anisurgex.data.models.ServerInfo>,
+    selectedSubtitleTrack: Int?,
+    subtitleTracks: List<Pair<Int, String>>,
+    enhancementsSupported: Boolean,
+    onNavigate: (SettingsMenuPage) -> Unit,
+    onPlayExternal: (() -> Unit)?,
+    onReset: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val serverLabel = if (uiState.autoServerMode) {
+        "Auto"
+    } else {
+        servers.firstOrNull { it.id.equals(uiState.currentServer, ignoreCase = true) }
+            ?.let { it.baseDisplayName ?: it.label }
+            ?: uiState.currentServer.ifBlank { "Auto" }
+    }
+    val captionLabel = when {
+        uiState.subtitlesDisabled -> "Off"
+        uiState.currentSubtitleUrl != null -> uiState.availableSubtitles
+            .firstOrNull { it.url == uiState.currentSubtitleUrl }
+            ?.let { it.title ?: it.resolvedLang }
+            ?: "On"
+        selectedSubtitleTrack != null -> subtitleTracks
+            .firstOrNull { it.first == selectedSubtitleTrack }?.second ?: "On"
+        else -> "Off"
+    }
+    val autoplayOn = uiState.autoPlay || uiState.autoNext || uiState.autoSkipIntro || uiState.autoSkipOutro
+
+    Column(Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 18.dp)) {
+        Box(Modifier.fillMaxWidth()) {
+            Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("Playback Settings", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    "Episode ${uiState.currentEpisodeNumber}",
+                    color = SettingsSecondary,
+                    fontSize = 13.sp,
+                )
+            }
+            IconButton(
+                onClick = onDismiss,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .size(44.dp)
+                    .clip(androidx.compose.foundation.shape.CircleShape)
+                    .background(Color.White.copy(alpha = 0.07f))
+                    .border(1.dp, Color.White.copy(alpha = 0.13f), androidx.compose.foundation.shape.CircleShape),
+            ) {
+                Icon(Icons.Default.Close, "Close settings", tint = Color.White, modifier = Modifier.size(20.dp))
+            }
+        }
+
+        Spacer(Modifier.height(18.dp))
+        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(22.dp)) {
+            Column(Modifier.weight(1f)) {
+                DesktopSettingsSectionLabel("STREAM")
+                SettingsMenuItem(
+                    icon = { Icon(getServerIcon(), null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
+                    title = "Source",
+                    subtitle = serverLabel,
+                    onClick = { onNavigate(SettingsMenuPage.SERVER) },
+                )
+                SettingsMenuItem(
+                    icon = { Icon(getSignalIcon(), null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
+                    title = "Quality",
+                    subtitle = uiState.currentQuality.ifBlank { "Auto" },
+                    subtitleColor = MizukiPlayerTokens.AmberSoft,
+                    onClick = { onNavigate(SettingsMenuPage.QUALITY) },
+                )
+                SettingsMenuItem(
+                    icon = { Icon(Icons.Default.PlayCircleFilled, null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
+                    title = "Playback",
+                    subtitle = if (autoplayOn) "Autoplay On" else "Autoplay Off",
+                    onClick = { onNavigate(SettingsMenuPage.AUTOPLAY) },
+                )
+                SettingsMenuItem(
+                    icon = { Icon(getClosedCaptionIcon(), null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
+                    title = "Captions",
+                    subtitle = captionLabel,
+                    onClick = { onNavigate(SettingsMenuPage.SUBTITLES) },
+                )
+                if (onPlayExternal != null) {
+                    SettingsMenuItem(
+                        icon = { Icon(Icons.Default.PlayArrow, null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
+                        title = "Open in",
+                        subtitle = "External player",
+                        onClick = { onPlayExternal(); onDismiss() },
+                    )
+                }
+            }
+
+            Box(Modifier.width(1.dp).fillMaxHeight().background(Color.White.copy(alpha = 0.10f)))
+
+            Column(Modifier.weight(1f)) {
+                DesktopSettingsSectionLabel("VIEWING")
+                SettingsMenuItem(
+                    icon = { Icon(getGaugeIcon(), null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
+                    title = "Speed",
+                    subtitle = if (uiState.playbackSpeed == 1.0) "1×" else "${uiState.playbackSpeed}×",
+                    onClick = { onNavigate(SettingsMenuPage.SPEED) },
+                )
+                SettingsMenuItem(
+                    icon = { Icon(Icons.Default.AspectRatio, null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
+                    title = "Screen",
+                    subtitle = when (uiState.videoScaleMode) { "Zoom" -> "Fill"; "Stretch" -> "Stretch"; else -> "Fit" },
+                    onClick = { onNavigate(SettingsMenuPage.SCALE) },
+                )
+                if (enhancementsSupported) {
+                    SettingsMenuItem(
+                        icon = { Icon(Icons.Default.AutoFixHigh, null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
+                        title = "Enhancements",
+                        subtitle = ShaderPreset.fromId(uiState.playerEnhancements.shaderPreset).label,
+                        onClick = { onNavigate(SettingsMenuPage.ENHANCEMENTS) },
+                    )
+                }
+                SettingsMenuItem(
+                    icon = { Icon(Icons.Default.Timer, null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
+                    title = "Seek interval",
+                    subtitle = "${uiState.playerUtilities.doubleTapSeekSeconds} seconds",
+                    onClick = { onNavigate(SettingsMenuPage.SEEK_DURATION) },
+                )
+                if (uiState.episodeData != null) {
+                    SettingsMenuItem(
+                        icon = { Icon(getBookmarkIcon(uiState.episodeData.folder != null), null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
+                        title = "Watchlist",
+                        subtitle = uiState.episodeData.folder ?: "Not added",
+                        onClick = { onNavigate(SettingsMenuPage.WATCHLIST) },
+                    )
+                }
+            }
+        }
+
+        HorizontalDivider(color = Color.White.copy(alpha = 0.10f))
+        Row(
+            Modifier.fillMaxWidth().padding(top = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TextButton(onClick = onReset, modifier = Modifier.heightIn(min = 44.dp)) {
+                Icon(Icons.Default.RestartAlt, null, tint = SettingsSecondary, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Reset to defaults", color = SettingsSecondary)
+            }
+            Spacer(Modifier.weight(1f))
+            Button(
+                onClick = onDismiss,
+                modifier = Modifier.width(190.dp).height(46.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color.White.copy(alpha = 0.17f),
+                    contentColor = Color.White,
+                ),
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f)),
+            ) { Text("Done", fontWeight = FontWeight.SemiBold) }
+        }
+    }
+}
+
+@Composable
+private fun DesktopSettingsSectionLabel(label: String) {
+    Text(
+        label,
+        color = SettingsSecondary,
+        fontSize = 11.sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = 1.4.sp,
+        modifier = Modifier.padding(start = 16.dp, bottom = 7.dp),
+    )
 }
 
 @Composable
