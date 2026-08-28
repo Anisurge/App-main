@@ -37,7 +37,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import com.r3ap3redit.anisurgex.theme.AppColors
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -798,8 +797,8 @@ private fun CommentsComposerBar(
                 Brush.verticalGradient(
                     listOf(
                         Color.Transparent,
-                        AppColors.surface.copy(alpha = 0.92f),
-                        AppColors.surface,
+                        BgDark.copy(alpha = 0.92f),
+                        BgDark,
                     ),
                 ),
             )

@@ -1428,7 +1428,7 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                         .width(with(density) { pageDropdownAnchorSize.width.toDp() })
                                         .heightIn(max = pageDropdownItemHeight * pageDropdownVisibleItems)
                                         .clip(RoundedCornerShape(12.dp))
-                                        .background(AppColors.surface),
+                                        .background(MizukiPlayerTokens.Glass),
                                     verticalArrangement = Arrangement.spacedBy(0.dp)
                                 ) {
                                     items(pageGroups, key = { it }) { start ->
@@ -1850,7 +1850,7 @@ private fun AndroidWatchPageLayout(
                     modifier = Modifier
                         .weight(0.38f)
                         .fillMaxHeight()
-                        .background(AppColors.background)
+                        .background(MizukiPlayerTokens.OledBlack)
                 ) {
                     EpisodeListContent(
                         uiState = uiState,
@@ -2012,12 +2012,12 @@ private fun ServerChipRow(
                                     listOf(activeAccent, activeAccent.copy(alpha = 0.85f))
                                 )
                             } else {
-                                SolidColor(AppColors.surfaceVariant.copy(alpha = 0.35f))
+                                SolidColor(MizukiPlayerTokens.GlassLight)
                             }
                         )
                         .border(
                             width = 1.dp,
-                            color = if (isSelected) Color.White.copy(alpha = 0.4f) else AppColors.border.copy(alpha = 0.2f),
+                            color = if (isSelected) Color.White.copy(alpha = 0.4f) else MizukiPlayerTokens.Border,
                             shape = chipShape,
                         )
                         .clickable { onServerSelected(server.id) }
@@ -2042,7 +2042,7 @@ private fun ServerChipRow(
                     .matchParentSize()
                     .background(
                         Brush.horizontalGradient(
-                            colors = listOf(Color.Transparent, AppColors.background),
+                            colors = listOf(Color.Transparent, MizukiPlayerTokens.OledBlack),
                         )
                     )
             )
@@ -3039,7 +3039,7 @@ private fun EpisodeListRow(
                 Modifier
                     .size(width = 92.dp, height = 56.dp)
                     .clip(RoundedCornerShape(10.dp))
-                    .background(AppColors.surfaceVariant.copy(alpha = 0.5f)),
+                    .background(MizukiPlayerTokens.GlassLight),
             ) {
                 if (thumbnail != null) {
                     AsyncImage(
