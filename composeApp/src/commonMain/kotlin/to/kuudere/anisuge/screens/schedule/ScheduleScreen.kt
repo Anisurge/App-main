@@ -1,12 +1,15 @@
 package com.r3ap3redit.anisurgex.screens.schedule
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -34,21 +37,29 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.ViewAgenda
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -61,22 +72,28 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.FocusProperties
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import com.r3ap3redit.anisurgex.theme.AppColors
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import com.r3ap3redit.anisurgex.data.models.ScheduleAnime
+import com.r3ap3redit.anisurgex.i18n.LocalAppStrings
+import com.r3ap3redit.anisurgex.i18n.LocalPreferRomajiAnimeTitles
+import com.r3ap3redit.anisurgex.i18n.resolveDisplayTitle
+import com.r3ap3redit.anisurgex.platform.isAndroidTvPlatform
+import com.r3ap3redit.anisurgex.ui.OfflineState
+import com.r3ap3redit.anisurgex.ui.WatchlistBottomSheet
+import com.r3ap3redit.anisurgex.ui.tvFocusableClick
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.datetime.Clock
@@ -85,21 +102,26 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
-import com.r3ap3redit.anisurgex.data.models.ScheduleAnime
-import com.r3ap3redit.anisurgex.i18n.LocalAppStrings
-import com.r3ap3redit.anisurgex.i18n.resolveDisplayTitle
-import com.r3ap3redit.anisurgex.platform.isAndroidTvPlatform
-import com.r3ap3redit.anisurgex.ui.OfflineState
-import com.r3ap3redit.anisurgex.ui.WatchlistBottomSheet
-import com.r3ap3redit.anisurgex.ui.tvFocusableClick
 
-private val BG: Color get() = AppColors.background
-private val CARD: Color get() = AppColors.surface
-private val CARD_HOVER: Color get() = AppColors.surfaceVariant
-private val BORDER: Color get() = AppColors.border
-private val MUTED: Color get() = AppColors.textMuted
-private val DIM: Color get() = AppColors.textDim
-private val ACCENT: Color get() = AppColors.accent
+// ─── Liquid OS Design System Colors ─────────────────────────────────────────
+private val LiquidOledBg = Color(0xFF000000)
+private val LiquidGlassCardBg = Color(0xFF0F1118)
+private val LiquidGlassPillBg = Color(0xCC0D0F16)
+private val LiquidAmberPrimary = Color(0xFFF59E0B)
+private val LiquidAmberLight = Color(0xFFFBBF24)
+private val LiquidTextMuted = Color(0xFF94A3B8)
+private val LiquidTextDim = Color(0xFF64748B)
+
+private fun liquidGlassBorder(alphaTop: Float = 0.16f, alphaBottom: Float = 0.05f) =
+    BorderStroke(
+        1.dp,
+        Brush.verticalGradient(
+            listOf(
+                Color.White.copy(alpha = alphaTop),
+                Color.White.copy(alpha = alphaBottom),
+            )
+        )
+    )
 
 private val DOW_NAMES = arrayOf("Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")
 private val DOW_SHORT = arrayOf("SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT")
@@ -201,13 +223,13 @@ fun ScheduleScreen(
     onAnimeClick: (String) -> Unit,
     onExit: () -> Unit = {},
     useLegacyUi: Boolean = false,
-    /** TV shell entry focus — first day chip / filter when schedule loads. */
     contentFocus: FocusRequester? = null,
 ) {
     val state by viewModel.uiState.collectAsState()
-    val strings = LocalAppStrings.current
     val isTv = isAndroidTvPlatform
     var watchlistAnime by remember { mutableStateOf<ScheduleAnime?>(null) }
+    var isGridView by remember { mutableStateOf(true) }
+
     val visibleSchedule = remember(
         state.schedule,
         state.myListOnly,
@@ -219,7 +241,7 @@ fun ScheduleScreen(
     Box(
         Modifier
             .fillMaxSize()
-            .background(BG)
+            .background(LiquidOledBg)
             .then(if (isTv) Modifier else Modifier.statusBarsPadding())
             .then(if (isTv) Modifier.focusGroup() else Modifier),
     ) {
@@ -238,7 +260,7 @@ fun ScheduleScreen(
         when {
             state.isLoading && state.schedule.isEmpty() -> {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(36.dp))
+                    CircularProgressIndicator(color = LiquidAmberPrimary, strokeWidth = 2.5.dp, modifier = Modifier.size(36.dp))
                 }
             }
 
@@ -251,37 +273,23 @@ fun ScheduleScreen(
             }
 
             else -> {
-                if (useLegacyUi) {
-                    LegacyScheduleContent(
-                        schedule = visibleSchedule,
-                        timezone = state.timezone,
-                        isRefreshing = state.isLoading,
-                        myListOnly = state.myListOnly,
-                        isLoadingWatchlist = state.isLoadingWatchlist,
-                        onFilterChange = viewModel::setMyListOnly,
-                        onAnimeClick = onAnimeClick,
-                        onWatchlistClick = { watchlistAnime = it },
-                        onExit = onExit,
-                    )
-                    return@Box
-                }
-
                 val today = remember(state.timezone) { todayString(state.timezone) }
                 val sortedDates = remember(visibleSchedule) { visibleSchedule.keys.sorted() }
                 val visibleDates = remember(sortedDates, today) {
                     sortedDates.filter { it >= today }.ifEmpty { sortedDates }
                 }
                 var selectedDate by remember(visibleDates) { mutableStateOf(visibleDates.firstOrNull() ?: today) }
-                // Merge raw/sub/dub rows for the same show+ep into one card with tags.
+
                 val mergedByDate = remember(visibleSchedule) {
                     visibleSchedule.mapValues { (_, eps) -> mergeScheduleReleases(eps) }
                 }
                 val selectedReleases = mergedByDate[selectedDate].orEmpty()
+
+                val gridState = rememberLazyGridState()
                 val listState = rememberLazyListState()
                 val coroutineScope = rememberCoroutineScope()
 
-                // Remote focus graph (TV): filter ↔ day chips ↔ release cards
-                // contentFocus (from TV rail) is bound to "All" filter — stable entry point.
+                // Remote focus graph (TV)
                 val localFilterAll = remember { FocusRequester() }
                 val filterAllFocus = contentFocus ?: localFilterAll
                 val filterListFocus = remember { FocusRequester() }
@@ -305,67 +313,112 @@ fun ScheduleScreen(
                 }
 
                 BoxWithConstraints(Modifier.fillMaxSize()) {
-                    val isCompact = maxWidth < 700.dp
-                    val columns = when {
-                        isTv -> 2 // stable 2-col grid for D-pad left/right
-                        maxWidth >= 1280.dp -> 3
-                        maxWidth >= 760.dp -> 2
-                        else -> 1
-                    }
-                    val horizontalPadding = when {
-                        isTv -> 8.dp
-                        isCompact -> 16.dp
-                        else -> 28.dp
-                    }
-                    val bottomPadding = when {
-                        isTv -> 36.dp
-                        isCompact -> 156.dp
-                        else -> 28.dp
-                    }
+                    val isSmall = maxWidth < 760.dp
+                    val isWideDesktop = maxWidth >= 1100.dp
+                    val gridColumns = if (isSmall) GridCells.Fixed(3) else GridCells.Adaptive(minSize = 160.dp)
+                    val hPadding = if (isSmall) 12.dp else if (isWideDesktop) 28.dp else 20.dp
+                    val endPadding = if (isWideDesktop) 110.dp else hPadding
 
-                    LazyColumn(
-                        state = listState,
+                    LazyVerticalGrid(
+                        columns = gridColumns,
+                        state = gridState,
                         modifier = Modifier.fillMaxSize().focusGroup(),
                         contentPadding = PaddingValues(
-                            start = horizontalPadding,
-                            end = horizontalPadding,
-                            top = if (isTv) 8.dp else 20.dp,
-                            bottom = bottomPadding,
+                            start = hPadding,
+                            end = endPadding,
+                            top = if (isTv) 8.dp else 12.dp,
+                            bottom = if (isSmall) 110.dp else 48.dp,
                         ),
-                        verticalArrangement = Arrangement.spacedBy(if (isTv) 14.dp else 18.dp),
+                        horizontalArrangement = Arrangement.spacedBy(if (isSmall) 10.dp else 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(if (isSmall) 12.dp else 18.dp),
                     ) {
-                        // Hero "Release Schedule" stats card removed — go straight to filters/days.
-                        if (isTv) {
-                            item(key = "tv-header") {
-                                Column(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
+                        // 1. Top Header
+                        item(span = { GridItemSpan(maxLineSpan) }, key = "header") {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        "← → days  ·  ↑↓ cards  ·  OK open",
-                                        color = MUTED,
-                                        fontSize = 13.sp,
+                                        "Schedule",
+                                        color = Color.White,
+                                        fontSize = if (isSmall) 22.sp else 28.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = (-0.5).sp,
+                                    )
+                                    Text(
+                                        "Broadcast calendar & release countdowns",
+                                        color = LiquidTextMuted,
+                                        fontSize = if (isSmall) 12.sp else 13.5.sp,
+                                    )
+                                }
+
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    // View Mode Switch (Grid vs Timeline)
+                                    Row(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(LiquidGlassCardBg)
+                                            .border(liquidGlassBorder(0.12f, 0.04f), RoundedCornerShape(12.dp))
+                                            .padding(2.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        IconButton(
+                                            onClick = { isGridView = true },
+                                            modifier = Modifier
+                                                .size(28.dp)
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .background(if (isGridView) Color.White.copy(alpha = 0.15f) else Color.Transparent)
+                                        ) {
+                                            Icon(
+                                                Icons.Default.GridView,
+                                                contentDescription = "Grid View",
+                                                tint = if (isGridView) Color.White else LiquidTextMuted,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                        IconButton(
+                                            onClick = { isGridView = false },
+                                            modifier = Modifier
+                                                .size(28.dp)
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .background(if (!isGridView) Color.White.copy(alpha = 0.15f) else Color.Transparent)
+                                        ) {
+                                            Icon(
+                                                Icons.Default.ViewAgenda,
+                                                contentDescription = "Timeline View",
+                                                tint = if (!isGridView) Color.White else LiquidTextMuted,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                    }
+
+                                    // Segmented Liquid Filter Pill
+                                    LiquidScheduleFilter(
+                                        myListOnly = state.myListOnly,
+                                        loading = state.isLoadingWatchlist,
+                                        onChange = viewModel::setMyListOnly,
+                                        allFocus = if (isTv) filterAllFocus else null,
+                                        listFocus = if (isTv) filterListFocus else null,
+                                        downFocus = if (isTv) dayFocuses.firstOrNull() else null,
                                     )
                                 }
                             }
                         }
 
-                        item(key = "filter") {
-                            ScheduleFilter(
-                                myListOnly = state.myListOnly,
-                                loading = state.isLoadingWatchlist,
-                                onChange = viewModel::setMyListOnly,
-                                allFocus = if (isTv) filterAllFocus else null,
-                                listFocus = if (isTv) filterListFocus else null,
-                                downFocus = if (isTv) dayFocuses.firstOrNull() else null,
-                            )
-                        }
-
-                        item(key = "day-strip") {
+                        // 2. Horizontal Day Strip Carousel
+                        item(span = { GridItemSpan(maxLineSpan) }, key = "day_ribbon") {
                             LazyRow(
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                contentPadding = PaddingValues(vertical = 2.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                contentPadding = PaddingValues(vertical = 4.dp),
                                 modifier = Modifier.focusGroup(),
                             ) {
                                 itemsIndexed(visibleDates, key = { _, d -> d }) { index, date ->
-                                    DayChip(
+                                    LiquidDayChip(
                                         date = date,
                                         today = today,
                                         count = mergedByDate[date].orEmpty().size,
@@ -386,8 +439,7 @@ fun ScheduleScreen(
                                         onClick = {
                                             selectedDate = date
                                             coroutineScope.launch {
-                                                // Keep day strip near top after selection
-                                                listState.animateScrollToItem(0)
+                                                gridState.animateScrollToItem(0)
                                             }
                                         },
                                     )
@@ -395,9 +447,12 @@ fun ScheduleScreen(
                             }
                         }
 
-                        item(key = "section-title") {
+                        // 3. Section Title (Date + Live Indicator)
+                        item(span = { GridItemSpan(maxLineSpan) }, key = "date_banner") {
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
@@ -405,107 +460,118 @@ fun ScheduleScreen(
                                     Text(
                                         formatDateHeader(selectedDate, today),
                                         color = Color.White,
-                                        fontSize = if (isCompact || isTv) 24.sp else 30.sp,
-                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = if (isSmall) 17.sp else 21.sp,
+                                        fontWeight = FontWeight.Bold,
                                     )
                                     Text(
-                                        "${selectedReleases.size} scheduled release${if (selectedReleases.size == 1) "" else "s"}",
-                                        color = MUTED,
-                                        fontSize = 13.sp,
+                                        "${selectedReleases.size} ${if (selectedReleases.size == 1) "show" else "shows"} scheduled",
+                                        color = LiquidTextMuted,
+                                        fontSize = 12.sp,
                                     )
                                 }
-                                if (selectedDate == today) {
-                                    Pill("LIVE DAY", selected = true)
-                                }
-                            }
-                        }
 
-                        if (selectedReleases.isEmpty()) {
-                            item(key = "empty-day") {
-                                EmptyDayCard(myListOnly = state.myListOnly)
-                            }
-                        } else {
-                            selectedReleases.chunked(columns).forEachIndexed { rowIndex, row ->
-                                item(key = "row-$selectedDate-$rowIndex") {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth().focusGroup(),
-                                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                if (selectedDate == today) {
+                                    Box(
+                                        Modifier
+                                            .clip(RoundedCornerShape(20.dp))
+                                            .background(LiquidAmberPrimary.copy(alpha = 0.16f))
+                                            .border(1.dp, LiquidAmberPrimary.copy(alpha = 0.40f), RoundedCornerShape(20.dp))
+                                            .padding(horizontal = 10.dp, vertical = 4.dp)
                                     ) {
-                                        row.forEachIndexed { colIndex, group ->
-                                            val anime = group.primary
-                                            val flatIndex = rowIndex * columns + colIndex
-                                            val cardFr = cardFocuses.getOrNull(flatIndex)
-                                            ScheduleReleaseCard(
-                                                anime = anime,
-                                                airTypes = group.airTypes,
-                                                onClick = { onAnimeClick(anime.activeSlug) },
-                                                onWatchlistClick = { watchlistAnime = anime },
-                                                modifier = Modifier.weight(1f),
-                                                compact = isCompact || isTv,
-                                                focusRequester = if (isTv) cardFr else null,
-                                                focusProps = if (isTv) {
-                                                    {
-                                                        // Horizontal within row
-                                                        if (colIndex > 0) {
-                                                            left = cardFocuses[flatIndex - 1]
-                                                        }
-                                                        if (colIndex < row.lastIndex) {
-                                                            right = cardFocuses[flatIndex + 1]
-                                                        }
-                                                        // Vertical between rows
-                                                        val upIdx = flatIndex - columns
-                                                        val downIdx = flatIndex + columns
-                                                        up = if (upIdx >= 0) {
-                                                            cardFocuses[upIdx]
-                                                        } else {
-                                                            // Back to selected day chip
-                                                            val dayIdx = visibleDates.indexOf(selectedDate)
-                                                                .takeIf { it >= 0 } ?: 0
-                                                            dayFocuses.getOrElse(dayIdx) { dayFocuses.first() }
-                                                        }
-                                                        down = if (downIdx < selectedReleases.size) {
-                                                            cardFocuses[downIdx]
-                                                        } else {
-                                                            FocusRequester.Cancel
-                                                        }
-                                                    }
-                                                } else null,
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                        ) {
+                                            Box(
+                                                Modifier
+                                                    .size(6.dp)
+                                                    .clip(CircleShape)
+                                                    .background(LiquidAmberPrimary)
+                                            )
+                                            Text(
+                                                "LIVE AIRING",
+                                                color = LiquidAmberLight,
+                                                fontSize = 10.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                letterSpacing = 0.8.sp
                                             )
                                         }
-                                        repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                                     }
                                 }
                             }
                         }
 
+                        // 4. Release Cards
+                        if (selectedReleases.isEmpty()) {
+                            item(span = { GridItemSpan(maxLineSpan) }, key = "empty_state") {
+                                LiquidEmptyDayCard(myListOnly = state.myListOnly)
+                            }
+                        } else if (isGridView) {
+                            // Poster Grid Layout
+                            itemsIndexed(
+                                selectedReleases,
+                                key = { _, group ->
+                                    "$selectedDate-${group.primary.activeSlug}-${group.primary.displayEpisodeNumber}"
+                                }
+                            ) { index, group ->
+                                val cardFr = cardFocuses.getOrNull(index)
+                                LiquidSchedulePosterCard(
+                                    anime = group.primary,
+                                    airTypes = group.airTypes,
+                                    onClick = { onAnimeClick(group.primary.activeSlug) },
+                                    onWatchlistClick = { watchlistAnime = group.primary },
+                                    focusRequester = if (isTv) cardFr else null,
+                                )
+                            }
+                        } else {
+                            // Timeline / Row Layout
+                            itemsIndexed(
+                                selectedReleases,
+                                span = { _, _ -> GridItemSpan(maxLineSpan) },
+                                key = { _, group ->
+                                    "row-$selectedDate-${group.primary.activeSlug}-${group.primary.displayEpisodeNumber}"
+                                }
+                            ) { index, group ->
+                                val cardFr = cardFocuses.getOrNull(index)
+                                LiquidScheduleTimelineCard(
+                                    anime = group.primary,
+                                    airTypes = group.airTypes,
+                                    onClick = { onAnimeClick(group.primary.activeSlug) },
+                                    onWatchlistClick = { watchlistAnime = group.primary },
+                                    focusRequester = if (isTv) cardFr else null,
+                                )
+                            }
+                        }
+
                         if (state.isLoading) {
-                            item(key = "refreshing") {
+                            item(span = { GridItemSpan(maxLineSpan) }, key = "schedule_refreshing") {
                                 Row(
-                                    Modifier.fillMaxWidth().padding(vertical = 10.dp),
+                                    Modifier.fillMaxWidth().padding(vertical = 12.dp),
                                     horizontalArrangement = Arrangement.Center,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     CircularProgressIndicator(
-                                        color = Color.White,
+                                        color = LiquidAmberPrimary,
                                         strokeWidth = 2.dp,
-                                        modifier = Modifier.size(18.dp)
+                                        modifier = Modifier.size(16.dp)
                                     )
-                                    Spacer(Modifier.width(10.dp))
-                                    Text("Refreshing schedule…", color = MUTED, fontSize = 13.sp)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Updating schedule…", color = LiquidTextMuted, fontSize = 12.sp)
                                 }
                             }
                         }
                     }
 
                     if (!isTv) {
-                        val showScrollTop by remember { derivedStateOf { listState.firstVisibleItemIndex > 1 } }
+                        val showScrollTop by remember { derivedStateOf { gridState.firstVisibleItemIndex > 1 } }
                         AnimatedVisibility(
                             visible = showScrollTop,
                             enter = fadeIn(tween(200)),
                             exit = fadeOut(tween(200)),
                             modifier = Modifier.align(Alignment.BottomEnd).padding(24.dp),
                         ) {
-                            ScrollToTopButton {
-                                coroutineScope.launch { listState.animateScrollToItem(0) }
+                            LiquidScrollToTopButton {
+                                coroutineScope.launch { gridState.animateScrollToItem(0) }
                             }
                         }
                     }
@@ -515,199 +581,374 @@ fun ScheduleScreen(
     }
 }
 
+/**
+ * High-End Liquid Poster Card (Signature Anisuge Look).
+ */
 @Composable
-private fun LegacyScheduleContent(
-    schedule: Map<String, List<ScheduleAnime>>,
-    timezone: String,
-    isRefreshing: Boolean,
-    myListOnly: Boolean,
-    isLoadingWatchlist: Boolean,
-    onFilterChange: (Boolean) -> Unit,
-    onAnimeClick: (String) -> Unit,
-    onWatchlistClick: (ScheduleAnime) -> Unit,
-    onExit: () -> Unit,
-) {
-    val strings = LocalAppStrings.current
-    val today = remember(timezone) { todayString(timezone) }
-    val dates = remember(schedule, today) {
-        val sorted = schedule.keys.sorted()
-        sorted.filter { it >= today }.ifEmpty { sorted }
-    }
-
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(BG)
-            .statusBarsPadding(),
-    ) {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 120.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            item(key = "legacy-header") {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(end = if (com.r3ap3redit.anisurgex.platform.isDesktopPlatform) 110.dp else 0.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Column {
-                        Text("Schedule", color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Bold)
-                        Text("Classic release list", color = MUTED, fontSize = 13.sp)
-                    }
-                }
-            }
-
-            item(key = "legacy-filter") {
-                ScheduleFilter(
-                    myListOnly = myListOnly,
-                    loading = isLoadingWatchlist,
-                    onChange = onFilterChange,
-                )
-            }
-
-            if (isRefreshing) {
-                item(key = "legacy-refreshing") {
-                    Row(
-                        Modifier.fillMaxWidth().padding(vertical = 6.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        CircularProgressIndicator(
-                            color = Color.White,
-                            strokeWidth = 2.dp,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(Modifier.width(10.dp))
-                        Text("Refreshing schedule…", color = MUTED, fontSize = 13.sp)
-                    }
-                }
-            }
-
-            dates.forEach { date ->
-                val releases = mergeScheduleReleases(schedule[date].orEmpty())
-                item(key = "legacy-date-$date") {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            formatDateHeader(date, today),
-                            color = Color.White,
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Text(
-                            "${releases.size} ${if (releases.size == 1) "release" else "releases"}",
-                            color = MUTED,
-                            fontSize = 12.sp,
-                        )
-                    }
-                }
-                if (releases.isEmpty()) {
-                    item(key = "legacy-empty-$date") { EmptyDayCard(myListOnly = myListOnly) }
-                } else {
-                    itemsIndexed(
-                        releases,
-                        key = { index, group ->
-                            "$date-${group.primary.activeSlug}-${group.primary.displayEpisodeNumber}-$index"
-                        },
-                    ) { _, group ->
-                        LegacyScheduleRow(
-                            anime = group.primary,
-                            airTypes = group.airTypes,
-                            onClick = { onAnimeClick(group.primary.activeSlug) },
-                            onWatchlistClick = { onWatchlistClick(group.primary) },
-                        )
-                    }
-                }
-            }
-
-            if (dates.isEmpty()) {
-                item(key = "legacy-empty-all") {
-                    EmptyDayCard(myListOnly = myListOnly)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun LegacyScheduleRow(
+private fun LiquidSchedulePosterCard(
     anime: ScheduleAnime,
-    airTypes: List<String> = listOf(normalizeAirType(anime.airType)),
+    airTypes: List<String>,
     onClick: () -> Unit,
     onWatchlistClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    focusRequester: FocusRequester? = null,
+    focusProps: (FocusProperties.() -> Unit)? = null,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(CARD)
-            .border(1.dp, BORDER, RoundedCornerShape(18.dp))
-            .tvFocusableClick(shape = RoundedCornerShape(18.dp), onClick = onClick)
-            .padding(10.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    val inter = remember { MutableInteractionSource() }
+    val hovered by inter.collectIsHoveredAsState()
+    val shape = RoundedCornerShape(14.dp)
+    val tags = airTypes.map { it.uppercase() }.ifEmpty { listOf(normalizeAirType(anime.airType).uppercase()) }
+    val timeText = anime.time.ifBlank { anime.airingStatus.ifBlank { "TBA" } }
+    val isLiveAiring = timeText.contains("AM", true) || timeText.contains("PM", true) || timeText.contains(":")
+
+    val lift by animateDpAsState(
+        targetValue = if (hovered) 4.dp else 0.dp,
+        animationSpec = spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
+        label = "poster_lift",
+    )
+    val cardScale by animateFloatAsState(
+        targetValue = if (hovered) 1.03f else 1f,
+        animationSpec = spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
+        label = "poster_scale",
+    )
+
+    Column(
+        modifier = modifier
+            .offset(y = -lift)
+            .graphicsLayer {
+                scaleX = cardScale
+                scaleY = cardScale
+            }
+            .hoverable(inter)
+            .tvFocusableClick(
+                focusRequester = focusRequester,
+                focusProps = focusProps,
+                scaleOnFocus = 1.05f,
+                onClick = onClick,
+            )
     ) {
+        // Poster Box
         Box(
             modifier = Modifier
-                .width(82.dp)
-                .height(112.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(Color.White.copy(alpha = 0.06f)),
+                .fillMaxWidth()
+                .aspectRatio(3f / 4.4f)
+                .clip(shape)
+                .background(Color(0xFF141722))
+                .border(
+                    width = if (hovered) 1.5.dp else 0.5.dp,
+                    color = if (hovered) LiquidAmberPrimary.copy(alpha = 0.75f) else Color.White.copy(alpha = 0.10f),
+                    shape = shape
+                )
         ) {
-            anime.imageUrl.takeIf { it.isNotBlank() }?.let { imageUrl ->
+            val url = anime.imageUrl.ifBlank { anime.bannerUrl.orEmpty() }
+            if (url.isNotBlank()) {
                 AsyncImage(
-                    model = imageUrl,
+                    model = url,
                     contentDescription = anime.resolveDisplayTitle(),
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),
                 )
             }
-        }
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                anime.resolveDisplayTitle(),
-                color = Color.White,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(7.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MetaChip(icon = false, text = LocalAppStrings.current.episodeShort(anime.displayEpisodeNumber))
-                MetaChip(icon = true, text = anime.time.ifBlank { anime.airingStatus.ifBlank { "TBA" } })
+
+            // Top-Left Episode Badge
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(6.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(LiquidGlassPillBg)
+                    .border(0.5.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(6.dp))
+                    .padding(horizontal = 6.dp, vertical = 2.dp)
+            ) {
+                Text(
+                    LocalAppStrings.current.episodeShort(anime.displayEpisodeNumber),
+                    color = Color.White,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                )
             }
-            Spacer(Modifier.height(7.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                airTypes.map { it.uppercase() }.ifEmpty {
-                    listOf(normalizeAirType(anime.airType).uppercase())
-                }.forEach { tag ->
-                    AirTypePill(tag)
+
+            // Top-Right Score or Language Pill
+            Row(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                if (anime.averageScore != null && anime.averageScore > 0) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(Color.Black.copy(alpha = 0.75f))
+                            .padding(horizontal = 5.dp, vertical = 2.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Icon(Icons.Filled.Star, null, tint = LiquidAmberLight, modifier = Modifier.size(10.dp))
+                            Text(
+                                "${anime.averageScore}%",
+                                color = Color.White,
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                    }
                 }
             }
-            val format = (anime.type ?: anime.format).ifBlank { "TV" }
-            if (format.isNotBlank()) {
-                Spacer(Modifier.height(7.dp))
-                Text(format, color = DIM, fontSize = 12.sp, maxLines = 1)
+
+            // Bottom Airing Time Bar
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                Color.Transparent,
+                                Color.Black.copy(alpha = 0.65f),
+                                Color.Black.copy(alpha = 0.95f),
+                            )
+                        )
+                    )
+                    .padding(horizontal = 7.dp, vertical = 6.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.5.dp)
+                    ) {
+                        Icon(
+                            Icons.Outlined.Schedule,
+                            null,
+                            tint = if (isLiveAiring) LiquidAmberLight else LiquidTextMuted,
+                            modifier = Modifier.size(11.dp)
+                        )
+                        Text(
+                            timeText,
+                            color = if (isLiveAiring) LiquidAmberLight else Color.White,
+                            fontSize = 10.5.sp,
+                            fontWeight = if (isLiveAiring) FontWeight.Bold else FontWeight.Medium,
+                            maxLines = 1,
+                        )
+                    }
+
+                    // Watchlist Icon
+                    Box(
+                        modifier = Modifier
+                            .size(22.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.12f))
+                            .clickable(onClick = onWatchlistClick),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(Icons.Outlined.BookmarkBorder, null, tint = Color.White, modifier = Modifier.size(12.dp))
+                    }
+                }
             }
         }
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(CircleShape)
-                .background(Color.White.copy(alpha = 0.08f))
-                .clickable(onClick = onWatchlistClick),
-            contentAlignment = Alignment.Center,
+
+        Spacer(Modifier.height(5.dp))
+
+        // Title below poster
+        Text(
+            anime.resolveDisplayTitle(),
+            color = Color.White,
+            fontSize = 12.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+
+        // Subtitle (Format + Tags)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier.padding(top = 1.dp)
         ) {
-            Icon(Icons.Outlined.BookmarkBorder, null, tint = Color.White, modifier = Modifier.size(20.dp))
+            tags.take(2).forEach { tag ->
+                LiquidAirTypePill(tag)
+            }
+
+            val format = (anime.type ?: anime.format).ifBlank { "TV" }
+            Text(
+                format,
+                color = LiquidTextDim,
+                fontSize = 10.sp,
+            )
         }
     }
 }
 
+/**
+ * Timeline / Row Card in Liquid Glass.
+ */
 @Composable
-private fun DayChip(
+private fun LiquidScheduleTimelineCard(
+    anime: ScheduleAnime,
+    airTypes: List<String>,
+    onClick: () -> Unit,
+    onWatchlistClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    focusRequester: FocusRequester? = null,
+    focusProps: (FocusProperties.() -> Unit)? = null,
+) {
+    val inter = remember { MutableInteractionSource() }
+    val hovered by inter.collectIsHoveredAsState()
+    val shape = RoundedCornerShape(14.dp)
+    val tags = airTypes.map { it.uppercase() }.ifEmpty { listOf(normalizeAirType(anime.airType).uppercase()) }
+    val timeText = anime.time.ifBlank { anime.airingStatus.ifBlank { "TBA" } }
+    val isLiveAiring = timeText.contains("AM", true) || timeText.contains("PM", true) || timeText.contains(":")
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(LiquidGlassCardBg)
+            .border(
+                liquidGlassBorder(
+                    if (hovered) 0.32f else 0.12f,
+                    if (hovered) 0.12f else 0.03f,
+                ),
+                shape
+            )
+            .hoverable(inter)
+            .tvFocusableClick(
+                shape = shape,
+                focusRequester = focusRequester,
+                focusProps = focusProps,
+                scaleOnFocus = 1.03f,
+                onClick = onClick,
+            )
+            .padding(10.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            // 16:9 Thumbnail
+            Box(
+                Modifier
+                    .width(112.dp)
+                    .height(66.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Color(0xFF161924))
+            ) {
+                val hero = anime.bannerUrl?.ifBlank { null } ?: anime.imageUrl
+                if (hero.isNotBlank()) {
+                    AsyncImage(
+                        model = hero,
+                        contentDescription = anime.resolveDisplayTitle(),
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+
+                // Ep Pill
+                Box(
+                    Modifier
+                        .align(Alignment.TopStart)
+                        .padding(4.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(LiquidGlassPillBg)
+                        .border(0.5.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(4.dp))
+                        .padding(horizontal = 5.dp, vertical = 1.5.dp)
+                ) {
+                    Text(
+                        LocalAppStrings.current.episodeShort(anime.displayEpisodeNumber),
+                        color = Color.White,
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+
+            // Middle Info
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.5.dp)
+            ) {
+                Text(
+                    anime.resolveDisplayTitle(),
+                    color = Color.White,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.5.dp)
+                    ) {
+                        Icon(
+                            Icons.Outlined.Schedule,
+                            contentDescription = null,
+                            tint = if (isLiveAiring) LiquidAmberLight else LiquidTextMuted,
+                            modifier = Modifier.size(12.dp)
+                        )
+                        Text(
+                            timeText,
+                            color = if (isLiveAiring) LiquidAmberLight else LiquidTextMuted,
+                            fontSize = 11.5.sp,
+                            fontWeight = if (isLiveAiring) FontWeight.SemiBold else FontWeight.Normal
+                        )
+                    }
+
+                    val format = (anime.type ?: anime.format).ifBlank { "TV" }
+                    Text("•", color = LiquidTextDim, fontSize = 10.sp)
+                    Text(format, color = LiquidTextMuted, fontSize = 11.sp)
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    tags.forEach { tag ->
+                        LiquidAirTypePill(tag)
+                    }
+
+                    anime.genres.firstOrNull()?.let { genre ->
+                        Text(genre, color = LiquidTextDim, fontSize = 10.5.sp)
+                    }
+                }
+            }
+
+            // Bookmark Action
+            IconButton(
+                onClick = onWatchlistClick,
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.05f))
+                    .border(0.5.dp, Color.White.copy(alpha = 0.10f), CircleShape)
+            ) {
+                Icon(
+                    Icons.Outlined.BookmarkBorder,
+                    contentDescription = "Watchlist",
+                    tint = Color.White.copy(alpha = 0.85f),
+                    modifier = Modifier.size(17.dp)
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Liquid Day Chip for horizontal date carousel.
+ */
+@Composable
+private fun LiquidDayChip(
     date: String,
     today: String,
     count: Int,
@@ -718,268 +959,234 @@ private fun DayChip(
 ) {
     val inter = remember { MutableInteractionSource() }
     val hovered by inter.collectIsHoveredAsState()
-    val shape = RoundedCornerShape(18.dp)
+    val shape = RoundedCornerShape(14.dp)
     val (label, day) = formatDayChip(date, today)
-    val bg by animateColorAsState(
-        targetValue = when {
-            selected -> Color.White
-            hovered -> Color.White.copy(alpha = 0.14f)
-            else -> CARD
-        },
-        animationSpec = tween(180),
-    )
-    val border by animateColorAsState(
-        targetValue = when {
-            selected -> Color.White
-            hovered -> Color.White.copy(alpha = 0.22f)
-            else -> Color.White.copy(alpha = 0.10f)
-        },
-        animationSpec = tween(180),
-    )
+    val isToday = date == today
 
     Column(
         modifier = Modifier
-            .widthIn(min = 82.dp)
+            .widthIn(min = 70.dp)
             .clip(shape)
-            .background(bg)
-            .border(1.dp, border, shape)
+            .background(
+                if (selected) {
+                    LiquidAmberPrimary.copy(alpha = 0.20f)
+                } else if (hovered) {
+                    Color.White.copy(alpha = 0.08f)
+                } else {
+                    LiquidGlassCardBg
+                }
+            )
+            .border(
+                1.dp,
+                if (selected) {
+                    LiquidAmberPrimary
+                } else if (hovered) {
+                    Color.White.copy(alpha = 0.18f)
+                } else {
+                    Color.White.copy(alpha = 0.08f)
+                },
+                shape
+            )
             .hoverable(inter)
             .tvFocusableClick(
                 shape = shape,
                 focusRequester = focusRequester,
                 focusProps = focusProps,
-                scaleOnFocus = 1.06f,
+                scaleOnFocus = 1.05f,
                 onClick = onClick,
             )
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = 9.dp, vertical = 7.5.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(label, color = if (selected) Color.Black else MUTED, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(3.dp))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            if (isToday) {
+                Box(
+                    Modifier
+                        .size(4.dp)
+                        .clip(CircleShape)
+                        .background(if (selected) LiquidAmberLight else LiquidAmberPrimary)
+                )
+            }
+            Text(
+                label,
+                color = if (selected) LiquidAmberLight else if (isToday) LiquidAmberLight else LiquidTextMuted,
+                fontSize = 9.5.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.5.sp
+            )
+        }
+        Spacer(Modifier.height(1.dp))
         Text(
             day,
-            color = if (selected) Color.Black else Color.White,
-            fontSize = 22.sp,
-            fontWeight = FontWeight.ExtraBold
+            color = if (selected) Color.White else Color.White.copy(alpha = 0.90f),
+            fontSize = 18.sp,
+            fontWeight = FontWeight.Bold
         )
-        Spacer(Modifier.height(4.dp))
-        Text("$count shows", color = if (selected) Color.Black.copy(alpha = 0.62f) else DIM, fontSize = 10.sp)
+        Spacer(Modifier.height(1.dp))
+        Text(
+            "$count shows",
+            color = if (selected) LiquidAmberLight.copy(alpha = 0.85f) else LiquidTextDim,
+            fontSize = 9.sp,
+        )
     }
 }
 
+/**
+ * Segmented Liquid Filter Pill ("All" vs "My List").
+ */
 @Composable
-private fun ScheduleReleaseCard(
-    anime: ScheduleAnime,
-    airTypes: List<String> = listOf(normalizeAirType(anime.airType)),
-    onClick: () -> Unit,
-    onWatchlistClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    compact: Boolean = false,
-    focusRequester: FocusRequester? = null,
-    focusProps: (FocusProperties.() -> Unit)? = null,
+private fun LiquidScheduleFilter(
+    myListOnly: Boolean,
+    loading: Boolean,
+    onChange: (Boolean) -> Unit,
+    allFocus: FocusRequester? = null,
+    listFocus: FocusRequester? = null,
+    downFocus: FocusRequester? = null,
 ) {
-    val strings = LocalAppStrings.current
-    val inter = remember { MutableInteractionSource() }
-    val hovered by inter.collectIsHoveredAsState()
-    val bg by animateColorAsState(if (hovered) CARD_HOVER else CARD, tween(220, easing = FastOutSlowInEasing))
-    val scale by animateFloatAsState(if (hovered) 1.012f else 1f, tween(220, easing = FastOutSlowInEasing))
-    val shape = RoundedCornerShape(22.dp)
-    val tags = airTypes.map { it.uppercase() }.ifEmpty {
-        listOf(normalizeAirType(anime.airType).uppercase())
-    }
-
-    Column(
-        modifier = modifier
-            .graphicsLayer { scaleX = scale; scaleY = scale }
-            .clip(shape)
-            .background(bg)
-            .border(1.dp, Color.White.copy(alpha = if (hovered) 0.22f else 0.10f), shape)
-            .hoverable(inter)
-            .tvFocusableClick(
-                shape = shape,
-                focusRequester = focusRequester,
-                focusProps = focusProps,
-                scaleOnFocus = 1.04f,
-                onClick = onClick,
-            ),
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(LiquidGlassCardBg)
+            .border(liquidGlassBorder(0.12f, 0.04f), RoundedCornerShape(14.dp))
+            .padding(2.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(if (compact) 16f / 8.8f else 16f / 7.4f)
-                .background(Color.White.copy(alpha = 0.04f)),
-        ) {
-            val hero = anime.bannerUrl ?: anime.imageUrl
-            if (!hero.isNullOrBlank()) {
-                AsyncImage(
-                    model = hero,
-                    contentDescription = anime.resolveDisplayTitle(),
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
-            Box(
-                Modifier.fillMaxSize().background(
-                    Brush.verticalGradient(
-                        0f to Color.Black.copy(alpha = 0.12f),
-                        0.55f to Color.Black.copy(alpha = 0.35f),
-                        1f to Color.Black.copy(alpha = 0.92f),
-                    )
-                )
-            )
-
-            Row(
-                modifier = Modifier.align(Alignment.TopStart).padding(12.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Pill(strings.episodeShort(anime.displayEpisodeNumber), selected = true)
-                // RAW / SUB / DUB as tags on the same card (not separate rows)
-                tags.forEach { tag ->
-                    AirTypePill(tag)
-                }
-            }
-
-            if (anime.averageScore != null && anime.averageScore > 0) {
-                Row(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(12.dp)
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(Color.Black.copy(alpha = 0.62f))
-                        .padding(horizontal = 9.dp, vertical = 5.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(Icons.Outlined.Star, null, tint = Color(0xFFFFD166), modifier = Modifier.size(13.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("${anime.averageScore}%", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                }
-            }
+        listOf(
+            Triple(false, "All", allFocus),
+            Triple(true, "My List", listFocus),
+        ).forEach { (value, label, fr) ->
+            val selected = myListOnly == value
+            val pillShape = RoundedCornerShape(12.dp)
+            val tvProps: (FocusProperties.() -> Unit)? =
+                if (allFocus != null && listFocus != null) {
+                    {
+                        if (value) left = allFocus else right = listFocus
+                        if (downFocus != null) down = downFocus
+                    }
+                } else null
 
             Box(
                 modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(12.dp)
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(Color.Black.copy(alpha = 0.62f))
-                    .border(1.dp, Color.White.copy(alpha = 0.16f), CircleShape)
-                    .clickable(onClick = onWatchlistClick),
-                contentAlignment = Alignment.Center,
+                    .clip(pillShape)
+                    .background(
+                        if (selected) {
+                            Color.White.copy(alpha = 0.14f)
+                        } else {
+                            Color.Transparent
+                        }
+                    )
+                    .border(
+                        0.5.dp,
+                        if (selected) Color.White.copy(alpha = 0.18f) else Color.Transparent,
+                        pillShape
+                    )
+                    .tvFocusableClick(
+                        enabled = !loading || !value,
+                        shape = pillShape,
+                        focusRequester = fr,
+                        focusProps = tvProps,
+                        scaleOnFocus = 1.05f,
+                        onClick = { onChange(value) },
+                    )
+                    .padding(horizontal = 11.dp, vertical = 4.5.dp),
+                contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Outlined.BookmarkBorder, null, tint = Color.White, modifier = Modifier.size(20.dp))
-            }
-
-            Text(
-                anime.resolveDisplayTitle(),
-                color = Color.White,
-                fontSize = if (compact) 18.sp else 21.sp,
-                fontWeight = FontWeight.ExtraBold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                lineHeight = if (compact) 22.sp else 25.sp,
-                modifier = Modifier.align(Alignment.BottomStart).padding(14.dp).padding(end = 46.dp),
-            )
-        }
-
-        Column(Modifier.fillMaxWidth().padding(14.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                MetaChip(icon = true, text = anime.time.ifBlank { anime.airingStatus.ifBlank { "TBA" } })
-                MetaChip(icon = false, text = (anime.type ?: anime.format).ifBlank { "TV" })
-                if (anime.duration.isNotBlank()) MetaChip(icon = false, text = anime.duration)
-            }
-
-            val desc = anime.description.replace(Regex("<[^>]*>"), " ").replace(Regex("\\s+"), " ").trim()
-            if (desc.isNotBlank()) {
-                Spacer(Modifier.height(10.dp))
                 Text(
-                    desc,
-                    color = Color.White.copy(alpha = 0.48f),
-                    fontSize = 12.sp,
-                    lineHeight = 17.sp,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis,
+                    label,
+                    color = if (selected) Color.White else LiquidTextMuted,
+                    fontSize = 11.sp,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                 )
             }
+        }
 
-            if (anime.genres.isNotEmpty()) {
-                Spacer(Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    anime.genres.take(3).forEach { genre ->
-                        Text(
-                            genre,
-                            color = MUTED,
-                            fontSize = 10.sp,
-                            maxLines = 1,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(Color.White.copy(alpha = 0.06f))
-                                .padding(horizontal = 8.dp, vertical = 4.dp),
-                        )
-                    }
-                }
-            }
+        if (loading) {
+            CircularProgressIndicator(
+                color = LiquidAmberPrimary,
+                strokeWidth = 2.dp,
+                modifier = Modifier.padding(horizontal = 6.dp).size(12.dp),
+            )
         }
     }
 }
 
+/**
+ * Airing Type Pill (RAW / SUB / DUB) in distinct Liquid Glass tones.
+ */
 @Composable
-private fun Pill(text: String, selected: Boolean) {
-    Text(
-        text,
-        color = if (selected) Color.Black else Color.White,
-        fontSize = 10.sp,
-        fontWeight = FontWeight.ExtraBold,
-        maxLines = 1,
-        modifier = Modifier
-            .clip(RoundedCornerShape(999.dp))
-            .background(if (selected) Color.White else Color.Black.copy(alpha = 0.58f))
-            .border(1.dp, Color.White.copy(alpha = if (selected) 0f else 0.18f), RoundedCornerShape(999.dp))
-            .padding(horizontal = 9.dp, vertical = 5.dp),
-    )
-}
-
-/** Distinct colors so RAW / SUB / DUB read as tags, not duplicate cards. */
-@Composable
-private fun AirTypePill(tag: String) {
+private fun LiquidAirTypePill(tag: String) {
     val upper = tag.uppercase()
-    val (bg, fg) = when (upper) {
-        "RAW" -> Color(0xFF2A2A32) to Color(0xFFE8E8ED)
-        "SUB" -> Color(0xFF1A3A5C) to Color(0xFF9AD0FF)
-        "DUB" -> Color(0xFF3A2A12) to Color(0xFFFFD48A)
-        else -> Color.Black.copy(alpha = 0.58f) to Color.White
+    val (bg, border, fg) = when (upper) {
+        "RAW" -> Triple(Color(0xFF26262F).copy(alpha = 0.85f), Color(0xFF4A4A5A), Color(0xFFE2E8F0))
+        "SUB" -> Triple(Color(0xFF0F2B48).copy(alpha = 0.85f), Color(0xFF38BDF8).copy(alpha = 0.40f), Color(0xFF7DD3FC))
+        "DUB" -> Triple(Color(0xFF3A240A).copy(alpha = 0.85f), Color(0xFFF59E0B).copy(alpha = 0.40f), Color(0xFFFDE047))
+        else -> Triple(LiquidGlassPillBg, Color.White.copy(alpha = 0.15f), Color.White)
     }
-    Text(
-        upper,
-        color = fg,
-        fontSize = 10.sp,
-        fontWeight = FontWeight.ExtraBold,
-        maxLines = 1,
+
+    Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(999.dp))
-            .background(bg.copy(alpha = 0.92f))
-            .border(1.dp, fg.copy(alpha = 0.28f), RoundedCornerShape(999.dp))
-            .padding(horizontal = 9.dp, vertical = 5.dp),
-    )
+            .clip(RoundedCornerShape(4.dp))
+            .background(bg)
+            .border(0.5.dp, border, RoundedCornerShape(4.dp))
+            .padding(horizontal = 4.5.dp, vertical = 1.dp)
+    ) {
+        Text(
+            upper,
+            color = fg,
+            fontSize = 8.5.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+        )
+    }
 }
 
 @Composable
-private fun MetaChip(icon: Boolean, text: String) {
-    Row(
+private fun LiquidEmptyDayCard(myListOnly: Boolean = false) {
+    Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(999.dp))
-            .background(Color.White.copy(alpha = 0.06f))
-            .padding(horizontal = 9.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .fillMaxWidth()
+            .heightIn(min = 160.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(LiquidGlassCardBg)
+            .border(liquidGlassBorder(0.12f, 0.04f), RoundedCornerShape(18.dp))
+            .padding(24.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        if (icon) {
-            Icon(Icons.Outlined.Schedule, null, tint = MUTED, modifier = Modifier.size(13.dp))
-            Spacer(Modifier.width(5.dp))
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Box(
+                Modifier
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .background(LiquidAmberPrimary.copy(alpha = 0.12f))
+                    .border(1.dp, LiquidAmberPrimary.copy(alpha = 0.30f), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.Outlined.CalendarToday,
+                    contentDescription = null,
+                    tint = LiquidAmberPrimary,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+            Spacer(Modifier.height(2.dp))
+            Text(
+                if (myListOnly) "Nothing from My List airs on this day" else "No releases scheduled for this date",
+                color = Color.White,
+                fontSize = 14.5.sp,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                if (myListOnly) "Switch to 'All' to see every scheduled anime broadcast." else "Select another day from the timeline above.",
+                color = LiquidTextMuted,
+                fontSize = 12.sp,
+            )
         }
-        Text(text, color = MUTED, fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1)
     }
 }
 
@@ -991,120 +1198,46 @@ private fun EmptyScheduleError(onRetry: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Icon(Icons.Outlined.CalendarToday, null, tint = MUTED, modifier = Modifier.size(52.dp))
+        Box(
+            Modifier
+                .size(56.dp)
+                .clip(CircleShape)
+                .background(LiquidGlassCardBg)
+                .border(liquidGlassBorder(0.14f, 0.04f), CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(Icons.Outlined.CalendarToday, null, tint = LiquidAmberPrimary, modifier = Modifier.size(26.dp))
+        }
         Spacer(Modifier.height(12.dp))
-        Text(strings.failedToLoadSchedule, color = MUTED, fontSize = 16.sp)
+        Text(strings.failedToLoadSchedule, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(3.dp))
+        Text("Could not fetch the latest release schedule", color = LiquidTextMuted, fontSize = 12.5.sp)
         Spacer(Modifier.height(16.dp))
-        Button(onClick = onRetry, colors = ButtonDefaults.buttonColors(containerColor = Color.White)) {
-            Text(strings.retry, color = Color.Black)
+        Button(
+            onClick = onRetry,
+            shape = RoundedCornerShape(14.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = LiquidAmberPrimary, contentColor = Color.Black)
+        ) {
+            Text(strings.retry, fontWeight = FontWeight.Bold)
         }
     }
 }
 
 @Composable
-private fun EmptyDayCard(myListOnly: Boolean = false) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 180.dp)
-            .clip(RoundedCornerShape(24.dp))
-            .background(CARD)
-            .border(1.dp, BORDER, RoundedCornerShape(24.dp))
-            .padding(24.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(Icons.Outlined.CalendarToday, null, tint = MUTED, modifier = Modifier.size(36.dp))
-            Spacer(Modifier.height(10.dp))
-            Text(
-                if (myListOnly) "Nothing from My List airs today" else "No releases scheduled",
-                color = Color.White,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
-            )
-            Text(
-                if (myListOnly) "Switch to All to see every scheduled release." else "Pick another day from the timeline above.",
-                color = MUTED,
-                fontSize = 13.sp,
-            )
-        }
-    }
-}
-
-@Composable
-private fun ScheduleFilter(
-    myListOnly: Boolean,
-    loading: Boolean,
-    onChange: (Boolean) -> Unit,
-    allFocus: FocusRequester? = null,
-    listFocus: FocusRequester? = null,
-    downFocus: FocusRequester? = null,
-) {
-    Row(
-        modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
-            .background(Color.White.copy(alpha = 0.07f))
-            .padding(3.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        listOf(
-            Triple(false, "All", allFocus),
-            Triple(true, "My List", listFocus),
-        ).forEach { (value, label, fr) ->
-            val selected = myListOnly == value
-            val shape = RoundedCornerShape(6.dp)
-            val tvProps: (FocusProperties.() -> Unit)? =
-                if (allFocus != null && listFocus != null) {
-                    {
-                        if (value) left = allFocus else right = listFocus
-                        if (downFocus != null) down = downFocus
-                    }
-                } else null
-            Text(
-                label,
-                color = if (selected) Color.Black else Color.White,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier
-                    .clip(shape)
-                    .background(if (selected) Color.White else Color.Transparent)
-                    .tvFocusableClick(
-                        enabled = !loading || !value,
-                        shape = shape,
-                        focusRequester = fr,
-                        focusProps = tvProps,
-                        scaleOnFocus = 1.05f,
-                        onClick = { onChange(value) },
-                    )
-                    .padding(horizontal = 18.dp, vertical = 9.dp),
-            )
-        }
-        if (loading) {
-            CircularProgressIndicator(
-                color = Color.White,
-                strokeWidth = 2.dp,
-                modifier = Modifier.padding(horizontal = 8.dp).size(14.dp),
-            )
-        }
-    }
-}
-
-@Composable
-private fun ScrollToTopButton(onClick: () -> Unit) {
+private fun LiquidScrollToTopButton(onClick: () -> Unit) {
     val inter = remember { MutableInteractionSource() }
     val hovered by inter.collectIsHoveredAsState()
-    val bg by animateColorAsState(if (hovered) Color.White else Color.White.copy(alpha = 0.86f), tween(180))
 
     Box(
         Modifier
-            .size(46.dp)
+            .size(42.dp)
             .clip(CircleShape)
-            .background(bg)
-            .border(1.dp, Color.White.copy(alpha = 0.25f), CircleShape)
+            .background(if (hovered) Color.White.copy(alpha = 0.20f) else Color.Black.copy(alpha = 0.70f))
+            .border(1.dp, Color.White.copy(alpha = if (hovered) 0.35f else 0.16f), CircleShape)
             .hoverable(inter)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(Icons.Outlined.KeyboardArrowUp, null, tint = Color.Black, modifier = Modifier.size(24.dp))
+        Icon(Icons.Outlined.KeyboardArrowUp, null, tint = Color.White, modifier = Modifier.size(20.dp))
     }
 }
