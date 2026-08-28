@@ -34,15 +34,15 @@ import com.r3ap3redit.anisurgex.utils.DownloadTask
 internal object MizukiPlayerTokens {
     val OledBlack = Color.Black
     val Amber = Color(0xFFF59E0B)
-    val AmberSoft = Color(0xFFFFC247)
-    val TextPrimary = Color(0xFFF7F7F8)
-    val TextSecondary = Color(0xFFB8BBC2)
-    val TextTertiary = Color(0xFF7C8088)
-    val Glass = Color(0xFF171A1F).copy(alpha = 0.90f)
-    val GlassLight = Color.White.copy(alpha = 0.075f)
-    val Border = Color.White.copy(alpha = 0.14f)
-    val BorderBright = Color.White.copy(alpha = 0.28f)
-    val PanelShape = RoundedCornerShape(18.dp)
+    val AmberSoft = Color(0xFFFBBF24)
+    val TextPrimary = Color.White
+    val TextSecondary = Color(0xFF94A3B8)
+    val TextTertiary = Color(0xFF64748B)
+    val Glass = Color(0xFF141416).copy(alpha = 0.75f)
+    val GlassLight = Color.White.copy(alpha = 0.07f)
+    val Border = Color.White.copy(alpha = 0.13f)
+    val BorderBright = Color.White.copy(alpha = 0.25f)
+    val PanelShape = RoundedCornerShape(20.dp)
     val CardShape = RoundedCornerShape(16.dp)
     val TouchTarget = 44.dp
 }
@@ -54,8 +54,8 @@ internal fun Modifier.mizukiGlass(
     .background(
         Brush.verticalGradient(
             listOf(
-                Color.White.copy(alpha = if (selected) 0.17f else 0.11f),
-                MizukiPlayerTokens.Glass,
+                Color.White.copy(alpha = if (selected) 0.16f else 0.09f),
+                if (selected) Color(0xFF2A2113).copy(alpha = 0.78f) else MizukiPlayerTokens.Glass,
             ),
         ),
     )
@@ -64,7 +64,7 @@ internal fun Modifier.mizukiGlass(
             1.dp,
             Brush.verticalGradient(
                 listOf(
-                    if (selected) MizukiPlayerTokens.Amber.copy(alpha = 0.65f)
+                    if (selected) MizukiPlayerTokens.Amber.copy(alpha = 0.45f)
                     else MizukiPlayerTokens.BorderBright,
                     if (selected) MizukiPlayerTokens.Amber.copy(alpha = 0.22f)
                     else Color.White.copy(alpha = 0.06f),

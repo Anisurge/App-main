@@ -148,6 +148,7 @@ fun PlayerControls(
     var lastInteractionAt by remember { mutableStateOf(Clock.System.now().toEpochMilliseconds()) }
     var lastPointerMoveWakeAt by remember { mutableStateOf(0L) }
     var suppressPointerWakeUntil by remember { mutableStateOf(0L) }
+    var desktopVolumeExpanded by remember { mutableStateOf(false) }
 
     // TV 10-foot focus targets (only attached when [simple]).
     val frClose = remember { FocusRequester() }
@@ -685,27 +686,27 @@ fun PlayerControls(
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(999.dp))
-                                            .background(Color.White.copy(alpha = 0.12f))
-                                            .border(
-                                                BorderStroke(
-                                                    width = 1.dp,
-                                                    brush = Brush.verticalGradient(
-                                                        listOf(
-                                                            Color.White.copy(alpha = 0.28f),
-                                                            Color.White.copy(alpha = 0.06f)
-                                                        )
-                                                    )
-                                                ),
-                                                shape = RoundedCornerShape(999.dp)
-                                            )
-                                            .padding(horizontal = 12.dp, vertical = 5.dp),
+                                        modifier = Modifier,
                                     ) {
+                                        IconButton(
+                                            onClick = {
+                                                desktopVolumeExpanded = !desktopVolumeExpanded
+                                                recordInteraction(forceShow = false)
+                                            },
+                                            modifier = Modifier.size(34.dp),
+                                        ) {
+                                            Icon(
+                                                if (playerState.isMuted) Icons.AutoMirrored.Filled.VolumeOff
+                                                else Icons.AutoMirrored.Filled.VolumeUp,
+                                                contentDescription = "Volume",
+                                                tint = chromeIcon,
+                                                modifier = Modifier.size(18.dp),
+                                            )
+                                        }
                                         // Mini volume track
                                         Box(
                                             Modifier
-                                                .width(72.dp)
+                                                .width(if (desktopVolumeExpanded) 72.dp else 0.dp)
                                                 .height(20.dp)
                                                 .pointerInput(playerState.volume, playerState.isMuted) {
                                                     detectTapGestures { offset ->
@@ -751,23 +752,7 @@ fun PlayerControls(
                                                 )
                                             }
                                         }
-                                        IconButton(
-                                            onClick = {
-                                                playerState.isMuted = !playerState.isMuted
-                                                recordInteraction(forceShow = false)
-                                            },
-                                            modifier = Modifier.size(26.dp),
-                                        ) {
-                                            Icon(
-                                                if (playerState.isMuted) Icons.AutoMirrored.Filled.VolumeOff
-                                                else Icons.AutoMirrored.Filled.VolumeUp,
-                                                contentDescription = "Mute",
-                                                tint = chromeIcon,
-                                                modifier = Modifier.size(17.dp),
-                                            )
-                                        }
                                     }
-                                    Spacer(Modifier.width(6.dp))
                                 }
 
                                 Box(

@@ -74,12 +74,12 @@ private val settingsPopSpring = spring<Float>(
 )
 
 // macOS / Apple TV settings sheet tokens
-private val SettingsPanel = Color(0xF01C1C1E)
-private val SettingsPanelSolid = Color(0xFF1C1C1E)
+private val SettingsPanel = Color(0xE00E0E12)
+private val SettingsPanelSolid = Color(0xFF0E0E12)
 private val SettingsHairline = Color.White.copy(alpha = 0.08f)
-private val SettingsLabel = Color.White.copy(alpha = 0.94f)
-private val SettingsSecondary = Color.White.copy(alpha = 0.42f)
-private val SettingsIcon = Color.White.copy(alpha = 0.78f)
+private val SettingsLabel = Color.White
+private val SettingsSecondary = Color(0xFF94A3B8)
+private val SettingsIcon = Color.White.copy(alpha = 0.82f)
 private val SettingsHover = Color.White.copy(alpha = 0.08f)
 private val SettingsRowRadius = 12.dp
 
@@ -147,7 +147,11 @@ fun SettingsOverlay(
         if (!ok) runCatching { headerBackFocus.requestFocus() }
     }
     val scrimAlpha by animateFloatAsState(
-        targetValue = if (isSubtitleSizeDragging && currentPage == SettingsMenuPage.SUBTITLES) 0.1f else 0.55f,
+        targetValue = when {
+            isSubtitleSizeDragging && currentPage == SettingsMenuPage.SUBTITLES -> 0.1f
+            isDesktopPlatform -> 0.22f
+            else -> 0.55f
+        },
         animationSpec = tween(durationMillis = 150)
     )
     val panelAlpha by animateFloatAsState(
@@ -198,8 +202,7 @@ fun SettingsOverlay(
                         if (isDesktopDrawer) {
                             Modifier
                                 .fillMaxHeight()
-                                .width(400.dp)
-                                .padding(vertical = 12.dp)
+                                .width(420.dp)
                         } else {
                             Modifier
                                 .fillMaxHeight()
@@ -216,13 +219,13 @@ fun SettingsOverlay(
                 .clip(sheetShape)
                 .background(
                     androidx.compose.ui.graphics.Brush.verticalGradient(
-                        listOf(Color(0xF520242A), Color(0xFA111318))
+                        listOf(Color(0xE80E0E12), Color(0xF20A0B0E))
                     )
                 )
-                .border(0.5.dp, SettingsHairline, sheetShape)
+                .border(1.dp, Color.White.copy(alpha = 0.16f), sheetShape)
                 .clickable(enabled = false, onClick = {}) // block touch propagation
                 .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(vertical = if (isDesktopDrawer) 12.dp else 8.dp)
+                .padding(vertical = if (isDesktopDrawer) 0.dp else 8.dp)
                 .animateContentSize(animationSpec = tween(durationMillis = 110))
         ) {
             AnimatedContent(
@@ -1546,63 +1549,48 @@ private fun MizukiSettingsMainPage(
     Column(
         Modifier
             .fillMaxWidth()
-            .padding(
-                start = if (desktop) 8.dp else 0.dp,
-                end = if (desktop) 8.dp else 0.dp,
-                bottom = 8.dp,
-            ),
+            .padding(bottom = 8.dp),
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(
-                start = if (desktop) 18.dp else 18.dp,
-                end = 8.dp,
-                top = if (desktop) 10.dp else 8.dp,
-                bottom = if (desktop) 14.dp else 10.dp,
-            ),
+            Modifier
+                .fillMaxWidth()
+                .border(0.dp, Color.Transparent)
+                .padding(start = 18.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    "Playback Settings",
+                    "Settings",
                     color = SettingsLabel,
-                    fontSize = if (desktop) 22.sp else 19.sp,
+                    fontSize = if (desktop) 16.sp else 19.sp,
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
-                    "Episode ${uiState.currentEpisodeNumber} · Mizuki Player",
+                    "Episode ${uiState.currentEpisodeNumber}",
                     color = SettingsSecondary,
-                    fontSize = 12.sp,
+                    fontSize = if (desktop) 11.sp else 12.sp,
                 )
             }
             IconButton(
                 onClick = onDismiss,
                 modifier = Modifier
-                    .size(44.dp)
+                    .size(if (desktop) 34.dp else 44.dp)
                     .clip(androidx.compose.foundation.shape.CircleShape)
-                    .background(Color.White.copy(alpha = if (desktop) 0.06f else 0f))
+                    .background(Color.White.copy(alpha = if (desktop) 0.07f else 0f))
                     .border(
                         1.dp,
                         Color.White.copy(alpha = if (desktop) 0.10f else 0f),
                         androidx.compose.foundation.shape.CircleShape,
                     ),
             ) {
-                Icon(Icons.Default.Close, "Close settings", tint = SettingsLabel, modifier = Modifier.size(20.dp))
+                Icon(Icons.Default.Close, "Close settings", tint = SettingsLabel, modifier = Modifier.size(18.dp))
             }
-        }
-        if (desktop) {
-            Text(
-                "QUICK SETTINGS",
-                color = SettingsSecondary,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.2.sp,
-                modifier = Modifier.padding(start = 20.dp, bottom = 6.dp),
-            )
         }
         SettingsMenuItem(
             icon = { Icon(getSignalIcon(), null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
             title = "Quality",
             subtitle = "Auto · ${uiState.currentQuality.ifBlank { "Best" }}",
+            subtitleColor = MizukiPlayerTokens.AmberSoft,
             focusRequester = firstFocus,
             onClick = { onNavigate(SettingsMenuPage.QUALITY) },
         )
@@ -1627,26 +1615,24 @@ private fun MizukiSettingsMainPage(
         Row(
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = if (desktop) 3.dp else 0.dp)
+                .padding(horizontal = if (desktop) 14.dp else 10.dp, vertical = 2.dp)
                 .clip(RoundedCornerShape(SettingsRowRadius))
-                .background(Color.White.copy(alpha = if (desktop) 0.035f else 0f))
+                .background(Color.White.copy(alpha = if (desktop) 0.04f else 0f))
                 .then(
                     if (desktop) Modifier.border(
                         1.dp,
-                        Color.White.copy(alpha = 0.07f),
+                        Color.White.copy(alpha = 0.06f),
                         RoundedCornerShape(SettingsRowRadius),
                     ) else Modifier
                 )
                 .clickable { onAutoPlayToggle(!uiState.autoPlay) }
-                .heightIn(min = if (desktop) 56.dp else 52.dp)
+                .heightIn(min = if (desktop) 52.dp else 52.dp)
                 .padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
                 Modifier
-                    .size(if (desktop) 34.dp else 20.dp)
-                    .clip(androidx.compose.foundation.shape.CircleShape)
-                    .background(Color.White.copy(alpha = if (desktop) 0.07f else 0f)),
+                    .size(20.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(Icons.Default.PlayCircleFilled, null, tint = SettingsIcon, modifier = Modifier.size(20.dp))
@@ -1667,7 +1653,7 @@ private fun MizukiSettingsMainPage(
         SettingsMenuItem(
             icon = { Icon(Icons.Default.MoreHoriz, null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
             title = "More Settings",
-            subtitle = if (desktop) "Source, enhancements, watchlist" else "Advanced options",
+            subtitle = if (desktop) "" else "Advanced options",
             onClick = { onNavigate(SettingsMenuPage.MORE) },
         )
     }
@@ -1883,14 +1869,15 @@ private fun SettingsMenuItem(
     subtitle: String,
     onClick: () -> Unit,
     focusRequester: androidx.compose.ui.focus.FocusRequester? = null,
+    subtitleColor: Color = SettingsSecondary,
 ) {
     val interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
     val isDesktop = isDesktopPlatform
     val bgColor by animateColorAsState(
         targetValue = when {
-            isHovered -> Color.White.copy(alpha = 0.095f)
-            isDesktop -> Color.White.copy(alpha = 0.035f)
+            isHovered -> Color.White.copy(alpha = 0.08f)
+            isDesktop -> Color.White.copy(alpha = 0.04f)
             else -> Color.Transparent
         },
         animationSpec = tween(durationMillis = 140)
@@ -1901,14 +1888,14 @@ private fun SettingsMenuItem(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 10.dp, vertical = 1.dp)
+            .padding(horizontal = if (isDesktop) 14.dp else 10.dp, vertical = 2.dp)
             .clip(shape)
             .background(bgColor)
             .then(
                 if (isDesktop) {
                     Modifier.border(
                         1.dp,
-                        Color.White.copy(alpha = if (isHovered) 0.15f else 0.065f),
+                        Color.White.copy(alpha = if (isHovered) 0.12f else 0.06f),
                         shape,
                     )
                 } else Modifier
@@ -1932,19 +1919,13 @@ private fun SettingsMenuItem(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = if (isDesktop) 56.dp else 0.dp)
-                .padding(horizontal = if (isDesktop) 14.dp else 12.dp, vertical = if (isDesktop) 8.dp else 11.dp),
+                .heightIn(min = if (isDesktop) 52.dp else 0.dp)
+                .padding(horizontal = if (isDesktop) 14.dp else 12.dp, vertical = if (isDesktop) 10.dp else 11.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 Modifier
-                    .size(if (isDesktop) 34.dp else 22.dp)
-                    .then(
-                        if (isDesktop) Modifier
-                            .clip(androidx.compose.foundation.shape.CircleShape)
-                            .background(Color.White.copy(alpha = 0.065f))
-                        else Modifier
-                    ),
+                    .size(22.dp),
                 contentAlignment = Alignment.Center,
             ) { icon() }
             Spacer(modifier = Modifier.width(if (isDesktop) 12.dp else 12.dp))
@@ -1958,12 +1939,12 @@ private fun SettingsMenuItem(
             )
             Text(
                 subtitle,
-                color = SettingsSecondary,
+                color = subtitleColor,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Normal,
                 maxLines = 1,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                modifier = Modifier.widthIn(max = if (isDesktop) 176.dp else 148.dp),
+                modifier = Modifier.widthIn(max = if (isDesktop) 190.dp else 148.dp),
             )
             Spacer(modifier = Modifier.width(if (isDesktop) 8.dp else 4.dp))
             Icon(
