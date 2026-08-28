@@ -1715,6 +1715,7 @@ private fun AndroidWatchPageLayout(
     var commentsSheetOpen by remember { mutableStateOf(false) }
     var downloadSheetOpen by remember { mutableStateOf(false) }
     var showMegaplayReportDialog by remember { mutableStateOf(false) }
+    var activePlayerState by remember { mutableStateOf<VideoPlayerState?>(null) }
     val launchExternalPlayer = rememberExternalPlayerLauncher(viewModel)
     val playerKey = "$animeId-${uiState.currentEpisodeNumber}-${offlinePath ?: "online"}"
 
@@ -1805,6 +1806,7 @@ private fun AndroidWatchPageLayout(
                             showPlayerLibraryActions = uiState.isFullscreen,
                             showFullscreenButton = true,
                             compactControls = !uiState.isFullscreen,
+                            onPlayerStateReady = { activePlayerState = it },
                         )
                     }
                 }
@@ -1906,6 +1908,56 @@ private fun AndroidWatchPageLayout(
                     else DownloadManager.pauseDownload(activeDownload.id)
                 },
                 onCancel = { DownloadManager.cancelDownload(activeDownload.id) },
+            )
+        }
+
+        AnimatedWatchSettingsOverlay(visible = uiState.showSettingsOverlay) {
+            val isOffline = uiState.offlinePath != null
+            val servers = if (isOffline) emptyList() else uiState.visibleServers
+            val ps = activePlayerState
+            val launchSubtitlePicker = com.r3ap3redit.anisurgex.platform.rememberSubtitleFilePicker { path, name ->
+                viewModel.addExternalSubtitle(path, name)
+            }
+            SettingsOverlay(
+                uiState = uiState,
+                servers = servers,
+                onDismiss = { viewModel.toggleSettingsOverlay() },
+                onQualitySelected = { quality ->
+                    ps?.let { viewModel.saveCurrentPosition(it.position) }
+                    viewModel.setQuality(quality)
+                },
+                onSubtitleSelected = { url ->
+                    val selectedSub = uiState.availableSubtitles.firstOrNull { it.url == url }
+                    val lang = selectedSub?.title ?: selectedSub?.resolvedLang
+                    viewModel.setSubtitle(url, lang)
+                },
+                onServerSelected = { serverId ->
+                    if (isOffline) return@SettingsOverlay
+                    viewModel.switchServer(serverId)
+                },
+                onSpeedSelected = { viewModel.setSpeed(it) },
+                onCycleAudio = { ps?.let { it.cycleAudio = true } },
+                audioTracks = ps?.audioTracks ?: emptyList(),
+                selectedAudioTrack = ps?.selectedAudioTrack,
+                onAudioTrackSelected = { ps?.selectedAudioTrack = it },
+                subtitleTracks = ps?.subtitleTracks ?: emptyList(),
+                selectedSubtitleTrack = ps?.selectedSubtitleTrack,
+                onSubtitleTrackSelected = { ps?.selectedSubtitleTrack = it },
+                onSubtitleSizeSelected = { viewModel.setSubtitleSize(it) },
+                onAddExternalSubtitle = { launchSubtitlePicker() },
+                onWatchlistStatusSelected = { folder -> viewModel.updateWatchlistStatus(folder) },
+                onAutoPlayToggle = { viewModel.setAutoPlay(it) },
+                onAutoNextToggle = { viewModel.setAutoNext(it) },
+                onAutoSkipIntroToggle = { viewModel.setAutoSkipIntro(it) },
+                onAutoSkipOutroToggle = { viewModel.setAutoSkipOutro(it) },
+                onVideoScaleModeSelected = { viewModel.setVideoScaleMode(it) },
+                onPlayerEnhancementsChanged = viewModel::setSessionPlayerEnhancements,
+                onPlayerUtilitiesChanged = viewModel::setSessionPlayerUtilities,
+                onScreenshot = { ps?.let { it.screenshotRequestCount++ } },
+                onSleepTimerChanged = viewModel::setSleepTimer,
+                onSleepAfterEpisodeChanged = viewModel::setSleepAfterEpisode,
+                onPlayExternal = launchExternalPlayer,
+                onDownloadSubtitle = { viewModel.downloadSubtitleTrack(it) },
             )
         }
     }
@@ -3287,6 +3339,7 @@ fun WatchVideoPlayer(
     showFullscreenButton: Boolean = isDesktopPlatform || isAndroidPlatform,
     compactControls: Boolean = false,
     tvSimple: Boolean = isAndroidTvPlatform,
+    onPlayerStateReady: ((VideoPlayerState) -> Unit)? = null,
 ) {
     var showWatchlistSheet by remember { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }
@@ -3804,6 +3857,11 @@ fun WatchVideoPlayer(
                     ?: "Anime",
                 screenshotEpisodeNumber = uiState.currentEpisodeNumber,
             )
+
+            DisposableEffect(playerState) {
+                onPlayerStateReady?.invoke(playerState)
+                onDispose { }
+            }
 
             LaunchedEffect(uiState.playerEnhancements) {
                 // Assign a fresh sanitized copy so mpv always sees a value change
@@ -5260,51 +5318,53 @@ fun WatchVideoPlayer(
                 }
             }
 
-            AnimatedWatchSettingsOverlay(visible = uiState.showSettingsOverlay) {
-                val isOffline = uiState.offlinePath != null
-                val servers = if (isOffline) emptyList() else uiState.visibleServers
-                Box(Modifier.fillMaxSize().zIndex(50f)) {
-                    SettingsOverlay(
-                        uiState = uiState,
-                        servers = servers,
-                        onDismiss = { viewModel.toggleSettingsOverlay() },
-                        onQualitySelected = { quality ->
-                            viewModel.saveCurrentPosition(playerState.position)
-                            viewModel.setQuality(quality)
-                        },
-                        onSubtitleSelected = { url ->
-                            val selectedSub = uiState.availableSubtitles.firstOrNull { it.url == url }
-                            val lang = selectedSub?.title ?: selectedSub?.resolvedLang
-                            viewModel.setSubtitle(url, lang)
-                        },
-                        onServerSelected = { serverId ->
-                            if (isOffline) return@SettingsOverlay
-                            viewModel.switchServer(serverId)
-                        },
-                        onSpeedSelected = { viewModel.setSpeed(it) },
-                        onCycleAudio = { playerState.cycleAudio = true },
-                        audioTracks = playerState.audioTracks,
-                        selectedAudioTrack = playerState.selectedAudioTrack,
-                        onAudioTrackSelected = { playerState.selectedAudioTrack = it },
-                        subtitleTracks = playerState.subtitleTracks,
-                        selectedSubtitleTrack = playerState.selectedSubtitleTrack,
-                        onSubtitleTrackSelected = { playerState.selectedSubtitleTrack = it },
-                        onSubtitleSizeSelected = { viewModel.setSubtitleSize(it) },
-                        onAddExternalSubtitle = onAddExternalSubtitle,
-                        onWatchlistStatusSelected = { folder -> viewModel.updateWatchlistStatus(folder) },
-                        onAutoPlayToggle = { viewModel.setAutoPlay(it) },
-                        onAutoNextToggle = { viewModel.setAutoNext(it) },
-                        onAutoSkipIntroToggle = { viewModel.setAutoSkipIntro(it) },
-                        onAutoSkipOutroToggle = { viewModel.setAutoSkipOutro(it) },
-                        onVideoScaleModeSelected = { viewModel.setVideoScaleMode(it) },
-                        onPlayerEnhancementsChanged = viewModel::setSessionPlayerEnhancements,
-                        onPlayerUtilitiesChanged = viewModel::setSessionPlayerUtilities,
-                        onScreenshot = { playerState.screenshotRequestCount++ },
-                        onSleepTimerChanged = viewModel::setSleepTimer,
-                        onSleepAfterEpisodeChanged = viewModel::setSleepAfterEpisode,
-                        onPlayExternal = launchExternalPlayer,
-                        onDownloadSubtitle = { viewModel.downloadSubtitleTrack(it) },
-                    )
+            if (!compactControls) {
+                AnimatedWatchSettingsOverlay(visible = uiState.showSettingsOverlay) {
+                    val isOffline = uiState.offlinePath != null
+                    val servers = if (isOffline) emptyList() else uiState.visibleServers
+                    Box(Modifier.fillMaxSize().zIndex(50f)) {
+                        SettingsOverlay(
+                            uiState = uiState,
+                            servers = servers,
+                            onDismiss = { viewModel.toggleSettingsOverlay() },
+                            onQualitySelected = { quality ->
+                                viewModel.saveCurrentPosition(playerState.position)
+                                viewModel.setQuality(quality)
+                            },
+                            onSubtitleSelected = { url ->
+                                val selectedSub = uiState.availableSubtitles.firstOrNull { it.url == url }
+                                val lang = selectedSub?.title ?: selectedSub?.resolvedLang
+                                viewModel.setSubtitle(url, lang)
+                            },
+                            onServerSelected = { serverId ->
+                                if (isOffline) return@SettingsOverlay
+                                viewModel.switchServer(serverId)
+                            },
+                            onSpeedSelected = { viewModel.setSpeed(it) },
+                            onCycleAudio = { playerState.cycleAudio = true },
+                            audioTracks = playerState.audioTracks,
+                            selectedAudioTrack = playerState.selectedAudioTrack,
+                            onAudioTrackSelected = { playerState.selectedAudioTrack = it },
+                            subtitleTracks = playerState.subtitleTracks,
+                            selectedSubtitleTrack = playerState.selectedSubtitleTrack,
+                            onSubtitleTrackSelected = { playerState.selectedSubtitleTrack = it },
+                            onSubtitleSizeSelected = { viewModel.setSubtitleSize(it) },
+                            onAddExternalSubtitle = onAddExternalSubtitle,
+                            onWatchlistStatusSelected = { folder -> viewModel.updateWatchlistStatus(folder) },
+                            onAutoPlayToggle = { viewModel.setAutoPlay(it) },
+                            onAutoNextToggle = { viewModel.setAutoNext(it) },
+                            onAutoSkipIntroToggle = { viewModel.setAutoSkipIntro(it) },
+                            onAutoSkipOutroToggle = { viewModel.setAutoSkipOutro(it) },
+                            onVideoScaleModeSelected = { viewModel.setVideoScaleMode(it) },
+                            onPlayerEnhancementsChanged = viewModel::setSessionPlayerEnhancements,
+                            onPlayerUtilitiesChanged = viewModel::setSessionPlayerUtilities,
+                            onScreenshot = { playerState.screenshotRequestCount++ },
+                            onSleepTimerChanged = viewModel::setSleepTimer,
+                            onSleepAfterEpisodeChanged = viewModel::setSleepAfterEpisode,
+                            onPlayExternal = launchExternalPlayer,
+                            onDownloadSubtitle = { viewModel.downloadSubtitleTrack(it) },
+                        )
+                    }
                 }
             }
         } else if (embedUrl == null && !uiState.isLoading && !uiState.isLoadingVideo) {
