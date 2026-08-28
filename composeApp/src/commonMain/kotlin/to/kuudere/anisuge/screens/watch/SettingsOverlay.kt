@@ -170,7 +170,7 @@ fun SettingsOverlay(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = if (isLandscape) 0.28f else (scrimAlpha * 0.50f)))
+            .background(Color.Black.copy(alpha = if (isLandscape) 0.42f else (scrimAlpha * 0.70f)))
             .clickable(
                 interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
                 indication = null,
@@ -2018,8 +2018,8 @@ private fun SettingsMenuItem(
     val isDesktop = isDesktopPlatform
     val bgColor by animateColorAsState(
         targetValue = when {
-            isHovered -> Color.White.copy(alpha = 0.08f)
-            isDesktop -> Color.White.copy(alpha = 0.04f)
+            isHovered -> Color.White.copy(alpha = 0.12f)
+            isDesktop -> Color.White.copy(alpha = 0.06f)
             else -> Color.Transparent
         },
         animationSpec = tween(durationMillis = 140)
@@ -2037,7 +2037,7 @@ private fun SettingsMenuItem(
                 if (isDesktop) {
                     Modifier.border(
                         1.dp,
-                        Color.White.copy(alpha = if (isHovered) 0.12f else 0.05f),
+                        Color.White.copy(alpha = if (isHovered) 0.20f else 0.08f),
                         shape,
                     )
                 } else Modifier
