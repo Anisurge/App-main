@@ -1175,7 +1175,15 @@ fun SettingsOverlay(
 
                     SettingsMenuPage.VISUAL -> {
                         val value = uiState.playerEnhancements
-                        Column(modifier = Modifier.fillMaxWidth()) {
+                        if (isDesktopPlatform) {
+                            MizukiDesktopVisualSettings(
+                                value = value,
+                                onValueChanged = onPlayerEnhancementsChanged,
+                                onBack = { currentPage = SettingsMenuPage.ENHANCEMENTS },
+                                onPresets = { currentPage = SettingsMenuPage.COLOR_PRESETS },
+                                onDone = onDismiss,
+                            )
+                        } else Column(modifier = Modifier.fillMaxWidth()) {
                             SubMenuHeader(
                                 "Visual",
                                 { currentPage = SettingsMenuPage.ENHANCEMENTS },
@@ -1561,6 +1569,125 @@ fun SettingsOverlay(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun MizukiDesktopVisualSettings(
+    value: PlayerEnhancementSettings,
+    onValueChanged: (PlayerEnhancementSettings) -> Unit,
+    onBack: () -> Unit,
+    onPresets: () -> Unit,
+    onDone: () -> Unit,
+) {
+    fun update(transform: PlayerEnhancementSettings.() -> PlayerEnhancementSettings) {
+        onValueChanged(value.transform().copy(colorPreset = ColorPreset.CUSTOM.id))
+    }
+
+    Column(Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 18.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = onBack, modifier = Modifier.heightIn(min = 44.dp)) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = Color.White, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(7.dp))
+                Text("Enhancements", color = Color.White, fontWeight = FontWeight.SemiBold)
+            }
+            Spacer(Modifier.weight(1f))
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("Visual Tuning", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text("Custom color profile", color = SettingsSecondary, fontSize = 12.sp)
+            }
+            Spacer(Modifier.weight(1f))
+            IconButton(
+                onClick = onDone,
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(androidx.compose.foundation.shape.CircleShape)
+                    .background(Color.White.copy(alpha = 0.07f))
+                    .border(1.dp, Color.White.copy(alpha = 0.13f), androidx.compose.foundation.shape.CircleShape),
+            ) { Icon(Icons.Default.Close, "Close settings", tint = Color.White, modifier = Modifier.size(19.dp)) }
+        }
+
+        Spacer(Modifier.height(18.dp))
+        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                DesktopSettingsSectionLabel("LIGHT & DETAIL")
+                DesktopVisualSlider("Brightness", value.brightness) { newValue -> update { copy(brightness = newValue) } }
+                DesktopVisualSlider("Contrast", value.contrast) { newValue -> update { copy(contrast = newValue) } }
+                DesktopVisualSlider("Gamma", value.gamma) { newValue -> update { copy(gamma = newValue) } }
+            }
+            Box(Modifier.width(1.dp).fillMaxHeight().background(Color.White.copy(alpha = 0.10f)))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                DesktopSettingsSectionLabel("COLOR")
+                DesktopVisualSlider("Saturation", value.saturation) { newValue -> update { copy(saturation = newValue) } }
+                DesktopVisualSlider("Hue", value.hue) { newValue -> update { copy(hue = newValue) } }
+                Spacer(Modifier.height(4.dp))
+                SettingsMenuItem(
+                    icon = { Icon(Icons.Default.Palette, null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
+                    title = "Color presets",
+                    subtitle = ColorPreset.fromId(value.colorPreset).label,
+                    onClick = onPresets,
+                )
+                Text(
+                    "Use presets for a quick baseline, then fine-tune each value. Zero keeps the source unchanged.",
+                    color = SettingsSecondary,
+                    fontSize = 12.sp,
+                    lineHeight = 18.sp,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                )
+            }
+        }
+
+        HorizontalDivider(color = Color.White.copy(alpha = 0.10f))
+        Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            TextButton(
+                onClick = { onValueChanged(PlayerEnhancementSettings.DEFAULT) },
+                modifier = Modifier.heightIn(min = 44.dp),
+            ) {
+                Icon(Icons.Default.RestartAlt, null, tint = SettingsSecondary, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Reset visual settings", color = SettingsSecondary)
+            }
+            Spacer(Modifier.weight(1f))
+            Button(
+                onClick = onDone,
+                modifier = Modifier.width(190.dp).height(46.dp),
+                colors = ButtonDefaults.buttonColors(Color.White.copy(alpha = 0.17f)),
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f)),
+            ) { Text("Done", color = Color.White, fontWeight = FontWeight.SemiBold) }
+        }
+    }
+}
+
+@Composable
+private fun DesktopVisualSlider(label: String, value: Int, onValueChange: (Int) -> Unit) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(Color.White.copy(alpha = 0.04f))
+            .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(14.dp))
+            .padding(horizontal = 14.dp, vertical = 9.dp),
+    ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(label, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Text(
+                if (value > 0) "+$value" else value.toString(),
+                color = if (value == 0) SettingsSecondary else MizukiPlayerTokens.AmberSoft,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
+            )
+        }
+        Slider(
+            value = value.toFloat(),
+            onValueChange = { onValueChange(it.toInt()) },
+            valueRange = -100f..100f,
+            modifier = Modifier.fillMaxWidth().height(34.dp),
+            colors = SliderDefaults.colors(
+                thumbColor = Color.White,
+                activeTrackColor = MizukiPlayerTokens.Amber,
+                inactiveTrackColor = Color.White.copy(alpha = 0.14f),
+            ),
+        )
     }
 }
 
