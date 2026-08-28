@@ -68,9 +68,28 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.r3ap3redit.anisurgex.AppComponent
 import com.r3ap3redit.anisurgex.data.models.ContinueWatchingItem
-import com.r3ap3redit.anisurgex.platform.isDesktopPlatform
 import com.r3ap3redit.anisurgex.utils.formatDuration
 import com.r3ap3redit.anisurgex.utils.latestPerAnime
+
+// ─── Liquid OS Design Tokens ───────────────────────────────────────────────
+private val LiquidOledBg = Color(0xFF000000)
+private val LiquidGlassCardBg = Color(0xFF0F1118)
+private val LiquidGlassPillBg = Color(0xCC0D0F16)
+private val LiquidAmberPrimary = Color(0xFFF59E0B)
+private val LiquidAmberLight = Color(0xFFFBBF24)
+private val LiquidTextMuted = Color(0xFF94A3B8)
+private val LiquidTextDim = Color(0xFF64748B)
+
+private fun liquidGlassBorder(alphaTop: Float = 0.14f, alphaBottom: Float = 0.04f) =
+    BorderStroke(
+        1.dp,
+        Brush.verticalGradient(
+            listOf(
+                Color.White.copy(alpha = alphaTop),
+                Color.White.copy(alpha = alphaBottom),
+            )
+        )
+    )
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
@@ -97,56 +116,85 @@ fun ContinueWatchingScreen(
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
-            .background(Color(0xFF07080B))
+            .background(LiquidOledBg)
     ) {
         val isSmall = maxWidth < 720.dp
+        val isWideDesktop = maxWidth >= 960.dp
 
         Scaffold(
-            containerColor = Color(0xFF07080B),
+            containerColor = LiquidOledBg,
             topBar = {
-                androidx.compose.material3.TopAppBar(
-                    title = {
-                        Column {
+                // Liquid OS Glass Header
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(LiquidOledBg.copy(alpha = 0.92f))
+                        .statusBarsPadding()
+                        .padding(
+                            start = if (isWideDesktop) 32.dp else 16.dp,
+                            end = if (isWideDesktop) 96.dp else 16.dp,
+                            top = 10.dp,
+                            bottom = 10.dp,
+                        ),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    // Frosted Glass Back Button
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.08f))
+                            .border(1.dp, Color.White.copy(alpha = 0.16f), CircleShape),
+                    ) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Back",
+                            tint = Color.White,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+
+                    Spacer(Modifier.width(14.dp))
+
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            "Continue Watching",
+                            color = Color.White,
+                            fontSize = if (isWideDesktop) 21.sp else 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (rawItems.isNotEmpty()) {
                             Text(
-                                "Continue Watching",
-                                color = Color.White,
-                                fontSize = if (isSmall) 19.sp else 21.sp,
-                                fontWeight = FontWeight.Bold,
+                                "${rawItems.size} series in progress",
+                                color = LiquidTextMuted,
+                                fontSize = 12.sp,
                                 maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            if (rawItems.isNotEmpty()) {
-                                Text(
-                                    "${rawItems.size} series in progress",
-                                    color = Color(0xFF94A3B8),
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Normal
-                                )
-                            }
-                        }
-                    },
-                    navigationIcon = {
-                        IconButton(onClick = onBack) {
-                            Icon(
-                                Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "Back",
-                                tint = Color.White,
                             )
                         }
-                    },
-                    actions = {
-                        IconButton(onClick = { viewModel.refreshAllContinueWatching() }) {
-                            Icon(
-                                Icons.Default.Refresh,
-                                contentDescription = "Refresh",
-                                tint = Color.White.copy(alpha = 0.85f),
-                            )
-                        }
-                    },
-                    colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
-                        containerColor = Color(0xFF07080B)
-                    )
-                )
+                    }
+
+                    Spacer(Modifier.width(8.dp))
+
+                    // Frosted Glass Refresh Button
+                    IconButton(
+                        onClick = { viewModel.refreshAllContinueWatching() },
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.06f))
+                            .border(1.dp, Color.White.copy(alpha = 0.12f), CircleShape),
+                    ) {
+                        Icon(
+                            Icons.Default.Refresh,
+                            contentDescription = "Refresh",
+                            tint = LiquidTextMuted,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                }
             }
         ) { paddingValues ->
             Box(
@@ -157,7 +205,7 @@ fun ContinueWatchingScreen(
                 when {
                     state.isLoading && rawItems.isEmpty() -> {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator(color = Color(0xFFF59E0B), strokeWidth = 2.5.dp)
+                            CircularProgressIndicator(color = LiquidAmberPrimary, strokeWidth = 2.5.dp)
                         }
                     }
 
@@ -173,22 +221,22 @@ fun ContinueWatchingScreen(
                                 verticalArrangement = Arrangement.spacedBy(14.dp),
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(24.dp))
-                                    .background(Color(0xFF10121A))
-                                    .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(24.dp))
+                                    .background(LiquidGlassCardBg)
+                                    .border(liquidGlassBorder(0.12f, 0.04f), RoundedCornerShape(24.dp))
                                     .padding(horizontal = 36.dp, vertical = 44.dp)
                             ) {
                                 Box(
                                     Modifier
                                         .size(68.dp)
                                         .clip(CircleShape)
-                                        .background(Color(0xFFF59E0B).copy(alpha = 0.12f))
-                                        .border(1.dp, Color(0xFFF59E0B).copy(alpha = 0.30f), CircleShape),
+                                        .background(LiquidAmberPrimary.copy(alpha = 0.12f))
+                                        .border(1.dp, LiquidAmberPrimary.copy(alpha = 0.35f), CircleShape),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
                                         Icons.Default.PlayCircleFilled,
                                         contentDescription = null,
-                                        tint = Color(0xFFF59E0B),
+                                        tint = LiquidAmberPrimary,
                                         modifier = Modifier.size(34.dp)
                                     )
                                 }
@@ -200,7 +248,7 @@ fun ContinueWatchingScreen(
                                 )
                                 Text(
                                     "Episodes you start watching will appear here\nso you can easily jump right back into the action.",
-                                    color = Color(0xFF94A3B8),
+                                    color = LiquidTextMuted,
                                     fontSize = 13.sp,
                                     textAlign = androidx.compose.ui.text.style.TextAlign.Center
                                 )
@@ -208,7 +256,7 @@ fun ContinueWatchingScreen(
                         }
                     }
 
-                    // Mobile Layout: Featured Hero + Compact Sleek List Cards
+                    // Mobile Layout: Liquid Hero + Sleek Glass List Tiles
                     isSmall -> {
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),
@@ -217,7 +265,7 @@ fun ContinueWatchingScreen(
                         ) {
                             if (heroItem != null) {
                                 item(key = "hero_continue") {
-                                    FeaturedContinueHeroCard(
+                                    LiquidFeaturedHeroCard(
                                         item = heroItem,
                                         isSmall = true,
                                         onDelete = { viewModel.removeContinueItem(heroItem) },
@@ -239,15 +287,15 @@ fun ContinueWatchingScreen(
                                 item(key = "more_header") {
                                     Text(
                                         "RECENTLY WATCHED",
-                                        color = Color(0xFF64748B),
+                                        color = LiquidTextDim,
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
-                                        letterSpacing = 1.sp,
+                                        letterSpacing = 1.2.sp,
                                         modifier = Modifier.padding(top = 8.dp, bottom = 2.dp, start = 2.dp)
                                     )
                                 }
                                 items(remainingItems, key = { "${it.effectiveAnimeId}:${it.displayEpisode}:${it.server.orEmpty()}" }) { item ->
-                                    MobileContinueWatchingListCard(
+                                    LiquidMobileListCard(
                                         item = item,
                                         onDelete = { viewModel.removeContinueItem(item) },
                                         onClick = {
@@ -266,7 +314,7 @@ fun ContinueWatchingScreen(
                         }
                     }
 
-                    // Desktop / Tablet Layout: Centered Showcase with Hero + 3-Column Cinematic Cards
+                    // Desktop / Tablet Layout: Centered Showcase
                     else -> {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                             LazyVerticalGrid(
@@ -280,7 +328,7 @@ fun ContinueWatchingScreen(
                             ) {
                                 if (heroItem != null) {
                                     item(span = { GridItemSpan(maxLineSpan) }, key = "desktop_hero") {
-                                        FeaturedContinueHeroCard(
+                                        LiquidFeaturedHeroCard(
                                             item = heroItem,
                                             isSmall = false,
                                             onDelete = { viewModel.removeContinueItem(heroItem) },
@@ -302,15 +350,15 @@ fun ContinueWatchingScreen(
                                     item(span = { GridItemSpan(maxLineSpan) }, key = "desktop_shelf_header") {
                                         Text(
                                             "MORE IN PROGRESS",
-                                            color = Color(0xFF64748B),
+                                            color = LiquidTextDim,
                                             fontSize = 11.5.sp,
                                             fontWeight = FontWeight.Bold,
-                                            letterSpacing = 1.sp,
+                                            letterSpacing = 1.2.sp,
                                             modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
                                         )
                                     }
                                     items(remainingItems, key = { "${it.effectiveAnimeId}:${it.displayEpisode}:${it.server.orEmpty()}" }) { item ->
-                                        DesktopCinematicContinueCard(
+                                        LiquidDesktopCinematicCard(
                                             item = item,
                                             onDelete = { viewModel.removeContinueItem(item) },
                                             onClick = {
@@ -336,10 +384,10 @@ fun ContinueWatchingScreen(
 }
 
 /**
- * Featured Hero Continue Card (Top most recently watched series).
+ * Featured Hero Continue Card (Top most recently watched series in Liquid Glass).
  */
 @Composable
-private fun FeaturedContinueHeroCard(
+private fun LiquidFeaturedHeroCard(
     item: ContinueWatchingItem,
     isSmall: Boolean,
     onDelete: () -> Unit,
@@ -358,16 +406,11 @@ private fun FeaturedContinueHeroCard(
             .fillMaxWidth()
             .height(if (isSmall) 175.dp else 230.dp)
             .clip(RoundedCornerShape(18.dp))
-            .background(Color(0xFF10121A))
+            .background(LiquidGlassCardBg)
             .border(
-                BorderStroke(
-                    1.dp,
-                    Brush.verticalGradient(
-                        listOf(
-                            if (hovered) Color(0xFFF59E0B).copy(alpha = 0.50f) else Color.White.copy(alpha = 0.16f),
-                            Color.White.copy(alpha = 0.05f),
-                        )
-                    )
+                liquidGlassBorder(
+                    if (hovered) 0.35f else 0.16f,
+                    0.04f,
                 ),
                 RoundedCornerShape(18.dp)
             )
@@ -382,14 +425,14 @@ private fun FeaturedContinueHeroCard(
             modifier = Modifier.fillMaxSize()
         )
 
-        // Smooth cinematic scrims
+        // Smooth Liquid OS cinematic gradient scrims
         Box(
             Modifier
                 .fillMaxSize()
                 .background(
                     Brush.horizontalGradient(
                         listOf(
-                            Color.Black.copy(alpha = 0.90f),
+                            Color.Black.copy(alpha = 0.92f),
                             Color.Black.copy(alpha = 0.65f),
                             Color.Black.copy(alpha = 0.35f),
                         )
@@ -404,13 +447,13 @@ private fun FeaturedContinueHeroCard(
                         listOf(
                             Color.Black.copy(alpha = 0.30f),
                             Color.Transparent,
-                            Color.Black.copy(alpha = 0.85f),
+                            Color.Black.copy(alpha = 0.88f),
                         )
                     )
                 )
         )
 
-        // Delete button top right
+        // Frosted Delete button top right
         IconButton(
             onClick = onDelete,
             modifier = Modifier
@@ -418,7 +461,7 @@ private fun FeaturedContinueHeroCard(
                 .padding(8.dp)
                 .size(28.dp)
                 .clip(CircleShape)
-                .background(Color.Black.copy(alpha = 0.60f))
+                .background(Color.Black.copy(alpha = 0.50f))
                 .border(0.5.dp, Color.White.copy(alpha = 0.15f), CircleShape)
         ) {
             Icon(
@@ -436,13 +479,24 @@ private fun FeaturedContinueHeroCard(
                 .padding(if (isSmall) 14.dp else 24.dp),
             verticalArrangement = Arrangement.Bottom
         ) {
-            Text(
-                "LATEST PROGRESS",
-                color = Color(0xFFF59E0B),
-                fontSize = 10.5.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.sp
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Box(
+                    Modifier
+                        .size(6.dp)
+                        .clip(CircleShape)
+                        .background(LiquidAmberPrimary)
+                )
+                Text(
+                    "CONTINUE WATCHING",
+                    color = LiquidAmberPrimary,
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.2.sp
+                )
+            }
             Spacer(Modifier.height(3.dp))
             Text(
                 item.displayTitle,
@@ -460,12 +514,12 @@ private fun FeaturedContinueHeroCard(
             )
             Spacer(Modifier.height(10.dp))
 
-            // Action Row
+            // Action Row: Glowing Amber Pill
             Button(
                 onClick = onClick,
                 shape = RoundedCornerShape(18.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFFF59E0B),
+                    containerColor = LiquidAmberPrimary,
                     contentColor = Color.Black,
                 ),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
@@ -475,7 +529,12 @@ private fun FeaturedContinueHeroCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Icon(Icons.Default.PlayArrow, contentDescription = null, tint = Color.Black, modifier = Modifier.size(15.dp))
+                    Icon(
+                        Icons.Default.PlayArrow,
+                        contentDescription = null,
+                        tint = Color.Black,
+                        modifier = Modifier.size(15.dp)
+                    )
                     Text(
                         "Resume Episode $ep",
                         fontSize = 12.5.sp,
@@ -492,7 +551,7 @@ private fun FeaturedContinueHeroCard(
                 .align(Alignment.BottomStart)
                 .fillMaxWidth()
                 .height(3.5.dp)
-                .background(Color.White.copy(alpha = 0.20f))
+                .background(Color.White.copy(alpha = 0.16f))
         ) {
             Box(
                 Modifier
@@ -500,7 +559,7 @@ private fun FeaturedContinueHeroCard(
                     .fillMaxSize()
                     .background(
                         Brush.horizontalGradient(
-                            listOf(Color(0xFFF59E0B), Color(0xFFFBBF24))
+                            listOf(LiquidAmberPrimary, LiquidAmberLight)
                         )
                     )
             )
@@ -509,10 +568,10 @@ private fun FeaturedContinueHeroCard(
 }
 
 /**
- * Mobile Horizontal List Card (Compact, Apple TV+ / Netflix style).
+ * Mobile Horizontal List Card in Liquid Glass style.
  */
 @Composable
-private fun MobileContinueWatchingListCard(
+private fun LiquidMobileListCard(
     item: ContinueWatchingItem,
     onDelete: () -> Unit,
     onClick: () -> Unit,
@@ -526,9 +585,9 @@ private fun MobileContinueWatchingListCard(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(Color(0xFF10121A))
-            .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(14.dp))
+            .background(LiquidGlassCardBg)
+            .border(liquidGlassBorder(0.10f, 0.03f), RoundedCornerShape(14.dp))
             .clickable(onClick = onClick)
             .padding(8.dp)
     ) {
@@ -573,8 +632,8 @@ private fun MobileContinueWatchingListCard(
                         .align(Alignment.TopStart)
                         .padding(4.dp)
                         .clip(RoundedCornerShape(4.dp))
-                        .background(Color(0xCC10121A))
-                        .border(0.5.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(4.dp))
+                        .background(LiquidGlassPillBg)
+                        .border(0.5.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(4.dp))
                         .padding(horizontal = 4.5.dp, vertical = 1.dp)
                 ) {
                     Text("EP $ep", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
@@ -586,7 +645,7 @@ private fun MobileContinueWatchingListCard(
                         .align(Alignment.BottomStart)
                         .fillMaxWidth()
                         .height(3.dp)
-                        .background(Color.White.copy(alpha = 0.20f))
+                        .background(Color.White.copy(alpha = 0.18f))
                 ) {
                     Box(
                         Modifier
@@ -594,7 +653,7 @@ private fun MobileContinueWatchingListCard(
                             .fillMaxSize()
                             .background(
                                 Brush.horizontalGradient(
-                                    listOf(Color(0xFFF59E0B), Color(0xFFFBBF24))
+                                    listOf(LiquidAmberPrimary, LiquidAmberLight)
                                 )
                             )
                     )
@@ -634,7 +693,7 @@ private fun MobileContinueWatchingListCard(
                         Icon(
                             Icons.Default.Close,
                             contentDescription = "Remove",
-                            tint = Color(0xFF64748B),
+                            tint = LiquidTextDim,
                             modifier = Modifier.size(13.dp)
                         )
                     }
@@ -642,14 +701,14 @@ private fun MobileContinueWatchingListCard(
 
                 Text(
                     "Episode $ep · $pct% watched",
-                    color = Color(0xFF94A3B8),
+                    color = LiquidTextMuted,
                     fontSize = 11.5.sp,
                 )
 
                 if (remainingText.isNotBlank()) {
                     Text(
                         remainingText,
-                        color = Color(0xFFFBBF24),
+                        color = LiquidAmberLight,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Medium,
                     )
@@ -663,7 +722,7 @@ private fun MobileContinueWatchingListCard(
  * Desktop Cinematic Card with Rich Hover, Reveal Buttons, and Structured Metadata.
  */
 @Composable
-private fun DesktopCinematicContinueCard(
+private fun LiquidDesktopCinematicCard(
     item: ContinueWatchingItem,
     onDelete: () -> Unit,
     onClick: () -> Unit,
@@ -697,16 +756,11 @@ private fun DesktopCinematicContinueCard(
                 scaleY = cardScale
             }
             .clip(RoundedCornerShape(16.dp))
-            .background(Color(0xFF10121A))
+            .background(LiquidGlassCardBg)
             .border(
-                BorderStroke(
-                    1.dp,
-                    Brush.verticalGradient(
-                        listOf(
-                            if (hovered) Color(0xFFF59E0B).copy(alpha = 0.45f) else Color.White.copy(alpha = 0.14f),
-                            if (hovered) Color(0xFFF59E0B).copy(alpha = 0.20f) else Color.White.copy(alpha = 0.05f),
-                        )
-                    )
+                liquidGlassBorder(
+                    if (hovered) 0.40f else 0.14f,
+                    if (hovered) 0.18f else 0.04f,
                 ),
                 RoundedCornerShape(16.dp)
             )
@@ -759,8 +813,8 @@ private fun DesktopCinematicContinueCard(
                 Box(
                     Modifier
                         .clip(RoundedCornerShape(6.dp))
-                        .background(Color(0xCC10121A))
-                        .border(0.5.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(6.dp))
+                        .background(LiquidGlassPillBg)
+                        .border(0.5.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(6.dp))
                         .padding(horizontal = 8.dp, vertical = 3.dp)
                 ) {
                     Text(
@@ -776,8 +830,8 @@ private fun DesktopCinematicContinueCard(
                     Box(
                         Modifier
                             .clip(RoundedCornerShape(6.dp))
-                            .background(Color(0xCC10121A))
-                            .border(0.5.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(6.dp))
+                            .background(LiquidGlassPillBg)
+                            .border(0.5.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(6.dp))
                             .padding(horizontal = 8.dp, vertical = 3.dp)
                     ) {
                         Text(
@@ -802,8 +856,8 @@ private fun DesktopCinematicContinueCard(
                     Box(
                         Modifier
                             .clip(RoundedCornerShape(20.dp))
-                            .background(Color(0xE610121A))
-                            .border(1.dp, Color(0xFFF59E0B).copy(alpha = 0.70f), RoundedCornerShape(20.dp))
+                            .background(LiquidGlassPillBg)
+                            .border(1.dp, LiquidAmberPrimary.copy(alpha = 0.70f), RoundedCornerShape(20.dp))
                             .padding(horizontal = 14.dp, vertical = 7.dp)
                     ) {
                         Row(
@@ -813,7 +867,7 @@ private fun DesktopCinematicContinueCard(
                             Icon(
                                 Icons.Default.PlayArrow,
                                 contentDescription = null,
-                                tint = Color(0xFFF59E0B),
+                                tint = LiquidAmberPrimary,
                                 modifier = Modifier.size(16.dp)
                             )
                             Text(
@@ -853,7 +907,7 @@ private fun DesktopCinematicContinueCard(
                     .align(Alignment.BottomStart)
                     .fillMaxWidth()
                     .height(3.5.dp)
-                    .background(Color.White.copy(alpha = 0.20f))
+                    .background(Color.White.copy(alpha = 0.18f))
             ) {
                 Box(
                     Modifier
@@ -861,7 +915,7 @@ private fun DesktopCinematicContinueCard(
                         .fillMaxSize()
                         .background(
                             Brush.horizontalGradient(
-                                listOf(Color(0xFFF59E0B), Color(0xFFFBBF24))
+                                listOf(LiquidAmberPrimary, LiquidAmberLight)
                             )
                         )
                 )
@@ -892,11 +946,11 @@ private fun DesktopCinematicContinueCard(
                     Modifier
                         .size(6.dp)
                         .clip(CircleShape)
-                        .background(Color(0xFFF59E0B))
+                        .background(LiquidAmberPrimary)
                 )
                 Text(
                     "Episode $ep · $pct% watched" + if (remainingText.isNotBlank()) " · $remainingText" else "",
-                    color = Color(0xFF94A3B8),
+                    color = LiquidTextMuted,
                     fontSize = 12.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
