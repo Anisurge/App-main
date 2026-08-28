@@ -161,7 +161,7 @@ fun SettingsOverlay(
     )
     val isLandscape = uiState.isFullscreen || isDesktopPlatform
     val sheetShape = if (isLandscape) {
-        RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp, topEnd = 0.dp, bottomEnd = 0.dp)
+        RoundedCornerShape(24.dp)
     } else {
         RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
     }
@@ -169,13 +169,13 @@ fun SettingsOverlay(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = scrimAlpha))
+            .background(Color.Black.copy(alpha = if (isLandscape) 0.58f else scrimAlpha))
             .clickable(
                 interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
                 indication = null,
                 onClick = onDismiss
             ),
-        contentAlignment = if (isLandscape) Alignment.CenterEnd else Alignment.BottomCenter
+        contentAlignment = if (isLandscape) Alignment.Center else Alignment.BottomCenter
     ) {
         pendingHeavyShader?.let { preset ->
             AlertDialog(
@@ -200,8 +200,8 @@ fun SettingsOverlay(
                 .then(
                     if (isLandscape) {
                         Modifier
-                            .fillMaxHeight()
-                            .width(380.dp)
+                            .widthIn(min = 630.dp, max = 670.dp)
+                            .heightIn(min = 420.dp, max = 450.dp)
                     } else {
                         Modifier
                             .widthIn(max = 540.dp)
@@ -213,7 +213,7 @@ fun SettingsOverlay(
                 .mizukiGlass(sheetShape)
                 .clickable(enabled = false, onClick = {}) // block touch propagation
                 .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(vertical = 8.dp)
+                .padding(vertical = if (isLandscape) 0.dp else 8.dp)
                 .animateContentSize(animationSpec = tween(durationMillis = 110))
         ) {
             AnimatedContent(
@@ -248,20 +248,39 @@ fun SettingsOverlay(
             ) { page ->
                 when (page) {
                     SettingsMenuPage.MAIN -> {
-                        MizukiSettingsMainPage(
-                            uiState = uiState,
-                            servers = servers,
-                            audioTracks = audioTracks,
-                            selectedAudioTrack = selectedAudioTrack,
-                            selectedSubtitleTrack = selectedSubtitleTrack,
-                            subtitleTracks = subtitleTracks,
-                            enhancementsSupported = enhancementsSupported,
-                            firstFocus = pageFirstFocus,
-                            onNavigate = { currentPage = it },
-                            onAutoPlayToggle = onAutoPlayToggle,
-                            onPlayExternal = onPlayExternal,
-                            onDismiss = onDismiss,
-                        )
+                        if (isLandscape) {
+                            MizukiDesktopSettingsMainPage(
+                                uiState = uiState,
+                                servers = servers,
+                                audioTracks = audioTracks,
+                                selectedAudioTrack = selectedAudioTrack,
+                                selectedSubtitleTrack = selectedSubtitleTrack,
+                                subtitleTracks = subtitleTracks,
+                                enhancementsSupported = enhancementsSupported,
+                                onNavigate = { currentPage = it },
+                                onPlayExternal = onPlayExternal,
+                                onReset = {
+                                    onPlayerEnhancementsChanged(PlayerEnhancementSettings.DEFAULT)
+                                    onPlayerUtilitiesChanged(PlayerUtilitySettings.DEFAULT)
+                                },
+                                onDismiss = onDismiss,
+                            )
+                        } else {
+                            MizukiSettingsMainPage(
+                                uiState = uiState,
+                                servers = servers,
+                                audioTracks = audioTracks,
+                                selectedAudioTrack = selectedAudioTrack,
+                                selectedSubtitleTrack = selectedSubtitleTrack,
+                                subtitleTracks = subtitleTracks,
+                                enhancementsSupported = enhancementsSupported,
+                                firstFocus = pageFirstFocus,
+                                onNavigate = { currentPage = it },
+                                onAutoPlayToggle = onAutoPlayToggle,
+                                onPlayExternal = onPlayExternal,
+                                onDismiss = onDismiss,
+                            )
+                        }
                     }
 
                     SettingsMenuPage.MORE -> {
@@ -1423,41 +1442,41 @@ private fun MizukiDesktopSettingsMainPage(
         ?: audioTracks.firstOrNull()?.second
         ?: "Default"
 
-    Column(Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 18.dp)) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = 14.dp)) {
         Box(Modifier.fillMaxWidth()) {
             Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("Playback Settings", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                Text("Playback Settings", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 Text(
                     "Episode ${uiState.currentEpisodeNumber}",
                     color = SettingsSecondary,
-                    fontSize = 13.sp,
+                    fontSize = 12.sp,
                 )
             }
             IconButton(
                 onClick = onDismiss,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .size(44.dp)
+                    .size(34.dp)
                     .clip(androidx.compose.foundation.shape.CircleShape)
-                    .background(Color.White.copy(alpha = 0.07f))
-                    .border(1.dp, Color.White.copy(alpha = 0.13f), androidx.compose.foundation.shape.CircleShape),
+                    .background(Color.White.copy(alpha = 0.08f))
+                    .border(1.dp, Color.White.copy(alpha = 0.15f), androidx.compose.foundation.shape.CircleShape),
             ) {
-                Icon(Icons.Default.Close, "Close settings", tint = Color.White, modifier = Modifier.size(20.dp))
+                Icon(Icons.Default.Close, "Close settings", tint = Color.White, modifier = Modifier.size(16.dp))
             }
         }
 
-        Spacer(Modifier.height(18.dp))
-        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(22.dp)) {
+        Spacer(Modifier.height(10.dp))
+        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Column(Modifier.weight(1f)) {
                 DesktopSettingsSectionLabel("STREAM")
                 SettingsMenuItem(
-                    icon = { Icon(getServerIcon(), null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
+                    icon = { Icon(getServerIcon(), null, tint = SettingsIcon, modifier = Modifier.size(18.dp)) },
                     title = "Source",
                     subtitle = serverLabel,
                     onClick = { onNavigate(SettingsMenuPage.SERVER) },
                 )
                 SettingsMenuItem(
-                    icon = { Icon(getSignalIcon(), null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
+                    icon = { Icon(getSignalIcon(), null, tint = SettingsIcon, modifier = Modifier.size(18.dp)) },
                     title = "Quality",
                     subtitle = uiState.currentQuality.ifBlank { "Auto" },
                     subtitleColor = MizukiPlayerTokens.AmberSoft,
@@ -1465,27 +1484,27 @@ private fun MizukiDesktopSettingsMainPage(
                 )
                 if (audioTracks.isNotEmpty()) {
                     SettingsMenuItem(
-                        icon = { Icon(getLanguagesIcon(), null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
+                        icon = { Icon(getLanguagesIcon(), null, tint = SettingsIcon, modifier = Modifier.size(18.dp)) },
                         title = "Audio",
                         subtitle = audioLabel,
                         onClick = { onNavigate(SettingsMenuPage.AUDIO) },
                     )
                 }
                 SettingsMenuItem(
-                    icon = { Icon(Icons.Default.PlayCircleFilled, null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
+                    icon = { Icon(Icons.Default.PlayCircleFilled, null, tint = SettingsIcon, modifier = Modifier.size(18.dp)) },
                     title = "Playback",
                     subtitle = if (autoplayOn) "Autoplay On" else "Autoplay Off",
                     onClick = { onNavigate(SettingsMenuPage.AUTOPLAY) },
                 )
                 SettingsMenuItem(
-                    icon = { Icon(getClosedCaptionIcon(), null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
+                    icon = { Icon(getClosedCaptionIcon(), null, tint = SettingsIcon, modifier = Modifier.size(18.dp)) },
                     title = "Captions",
                     subtitle = captionLabel,
                     onClick = { onNavigate(SettingsMenuPage.SUBTITLES) },
                 )
                 if (onPlayExternal != null) {
                     SettingsMenuItem(
-                        icon = { Icon(Icons.Default.PlayArrow, null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
+                        icon = { Icon(Icons.Default.PlayArrow, null, tint = SettingsIcon, modifier = Modifier.size(18.dp)) },
                         title = "Open in",
                         subtitle = "External player",
                         onClick = { onPlayExternal(); onDismiss() },
@@ -1493,81 +1512,97 @@ private fun MizukiDesktopSettingsMainPage(
                 }
             }
 
-            Box(Modifier.width(1.dp).fillMaxHeight().background(Color.White.copy(alpha = 0.10f)))
+            Box(Modifier.width(1.dp).fillMaxHeight().background(Color.White.copy(alpha = 0.08f)))
 
             Column(Modifier.weight(1f)) {
                 DesktopSettingsSectionLabel("VIEWING")
                 SettingsMenuItem(
-                    icon = { Icon(getGaugeIcon(), null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
+                    icon = { Icon(getGaugeIcon(), null, tint = SettingsIcon, modifier = Modifier.size(18.dp)) },
                     title = "Speed",
-                    subtitle = if (uiState.playbackSpeed == 1.0) "1×" else "${uiState.playbackSpeed}×",
+                    subtitle = if (uiState.playbackSpeed == 1.0) "1x" else "${uiState.playbackSpeed}x",
                     onClick = { onNavigate(SettingsMenuPage.SPEED) },
                 )
                 SettingsMenuItem(
-                    icon = { Icon(Icons.Default.AspectRatio, null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
+                    icon = { Icon(Icons.Default.AspectRatio, null, tint = SettingsIcon, modifier = Modifier.size(18.dp)) },
                     title = "Screen",
                     subtitle = when (uiState.videoScaleMode) { "Zoom" -> "Fill"; "Stretch" -> "Stretch"; else -> "Fit" },
                     onClick = { onNavigate(SettingsMenuPage.SCALE) },
                 )
                 if (enhancementsSupported) {
                     SettingsMenuItem(
-                        icon = { Icon(Icons.Default.AutoFixHigh, null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
+                        icon = { Icon(Icons.Default.AutoFixHigh, null, tint = SettingsIcon, modifier = Modifier.size(18.dp)) },
                         title = "Enhancements",
                         subtitle = ShaderPreset.fromId(uiState.playerEnhancements.shaderPreset).label,
                         onClick = { onNavigate(SettingsMenuPage.ENHANCEMENTS) },
                     )
                 }
                 SettingsMenuItem(
-                    icon = { Icon(Icons.Default.Timer, null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
+                    icon = { Icon(Icons.Default.Timer, null, tint = SettingsIcon, modifier = Modifier.size(18.dp)) },
                     title = "Seek interval",
                     subtitle = "${uiState.playerUtilities.doubleTapSeekSeconds} seconds",
                     onClick = { onNavigate(SettingsMenuPage.SEEK_DURATION) },
                 )
-                SettingsMenuItem(
-                    icon = { Icon(Icons.Default.Tune, null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
-                    title = "Player utilities",
-                    subtitle = "Sync, subtitles, sleep timer",
-                    onClick = { onNavigate(SettingsMenuPage.UTILITIES) },
-                )
                 if (uiState.episodeData != null) {
+                    val isWatchlistAdded = uiState.episodeData.folder != null
                     SettingsMenuItem(
-                        icon = { Icon(getBookmarkIcon(uiState.episodeData.folder != null), null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
+                        icon = {
+                            Icon(
+                                if (isWatchlistAdded) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
+                                null,
+                                tint = if (isWatchlistAdded) MizukiPlayerTokens.Amber else SettingsIcon,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        },
                         title = "Watchlist",
-                        subtitle = uiState.episodeData.folder ?: "Not added",
+                        subtitle = if (isWatchlistAdded) "Added ✓" else "Not added",
+                        subtitleColor = if (isWatchlistAdded) MizukiPlayerTokens.AmberSoft else SettingsSecondary,
                         onClick = { onNavigate(SettingsMenuPage.WATCHLIST) },
+                    )
+                } else {
+                    SettingsMenuItem(
+                        icon = { Icon(Icons.Default.Tune, null, tint = SettingsIcon, modifier = Modifier.size(18.dp)) },
+                        title = "Player utilities",
+                        subtitle = "Sync, subtitles, sleep timer",
+                        onClick = { onNavigate(SettingsMenuPage.UTILITIES) },
                     )
                 }
             }
         }
 
-        HorizontalDivider(color = Color.White.copy(alpha = 0.10f))
+        HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
         Row(
-            Modifier.fillMaxWidth().padding(top = 12.dp),
+            Modifier.fillMaxWidth().padding(top = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TextButton(onClick = onReset, modifier = Modifier.heightIn(min = 44.dp)) {
-                Icon(Icons.Default.RestartAlt, null, tint = SettingsSecondary, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("Reset to defaults", color = SettingsSecondary)
+            TextButton(
+                onClick = onReset,
+                modifier = Modifier.heightIn(min = 36.dp),
+                contentPadding = PaddingValues(horizontal = 8.dp),
+            ) {
+                Icon(Icons.Default.RestartAlt, null, tint = SettingsSecondary, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Reset to defaults", color = SettingsSecondary, fontSize = 13.sp)
             }
             TextButton(
                 onClick = { onNavigate(SettingsMenuPage.MORE) },
-                modifier = Modifier.heightIn(min = 44.dp),
+                modifier = Modifier.heightIn(min = 36.dp),
+                contentPadding = PaddingValues(horizontal = 8.dp),
             ) {
-                Icon(Icons.Default.MoreHoriz, null, tint = SettingsSecondary, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("More settings", color = SettingsSecondary)
+                Icon(Icons.Default.MoreHoriz, null, tint = SettingsSecondary, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("More settings", color = SettingsSecondary, fontSize = 13.sp)
             }
             Spacer(Modifier.weight(1f))
             Button(
                 onClick = onDismiss,
-                modifier = Modifier.width(190.dp).height(46.dp),
+                modifier = Modifier.width(110.dp).height(36.dp),
+                shape = RoundedCornerShape(18.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = Color.White.copy(alpha = 0.17f),
+                    containerColor = Color.White.copy(alpha = 0.18f),
                     contentColor = Color.White,
                 ),
                 border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f)),
-            ) { Text("Done", fontWeight = FontWeight.SemiBold) }
+            ) { Text("Done", fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
         }
     }
 }
@@ -1994,14 +2029,14 @@ private fun SettingsMenuItem(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = if (isDesktop) 14.dp else 10.dp, vertical = 2.dp)
+            .padding(horizontal = if (isDesktop) 8.dp else 10.dp, vertical = if (isDesktop) 1.5.dp else 2.dp)
             .clip(shape)
             .background(bgColor)
             .then(
                 if (isDesktop) {
                     Modifier.border(
                         1.dp,
-                        Color.White.copy(alpha = if (isHovered) 0.12f else 0.06f),
+                        Color.White.copy(alpha = if (isHovered) 0.12f else 0.05f),
                         shape,
                     )
                 } else Modifier
@@ -2025,20 +2060,20 @@ private fun SettingsMenuItem(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = if (isDesktop) 52.dp else 0.dp)
-                .padding(horizontal = if (isDesktop) 14.dp else 12.dp, vertical = if (isDesktop) 10.dp else 11.dp),
+                .heightIn(min = if (isDesktop) 40.dp else 0.dp)
+                .padding(horizontal = if (isDesktop) 10.dp else 12.dp, vertical = if (isDesktop) 6.dp else 11.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 Modifier
-                    .size(22.dp),
+                    .size(if (isDesktop) 18.dp else 22.dp),
                 contentAlignment = Alignment.Center,
             ) { icon() }
-            Spacer(modifier = Modifier.width(if (isDesktop) 12.dp else 12.dp))
+            Spacer(modifier = Modifier.width(if (isDesktop) 10.dp else 12.dp))
             Text(
                 title,
                 color = SettingsLabel,
-                fontSize = 15.sp,
+                fontSize = if (isDesktop) 14.sp else 15.sp,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 modifier = Modifier.weight(1f),
@@ -2046,18 +2081,18 @@ private fun SettingsMenuItem(
             Text(
                 subtitle,
                 color = subtitleColor,
-                fontSize = 13.sp,
+                fontSize = if (isDesktop) 12.5.sp else 13.sp,
                 fontWeight = FontWeight.Normal,
                 maxLines = 1,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                modifier = Modifier.widthIn(max = if (isDesktop) 190.dp else 148.dp),
+                modifier = Modifier.widthIn(max = if (isDesktop) 170.dp else 148.dp),
             )
-            Spacer(modifier = Modifier.width(if (isDesktop) 8.dp else 4.dp))
+            Spacer(modifier = Modifier.width(if (isDesktop) 6.dp else 4.dp))
             Icon(
                 Icons.AutoMirrored.Filled.KeyboardArrowRight,
                 contentDescription = null,
                 tint = SettingsSecondary.copy(alpha = 0.7f),
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier.size(if (isDesktop) 16.dp else 18.dp)
             )
         }
     }
