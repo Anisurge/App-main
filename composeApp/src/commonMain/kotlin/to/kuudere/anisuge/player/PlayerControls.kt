@@ -47,6 +47,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -87,6 +88,7 @@ fun PlayerControls(
     onBack: () -> Unit = {},
     onNextEpisode: () -> Unit = {},
     onPrevEpisode: () -> Unit = {},
+    nextEpisodeThumbnail: String? = null,
     onCaptionsClick: () -> Unit = {},
     onSettingsClick: () -> Unit = {},
     onInfoClick: () -> Unit = {},
@@ -535,7 +537,11 @@ fun PlayerControls(
             exit = fadeOut(tween(220)),
             modifier = Modifier.fillMaxSize()
         ) {
-            Box(Modifier.fillMaxSize()) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.35f))
+            ) {
                 val duration = playerState.duration
                 val activePosition =
                     if (isSeeking) seekValue.toDouble() else expectedPosition ?: playerState.position
@@ -900,19 +906,15 @@ fun PlayerControls(
                                     }
                                 ),
                             ) {
-                                // Replay 10s — Mizuki keeps the side seeks bare (no glass ring),
-                                // only TV needs a focusable surface.
+                                // Replay 10s — Frosted Liquid Glass circle
                                 Box(
                                     modifier = Modifier
                                         .size(if (simple) 56.dp else 48.dp)
-                                        .then(
-                                            if (simple) {
-                                                Modifier.mizukiGlass(
-                                                    shape = CircleShape,
-                                                    fill = MizukiChrome.GlassElevated,
-                                                    topBorderAlpha = 0.35f,
-                                                )
-                                            } else Modifier
+                                        .mizukiGlass(
+                                            shape = CircleShape,
+                                            fill = MizukiChrome.GlassElevated,
+                                            topBorderAlpha = 0.35f,
+                                            bottomBorderAlpha = 0.08f,
                                         )
                                         .chromeActivate(
                                             tv = simple,
@@ -998,18 +1000,15 @@ fun PlayerControls(
                                     )
                                 }
 
-                                // Forward 10s
+                                // Forward 10s — Frosted Liquid Glass circle
                                 Box(
                                     modifier = Modifier
                                         .size(if (simple) 56.dp else 48.dp)
-                                        .then(
-                                            if (simple) {
-                                                Modifier.mizukiGlass(
-                                                    shape = CircleShape,
-                                                    fill = MizukiChrome.GlassElevated,
-                                                    topBorderAlpha = 0.35f,
-                                                )
-                                            } else Modifier
+                                        .mizukiGlass(
+                                            shape = CircleShape,
+                                            fill = MizukiChrome.GlassElevated,
+                                            topBorderAlpha = 0.35f,
+                                            bottomBorderAlpha = 0.08f,
                                         )
                                         .chromeActivate(
                                             tv = simple,
@@ -1447,6 +1446,7 @@ fun PlayerControls(
                                             label = "Next Episode",
                                             enabled = true,
                                             tv = simple,
+                                            thumbnailUrl = nextEpisodeThumbnail,
                                             focusRequester = frNext,
                                             focusProps = {
                                                 left = if (playerState.hasPrevEpisode) frPrev else frEpisodes
@@ -1550,13 +1550,13 @@ private fun Modifier.chromeActivate(
 private object MizukiChrome {
     val Amber = Color(0xFFF59E0B)
     val AmberLight = Color(0xFFFBBF24)
-    val AmberGlass = Color(0xFFF59E0B).copy(alpha = 0.18f)
-    val AmberBorder = Color(0xFFF59E0B).copy(alpha = 0.40f)
+    val AmberGlass = Color(0xFFF59E0B).copy(alpha = 0.22f)
+    val AmberBorder = Color(0xFFF59E0B).copy(alpha = 0.45f)
     val TextSecondary = Color(0xFF94A3B8)
     val TextMuted = Color(0xFF64748B)
-    val GlassBase = Color.White.copy(alpha = 0.07f)
-    val GlassCard = Color.White.copy(alpha = 0.09f)
-    val GlassElevated = Color.White.copy(alpha = 0.13f)
+    val GlassBase = Color(0x66101014)
+    val GlassCard = Color(0x8C121218)
+    val GlassElevated = Color(0xB314141C)
 }
 
 /**
@@ -1569,7 +1569,14 @@ private fun Modifier.mizukiGlass(
     topBorderAlpha: Float = 0.38f,
     bottomBorderAlpha: Float = 0.08f,
 ): Modifier = clip(shape)
-    .background(fill)
+    .background(
+        Brush.verticalGradient(
+            listOf(
+                Color.White.copy(alpha = 0.09f),
+                fill,
+            )
+        )
+    )
     .border(
         BorderStroke(
             width = 1.dp,
@@ -1634,6 +1641,7 @@ private fun OutlinedPlayerChip(
     enabled: Boolean,
     onClick: () -> Unit,
     tv: Boolean = false,
+    thumbnailUrl: String? = null,
     focusRequester: FocusRequester? = null,
     focusProps: (FocusProperties.() -> Unit)? = null,
 ) {
@@ -1672,12 +1680,21 @@ private fun OutlinedPlayerChip(
                 }
             )
             .padding(
-                horizontal = if (tv) 20.dp else 14.dp,
-                vertical = if (tv) 10.dp else 8.dp,
+                horizontal = if (tv) 20.dp else 12.dp,
+                vertical = if (tv) 10.dp else 6.dp,
             ),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (!tv) {
+            if (!thumbnailUrl.isNullOrBlank()) {
+                coil3.compose.AsyncImage(
+                    model = thumbnailUrl,
+                    contentDescription = null,
+                    modifier = Modifier
+                        .size(width = 28.dp, height = 18.dp)
+                        .clip(RoundedCornerShape(4.dp)),
+                    contentScale = ContentScale.Crop,
+                )
+            } else if (!tv) {
                 Icon(
                     when (label) {
                         "Episodes" -> Icons.AutoMirrored.Filled.List

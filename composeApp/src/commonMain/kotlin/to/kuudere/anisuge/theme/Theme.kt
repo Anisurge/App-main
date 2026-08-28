@@ -48,9 +48,10 @@ fun AnisugTheme(
     // Push the palette into the global holder so legacy screens recompose on theme change.
     applyAppPalette(palette)
     val colorScheme = remember(themeId) { palette.toColorScheme() }
+    val typography = if (themeId == AppThemeId.Default) MizukiPlayerTypography() else AnisugTypography()
     MaterialTheme(
         colorScheme = colorScheme,
-        typography = AnisugTypography(),
+        typography = typography,
         content = content,
     )
 }

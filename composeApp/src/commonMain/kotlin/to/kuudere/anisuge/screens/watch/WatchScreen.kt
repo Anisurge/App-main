@@ -146,7 +146,9 @@ fun WatchScreen(
             onDismissRequest = {
                 AppComponent.extensionManager.choosePendingMatch(pending.requestId, null)
             },
-            title = { Text("Choose the correct anime") },
+            containerColor = MizukiPlayerTokens.Glass,
+            shape = MizukiPlayerTokens.PanelShape,
+            title = { Text("Choose the correct anime", color = Color.White, fontWeight = FontWeight.Bold) },
             text = {
                 Column(
                     modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -154,13 +156,15 @@ fun WatchScreen(
                 ) {
                     Text(
                         "${pending.sourceName} returned multiple matches for ${pending.animeTitle}.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = MizukiPlayerTokens.TextSecondary,
                     )
                     pending.candidates.forEach { (media, confidence) ->
                         Card(
                             modifier = Modifier.fillMaxWidth().clickable {
                                 AppComponent.extensionManager.choosePendingMatch(pending.requestId, media)
                             },
+                            shape = MizukiPlayerTokens.CardShape,
+                            colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.08f)),
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(12.dp),
@@ -171,16 +175,16 @@ fun WatchScreen(
                                     AsyncImage(
                                         model = it,
                                         contentDescription = null,
-                                        modifier = Modifier.size(46.dp, 64.dp).clip(RoundedCornerShape(4.dp)),
+                                        modifier = Modifier.size(46.dp, 64.dp).clip(RoundedCornerShape(6.dp)),
                                         contentScale = ContentScale.Crop,
                                     )
                                 }
                                 Column(Modifier.weight(1f)) {
-                                    Text(media.title, fontWeight = FontWeight.SemiBold)
+                                    Text(media.title, color = Color.White, fontWeight = FontWeight.SemiBold)
                                     Text(
                                         "${(confidence * 100).toInt()}% match",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        fontSize = 12.sp,
+                                        color = MizukiPlayerTokens.TextSecondary,
                                     )
                                 }
                             }
@@ -192,7 +196,7 @@ fun WatchScreen(
             dismissButton = {
                 TextButton(onClick = {
                     AppComponent.extensionManager.choosePendingMatch(pending.requestId, null)
-                }) { Text("Cancel") }
+                }) { Text("Cancel", color = MizukiPlayerTokens.TextSecondary) }
             },
         )
     }
@@ -1724,18 +1728,22 @@ private fun AndroidWatchPageLayout(
     if (showMegaplayReportDialog) {
         AlertDialog(
             onDismissRequest = { showMegaplayReportDialog = false },
-            title = { Text("Report MegaPlay") },
-            text = { Text("Is this anime/episode not playing on MegaPlay?") },
+            containerColor = MizukiPlayerTokens.Glass,
+            shape = MizukiPlayerTokens.PanelShape,
+            title = { Text("Report MegaPlay", color = Color.White, fontWeight = FontWeight.Bold) },
+            text = { Text("Is this anime/episode not playing on MegaPlay?", color = MizukiPlayerTokens.TextSecondary) },
             confirmButton = {
                 TextButton(
                     onClick = {
                         showMegaplayReportDialog = false
                         viewModel.reportMegaplayNotPlaying()
                     },
-                ) { Text("Yes, report") }
+                ) { Text("Yes, report", color = MizukiPlayerTokens.Amber, fontWeight = FontWeight.SemiBold) }
             },
             dismissButton = {
-                TextButton(onClick = { showMegaplayReportDialog = false }) { Text("Cancel") }
+                TextButton(onClick = { showMegaplayReportDialog = false }) {
+                    Text("Cancel", color = MizukiPlayerTokens.TextSecondary)
+                }
             },
         )
     }
@@ -4959,6 +4967,8 @@ fun WatchVideoPlayer(
                             if (prevEp != null) viewModel.onEpisodeSelected(prevEp.number)
                         }
                     },
+                    nextEpisodeThumbnail = uiState.thumbnails["${uiState.currentEpisodeNumber + 1}"]
+                        ?: uiState.episodeData?.episodes?.find { it.number == uiState.currentEpisodeNumber + 1 }?.thumbnail,
                     onCaptionsClick = { viewModel.toggleSettingsOverlay(SettingsMenuPage.SUBTITLES) },
                     onSettingsClick = { viewModel.toggleSettingsOverlay() },
                     onInfoClick = { if (!isOffline) (onInfoClick ?: { viewModel.toggleSidePanel("info") }).invoke() },
