@@ -502,8 +502,6 @@ fun PlayerControls(
 
         // macOS player chrome tokens
         val chromeIcon = Color.White.copy(alpha = 0.92f)
-        val chromeIconMuted = Color.White.copy(alpha = 0.55f)
-        val chromeIconDisabled = Color.White.copy(alpha = 0.22f)
 
         AnimatedVisibility(
             visible = playerState.indicatorText != null,
@@ -1548,7 +1546,6 @@ private object MizukiChrome {
     val GlassBase = Color.White.copy(alpha = 0.07f)
     val GlassCard = Color.White.copy(alpha = 0.09f)
     val GlassElevated = Color.White.copy(alpha = 0.13f)
-    val BorderRegular = Color.White.copy(alpha = 0.13f)
 }
 
 /**
@@ -1616,34 +1613,6 @@ private fun MizukiGlassIconButton(
                 else -> Color.White.copy(alpha = 0.92f)
             },
             modifier = Modifier.size(iconSize),
-        )
-    }
-}
-
-@Composable
-private fun DesktopHudIconButton(
-    icon: ImageVector,
-    contentDescription: String,
-    active: Boolean = false,
-    onClick: () -> Unit,
-) {
-    IconButton(
-        onClick = onClick,
-        modifier = Modifier
-            .size(44.dp)
-            .clip(CircleShape)
-            .background(Color.White.copy(alpha = if (active) 0.16f else 0.10f))
-            .border(
-                1.dp,
-                if (active) Color(0xFFF59E0B).copy(alpha = 0.55f) else Color.White.copy(alpha = 0.16f),
-                CircleShape,
-            ),
-    ) {
-        Icon(
-            icon,
-            contentDescription = contentDescription,
-            tint = if (active) Color(0xFFF59E0B) else Color.White.copy(alpha = 0.88f),
-            modifier = Modifier.size(19.dp),
         )
     }
 }
