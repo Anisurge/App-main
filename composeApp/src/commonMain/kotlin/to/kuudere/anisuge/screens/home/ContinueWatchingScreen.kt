@@ -72,6 +72,7 @@ import com.r3ap3redit.anisurgex.platform.isDesktopPlatform
 import com.r3ap3redit.anisurgex.utils.formatDuration
 import com.r3ap3redit.anisurgex.utils.latestPerAnime
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun ContinueWatchingScreen(
     viewModel: HomeViewModel,
@@ -99,97 +100,53 @@ fun ContinueWatchingScreen(
             .background(Color(0xFF07080B))
     ) {
         val isSmall = maxWidth < 720.dp
-        val isWideDesktop = maxWidth >= 960.dp
 
         Scaffold(
             containerColor = Color(0xFF07080B),
             topBar = {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(Color(0xFF07080B).copy(alpha = 0.95f))
-                        .statusBarsPadding()
-                        .padding(
-                            start = if (isWideDesktop) 32.dp else 16.dp,
-                            end = if (isWideDesktop) 96.dp else 16.dp,
-                            top = 10.dp,
-                            bottom = 10.dp,
-                        ),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    IconButton(
-                        onClick = onBack,
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.08f))
-                            .border(1.dp, Color.White.copy(alpha = 0.14f), CircleShape),
-                    ) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
-                            tint = Color.White,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-
-                    Spacer(Modifier.width(12.dp))
-
-                    Column(modifier = Modifier.weight(1f)) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
+                androidx.compose.material3.TopAppBar(
+                    title = {
+                        Column {
                             Text(
                                 "Continue Watching",
                                 color = Color.White,
-                                fontSize = if (isWideDesktop) 21.sp else 18.sp,
+                                fontSize = if (isSmall) 19.sp else 21.sp,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
+                                overflow = TextOverflow.Ellipsis
                             )
                             if (rawItems.isNotEmpty()) {
-                                Box(
-                                    Modifier
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .background(Color(0xFFF59E0B).copy(alpha = 0.18f))
-                                        .padding(horizontal = 6.dp, vertical = 1.5.dp)
-                                ) {
-                                    Text(
-                                        "${rawItems.size}",
-                                        color = Color(0xFFFBBF24),
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
+                                Text(
+                                    "${rawItems.size} series in progress",
+                                    color = Color(0xFF94A3B8),
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Normal
+                                )
                             }
                         }
-                        Text(
-                            "Pick up right where you left off",
-                            color = Color(0xFF94A3B8),
-                            fontSize = 11.5.sp,
-                            maxLines = 1,
-                        )
-                    }
-
-                    Spacer(Modifier.width(8.dp))
-
-                    IconButton(
-                        onClick = { viewModel.refreshAllContinueWatching() },
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.06f))
-                            .border(0.5.dp, Color.White.copy(alpha = 0.12f), CircleShape),
-                    ) {
-                        Icon(
-                            Icons.Default.Refresh,
-                            contentDescription = "Refresh",
-                            tint = Color(0xFF94A3B8),
-                            modifier = Modifier.size(16.dp),
-                        )
-                    }
-                }
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = onBack) {
+                            Icon(
+                                Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Back",
+                                tint = Color.White,
+                            )
+                        }
+                    },
+                    actions = {
+                        IconButton(onClick = { viewModel.refreshAllContinueWatching() }) {
+                            Icon(
+                                Icons.Default.Refresh,
+                                contentDescription = "Refresh",
+                                tint = Color.White.copy(alpha = 0.85f),
+                            )
+                        }
+                    },
+                    colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
+                        containerColor = Color(0xFF07080B)
+                    )
+                )
             }
         ) { paddingValues ->
             Box(
