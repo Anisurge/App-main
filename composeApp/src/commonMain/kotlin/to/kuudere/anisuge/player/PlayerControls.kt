@@ -643,7 +643,18 @@ fun PlayerControls(
                                     Spacer(Modifier.weight(1f))
                                 }
 
-                                if (isFullscreen && !simple && pipManager?.isAvailable == true) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                    modifier = if (com.r3ap3redit.anisurgex.platform.isDesktopPlatform && !simple) {
+                                        Modifier
+                                            .clip(RoundedCornerShape(999.dp))
+                                            .background(Color(0xFF171A1F).copy(alpha = 0.82f))
+                                            .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(999.dp))
+                                            .padding(horizontal = 6.dp, vertical = 3.dp)
+                                    } else Modifier,
+                                ) {
+                                if ((isFullscreen || com.r3ap3redit.anisurgex.platform.isDesktopPlatform) && !simple && pipManager?.isAvailable == true) {
                                     IconButton(
                                         onClick = { pipManager?.requestPip?.invoke(16, 9); recordInteraction(forceShow = false) },
                                         modifier = Modifier.size(38.dp),
@@ -651,7 +662,7 @@ fun PlayerControls(
                                         Icon(getPictureInPictureIcon(), "Picture in picture", tint = chromeIcon, modifier = Modifier.size(19.dp))
                                     }
                                 }
-                                if (isFullscreen && !simple && castManager?.isAvailable == true && onCastClick != null) {
+                                if ((isFullscreen || com.r3ap3redit.anisurgex.platform.isDesktopPlatform) && !simple && castManager?.isAvailable == true && onCastClick != null) {
                                     IconButton(
                                         onClick = { onCastClick(); recordInteraction(forceShow = false) },
                                         modifier = Modifier.size(38.dp),
@@ -798,6 +809,7 @@ fun PlayerControls(
                                         tint = chromeIcon,
                                         modifier = Modifier.size(if (simple) 22.dp else 18.dp),
                                     )
+                                }
                                 }
                                 if (!simple) {
                                     // Flat chrome: no dark pill over the top gradient (reads as a
@@ -1046,7 +1058,11 @@ fun PlayerControls(
                                     top = if (compactControls) 12.dp else 20.dp,
                                 ),
                         ) {
-                            // Title row + trailing utilities
+                            val desktopLandscapeHud =
+                                com.r3ap3redit.anisurgex.platform.isDesktopPlatform && !simple && !compactControls
+                            // Portrait/tablet keeps utilities close to the title. Desktop uses
+                            // the dedicated bottom-right utility dock below the timeline.
+                            if (!desktopLandscapeHud) {
                             Row(
                                 Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.Bottom,
@@ -1146,7 +1162,7 @@ fun PlayerControls(
                                             )
                                         }
                                     }
-                                    if (showFullscreenButton && !isFullscreen) {
+                                    if (showFullscreenButton) {
                                         IconButton(
                                             onClick = {
                                                 onFullscreenToggle()
@@ -1166,6 +1182,7 @@ fun PlayerControls(
                             }
 
                             Spacer(Modifier.height(12.dp))
+                            }
 
                             // Full-width scrubber (TV: focusable; ←/→ seek 10s while focused)
                             val thumbSize = when {
@@ -1319,6 +1336,18 @@ fun PlayerControls(
                                 )
                             }
 
+                            if (desktopLandscapeHud) {
+                                Spacer(Modifier.height(8.dp))
+                                Text(
+                                    title,
+                                    color = Color.White,
+                                    fontSize = 17.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+
                             Spacer(Modifier.height(12.dp))
 
                             // Outline chips (Info / Episodes / prev-next when needed)
@@ -1397,21 +1426,45 @@ fun PlayerControls(
                                     }
                                 }
                                 Spacer(Modifier.weight(1f))
+                                if (desktopLandscapeHud) {
+                                    DesktopHudIconButton(
+                                        icon = getCCIcon(),
+                                        contentDescription = "Captions",
+                                        onClick = { onCaptionsClick(); recordInteraction(forceShow = false) },
+                                    )
+                                    if (!isOffline) {
+                                        DesktopHudIconButton(
+                                            icon = Icons.Default.ChatBubbleOutline,
+                                            contentDescription = "Comments",
+                                            onClick = { onCommentsClick(); recordInteraction(forceShow = false) },
+                                        )
+                                        DesktopHudIconButton(
+                                            icon = if (isInWatchlist) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
+                                            contentDescription = if (isInWatchlist) "Saved" else "Save",
+                                            active = isInWatchlist,
+                                            onClick = { onWatchlistClick(); recordInteraction(forceShow = false) },
+                                        )
+                                    }
+                                }
                                 if (!compactControls && !simple) {
-                                    IconButton(
+                                    DesktopHudIconButton(
+                                        icon = Icons.Default.LockOpen,
+                                        contentDescription = "Lock controls",
                                         onClick = {
                                             playerState.isLocked = true
                                             recordInteraction(forceShow = false)
                                         },
-                                        modifier = Modifier.size(32.dp),
-                                    ) {
-                                        Icon(
-                                            Icons.Default.LockOpen,
-                                            contentDescription = "Lock",
-                                            tint = chromeIconMuted,
-                                            modifier = Modifier.size(16.dp),
-                                        )
-                                    }
+                                    )
+                                }
+                                if (desktopLandscapeHud && showFullscreenButton) {
+                                    DesktopHudIconButton(
+                                        icon = if (isFullscreen) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,
+                                        contentDescription = if (isFullscreen) "Exit fullscreen" else "Enter fullscreen",
+                                        onClick = {
+                                            onFullscreenToggle()
+                                            recordInteraction(forceShow = false)
+                                        },
+                                    )
                                 }
                             }
                         }
@@ -1446,6 +1499,34 @@ private fun Modifier.chromeActivate(
 }
 
 @Composable
+private fun DesktopHudIconButton(
+    icon: ImageVector,
+    contentDescription: String,
+    active: Boolean = false,
+    onClick: () -> Unit,
+) {
+    IconButton(
+        onClick = onClick,
+        modifier = Modifier
+            .size(44.dp)
+            .clip(CircleShape)
+            .background(Color.White.copy(alpha = if (active) 0.16f else 0.10f))
+            .border(
+                1.dp,
+                if (active) Color(0xFFF59E0B).copy(alpha = 0.55f) else Color.White.copy(alpha = 0.16f),
+                CircleShape,
+            ),
+    ) {
+        Icon(
+            icon,
+            contentDescription = contentDescription,
+            tint = if (active) Color(0xFFF59E0B) else Color.White.copy(alpha = 0.88f),
+            modifier = Modifier.size(19.dp),
+        )
+    }
+}
+
+@Composable
 private fun OutlinedPlayerChip(
     label: String,
     enabled: Boolean,
@@ -1454,6 +1535,7 @@ private fun OutlinedPlayerChip(
     focusRequester: FocusRequester? = null,
     focusProps: (FocusProperties.() -> Unit)? = null,
 ) {
+    val desktop = com.r3ap3redit.anisurgex.platform.isDesktopPlatform && !tv
     val inter = remember { MutableInteractionSource() }
     val hovered by inter.collectIsHoveredAsState()
 
@@ -1496,16 +1578,31 @@ private fun OutlinedPlayerChip(
                 }
             )
             .padding(
-                horizontal = if (tv) 20.dp else 16.dp,
-                vertical = if (tv) 10.dp else 7.dp,
+                horizontal = if (tv) 20.dp else if (desktop) 18.dp else 16.dp,
+                vertical = if (tv) 10.dp else if (desktop) 11.dp else 7.dp,
             ),
     ) {
-        Text(
-            label,
-            color = Color.White.copy(alpha = if (enabled) 0.95f else 0.35f),
-            fontSize = if (tv) 15.sp else 13.sp,
-            fontWeight = FontWeight.SemiBold,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (desktop) {
+                Icon(
+                    when (label) {
+                        "Episodes" -> Icons.AutoMirrored.Filled.List
+                        "Previous" -> Icons.Default.SkipPrevious
+                        "Next Episode" -> Icons.Default.SkipNext
+                        else -> Icons.Default.PlayArrow
+                    },
+                    contentDescription = null,
+                    tint = Color.White.copy(alpha = if (enabled) 0.88f else 0.28f),
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+            Text(
+                label,
+                color = Color.White.copy(alpha = if (enabled) 0.95f else 0.35f),
+                fontSize = if (tv) 15.sp else 13.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
     }
 }
 

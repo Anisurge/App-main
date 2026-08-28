@@ -353,7 +353,6 @@ fun WatchScreen(
                 Box(modifier = Modifier.fillMaxSize()) {
                     var commentsSheetOpen by remember { mutableStateOf(false) }
                     val isPanelActive = uiState.activeSidePanel != null
-                    val sidePanelWidth = 350.dp
 
                     Row(Modifier.fillMaxSize()) {
                         Box(
@@ -400,22 +399,32 @@ fun WatchScreen(
                         ) {
                             Box(
                                 Modifier
-                                    .width(360.dp)
+                                    .then(
+                                        if (isDesktopPlatform) Modifier.width(400.dp)
+                                        else Modifier.fillMaxWidth(0.32f).widthIn(min = 360.dp, max = 420.dp)
+                                    )
                                     .fillMaxHeight()
-                                    .padding(vertical = 12.dp, horizontal = 12.dp)
-                                    .clip(RoundedCornerShape(22.dp))
-                                    .background(Color(0xFF13131F).copy(alpha = 0.94f))
+                                    .padding(vertical = 14.dp, horizontal = 14.dp)
+                                    .clip(RoundedCornerShape(topStart = 22.dp, bottomStart = 22.dp))
+                                    .background(
+                                        Brush.verticalGradient(
+                                            listOf(
+                                                Color(0xFF20242A).copy(alpha = 0.94f),
+                                                Color(0xFF101216).copy(alpha = 0.98f),
+                                            )
+                                        )
+                                    )
                                     .border(
                                         BorderStroke(
                                             width = 1.dp,
                                             brush = Brush.verticalGradient(
                                                 listOf(
-                                                    Color.White.copy(alpha = 0.35f),
-                                                    Color.White.copy(alpha = 0.08f)
+                                                    Color.White.copy(alpha = 0.28f),
+                                                    Color.White.copy(alpha = 0.06f)
                                                 )
                                             )
                                         ),
-                                        shape = RoundedCornerShape(22.dp)
+                                        shape = RoundedCornerShape(topStart = 22.dp, bottomStart = 22.dp)
                                     )
                             ) {
                                 SidePanelContent(uiState, viewModel, animeId)
@@ -572,7 +581,7 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
     Column(
         Modifier
             .fillMaxSize()
-            .background(Color(0xFF13131F).copy(alpha = 0.94f))
+            .background(Color.Transparent)
     ) {
         // Apple TV Header Bar with Segmented Tabs (Episodes / Info) + Liquid Glass Close
         Row(
