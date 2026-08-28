@@ -164,6 +164,8 @@ data class EpisodeItem(
     @SerialName("episodeId") val id: String = "",
     val title: String? = null,
     @SerialName("title_japanese") val titleJapanese: String? = null,
+    @SerialName("title_romaji") val titleRomaji: String? = null,
+    // Kept for providers that use the common misspelling in their payload.
     @SerialName("title_romanji") val titleRomanji: String? = null,
     val aired: String? = null,
     val duration: Int? = null,
@@ -181,6 +183,24 @@ data class EpisodeItem(
     val titles: List<String?>? = null,
     val ago: String? = null,
 )
+
+/**
+ * Providers do not agree on which episode-title field they populate. Some also send an empty
+ * primary `title`, so checking only for null produces blank labels in the player.
+ */
+fun EpisodeItem.resolvedTitleOrNull(): String? = sequence {
+    yield(title)
+    titles.orEmpty().forEach { yield(it) }
+    yield(titleRomaji)
+    yield(titleRomanji)
+    yield(titleJapanese)
+}.mapNotNull { candidate ->
+    candidate
+        ?.trim()
+        ?.takeIf { it.isNotEmpty() && !it.equals("null", ignoreCase = true) }
+}.firstOrNull()
+
+fun EpisodeItem.resolvedTitle(): String = resolvedTitleOrNull() ?: "Episode $number"
 
 @Serializable
 data class EpisodeListResponse(

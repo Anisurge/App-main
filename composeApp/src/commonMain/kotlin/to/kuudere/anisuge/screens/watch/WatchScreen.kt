@@ -100,6 +100,8 @@ import com.r3ap3redit.anisurgex.AppComponent
 import com.r3ap3redit.anisurgex.data.models.ServerInfo
 import com.r3ap3redit.anisurgex.data.models.SessionCheckResult
 import com.r3ap3redit.anisurgex.data.models.isAutoServer
+import com.r3ap3redit.anisurgex.data.models.resolvedTitle
+import com.r3ap3redit.anisurgex.data.models.resolvedTitleOrNull
 import com.r3ap3redit.anisurgex.extensions.resolveBridgeProxyStreamUrl
 import com.r3ap3redit.anisurgex.i18n.resolveDisplayTitle
 
@@ -1023,7 +1025,7 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                 }
                             } else {
                                 episodes.filter { episode ->
-                                    val episodeTitle = episode.titles?.firstOrNull().orEmpty()
+                                    val episodeTitle = episode.resolvedTitleOrNull().orEmpty()
                                     episode.number.toString().contains(searchQuery) ||
                                             episodeTitle.contains(searchQuery, ignoreCase = true)
                                 }
@@ -1378,7 +1380,7 @@ fun SidePanelContent(uiState: WatchUiState, viewModel: WatchViewModel, animeId: 
                                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
                                                         fontSize = 14.sp
                                                     )
-                                                    val title = episode.titles?.firstOrNull()
+                                                    val title = episode.resolvedTitleOrNull()
                                                     if (!title.isNullOrBlank()) {
                                                         Spacer(Modifier.height(3.dp))
                                                         Text(
@@ -2562,7 +2564,7 @@ private fun EpisodeListContent(
             }
         } else {
             episodes.filter { episode ->
-                val episodeTitle = episode.titles?.firstOrNull().orEmpty()
+                val episodeTitle = episode.resolvedTitleOrNull().orEmpty()
                 episode.number.toString().contains(searchQuery) ||
                         episodeTitle.contains(searchQuery, ignoreCase = true)
             }
@@ -2741,9 +2743,7 @@ private fun EpisodeListContent(
         }
 
         detailsEpisode?.let { episode ->
-            val title = episode.title
-                ?: episode.titles?.filterNotNull()?.firstOrNull()
-                ?: "Episode ${episode.number}"
+            val title = episode.resolvedTitle()
             val duration = normalizeEpisodeDurationSeconds(episode.duration)?.let { seconds ->
                 "${(seconds / 60).toString().padStart(2, '0')}:${(seconds % 60).toString().padStart(2, '0')}"
             }
@@ -2795,9 +2795,7 @@ private fun PortraitPlaybackOverview(
     onSaveClick: () -> Unit,
 ) {
     val episode = uiState.episodeData?.episodes?.firstOrNull { it.number == uiState.currentEpisodeNumber }
-    val title = episode?.title
-        ?: episode?.titles?.filterNotNull()?.firstOrNull()
-        ?: "Episode ${uiState.currentEpisodeNumber}"
+    val title = episode?.resolvedTitle() ?: "Episode ${uiState.currentEpisodeNumber}"
     val durationMinutes = normalizeEpisodeDurationSeconds(episode?.duration)?.let { seconds ->
         kotlin.math.ceil(seconds / 60.0).toInt()
     }
@@ -3007,17 +3005,17 @@ private fun EpisodeListRow(
     } else 0.0
 
     val cardShape = RoundedCornerShape(16.dp)
-    val accent = AppColors.accent
+    val accent = MizukiPlayerTokens.Amber
     var menuExpanded by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(cardShape)
-            .background(if (isSelected) Color.White.copy(alpha = 0.09f) else Color.Transparent)
+            .background(Color.White.copy(alpha = if (isSelected) 0.09f else 0.04f))
             .border(
                 width = 1.dp,
-                color = if (isSelected) accent.copy(alpha = 0.50f) else Color.White.copy(alpha = 0.09f),
+                color = if (isSelected) accent.copy(alpha = 0.35f) else Color.Transparent,
                 shape = cardShape,
             )
             .tvFocusableClick(shape = cardShape, onClick = onClick),
@@ -3026,7 +3024,7 @@ private fun EpisodeListRow(
             Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 10.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val episodeDurationLabel = normalizeEpisodeDurationSeconds(episode.duration)?.let { seconds ->
@@ -3081,8 +3079,7 @@ private fun EpisodeListRow(
                 Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                val title =
-                    episode.title ?: episode.titles?.filterNotNull()?.firstOrNull() ?: "Episode ${episode.number}"
+                val title = episode.resolvedTitle()
                 Text(
                     title,
                     color = Color.White,
@@ -3220,7 +3217,7 @@ private fun normalizeEpisodeDurationSeconds(rawDuration: Int?): Int? {
 
 @Composable
 private fun WatchProgressBadge(text: String) {
-    val accent = AppColors.accent
+    val accent = MizukiPlayerTokens.Amber
     val (bgColor, textColor, borderColor) = when (text.uppercase()) {
         "IN PROGRESS" -> Triple(accent.copy(alpha = 0.12f), accent, accent.copy(alpha = 0.30f))
         "NOW PLAYING" -> Triple(accent.copy(alpha = 0.14f), accent, accent.copy(alpha = 0.38f))
@@ -4397,7 +4394,7 @@ fun WatchVideoPlayer(
             val currentEp = uiState.episodeData?.episodes?.find { it.number == uiState.currentEpisodeNumber }
             val animeTitle = episodeData?.title?.resolveDisplayTitle()?.takeIf { it.isNotBlank() }
                 ?: uiState.offlineTitle
-            val epTitle = currentEp?.titles?.firstOrNull()?.takeIf { it.isNotBlank() }
+            val epTitle = currentEp?.resolvedTitleOrNull()
             // Apple TV style: bold title = episode name (or anime), meta = Episode N · anime
             val title = epTitle ?: animeTitle.orEmpty()
             val metaLine = buildString {
@@ -4424,7 +4421,11 @@ fun WatchVideoPlayer(
             val presencePositionBucket = (playerState.position / 15).toInt()
             LaunchedEffect(
                 animeTitle,
+                currentEp?.title,
                 currentEp?.titles,
+                currentEp?.titleRomaji,
+                currentEp?.titleRomanji,
+                currentEp?.titleJapanese,
                 uiState.currentEpisodeNumber,
                 playerState.isPlaying,
                 playerState.isPaused,
@@ -4433,7 +4434,7 @@ fun WatchVideoPlayer(
             ) {
                 if (!discordPresenceEnabled) return@LaunchedEffect
                 val presenceTitle = animeTitle?.takeIf { it.isNotBlank() } ?: return@LaunchedEffect
-                val episodeLabel = currentEp?.titles?.firstOrNull()?.takeIf { !it.isNullOrBlank() }
+                val episodeLabel = currentEp?.resolvedTitleOrNull()
                 val state = buildString {
                     append(if (playerState.isPaused || !playerState.isPlaying) "Paused" else "Episode")
                     append(" ${uiState.currentEpisodeNumber}")

@@ -18,6 +18,7 @@ import com.r3ap3redit.anisurgex.data.models.BatchScrapeStreamData
 import com.r3ap3redit.anisurgex.data.models.asHttpHeaderMap
 import com.r3ap3redit.anisurgex.data.services.DebugCaptureManager
 import com.r3ap3redit.anisurgex.data.models.EpisodeItem
+import com.r3ap3redit.anisurgex.data.models.resolvedTitleOrNull
 import com.r3ap3redit.anisurgex.data.models.AUTO_SERVER_ID
 import com.r3ap3redit.anisurgex.data.models.AUTO_SERVER_INFO
 import com.r3ap3redit.anisurgex.data.models.ServerInfo
@@ -870,19 +871,19 @@ class WatchViewModel(
                 val progressDeferred = async {
                     fetchEpisodeProgress(currentAnimeId, data)
                 }
-                val thumbnailsDeferred = async {
-                    // Prefer the reliably resolved anilistId (from details API like info page) for AniZip episode thumbs
+                val aniZipMetadataDeferred = async {
+                    // Prefer the reliably resolved AniList ID for AniZip episode names and artwork.
                     val alId = resolvedAnilistId ?: data.anilistId?.takeIf { it > 0 }
-                    println("[WatchVM] Thumbnails: anilistId=$alId for anime=$currentAnimeId (slug=$slug)")
+                    println("[WatchVM] Episode metadata: anilistId=$alId for anime=$currentAnimeId (slug=$slug)")
                     alId?.let { id ->
-                        val thumbs = runCatching { anizipService.getEpisodeThumbnails(id) }.getOrNull()
-                        println("[WatchVM] Thumbnails: got ${thumbs?.size ?: 0} entries for anilist=$id")
-                        thumbs ?: emptyMap()
+                        val metadata = runCatching { anizipService.getEpisodeMetadata(id) }.getOrNull()
+                        println("[WatchVM] Episode metadata: got ${metadata?.size ?: 0} entries for anilist=$id")
+                        metadata ?: emptyMap()
                     } ?: emptyMap()
                 }
 
                 val loadedEpisodes = loadedEpisodesDeferred.await()
-                val mergedEpisodes = when {
+                val providerEpisodes = when {
                     loadedEpisodes.isNotEmpty() -> loadedEpisodes
                     data.episodes?.isNotEmpty() == true -> data.episodes
                     else -> {
@@ -890,11 +891,24 @@ class WatchViewModel(
                         synthesizeEpisodesFromCount(total)
                     }
                 }
+                val aniZipMetadata = aniZipMetadataDeferred.await()
+                val mergedEpisodes = providerEpisodes.map { episode ->
+                    val metadata = aniZipMetadata[episode.number.toString()] ?: return@map episode
+                    episode.copy(
+                        title = episode.resolvedTitleOrNull() ?: metadata.title,
+                        titleRomaji = episode.titleRomaji ?: metadata.romajiTitle,
+                        titleJapanese = episode.titleJapanese ?: metadata.japaneseTitle,
+                        thumbnail = episode.thumbnail ?: metadata.imageUrl,
+                        duration = episode.duration ?: metadata.runtimeMinutes?.times(60),
+                    )
+                }
                 cachedEpisodeList = mergedEpisodes.takeIf { it.isNotEmpty() }
                 cachedEpisodeListKey = slug
                 val dataWithEpisodes = data.copy(episodes = mergedEpisodes.takeIf { it.isNotEmpty() })
                 val progressMap = progressDeferred.await()
-                val thumbnailMap = thumbnailsDeferred.await()
+                val thumbnailMap = aniZipMetadata.mapNotNull { (number, metadata) ->
+                    metadata.imageUrl?.let { number to it }
+                }.toMap()
 
                 if (coroutineContext.isActive && _uiState.value.offlinePath == null) {
                     _uiState.update { state ->

@@ -5,8 +5,18 @@ import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.isSuccess
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+
+data class AniZipEpisodeMetadata(
+    val title: String? = null,
+    val romajiTitle: String? = null,
+    val japaneseTitle: String? = null,
+    val imageUrl: String? = null,
+    val runtimeMinutes: Int? = null,
+)
 
 /**
  * Episode thumbnails and anime artwork from [ani.zip](https://api.ani.zip).
@@ -22,6 +32,16 @@ class AniZipService(private val httpClient: HttpClient) {
      * Returns a map of episode number (as string) -> thumbnail URL.
      */
     suspend fun getEpisodeThumbnails(anilistId: Int): Map<String, String> {
+        return getEpisodeMetadata(anilistId).mapNotNull { (number, metadata) ->
+            metadata.imageUrl?.let { number to it }
+        }.toMap()
+    }
+
+    /**
+     * AniZip returns localized titles in the same episode object as its artwork. Reusing that
+     * payload fills gaps left by catalog providers without another request in the watch screen.
+     */
+    suspend fun getEpisodeMetadata(anilistId: Int): Map<String, AniZipEpisodeMetadata> {
         return try {
             val response = httpClient.get("$BASE_URL?anilist_id=$anilistId")
             if (!response.status.isSuccess()) return emptyMap()
@@ -29,12 +49,24 @@ class AniZipService(private val httpClient: HttpClient) {
             val parsed = Json.parseToJsonElement(body).jsonObject
             val episodes = parsed["episodes"]?.jsonObject ?: return emptyMap()
             episodes.entries.mapNotNull { (key, value) ->
+                // The payload also contains specials keyed as S1/O1; the player list is numeric.
+                if (key.toIntOrNull() == null) return@mapNotNull null
                 val ep = value.jsonObject
-                val imageUrl = ep["image"]?.jsonPrimitive?.content
-                if (imageUrl.isNullOrBlank()) null else key to imageUrl
+                val titles = ep["title"]?.jsonObject
+                val metadata = AniZipEpisodeMetadata(
+                    title = titles?.get("en")?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() },
+                    romajiTitle = titles?.get("x-jat")?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() },
+                    japaneseTitle = titles?.get("ja")?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() },
+                    imageUrl = ep["image"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() },
+                    runtimeMinutes = (
+                        ep["runtime"]?.jsonPrimitive?.intOrNull
+                            ?: ep["length"]?.jsonPrimitive?.intOrNull
+                        )?.takeIf { it > 0 },
+                )
+                key to metadata
             }.toMap()
         } catch (e: Exception) {
-            println("[AniZip] Failed to fetch thumbnails for anilist=$anilistId: ${e.message}")
+            println("[AniZip] Failed to fetch episode metadata for anilist=$anilistId: ${e.message}")
             emptyMap()
         }
     }
