@@ -857,7 +857,7 @@ fun SettingsOverlay(
                                                 interactionSource = subtitleSizeInteractionSource,
                                                 colors = SliderDefaults.colors(
                                                     thumbColor = Color.White,
-                                                    activeTrackColor = AppColors.accent,
+                                                    activeTrackColor = MizukiPlayerTokens.Amber,
                                                     inactiveTrackColor = Color.White.copy(alpha = 0.18f)
                                                 ),
                                                 modifier = Modifier.fillMaxWidth()
@@ -928,7 +928,7 @@ fun SettingsOverlay(
                                             if (subData.isOnline && onDownloadSubtitle != null && !url.isNullOrBlank()) {
                                                 Text(
                                                     "Download then use",
-                                                    color = AppColors.accent,
+                                                    color = MizukiPlayerTokens.Amber,
                                                     fontSize = 12.sp,
                                                     fontWeight = FontWeight.SemiBold,
                                                     modifier = Modifier

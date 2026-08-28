@@ -2002,7 +2002,7 @@ private fun ServerChipRow(
                     !autoServerMode && server.id.equals(currentServerId, ignoreCase = true)
                 }
                 val chipShape = RoundedCornerShape(50)
-                val activeAccent = AppColors.accent
+                val activeAccent = MizukiPlayerTokens.Amber
                 Box(
                     modifier = Modifier
                         .clip(chipShape)
@@ -2185,12 +2185,12 @@ private fun WatchEpisodeActionButton(
 ) {
     val activeProgress = progress?.takeIf { it in 0f..1f && it < 1f }
     val buttonShape = RoundedCornerShape(50)
-    val accent = AppColors.accent
+    val accent = MizukiPlayerTokens.Amber
     Box(
         modifier = modifier
             .height(if (compact) 44.dp else 48.dp)
             .clip(buttonShape)
-            .background(AppColors.surfaceVariant.copy(alpha = 0.45f))
+            .background(MizukiPlayerTokens.GlassLight)
             .border(1.dp, accent.copy(alpha = 0.35f), buttonShape)
             .clickable(onClick = onClick),
     ) {

@@ -64,15 +64,15 @@ import com.r3ap3redit.anisurgex.data.models.Comment
 import com.r3ap3redit.anisurgex.data.models.Sticker
 
 // ── Colour palette — theme-driven (see theme/AppColors.kt) ───────────────────
-private val BgBlack: Color get() = AppColors.background
-private val BgDark: Color get() = AppColors.background
-private val BgCard: Color get() = AppColors.surface
-private val BgInput: Color get() = AppColors.surface
-private val BorderSub: Color get() = AppColors.border
-private val BorderLine: Color get() = AppColors.border
-private val TextPrimary: Color get() = AppColors.text
-private val TextSec: Color get() = AppColors.textMuted
-private val TextMuted: Color get() = AppColors.textDim
+private val BgBlack = Color.Black
+private val BgDark = Color(0xF2141416)
+private val BgCard = Color.White.copy(alpha = 0.04f)
+private val BgInput = Color.White.copy(alpha = 0.06f)
+private val BorderSub = Color.White.copy(alpha = 0.10f)
+private val BorderLine = Color.White.copy(alpha = 0.09f)
+private val TextPrimary = Color.White
+private val TextSec = Color(0xFF94A3B8)
+private val TextMuted = Color(0xFF64748B)
 private val AccentRed = Color(0xFFF59E0B)
 private val AccentBlue = Color(0xFFF59E0B)
 
