@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.r3ap3redit.anisurgex.player.ColorPreset
@@ -244,7 +245,7 @@ fun SettingsOverlay(
                 .animateContentSize(animationSpec = tween(durationMillis = 110))
         ) {
             AnimatedContent(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxSize(),
                 targetState = currentPage,
                 transitionSpec = {
                     val dur = 120
@@ -279,6 +280,8 @@ fun SettingsOverlay(
                             MizukiDesktopSettingsMainPage(
                                 uiState = uiState,
                                 servers = servers,
+                                audioTracks = audioTracks,
+                                selectedAudioTrack = selectedAudioTrack,
                                 selectedSubtitleTrack = selectedSubtitleTrack,
                                 subtitleTracks = subtitleTracks,
                                 enhancementsSupported = enhancementsSupported,
@@ -390,6 +393,24 @@ fun SettingsOverlay(
                                         onClick = { currentPage = SettingsMenuPage.AUDIO },
                                     )
                                 }
+                                SettingsMenuItem(
+                                    icon = { Icon(Icons.Default.PlayCircleFilled, null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
+                                    title = "Playback",
+                                    subtitle = if (uiState.autoPlay || uiState.autoNext) "On" else "Off",
+                                    onClick = { currentPage = SettingsMenuPage.AUTOPLAY },
+                                )
+                                SettingsMenuItem(
+                                    icon = { Icon(getClosedCaptionIcon(), null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
+                                    title = "Captions",
+                                    subtitle = if (uiState.subtitlesDisabled) "Off" else "Configured",
+                                    onClick = { currentPage = SettingsMenuPage.SUBTITLES },
+                                )
+                                SettingsMenuItem(
+                                    icon = { Icon(Icons.Default.AspectRatio, null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
+                                    title = "Screen",
+                                    subtitle = when (uiState.videoScaleMode) { "Zoom" -> "Fill"; "Stretch" -> "Stretch"; else -> "Fit" },
+                                    onClick = { currentPage = SettingsMenuPage.SCALE },
+                                )
 
                                 // 4. Playback settings
                                 val isAutoplayOn =
@@ -635,7 +656,13 @@ fun SettingsOverlay(
                                     subtitle = "${uiState.playerUtilities.doubleTapSeekSeconds} seconds",
                                     onClick = { currentPage = SettingsMenuPage.SEEK_DURATION },
                                 )
-                                if (servers.isNotEmpty() && uiState.episodeData != null) {
+                                SettingsMenuItem(
+                                    icon = { Icon(Icons.Default.Tune, null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
+                                    title = "Player utilities",
+                                    subtitle = "Sync, subtitles, sleep timer",
+                                    onClick = { currentPage = SettingsMenuPage.UTILITIES },
+                                )
+                                if (uiState.episodeData != null) {
                                     SettingsMenuItem(
                                         icon = { Icon(getBookmarkIcon(uiState.episodeData.folder != null), null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
                                         title = "Watchlist",
@@ -671,7 +698,7 @@ fun SettingsOverlay(
                                 onClose = onDismiss,
                                 backFocusRequester = headerBackFocus,
                             )
-                            LazyColumn(modifier = Modifier.heightIn(max = 260.dp).fillMaxWidth()) {
+                            LazyColumn(modifier = settingsPageBody(260.dp)) {
                                 items(langServers) { server ->
                                     val isAuto = server.id.equals(
                                         com.r3ap3redit.anisurgex.data.models.AUTO_SERVER_ID,
@@ -703,7 +730,7 @@ fun SettingsOverlay(
                                 onClose = onDismiss,
                                 backFocusRequester = headerBackFocus,
                             )
-                            LazyColumn(modifier = Modifier.heightIn(max = 260.dp).fillMaxWidth()) {
+                            LazyColumn(modifier = settingsPageBody(260.dp)) {
                                 items(uiState.availableQualities) { (quality, _) ->
                                     SubMenuItem(
                                         title = quality,
@@ -724,7 +751,7 @@ fun SettingsOverlay(
                                 onClose = onDismiss,
                                 backFocusRequester = headerBackFocus,
                             )
-                            LazyColumn(modifier = Modifier.heightIn(max = 260.dp).fillMaxWidth()) {
+                            LazyColumn(modifier = settingsPageBody(260.dp)) {
                                 items(audioTracks) { (id, label) ->
                                     SubMenuItem(
                                         title = label,
@@ -751,7 +778,7 @@ fun SettingsOverlay(
                                 onClose = onDismiss,
                                 backFocusRequester = headerBackFocus,
                             )
-                            LazyColumn(modifier = Modifier.heightIn(max = 260.dp).fillMaxWidth()) {
+                            LazyColumn(modifier = settingsPageBody(260.dp)) {
                                 items(speeds) { speed ->
                                     val titleStr = if (speed == 1.0) "Normal" else "${speed}x"
                                     SubMenuItem(
@@ -774,7 +801,7 @@ fun SettingsOverlay(
                                 onClose = onDismiss,
                                 backFocusRequester = headerBackFocus,
                             )
-                            LazyColumn(modifier = Modifier.heightIn(max = 220.dp).fillMaxWidth()) {
+                            LazyColumn(modifier = settingsPageBody(220.dp)) {
                                 items(modes) { (mode, label) ->
                                     SubMenuItem(
                                         title = label,
@@ -795,7 +822,7 @@ fun SettingsOverlay(
                                 onClose = onDismiss,
                                 backFocusRequester = headerBackFocus,
                             )
-                            LazyColumn(modifier = Modifier.heightIn(max = 340.dp).fillMaxWidth()) {
+                            LazyColumn(modifier = settingsPageBody(340.dp)) {
                                 item {
                                     Column(
                                         modifier = Modifier
@@ -948,7 +975,7 @@ fun SettingsOverlay(
                                 onClose = onDismiss,
                                 backFocusRequester = headerBackFocus,
                             )
-                            LazyColumn(modifier = Modifier.heightIn(max = 260.dp).fillMaxWidth()) {
+                            LazyColumn(modifier = settingsPageBody(260.dp)) {
                                 items(folders) { folder ->
                                     SubMenuItem(
                                         title = folder,
@@ -969,7 +996,7 @@ fun SettingsOverlay(
                                 onClose = onDismiss,
                                 backFocusRequester = headerBackFocus,
                             )
-                            LazyColumn(modifier = Modifier.heightIn(max = 260.dp).fillMaxWidth()) {
+                            LazyColumn(modifier = settingsPageBody(260.dp)) {
                                 item {
                                     ToggleMenuItem(
                                         icon = {
@@ -1040,7 +1067,7 @@ fun SettingsOverlay(
                                 backFocusRequester = headerBackFocus,
                             )
                             Column(
-                                modifier = Modifier.fillMaxWidth().heightIn(max = 340.dp)
+                                modifier = settingsPageBody(340.dp)
                                     .verticalScroll(rememberScrollState()),
                             ) {
                                 val shader = ShaderPreset.fromId(uiState.playerEnhancements.shaderPreset)
@@ -1123,7 +1150,7 @@ fun SettingsOverlay(
                                 onDismiss,
                                 backFocusRequester = headerBackFocus,
                             )
-                            LazyColumn(modifier = Modifier.heightIn(max = 360.dp).fillMaxWidth()) {
+                            LazyColumn(modifier = settingsPageBody(360.dp)) {
                                 items(ShaderPreset.entries) { preset ->
                                     val isFirst = preset == ShaderPreset.entries.first()
                                     SubMenuItem(
@@ -1154,7 +1181,7 @@ fun SettingsOverlay(
                                 onDismiss,
                                 backFocusRequester = headerBackFocus,
                             )
-                            LazyColumn(modifier = Modifier.heightIn(max = 340.dp).fillMaxWidth()) {
+                            LazyColumn(modifier = settingsPageBody(340.dp)) {
                                 items(colorEntries) { preset ->
                                     SubMenuItem(
                                         title = preset.label,
@@ -1191,7 +1218,7 @@ fun SettingsOverlay(
                                 backFocusRequester = headerBackFocus,
                             )
                             Column(
-                                modifier = Modifier.fillMaxWidth().heightIn(max = 380.dp)
+                                modifier = settingsPageBody(380.dp)
                                     .verticalScroll(rememberScrollState())
                                     .padding(horizontal = 18.dp, vertical = 4.dp),
                             ) {
@@ -1253,7 +1280,7 @@ fun SettingsOverlay(
                                 backFocusRequester = headerBackFocus,
                             )
                             Column(
-                                modifier = Modifier.fillMaxWidth().heightIn(max = 390.dp)
+                                modifier = settingsPageBody(390.dp)
                                     .verticalScroll(rememberScrollState()),
                             ) {
                                 EnhancementToggle(
@@ -1351,7 +1378,7 @@ fun SettingsOverlay(
                                 backFocusRequester = headerBackFocus,
                             )
                             Column(
-                                modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp)
+                                modifier = settingsPageBody(360.dp)
                                     .verticalScroll(rememberScrollState()),
                             ) {
                                 SettingsMenuItem(
@@ -1430,7 +1457,7 @@ fun SettingsOverlay(
                                 backFocusRequester = headerBackFocus,
                             )
                             Column(
-                                modifier = Modifier.fillMaxWidth().heightIn(max = 330.dp)
+                                modifier = settingsPageBody(330.dp)
                                     .verticalScroll(rememberScrollState())
                                     .padding(horizontal = 18.dp),
                             ) {
@@ -1460,7 +1487,7 @@ fun SettingsOverlay(
                                 backFocusRequester = headerBackFocus,
                             )
                             Column(
-                                modifier = Modifier.fillMaxWidth().heightIn(max = 390.dp)
+                                modifier = settingsPageBody(390.dp)
                                     .verticalScroll(rememberScrollState()),
                             ) {
                                 EnhancementChoice(
@@ -1514,7 +1541,7 @@ fun SettingsOverlay(
                                 onDismiss,
                                 backFocusRequester = headerBackFocus,
                             )
-                            LazyColumn(modifier = Modifier.heightIn(max = 340.dp).fillMaxWidth()) {
+                            LazyColumn(modifier = settingsPageBody(340.dp)) {
                                 items(timers) { minutes ->
                                     SubMenuItem(
                                         title = minutes?.let { "$it minutes" } ?: "Off",
@@ -1548,7 +1575,7 @@ fun SettingsOverlay(
                                 onDismiss,
                                 backFocusRequester = headerBackFocus,
                             )
-                            LazyColumn(modifier = Modifier.heightIn(max = 300.dp).fillMaxWidth()) {
+                            LazyColumn(modifier = settingsPageBody(300.dp)) {
                                 items(PlayerUtilitySettings.seekDurations) { seconds ->
                                     SubMenuItem(
                                         title = "$seconds seconds",
@@ -1691,10 +1718,27 @@ private fun DesktopVisualSlider(label: String, value: Int, onValueChange: (Int) 
     }
 }
 
+/**
+ * Nested settings should consume the modal's remaining height on desktop. Phones retain a
+ * compact, one-handed list and scroll only when the available viewport is genuinely smaller.
+ */
+private fun ColumnScope.settingsPageBody(phoneMaxHeight: Dp): Modifier =
+    if (isDesktopPlatform) {
+        Modifier
+            .weight(1f)
+            .fillMaxWidth()
+    } else {
+        Modifier
+            .heightIn(max = phoneMaxHeight)
+            .fillMaxWidth()
+    }
+
 @Composable
 private fun MizukiDesktopSettingsMainPage(
     uiState: WatchUiState,
     servers: List<com.r3ap3redit.anisurgex.data.models.ServerInfo>,
+    audioTracks: List<Pair<Int, String>>,
+    selectedAudioTrack: Int?,
     selectedSubtitleTrack: Int?,
     subtitleTracks: List<Pair<Int, String>>,
     enhancementsSupported: Boolean,
@@ -1721,6 +1765,9 @@ private fun MizukiDesktopSettingsMainPage(
         else -> "Off"
     }
     val autoplayOn = uiState.autoPlay || uiState.autoNext || uiState.autoSkipIntro || uiState.autoSkipOutro
+    val audioLabel = audioTracks.firstOrNull { it.first == selectedAudioTrack }?.second
+        ?: audioTracks.firstOrNull()?.second
+        ?: "Default"
 
     Column(Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 18.dp)) {
         Box(Modifier.fillMaxWidth()) {
@@ -1762,6 +1809,14 @@ private fun MizukiDesktopSettingsMainPage(
                     subtitleColor = MizukiPlayerTokens.AmberSoft,
                     onClick = { onNavigate(SettingsMenuPage.QUALITY) },
                 )
+                if (audioTracks.isNotEmpty()) {
+                    SettingsMenuItem(
+                        icon = { Icon(getLanguagesIcon(), null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
+                        title = "Audio",
+                        subtitle = audioLabel,
+                        onClick = { onNavigate(SettingsMenuPage.AUDIO) },
+                    )
+                }
                 SettingsMenuItem(
                     icon = { Icon(Icons.Default.PlayCircleFilled, null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
                     title = "Playback",
@@ -1814,6 +1869,12 @@ private fun MizukiDesktopSettingsMainPage(
                     subtitle = "${uiState.playerUtilities.doubleTapSeekSeconds} seconds",
                     onClick = { onNavigate(SettingsMenuPage.SEEK_DURATION) },
                 )
+                SettingsMenuItem(
+                    icon = { Icon(Icons.Default.Tune, null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
+                    title = "Player utilities",
+                    subtitle = "Sync, subtitles, sleep timer",
+                    onClick = { onNavigate(SettingsMenuPage.UTILITIES) },
+                )
                 if (uiState.episodeData != null) {
                     SettingsMenuItem(
                         icon = { Icon(getBookmarkIcon(uiState.episodeData.folder != null), null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
@@ -1834,6 +1895,14 @@ private fun MizukiDesktopSettingsMainPage(
                 Icon(Icons.Default.RestartAlt, null, tint = SettingsSecondary, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text("Reset to defaults", color = SettingsSecondary)
+            }
+            TextButton(
+                onClick = { onNavigate(SettingsMenuPage.MORE) },
+                modifier = Modifier.heightIn(min = 44.dp),
+            ) {
+                Icon(Icons.Default.MoreHoriz, null, tint = SettingsSecondary, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("More settings", color = SettingsSecondary)
             }
             Spacer(Modifier.weight(1f))
             Button(

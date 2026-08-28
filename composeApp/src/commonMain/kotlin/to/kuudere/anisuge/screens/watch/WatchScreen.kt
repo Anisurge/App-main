@@ -400,11 +400,11 @@ fun WatchScreen(
                             Box(
                                 Modifier
                                     .then(
-                                        if (isDesktopPlatform) Modifier.width(400.dp)
+                                        if (isDesktopPlatform) Modifier.width(420.dp)
                                         else Modifier.fillMaxWidth(0.32f).widthIn(min = 360.dp, max = 420.dp)
                                     )
                                     .fillMaxHeight()
-                                    .padding(vertical = 14.dp, horizontal = 14.dp)
+                                    .padding(vertical = 12.dp, horizontal = 8.dp)
                                     .clip(RoundedCornerShape(topStart = 22.dp, bottomStart = 22.dp))
                                     .background(
                                         Brush.verticalGradient(
@@ -2979,7 +2979,7 @@ private fun EpisodeListRow(
                     append((seconds % 60).toString().padStart(2, '0'))
                 }
             }
-            // Mizuki thumbnail: duration badge bottom-right + inline watch progress strip.
+            // Keep the artwork clean like the Mizuki reference; duration belongs in metadata.
             Box(
                 Modifier
                     .size(width = 92.dp, height = 56.dp)
@@ -3000,20 +3000,6 @@ private fun EpisodeListRow(
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.align(Alignment.Center),
-                    )
-                }
-                if (episodeDurationLabel != null) {
-                    Text(
-                        text = episodeDurationLabel,
-                        color = Color.White,
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .padding(4.dp)
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(Color.Black.copy(alpha = 0.72f))
-                            .padding(horizontal = 4.dp, vertical = 1.dp),
                     )
                 }
                 if (progressFraction > 0.0) {
@@ -3199,6 +3185,8 @@ private fun WatchProgressBadge(text: String) {
             color = textColor,
             fontSize = 9.sp,
             fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            softWrap = false,
         )
     }
 }
