@@ -1936,6 +1936,7 @@ private fun ContinueWatchingRow(
     val coroutineScope = rememberCoroutineScope()
     val preferredWatchLang = rememberPreferredWatchLang()
     val mobile = !isDesktopPlatform
+
     LazyRow(
         state = listState,
         contentPadding = PaddingValues(horizontal = if (mobile) 16.dp else 20.dp),
@@ -1958,12 +1959,13 @@ private fun ContinueWatchingRow(
             val server = item.server
             val episode = item.displayEpisode.coerceAtLeast(1)
             val cardScale by animateFloatAsState(
-                if (hovered) 1.03f else 1f,
+                if (hovered) 1.025f else 1f,
                 spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
                 label = "cw_scale",
             )
-            val cardW = if (mobile) 176.dp else 210.dp
-            val corner = 16.dp
+            val cardW = if (mobile) 184.dp else 220.dp
+            val corner = 14.dp
+            val progress = if (item.duration > 0) (item.progress / item.duration).toFloat().coerceIn(0f, 1f) else 0f
 
             Column(
                 Modifier
@@ -1973,25 +1975,51 @@ private fun ContinueWatchingRow(
                         scaleY = cardScale
                     }
                     .hoverable(inter)
-                    .clickable { onWatchClick(animeId, lang, episode, server, item.progress) },
+                    .clickable(
+                        interactionSource = inter,
+                        indication = null,
+                        onClick = { onWatchClick(animeId, lang, episode, server, item.progress) },
+                    ),
             ) {
                 Box(
                     Modifier
                         .fillMaxWidth()
                         .aspectRatio(16f / 9f)
                         .clip(RoundedCornerShape(corner))
-                        .background(AppColors.surfaceVariant)
+                        .background(Color(0xFF12141C))
                         .border(
-                            1.dp,
-                            if (hovered) AppColors.accent.copy(alpha = 0.5f) else Color.White.copy(alpha = 0.12f),
+                            BorderStroke(
+                                1.dp,
+                                Brush.verticalGradient(
+                                    listOf(
+                                        if (hovered) Color(0xFFF59E0B).copy(alpha = 0.45f) else Color.White.copy(alpha = 0.16f),
+                                        if (hovered) Color(0xFFF59E0B).copy(alpha = 0.20f) else Color.White.copy(alpha = 0.05f),
+                                    )
+                                )
+                            ),
                             RoundedCornerShape(corner),
                         ),
                 ) {
                     AsyncImage(
-                        model = item.imageUrl,
+                        model = item.imageUrl.ifBlank { item.cover },
                         contentDescription = item.resolveDisplayTitle(),
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize(),
+                    )
+
+                    // Scrim
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(
+                                        Color.Black.copy(alpha = 0.55f),
+                                        Color.Transparent,
+                                        Color.Black.copy(alpha = 0.75f),
+                                    )
+                                )
+                            )
                     )
 
                     // Top badges row
@@ -1999,7 +2027,7 @@ private fun ContinueWatchingRow(
                         Modifier
                             .align(Alignment.TopStart)
                             .fillMaxWidth()
-                            .padding(8.dp),
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -2010,19 +2038,19 @@ private fun ContinueWatchingRow(
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(6.dp))
-                                .background(Color.Black.copy(alpha = 0.65f))
-                                .border(0.5.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(6.dp))
+                                .background(Color(0xCC10121A))
+                                .border(0.5.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(6.dp))
                                 .padding(horizontal = 7.dp, vertical = 3.dp),
                         )
                         if (item.duration > 0) {
                             Text(
                                 "${formatDuration(item.progress)} / ${formatDuration(item.duration)}",
                                 color = Color.White.copy(alpha = 0.92f),
-                                fontSize = 10.sp,
+                                fontSize = 9.5.sp,
                                 fontWeight = FontWeight.Medium,
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(6.dp))
-                                    .background(Color.Black.copy(alpha = 0.65f))
+                                    .background(Color(0xCC10121A))
                                     .border(0.5.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(6.dp))
                                     .padding(horizontal = 6.dp, vertical = 3.dp),
                             )
@@ -2033,49 +2061,52 @@ private fun ContinueWatchingRow(
                     Box(
                         Modifier
                             .align(Alignment.Center)
-                            .size(36.dp)
+                            .size(38.dp)
                             .clip(CircleShape)
-                            .background(Color.Black.copy(alpha = if (hovered) 0.6f else 0.35f))
-                            .border(1.dp, Color.White.copy(alpha = if (hovered) 0.8f else 0.35f), CircleShape),
+                            .background(Color(0xAA10121A))
+                            .border(
+                                1.dp,
+                                if (hovered) Color(0xFFF59E0B).copy(alpha = 0.75f) else Color.White.copy(alpha = 0.35f),
+                                CircleShape
+                            ),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
                             Icons.Default.PlayArrow,
                             contentDescription = "Play",
-                            tint = Color.White,
+                            tint = if (hovered) Color(0xFFF59E0B) else Color.White,
                             modifier = Modifier.size(20.dp).offset(x = 1.dp),
                         )
                     }
 
-                    if (hovered) {
+                    if (hovered || mobile) {
                         Box(
                             Modifier
                                 .align(Alignment.TopEnd)
-                                .padding(6.dp)
-                                .size(24.dp)
+                                .padding(4.dp)
+                                .size(22.dp)
                                 .clip(CircleShape)
                                 .background(Color.Black.copy(alpha = 0.70f))
+                                .border(0.5.dp, Color.White.copy(alpha = 0.15f), CircleShape)
                                 .clickable { onRemove(item) },
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
                                 Icons.Default.Close,
                                 contentDescription = "Remove",
-                                tint = Color.White,
-                                modifier = Modifier.size(13.dp),
+                                tint = Color.White.copy(alpha = 0.85f),
+                                modifier = Modifier.size(11.dp),
                             )
                         }
                     }
 
-                    val progress =
-                        if (item.duration > 0) (item.progress / item.duration).toFloat().coerceIn(0f, 1f) else 0f
                     // Progress Track
                     Box(
                         Modifier
                             .align(Alignment.BottomStart)
                             .fillMaxWidth()
-                            .height(4.dp)
-                            .background(Color.Black.copy(alpha = 0.45f))
+                            .height(3.5.dp)
+                            .background(Color.White.copy(alpha = 0.20f))
                     ) {
                         Box(
                             Modifier
@@ -2084,23 +2115,33 @@ private fun ContinueWatchingRow(
                                 .background(
                                     Brush.horizontalGradient(
                                         listOf(
-                                            AppColors.accent,
-                                            AppColors.accent.copy(alpha = 0.85f),
+                                            Color(0xFFF59E0B),
+                                            Color(0xFFFBBF24),
                                         )
                                     )
                                 )
                         )
                     }
                 }
-                Spacer(Modifier.height(if (mobile) 7.dp else 8.dp))
+                Spacer(Modifier.height(6.dp))
                 Text(
                     item.resolveDisplayTitle(),
-                    color = AppColors.text,
+                    color = Color.White,
                     fontSize = if (mobile) 13.sp else 14.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     fontWeight = FontWeight.SemiBold,
                     lineHeight = 16.sp,
+                )
+                val pct = (progress * 100).toInt()
+                val remainingSec = (item.duration - item.progress).coerceAtLeast(0.0)
+                val remainingText = if (remainingSec > 60) "${(remainingSec / 60).toInt()}m left" else ""
+                Text(
+                    if (remainingText.isNotBlank()) "$pct% completed · $remainingText" else "$pct% completed · Episode $episode",
+                    color = Color(0xFF94A3B8),
+                    fontSize = 11.5.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -2758,25 +2799,56 @@ private fun MinimalisticSectionHeader(title: String, onMore: (() -> Unit)? = nul
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 20.dp)
-            .padding(top = 8.dp, bottom = 12.dp),
+            .padding(top = 10.dp, bottom = 10.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            title,
-            color = AppColors.text,
-            fontSize = 17.sp,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = (-0.2).sp,
-        )
-        if (onMore != null) {
-            Text(
-                "See All",
-                color = AppColors.textMuted,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Medium,
-                modifier = Modifier.clickable { onMore() }.padding(4.dp)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Box(
+                Modifier
+                    .width(3.dp)
+                    .height(16.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(Color(0xFFF59E0B))
             )
+            Text(
+                title,
+                color = Color.White,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = (-0.2).sp,
+            )
+        }
+        if (onMore != null) {
+            Box(
+                Modifier
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color.White.copy(alpha = 0.08f))
+                    .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(12.dp))
+                    .clickable { onMore() }
+                    .padding(horizontal = 10.dp, vertical = 4.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(
+                        "See All",
+                        color = Color.White.copy(alpha = 0.9f),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Icon(
+                        Icons.AutoMirrored.Filled.ArrowForward,
+                        contentDescription = null,
+                        tint = Color.White.copy(alpha = 0.8f),
+                        modifier = Modifier.size(12.dp)
+                    )
+                }
+            }
         }
     }
 }
@@ -2787,92 +2859,7 @@ private fun MinimalisticContinueRow(
     onWatchClick: (String, String, Int, String?, Double?) -> Unit,
     onRemove: (ContinueWatchingItem) -> Unit,
 ) {
-    val preferredWatchLang = rememberPreferredWatchLang()
-    LazyRow(
-        contentPadding = PaddingValues(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        itemsIndexed(items) { _, item ->
-            val animeId = item.effectiveAnimeId.ifBlank { item.animeId }
-            val lang = item.language?.takeIf { it.equals("sub", true) || it.equals("dub", true) }
-                ?: preferredWatchLang
-            val server = item.server
-            val ep = item.displayEpisode.coerceAtLeast(1)
-            val progress = if (item.duration > 0) (item.progress / item.duration).toFloat().coerceIn(0f, 1f) else 0f
-
-            Column(
-                modifier = Modifier
-                    .width(210.dp)
-                    .clickable { onWatchClick(animeId, lang, ep, server, item.progress) }
-            ) {
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(16f / 9f)
-                        .clip(RoundedCornerShape(10.dp))
-                ) {
-                    AsyncImage(
-                        model = item.imageUrl,
-                        contentDescription = item.resolveDisplayTitle(),
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
-
-                    // Sleek bottom progress
-                    Box(
-                        Modifier
-                            .align(Alignment.BottomStart)
-                            .fillMaxWidth()
-                            .height(3.dp)
-                            .background(Color.White.copy(alpha = 0.25f))
-                    ) {
-                        Box(
-                            Modifier
-                                .fillMaxWidth(progress)
-                                .fillMaxSize()
-                                .background(AppColors.accent)
-                        )
-                    }
-
-                    // Episode pill
-                    Box(
-                        Modifier
-                            .align(Alignment.TopStart)
-                            .padding(8.dp)
-                            .background(Color.Black.copy(alpha = 0.65f), RoundedCornerShape(5.dp))
-                            .padding(horizontal = 7.dp, vertical = 2.dp)
-                    ) {
-                        Text("EP $ep", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-                    }
-
-                    // Remove
-                    Box(
-                        Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(6.dp)
-                            .size(22.dp)
-                            .clip(CircleShape)
-                            .background(Color.Black.copy(alpha = 0.6f))
-                            .clickable { onRemove(item) },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(Icons.Default.Close, null, tint = Color.White, modifier = Modifier.size(13.dp))
-                    }
-                }
-
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    item.resolveDisplayTitle(),
-                    color = AppColors.text,
-                    fontSize = 13.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    fontWeight = FontWeight.Medium
-                )
-            }
-        }
-    }
+    ContinueWatchingRow(items = items, onWatchClick = onWatchClick, onRemove = onRemove)
 }
 
 @Composable
