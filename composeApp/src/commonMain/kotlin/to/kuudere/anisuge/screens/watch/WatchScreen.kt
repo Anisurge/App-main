@@ -64,7 +64,6 @@ import com.r3ap3redit.anisurgex.platform.DiscordRichPresenceManager
 import com.r3ap3redit.anisurgex.platform.LockScreenOrientation
 import com.r3ap3redit.anisurgex.platform.ScreenOrientationMode
 import com.r3ap3redit.anisurgex.platform.isAndroidPlatform
-import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.platform.isDesktopPlatform
 import com.r3ap3redit.anisurgex.platform.isAndroidTvPlatform
 import com.r3ap3redit.anisurgex.platform.CastMediaRequest

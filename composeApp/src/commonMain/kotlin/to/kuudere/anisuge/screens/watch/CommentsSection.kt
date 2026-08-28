@@ -62,7 +62,7 @@ import com.r3ap3redit.anisurgex.data.services.toSticker
 import com.r3ap3redit.anisurgex.data.models.Comment
 import com.r3ap3redit.anisurgex.data.models.Sticker
 
-// ── Colour palette — theme-driven (see theme/AppColors.kt) ───────────────────
+// ── Mizuki OLED / silver / amber palette ─────────────────────────────────────
 private val BgBlack = Color.Black
 private val BgDark = Color(0xF2141416)
 private val BgCard = Color.White.copy(alpha = 0.04f)
