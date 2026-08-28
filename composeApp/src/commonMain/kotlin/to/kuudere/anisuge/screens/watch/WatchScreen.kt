@@ -2517,6 +2517,7 @@ private fun EpisodeListContent(
         mutableStateOf(currentEpisodePageStart)
     }
     var isPageDropdownExpanded by remember { mutableStateOf(false) }
+    var detailsEpisode by remember { mutableStateOf<com.r3ap3redit.anisurgex.data.models.EpisodeItem?>(null) }
     val downloadTasks by DownloadManager.tasks.collectAsState()
     val currentDownloadTask = remember(
         downloadTasks,
@@ -2684,6 +2685,20 @@ private fun EpisodeListContent(
                             episodeProgress = uiState.episodeProgress[episode.number],
                             thumbnail = uiState.thumbnails[episode.number.toString()] ?: cover,
                             onClick = { viewModel.onEpisodeSelected(episode.number) },
+                            onDownload = if (
+                                episode.number == uiState.currentEpisodeNumber && onDownloadClick != null
+                            ) onDownloadClick else null,
+                            onMarkWatched = if (episode.number == uiState.currentEpisodeNumber) {
+                                {
+                                    val anime = uiState.episodeData?.anime
+                                    viewModel.markEpisodeWatched(
+                                        anilistId = anime?.anilistId ?: uiState.episodeData?.anilistId,
+                                        malId = anime?.malId ?: uiState.episodeData?.malId,
+                                        totalEpisodes = anime?.epCount ?: totalEpisodes,
+                                    )
+                                }
+                            } else null,
+                            onDetails = { detailsEpisode = episode },
                         )
                     }
                 }
@@ -2723,6 +2738,45 @@ private fun EpisodeListContent(
                     }
                 }
             }
+        }
+
+        detailsEpisode?.let { episode ->
+            val title = episode.title
+                ?: episode.titles?.filterNotNull()?.firstOrNull()
+                ?: "Episode ${episode.number}"
+            val duration = normalizeEpisodeDurationSeconds(episode.duration)?.let { seconds ->
+                "${(seconds / 60).toString().padStart(2, '0')}:${(seconds % 60).toString().padStart(2, '0')}"
+            }
+            AlertDialog(
+                onDismissRequest = { detailsEpisode = null },
+                containerColor = Color(0xF2181B20),
+                shape = RoundedCornerShape(20.dp),
+                title = { Text(title, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                text = {
+                    Text(
+                        buildString {
+                            append("Episode ${episode.number}")
+                            duration?.let { append(" · ").append(it) }
+                            if (episode.filler == true) append(" · Filler")
+                            if (episode.recap == true) append(" · Recap")
+                        },
+                        color = MizukiPlayerTokens.TextSecondary,
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            detailsEpisode = null
+                            viewModel.onEpisodeSelected(episode.number)
+                        },
+                    ) { Text("Play", color = MizukiPlayerTokens.Amber) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { detailsEpisode = null }) {
+                        Text("Close", color = MizukiPlayerTokens.TextSecondary)
+                    }
+                },
+            )
         }
     }
 }
@@ -2944,6 +2998,9 @@ private fun EpisodeListRow(
     episodeProgress: WatchEpisodeProgress?,
     thumbnail: String? = null,
     onClick: () -> Unit,
+    onDownload: (() -> Unit)? = null,
+    onMarkWatched: (() -> Unit)? = null,
+    onDetails: (() -> Unit)? = null,
 ) {
     val progressFraction = if (episodeProgress != null && episodeProgress.duration > 0) {
         (episodeProgress.currentTime / episodeProgress.duration).coerceIn(0.0, 1.0)
@@ -3124,21 +3181,27 @@ private fun EpisodeListRow(
                         leadingIcon = { Icon(Icons.Default.PlayArrow, null, tint = MizukiPlayerTokens.Amber) },
                         onClick = { menuExpanded = false; onClick() },
                     )
-                    DropdownMenuItem(
-                        text = { Text("Download", color = Color.White) },
-                        leadingIcon = { Icon(Icons.Default.Download, null, tint = MizukiPlayerTokens.TextSecondary) },
-                        onClick = { menuExpanded = false; onClick() },
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Mark watched", color = Color.White) },
-                        leadingIcon = { Icon(Icons.Default.CheckCircleOutline, null, tint = MizukiPlayerTokens.TextSecondary) },
-                        onClick = { menuExpanded = false; onClick() },
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Episode details", color = Color.White) },
-                        leadingIcon = { Icon(Icons.Default.Info, null, tint = MizukiPlayerTokens.TextSecondary) },
-                        onClick = { menuExpanded = false; onClick() },
-                    )
+                    onDownload?.let { download ->
+                        DropdownMenuItem(
+                            text = { Text("Download", color = Color.White) },
+                            leadingIcon = { Icon(Icons.Default.Download, null, tint = MizukiPlayerTokens.TextSecondary) },
+                            onClick = { menuExpanded = false; download() },
+                        )
+                    }
+                    onMarkWatched?.let { markWatched ->
+                        DropdownMenuItem(
+                            text = { Text("Mark watched", color = Color.White) },
+                            leadingIcon = { Icon(Icons.Default.CheckCircleOutline, null, tint = MizukiPlayerTokens.TextSecondary) },
+                            onClick = { menuExpanded = false; markWatched() },
+                        )
+                    }
+                    onDetails?.let { details ->
+                        DropdownMenuItem(
+                            text = { Text("Episode details", color = Color.White) },
+                            leadingIcon = { Icon(Icons.Default.Info, null, tint = MizukiPlayerTokens.TextSecondary) },
+                            onClick = { menuExpanded = false; details() },
+                        )
+                    }
                 }
             }
         }

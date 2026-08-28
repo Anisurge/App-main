@@ -71,8 +71,8 @@ private val BorderLine: Color get() = AppColors.border
 private val TextPrimary: Color get() = AppColors.text
 private val TextSec: Color get() = AppColors.textMuted
 private val TextMuted: Color get() = AppColors.textDim
-private val AccentRed: Color get() = AppColors.accent
-private val AccentBlue = Color(0xFF3B82F6)
+private val AccentRed = Color(0xFFF59E0B)
+private val AccentBlue = Color(0xFFF59E0B)
 
 // ── Internal mutable UI model ─────────────────────────────────────────────────
 
@@ -450,24 +450,16 @@ fun CommentsSection(
                 Text(
                     "Comments",
                     color = TextPrimary,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 22.sp,
                     letterSpacing = (-0.3).sp,
                 )
-                Box(
-                    Modifier
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(AccentRed.copy(alpha = 0.14f))
-                        .border(1.dp, AccentRed.copy(alpha = 0.28f), RoundedCornerShape(999.dp))
-                        .padding(horizontal = 8.dp, vertical = 3.dp),
-                ) {
-                    Text(
-                        "$totalComments",
-                        color = AccentRed,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
+                Text(
+                    "$totalComments",
+                    color = TextSec,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Medium,
+                )
                 Spacer(Modifier.weight(1f))
                 Box(
                     Modifier
@@ -1027,24 +1019,28 @@ private fun CommentItem(
     val avatarSize = if (depth == 0) 32.dp else 24.dp
     val threadOffset = avatarSize / 2
 
-    val cardShape = RoundedCornerShape(if (depth == 0) 16.dp else 14.dp)
     Column(
         Modifier
             .fillMaxWidth()
             .then(
                 if (depth == 0) {
                     Modifier
-                        .clip(cardShape)
-                        .background(
-                            if (c.highlight) Color(0xFF2A2410) else Color.White.copy(alpha = 0.035f),
+                        .then(
+                            if (c.highlight) Modifier
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(AccentRed.copy(alpha = 0.07f))
+                                .border(1.dp, AccentRed.copy(alpha = 0.24f), RoundedCornerShape(14.dp))
+                            else Modifier
                         )
-                        .border(
-                            1.dp,
-                            if (c.highlight) Color(0xFFFFD54F).copy(alpha = 0.28f)
-                            else Color.White.copy(alpha = 0.06f),
-                            cardShape,
-                        )
-                        .padding(horizontal = 12.dp, vertical = 12.dp)
+                        .drawBehind {
+                            drawLine(
+                                color = Color.White.copy(alpha = 0.09f),
+                                start = Offset(0f, size.height),
+                                end = Offset(size.width, size.height),
+                                strokeWidth = 1.dp.toPx(),
+                            )
+                        }
+                        .padding(horizontal = 2.dp, vertical = 12.dp)
                 } else {
                     Modifier
                         .padding(start = 8.dp)
