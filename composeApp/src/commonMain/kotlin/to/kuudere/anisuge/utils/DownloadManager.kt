@@ -59,6 +59,10 @@ data class DownloadTask(
     val status: String = "Queued", // Queued, Downloading, Finished, Failed, Paused
     val downloadSpeed: String = "",
     val eta: String = "",
+    /** Bytes already persisted for the active transfer. Kept separately from the final published size. */
+    val downloadedBytes: Long = 0L,
+    /** Exact Content-Length for direct files, or the live rolling estimate for segmented HLS. */
+    val totalBytes: Long = 0L,
     val localPath: String? = null,
     val localSizeBytes: Long = 0L,
     val sidecarPaths: List<String> = emptyList(),
@@ -1088,7 +1092,8 @@ object DownloadManager {
                 val rawAudioPath = "$epDir/audio_raw.ts"
                 val finalOutputPath = buildDownloadOutputPath(epDir, task.title, task.episodeNumber)
 
-                var totalBytesDownloaded = 0L
+                var totalBytesDownloaded = listOf(rawVideoPath, rawAudioPath)
+                    .sumOf { path -> if (KmpFileSystem.exists(path)) fileSize(path) else 0L }
                 var lastMeasureTime = kotlinx.datetime.Clock.System.now().toEpochMilliseconds()
                 var bytesSinceLastMeasure = 0L
 
@@ -1138,6 +1143,8 @@ object DownloadManager {
                                 it.copy(
                                     downloadSpeed = formatSpeed(measuredSpeed),
                                     eta = formatEta(if (measuredSpeed > 0) (remainingBytes / measuredSpeed).toInt() else 0),
+                                    downloadedBytes = totalBytesDownloaded,
+                                    totalBytes = (totalBytesDownloaded + remainingBytes.toLong()).coerceAtLeast(totalBytesDownloaded),
                                 )
                             }
                             lastMeasureTime = now
@@ -1166,7 +1173,23 @@ object DownloadManager {
                                 it.copy(completedAudioSegments = count)
                             }
                         },
-                    )
+                    ) { index, bytes, speed ->
+                        totalBytesDownloaded += bytes
+                        val completed = videoSegments.size + index + 1
+                        val allSegments = (videoSegments.size + audioSegments.size).coerceAtLeast(1)
+                        val estimatedTotal = if (completed > 0) {
+                            (totalBytesDownloaded.toDouble() * allSegments / completed).toLong()
+                        } else {
+                            totalBytesDownloaded
+                        }
+                        updateTask(taskId, persist = false) {
+                            it.copy(
+                                downloadedBytes = totalBytesDownloaded,
+                                totalBytes = estimatedTotal.coerceAtLeast(totalBytesDownloaded),
+                                downloadSpeed = if (speed > 0.0) formatSpeed(speed) else it.downloadSpeed,
+                            )
+                        }
+                    }
                 }
 
                 // 4. Muxing. On Android, encrypted/remote HLS is downloaded by FFmpeg during
@@ -1390,6 +1413,8 @@ object DownloadManager {
                 progress = 1f,
                 localPath = publishedVideo,
                 localSizeBytes = sizeBytes,
+                downloadedBytes = sizeBytes,
+                totalBytes = sizeBytes,
                 sidecarPaths = publishedSidecars,
                 isPaused = false,
                 downloadSpeed = "",
@@ -1522,6 +1547,12 @@ object DownloadManager {
                     else -> response.headers["Content-Length"]?.toLongOrNull()?.takeIf { it > 0L } ?: -1L
                 }
                 val startBytes = if (append) existingBytes else 0L
+                updateTask(taskId, persist = false) {
+                    it.copy(
+                        downloadedBytes = startBytes,
+                        totalBytes = expectedLength.takeIf { length -> length > 0L } ?: it.totalBytes,
+                    )
+                }
 
                 val sink = KmpFileSystem.sink(outputPath, append = append).buffer()
                 val channel = response.bodyAsChannel()
@@ -1552,13 +1583,17 @@ object DownloadManager {
                                     it.copy(
                                         progress = (percent / 100f).coerceAtMost(0.99f),
                                         status = "Downloading... $percent%",
+                                        downloadedBytes = bytesDownloaded,
+                                        totalBytes = expectedLength,
                                     )
                                 }
                                 lastPercent = percent
                                 lastUiUpdateAt = now
                             }
                         } else if ((now - lastUiUpdateAt) >= 500L) {
-                            updateTask(taskId, persist = false) { it.copy(status = "Downloading...") }
+                            updateTask(taskId, persist = false) {
+                                it.copy(status = "Downloading...", downloadedBytes = bytesDownloaded)
+                            }
                             lastUiUpdateAt = now
                         }
                     }
@@ -1574,7 +1609,13 @@ object DownloadManager {
             if (!httpOk) return false
             assertTaskActive(taskId)
 
-            updateTask(taskId) { it.copy(progress = 0.99f, status = "Finalizing download...") }
+            updateTask(taskId) {
+                it.copy(
+                    progress = 0.99f,
+                    status = "Finalizing download...",
+                    downloadedBytes = fileSize(outputPath).coerceAtLeast(it.downloadedBytes),
+                )
+            }
             true
         } catch (e: CancellationException) {
             throw e

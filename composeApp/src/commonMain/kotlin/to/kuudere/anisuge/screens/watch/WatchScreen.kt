@@ -103,6 +103,11 @@ import com.r3ap3redit.anisurgex.data.models.resolvedTitle
 import com.r3ap3redit.anisurgex.data.models.resolvedTitleOrNull
 import com.r3ap3redit.anisurgex.extensions.resolveBridgeProxyStreamUrl
 import com.r3ap3redit.anisurgex.i18n.resolveDisplayTitle
+import com.r3ap3redit.anisurgex.data.services.getFreeDiskSpace
+import com.r3ap3redit.anisurgex.theme.MizukiPlayerTypography
+import com.r3ap3redit.anisurgex.utils.formatBytesOneDecimal
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 
 import androidx.compose.animation.core.*
 import androidx.compose.ui.graphics.graphicsLayer
@@ -306,6 +311,9 @@ fun WatchScreen(
         }
     }
 
+    val mizukiHazeState = remember { HazeState() }
+    MaterialTheme(typography = MizukiPlayerTypography()) {
+    CompositionLocalProvider(LocalMizukiHazeState provides mizukiHazeState) {
     Scaffold(
         containerColor = Color.Black,
         snackbarHost = {
@@ -322,6 +330,7 @@ fun WatchScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
+                .hazeSource(state = mizukiHazeState)
         ) {
             if (isLoading && !useAndroidWatchPage) {
                 WatchLoadingChrome(
@@ -406,27 +415,7 @@ fun WatchScreen(
                                     )
                                     .fillMaxHeight()
                                     .padding(vertical = 12.dp, horizontal = 8.dp)
-                                    .clip(RoundedCornerShape(topStart = 22.dp, bottomStart = 22.dp))
-                                    .background(
-                                        Brush.verticalGradient(
-                                            listOf(
-                                                Color(0xFF20242A).copy(alpha = 0.94f),
-                                                Color(0xFF101216).copy(alpha = 0.98f),
-                                            )
-                                        )
-                                    )
-                                    .border(
-                                        BorderStroke(
-                                            width = 1.dp,
-                                            brush = Brush.verticalGradient(
-                                                listOf(
-                                                    Color.White.copy(alpha = 0.28f),
-                                                    Color.White.copy(alpha = 0.06f)
-                                                )
-                                            )
-                                        ),
-                                        shape = RoundedCornerShape(topStart = 22.dp, bottomStart = 22.dp)
-                                    )
+                                    .mizukiGlass(RoundedCornerShape(topStart = 22.dp, bottomStart = 22.dp))
                             ) {
                                 SidePanelContent(uiState, viewModel, animeId)
                             }
@@ -442,6 +431,8 @@ fun WatchScreen(
                 }
             }
         }
+    }
+    }
     }
 }
 
@@ -2058,7 +2049,7 @@ private fun WatchCommentsBottomSheet(
     onDismiss: () -> Unit,
 ) {
     if (!visible) return
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
     val focusManager = LocalFocusManager.current
 
     ModalBottomSheet(
@@ -2081,7 +2072,9 @@ private fun WatchCommentsBottomSheet(
             val sheetHeight = if (isDesktopPlatform) {
                 (maxHeight * 0.82f).coerceIn(420.dp, 560.dp)
             } else {
-                (maxHeight * 0.72f).coerceAtLeast(420.dp)
+                // Material's partially-expanded anchor is the initial one; the taller content
+                // gives the user a real second anchor that expands to almost full safe height.
+                (maxHeight * 0.96f).coerceAtLeast(420.dp)
             }
             val sheetWidth = if (isDesktopPlatform) {
                 maxWidth.coerceAtMost(520.dp)
@@ -2092,23 +2085,13 @@ private fun WatchCommentsBottomSheet(
                 modifier = Modifier
                     .width(sheetWidth)
                     .height(sheetHeight)
-                    .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp, bottomStart = if (isDesktopPlatform) 22.dp else 0.dp, bottomEnd = if (isDesktopPlatform) 22.dp else 0.dp))
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(Color(0xFF20242A).copy(alpha = 0.96f), Color(0xFF101216).copy(alpha = 0.98f))
-                        )
-                    )
-                    .border(
-                        BorderStroke(
-                            1.dp,
-                            Brush.verticalGradient(
-                                listOf(
-                                    Color.White.copy(alpha = 0.16f),
-                                    Color.White.copy(alpha = 0.05f),
-                                ),
-                            ),
+                    .mizukiGlass(
+                        RoundedCornerShape(
+                            topStart = 22.dp,
+                            topEnd = 22.dp,
+                            bottomStart = if (isDesktopPlatform) 22.dp else 0.dp,
+                            bottomEnd = if (isDesktopPlatform) 22.dp else 0.dp,
                         ),
-                        RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp, bottomStart = if (isDesktopPlatform) 22.dp else 0.dp, bottomEnd = if (isDesktopPlatform) 22.dp else 0.dp),
                     ),
             ) {
                 // Drag affordance
@@ -2247,10 +2230,11 @@ private fun WatchEpisodeDownloadSheet(
     val qualityOptions = remember(uiState.availableQualities) {
         uiState.availableQualities.map { it.first }.distinct()
     }
-    // Default to the current streaming quality, or first available
+    // The Mizuki flow prefers 1080p while still respecting providers that do not offer it.
     var selectedQuality by remember(uiState.currentQuality, qualityOptions) {
         mutableStateOf(
-            qualityOptions.find { it.equals(uiState.currentQuality, ignoreCase = true) }
+            qualityOptions.find { it.contains("1080", ignoreCase = true) }
+                ?: qualityOptions.find { it.equals(uiState.currentQuality, ignoreCase = true) }
                 ?: qualityOptions.firstOrNull()
                 ?: uiState.currentQuality
                     .ifBlank { "Auto" }
@@ -2294,6 +2278,16 @@ private fun WatchEpisodeDownloadSheet(
     val displayTitle = uiState.episodeData?.title?.resolveDisplayTitle()
         ?: uiState.offlineTitle
         ?: "Anime"
+    val qualitySizeMb = remember(selectedQuality) {
+        when {
+            selectedQuality.contains("1080", ignoreCase = true) -> 780
+            selectedQuality.contains("720", ignoreCase = true) -> 410
+            selectedQuality.contains("480", ignoreCase = true) -> 220
+            selectedQuality.contains("360", ignoreCase = true) -> 150
+            else -> 410
+        }
+    }
+    val freeStorageBytes = remember { runCatching { getFreeDiskSpace() }.getOrDefault(0L) }
 
     fun startDownloadNow() {
         val resolved = stream ?: return
@@ -2380,9 +2374,18 @@ private fun WatchEpisodeDownloadSheet(
 
             Text("Quality", color = MizukiPlayerTokens.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             MizukiSegmentedSelector(
-                options = qualityOptions.ifEmpty { listOf(selectedQuality) }.take(4),
-                selected = selectedQuality,
-                onSelected = { selectedQuality = it },
+                options = qualityOptions.ifEmpty { listOf(selectedQuality) }.take(4).map { quality ->
+                    val size = when {
+                        quality.contains("1080", ignoreCase = true) -> 780
+                        quality.contains("720", ignoreCase = true) -> 410
+                        quality.contains("480", ignoreCase = true) -> 220
+                        quality.contains("360", ignoreCase = true) -> 150
+                        else -> 410
+                    }
+                    "$quality\n$size MB"
+                },
+                selected = "$selectedQuality\n$qualitySizeMb MB",
+                onSelected = { label -> selectedQuality = label.substringBefore('\n') },
             )
 
             Text("Audio", color = MizukiPlayerTokens.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
@@ -2414,8 +2417,18 @@ private fun WatchEpisodeDownloadSheet(
                 Icon(Icons.Default.Storage, null, tint = MizukiPlayerTokens.TextSecondary)
                 Spacer(Modifier.width(12.dp))
                 Column {
-                    Text("Available offline", color = MizukiPlayerTokens.TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Stored securely on this device", color = MizukiPlayerTokens.TextSecondary, fontSize = 11.sp)
+                    Text(
+                        "$qualitySizeMb MB · Available offline",
+                        color = MizukiPlayerTokens.TextPrimary,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        if (freeStorageBytes > 0L) "${formatBytesOneDecimal(freeStorageBytes)} free"
+                        else "Storage availability unavailable",
+                        color = MizukiPlayerTokens.TextSecondary,
+                        fontSize = 11.sp,
+                    )
                 }
             }
 

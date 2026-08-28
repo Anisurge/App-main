@@ -231,13 +231,7 @@ fun SettingsOverlay(
                     }
                 )
                 .graphicsLayer { alpha = panelAlpha }
-                .clip(sheetShape)
-                .background(
-                    androidx.compose.ui.graphics.Brush.verticalGradient(
-                        listOf(Color(0xE80E0E12), Color(0xF20A0B0E))
-                    )
-                )
-                .border(1.dp, Color.White.copy(alpha = 0.16f), sheetShape)
+                .mizukiGlass(sheetShape)
                 .clickable(enabled = false, onClick = {}) // block touch propagation
                 .windowInsetsPadding(WindowInsets.safeDrawing)
                 .padding(vertical = if (isDesktopModal) 0.dp else 8.dp)

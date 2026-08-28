@@ -15,6 +15,7 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -30,6 +31,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.r3ap3redit.anisurgex.utils.DownloadTask
+import com.r3ap3redit.anisurgex.utils.formatBytesOneDecimal
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.HazeTint
+import dev.chrisbanes.haze.hazeEffect
+
+internal val LocalMizukiHazeState = staticCompositionLocalOf<HazeState?> { null }
 
 internal object MizukiPlayerTokens {
     val OledBlack = Color.Black
@@ -47,11 +55,29 @@ internal object MizukiPlayerTokens {
     val TouchTarget = 44.dp
 }
 
+@Composable
 internal fun Modifier.mizukiGlass(
     shape: Shape = MizukiPlayerTokens.PanelShape,
     selected: Boolean = false,
-): Modifier = clip(shape)
-    .background(
+): Modifier {
+    val hazeState = LocalMizukiHazeState.current
+    val clipped = clip(shape)
+    val opticalGlass = if (hazeState != null) {
+        clipped.hazeEffect(
+            state = hazeState,
+            style = HazeStyle(
+                tints = listOf(
+                    HazeTint(Color(0xFF141416).copy(alpha = if (selected) 0.60f else 0.48f)),
+                    HazeTint(Color.White.copy(alpha = if (selected) 0.10f else 0.055f)),
+                ),
+                blurRadius = if (selected) 32.dp else 24.dp,
+                noiseFactor = 0.025f,
+            ),
+        )
+    } else {
+        clipped
+    }
+    return opticalGlass.background(
         Brush.verticalGradient(
             listOf(
                 Color.White.copy(alpha = if (selected) 0.16f else 0.09f),
@@ -73,6 +99,7 @@ internal fun Modifier.mizukiGlass(
         ),
         shape,
     )
+}
 
 internal data class MizukiDockAction(
     val label: String,
@@ -110,14 +137,14 @@ internal fun MizukiQuickDock(
                 Text(
                     action.label,
                     color = MizukiPlayerTokens.TextPrimary,
-                    fontSize = 11.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                 )
                 Text(
                     action.value,
                     color = MizukiPlayerTokens.TextSecondary,
-                    fontSize = 10.sp,
+                    fontSize = 11.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -206,7 +233,8 @@ internal fun MizukiSegmentedSelector(
                         color = if (isSelected) MizukiPlayerTokens.TextPrimary else MizukiPlayerTokens.TextSecondary,
                         fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
                         fontSize = 13.sp,
-                        maxLines = 1,
+                        maxLines = 2,
+                        lineHeight = 17.sp,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -261,6 +289,14 @@ internal fun MizukiDownloadActivityPanel(
     onCancel: () -> Unit,
 ) {
     val progress = task.progress.coerceIn(0f, 1f)
+    val downloadedBytes = task.downloadedBytes.takeIf { it > 0L } ?: task.localSizeBytes.takeIf { it > 0L }
+    val totalBytes = task.totalBytes.takeIf { it > 0L }
+    val byteProgress = when {
+        downloadedBytes != null && totalBytes != null ->
+            "${formatBytesOneDecimal(downloadedBytes)} of ${formatBytesOneDecimal(totalBytes)}"
+        downloadedBytes != null -> formatBytesOneDecimal(downloadedBytes)
+        else -> null
+    }
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -291,6 +327,15 @@ internal fun MizukiDownloadActivityPanel(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (byteProgress != null || task.eta.isNotBlank()) {
+                    Text(
+                        listOfNotNull(byteProgress, task.eta.takeIf { it.isNotBlank() }).joinToString(" · "),
+                        color = MizukiPlayerTokens.TextSecondary,
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 Text(
                     listOfNotNull(
                         task.audioLang?.uppercase(),
@@ -357,15 +402,21 @@ internal fun MizukiRangeGrid(
                         Modifier
                             .weight(1f)
                             .heightIn(min = 52.dp)
-                            .mizukiGlass(RoundedCornerShape(14.dp), selected)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(if (selected) Color.White else Color.White.copy(alpha = 0.055f))
+                            .border(
+                                1.dp,
+                                if (selected) Color.White else MizukiPlayerTokens.Border,
+                                RoundedCornerShape(14.dp),
+                            )
                             .clickable { onSelected(start) },
                         contentAlignment = Alignment.Center,
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                            if (selected) Icon(Icons.Default.Check, null, tint = MizukiPlayerTokens.Amber, modifier = Modifier.size(16.dp))
+                            if (selected) Icon(Icons.Default.Check, "Selected", tint = Color.Black, modifier = Modifier.size(16.dp))
                             Text(
                                 "$start–$end",
-                                color = MizukiPlayerTokens.TextPrimary,
+                                color = if (selected) Color.Black else MizukiPlayerTokens.TextPrimary,
                                 fontSize = 12.sp,
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                             )
