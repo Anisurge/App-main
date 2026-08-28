@@ -49,6 +49,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.r3ap3redit.anisurgex.data.models.SkipData
@@ -574,24 +575,17 @@ fun PlayerControls(
                                     .padding(horizontal = 16.dp, vertical = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                // Apple TV Liquid Glass Close Button
+                                // Mizuki liquid-glass back / close circle
                                 Box(
                                     modifier = Modifier
-                                        .size(if (simple) 48.dp else 38.dp)
-                                        .clip(CircleShape)
-                                        .background(Color.White.copy(alpha = 0.12f))
-                                        .border(
-                                            BorderStroke(
-                                                width = 1.dp,
-                                                brush = Brush.verticalGradient(
-                                                    listOf(
-                                                        Color.White.copy(alpha = 0.38f),
-                                                        Color.White.copy(alpha = 0.08f)
-                                                    )
-                                                )
-                                            ),
-                                            shape = CircleShape
+                                        .size(
+                                            when {
+                                                simple -> 48.dp
+                                                compactControls -> 40.dp
+                                                else -> 42.dp
+                                            }
                                         )
+                                        .mizukiGlass(shape = CircleShape)
                                         .chromeActivate(
                                             tv = simple,
                                             focusRequester = frClose,
@@ -610,34 +604,70 @@ fun PlayerControls(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
-                                        Icons.Default.Close,
-                                        contentDescription = "Close",
+                                        if (compactControls) Icons.AutoMirrored.Filled.ArrowBack else Icons.Default.Close,
+                                        contentDescription = "Back",
                                         tint = chromeIcon,
                                         modifier = Modifier.size(if (simple) 24.dp else 20.dp),
                                     )
                                 }
 
                                 if (title.isNotBlank() || metaLine.isNotBlank()) {
-                                    Column(
-                                        Modifier.padding(start = 12.dp).weight(1f),
-                                        verticalArrangement = Arrangement.spacedBy(1.dp),
-                                    ) {
-                                        Text(
-                                            title.ifBlank { metaLine },
-                                            color = Color.White,
-                                            fontSize = if (compactControls) 13.sp else 16.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                        if (metaLine.isNotBlank() && metaLine != title) {
+                                    if (compactControls) {
+                                        // Mizuki portrait: one centred "Title · Episode N" row
+                                        // between the two glass circles.
+                                        Row(
+                                            Modifier.weight(1f).padding(horizontal = 10.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.Center,
+                                        ) {
                                             Text(
-                                                metaLine,
-                                                color = Color.White.copy(alpha = 0.62f),
-                                                fontSize = if (compactControls) 10.sp else 12.sp,
+                                                title.ifBlank { metaLine },
+                                                color = Color.White,
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f, fill = false),
+                                            )
+                                            if (metaLine.isNotBlank() && metaLine != title) {
+                                                Text(
+                                                    "  ·  ",
+                                                    color = MizukiChrome.TextMuted,
+                                                    fontSize = 13.sp,
+                                                )
+                                                Text(
+                                                    metaLine,
+                                                    color = MizukiChrome.TextSecondary,
+                                                    fontSize = 13.sp,
+                                                    fontWeight = FontWeight.Medium,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                            }
+                                        }
+                                    } else {
+                                        // Mizuki landscape: title stack beside the back button.
+                                        Column(
+                                            Modifier.padding(start = 12.dp).weight(1f),
+                                            verticalArrangement = Arrangement.spacedBy(1.dp),
+                                        ) {
+                                            Text(
+                                                title.ifBlank { metaLine },
+                                                color = Color.White,
+                                                fontSize = 15.sp,
+                                                fontWeight = FontWeight.Bold,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis,
                                             )
+                                            if (metaLine.isNotBlank() && metaLine != title) {
+                                                Text(
+                                                    metaLine,
+                                                    color = MizukiChrome.TextSecondary,
+                                                    fontSize = 12.sp,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                            }
                                         }
                                     }
                                 } else {
@@ -646,13 +676,16 @@ fun PlayerControls(
 
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                                    modifier = if (com.r3ap3redit.anisurgex.platform.isDesktopPlatform && !simple) {
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    modifier = if (!compactControls && !simple) {
+                                        // Mizuki landscape: single liquid-glass utility dock pill.
                                         Modifier
-                                            .clip(RoundedCornerShape(999.dp))
-                                            .background(Color(0xFF171A1F).copy(alpha = 0.82f))
-                                            .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(999.dp))
-                                            .padding(horizontal = 6.dp, vertical = 3.dp)
+                                            .mizukiGlass(
+                                                shape = RoundedCornerShape(999.dp),
+                                                fill = MizukiChrome.GlassCard,
+                                                topBorderAlpha = 0.30f,
+                                            )
+                                            .padding(horizontal = 6.dp, vertical = 4.dp)
                                     } else Modifier,
                                 ) {
                                 if ((isFullscreen || com.r3ap3redit.anisurgex.platform.isDesktopPlatform) && !simple && pipManager?.isAvailable == true) {
@@ -731,15 +764,15 @@ fun PlayerControls(
                                         ) {
                                             val vol = if (playerState.isMuted) 0f
                                             else (playerState.volume / 100.0).toFloat().coerceIn(0f, 1f)
-                                            Canvas(Modifier.fillMaxWidth().height(3.dp)) {
+                                            Canvas(Modifier.fillMaxWidth().height(4.dp)) {
                                                 val corner = CornerRadius(size.height / 2f)
                                                 drawRoundRect(
-                                                    Color.White.copy(alpha = 0.22f),
+                                                    Color.White.copy(alpha = 0.20f),
                                                     size = size,
                                                     cornerRadius = corner,
                                                 )
                                                 drawRoundRect(
-                                                    Color.White,
+                                                    MizukiChrome.Amber,
                                                     size = Size(size.width * vol, size.height),
                                                     cornerRadius = corner,
                                                 )
@@ -757,20 +790,19 @@ fun PlayerControls(
 
                                 Box(
                                     modifier = Modifier
-                                        .size(if (simple) 48.dp else 38.dp)
-                                        .clip(CircleShape)
-                                        .background(Color.White.copy(alpha = 0.12f))
-                                        .border(
-                                            BorderStroke(
-                                                width = 1.dp,
-                                                brush = Brush.verticalGradient(
-                                                    listOf(
-                                                        Color.White.copy(alpha = 0.35f),
-                                                        Color.White.copy(alpha = 0.08f)
-                                                    )
-                                                )
-                                            ),
-                                            shape = CircleShape
+                                        .size(
+                                            when {
+                                                simple -> 48.dp
+                                                compactControls -> 40.dp
+                                                else -> 34.dp
+                                            }
+                                        )
+                                        .then(
+                                            // Landscape sits inside the dock pill, so it needs no
+                                            // second glass ring; portrait/TV stay standalone.
+                                            if (compactControls || simple) {
+                                                Modifier.mizukiGlass(shape = CircleShape, topBorderAlpha = 0.35f)
+                                            } else Modifier.clip(CircleShape)
                                         )
                                         .chromeActivate(
                                             tv = simple,
@@ -859,25 +891,27 @@ fun PlayerControls(
                             }
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(if (simple) 40.dp else 32.dp),
+                                horizontalArrangement = Arrangement.spacedBy(
+                                    when {
+                                        simple -> 40.dp
+                                        compactControls -> 36.dp
+                                        else -> 56.dp
+                                    }
+                                ),
                             ) {
-                                // Replay 10s Liquid Glass Circle
+                                // Replay 10s — Mizuki keeps the side seeks bare (no glass ring),
+                                // only TV needs a focusable surface.
                                 Box(
                                     modifier = Modifier
                                         .size(if (simple) 56.dp else 48.dp)
-                                        .clip(CircleShape)
-                                        .background(Color.White.copy(alpha = 0.12f))
-                                        .border(
-                                            BorderStroke(
-                                                width = 1.dp,
-                                                brush = Brush.verticalGradient(
-                                                    listOf(
-                                                        Color.White.copy(alpha = 0.35f),
-                                                        Color.White.copy(alpha = 0.08f)
-                                                    )
+                                        .then(
+                                            if (simple) {
+                                                Modifier.mizukiGlass(
+                                                    shape = CircleShape,
+                                                    fill = MizukiChrome.GlassElevated,
+                                                    topBorderAlpha = 0.35f,
                                                 )
-                                            ),
-                                            shape = CircleShape
+                                            } else Modifier
                                         )
                                         .chromeActivate(
                                             tv = simple,
@@ -901,28 +935,32 @@ fun PlayerControls(
                                     Icon(
                                         Icons.Default.Replay10,
                                         contentDescription = "Back 10s",
-                                        tint = chromeIcon,
-                                        modifier = Modifier.size(if (simple) 32.dp else 28.dp),
+                                        tint = Color.White,
+                                        modifier = Modifier.size(
+                                            when {
+                                                simple -> 32.dp
+                                                compactControls -> 26.dp
+                                                else -> 30.dp
+                                            }
+                                        ),
                                     )
                                 }
 
-                                // Apple TV Large Play/Pause Liquid Glass Button
+                                // Mizuki large liquid-glass play/pause
                                 Box(
                                     modifier = Modifier
-                                        .size(if (simple) 76.dp else 64.dp)
-                                        .clip(CircleShape)
-                                        .background(Color.White.copy(alpha = 0.18f))
-                                        .border(
-                                            BorderStroke(
-                                                width = 1.2.dp,
-                                                brush = Brush.verticalGradient(
-                                                    listOf(
-                                                        Color.White.copy(alpha = 0.50f),
-                                                        Color.White.copy(alpha = 0.12f)
-                                                    )
-                                                )
-                                            ),
-                                            shape = CircleShape
+                                        .size(
+                                            when {
+                                                simple -> 76.dp
+                                                compactControls -> 60.dp
+                                                else -> 68.dp
+                                            }
+                                        )
+                                        .mizukiGlass(
+                                            shape = CircleShape,
+                                            fill = MizukiChrome.GlassElevated,
+                                            topBorderAlpha = 0.50f,
+                                            bottomBorderAlpha = 0.12f,
                                         )
                                         .chromeActivate(
                                             tv = simple,
@@ -949,27 +987,28 @@ fun PlayerControls(
                                         if (showPlayIcon) Icons.Default.PlayArrow else Icons.Default.Pause,
                                         contentDescription = if (showPlayIcon) "Play" else "Pause",
                                         tint = Color.White,
-                                        modifier = Modifier.size(if (simple) 42.dp else 36.dp),
+                                        modifier = Modifier.size(
+                                            when {
+                                                simple -> 42.dp
+                                                compactControls -> 28.dp
+                                                else -> 34.dp
+                                            }
+                                        ),
                                     )
                                 }
 
-                                // Forward 10s Liquid Glass Circle
+                                // Forward 10s
                                 Box(
                                     modifier = Modifier
                                         .size(if (simple) 56.dp else 48.dp)
-                                        .clip(CircleShape)
-                                        .background(Color.White.copy(alpha = 0.12f))
-                                        .border(
-                                            BorderStroke(
-                                                width = 1.dp,
-                                                brush = Brush.verticalGradient(
-                                                    listOf(
-                                                        Color.White.copy(alpha = 0.35f),
-                                                        Color.White.copy(alpha = 0.08f)
-                                                    )
+                                        .then(
+                                            if (simple) {
+                                                Modifier.mizukiGlass(
+                                                    shape = CircleShape,
+                                                    fill = MizukiChrome.GlassElevated,
+                                                    topBorderAlpha = 0.35f,
                                                 )
-                                            ),
-                                            shape = CircleShape
+                                            } else Modifier
                                         )
                                         .chromeActivate(
                                             tv = simple,
@@ -993,8 +1032,14 @@ fun PlayerControls(
                                     Icon(
                                         Icons.Default.Forward10,
                                         contentDescription = "Forward 10s",
-                                        tint = chromeIcon,
-                                        modifier = Modifier.size(if (simple) 32.dp else 28.dp),
+                                        tint = Color.White,
+                                        modifier = Modifier.size(
+                                            when {
+                                                simple -> 32.dp
+                                                compactControls -> 26.dp
+                                                else -> 30.dp
+                                            }
+                                        ),
                                     )
                                 }
                             }
@@ -1037,147 +1082,74 @@ fun PlayerControls(
                         Column(
                             Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = if (compactControls) 12.dp else 20.dp)
+                                .padding(horizontal = if (compactControls) 14.dp else 24.dp)
                                 .padding(
                                     bottom = if (compactControls) 10.dp else 16.dp,
                                     top = if (compactControls) 12.dp else 20.dp,
                                 ),
                         ) {
-                            val desktopLandscapeHud =
-                                com.r3ap3redit.anisurgex.platform.isDesktopPlatform && !simple && !compactControls
-                            // Portrait/tablet keeps utilities close to the title. Desktop uses
-                            // the dedicated bottom-right utility dock below the timeline.
-                            if (!desktopLandscapeHud) {
-                            Row(
-                                Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.Bottom,
-                            ) {
-                                Column(Modifier.weight(1f).padding(end = if (compactControls) 8.dp else 16.dp)) {
-                                    if (metaLine.isNotBlank()) {
-                                        Text(
-                                            metaLine.uppercase(),
-                                            color = Color.White.copy(alpha = 0.55f),
-                                            fontSize = if (compactControls) 10.sp else 11.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            letterSpacing = 1.2.sp,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                        Spacer(Modifier.height(if (compactControls) 2.dp else 3.dp))
-                                    }
-                                    if (title.isNotBlank()) {
-                                        Text(
-                                            title,
-                                            color = Color.White,
-                                            fontSize = if (compactControls) 15.sp else 20.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            letterSpacing = (-0.3).sp,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                    }
-                                }
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                                ) {
-                                    if (!simple) {
-                                        IconButton(onClick = onCaptionsClick, modifier = Modifier.size(34.dp)) {
-                                            Icon(
-                                                getCCIcon(),
-                                                contentDescription = "Captions",
-                                                tint = chromeIconMuted,
-                                                modifier = Modifier.size(18.dp),
-                                            )
-                                        }
-                                    }
-                                    // Compact mobile watch page already has a Comments action
-                                    // under the player — skip the duplicate in-player icon.
-                                    if (!isOffline && !simple && !compactControls) {
-                                        IconButton(
-                                            onClick = { onCommentsClick(); recordInteraction(forceShow = false) },
-                                            modifier = Modifier.size(34.dp),
-                                        ) {
-                                            Icon(
-                                                Icons.Default.ChatBubbleOutline,
-                                                contentDescription = "Comments",
-                                                tint = chromeIconMuted,
-                                                modifier = Modifier.size(17.dp),
-                                            )
-                                        }
-                                    }
-                                    if (!compactControls && !simple) {
-                                        IconButton(
-                                            onClick = {
-                                                if (!isOffline) onWatchlistClick()
-                                                recordInteraction(forceShow = false)
-                                            },
-                                            modifier = Modifier.size(34.dp),
-                                            enabled = !isOffline,
-                                        ) {
-                                            Icon(
-                                                if (isInWatchlist) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
-                                                contentDescription = "Watchlist",
-                                                tint = if (isOffline) chromeIconDisabled else chromeIconMuted,
-                                                modifier = Modifier.size(17.dp),
-                                            )
-                                        }
-                                    }
-                                    if (!isFullscreen && castManager?.isAvailable == true && onCastClick != null && !simple) {
-                                        IconButton(
-                                            onClick = {
-                                                onCastClick()
-                                                recordInteraction(forceShow = false)
-                                            },
-                                            modifier = Modifier.size(34.dp),
-                                        ) {
-                                            Icon(
-                                                if (castSession.isConnected || castSession.isCasting) {
-                                                    Icons.Default.CastConnected
-                                                } else {
-                                                    Icons.Default.Cast
-                                                },
-                                                contentDescription = "Cast",
-                                                tint = if (castSession.isCasting || castSession.isConnected) {
-                                                    Color(0xFF64D2FF)
-                                                } else {
-                                                    chromeIconMuted
-                                                },
-                                                modifier = Modifier.size(17.dp),
-                                            )
-                                        }
-                                    }
-                                    if (showFullscreenButton) {
-                                        IconButton(
-                                            onClick = {
-                                                onFullscreenToggle()
-                                                recordInteraction(forceShow = false)
-                                            },
-                                            modifier = Modifier.size(34.dp),
-                                        ) {
-                                            Icon(
-                                                if (isFullscreen) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,
-                                                contentDescription = "Fullscreen",
-                                                tint = chromeIcon,
-                                                modifier = Modifier.size(18.dp),
-                                            )
-                                        }
-                                    }
-                                }
-                            }
+                            // Mizuki HUD: portrait = time + utility circles under the bar;
+                            // landscape = time bubbles flanking the bar, episode name, then docks.
+                            val mizukiPortrait = compactControls && !simple
+                            val mizukiLandscape = !compactControls && !simple
+                            val captionsActive = playerState.subFileUrl?.let { it != "NONE" } == true
 
-                            Spacer(Modifier.height(12.dp))
+                            if (simple) {
+                                Row(
+                                    Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.Bottom,
+                                ) {
+                                    Column(Modifier.weight(1f).padding(end = 16.dp)) {
+                                        if (metaLine.isNotBlank()) {
+                                            Text(
+                                                metaLine.uppercase(),
+                                                color = Color.White.copy(alpha = 0.55f),
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                letterSpacing = 1.2.sp,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                            Spacer(Modifier.height(3.dp))
+                                        }
+                                        if (title.isNotBlank()) {
+                                            Text(
+                                                title,
+                                                color = Color.White,
+                                                fontSize = 20.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                letterSpacing = (-0.3).sp,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                    }
+                                }
+                                Spacer(Modifier.height(12.dp))
                             }
 
                             // Full-width scrubber (TV: focusable; ←/→ seek 10s while focused)
                             val thumbSize = when {
-                                isSeeking || (simple && scrubFocused) -> 14.dp
+                                isSeeking || (simple && scrubFocused) -> 13.dp
                                 else -> 9.dp
                             }
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                            // Landscape: time bubbles flank the timeline (Mizuki wireframe).
+                            if (mizukiLandscape) {
+                                Text(
+                                    formatDuration(activePosition),
+                                    color = Color.White,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Spacer(Modifier.width(12.dp))
+                            }
                             Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(if (simple) 36.dp else 28.dp)
+                                modifier = (if (mizukiLandscape) Modifier.weight(1f) else Modifier.fillMaxWidth())
+                                    .height(if (simple) 36.dp else if (mizukiLandscape) 22.dp else 26.dp)
                                     .then(
                                         if (simple) {
                                             // TV: scrub is display-only for focus — seek via ±10 buttons
@@ -1240,19 +1212,19 @@ fun PlayerControls(
                                 val bufferedProgress =
                                     if (duration > 0) (playerState.bufferedPosition / duration).toFloat()
                                         .coerceIn(0f, 1f) else 0f
-                                val trackH = if (isSeeking) 4.dp else 3.dp
+                                val trackH = if (isSeeking) 5.dp else 3.dp
                                 Canvas(Modifier.fillMaxWidth().height(trackH)) {
                                     val w = size.width
                                     val h = size.height
                                     val corner = CornerRadius(h / 2f)
                                     drawRoundRect(
-                                        Color.White.copy(alpha = 0.18f),
+                                        Color.White.copy(alpha = 0.22f),
                                         size = size,
                                         cornerRadius = corner,
                                     )
                                     if (bufferedProgress > progress) {
                                         drawRoundRect(
-                                            Color.White.copy(alpha = 0.32f),
+                                            Color.White.copy(alpha = 0.45f),
                                             size = Size(w * bufferedProgress, h),
                                             cornerRadius = corner,
                                         )
@@ -1265,8 +1237,17 @@ fun PlayerControls(
                                         val x1 = ((endClamped / duration).toFloat() * w).coerceIn(0f, w)
                                         if (x1 > x0) drawRect(color, Offset(x0, 0f), Size(x1 - x0, h))
                                     }
+                                    // Amber played span with a soft outer glow (--amber-glow).
+                                    if (progress > 0f) {
+                                        drawRoundRect(
+                                            MizukiChrome.Amber.copy(alpha = 0.28f),
+                                            topLeft = Offset(0f, -h),
+                                            size = Size(w * progress, h * 3f),
+                                            cornerRadius = CornerRadius(h * 1.5f),
+                                        )
+                                    }
                                     drawRoundRect(
-                                        Color(0xFFF59E0B),
+                                        MizukiChrome.Amber,
                                         size = Size(w * progress, h),
                                         cornerRadius = corner,
                                     )
@@ -1274,14 +1255,14 @@ fun PlayerControls(
                                         drawSkipSpan(
                                             introRange.start,
                                             introRange.end,
-                                            Color(0xFFFFD60A).copy(alpha = 0.7f),
+                                            MizukiChrome.AmberLight.copy(alpha = 0.55f),
                                         )
                                     }
                                     if (outroRange?.start != null && outroRange.end != null) {
                                         drawSkipSpan(
                                             outroRange.start,
                                             outroRange.end,
-                                            Color(0xFFFF9F0A).copy(alpha = 0.65f),
+                                            Color(0xFFD97706).copy(alpha = 0.55f),
                                         )
                                     }
                                     streamingData?.chapters?.forEach { ch ->
@@ -1301,55 +1282,115 @@ fun PlayerControls(
                                     Box(Modifier.size(thumbSize).background(Color.White, CircleShape))
                                 }
                             }
-
-                            // Times under bar: elapsed · remaining
-                            Row(
-                                Modifier.fillMaxWidth().padding(top = 2.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                            ) {
-                                Text(
-                                    formatDuration(activePosition),
-                                    color = Color.White.copy(alpha = 0.55f),
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Medium,
-                                )
+                            if (mizukiLandscape) {
+                                Spacer(Modifier.width(12.dp))
                                 Text(
                                     if (duration > 0) formatDuration(duration) else "00:00",
-                                    color = Color.White.copy(alpha = 0.45f),
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Medium,
+                                    color = MizukiChrome.TextSecondary,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
                                 )
                             }
+                            }
 
-                            if (desktopLandscapeHud) {
-                                Spacer(Modifier.height(8.dp))
+                            if (mizukiPortrait) {
+                                // Portrait row: elapsed / total on the left, glass utility
+                                // circles (captions · cast · fullscreen) on the right.
+                                Row(
+                                    Modifier.fillMaxWidth().padding(top = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        formatDuration(activePosition),
+                                        color = Color.White,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                    Text(
+                                        " / ",
+                                        color = MizukiChrome.TextMuted,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                    Text(
+                                        if (duration > 0) formatDuration(duration) else "00:00",
+                                        color = MizukiChrome.TextSecondary,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                    Spacer(Modifier.weight(1f))
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        MizukiGlassIconButton(
+                                            icon = getCCIcon(),
+                                            contentDescription = "Captions",
+                                            active = captionsActive,
+                                            iconSize = 18.dp,
+                                            onClick = { onCaptionsClick(); recordInteraction(forceShow = false) },
+                                        )
+                                        if (castManager?.isAvailable == true && onCastClick != null) {
+                                            MizukiGlassIconButton(
+                                                icon = if (castSession.isConnected || castSession.isCasting) {
+                                                    Icons.Default.CastConnected
+                                                } else {
+                                                    Icons.Default.Cast
+                                                },
+                                                contentDescription = "Cast to TV",
+                                                active = castSession.isConnected || castSession.isCasting,
+                                                iconSize = 18.dp,
+                                                onClick = { onCastClick(); recordInteraction(forceShow = false) },
+                                            )
+                                        }
+                                        if (showFullscreenButton) {
+                                            MizukiGlassIconButton(
+                                                icon = if (isFullscreen) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,
+                                                contentDescription = "Fullscreen",
+                                                iconSize = 18.dp,
+                                                onClick = { onFullscreenToggle(); recordInteraction(forceShow = false) },
+                                            )
+                                        }
+                                    }
+                                }
+                            } else if (simple) {
+                                Row(
+                                    Modifier.fillMaxWidth().padding(top = 2.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Text(
+                                        formatDuration(activePosition),
+                                        color = Color.White.copy(alpha = 0.55f),
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Medium,
+                                    )
+                                    Text(
+                                        if (duration > 0) formatDuration(duration) else "00:00",
+                                        color = Color.White.copy(alpha = 0.45f),
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Medium,
+                                    )
+                                }
+                            }
+
+                            if (mizukiLandscape && title.isNotBlank()) {
+                                Spacer(Modifier.height(6.dp))
                                 Text(
                                     title,
-                                    color = Color.White,
-                                    fontSize = 17.sp,
-                                    fontWeight = FontWeight.SemiBold,
+                                    color = MizukiChrome.TextSecondary,
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.Medium,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }
 
-                            Spacer(Modifier.height(12.dp))
+                            Spacer(Modifier.height(if (mizukiPortrait) 4.dp else 12.dp))
 
-                            // Outline chips (Info / Episodes / prev-next when needed)
+                            // Bottom docks: left = Episodes / Previous / Next glass pills,
+                            // right = captions · comments · bookmark · lock glass circles.
+                            if (!mizukiPortrait) {
                             Row(
                                 horizontalArrangement = Arrangement.spacedBy(if (simple) 12.dp else 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                if (false && showLibraryActions && !simple) {
-                                    OutlinedPlayerChip(
-                                        label = "Info",
-                                        enabled = !isOffline,
-                                        onClick = {
-                                            if (!isOffline) onInfoClick()
-                                            recordInteraction(forceShow = false)
-                                        },
-                                    )
-                                }
                                 if (showLibraryActions || simple) {
                                     OutlinedPlayerChip(
                                         label = "Episodes",
@@ -1411,46 +1452,59 @@ fun PlayerControls(
                                     }
                                 }
                                 Spacer(Modifier.weight(1f))
-                                if (desktopLandscapeHud) {
-                                    DesktopHudIconButton(
-                                        icon = getCCIcon(),
-                                        contentDescription = "Captions",
-                                        onClick = { onCaptionsClick(); recordInteraction(forceShow = false) },
-                                    )
-                                    if (!isOffline) {
-                                        DesktopHudIconButton(
-                                            icon = Icons.Default.ChatBubbleOutline,
-                                            contentDescription = "Comments",
-                                            onClick = { onCommentsClick(); recordInteraction(forceShow = false) },
+                                if (mizukiLandscape) {
+                                    // Bottom-right glass utility dock (Mizuki landscape).
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        MizukiGlassIconButton(
+                                            icon = getCCIcon(),
+                                            contentDescription = "Captions",
+                                            active = captionsActive,
+                                            buttonSize = 38.dp,
+                                            iconSize = 18.dp,
+                                            onClick = { onCaptionsClick(); recordInteraction(forceShow = false) },
                                         )
-                                        DesktopHudIconButton(
-                                            icon = if (isInWatchlist) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
-                                            contentDescription = if (isInWatchlist) "Saved" else "Save",
-                                            active = isInWatchlist,
-                                            onClick = { onWatchlistClick(); recordInteraction(forceShow = false) },
+                                        if (!isOffline) {
+                                            MizukiGlassIconButton(
+                                                icon = Icons.Default.ChatBubbleOutline,
+                                                contentDescription = "Comments",
+                                                buttonSize = 38.dp,
+                                                iconSize = 18.dp,
+                                                onClick = { onCommentsClick(); recordInteraction(forceShow = false) },
+                                            )
+                                            MizukiGlassIconButton(
+                                                icon = if (isInWatchlist) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
+                                                contentDescription = if (isInWatchlist) "Saved" else "Bookmark",
+                                                active = isInWatchlist,
+                                                buttonSize = 38.dp,
+                                                iconSize = 18.dp,
+                                                onClick = { onWatchlistClick(); recordInteraction(forceShow = false) },
+                                            )
+                                        }
+                                        MizukiGlassIconButton(
+                                            icon = Icons.Default.LockOpen,
+                                            contentDescription = "Screen lock",
+                                            buttonSize = 38.dp,
+                                            iconSize = 18.dp,
+                                            onClick = {
+                                                playerState.isLocked = true
+                                                recordInteraction(forceShow = false)
+                                            },
                                         )
+                                        if (showFullscreenButton) {
+                                            MizukiGlassIconButton(
+                                                icon = if (isFullscreen) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,
+                                                contentDescription = if (isFullscreen) "Exit fullscreen" else "Enter fullscreen",
+                                                buttonSize = 38.dp,
+                                                iconSize = 18.dp,
+                                                onClick = {
+                                                    onFullscreenToggle()
+                                                    recordInteraction(forceShow = false)
+                                                },
+                                            )
+                                        }
                                     }
                                 }
-                                if (!compactControls && !simple) {
-                                    DesktopHudIconButton(
-                                        icon = Icons.Default.LockOpen,
-                                        contentDescription = "Lock controls",
-                                        onClick = {
-                                            playerState.isLocked = true
-                                            recordInteraction(forceShow = false)
-                                        },
-                                    )
-                                }
-                                if (desktopLandscapeHud && showFullscreenButton) {
-                                    DesktopHudIconButton(
-                                        icon = if (isFullscreen) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,
-                                        contentDescription = if (isFullscreen) "Exit fullscreen" else "Enter fullscreen",
-                                        onClick = {
-                                            onFullscreenToggle()
-                                            recordInteraction(forceShow = false)
-                                        },
-                                    )
-                                }
+                            }
                             }
                         }
                     }
@@ -1481,6 +1535,89 @@ private fun Modifier.chromeActivate(
     )
 } else {
     clickable(onClick = onClick)
+}
+
+/** Mizuki liquid-glass player HUD tokens (OLED black + amber, zero purple). */
+private object MizukiChrome {
+    val Amber = Color(0xFFF59E0B)
+    val AmberLight = Color(0xFFFBBF24)
+    val AmberGlass = Color(0xFFF59E0B).copy(alpha = 0.18f)
+    val AmberBorder = Color(0xFFF59E0B).copy(alpha = 0.40f)
+    val TextSecondary = Color(0xFF94A3B8)
+    val TextMuted = Color(0xFF64748B)
+    val GlassBase = Color.White.copy(alpha = 0.07f)
+    val GlassCard = Color.White.copy(alpha = 0.09f)
+    val GlassElevated = Color.White.copy(alpha = 0.13f)
+    val BorderRegular = Color.White.copy(alpha = 0.13f)
+}
+
+/**
+ * Optical-refraction glass surface: soft fill + top-bright / bottom-dim border,
+ * matching `--border-glass-regular` + `--glass-inner-highlight` in the design.
+ */
+private fun Modifier.mizukiGlass(
+    shape: Shape = CircleShape,
+    fill: Color = MizukiChrome.GlassBase,
+    topBorderAlpha: Float = 0.38f,
+    bottomBorderAlpha: Float = 0.08f,
+): Modifier = clip(shape)
+    .background(fill)
+    .border(
+        BorderStroke(
+            width = 1.dp,
+            brush = Brush.verticalGradient(
+                listOf(
+                    Color.White.copy(alpha = topBorderAlpha),
+                    Color.White.copy(alpha = bottomBorderAlpha),
+                )
+            ),
+        ),
+        shape,
+    )
+
+/** Round glass HUD button (portrait utility row + landscape bottom-right dock). */
+@Composable
+private fun MizukiGlassIconButton(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+    buttonSize: Dp = 34.dp,
+    iconSize: Dp = 17.dp,
+    active: Boolean = false,
+    enabled: Boolean = true,
+    tint: Color? = null,
+) {
+    Box(
+        modifier = Modifier
+            .size(buttonSize)
+            .mizukiGlass(
+                shape = CircleShape,
+                fill = when {
+                    !enabled -> Color.White.copy(alpha = 0.04f)
+                    active -> MizukiChrome.AmberGlass
+                    else -> MizukiChrome.GlassBase
+                },
+                topBorderAlpha = if (active) 0.40f else 0.30f,
+            )
+            .then(
+                if (active) {
+                    Modifier.border(1.dp, MizukiChrome.AmberBorder, CircleShape)
+                } else Modifier
+            )
+            .then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            icon,
+            contentDescription = contentDescription,
+            tint = tint ?: when {
+                !enabled -> Color.White.copy(alpha = 0.22f)
+                active -> MizukiChrome.AmberLight
+                else -> Color.White.copy(alpha = 0.92f)
+            },
+            modifier = Modifier.size(iconSize),
+        )
+    }
 }
 
 @Composable

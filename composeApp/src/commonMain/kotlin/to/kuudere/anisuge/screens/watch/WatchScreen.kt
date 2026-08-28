@@ -2668,8 +2668,14 @@ private fun EpisodeListHeader(
             }
         }
 
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            Icon(Icons.Default.PlayCircleOutline, null, tint = MizukiPlayerTokens.TextSecondary, modifier = Modifier.size(17.dp))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Mizuki status dot instead of an icon (.status-indicator-dot)
+            Box(
+                Modifier
+                    .size(7.dp)
+                    .clip(CircleShape)
+                    .background(MizukiPlayerTokens.Amber)
+            )
             Text(
                 if (searchQuery.isBlank()) "You’re on Episode $currentEpisodeNumber" else "$visibleCount matching episodes",
                 color = MizukiPlayerTokens.TextSecondary,
@@ -2725,29 +2731,65 @@ private fun EpisodeListRow(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (thumbnail != null) {
-                AsyncImage(
-                    model = thumbnail,
-                    contentDescription = "Episode ${episode.number} Thumbnail",
-                    modifier = Modifier
-                        .size(width = 92.dp, height = 56.dp)
-                        .clip(RoundedCornerShape(10.dp)),
-                    contentScale = ContentScale.Crop,
-                )
-            } else {
-                Box(
-                    Modifier
-                        .size(width = 92.dp, height = 56.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(AppColors.surfaceVariant.copy(alpha = 0.5f)),
-                    contentAlignment = Alignment.Center,
-                ) {
+            val episodeDurationLabel = episode.duration?.takeIf { it > 0 }?.let { seconds ->
+                buildString {
+                    append((seconds / 60).toString().padStart(2, '0'))
+                    append(":")
+                    append((seconds % 60).toString().padStart(2, '0'))
+                }
+            }
+            // Mizuki thumbnail: duration badge bottom-right + inline watch progress strip.
+            Box(
+                Modifier
+                    .size(width = 92.dp, height = 56.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(AppColors.surfaceVariant.copy(alpha = 0.5f)),
+            ) {
+                if (thumbnail != null) {
+                    AsyncImage(
+                        model = thumbnail,
+                        contentDescription = "Episode ${episode.number} Thumbnail",
+                        modifier = Modifier.matchParentSize(),
+                        contentScale = ContentScale.Crop,
+                    )
+                } else {
                     Text(
                         text = episode.number.toString(),
                         color = Color.White.copy(alpha = 0.85f),
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,
+                        modifier = Modifier.align(Alignment.Center),
                     )
+                }
+                if (episodeDurationLabel != null) {
+                    Text(
+                        text = episodeDurationLabel,
+                        color = Color.White,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(4.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(Color.Black.copy(alpha = 0.72f))
+                            .padding(horizontal = 4.dp, vertical = 1.dp),
+                    )
+                }
+                if (progressFraction > 0.0) {
+                    Box(
+                        Modifier
+                            .align(Alignment.BottomStart)
+                            .fillMaxWidth()
+                            .height(3.dp)
+                            .background(Color.Black.copy(alpha = 0.55f)),
+                    ) {
+                        Box(
+                            Modifier
+                                .fillMaxWidth(progressFraction.toFloat())
+                                .fillMaxHeight()
+                                .background(MizukiPlayerTokens.Amber),
+                        )
+                    }
                 }
             }
 
@@ -2772,17 +2814,27 @@ private fun EpisodeListRow(
                     Text(
                         text = buildString {
                             append("EP ${episode.number}")
-                            episode.duration?.takeIf { it > 0 }?.let { seconds ->
+                            episodeDurationLabel?.let {
                                 append(" · ")
-                                append((seconds / 60).toString().padStart(2, '0'))
-                                append(":")
-                                append((seconds % 60).toString().padStart(2, '0'))
+                                append(it)
                             }
                         },
                         color = Color.White.copy(alpha = 0.5f),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Medium,
                     )
+                    // Mizuki: amber "N m left" for a partially watched episode.
+                    if (episodeProgress != null && progressFraction in 0.02..0.95) {
+                        val minutesLeft = ((episodeProgress.duration - episodeProgress.currentTime) / 60.0)
+                            .toInt()
+                            .coerceAtLeast(1)
+                        Text(
+                            text = "${minutesLeft}m left",
+                            color = MizukiPlayerTokens.AmberSoft,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
                     when {
                         isSelected -> WatchProgressBadge("NOW PLAYING")
                         episodeProgress != null && progressFraction >= 0.9 -> WatchProgressBadge("WATCHED")
@@ -2850,25 +2902,6 @@ private fun EpisodeListRow(
                         onClick = { menuExpanded = false; onClick() },
                     )
                 }
-            }
-        }
-
-        if (progressFraction > 0.0) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(3.dp)
-                    .background(Color.White.copy(alpha = 0.08f)),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(progressFraction.toFloat())
-                        .height(3.dp)
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(
-                            Brush.horizontalGradient(listOf(accent, accent.copy(alpha = 0.85f)))
-                        ),
-                )
             }
         }
     }

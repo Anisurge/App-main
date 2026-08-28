@@ -143,13 +143,21 @@ internal fun MizukiActionRow(
                     .padding(vertical = 6.dp, horizontal = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Icon(
-                    action.icon,
-                    contentDescription = action.label,
-                    tint = if (active) MizukiPlayerTokens.Amber else MizukiPlayerTokens.TextPrimary,
-                    modifier = Modifier.size(22.dp),
-                )
-                Spacer(Modifier.height(4.dp))
+                // Glass icon circle (design: .action-icon-circle)
+                Box(
+                    Modifier
+                        .size(44.dp)
+                        .mizukiGlass(CircleShape, selected = active),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        action.icon,
+                        contentDescription = action.label,
+                        tint = if (active) MizukiPlayerTokens.Amber else MizukiPlayerTokens.TextPrimary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
                 Text(
                     action.label,
                     color = if (active) MizukiPlayerTokens.AmberSoft else MizukiPlayerTokens.TextSecondary,
