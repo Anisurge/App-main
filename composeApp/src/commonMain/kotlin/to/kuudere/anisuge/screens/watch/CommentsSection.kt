@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalFocusManager
 import com.r3ap3redit.anisurgex.ui.safeClearFocus
 import androidx.compose.ui.Alignment
@@ -41,6 +42,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.buildAnnotatedString
@@ -1014,6 +1016,7 @@ private fun CommentItem(
     onDropdownToggle: (String) -> Unit
 ) {
     val c = model.data
+    val clipboard = LocalClipboardManager.current
     val hasThread = model.isReplying || model.replies.isNotEmpty() || c.reply_count > 0
     val isOwnComment = userId != null && (c.authorId == userId)
     val avatarSize = if (depth == 0) 32.dp else 24.dp
@@ -1092,7 +1095,7 @@ private fun CommentItem(
                         color = TextPrimary,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = if (depth == 0) 13.sp else 12.sp,
-                        modifier = Modifier.clickable { })
+                    )
 
                     if (c.authorVerified) {
                         Icon(Icons.Filled.CheckCircle, null, tint = AccentBlue, modifier = Modifier.size(12.dp))
@@ -1208,6 +1211,16 @@ private fun CommentItem(
                             modifier = Modifier.background(BgDark)
                                 .border(1.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(12.dp))
                         ) {
+                            DropdownMenuItem(
+                                text = { Text("Copy comment", color = TextSec, fontSize = 11.sp) },
+                                leadingIcon = {
+                                    Icon(Icons.Default.ContentCopy, null, tint = TextMuted, modifier = Modifier.size(14.dp))
+                                },
+                                onClick = {
+                                    clipboard.setText(AnnotatedString(c.content))
+                                    onDropdownToggle(model.data.id)
+                                },
+                            )
                             if (isOwnComment) {
                                 DropdownMenuItem(text = {
                                     Row(
@@ -1227,25 +1240,6 @@ private fun CommentItem(
                                     )
                                     }
                                 }, onClick = { onDropdownToggle(model.data.id); onDelete(model.data.id) })
-                            } else {
-                                DropdownMenuItem(text = {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
-                                        Icon(
-                                            Icons.Default.Flag,
-                                            null,
-                                            tint = TextMuted,
-                                            modifier = Modifier.size(13.dp)
-                                        ); Text(
-                                        "Report",
-                                        color = TextMuted,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    }
-                                }, onClick = { onDropdownToggle(model.data.id) })
                             }
                         }
                     }
