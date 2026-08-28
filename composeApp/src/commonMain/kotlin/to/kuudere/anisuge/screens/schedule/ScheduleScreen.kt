@@ -276,9 +276,18 @@ fun ScheduleScreen(
                 val today = remember(state.timezone) { todayString(state.timezone) }
                 val sortedDates = remember(visibleSchedule) { visibleSchedule.keys.sorted() }
                 val visibleDates = remember(sortedDates, today) {
-                    sortedDates.filter { it >= today }.ifEmpty { sortedDates }
+                    if (sortedDates.isEmpty()) listOf(today)
+                    else {
+                        val todayIdx = sortedDates.indexOf(today).takeIf { it >= 0 } ?: sortedDates.binarySearch(today).let { if (it < 0) -it - 1 else it }.coerceIn(0, sortedDates.lastIndex)
+                        val startIdx = (todayIdx - 3).coerceAtLeast(0)
+                        val endIdx = (todayIdx + 10).coerceAtMost(sortedDates.size)
+                        val slice = sortedDates.subList(startIdx, endIdx)
+                        if (slice.isNotEmpty()) slice else sortedDates
+                    }
                 }
-                var selectedDate by remember(visibleDates) { mutableStateOf(visibleDates.firstOrNull() ?: today) }
+                var selectedDate by remember(visibleDates, today) {
+                    mutableStateOf(if (today in visibleDates) today else visibleDates.firstOrNull() ?: today)
+                }
 
                 val mergedByDate = remember(visibleSchedule) {
                     visibleSchedule.mapValues { (_, eps) -> mergeScheduleReleases(eps) }
@@ -287,7 +296,16 @@ fun ScheduleScreen(
 
                 val gridState = rememberLazyGridState()
                 val listState = rememberLazyListState()
+                val dayRowState = rememberLazyListState()
                 val coroutineScope = rememberCoroutineScope()
+
+                // Auto-scroll day row to selected date on load
+                LaunchedEffect(visibleDates, selectedDate) {
+                    val idx = visibleDates.indexOf(selectedDate)
+                    if (idx >= 0) {
+                        dayRowState.animateScrollToItem((idx - 1).coerceAtLeast(0))
+                    }
+                }
 
                 // Remote focus graph (TV)
                 val localFilterAll = remember { FocusRequester() }
@@ -315,9 +333,9 @@ fun ScheduleScreen(
                 BoxWithConstraints(Modifier.fillMaxSize()) {
                     val isSmall = maxWidth < 760.dp
                     val isWideDesktop = maxWidth >= 1100.dp
-                    val gridColumns = if (isSmall) GridCells.Fixed(3) else GridCells.Adaptive(minSize = 160.dp)
+                    val gridColumns = if (isSmall) GridCells.Fixed(3) else GridCells.Adaptive(minSize = 175.dp)
                     val hPadding = if (isSmall) 12.dp else if (isWideDesktop) 28.dp else 20.dp
-                    val endPadding = if (isWideDesktop) 110.dp else hPadding
+                    val endPadding = if (isWideDesktop) 28.dp else hPadding
 
                     LazyVerticalGrid(
                         columns = gridColumns,
@@ -327,15 +345,15 @@ fun ScheduleScreen(
                             start = hPadding,
                             end = endPadding,
                             top = if (isTv) 8.dp else 12.dp,
-                            bottom = if (isSmall) 110.dp else 48.dp,
+                            bottom = 120.dp, // Comfortably clear the floating dock
                         ),
                         horizontalArrangement = Arrangement.spacedBy(if (isSmall) 10.dp else 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(if (isSmall) 12.dp else 18.dp),
+                        verticalArrangement = Arrangement.spacedBy(if (isSmall) 12.dp else 20.dp),
                     ) {
                         // 1. Top Header
                         item(span = { GridItemSpan(maxLineSpan) }, key = "header") {
                             Row(
-                                modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp),
+                                modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
@@ -410,15 +428,16 @@ fun ScheduleScreen(
                             }
                         }
 
-                        // 2. Horizontal Day Strip Carousel
-                        item(span = { GridItemSpan(maxLineSpan) }, key = "day_ribbon") {
+                        // 2. Liquid Glass Day Dock Ribbon
+                        item(span = { GridItemSpan(maxLineSpan) }, key = "day_dock_ribbon") {
                             LazyRow(
+                                state = dayRowState,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                contentPadding = PaddingValues(vertical = 4.dp),
+                                contentPadding = PaddingValues(vertical = 2.dp),
                                 modifier = Modifier.focusGroup(),
                             ) {
                                 itemsIndexed(visibleDates, key = { _, d -> d }) { index, date ->
-                                    LiquidDayChip(
+                                    LiquidDayDockChip(
                                         date = date,
                                         today = today,
                                         count = mergedByDate[date].orEmpty().size,
@@ -452,22 +471,33 @@ fun ScheduleScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(vertical = 4.dp),
+                                    .padding(top = 6.dp, bottom = 2.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
-                                Column {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
                                     Text(
                                         formatDateHeader(selectedDate, today),
                                         color = Color.White,
                                         fontSize = if (isSmall) 17.sp else 21.sp,
                                         fontWeight = FontWeight.Bold,
                                     )
-                                    Text(
-                                        "${selectedReleases.size} ${if (selectedReleases.size == 1) "show" else "shows"} scheduled",
-                                        color = LiquidTextMuted,
-                                        fontSize = 12.sp,
-                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(Color.White.copy(alpha = 0.08f))
+                                            .padding(horizontal = 8.dp, vertical = 2.5.dp)
+                                    ) {
+                                        Text(
+                                            "${selectedReleases.size} ${if (selectedReleases.size == 1) "show" else "shows"}",
+                                            color = LiquidTextMuted,
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.Medium,
+                                        )
+                                    }
                                 }
 
                                 if (selectedDate == today) {
@@ -668,32 +698,27 @@ private fun LiquidSchedulePosterCard(
                 )
             }
 
-            // Top-Right Score or Language Pill
-            Row(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(6.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                if (anime.averageScore != null && anime.averageScore > 0) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(Color.Black.copy(alpha = 0.75f))
-                            .padding(horizontal = 5.dp, vertical = 2.dp)
+            // Top-Right Score Pill
+            if (anime.averageScore != null && anime.averageScore > 0) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(6.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(Color.Black.copy(alpha = 0.75f))
+                        .padding(horizontal = 5.dp, vertical = 2.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
-                            Icon(Icons.Filled.Star, null, tint = LiquidAmberLight, modifier = Modifier.size(10.dp))
-                            Text(
-                                "${anime.averageScore}%",
-                                color = Color.White,
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.Bold,
-                            )
-                        }
+                        Icon(Icons.Filled.Star, null, tint = LiquidAmberLight, modifier = Modifier.size(10.dp))
+                        Text(
+                            "${anime.averageScore}%",
+                            color = Color.White,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
                     }
                 }
             }
@@ -945,10 +970,10 @@ private fun LiquidScheduleTimelineCard(
 }
 
 /**
- * Liquid Day Chip for horizontal date carousel.
+ * Liquid Floating Day Dock Chip.
  */
 @Composable
-private fun LiquidDayChip(
+private fun LiquidDayDockChip(
     date: String,
     today: String,
     count: Int,
@@ -959,21 +984,20 @@ private fun LiquidDayChip(
 ) {
     val inter = remember { MutableInteractionSource() }
     val hovered by inter.collectIsHoveredAsState()
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(12.dp)
     val (label, day) = formatDayChip(date, today)
     val isToday = date == today
 
-    Column(
+    Row(
         modifier = Modifier
-            .widthIn(min = 70.dp)
             .clip(shape)
             .background(
                 if (selected) {
-                    LiquidAmberPrimary.copy(alpha = 0.20f)
+                    LiquidAmberPrimary.copy(alpha = 0.22f)
                 } else if (hovered) {
-                    Color.White.copy(alpha = 0.08f)
+                    Color.White.copy(alpha = 0.12f)
                 } else {
-                    LiquidGlassCardBg
+                    Color(0xCC121522)
                 }
             )
             .border(
@@ -981,7 +1005,7 @@ private fun LiquidDayChip(
                 if (selected) {
                     LiquidAmberPrimary
                 } else if (hovered) {
-                    Color.White.copy(alpha = 0.18f)
+                    Color.White.copy(alpha = 0.25f)
                 } else {
                     Color.White.copy(alpha = 0.08f)
                 },
@@ -995,41 +1019,34 @@ private fun LiquidDayChip(
                 scaleOnFocus = 1.05f,
                 onClick = onClick,
             )
-            .padding(horizontal = 9.dp, vertical = 7.5.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+            .padding(horizontal = 13.dp, vertical = 7.5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(7.dp)
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(3.dp)
-        ) {
-            if (isToday) {
-                Box(
-                    Modifier
-                        .size(4.dp)
-                        .clip(CircleShape)
-                        .background(if (selected) LiquidAmberLight else LiquidAmberPrimary)
-                )
-            }
-            Text(
-                label,
-                color = if (selected) LiquidAmberLight else if (isToday) LiquidAmberLight else LiquidTextMuted,
-                fontSize = 9.5.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 0.5.sp
+        if (isToday) {
+            Box(
+                Modifier
+                    .size(5.dp)
+                    .clip(CircleShape)
+                    .background(if (selected) LiquidAmberLight else LiquidAmberPrimary)
             )
         }
-        Spacer(Modifier.height(1.dp))
+        Text(
+            label,
+            color = if (selected) LiquidAmberLight else if (isToday) LiquidAmberLight else LiquidTextMuted,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+        )
         Text(
             day,
-            color = if (selected) Color.White else Color.White.copy(alpha = 0.90f),
-            fontSize = 18.sp,
+            color = if (selected) Color.White else Color.White.copy(alpha = 0.88f),
+            fontSize = 13.sp,
             fontWeight = FontWeight.Bold
         )
-        Spacer(Modifier.height(1.dp))
         Text(
-            "$count shows",
+            "($count)",
             color = if (selected) LiquidAmberLight.copy(alpha = 0.85f) else LiquidTextDim,
-            fontSize = 9.sp,
+            fontSize = 11.sp,
         )
     }
 }

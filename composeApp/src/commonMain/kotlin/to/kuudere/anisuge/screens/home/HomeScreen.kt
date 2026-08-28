@@ -3048,141 +3048,274 @@ private fun AnisugBottomDock(
         },
     )
 
-    // Floating horizontal dock bar
-    Row(
+    var hoveredIndex by remember { mutableStateOf<Int?>(null) }
+    var avatarHovered by remember { mutableStateOf(false) }
+
+    val dockShape = CircleShape
+    // Floating horizontal Liquid OS frosted glass dock bar with magnification wave
+    Box(
         modifier = modifier
-            .padding(bottom = 12.dp)
-            .clip(RoundedCornerShape(22.dp))
-            .background(
-                if (AppColors.isDark) Color(0xFF111115).copy(alpha = 0.88f)
-                else AppColors.surface.copy(alpha = 0.92f),
-            )
-            .padding(horizontal = 10.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(bottom = 12.dp),
+        contentAlignment = Alignment.BottomCenter
     ) {
-        // Profile avatar
-        ProfileAvatar(
-            url = avatarUrl,
-            frameUrl = avatarFrameUrl,
-            outerFrameUrl = avatarOuterFrameUrl,
-            avatarSize = 26.dp,
-            showBundledTestFrame = false,
+        Row(
             modifier = Modifier
-                .padding(end = 6.dp)
-                .clickable { onTabSelect(AnisugTab.Settings, SettingsTab.Profile) },
-            contentDescription = "Profile",
-        )
-
-        // Separator
-        Box(
-            Modifier
-                .width(1.dp)
-                .height(24.dp)
-                .clip(RoundedCornerShape(1.dp))
-                .background(AppColors.border),
-        )
-
-        Spacer(Modifier.width(4.dp))
-
-        // Dock icons
-        entries.forEach { entry ->
-            DockIcon(
-                icon = entry.icon,
-                label = entry.label,
-                isSelected = entry.selected,
-                badgeCount = entry.badgeCount,
-                badgeColor = entry.badgeColor,
-                onClick = entry.onClick,
+                .shadow(
+                    elevation = 28.dp,
+                    shape = dockShape,
+                    ambientColor = Color.Black.copy(alpha = 0.75f),
+                    spotColor = Color.Black.copy(alpha = 0.60f),
+                    clip = false,
+                )
+                .clip(dockShape)
+                .background(Color(0xEB0B0E17))
+                .border(
+                    1.dp,
+                    Brush.verticalGradient(
+                        listOf(
+                            Color.White.copy(alpha = 0.38f),
+                            Color.White.copy(alpha = 0.08f),
+                        )
+                    ),
+                    dockShape
+                )
+                .padding(horizontal = 12.dp, vertical = 7.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            // Profile avatar with hover scale
+            val avatarScale by animateFloatAsState(
+                targetValue = if (avatarHovered) 1.20f else 1f,
+                animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMediumLow),
+                label = "avatar_scale"
             )
+            val avatarLift by animateFloatAsState(
+                targetValue = if (avatarHovered) -4f else 0f,
+                animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMediumLow),
+                label = "avatar_lift"
+            )
+            val avatarInter = remember { MutableInteractionSource() }
+            val isAvHovered by avatarInter.collectIsHoveredAsState()
+            LaunchedEffect(isAvHovered) { avatarHovered = isAvHovered }
+
+            Box(
+                modifier = Modifier
+                    .graphicsLayer {
+                        scaleX = avatarScale
+                        scaleY = avatarScale
+                        translationY = avatarLift
+                    }
+                    .hoverable(avatarInter)
+                    .clickable { onTabSelect(AnisugTab.Settings, SettingsTab.Profile) }
+                    .padding(end = 4.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                ProfileAvatar(
+                    url = avatarUrl,
+                    frameUrl = avatarFrameUrl,
+                    outerFrameUrl = avatarOuterFrameUrl,
+                    avatarSize = 28.dp,
+                    showBundledTestFrame = false,
+                    contentDescription = "Profile",
+                )
+            }
+
+            // Hairline optical glass separator
+            Box(
+                Modifier
+                    .width(1.dp)
+                    .height(20.dp)
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                Color.White.copy(alpha = 0.35f),
+                                Color.White.copy(alpha = 0.08f),
+                            )
+                        )
+                    ),
+            )
+
+            Spacer(Modifier.width(2.dp))
+
+            // Dock icons with magnification wave
+            entries.forEachIndexed { index, entry ->
+                val dist = if (hoveredIndex == null) 999 else kotlin.math.abs(index - hoveredIndex!!)
+                val targetScale = when (dist) {
+                    0 -> 1.36f
+                    1 -> 1.16f
+                    2 -> 1.05f
+                    else -> 1.0f
+                }
+                val targetLift = when (dist) {
+                    0 -> -7f
+                    1 -> -3.5f
+                    2 -> -1f
+                    else -> 0f
+                }
+
+                DockWaveIcon(
+                    icon = entry.icon,
+                    label = entry.label,
+                    isSelected = entry.selected,
+                    badgeCount = entry.badgeCount,
+                    badgeColor = entry.badgeColor,
+                    scale = targetScale,
+                    liftY = targetLift,
+                    isDirectlyHovered = dist == 0,
+                    onHoverChange = { isHovered ->
+                        hoveredIndex = if (isHovered) index else if (hoveredIndex == index) null else hoveredIndex
+                    },
+                    onClick = entry.onClick,
+                )
+            }
+
+            Spacer(Modifier.width(2.dp))
+
+            // Hairline optical glass separator
+            Box(
+                Modifier
+                    .width(1.dp)
+                    .height(20.dp)
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                Color.White.copy(alpha = 0.35f),
+                                Color.White.copy(alpha = 0.08f),
+                            )
+                        )
+                    ),
+            )
+
+            // Logout
+            Spacer(Modifier.width(2.dp))
+            LogoutButton(isLoggingOut = isLoggingOut, onLogout = onLogout)
         }
-
-        Spacer(Modifier.width(4.dp))
-
-        // Separator
-        Box(
-            Modifier
-                .width(1.dp)
-                .height(24.dp)
-                .clip(RoundedCornerShape(1.dp))
-                .background(AppColors.border),
-        )
-
-        // Logout
-        Spacer(Modifier.width(4.dp))
-        LogoutButton(isLoggingOut = isLoggingOut, onLogout = onLogout)
     }
 }
 
 @Composable
-private fun DockIcon(
+private fun DockWaveIcon(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     label: String,
     isSelected: Boolean,
     badgeCount: Int = 0,
     badgeColor: Color = AppColors.accent,
+    scale: Float = 1f,
+    liftY: Float = 0f,
+    isDirectlyHovered: Boolean = false,
+    onHoverChange: (Boolean) -> Unit = {},
     onClick: () -> Unit = {},
 ) {
     val inter = remember { MutableInteractionSource() }
     val hovered by inter.collectIsHoveredAsState()
-    val muted = AppColors.text.copy(alpha = if (AppColors.isDark) 0.40f else 0.45f)
-    val active = AppColors.accent
-    val hover = AppColors.text.copy(alpha = 0.9f)
-    val animatedTint by animateColorAsState(
+    LaunchedEffect(hovered) { onHoverChange(hovered) }
+
+    val pillShape = CircleShape
+
+    val animScale by animateFloatAsState(
+        targetValue = scale,
+        animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMediumLow),
+        label = "dock_wave_scale",
+    )
+    val animLiftY by animateFloatAsState(
+        targetValue = liftY,
+        animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMediumLow),
+        label = "dock_wave_lift",
+    )
+    val animatedBg by animateColorAsState(
         targetValue = when {
-            isSelected -> active
-            hovered -> hover
-            else -> muted
+            isSelected -> Color.White
+            isDirectlyHovered -> Color.White.copy(alpha = 0.16f)
+            else -> Color.Transparent
         },
-        animationSpec = tween(durationMillis = 140),
+        animationSpec = tween(durationMillis = 160),
+        label = "dock_bg",
+    )
+    val animatedIconTint by animateColorAsState(
+        targetValue = when {
+            isSelected -> Color.Black
+            isDirectlyHovered -> Color.White
+            else -> Color.White.copy(alpha = 0.60f)
+        },
+        animationSpec = tween(durationMillis = 160),
         label = "dock_tint",
     )
-    val scale by animateFloatAsState(
-        targetValue = if (hovered) 1.18f else 1f,
-        animationSpec = tween(durationMillis = 100),
-        label = "dock_scale",
-    )
+
     Box(
-        Modifier
-            .size(36.dp)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-                // Lift hovered icon up slightly (macOS dock bounce feel)
-                translationY = if (hovered) -4f else 0f
-            }
-            .hoverable(inter)
-            .clip(RoundedCornerShape(10.dp))
-            .background(
-                if (isSelected) AppColors.accent.copy(alpha = 0.16f)
-                else Color.Transparent,
-            )
-            .clickable(onClick = onClick),
+        modifier = Modifier
+            .size(38.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            icon,
-            contentDescription = label,
-            tint = animatedTint,
-            modifier = Modifier.size(19.dp),
-        )
-        // Badge
-        if (badgeCount > 0) {
+        // Floating Tooltip above hovered icon
+        if (isDirectlyHovered) {
             Box(
                 modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .offset(x = 2.dp, y = (-2).dp)
-                    .size(14.dp)
-                    .clip(CircleShape)
-                    .background(badgeColor),
-                contentAlignment = Alignment.Center,
+                    .offset(y = (-38).dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color(0xF0121520))
+                    .border(0.5.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(8.dp))
+                    .padding(horizontal = 8.dp, vertical = 3.dp),
+                contentAlignment = Alignment.Center
             ) {
                 Text(
-                    if (badgeCount > 9) "9+" else badgeCount.toString(),
+                    label,
                     color = Color.White,
-                    fontSize = 8.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
                 )
+            }
+        }
+
+        Box(
+            modifier = Modifier
+                .size(38.dp)
+                .graphicsLayer {
+                    scaleX = animScale
+                    scaleY = animScale
+                    translationY = animLiftY
+                }
+                .hoverable(inter)
+                .clip(pillShape)
+                .background(animatedBg)
+                .border(
+                    width = 0.5.dp,
+                    brush = Brush.verticalGradient(
+                        listOf(
+                            if (isSelected) Color.White else if (isDirectlyHovered) Color.White.copy(alpha = 0.35f) else Color.Transparent,
+                            if (isSelected) Color.White.copy(alpha = 0.8f) else if (isDirectlyHovered) Color.White.copy(alpha = 0.10f) else Color.Transparent,
+                        )
+                    ),
+                    shape = pillShape
+                )
+                .clickable(interactionSource = inter, indication = null, onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                icon,
+                contentDescription = label,
+                tint = animatedIconTint,
+                modifier = Modifier.size(18.5.dp),
+            )
+
+            // Badge
+            if (badgeCount > 0) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .offset(x = 2.dp, y = (-2).dp)
+                        .size(14.dp)
+                        .clip(CircleShape)
+                        .background(badgeColor),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        if (badgeCount > 9) "9+" else badgeCount.toString(),
+                        color = Color.White,
+                        fontSize = 8.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
             }
         }
     }
