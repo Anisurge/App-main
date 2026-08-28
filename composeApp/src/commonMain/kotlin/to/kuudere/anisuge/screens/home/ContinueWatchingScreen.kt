@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -80,7 +81,6 @@ fun ContinueWatchingScreen(
     val state by viewModel.uiState.collectAsState()
     val preferDub by AppComponent.settingsStore.defaultLangFlow.collectAsState(initial = false)
     val preferredWatchLang = if (preferDub) "dub" else "sub"
-    val isDesktop = isDesktopPlatform
 
     LaunchedEffect(Unit) {
         viewModel.refreshAllContinueWatching()
@@ -93,236 +93,176 @@ fun ContinueWatchingScreen(
     val heroItem = rawItems.firstOrNull()
     val remainingItems = if (rawItems.size > 1) rawItems.drop(1) else emptyList()
 
-    Scaffold(
-        containerColor = Color(0xFF07080B),
-        topBar = {
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .background(Color(0xFF07080B).copy(alpha = 0.95f))
-                    .padding(
-                        start = if (isDesktop) 36.dp else 16.dp,
-                        end = if (isDesktop) 120.dp else 16.dp,
-                        top = 14.dp,
-                        bottom = 14.dp,
-                    )
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    ) {
-                        IconButton(
-                            onClick = onBack,
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.08f))
-                                .border(1.dp, Color.White.copy(alpha = 0.15f), CircleShape),
-                        ) {
-                            Icon(
-                                Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "Back",
-                                tint = Color.White,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
+    BoxWithConstraints(
+        Modifier
+            .fillMaxSize()
+            .background(Color(0xFF07080B))
+    ) {
+        val isSmall = maxWidth < 720.dp
+        val isWideDesktop = maxWidth >= 960.dp
 
-                        Column {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Text(
-                                    "Continue Watching",
-                                    color = Color.White,
-                                    fontSize = if (isDesktop) 22.sp else 19.sp,
-                                    fontWeight = FontWeight.Bold,
-                                )
-                                if (rawItems.isNotEmpty()) {
-                                    Box(
-                                        Modifier
-                                            .clip(RoundedCornerShape(10.dp))
-                                            .background(Color(0xFFF59E0B).copy(alpha = 0.15f))
-                                            .border(0.5.dp, Color(0xFFF59E0B).copy(alpha = 0.35f), RoundedCornerShape(10.dp))
-                                            .padding(horizontal = 8.dp, vertical = 2.dp)
-                                    ) {
-                                        Text(
-                                            "${rawItems.size}",
-                                            color = Color(0xFFFBBF24),
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                    }
+        Scaffold(
+            containerColor = Color(0xFF07080B),
+            topBar = {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Color(0xFF07080B).copy(alpha = 0.95f))
+                        .statusBarsPadding()
+                        .padding(
+                            start = if (isWideDesktop) 32.dp else 16.dp,
+                            end = if (isWideDesktop) 96.dp else 16.dp,
+                            top = 10.dp,
+                            bottom = 10.dp,
+                        ),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.08f))
+                            .border(1.dp, Color.White.copy(alpha = 0.14f), CircleShape),
+                    ) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Back",
+                            tint = Color.White,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+
+                    Spacer(Modifier.width(12.dp))
+
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                "Continue Watching",
+                                color = Color.White,
+                                fontSize = if (isWideDesktop) 21.sp else 18.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            if (rawItems.isNotEmpty()) {
+                                Box(
+                                    Modifier
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .background(Color(0xFFF59E0B).copy(alpha = 0.18f))
+                                        .padding(horizontal = 6.dp, vertical = 1.5.dp)
+                                ) {
+                                    Text(
+                                        "${rawItems.size}",
+                                        color = Color(0xFFFBBF24),
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
                                 }
                             }
-                            Text(
-                                "Pick up right where you left off",
-                                color = Color(0xFF94A3B8),
-                                fontSize = 12.5.sp,
-                            )
                         }
+                        Text(
+                            "Pick up right where you left off",
+                            color = Color(0xFF94A3B8),
+                            fontSize = 11.5.sp,
+                            maxLines = 1,
+                        )
                     }
+
+                    Spacer(Modifier.width(8.dp))
 
                     IconButton(
                         onClick = { viewModel.refreshAllContinueWatching() },
                         modifier = Modifier
-                            .size(38.dp)
+                            .size(36.dp)
                             .clip(CircleShape)
                             .background(Color.White.copy(alpha = 0.06f))
-                            .border(1.dp, Color.White.copy(alpha = 0.10f), CircleShape),
+                            .border(0.5.dp, Color.White.copy(alpha = 0.12f), CircleShape),
                     ) {
                         Icon(
                             Icons.Default.Refresh,
                             contentDescription = "Refresh",
                             tint = Color(0xFF94A3B8),
-                            modifier = Modifier.size(17.dp),
+                            modifier = Modifier.size(16.dp),
                         )
                     }
                 }
             }
-        }
-    ) { paddingValues ->
-        BoxWithConstraints(
-            Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-        ) {
-            val isSmall = maxWidth < 720.dp
-
-            when {
-                state.isLoading && rawItems.isEmpty() -> {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = Color(0xFFF59E0B), strokeWidth = 2.5.dp)
-                    }
-                }
-
-                rawItems.isEmpty() -> {
-                    Box(
-                        Modifier
-                            .fillMaxSize()
-                            .padding(24.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(14.dp),
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(24.dp))
-                                .background(Color(0xFF10121A))
-                                .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(24.dp))
-                                .padding(horizontal = 36.dp, vertical = 44.dp)
-                        ) {
-                            Box(
-                                Modifier
-                                    .size(68.dp)
-                                    .clip(CircleShape)
-                                    .background(Color(0xFFF59E0B).copy(alpha = 0.12f))
-                                    .border(1.dp, Color(0xFFF59E0B).copy(alpha = 0.30f), CircleShape),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    Icons.Default.PlayCircleFilled,
-                                    contentDescription = null,
-                                    tint = Color(0xFFF59E0B),
-                                    modifier = Modifier.size(34.dp)
-                                )
-                            }
-                            Text(
-                                "No anime in progress",
-                                color = Color.White,
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                "Episodes you start watching will appear here\nso you can easily jump right back into the action.",
-                                color = Color(0xFF94A3B8),
-                                fontSize = 13.sp,
-                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                            )
+        ) { paddingValues ->
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues)
+            ) {
+                when {
+                    state.isLoading && rawItems.isEmpty() -> {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(color = Color(0xFFF59E0B), strokeWidth = 2.5.dp)
                         }
                     }
-                }
 
-                // Mobile Layout: Featured Hero + Compact Horizontal List Cards
-                isSmall -> {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 90.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        if (heroItem != null) {
-                            item(key = "hero_continue") {
-                                FeaturedContinueHeroCard(
-                                    item = heroItem,
-                                    isSmall = true,
-                                    onDelete = { viewModel.removeContinueItem(heroItem) },
-                                    onClick = {
-                                        onWatchClick(
-                                            heroItem.effectiveAnimeId.ifBlank { heroItem.animeId },
-                                            heroItem.language?.takeIf { it.equals("sub", true) || it.equals("dub", true) }
-                                                ?: preferredWatchLang,
-                                            heroItem.displayEpisode.coerceAtLeast(1),
-                                            heroItem.server,
-                                            heroItem.progress,
-                                        )
-                                    }
-                                )
-                            }
-                        }
-
-                        if (remainingItems.isNotEmpty()) {
-                            item(key = "more_header") {
-                                Text(
-                                    "RECENTLY WATCHED",
-                                    color = Color(0xFF94A3B8),
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 1.sp,
-                                    modifier = Modifier.padding(top = 8.dp, bottom = 2.dp, start = 4.dp)
-                                )
-                            }
-                            items(remainingItems, key = { "${it.effectiveAnimeId}:${it.displayEpisode}:${it.server.orEmpty()}" }) { item ->
-                                MobileContinueWatchingListCard(
-                                    item = item,
-                                    onDelete = { viewModel.removeContinueItem(item) },
-                                    onClick = {
-                                        onWatchClick(
-                                            item.effectiveAnimeId.ifBlank { item.animeId },
-                                            item.language?.takeIf { it.equals("sub", true) || it.equals("dub", true) }
-                                                ?: preferredWatchLang,
-                                            item.displayEpisode.coerceAtLeast(1),
-                                            item.server,
-                                            item.progress,
-                                        )
-                                    }
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // Desktop / Tablet Layout: Centered Showcase with Hero + 3-Column Cinematic Cards
-                else -> {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                        LazyVerticalGrid(
-                            columns = GridCells.Adaptive(minSize = 340.dp),
-                            modifier = Modifier
+                    rawItems.isEmpty() -> {
+                        Box(
+                            Modifier
                                 .fillMaxSize()
-                                .widthIn(max = 1440.dp),
-                            contentPadding = PaddingValues(start = 36.dp, end = 36.dp, top = 8.dp, bottom = 90.dp),
-                            horizontalArrangement = Arrangement.spacedBy(20.dp),
-                            verticalArrangement = Arrangement.spacedBy(20.dp)
+                                .padding(24.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(14.dp),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(24.dp))
+                                    .background(Color(0xFF10121A))
+                                    .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(24.dp))
+                                    .padding(horizontal = 36.dp, vertical = 44.dp)
+                            ) {
+                                Box(
+                                    Modifier
+                                        .size(68.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(0xFFF59E0B).copy(alpha = 0.12f))
+                                        .border(1.dp, Color(0xFFF59E0B).copy(alpha = 0.30f), CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        Icons.Default.PlayCircleFilled,
+                                        contentDescription = null,
+                                        tint = Color(0xFFF59E0B),
+                                        modifier = Modifier.size(34.dp)
+                                    )
+                                }
+                                Text(
+                                    "No anime in progress",
+                                    color = Color.White,
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    "Episodes you start watching will appear here\nso you can easily jump right back into the action.",
+                                    color = Color(0xFF94A3B8),
+                                    fontSize = 13.sp,
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                )
+                            }
+                        }
+                    }
+
+                    // Mobile Layout: Featured Hero + Compact Sleek List Cards
+                    isSmall -> {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 90.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             if (heroItem != null) {
-                                item(span = { GridItemSpan(maxLineSpan) }, key = "desktop_hero") {
+                                item(key = "hero_continue") {
                                     FeaturedContinueHeroCard(
                                         item = heroItem,
-                                        isSmall = false,
+                                        isSmall = true,
                                         onDelete = { viewModel.removeContinueItem(heroItem) },
                                         onClick = {
                                             onWatchClick(
@@ -339,18 +279,18 @@ fun ContinueWatchingScreen(
                             }
 
                             if (remainingItems.isNotEmpty()) {
-                                item(span = { GridItemSpan(maxLineSpan) }, key = "desktop_shelf_header") {
+                                item(key = "more_header") {
                                     Text(
-                                        "MORE IN PROGRESS",
-                                        color = Color(0xFF94A3B8),
-                                        fontSize = 11.5.sp,
+                                        "RECENTLY WATCHED",
+                                        color = Color(0xFF64748B),
+                                        fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
                                         letterSpacing = 1.sp,
-                                        modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
+                                        modifier = Modifier.padding(top = 8.dp, bottom = 2.dp, start = 2.dp)
                                     )
                                 }
                                 items(remainingItems, key = { "${it.effectiveAnimeId}:${it.displayEpisode}:${it.server.orEmpty()}" }) { item ->
-                                    DesktopCinematicContinueCard(
+                                    MobileContinueWatchingListCard(
                                         item = item,
                                         onDelete = { viewModel.removeContinueItem(item) },
                                         onClick = {
@@ -364,6 +304,70 @@ fun ContinueWatchingScreen(
                                             )
                                         }
                                     )
+                                }
+                            }
+                        }
+                    }
+
+                    // Desktop / Tablet Layout: Centered Showcase with Hero + 3-Column Cinematic Cards
+                    else -> {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                            LazyVerticalGrid(
+                                columns = GridCells.Adaptive(minSize = 340.dp),
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .widthIn(max = 1440.dp),
+                                contentPadding = PaddingValues(start = 32.dp, end = 32.dp, top = 8.dp, bottom = 90.dp),
+                                horizontalArrangement = Arrangement.spacedBy(20.dp),
+                                verticalArrangement = Arrangement.spacedBy(20.dp)
+                            ) {
+                                if (heroItem != null) {
+                                    item(span = { GridItemSpan(maxLineSpan) }, key = "desktop_hero") {
+                                        FeaturedContinueHeroCard(
+                                            item = heroItem,
+                                            isSmall = false,
+                                            onDelete = { viewModel.removeContinueItem(heroItem) },
+                                            onClick = {
+                                                onWatchClick(
+                                                    heroItem.effectiveAnimeId.ifBlank { heroItem.animeId },
+                                                    heroItem.language?.takeIf { it.equals("sub", true) || it.equals("dub", true) }
+                                                        ?: preferredWatchLang,
+                                                    heroItem.displayEpisode.coerceAtLeast(1),
+                                                    heroItem.server,
+                                                    heroItem.progress,
+                                                )
+                                            }
+                                        )
+                                    }
+                                }
+
+                                if (remainingItems.isNotEmpty()) {
+                                    item(span = { GridItemSpan(maxLineSpan) }, key = "desktop_shelf_header") {
+                                        Text(
+                                            "MORE IN PROGRESS",
+                                            color = Color(0xFF64748B),
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            letterSpacing = 1.sp,
+                                            modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
+                                        )
+                                    }
+                                    items(remainingItems, key = { "${it.effectiveAnimeId}:${it.displayEpisode}:${it.server.orEmpty()}" }) { item ->
+                                        DesktopCinematicContinueCard(
+                                            item = item,
+                                            onDelete = { viewModel.removeContinueItem(item) },
+                                            onClick = {
+                                                onWatchClick(
+                                                    item.effectiveAnimeId.ifBlank { item.animeId },
+                                                    item.language?.takeIf { it.equals("sub", true) || it.equals("dub", true) }
+                                                        ?: preferredWatchLang,
+                                                    item.displayEpisode.coerceAtLeast(1),
+                                                    item.server,
+                                                    item.progress,
+                                                )
+                                            }
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -395,8 +399,8 @@ private fun FeaturedContinueHeroCard(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(if (isSmall) 180.dp else 230.dp)
-            .clip(RoundedCornerShape(20.dp))
+            .height(if (isSmall) 175.dp else 230.dp)
+            .clip(RoundedCornerShape(18.dp))
             .background(Color(0xFF10121A))
             .border(
                 BorderStroke(
@@ -408,7 +412,7 @@ private fun FeaturedContinueHeroCard(
                         )
                     )
                 ),
-                RoundedCornerShape(20.dp)
+                RoundedCornerShape(18.dp)
             )
             .hoverable(inter)
             .clickable(interactionSource = inter, indication = null, onClick = onClick)
@@ -428,7 +432,7 @@ private fun FeaturedContinueHeroCard(
                 .background(
                     Brush.horizontalGradient(
                         listOf(
-                            Color.Black.copy(alpha = 0.88f),
+                            Color.Black.copy(alpha = 0.90f),
                             Color.Black.copy(alpha = 0.65f),
                             Color.Black.copy(alpha = 0.35f),
                         )
@@ -454,8 +458,8 @@ private fun FeaturedContinueHeroCard(
             onClick = onDelete,
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .padding(10.dp)
-                .size(32.dp)
+                .padding(8.dp)
+                .size(28.dp)
                 .clip(CircleShape)
                 .background(Color.Black.copy(alpha = 0.60f))
                 .border(0.5.dp, Color.White.copy(alpha = 0.15f), CircleShape)
@@ -463,8 +467,8 @@ private fun FeaturedContinueHeroCard(
             Icon(
                 Icons.Default.Close,
                 contentDescription = "Remove",
-                tint = Color.White.copy(alpha = 0.85f),
-                modifier = Modifier.size(15.dp)
+                tint = Color.White.copy(alpha = 0.80f),
+                modifier = Modifier.size(14.dp)
             )
         }
 
@@ -472,57 +476,55 @@ private fun FeaturedContinueHeroCard(
         Column(
             Modifier
                 .fillMaxSize()
-                .padding(if (isSmall) 16.dp else 24.dp),
+                .padding(if (isSmall) 14.dp else 24.dp),
             verticalArrangement = Arrangement.Bottom
         ) {
             Text(
                 "LATEST PROGRESS",
                 color = Color(0xFFF59E0B),
-                fontSize = 11.sp,
+                fontSize = 10.5.sp,
                 fontWeight = FontWeight.Bold,
-                letterSpacing = 1.2.sp
+                letterSpacing = 1.sp
             )
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(3.dp))
             Text(
                 item.displayTitle,
                 color = Color.White,
-                fontSize = if (isSmall) 18.sp else 24.sp,
+                fontSize = if (isSmall) 17.sp else 24.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(2.dp))
             Text(
                 "Episode $ep · $pct% watched" + if (remainingText.isNotBlank()) " · $remainingText" else "",
                 color = Color(0xFFCBD5E1),
-                fontSize = if (isSmall) 12.sp else 13.sp,
+                fontSize = if (isSmall) 11.5.sp else 13.sp,
             )
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(10.dp))
 
             // Action Row
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Button(
-                    onClick = onClick,
-                    shape = RoundedCornerShape(20.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFFF59E0B),
-                        contentColor = Color.Black,
-                    ),
-                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 0.dp),
-                    modifier = Modifier.height(36.dp)
+            Button(
+                onClick = onClick,
+                shape = RoundedCornerShape(18.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color(0xFFF59E0B),
+                    contentColor = Color.Black,
+                ),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
+                modifier = Modifier.height(34.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Icon(Icons.Default.PlayArrow, contentDescription = null, tint = Color.Black, modifier = Modifier.size(16.dp))
-                        Text(
-                            "Resume Episode $ep",
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.Black
-                        )
-                    }
+                    Icon(Icons.Default.PlayArrow, contentDescription = null, tint = Color.Black, modifier = Modifier.size(15.dp))
+                    Text(
+                        "Resume Episode $ep",
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.Black
+                    )
                 }
             }
         }
@@ -532,7 +534,7 @@ private fun FeaturedContinueHeroCard(
             Modifier
                 .align(Alignment.BottomStart)
                 .fillMaxWidth()
-                .height(4.dp)
+                .height(3.5.dp)
                 .background(Color.White.copy(alpha = 0.20f))
         ) {
             Box(
@@ -567,23 +569,23 @@ private fun MobileContinueWatchingListCard(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(12.dp))
             .background(Color(0xFF10121A))
-            .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(14.dp))
+            .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(12.dp))
             .clickable(onClick = onClick)
-            .padding(10.dp)
+            .padding(8.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             // Left 16:9 Thumbnail
             Box(
                 Modifier
-                    .width(120.dp)
-                    .height(68.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .width(108.dp)
+                    .height(61.dp)
+                    .clip(RoundedCornerShape(8.dp))
                     .background(Color(0xFF1A1D27))
             ) {
                 AsyncImage(
@@ -600,31 +602,13 @@ private fun MobileContinueWatchingListCard(
                         .background(
                             Brush.verticalGradient(
                                 listOf(
-                                    Color.Black.copy(alpha = 0.40f),
+                                    Color.Black.copy(alpha = 0.30f),
                                     Color.Transparent,
                                     Color.Black.copy(alpha = 0.70f),
                                 )
                             )
                         )
                 )
-
-                // Center mini play button
-                Box(
-                    Modifier
-                        .align(Alignment.Center)
-                        .size(28.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xCC10121A))
-                        .border(1.dp, Color.White.copy(alpha = 0.40f), CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        Icons.Default.PlayArrow,
-                        contentDescription = "Play",
-                        tint = Color.White,
-                        modifier = Modifier.size(16.dp).offset(x = 0.5.dp)
-                    )
-                }
 
                 // Top-left EP pill
                 Box(
@@ -634,9 +618,9 @@ private fun MobileContinueWatchingListCard(
                         .clip(RoundedCornerShape(4.dp))
                         .background(Color(0xCC10121A))
                         .border(0.5.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(4.dp))
-                        .padding(horizontal = 5.dp, vertical = 1.5.dp)
+                        .padding(horizontal = 4.5.dp, vertical = 1.dp)
                 ) {
-                    Text("EP $ep", color = Color.White, fontSize = 9.5.sp, fontWeight = FontWeight.Bold)
+                    Text("EP $ep", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                 }
 
                 // Bottom amber progress track
@@ -660,63 +644,59 @@ private fun MobileContinueWatchingListCard(
                 }
             }
 
-            // Middle Column: Title, Episode & Progress
+            // Right details column
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
-                Text(
-                    item.displayTitle,
-                    color = Color.White,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        item.displayTitle,
+                        color = Color.White,
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+
+                    Spacer(Modifier.width(4.dp))
+
+                    // Minimal subtle delete icon
+                    Box(
+                        modifier = Modifier
+                            .size(20.dp)
+                            .clip(CircleShape)
+                            .clickable(onClick = onDelete),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            Icons.Default.Close,
+                            contentDescription = "Remove",
+                            tint = Color(0xFF64748B),
+                            modifier = Modifier.size(13.dp)
+                        )
+                    }
+                }
 
                 Text(
                     "Episode $ep · $pct% watched",
                     color = Color(0xFF94A3B8),
-                    fontSize = 12.sp,
+                    fontSize = 11.5.sp,
                 )
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    if (item.duration > 0) {
-                        Text(
-                            "${formatDuration(item.progress)} / ${formatDuration(item.duration)}",
-                            color = Color(0xFFFBBF24),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium,
-                        )
-                    }
-                    if (remainingText.isNotBlank()) {
-                        Text(
-                            "($remainingText)",
-                            color = Color(0xFF64748B),
-                            fontSize = 11.sp,
-                        )
-                    }
+                if (remainingText.isNotBlank()) {
+                    Text(
+                        remainingText,
+                        color = Color(0xFFFBBF24),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
                 }
-            }
-
-            // Right: Delete/Remove button
-            IconButton(
-                onClick = onDelete,
-                modifier = Modifier
-                    .size(32.dp)
-                    .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.05f))
-                    .border(0.5.dp, Color.White.copy(alpha = 0.10f), CircleShape)
-            ) {
-                Icon(
-                    Icons.Default.Close,
-                    contentDescription = "Remove",
-                    tint = Color(0xFF94A3B8),
-                    modifier = Modifier.size(15.dp)
-                )
             }
         }
     }
