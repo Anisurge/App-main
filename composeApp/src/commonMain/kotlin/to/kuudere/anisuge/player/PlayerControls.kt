@@ -132,11 +132,11 @@ fun PlayerControls(
     modifier: Modifier = Modifier,
 ) {
     // Desktop: slightly longer idle before chrome hides so the bottom bar is usable.
-    // TV lean: longer still. Phone/tablet: snappy 1.5s.
+    // TV lean: longer still. Touch HUD follows the three-second player convention.
     val hideDelayMillis = when {
         tvSimple -> 4000L
         com.r3ap3redit.anisurgex.platform.isDesktopPlatform -> 3500L
-        else -> 1500L
+        else -> 3000L
     }
     val simple = tvSimple
     val pointerMoveThrottleMillis = 200L
@@ -202,6 +202,15 @@ fun PlayerControls(
 
     val isLoading =
         playerState.isBuffering || (!playerState.isPlaying && playerState.duration <= 0.0) || expectedPosition != null
+    var delayedBufferingVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(playerState.isBuffering) {
+        if (playerState.isBuffering) {
+            delay(400)
+            if (playerState.isBuffering) delayedBufferingVisible = true
+        } else {
+            delayedBufferingVisible = false
+        }
+    }
 
     fun shouldKeepControlsVisible(): Boolean =
         playerState.isLocked || isSeeking || isLoading || keepChromeVisible
@@ -607,7 +616,55 @@ fun PlayerControls(
                                     )
                                 }
 
-                                Spacer(Modifier.weight(1f))
+                                if (title.isNotBlank() || metaLine.isNotBlank()) {
+                                    Column(
+                                        Modifier.padding(start = 12.dp).weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(1.dp),
+                                    ) {
+                                        Text(
+                                            title.ifBlank { metaLine },
+                                            color = Color.White,
+                                            fontSize = if (compactControls) 13.sp else 16.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        if (metaLine.isNotBlank() && metaLine != title) {
+                                            Text(
+                                                metaLine,
+                                                color = Color.White.copy(alpha = 0.62f),
+                                                fontSize = if (compactControls) 10.sp else 12.sp,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                    }
+                                } else {
+                                    Spacer(Modifier.weight(1f))
+                                }
+
+                                if (isFullscreen && !simple && pipManager?.isAvailable == true) {
+                                    IconButton(
+                                        onClick = { pipManager?.requestPip?.invoke(16, 9); recordInteraction(forceShow = false) },
+                                        modifier = Modifier.size(38.dp),
+                                    ) {
+                                        Icon(getPictureInPictureIcon(), "Picture in picture", tint = chromeIcon, modifier = Modifier.size(19.dp))
+                                    }
+                                }
+                                if (isFullscreen && !simple && castManager?.isAvailable == true && onCastClick != null) {
+                                    IconButton(
+                                        onClick = { onCastClick(); recordInteraction(forceShow = false) },
+                                        modifier = Modifier.size(38.dp),
+                                    ) {
+                                        Icon(
+                                            if (castSession.isConnected || castSession.isCasting) Icons.Default.CastConnected else Icons.Default.Cast,
+                                            "Cast",
+                                            tint = if (castSession.isConnected || castSession.isCasting) Color(0xFFF59E0B) else chromeIcon,
+                                            modifier = Modifier.size(19.dp),
+                                        )
+                                    }
+                                }
+
 
                                 // Volume: desktop always; phone only when fullscreen (hardware
                                 // keys cover volume in the compact in-page player).
@@ -756,7 +813,7 @@ fun PlayerControls(
                 }
 
                 // Mid-play rebuffer: glass pill (same UX as server failover), not a naked spinner.
-                val showBufferPill = playerState.isBuffering &&
+                val showBufferPill = delayedBufferingVisible &&
                     playerState.hasLoadedMedia &&
                     playerState.duration > 0.5 &&
                     !playerState.isPaused
@@ -1065,7 +1122,7 @@ fun PlayerControls(
                                             )
                                         }
                                     }
-                                    if (castManager?.isAvailable == true && onCastClick != null && !simple) {
+                                    if (!isFullscreen && castManager?.isAvailable == true && onCastClick != null && !simple) {
                                         IconButton(
                                             onClick = {
                                                 onCastClick()
@@ -1089,7 +1146,7 @@ fun PlayerControls(
                                             )
                                         }
                                     }
-                                    if (showFullscreenButton) {
+                                    if (showFullscreenButton && !isFullscreen) {
                                         IconButton(
                                             onClick = {
                                                 onFullscreenToggle()
@@ -1207,7 +1264,7 @@ fun PlayerControls(
                                         if (x1 > x0) drawRect(color, Offset(x0, 0f), Size(x1 - x0, h))
                                     }
                                     drawRoundRect(
-                                        Color.White,
+                                        Color(0xFFF59E0B),
                                         size = Size(w * progress, h),
                                         cornerRadius = corner,
                                     )
@@ -1255,7 +1312,7 @@ fun PlayerControls(
                                     fontWeight = FontWeight.Medium,
                                 )
                                 Text(
-                                    if (duration > 0) "-${formatDuration(remaining)}" else "00:00",
+                                    if (duration > 0) formatDuration(duration) else "00:00",
                                     color = Color.White.copy(alpha = 0.45f),
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Medium,
@@ -1269,7 +1326,7 @@ fun PlayerControls(
                                 horizontalArrangement = Arrangement.spacedBy(if (simple) 12.dp else 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                if (showLibraryActions && !simple) {
+                                if (false && showLibraryActions && !simple) {
                                     OutlinedPlayerChip(
                                         label = "Info",
                                         enabled = !isOffline,

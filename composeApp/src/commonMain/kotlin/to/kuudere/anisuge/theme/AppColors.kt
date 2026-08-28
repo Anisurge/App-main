@@ -61,7 +61,7 @@ object AppColors {
         internal set
     var textDim by mutableStateOf(Color(0xFF6E6E6E))
         internal set
-    var accent by mutableStateOf(Color(0xFFBF80FF))
+    var accent by mutableStateOf(Color(0xFFF59E0B))
         internal set
     var onAccent by mutableStateOf(Color(0xFF000000))
         internal set
@@ -95,8 +95,8 @@ private val LightPalette = AppPalette(
     text = Color(0xFF121316),
     textMuted = Color(0xFF5F636B),
     textDim = Color(0xFF9AA0A8),
-    accent = Color(0xFF7C3AED),
-    onAccent = Color(0xFFFFFFFF),
+    accent = Color(0xFFF59E0B),
+    onAccent = Color(0xFF000000),
     error = Color(0xFFD32F2F),
 )
 
@@ -109,7 +109,7 @@ private val DefaultDarkPalette = AppPalette(
     text = Color(0xFFFFFFFF),
     textMuted = Color(0xFF9E9E9E),
     textDim = Color(0xFF6E6E6E),
-    accent = Color(0xFFBF80FF),
+    accent = Color(0xFFF59E0B),
     onAccent = Color(0xFF000000),
     error = Color(0xFFFF6B6B),
 )

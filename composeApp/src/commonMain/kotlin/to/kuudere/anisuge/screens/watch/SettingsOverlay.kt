@@ -61,7 +61,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 
 enum class SettingsMenuPage {
-    MAIN, SERVER, QUALITY, AUDIO, SUBTITLES, SPEED, SCALE, WATCHLIST, AUTOPLAY,
+    MAIN, MORE, SERVER, QUALITY, AUDIO, SUBTITLES, SPEED, SCALE, WATCHLIST, AUTOPLAY,
     ENHANCEMENTS, SHADERS, COLOR_PRESETS, VISUAL, ADVANCED,
     UTILITIES, AV_SYNC, SUBTITLE_STYLE, SLEEP_TIMER, SEEK_DURATION
 }
@@ -154,7 +154,12 @@ fun SettingsOverlay(
         targetValue = if (isSubtitleSizeDragging && currentPage == SettingsMenuPage.SUBTITLES) 0.22f else 1f,
         animationSpec = tween(durationMillis = 150)
     )
-    val sheetShape = RoundedCornerShape(20.dp)
+    val isLandscapeDrawer = uiState.isFullscreen || isDesktopPlatform
+    val sheetShape = if (isLandscapeDrawer) {
+        RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp, topEnd = 0.dp, bottomEnd = 0.dp)
+    } else {
+        RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
+    }
 
     Box(
         modifier = Modifier
@@ -165,7 +170,7 @@ fun SettingsOverlay(
                 indication = null,
                 onClick = onDismiss
             ),
-        contentAlignment = Alignment.Center
+        contentAlignment = if (isLandscapeDrawer) Alignment.CenterEnd else Alignment.BottomCenter
     ) {
         pendingHeavyShader?.let { preset ->
             AlertDialog(
@@ -187,12 +192,25 @@ fun SettingsOverlay(
         }
         Box(
             modifier = Modifier
-                .padding(horizontal = 20.dp)
-                .widthIn(max = 380.dp)
-                .fillMaxWidth()
+                .then(
+                    if (isLandscapeDrawer) {
+                        Modifier
+                            .fillMaxHeight()
+                            .widthIn(max = 420.dp)
+                            .fillMaxWidth(0.38f)
+                    } else {
+                        Modifier
+                            .widthIn(max = 560.dp)
+                            .fillMaxWidth()
+                    }
+                )
                 .graphicsLayer { alpha = panelAlpha }
                 .clip(sheetShape)
-                .background(SettingsPanelSolid)
+                .background(
+                    androidx.compose.ui.graphics.Brush.verticalGradient(
+                        listOf(Color(0xF520242A), Color(0xFA111318))
+                    )
+                )
                 .border(0.5.dp, SettingsHairline, sheetShape)
                 .clickable(enabled = false, onClick = {}) // block touch propagation
                 .windowInsetsPadding(WindowInsets.safeDrawing)
@@ -231,6 +249,16 @@ fun SettingsOverlay(
             ) { page ->
                 when (page) {
                     SettingsMenuPage.MAIN -> {
+                        MizukiSettingsMainPage(
+                            uiState = uiState,
+                            selectedSubtitleTrack = selectedSubtitleTrack,
+                            subtitleTracks = subtitleTracks,
+                            firstFocus = pageFirstFocus,
+                            onNavigate = { currentPage = it },
+                            onAutoPlayToggle = onAutoPlayToggle,
+                            onDismiss = onDismiss,
+                        )
+                        if (false) {
                         Column(modifier = Modifier.fillMaxWidth()) {
                             // Grabber + close
                             Row(
@@ -510,6 +538,62 @@ fun SettingsOverlay(
                                 }
 
                                 Spacer(Modifier.height(4.dp))
+                            }
+                        }
+                        }
+                    }
+
+                    SettingsMenuPage.MORE -> {
+                        Column(Modifier.fillMaxWidth()) {
+                            SubMenuHeader("More Settings", { currentPage = SettingsMenuPage.MAIN }, onDismiss, headerBackFocus)
+                            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 8.dp)) {
+                                if (servers.isNotEmpty()) {
+                                    SettingsMenuItem(
+                                        icon = { Icon(getServerIcon(), null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
+                                        title = "Source",
+                                        subtitle = if (uiState.autoServerMode) "Auto" else "Manual",
+                                        focusRequester = pageFirstFocus,
+                                        onClick = { currentPage = SettingsMenuPage.SERVER },
+                                    )
+                                }
+                                if (audioTracks.isNotEmpty()) {
+                                    SettingsMenuItem(
+                                        icon = { Icon(getLanguagesIcon(), null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
+                                        title = "Audio",
+                                        subtitle = audioTracks.firstOrNull { it.first == selectedAudioTrack }?.second ?: "Default",
+                                        onClick = { currentPage = SettingsMenuPage.AUDIO },
+                                    )
+                                }
+                                onPlayExternal?.let { launch ->
+                                    SettingsMenuItem(
+                                        icon = { Icon(Icons.Default.OpenInNew, null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
+                                        title = "Open in external player",
+                                        subtitle = "Use an installed player",
+                                        onClick = { launch(); onDismiss() },
+                                    )
+                                }
+                                if (enhancementsSupported) {
+                                    SettingsMenuItem(
+                                        icon = { Icon(Icons.Default.AutoFixHigh, null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
+                                        title = "Enhancements",
+                                        subtitle = ShaderPreset.fromId(uiState.playerEnhancements.shaderPreset).label,
+                                        onClick = { currentPage = SettingsMenuPage.ENHANCEMENTS },
+                                    )
+                                }
+                                SettingsMenuItem(
+                                    icon = { Icon(Icons.Default.Timer, null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
+                                    title = "Seek interval",
+                                    subtitle = "${uiState.playerUtilities.doubleTapSeekSeconds} seconds",
+                                    onClick = { currentPage = SettingsMenuPage.SEEK_DURATION },
+                                )
+                                if (servers.isNotEmpty() && uiState.episodeData != null) {
+                                    SettingsMenuItem(
+                                        icon = { Icon(getBookmarkIcon(uiState.episodeData.folder != null), null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
+                                        title = "Watchlist",
+                                        subtitle = uiState.episodeData.folder ?: "Not in list",
+                                        onClick = { currentPage = SettingsMenuPage.WATCHLIST },
+                                    )
+                                }
                             }
                         }
                     }
@@ -1428,6 +1512,90 @@ fun SettingsOverlay(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun MizukiSettingsMainPage(
+    uiState: WatchUiState,
+    selectedSubtitleTrack: Int?,
+    subtitleTracks: List<Pair<Int, String>>,
+    firstFocus: FocusRequester,
+    onNavigate: (SettingsMenuPage) -> Unit,
+    onAutoPlayToggle: (Boolean) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val captionLabel = when {
+        uiState.subtitlesDisabled -> "Off"
+        uiState.currentSubtitleUrl != null -> uiState.availableSubtitles
+            .firstOrNull { it.url == uiState.currentSubtitleUrl }
+            ?.let { it.title ?: it.resolvedLang }
+            ?: "On"
+        selectedSubtitleTrack != null -> subtitleTracks.firstOrNull { it.first == selectedSubtitleTrack }?.second ?: "On"
+        else -> "Off"
+    }
+    Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 18.dp, end = 8.dp, top = 8.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("Settings", color = SettingsLabel, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                Text("Episode ${uiState.currentEpisodeNumber}", color = SettingsSecondary, fontSize = 12.sp)
+            }
+            IconButton(onClick = onDismiss, modifier = Modifier.size(44.dp)) {
+                Icon(Icons.Default.Close, "Close settings", tint = SettingsLabel)
+            }
+        }
+        SettingsMenuItem(
+            icon = { Icon(getSignalIcon(), null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
+            title = "Quality",
+            subtitle = "Auto · ${uiState.currentQuality.ifBlank { "Best" }}",
+            focusRequester = firstFocus,
+            onClick = { onNavigate(SettingsMenuPage.QUALITY) },
+        )
+        SettingsMenuItem(
+            icon = { Icon(getGaugeIcon(), null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
+            title = "Speed",
+            subtitle = if (uiState.playbackSpeed == 1.0) "1×" else "${uiState.playbackSpeed}×",
+            onClick = { onNavigate(SettingsMenuPage.SPEED) },
+        )
+        SettingsMenuItem(
+            icon = { Icon(getClosedCaptionIcon(), null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
+            title = "Captions",
+            subtitle = captionLabel,
+            onClick = { onNavigate(SettingsMenuPage.SUBTITLES) },
+        )
+        SettingsMenuItem(
+            icon = { Icon(Icons.Default.AspectRatio, null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
+            title = "Screen",
+            subtitle = when (uiState.videoScaleMode) { "Zoom" -> "Fill"; "Stretch" -> "Stretch"; else -> "Fit" },
+            onClick = { onNavigate(SettingsMenuPage.SCALE) },
+        )
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 22.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Default.PlayCircleFilled, null, tint = SettingsIcon, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(14.dp))
+            Text("Autoplay", color = SettingsLabel, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+            Switch(
+                checked = uiState.autoPlay,
+                onCheckedChange = onAutoPlayToggle,
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = Color.Black,
+                    checkedTrackColor = Color(0xFFF59E0B),
+                    uncheckedThumbColor = Color.White,
+                    uncheckedTrackColor = Color.White.copy(alpha = 0.16f),
+                ),
+            )
+        }
+        SettingsMenuItem(
+            icon = { Icon(Icons.Default.MoreHoriz, null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
+            title = "More Settings",
+            subtitle = "Source, enhancements, watchlist",
+            onClick = { onNavigate(SettingsMenuPage.MORE) },
+        )
     }
 }
 

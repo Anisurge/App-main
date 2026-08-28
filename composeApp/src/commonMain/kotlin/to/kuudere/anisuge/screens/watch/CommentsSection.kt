@@ -436,15 +436,14 @@ fun CommentsSection(
             .background(Color.Transparent),
     ) {
         // ── Header ───────────────────────────────────────────────────────────
-        Row(
+        Column(
             Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(
-                Modifier.weight(1f),
+                Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -469,14 +468,26 @@ fun CommentsSection(
                         fontWeight = FontWeight.Bold,
                     )
                 }
+                Spacer(Modifier.weight(1f))
+                Box(
+                    Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.06f))
+                        .border(1.dp, Color.White.copy(alpha = 0.10f), CircleShape)
+                        .clickable(onClick = onClose),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.Default.Close, "Close", tint = TextSec, modifier = Modifier.size(19.dp))
+                }
             }
 
-            // Segmented sort chips
             Row(
                 Modifier
-                    .clip(RoundedCornerShape(999.dp))
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
                     .background(Color.White.copy(alpha = 0.05f))
-                    .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(999.dp))
+                    .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(14.dp))
                     .padding(3.dp),
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
@@ -484,38 +495,28 @@ fun CommentsSection(
                     val active = sortBy == key
                     Box(
                         Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(if (active) Color.White.copy(alpha = 0.12f) else Color.Transparent)
+                            .weight(1f)
+                            .heightIn(min = 40.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(if (active) Color.White.copy(alpha = 0.14f) else Color.Transparent)
+                            .border(
+                                if (active) 1.dp else 0.dp,
+                                if (active) Color.White.copy(alpha = 0.22f) else Color.Transparent,
+                                RoundedCornerShape(12.dp),
+                            )
                             .clickable(enabled = !isLoading || comments.isNotEmpty()) {
                                 if (sortBy != key) sortBy = key
-                            }
-                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                            },
+                        contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             label,
                             color = if (active) TextPrimary else TextMuted,
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
                             fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
                         )
                     }
                 }
-            }
-
-            Box(
-                Modifier
-                    .size(32.dp)
-                    .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.06f))
-                    .border(1.dp, Color.White.copy(alpha = 0.08f), CircleShape)
-                    .clickable(onClick = onClose),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    Icons.Default.Close,
-                    contentDescription = "Close",
-                    tint = TextMuted,
-                    modifier = Modifier.size(16.dp),
-                )
             }
         }
 

@@ -1488,6 +1488,7 @@ private fun AndroidWatchPageLayout(
     val hasDubServers = dubServers.isNotEmpty()
     val currentServerIsMegaplay = uiState.currentServer.equals("megaplay", ignoreCase = true) ||
             uiState.currentServer.equals("megaplay-dub", ignoreCase = true)
+    val shareAnimeTitle = uiState.episodeData?.title?.resolveDisplayTitle().orEmpty()
 
     if (showMegaplayReportDialog) {
         AlertDialog(
@@ -1570,17 +1571,6 @@ private fun AndroidWatchPageLayout(
                 }
 
                 if (!uiState.isFullscreen && !useLandscapeTabs && uiState.offlinePath == null) {
-                    if (uiState.visibleServers.isNotEmpty()) {
-                        InlineServerSelector(
-                            servers = uiState.visibleServers,
-                            currentServerId = uiState.currentServer,
-                            autoServerMode = uiState.autoServerMode,
-                            currentLang = activeWatchLang,
-                            onLangChange = { viewModel.switchAudioLang(it) },
-                            onServerSelected = { serverId -> viewModel.switchServer(serverId) },
-                        )
-                    }
-
                     EpisodeListContent(
                         uiState = uiState,
                         viewModel = viewModel,
@@ -1598,6 +1588,18 @@ private fun AndroidWatchPageLayout(
                         currentLang = activeWatchLang,
                         onLangChange = { viewModel.switchAudioLang(it) },
                         showLangSelector = hasDubServers,
+                        showPortraitOverview = true,
+                        onSourceClick = { viewModel.toggleSettingsOverlay(SettingsMenuPage.SERVER) },
+                        onQualityClick = { viewModel.toggleSettingsOverlay(SettingsMenuPage.QUALITY) },
+                        onAudioClick = { viewModel.toggleSettingsOverlay(SettingsMenuPage.AUDIO) },
+                        onMoreClick = { viewModel.toggleSettingsOverlay() },
+                        onShareClick = {
+                            com.r3ap3redit.anisurgex.platform.shareText(
+                                text = "$shareAnimeTitle · Episode ${uiState.currentEpisodeNumber}\nhttps://anisurge.lol",
+                                title = "Share episode",
+                            )
+                        },
+                        onSaveClick = { viewModel.toggleSettingsOverlay(SettingsMenuPage.WATCHLIST) },
                     )
                 }
             }
@@ -1609,17 +1611,6 @@ private fun AndroidWatchPageLayout(
                         .fillMaxHeight()
                         .background(AppColors.background)
                 ) {
-                    if (uiState.visibleServers.isNotEmpty()) {
-                        InlineServerSelector(
-                            servers = uiState.visibleServers,
-                            currentServerId = uiState.currentServer,
-                            autoServerMode = uiState.autoServerMode,
-                            currentLang = activeWatchLang,
-                            onLangChange = { viewModel.switchAudioLang(it) },
-                            onServerSelected = { serverId -> viewModel.switchServer(serverId) },
-                        )
-                    }
-
                     EpisodeListContent(
                         uiState = uiState,
                         viewModel = viewModel,
@@ -1637,6 +1628,7 @@ private fun AndroidWatchPageLayout(
                         currentLang = activeWatchLang,
                         onLangChange = { viewModel.switchAudioLang(it) },
                         showLangSelector = hasDubServers,
+                        showPortraitOverview = false,
                     )
                 }
             }
@@ -1655,6 +1647,28 @@ private fun AndroidWatchPageLayout(
             isPremiumUser = isPremiumUser,
             onDismiss = { downloadSheetOpen = false },
         )
+
+        val downloadTasks by DownloadManager.tasks.collectAsState()
+        val activeDownload = downloadTasks.firstOrNull {
+            it.animeId == uiState.animeId &&
+                it.episodeNumber == uiState.currentEpisodeNumber &&
+                it.status != "Finished"
+        }
+        if (!uiState.isFullscreen && activeDownload != null) {
+            MizukiDownloadActivityPanel(
+                task = activeDownload,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
+                    .widthIn(max = 520.dp),
+                onPauseResume = {
+                    if (activeDownload.isPaused) DownloadManager.resumeDownload(activeDownload.id)
+                    else DownloadManager.pauseDownload(activeDownload.id)
+                },
+                onCancel = { DownloadManager.cancelDownload(activeDownload.id) },
+            )
+        }
     }
 }
 
@@ -1827,7 +1841,7 @@ private fun WatchCommentsBottomSheet(
             val sheetHeight = if (isDesktopPlatform) {
                 (maxHeight * 0.82f).coerceIn(420.dp, 560.dp)
             } else {
-                (maxHeight * 0.90f).coerceAtMost(640.dp)
+                (maxHeight * 0.72f).coerceAtLeast(420.dp)
             }
             val sheetWidth = if (isDesktopPlatform) {
                 maxWidth.coerceAtMost(520.dp)
@@ -1839,7 +1853,11 @@ private fun WatchCommentsBottomSheet(
                     .width(sheetWidth)
                     .height(sheetHeight)
                     .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp, bottomStart = if (isDesktopPlatform) 22.dp else 0.dp, bottomEnd = if (isDesktopPlatform) 22.dp else 0.dp))
-                    .background(AppColors.surface.copy(alpha = 0.97f))
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color(0xFF20242A).copy(alpha = 0.96f), Color(0xFF101216).copy(alpha = 0.98f))
+                        )
+                    )
                     .border(
                         BorderStroke(
                             1.dp,
@@ -2095,8 +2113,9 @@ private fun WatchEpisodeDownloadSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = AppColors.surface,
-        dragHandle = { BottomSheetDefaults.DragHandle(color = AppColors.border) },
+        containerColor = MizukiPlayerTokens.Glass,
+        scrimColor = Color.Black.copy(alpha = 0.62f),
+        dragHandle = { BottomSheetDefaults.DragHandle(color = MizukiPlayerTokens.TextTertiary) },
     ) {
         val sheetScroll = rememberScrollState()
         Column(
@@ -2107,123 +2126,56 @@ private fun WatchEpisodeDownloadSheet(
                 .padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Text(
-                text = "Download episode ${uiState.currentEpisodeNumber}",
-                color = Color.White,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
+            MizukiSheetHeader(
+                title = "Download Episode ${uiState.currentEpisodeNumber}",
+                subtitle = displayTitle,
+                icon = Icons.Default.Download,
+                onClose = onDismiss,
             )
             Text(
-                text = displayTitle,
-                color = Color.Gray,
-                fontSize = 13.sp,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
+                "Episode ${uiState.currentEpisodeNumber} · ${audioMode.uppercase()}",
+                color = MizukiPlayerTokens.TextSecondary,
+                fontSize = 12.sp,
             )
 
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(Color.Black.copy(alpha = 0.35f))
-                    .padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+            Text("Quality", color = MizukiPlayerTokens.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            MizukiSegmentedSelector(
+                options = qualityOptions.ifEmpty { listOf(selectedQuality) }.take(4),
+                selected = selectedQuality,
+                onSelected = { selectedQuality = it },
+            )
+
+            Text("Audio", color = MizukiPlayerTokens.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Row(
+                Modifier.fillMaxWidth().mizukiGlass(RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Server: $serverLabel", color = Color.White, fontSize = 13.sp)
-                Text("Audio: ${audioMode.uppercase()}", color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp)
-
-                // Quality selector
-                if (qualityOptions.size > 1) {
-                    Text("Quality", color = Color.Gray, fontSize = 13.sp)
-                    Box {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(AppColors.surfaceVariant)
-                                .clickable { qualityDropdownExpanded = true }
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Text(selectedQuality, color = Color.White, fontSize = 14.sp)
-                            Text("▼", color = AppColors.textMuted, fontSize = 11.sp)
-                        }
-                        DropdownMenu(
-                            expanded = qualityDropdownExpanded,
-                            onDismissRequest = { qualityDropdownExpanded = false },
-                            modifier = Modifier.background(AppColors.surface),
-                        ) {
-                            qualityOptions.forEach { quality ->
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            quality,
-                                            color = if (quality == selectedQuality) AppColors.accent else Color.White,
-                                            fontSize = 14.sp,
-                                        )
-                                    },
-                                    onClick = {
-                                        selectedQuality = quality
-                                        qualityDropdownExpanded = false
-                                    },
-                                )
-                            }
-                        }
-                    }
-                } else {
-                    Text("Quality: $selectedQuality", color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp)
-                }
+                Icon(Icons.Default.GraphicEq, null, tint = MizukiPlayerTokens.TextSecondary)
+                Spacer(Modifier.width(12.dp))
+                Text(if (audioMode == "dub") "English" else "Japanese", color = Color.White, modifier = Modifier.weight(1f))
+                Icon(Icons.Default.CheckCircle, "Selected", tint = MizukiPlayerTokens.Amber)
             }
 
-            if (subtitleOptions.isNotEmpty()) {
-                Text("Subtitles", color = Color.Gray, fontSize = 13.sp)
-                // Cap height so long track lists scroll independently; download CTA stays reachable.
-                val subScroll = rememberScrollState()
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 280.dp)
-                        .verticalScroll(subScroll)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(Color.Black.copy(alpha = 0.2f))
-                        .padding(vertical = 4.dp),
-                    verticalArrangement = Arrangement.spacedBy(0.dp),
-                ) {
-                    subtitleOptions.forEach { label ->
-                        val checked = label in selectedSubtitleLabels
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    selectedSubtitleLabels = if (checked) {
-                                        selectedSubtitleLabels - label
-                                    } else {
-                                        selectedSubtitleLabels + label
-                                    }
-                                }
-                                .padding(horizontal = 4.dp),
-                        ) {
-                            Checkbox(
-                                checked = checked,
-                                onCheckedChange = { selected ->
-                                    selectedSubtitleLabels = if (selected) {
-                                        selectedSubtitleLabels + label
-                                    } else {
-                                        selectedSubtitleLabels - label
-                                    }
-                                },
-                                colors = CheckboxDefaults.colors(
-                                    checkedColor = AppColors.accent,
-                                    uncheckedColor = AppColors.border,
-                                    checkmarkColor = AppColors.onAccent,
-                                ),
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text(label, color = Color.White, fontSize = 14.sp)
-                        }
-                    }
+            Text("Subtitles", color = MizukiPlayerTokens.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            val subtitleSegments = (subtitleOptions.take(2) + "None").distinct()
+            val selectedSubtitle = selectedSubtitleLabels.firstOrNull() ?: "None"
+            MizukiSegmentedSelector(
+                options = subtitleSegments,
+                selected = selectedSubtitle,
+                onSelected = { label ->
+                    selectedSubtitleLabels = if (label == "None") emptySet() else setOf(label)
+                },
+            )
+
+            Row(
+                Modifier.fillMaxWidth().mizukiGlass(RoundedCornerShape(14.dp)).padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Default.Storage, null, tint = MizukiPlayerTokens.TextSecondary)
+                Spacer(Modifier.width(12.dp))
+                Column {
+                    Text("Available offline", color = MizukiPlayerTokens.TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Stored securely on this device", color = MizukiPlayerTokens.TextSecondary, fontSize = 11.sp)
                 }
             }
 
@@ -2253,12 +2205,12 @@ private fun WatchEpisodeDownloadSheet(
                 enabled = stream != null &&
                     uiState.currentServer.isNotBlank() &&
                     !uiState.currentServer.isAutoServer(),
-                modifier = Modifier.fillMaxWidth().height(48.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Color.White),
-                shape = RoundedCornerShape(8.dp),
+                shape = RoundedCornerShape(16.dp),
             ) {
                 Text(
-                    text = "Download ($serverLabel)",
+                    text = "Download episode",
                     color = Color.Black,
                     fontWeight = FontWeight.Bold,
                     fontSize = 15.sp,
@@ -2287,6 +2239,7 @@ private fun resolveWatchStreamQuality(uiState: WatchUiState, quality: String): W
     return WatchDownloadStream(url = resolved.url, headers = resolved.headers)
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun EpisodeListContent(
     uiState: WatchUiState,
@@ -2299,6 +2252,13 @@ private fun EpisodeListContent(
     currentLang: String = "sub",
     onLangChange: ((String) -> Unit)? = null,
     showLangSelector: Boolean = false,
+    showPortraitOverview: Boolean = false,
+    onSourceClick: () -> Unit = {},
+    onQualityClick: () -> Unit = {},
+    onAudioClick: () -> Unit = {},
+    onMoreClick: () -> Unit = {},
+    onShareClick: () -> Unit = {},
+    onSaveClick: () -> Unit = {},
 ) {
     val episodes = uiState.episodeData?.episodes ?: emptyList()
     val totalEpisodes = episodes.size
@@ -2352,12 +2312,8 @@ private fun EpisodeListContent(
         }?.progress
     }
     var hasScrolled by remember { mutableStateOf(false) }
-    var pageDropdownAnchorSize by remember { mutableStateOf(IntSize.Zero) }
-    var pageDropdownAnchorOffset by remember { mutableStateOf(IntOffset.Zero) }
-    var outerBoxOffset by remember { mutableStateOf(IntOffset.Zero) }
     val listState = rememberLazyListState()
-    val density = androidx.compose.ui.platform.LocalDensity.current
-    val headerItemCount = 1
+    val headerItemCount = if (showPortraitOverview) 2 else 1
 
     val visibleEpisodes = remember(episodes, searchQuery, isAscending, currentPageStart) {
         val baseEpisodes = if (searchQuery.isBlank()) {
@@ -2396,10 +2352,7 @@ private fun EpisodeListContent(
         }
     }
 
-    Box(modifier.fillMaxSize().onGloballyPositioned { coordinates ->
-        val pos = coordinates.positionInRoot()
-        outerBoxOffset = IntOffset(pos.x.toInt(), pos.y.toInt())
-    }) {
+    Box(modifier.fillMaxSize()) {
         val compactMobileList = com.r3ap3redit.anisurgex.platform.isAndroidPlatform &&
             !com.r3ap3redit.anisurgex.platform.isAndroidTvPlatform
         LazyColumn(
@@ -2423,6 +2376,22 @@ private fun EpisodeListContent(
                     }
                 }
             } else {
+                if (showPortraitOverview) {
+                    item {
+                        PortraitPlaybackOverview(
+                            uiState = uiState,
+                            currentLang = currentLang,
+                            onSourceClick = onSourceClick,
+                            onQualityClick = onQualityClick,
+                            onAudioClick = onAudioClick,
+                            onMoreClick = onMoreClick,
+                            onCommentsClick = onCommentsClick ?: {},
+                            onShareClick = onShareClick,
+                            onDownloadClick = onDownloadClick ?: {},
+                            onSaveClick = onSaveClick,
+                        )
+                    }
+                }
                 item {
                     EpisodeListHeader(
                         searchQuery = searchQuery,
@@ -2436,23 +2405,18 @@ private fun EpisodeListContent(
                         currentPageStart = currentPageStart,
                         episodesPerPage = episodesPerPage,
                         totalEpisodes = totalEpisodes,
+                        currentEpisodeNumber = uiState.currentEpisodeNumber,
                         visibleCount = visibleEpisodes.size,
                         isPageDropdownExpanded = isPageDropdownExpanded,
                         onPageDropdownClick = { isPageDropdownExpanded = !isPageDropdownExpanded },
-                        onCommentsClick = onCommentsClick,
-                        onPlayExternalClick = onPlayExternalClick,
-                        onDownloadClick = onDownloadClick,
+                        onCommentsClick = null,
+                        onPlayExternalClick = null,
+                        onDownloadClick = null,
                         downloadProgress = downloadButtonProgress,
                         downloadButtonLabel = if (downloadActionLabel == "Download") downloadButtonLabel else downloadActionLabel,
                         reportMessage = uiState.reportSnackbar,
                         onReportMessageDismiss = viewModel::dismissReportSnackbar,
-                        onAnchorPositioned = { size, offset ->
-                            pageDropdownAnchorSize = size
-                            pageDropdownAnchorOffset = IntOffset(
-                                (offset.x - outerBoxOffset.x).toInt(),
-                                (offset.y - outerBoxOffset.y).toInt(),
-                            )
-                        },
+                        onAnchorPositioned = { _, _ -> },
                         currentLang = currentLang,
                         onLangChange = onLangChange,
                         showLangSelector = showLangSelector,
@@ -2488,57 +2452,108 @@ private fun EpisodeListContent(
         }
 
         if (searchQuery.isBlank() && isPageDropdownExpanded && pageGroups.size > 1) {
-            val pageDropdownVisibleItems = 4
-            val pageDropdownItemHeight = 56.dp
-
-            LazyColumn(
-                modifier = Modifier
-                    .zIndex(10f)
-                    .offset {
-                        IntOffset(
-                            x = pageDropdownAnchorOffset.x,
-                            y = pageDropdownAnchorOffset.y + pageDropdownAnchorSize.height + with(density) { 4.dp.roundToPx() },
-                        )
-                    }
-                    .width(with(density) { pageDropdownAnchorSize.width.toDp() })
-                    .heightIn(max = pageDropdownItemHeight * pageDropdownVisibleItems)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(AppColors.surface),
-                verticalArrangement = Arrangement.spacedBy(0.dp),
+            ModalBottomSheet(
+                onDismissRequest = { isPageDropdownExpanded = false },
+                containerColor = MizukiPlayerTokens.Glass,
+                scrimColor = Color.Black.copy(alpha = 0.62f),
+                dragHandle = { BottomSheetDefaults.DragHandle(color = MizukiPlayerTokens.TextTertiary) },
             ) {
-                items(pageGroups, key = { it }) { start ->
-                    val end = (start + episodesPerPage - 1).coerceAtMost(totalEpisodes)
-                    val isSelected = start == currentPageStart
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = pageDropdownItemHeight)
-                            .clickable {
-                                currentPageStart = start
-                                isPageDropdownExpanded = false
-                            }
-                            .padding(horizontal = 16.dp, vertical = 16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 28.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    MizukiSheetHeader(
+                        title = "Jump to episodes",
+                        subtitle = "$totalEpisodes episodes",
+                        onClose = { isPageDropdownExpanded = false },
+                    )
+                    MizukiRangeGrid(
+                        totalEpisodes = totalEpisodes,
+                        selectedStart = currentPageStart,
+                        columns = if (compactMobileList) 2 else 3,
+                        onSelected = { start ->
+                            currentPageStart = start
+                            isPageDropdownExpanded = false
+                        },
+                    )
+                    TextButton(
+                        onClick = { isPageDropdownExpanded = false },
+                        modifier = Modifier.align(Alignment.End).heightIn(min = 44.dp),
                     ) {
-                        Text(
-                            text = "Episodes $start - $end",
-                            color = Color.White,
-                            fontSize = 15.sp,
-                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                        )
-                        if (isSelected) {
-                            Icon(
-                                Icons.Default.Check,
-                                null,
-                                tint = Color.White,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
+                        Text("Cancel", color = MizukiPlayerTokens.TextSecondary)
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun PortraitPlaybackOverview(
+    uiState: WatchUiState,
+    currentLang: String,
+    onSourceClick: () -> Unit,
+    onQualityClick: () -> Unit,
+    onAudioClick: () -> Unit,
+    onMoreClick: () -> Unit,
+    onCommentsClick: () -> Unit,
+    onShareClick: () -> Unit,
+    onDownloadClick: () -> Unit,
+    onSaveClick: () -> Unit,
+) {
+    val episode = uiState.episodeData?.episodes?.firstOrNull { it.number == uiState.currentEpisodeNumber }
+    val title = episode?.title
+        ?: episode?.titles?.filterNotNull()?.firstOrNull()
+        ?: "Episode ${uiState.currentEpisodeNumber}"
+    val durationMinutes = episode?.duration?.takeIf { it > 0 }?.let { kotlin.math.ceil(it / 60.0).toInt() }
+    val sourceLabel = if (uiState.autoServerMode) "Auto" else "Manual"
+    val qualityLabel = uiState.currentQuality.ifBlank { "Auto" }
+    val audioLabel = if (currentLang.equals("dub", true)) "English" else "Japanese"
+
+    Column(
+        Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text(
+                title,
+                color = MizukiPlayerTokens.TextPrimary,
+                fontSize = 20.sp,
+                lineHeight = 25.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                buildString {
+                    append("Episode ${uiState.currentEpisodeNumber} · ${currentLang.uppercase()}")
+                    durationMinutes?.let { append(" · $it min") }
+                },
+                color = MizukiPlayerTokens.TextSecondary,
+                fontSize = 12.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+
+        MizukiQuickDock(
+            actions = listOf(
+                MizukiDockAction("Source", sourceLabel, Icons.Default.Dns, onSourceClick),
+                MizukiDockAction("Quality", qualityLabel, Icons.Default.HighQuality, onQualityClick),
+                MizukiDockAction("Audio", audioLabel, Icons.Default.GraphicEq, onAudioClick),
+                MizukiDockAction("More", "Settings", Icons.Default.MoreHoriz, onMoreClick),
+            ),
+        )
+
+        MizukiActionRow(
+            actions = listOf(
+                MizukiDockAction("Comments", "", Icons.AutoMirrored.Filled.Comment, onCommentsClick) to false,
+                MizukiDockAction("Share", "", Icons.Default.Share, onShareClick) to false,
+                MizukiDockAction("Download", "", Icons.Default.Download, onDownloadClick) to false,
+                MizukiDockAction("Save", "", Icons.Default.BookmarkBorder, onSaveClick) to
+                    (uiState.episodeData?.folder != null),
+            ),
+        )
     }
 }
 
@@ -2552,6 +2567,7 @@ private fun EpisodeListHeader(
     currentPageStart: Int,
     episodesPerPage: Int,
     totalEpisodes: Int,
+    currentEpisodeNumber: Int,
     visibleCount: Int,
     isPageDropdownExpanded: Boolean,
     onPageDropdownClick: () -> Unit,
@@ -2569,137 +2585,21 @@ private fun EpisodeListHeader(
 ) {
     val compactMobile = com.r3ap3redit.anisurgex.platform.isAndroidPlatform &&
         !com.r3ap3redit.anisurgex.platform.isAndroidTvPlatform
-    val headerGap = if (compactMobile) 6.dp else 8.dp
-    val searchHeight = if (compactMobile) 42.dp else 50.dp
-
+    val headerGap = if (compactMobile) 8.dp else 10.dp
     Column(verticalArrangement = Arrangement.spacedBy(headerGap)) {
-        if (onCommentsClick != null || onDownloadClick != null || onPlayExternalClick != null) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                onCommentsClick?.let { onClick ->
-                    WatchEpisodeActionButton(
-                        label = "Comments",
-                        icon = Icons.AutoMirrored.Filled.Comment,
-                        modifier = Modifier.weight(1f),
-                        compact = compactMobile,
-                        onClick = onClick,
-                    )
-                }
-                onPlayExternalClick?.let { onClick ->
-                    WatchEpisodeActionButton(
-                        label = "",
-                        icon = Icons.Default.OpenInNew,
-                        modifier = Modifier.width(if (compactMobile) 44.dp else 48.dp),
-                        compact = compactMobile,
-                        onClick = onClick,
-                    )
-                }
-                onDownloadClick?.let { onClick ->
-                    WatchEpisodeActionButton(
-                        label = downloadButtonLabel,
-                        icon = if (downloadButtonLabel == "Report") Icons.Default.ReportProblem else Icons.Default.Download,
-                        modifier = Modifier.weight(1f),
-                        progress = downloadProgress,
-                        compact = compactMobile,
-                        onClick = onClick,
-                    )
-                }
-            }
-
-            reportMessage?.let { message ->
-                com.r3ap3redit.anisurgex.ui.AppToastCard(
-                    kind = com.r3ap3redit.anisurgex.ui.inferAppToastKind(message),
-                    message = message,
-                    onDismiss = { onReportMessageDismiss?.invoke() },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        }
-
         val rangeEnd = (currentPageStart + episodesPerPage - 1).coerceAtMost(totalEpisodes)
         val canPickRange = searchQuery.isBlank() && pageGroups.size > 1
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .onGloballyPositioned { coordinates ->
-                    onAnchorPositioned(coordinates.size, coordinates.positionInRoot())
-                }
-                .clip(RoundedCornerShape(16.dp))
-                .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(16.dp))
-                .background(Color.White.copy(alpha = 0.06f))
-                .clickable(enabled = canPickRange) { onPageDropdownClick() }
-                .padding(horizontal = 14.dp, vertical = 10.dp),
-        ) {
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = when {
-                        searchQuery.isNotBlank() -> "$visibleCount of $totalEpisodes episodes"
-                        totalEpisodes <= episodesPerPage -> "$totalEpisodes episodes"
-                        else -> "Episodes $currentPageStart–$rangeEnd · $totalEpisodes total"
-                    },
-                    color = Color.White.copy(alpha = 0.95f),
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-
-                if (showLangSelector && onLangChange != null) {
-                    val langLabel = currentLang.uppercase()
-                    val isDub = currentLang.lowercase() == "dub"
-                    val activeAccent = AppColors.accent
-                    Box(
-                        modifier = Modifier
-                            .padding(start = 8.dp)
-                            .clip(RoundedCornerShape(50))
-                            .background(
-                                if (isDub) {
-                                    Brush.horizontalGradient(listOf(Color(0xFFF59E0B), Color(0xFFD97706)))
-                                } else {
-                                    Brush.horizontalGradient(listOf(activeAccent, activeAccent.copy(alpha = 0.85f)))
-                                }
-                            )
-                            .clickable { onLangChange(if (isDub) "sub" else "dub") }
-                            .padding(horizontal = 12.dp, vertical = 5.dp),
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(3.dp)
-                        ) {
-                            Text(
-                                text = langLabel,
-                                color = if (!isDub) Color.Black else Color.White,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                            )
-                            Icon(
-                                Icons.Default.KeyboardArrowDown,
-                                contentDescription = "Switch sub/dub",
-                                tint = if (!isDub) Color.Black.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.85f),
-                                modifier = Modifier.size(14.dp),
-                            )
-                        }
-                    }
-                }
-
-                if (canPickRange) {
-                    Icon(
-                        imageVector = if (isPageDropdownExpanded) {
-                            Icons.Default.KeyboardArrowUp
-                        } else {
-                            Icons.Default.KeyboardArrowDown
-                        },
-                        contentDescription = "Select episode range",
-                        tint = Color.White.copy(alpha = 0.7f),
-                        modifier = Modifier.size(18.dp),
-                    )
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+            Text("Episodes", color = MizukiPlayerTokens.TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.width(8.dp))
+            Text("$totalEpisodes total", color = MizukiPlayerTokens.TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(bottom = 3.dp))
+            Spacer(Modifier.weight(1f))
+            if (showLangSelector && onLangChange != null) {
+                TextButton(
+                    onClick = { onLangChange(if (currentLang.equals("dub", true)) "sub" else "dub") },
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                ) {
+                    Text(currentLang.uppercase(), color = MizukiPlayerTokens.Amber, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -2712,10 +2612,10 @@ private fun EpisodeListHeader(
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = onSearchQueryChange,
-                modifier = Modifier.weight(1f).heightIn(min = 46.dp),
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                 placeholder = {
                     Text(
-                        "Search episode...",
+                        "Search episodes",
                         color = Color.White.copy(alpha = 0.45f),
                         fontSize = 13.sp,
                     )
@@ -2724,7 +2624,7 @@ private fun EpisodeListHeader(
                     Icon(
                         Icons.Default.Search,
                         null,
-                        tint = AppColors.accent,
+                        tint = MizukiPlayerTokens.TextSecondary,
                         modifier = Modifier.size(18.dp),
                     )
                 },
@@ -2741,13 +2641,13 @@ private fun EpisodeListHeader(
                     }
                 },
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = AppColors.accent.copy(alpha = 0.6f),
-                    unfocusedBorderColor = AppColors.border.copy(alpha = 0.2f),
-                    focusedContainerColor = AppColors.surfaceVariant.copy(alpha = 0.45f),
-                    unfocusedContainerColor = AppColors.surfaceVariant.copy(alpha = 0.3f),
+                    focusedBorderColor = MizukiPlayerTokens.BorderBright,
+                    unfocusedBorderColor = MizukiPlayerTokens.Border,
+                    focusedContainerColor = MizukiPlayerTokens.GlassLight,
+                    unfocusedContainerColor = MizukiPlayerTokens.GlassLight,
                     focusedTextColor = Color.White,
                     unfocusedTextColor = Color.White,
-                    cursorColor = AppColors.accent,
+                    cursorColor = MizukiPlayerTokens.Amber,
                 ),
                 shape = RoundedCornerShape(50),
                 singleLine = true,
@@ -2755,20 +2655,35 @@ private fun EpisodeListHeader(
 
             Box(
                 modifier = Modifier
-                    .size(46.dp)
-                    .clip(RoundedCornerShape(50))
-                    .border(1.dp, AppColors.border.copy(alpha = 0.25f), RoundedCornerShape(50))
-                    .background(AppColors.surfaceVariant.copy(alpha = 0.4f))
-                    .clickable(onClick = onSortClick),
+                    .width(94.dp)
+                    .heightIn(min = 48.dp)
+                    .mizukiGlass(RoundedCornerShape(50))
+                    .clickable(enabled = canPickRange, onClick = onPageDropdownClick),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    imageVector = if (isAscending) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                    contentDescription = if (isAscending) "Ascending" else "Descending",
-                    tint = Color.White,
-                    modifier = Modifier.size(20.dp),
-                )
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("$currentPageStart–$rangeEnd", color = MizukiPlayerTokens.TextSecondary, fontSize = 12.sp, maxLines = 1)
+                    Icon(Icons.Default.KeyboardArrowDown, "Select episode range", tint = MizukiPlayerTokens.TextSecondary, modifier = Modifier.size(16.dp))
+                }
             }
+        }
+
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            Icon(Icons.Default.PlayCircleOutline, null, tint = MizukiPlayerTokens.TextSecondary, modifier = Modifier.size(17.dp))
+            Text(
+                if (searchQuery.isBlank()) "You’re on Episode $currentEpisodeNumber" else "$visibleCount matching episodes",
+                color = MizukiPlayerTokens.TextSecondary,
+                fontSize = 12.sp,
+            )
+        }
+
+        reportMessage?.let { message ->
+            com.r3ap3redit.anisurgex.ui.AppToastCard(
+                kind = com.r3ap3redit.anisurgex.ui.inferAppToastKind(message),
+                message = message,
+                onDismiss = { onReportMessageDismiss?.invoke() },
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 }
@@ -2787,17 +2702,18 @@ private fun EpisodeListRow(
         (episodeProgress.currentTime / episodeProgress.duration).coerceIn(0.0, 1.0)
     } else 0.0
 
-    val cardShape = RoundedCornerShape(20.dp)
+    val cardShape = RoundedCornerShape(16.dp)
     val accent = AppColors.accent
+    var menuExpanded by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(cardShape)
-            .background(if (isSelected) accent.copy(alpha = 0.16f) else AppColors.surfaceVariant.copy(alpha = 0.35f))
+            .background(if (isSelected) Color.White.copy(alpha = 0.09f) else Color.Transparent)
             .border(
                 width = 1.dp,
-                color = if (isSelected) accent.copy(alpha = 0.6f) else AppColors.border.copy(alpha = 0.18f),
+                color = if (isSelected) accent.copy(alpha = 0.50f) else Color.White.copy(alpha = 0.09f),
                 shape = cardShape,
             )
             .tvFocusableClick(shape = cardShape, onClick = onClick),
@@ -2805,8 +2721,8 @@ private fun EpisodeListRow(
         Row(
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (thumbnail != null) {
@@ -2814,15 +2730,15 @@ private fun EpisodeListRow(
                     model = thumbnail,
                     contentDescription = "Episode ${episode.number} Thumbnail",
                     modifier = Modifier
-                        .size(width = 96.dp, height = 54.dp)
-                        .clip(RoundedCornerShape(14.dp)),
+                        .size(width = 92.dp, height = 56.dp)
+                        .clip(RoundedCornerShape(10.dp)),
                     contentScale = ContentScale.Crop,
                 )
             } else {
                 Box(
                     Modifier
-                        .size(width = 96.dp, height = 54.dp)
-                        .clip(RoundedCornerShape(14.dp))
+                        .size(width = 92.dp, height = 56.dp)
+                        .clip(RoundedCornerShape(10.dp))
                         .background(AppColors.surfaceVariant.copy(alpha = 0.5f)),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -2854,12 +2770,21 @@ private fun EpisodeListRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(
-                        text = "EP ${episode.number}",
+                        text = buildString {
+                            append("EP ${episode.number}")
+                            episode.duration?.takeIf { it > 0 }?.let { seconds ->
+                                append(" · ")
+                                append((seconds / 60).toString().padStart(2, '0'))
+                                append(":")
+                                append((seconds % 60).toString().padStart(2, '0'))
+                            }
+                        },
                         color = Color.White.copy(alpha = 0.5f),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Medium,
                     )
                     when {
+                        isSelected -> WatchProgressBadge("NOW PLAYING")
                         episodeProgress != null && progressFraction >= 0.9 -> WatchProgressBadge("WATCHED")
                         episodeProgress != null && progressFraction > 0.0 -> WatchProgressBadge("IN PROGRESS")
                         watchedEpisode != null && episode.number < watchedEpisode -> WatchProgressBadge("WATCHED")
@@ -2887,21 +2812,42 @@ private fun EpisodeListRow(
                 }
             }
 
-            if (isSelected) {
-                Box(
-                    Modifier
-                        .size(34.dp)
-                        .clip(CircleShape)
-                        .background(
-                            Brush.horizontalGradient(listOf(accent, accent.copy(alpha = 0.85f)))
-                        ),
-                    contentAlignment = Alignment.Center,
+            Box {
+                IconButton(
+                    onClick = { menuExpanded = true },
+                    modifier = Modifier.size(44.dp),
                 ) {
                     Icon(
-                        Icons.Default.PlayArrow,
-                        null,
-                        tint = Color.Black,
-                        modifier = Modifier.size(20.dp),
+                        Icons.Default.MoreHoriz,
+                        contentDescription = "Episode ${episode.number} actions",
+                        tint = MizukiPlayerTokens.TextSecondary,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+                DropdownMenu(
+                    expanded = menuExpanded,
+                    onDismissRequest = { menuExpanded = false },
+                    modifier = Modifier.background(MizukiPlayerTokens.Glass),
+                ) {
+                    DropdownMenuItem(
+                        text = { Text("Play episode", color = Color.White) },
+                        leadingIcon = { Icon(Icons.Default.PlayArrow, null, tint = MizukiPlayerTokens.Amber) },
+                        onClick = { menuExpanded = false; onClick() },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Download", color = Color.White) },
+                        leadingIcon = { Icon(Icons.Default.Download, null, tint = MizukiPlayerTokens.TextSecondary) },
+                        onClick = { menuExpanded = false; onClick() },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Mark watched", color = Color.White) },
+                        leadingIcon = { Icon(Icons.Default.CheckCircleOutline, null, tint = MizukiPlayerTokens.TextSecondary) },
+                        onClick = { menuExpanded = false; onClick() },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Episode details", color = Color.White) },
+                        leadingIcon = { Icon(Icons.Default.Info, null, tint = MizukiPlayerTokens.TextSecondary) },
+                        onClick = { menuExpanded = false; onClick() },
                     )
                 }
             }
@@ -2932,11 +2878,8 @@ private fun EpisodeListRow(
 private fun WatchProgressBadge(text: String) {
     val accent = AppColors.accent
     val (bgColor, textColor, borderColor) = when (text.uppercase()) {
-        "IN PROGRESS" -> Triple(
-            Color(0xFF22C55E).copy(alpha = 0.15f),
-            Color(0xFF4ADE80),
-            Color(0xFF22C55E).copy(alpha = 0.35f)
-        )
+        "IN PROGRESS" -> Triple(accent.copy(alpha = 0.12f), accent, accent.copy(alpha = 0.30f))
+        "NOW PLAYING" -> Triple(accent.copy(alpha = 0.14f), accent, accent.copy(alpha = 0.38f))
         "WATCHED" -> Triple(
             accent.copy(alpha = 0.18f),
             accent,
