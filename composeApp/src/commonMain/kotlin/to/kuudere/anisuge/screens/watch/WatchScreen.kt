@@ -2120,7 +2120,7 @@ private fun WatchCommentsBottomSheet(
         sheetState = sheetState,
         containerColor = Color.Transparent,
         dragHandle = null,
-        scrimColor = Color.Black.copy(alpha = 0.55f),
+        scrimColor = Color.Black.copy(alpha = 0.32f),
     ) {
         BoxWithConstraints(
             modifier = Modifier

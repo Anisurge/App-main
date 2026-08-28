@@ -170,7 +170,7 @@ fun SettingsOverlay(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = if (isLandscape) 0.58f else scrimAlpha))
+            .background(Color.Black.copy(alpha = if (isLandscape) 0.28f else (scrimAlpha * 0.50f)))
             .clickable(
                 interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
                 indication = null,
@@ -214,28 +214,6 @@ fun SettingsOverlay(
                 )
                 .graphicsLayer { alpha = panelAlpha }
                 .mizukiGlass(sheetShape)
-                .background(
-                    Brush.verticalGradient(
-                        listOf(
-                            Color(0xF5141724),
-                            Color(0xF80D101A),
-                            Color(0xFC090B12),
-                        )
-                    ),
-                    sheetShape
-                )
-                .border(
-                    BorderStroke(
-                        1.dp,
-                        Brush.verticalGradient(
-                            listOf(
-                                Color.White.copy(alpha = 0.35f),
-                                Color.White.copy(alpha = 0.08f),
-                            )
-                        )
-                    ),
-                    sheetShape
-                )
                 .clickable(enabled = false, onClick = {}) // block touch propagation
                 .windowInsetsPadding(WindowInsets.safeDrawing)
                 .padding(vertical = if (isLandscape) 0.dp else 8.dp)
