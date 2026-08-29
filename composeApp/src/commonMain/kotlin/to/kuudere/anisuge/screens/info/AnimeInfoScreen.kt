@@ -35,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalUriHandler
 import com.r3ap3redit.anisurgex.ui.safeClearFocus
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
@@ -80,6 +81,13 @@ import com.r3ap3redit.anisurgex.ui.TvTheme
 import com.r3ap3redit.anisurgex.ui.tryRequestFocus
 import com.r3ap3redit.anisurgex.ui.tvFocusableClick
 import androidx.compose.ui.input.key.Key
+import com.r3ap3redit.anisurgex.data.models.resolvedTitle
+import com.r3ap3redit.anisurgex.theme.MizukiPlayerTypography
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.HazeTint
+import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.hazeSource
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -424,37 +432,11 @@ fun AnimeInfoScreen(
                         onPosterClick = { previewImageUrl = it },
                         showFullAnimeTitles = showFullAnimeTitles,
                     )
-                } else if (isDesktop) {
-                    DesktopLayout(
-                        anime = anime,
-                        state = state,
-                        onWatchlistUpdate = { viewModel.updateWatchlist(it) },
-                        onWatchNow = { requestWatch(anime.activeSlug, 1) },
-                        onWatchEpisode = { epNum -> requestWatch(anime.activeSlug, epNum) },
-                        onGenreClick = onGenreClick,
-                        onDownloadEpisode = { selectedEpisodeForDownload = it },
-                        onDownloadSeason = { episodes -> openBatchPicker(episodes) },
-                        isPremiumUser = isPremiumUser,
-                        onShareAnime = shareAnime,
-                        onDownloadsClick = onDownloadsClick,
-                        onAnimeClick = onAnimeClick,
-                        onExit = onExit,
-                        onBack = onBack,
-                        onPosterClick = { previewImageUrl = it },
-                        showFullAnimeTitles = showFullAnimeTitles,
-                        onExpandThemes = { viewModel.expandThemes() },
-                    )
                 } else {
-                    MobileLayout(
+                    MizukiAnimeInfoLayout(
                         anime = anime,
                         state = state,
-                        showEpisodes = showEpisodes,
-                        onToggleEpisodes = {
-                            showEpisodes = it
-                            if (it && state.episodes.isEmpty()) {
-                                viewModel.loadEpisodes()
-                            }
-                        },
+                        isDesktop = isDesktop,
                         onBack = onBack,
                         onWatchlistUpdate = { viewModel.updateWatchlist(it) },
                         onWatchNow = { requestWatch(anime.activeSlug, 1) },
@@ -1900,6 +1882,687 @@ private fun TvAudioSegment(
         )
     }
 }
+
+private enum class MizukiInfoTab(val label: String) {
+    Overview("Overview"),
+    Episodes("Episodes"),
+    Download("Download"),
+    More("More"),
+}
+
+private object MizukiInfoTokens {
+    val Oled = Color.Black
+    val Amber = Color(0xFFF59E0B)
+    val AmberLight = Color(0xFFFBBF24)
+    val Primary = Color.White
+    val Secondary = Color(0xFF94A3B8)
+    val Muted = Color(0xFF64748B)
+    val Border = Color.White.copy(alpha = 0.14f)
+    val Card = Color(0xFF14161E).copy(alpha = 0.65f)
+}
+
+private fun Modifier.mizukiInfoGlass(
+    hazeState: HazeState,
+    shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(18.dp),
+    active: Boolean = false,
+): Modifier = clip(shape)
+    .hazeEffect(
+        state = hazeState,
+        style = HazeStyle(
+            tints = listOf(
+                HazeTint(
+                    if (active) MizukiInfoTokens.Amber.copy(alpha = 0.16f)
+                    else MizukiInfoTokens.Card,
+                ),
+                HazeTint(Color.White.copy(alpha = if (active) 0.09f else 0.045f)),
+            ),
+            blurRadius = 28.dp,
+            noiseFactor = 0.025f,
+        ),
+    )
+    .background(
+        Brush.verticalGradient(
+            listOf(
+                Color.White.copy(alpha = if (active) 0.12f else 0.08f),
+                if (active) MizukiInfoTokens.Amber.copy(alpha = 0.10f)
+                else Color(0xFF101219).copy(alpha = 0.72f),
+            ),
+        ),
+    )
+    .border(
+        1.dp,
+        if (active) MizukiInfoTokens.Amber.copy(alpha = 0.55f) else MizukiInfoTokens.Border,
+        shape,
+    )
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+private fun MizukiAnimeInfoLayout(
+    anime: AnimeDetails,
+    state: AnimeInfoUiState,
+    isDesktop: Boolean,
+    onBack: () -> Unit,
+    onWatchlistUpdate: (String) -> Unit,
+    onWatchNow: () -> Unit,
+    onWatchEpisode: (Int) -> Unit,
+    onGenreClick: (String) -> Unit,
+    onDownloadEpisode: (EpisodeItem) -> Unit,
+    onDownloadSeason: (List<EpisodeItem>) -> Unit,
+    isPremiumUser: Boolean,
+    onShareAnime: () -> Unit,
+    onDownloadsClick: () -> Unit,
+    onAnimeClick: (String) -> Unit,
+    onPosterClick: (String) -> Unit,
+    showFullAnimeTitles: Boolean,
+    onExpandThemes: () -> Unit,
+    onExtensionChipClick: () -> Unit,
+) {
+    var selectedTab by remember { mutableStateOf(MizukiInfoTab.Overview) }
+    var synopsisExpanded by remember { mutableStateOf(false) }
+    var episodeSearch by remember { mutableStateOf("") }
+    var rangeStart by remember { mutableStateOf(1) }
+    var showRangeSheet by remember { mutableStateOf(false) }
+    val hazeState = remember { HazeState() }
+    val uriHandler = LocalUriHandler.current
+    val contentWidth = if (isDesktop) 1240.dp else 680.dp
+    val sidePadding = if (isDesktop) 32.dp else 16.dp
+    val heroHeight = if (isDesktop) 430.dp else 290.dp
+    val posterWidth = if (isDesktop) 176.dp else 110.dp
+    val posterHeight = if (isDesktop) 250.dp else 160.dp
+    val episodesPerRange = 100
+    val totalEpisodes = state.episodes.size.coerceAtLeast(anime.episodesTotal)
+    val episodeRanges = remember(totalEpisodes) {
+        if (totalEpisodes > 0) (1..totalEpisodes step episodesPerRange).toList() else listOf(1)
+    }
+    val visibleEpisodes = remember(state.episodes, episodeSearch, rangeStart) {
+        state.episodes.asSequence()
+            .filter { ep -> ep.number in rangeStart until (rangeStart + episodesPerRange) }
+            .filter { ep ->
+                episodeSearch.isBlank() || ep.number.toString().contains(episodeSearch.trim()) ||
+                    ep.resolvedTitle().contains(episodeSearch.trim(), ignoreCase = true)
+            }
+            .sortedBy { it.number }
+            .toList()
+    }
+
+    if (showRangeSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showRangeSheet = false },
+            containerColor = Color(0xF20E1018),
+            scrimColor = Color.Black.copy(alpha = 0.62f),
+            dragHandle = { BottomSheetDefaults.DragHandle(color = MizukiInfoTokens.Muted) },
+        ) {
+            Column(
+                Modifier.fillMaxWidth().widthIn(max = 680.dp).align(Alignment.CenterHorizontally)
+                    .padding(horizontal = 20.dp).padding(bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Jump to episodes", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                        Text("$totalEpisodes episodes", color = MizukiInfoTokens.Secondary, fontSize = 13.sp)
+                    }
+                    IconButton(onClick = { showRangeSheet = false }) {
+                        Icon(Icons.Default.Close, "Close", tint = Color.White)
+                    }
+                }
+                OutlinedTextField(
+                    value = episodeSearch,
+                    onValueChange = { value ->
+                        episodeSearch = value.filter(Char::isDigit)
+                        value.toIntOrNull()?.takeIf { it in 1..totalEpisodes }?.let { ep ->
+                            rangeStart = ((ep - 1) / episodesPerRange) * episodesPerRange + 1
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = { Text("Enter episode number (1–$totalEpisodes)") },
+                    leadingIcon = { Icon(Icons.Outlined.Search, null) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = Color.White,
+                        unfocusedTextColor = Color.White,
+                        focusedBorderColor = Color.White.copy(alpha = 0.30f),
+                        unfocusedBorderColor = MizukiInfoTokens.Border,
+                        focusedContainerColor = Color.White.copy(alpha = 0.06f),
+                        unfocusedContainerColor = Color.White.copy(alpha = 0.06f),
+                    ),
+                )
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    maxItemsInEachRow = if (isDesktop) 4 else 3,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    episodeRanges.forEach { start ->
+                        val end = (start + 99).coerceAtMost(totalEpisodes)
+                        val selected = start == rangeStart
+                        Row(
+                            Modifier.weight(1f).heightIn(min = 52.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(if (selected) Color.White else Color.White.copy(alpha = 0.06f))
+                                .border(1.dp, if (selected) Color.White else MizukiInfoTokens.Border, RoundedCornerShape(14.dp))
+                                .clickable { rangeStart = start },
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            if (selected) Icon(Icons.Default.Check, "Selected", tint = Color.Black, modifier = Modifier.size(16.dp))
+                            if (selected) Spacer(Modifier.width(5.dp))
+                            Text(
+                                "$start–$end",
+                                color = if (selected) Color.Black else Color.White,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                    }
+                }
+                Button(
+                    onClick = { showRangeSheet = false },
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
+                ) { Text("Apply range", fontWeight = FontWeight.Bold) }
+            }
+        }
+    }
+
+    MaterialTheme(typography = MizukiPlayerTypography()) {
+        Box(Modifier.fillMaxSize().background(MizukiInfoTokens.Oled).hazeSource(hazeState)) {
+            LazyColumn(Modifier.fillMaxSize()) {
+                item {
+                    Box(Modifier.fillMaxWidth().height(heroHeight)) {
+                        AsyncImage(
+                            model = anime.bannerUrl ?: anime.bestCoverImage(),
+                            contentDescription = null,
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Crop,
+                        )
+                        Box(
+                            Modifier.fillMaxSize().background(
+                                Brush.verticalGradient(
+                                    0f to Color.Black.copy(alpha = 0.18f),
+                                    0.55f to Color.Black.copy(alpha = 0.48f),
+                                    1f to Color.Black,
+                                ),
+                            ),
+                        )
+                        Row(
+                            Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = sidePadding, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            MizukiInfoCircleButton(hazeState, Icons.AutoMirrored.Filled.ArrowBack, "Back", onBack)
+                            Text(
+                                anime.resolveDisplayTitle().uppercase(),
+                                modifier = Modifier.weight(1f).padding(horizontal = 16.dp),
+                                color = Color.White,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                MizukiInfoCircleButton(hazeState, Icons.Default.Share, "Share", onShareAnime)
+                                MizukiInfoCircleButton(hazeState, Icons.Default.Download, "Downloads", onDownloadsClick)
+                            }
+                        }
+                    }
+                }
+
+                item {
+                    Column(
+                        Modifier.fillMaxWidth().widthIn(max = contentWidth).padding(horizontal = sidePadding)
+                            .offset(y = if (isDesktop) (-120).dp else (-72).dp),
+                    ) {
+                        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(if (isDesktop) 24.dp else 16.dp)) {
+                            AsyncImage(
+                                model = anime.bestCoverImage(),
+                                contentDescription = "${anime.resolveDisplayTitle()} poster",
+                                modifier = Modifier.size(posterWidth, posterHeight).clip(RoundedCornerShape(18.dp))
+                                    .border(1.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(18.dp))
+                                    .clickable { onPosterClick(anime.bestCoverImage()) },
+                                contentScale = ContentScale.Crop,
+                            )
+                            Column(Modifier.weight(1f).padding(bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(
+                                    anime.resolveDisplayTitle(),
+                                    color = Color.White,
+                                    fontSize = if (isDesktop) 34.sp else 22.sp,
+                                    lineHeight = if (isDesktop) 40.sp else 27.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    maxLines = if (showFullAnimeTitles) Int.MAX_VALUE else 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                AnimeStatPillsRow(anime)
+                            }
+                        }
+                        Spacer(Modifier.height(18.dp))
+                        if (isDesktop) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                MizukiInfoWatchButton(anime, Modifier.weight(1f), onWatchNow, onWatchEpisode)
+                                anime.trailer?.id?.takeIf { it.isNotBlank() }?.let { trailerId ->
+                                    MizukiInfoSecondaryButton(
+                                        "Trailer",
+                                        Icons.Default.PlayCircle,
+                                        Modifier.weight(0.55f),
+                                    ) { uriHandler.openUri(resolveTrailerUrl(anime.trailer?.site, trailerId)) }
+                                }
+                            }
+                        } else {
+                            MizukiInfoWatchButton(anime, Modifier.fillMaxWidth(), onWatchNow, onWatchEpisode)
+                            anime.trailer?.id?.takeIf { it.isNotBlank() }?.let { trailerId ->
+                                Spacer(Modifier.height(10.dp))
+                                MizukiInfoSecondaryButton("Trailer", Icons.Default.PlayCircle, Modifier.fillMaxWidth()) {
+                                    uriHandler.openUri(resolveTrailerUrl(anime.trailer?.site, trailerId))
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(18.dp))
+                        MizukiInfoDock(hazeState, selectedTab) { selectedTab = it }
+                    }
+                }
+
+                when (selectedTab) {
+                    MizukiInfoTab.Overview -> {
+                        item {
+                            MizukiInfoSectionContainer(contentWidth, sidePadding) {
+                                Text("Storyline", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                                Spacer(Modifier.height(8.dp))
+                                Text(
+                                    stripHtmlTags(anime.description).ifBlank { "No synopsis is available yet." },
+                                    color = MizukiInfoTokens.Secondary,
+                                    fontSize = 14.sp,
+                                    lineHeight = 22.sp,
+                                    maxLines = if (synopsisExpanded) Int.MAX_VALUE else 4,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                TextButton(onClick = { synopsisExpanded = !synopsisExpanded }, contentPadding = PaddingValues(0.dp)) {
+                                    Text(if (synopsisExpanded) "Show less" else "Read more", color = MizukiInfoTokens.AmberLight)
+                                }
+                            }
+                        }
+                        item {
+                            Column(Modifier.fillMaxWidth().widthIn(max = contentWidth).padding(horizontal = sidePadding)) {
+                                FranchiseOrderSection(state, onAnimeClick)
+                                Spacer(Modifier.height(24.dp))
+                                AnimeThemesSection(state, onExpandThemes)
+                                Spacer(Modifier.height(32.dp))
+                            }
+                        }
+                    }
+                    MizukiInfoTab.Episodes -> {
+                        item {
+                            Column(
+                                Modifier.fillMaxWidth().widthIn(max = contentWidth).padding(horizontal = sidePadding),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                ExtensionMappingChip(state.extensionMappingStatus, state.extensionMappedTitle, onExtensionChipClick)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text("Episodes", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                                        Text("$totalEpisodes total", color = MizukiInfoTokens.Secondary, fontSize = 13.sp)
+                                    }
+                                    OutlinedButton(
+                                        onClick = { onDownloadSeason(state.episodes) },
+                                        enabled = state.episodes.isNotEmpty(),
+                                        shape = RoundedCornerShape(999.dp),
+                                        border = BorderStroke(1.dp, MizukiInfoTokens.Border),
+                                    ) {
+                                        Icon(if (isPremiumUser) Icons.Default.Download else Icons.Default.Lock, null, Modifier.size(17.dp), tint = Color.White)
+                                        Spacer(Modifier.width(7.dp))
+                                        Text("Batch download", color = Color.White)
+                                    }
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    OutlinedTextField(
+                                        value = episodeSearch,
+                                        onValueChange = { episodeSearch = it },
+                                        modifier = Modifier.weight(1f),
+                                        placeholder = { Text("Search episode number or title") },
+                                        leadingIcon = { Icon(Icons.Outlined.Search, null) },
+                                        singleLine = true,
+                                        shape = RoundedCornerShape(16.dp),
+                                        colors = mizukiInfoTextFieldColors(),
+                                    )
+                                    OutlinedButton(
+                                        onClick = { showRangeSheet = true },
+                                        modifier = Modifier.height(56.dp),
+                                        shape = RoundedCornerShape(16.dp),
+                                        border = BorderStroke(1.dp, MizukiInfoTokens.Border),
+                                    ) {
+                                        Text("$rangeStart–${(rangeStart + 99).coerceAtMost(totalEpisodes)}", color = Color.White)
+                                        Icon(Icons.Default.KeyboardArrowDown, null, tint = MizukiInfoTokens.Secondary)
+                                    }
+                                }
+                                if (state.isLoadingEpisodes) {
+                                    Box(Modifier.fillMaxWidth().height(160.dp), contentAlignment = Alignment.Center) {
+                                        CircularProgressIndicator(color = MizukiInfoTokens.Amber)
+                                    }
+                                } else if (visibleEpisodes.isEmpty()) {
+                                    Text("No episodes found", color = MizukiInfoTokens.Secondary, modifier = Modifier.padding(vertical = 40.dp))
+                                }
+                            }
+                        }
+                        items(visibleEpisodes.chunked(if (isDesktop) 2 else 1)) { rowEpisodes ->
+                            Row(
+                                Modifier.fillMaxWidth().widthIn(max = contentWidth).padding(horizontal = sidePadding, vertical = 6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                rowEpisodes.forEach { episode ->
+                                    MizukiInfoEpisodeRow(
+                                        episode = episode,
+                                        fallbackThumbnail = anime.bestCoverImage(),
+                                        progress = state.episodeProgress[episode.number],
+                                        modifier = Modifier.weight(1f),
+                                        onPlay = { onWatchEpisode(episode.number) },
+                                        onDownload = { onDownloadEpisode(episode) },
+                                    )
+                                }
+                                if (isDesktop && rowEpisodes.size == 1) Spacer(Modifier.weight(1f))
+                            }
+                        }
+                        item { Spacer(Modifier.height(32.dp)) }
+                    }
+                    MizukiInfoTab.Download -> item {
+                        MizukiInfoSectionContainer(contentWidth, sidePadding) {
+                            Text("Download", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                            Text(
+                                "Save episodes for offline playback. Choose a single episode or configure a batch.",
+                                color = MizukiInfoTokens.Secondary,
+                                fontSize = 14.sp,
+                            )
+                            Spacer(Modifier.height(16.dp))
+                            Button(
+                                onClick = { onDownloadSeason(state.episodes) },
+                                enabled = state.episodes.isNotEmpty(),
+                                modifier = Modifier.fillMaxWidth().height(52.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
+                                shape = RoundedCornerShape(16.dp),
+                            ) { Text("Batch download ${state.episodes.size} episodes", fontWeight = FontWeight.Bold) }
+                            Spacer(Modifier.height(10.dp))
+                            MizukiInfoSecondaryButton("Open Downloads", Icons.Default.Download, Modifier.fillMaxWidth(), onDownloadsClick)
+                        }
+                    }
+                    MizukiInfoTab.More -> item {
+                        Column(Modifier.fillMaxWidth().widthIn(max = contentWidth).padding(horizontal = sidePadding)) {
+                            MizukiInfoDetails(anime, hazeState, onGenreClick)
+                            Spacer(Modifier.height(24.dp))
+                            AnimeThemesSection(state, onExpandThemes)
+                            Spacer(Modifier.height(32.dp))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun resolveTrailerUrl(site: String?, id: String): String = when {
+    site.equals("youtube", ignoreCase = true) -> "https://www.youtube.com/watch?v=$id"
+    id.startsWith("http") -> id
+    else -> "https://www.youtube.com/watch?v=$id"
+}
+
+@Composable
+private fun MizukiInfoCircleButton(
+    hazeState: HazeState,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    description: String,
+    onClick: () -> Unit,
+) {
+    IconButton(
+        onClick = onClick,
+        modifier = Modifier.size(44.dp).mizukiInfoGlass(hazeState, CircleShape),
+    ) { Icon(icon, description, tint = Color.White, modifier = Modifier.size(20.dp)) }
+}
+
+@Composable
+private fun MizukiInfoWatchButton(
+    anime: AnimeDetails,
+    modifier: Modifier,
+    onWatchNow: () -> Unit,
+    onWatchEpisode: (Int) -> Unit,
+) {
+    val continueEpisode = anime.watchProgress?.episode
+    Button(
+        onClick = { continueEpisode?.let(onWatchEpisode) ?: onWatchNow() },
+        modifier = modifier.height(52.dp),
+        shape = RoundedCornerShape(999.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
+    ) {
+        Icon(Icons.Default.PlayArrow, null, Modifier.size(21.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(if (continueEpisode != null) "Continue Episode $continueEpisode" else "Watch Episode 1", fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun MizukiInfoSecondaryButton(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    modifier: Modifier,
+    onClick: () -> Unit,
+) {
+    OutlinedButton(
+        onClick = onClick,
+        modifier = modifier.height(48.dp),
+        shape = RoundedCornerShape(999.dp),
+        border = BorderStroke(1.dp, MizukiInfoTokens.Border),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+    ) {
+        Icon(icon, null, Modifier.size(19.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(label, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+private fun MizukiInfoDock(
+    hazeState: HazeState,
+    selected: MizukiInfoTab,
+    onSelected: (MizukiInfoTab) -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().mizukiInfoGlass(hazeState, RoundedCornerShape(20.dp)).padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        MizukiInfoTab.entries.forEach { tab ->
+            val active = tab == selected
+            val icon = when (tab) {
+                MizukiInfoTab.Overview -> Icons.Default.Dashboard
+                MizukiInfoTab.Episodes -> Icons.Default.VideoLibrary
+                MizukiInfoTab.Download -> Icons.Default.Download
+                MizukiInfoTab.More -> Icons.Default.MoreHoriz
+            }
+            Column(
+                Modifier.weight(1f).height(60.dp).clip(RoundedCornerShape(16.dp))
+                    .background(if (active) MizukiInfoTokens.Amber.copy(alpha = 0.16f) else Color.Transparent)
+                    .border(
+                        if (active) 1.dp else 0.dp,
+                        if (active) MizukiInfoTokens.Amber.copy(alpha = 0.55f) else Color.Transparent,
+                        RoundedCornerShape(16.dp),
+                    )
+                    .clickable { onSelected(tab) },
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Icon(icon, tab.label, tint = if (active) Color.White else MizukiInfoTokens.Secondary, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.height(3.dp))
+                Text(tab.label, color = if (active) Color.White else MizukiInfoTokens.Secondary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun MizukiInfoSectionContainer(
+    contentWidth: androidx.compose.ui.unit.Dp,
+    sidePadding: androidx.compose.ui.unit.Dp,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(
+        Modifier.fillMaxWidth().widthIn(max = contentWidth).padding(horizontal = sidePadding, vertical = 8.dp),
+        content = content,
+    )
+}
+
+@Composable
+private fun MizukiInfoEpisodeRow(
+    episode: EpisodeItem,
+    fallbackThumbnail: String,
+    progress: EpisodeProgress?,
+    modifier: Modifier,
+    onPlay: () -> Unit,
+    onDownload: () -> Unit,
+) {
+    val progressValue = if (progress != null && progress.duration > 0) {
+        (progress.currentTime / progress.duration).toFloat().coerceIn(0f, 1f)
+    } else 0f
+    Row(
+        modifier.clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = 0.055f))
+            .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(16.dp))
+            .clickable(onClick = onPlay).padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(Modifier.size(104.dp, 64.dp).clip(RoundedCornerShape(10.dp))) {
+            AsyncImage(
+                model = episode.thumbnail ?: fallbackThumbnail,
+                contentDescription = "Episode ${episode.number}",
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop,
+            )
+            Text(
+                episode.number.toString().padStart(2, '0'),
+                color = Color.White,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.align(Alignment.BottomStart).padding(6.dp)
+                    .background(Color.Black.copy(alpha = 0.72f), RoundedCornerShape(5.dp)).padding(horizontal = 5.dp, vertical = 2.dp),
+            )
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Episode ${episode.number}", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Text(episode.resolvedTitle(), color = MizukiInfoTokens.Secondary, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            val duration = episode.duration?.takeIf { it > 0 }?.let { seconds ->
+                val minutes = if (seconds >= 300) seconds / 60 else seconds
+                "${minutes}m"
+            }
+            if (progressValue > 0f) {
+                LinearProgressIndicator(
+                    progress = { progressValue },
+                    modifier = Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(999.dp)),
+                    color = MizukiInfoTokens.Amber,
+                    trackColor = Color.White.copy(alpha = 0.12f),
+                )
+            } else if (duration != null) {
+                Text(duration, color = MizukiInfoTokens.Muted, fontSize = 11.sp)
+            }
+        }
+        IconButton(onClick = onDownload, modifier = Modifier.size(44.dp)) {
+            Icon(Icons.Default.Download, "Download episode ${episode.number}", tint = Color.White, modifier = Modifier.size(19.dp))
+        }
+    }
+}
+
+@Composable
+private fun MizukiInfoDetails(anime: AnimeDetails, hazeState: HazeState, onGenreClick: (String) -> Unit) {
+    val season = listOfNotNull(
+        anime.season?.lowercase()?.replaceFirstChar(Char::uppercase),
+        anime.seasonYear?.toString(),
+    ).joinToString(" ").ifBlank { "Unknown" }
+    val studioNames = anime.studios.mapNotNull { it.stringValue("name") }
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text("Details", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            maxItemsInEachRow = 3,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            listOf(
+                Triple(Icons.Default.Tv, "Type", anime.format.ifBlank { anime.type ?: "Unknown" }),
+                Triple(Icons.Default.VideoLibrary, "Episodes", anime.episodesTotal.takeIf { it > 0 }?.toString() ?: "Unknown"),
+                Triple(Icons.Default.Schedule, "Duration", anime.duration?.let { "${it}m" } ?: "Unknown"),
+                Triple(Icons.Default.RadioButtonChecked, "Status", anime.status.ifBlank { "Unknown" }.replace('_', ' ')),
+                Triple(Icons.Default.CalendarToday, "Season", season),
+            ).forEach { (icon, label, value) ->
+                Row(
+                    Modifier.weight(1f).heightIn(min = 72.dp).mizukiInfoGlass(hazeState, RoundedCornerShape(14.dp)).padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(9.dp),
+                ) {
+                    Icon(icon, null, tint = MizukiInfoTokens.Secondary, modifier = Modifier.size(19.dp))
+                    Column {
+                        Text(label, color = MizukiInfoTokens.Muted, fontSize = 10.sp)
+                        Text(value, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+        }
+        if (anime.genres.isNotEmpty()) {
+            Text("Genres", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                anime.genres.forEach { genre ->
+                    Text(
+                        genre,
+                        color = Color.White,
+                        fontSize = 12.sp,
+                        modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(Color.White.copy(alpha = 0.08f))
+                            .border(1.dp, MizukiInfoTokens.Border, RoundedCornerShape(999.dp))
+                            .clickable { onGenreClick(genre) }.padding(horizontal = 12.dp, vertical = 7.dp),
+                    )
+                }
+            }
+        }
+        MizukiInfoKeyValueCard(
+            hazeState,
+            "Names",
+            listOf(
+                "English" to anime.title.english,
+                "Romaji" to anime.title.romaji,
+                "Native" to anime.title.native,
+            ).filter { it.second.isNotBlank() },
+        )
+        if (studioNames.isNotEmpty()) MizukiInfoKeyValueCard(hazeState, "Studios", listOf("Animation" to studioNames.joinToString()))
+        anime.startDate?.takeIf { it.year > 0 }?.let { date ->
+            MizukiInfoKeyValueCard(
+                hazeState,
+                "Premiered",
+                listOf("Date" to listOf(date.year, date.month, date.day).joinToString("-")),
+            )
+        }
+    }
+}
+
+@Composable
+private fun MizukiInfoKeyValueCard(hazeState: HazeState, title: String, rows: List<Pair<String, String>>) {
+    Column(Modifier.fillMaxWidth().mizukiInfoGlass(hazeState).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        rows.forEach { (key, value) ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(key, color = MizukiInfoTokens.Muted, fontSize = 12.sp, modifier = Modifier.width(72.dp))
+                Text(value, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+@Composable
+private fun mizukiInfoTextFieldColors() = OutlinedTextFieldDefaults.colors(
+    focusedTextColor = Color.White,
+    unfocusedTextColor = Color.White,
+    focusedBorderColor = Color.White.copy(alpha = 0.30f),
+    unfocusedBorderColor = MizukiInfoTokens.Border,
+    focusedContainerColor = Color.White.copy(alpha = 0.06f),
+    unfocusedContainerColor = Color.White.copy(alpha = 0.06f),
+    focusedLeadingIconColor = MizukiInfoTokens.Secondary,
+    unfocusedLeadingIconColor = MizukiInfoTokens.Secondary,
+    focusedPlaceholderColor = MizukiInfoTokens.Muted,
+    unfocusedPlaceholderColor = MizukiInfoTokens.Muted,
+    cursorColor = MizukiInfoTokens.Amber,
+)
 
 @Composable
 private fun MobileLayout(
