@@ -843,6 +843,176 @@ private fun AnimeThemesSection(
     }
 }
 
+@Composable
+private fun MizukiMusicTabSection(
+    state: AnimeInfoUiState,
+    onExpandThemes: () -> Unit,
+) {
+    var selectedCategory by remember { mutableStateOf("OP") }
+    var selectedTheme by remember { mutableStateOf<AnimeThemeItem?>(null) }
+    var downloadStatus by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(downloadStatus) {
+        if (downloadStatus != null) {
+            kotlinx.coroutines.delay(3000)
+            downloadStatus = null
+        }
+    }
+
+    val filteredThemes = remember(state.themes, selectedCategory) {
+        if (selectedCategory.isBlank()) state.themes
+        else state.themes.filter { it.type.equals(selectedCategory, ignoreCase = true) }
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column {
+                Text("Openings & Endings", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    "${state.themes.size} sound tracks available",
+                    color = MizukiInfoTokens.Secondary,
+                    fontSize = 12.sp,
+                )
+            }
+            if (state.themes.isNotEmpty()) {
+                Box(
+                    Modifier.clip(RoundedCornerShape(999.dp))
+                        .background(MizukiInfoTokens.Amber.copy(alpha = 0.16f))
+                        .border(1.dp, MizukiInfoTokens.Amber.copy(alpha = 0.40f), RoundedCornerShape(999.dp))
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                ) {
+                    Text(
+                        "${state.themes.size} tracks",
+                        color = MizukiInfoTokens.AmberLight,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+        }
+
+        // Category Switcher
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(999.dp))
+                .background(Color.White.copy(alpha = 0.055f))
+                .border(1.dp, MizukiInfoTokens.Border, RoundedCornerShape(999.dp))
+                .padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            listOf("OP" to "Openings", "ED" to "Endings").forEach { (type, label) ->
+                val active = selectedCategory == type
+                Box(
+                    Modifier.weight(1f).height(38.dp).clip(RoundedCornerShape(999.dp))
+                        .background(if (active) Color.White.copy(alpha = 0.16f) else Color.Transparent)
+                        .border(if (active) 1.dp else 0.dp, if (active) Color.White.copy(alpha = 0.30f) else Color.Transparent, RoundedCornerShape(999.dp))
+                        .clickable { selectedCategory = type },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        label,
+                        color = if (active) Color.White else MizukiInfoTokens.Secondary,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+        }
+
+        if (state.isLoadingThemes) {
+            Box(Modifier.fillMaxWidth().height(160.dp), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = MizukiInfoTokens.Amber)
+            }
+        } else if (filteredThemes.isEmpty()) {
+            Box(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                    .background(MizukiInfoTokens.Card)
+                    .border(1.dp, MizukiInfoTokens.Border, RoundedCornerShape(16.dp))
+                    .padding(32.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("No themes available in this category", color = MizukiInfoTokens.Secondary, fontSize = 13.sp)
+            }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                filteredThemes.forEach { theme ->
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                            .background(MizukiInfoTokens.Card)
+                            .border(1.dp, MizukiInfoTokens.Border, RoundedCornerShape(16.dp))
+                            .clickable { selectedTheme = theme }
+                            .padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Box(
+                            Modifier.size(42.dp).clip(CircleShape)
+                                .background(MizukiInfoTokens.Amber.copy(alpha = 0.16f))
+                                .border(1.dp, MizukiInfoTokens.Amber.copy(alpha = 0.40f), CircleShape),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(Icons.Default.PlayArrow, "Play", tint = MizukiInfoTokens.AmberLight, modifier = Modifier.size(20.dp))
+                        }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(
+                                    "${theme.displayType} ${theme.sequence ?: ""}".trim(),
+                                    color = MizukiInfoTokens.AmberLight,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                            Text(
+                                theme.songTitle,
+                                color = Color.White,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            if (theme.artists.isNotEmpty()) {
+                                Text(
+                                    theme.artists.joinToString(),
+                                    color = MizukiInfoTokens.Secondary,
+                                    fontSize = 11.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                        IconButton(
+                            onClick = { downloadThemeFile(theme.playableUrl, theme.songTitle) { downloadStatus = it } },
+                            modifier = Modifier.size(36.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.08f)),
+                        ) {
+                            Icon(Icons.Default.Download, "Download", tint = Color.White, modifier = Modifier.size(17.dp))
+                        }
+                    }
+                }
+            }
+        }
+
+        downloadStatus?.let { status ->
+            Text(
+                text = status,
+                color = if (status.startsWith("Downloaded")) MizukiInfoTokens.AmberLight else MizukiInfoTokens.Secondary,
+                fontSize = 12.sp,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+
+    selectedTheme?.let { theme ->
+        ThemePreviewDialog(
+            theme = theme,
+            onDismiss = { selectedTheme = null },
+            onDownload = { downloadThemeFile(theme.playableUrl, theme.songTitle) { downloadStatus = it } },
+        )
+    }
+}
+
 private fun downloadThemeFile(url: String?, title: String, onStatus: (String) -> Unit) {
     if (url == null) { onStatus("No URL"); return }
     AppComponent.appScope.launch {
@@ -2219,7 +2389,54 @@ private fun MizukiAnimeInfoLayout(
                         item {
                             Column(Modifier.fillMaxWidth().widthIn(max = contentWidth).padding(horizontal = sidePadding)) {
                                 FranchiseOrderSection(state, onAnimeClick)
-                                Spacer(Modifier.height(32.dp))
+                                Spacer(Modifier.height(24.dp))
+                            }
+                        }
+                        if (state.themes.isNotEmpty()) {
+                            item {
+                                Column(Modifier.fillMaxWidth().widthIn(max = contentWidth).padding(horizontal = sidePadding)) {
+                                    Row(
+                                        Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text("Openings & Endings", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                                        TextButton(onClick = { selectedTab = MizukiInfoTab.Music }, contentPadding = PaddingValues(0.dp)) {
+                                            Text("View all", color = MizukiInfoTokens.AmberLight, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                        }
+                                    }
+                                    Spacer(Modifier.height(10.dp))
+                                    val previewThemes = state.themes.take(2)
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        previewThemes.forEach { theme ->
+                                            Box(
+                                                Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
+                                                    .background(MizukiInfoTokens.Card)
+                                                    .border(1.dp, MizukiInfoTokens.Border, RoundedCornerShape(16.dp))
+                                                    .clickable { selectedTab = MizukiInfoTab.Music }
+                                                    .padding(12.dp),
+                                            ) {
+                                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                                    Box(
+                                                        Modifier.size(38.dp).clip(CircleShape)
+                                                            .background(Color.White.copy(alpha = 0.08f)),
+                                                        contentAlignment = Alignment.Center,
+                                                    ) {
+                                                        Icon(Icons.Default.MusicNote, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                                                    }
+                                                    Column(Modifier.weight(1f)) {
+                                                        Text(theme.displayType, color = MizukiInfoTokens.Muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                                                        Text(theme.songTitle, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                        if (theme.artists.isNotEmpty()) {
+                                                            Text(theme.artists.joinToString(), color = MizukiInfoTokens.Secondary, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                    Spacer(Modifier.height(32.dp))
+                                }
                             }
                         }
                     }
@@ -2312,7 +2529,7 @@ private fun MizukiAnimeInfoLayout(
                     }
                     MizukiInfoTab.Music -> item {
                         Column(Modifier.fillMaxWidth().widthIn(max = contentWidth).padding(horizontal = sidePadding)) {
-                            AnimeThemesSection(state, onExpandThemes, Modifier.fillMaxWidth())
+                            MizukiMusicTabSection(state, onExpandThemes)
                             Spacer(Modifier.height(32.dp))
                         }
                     }
@@ -2633,6 +2850,19 @@ private fun MizukiInfoDetails(anime: AnimeDetails, hazeState: HazeState, onGenre
                     }
                 }
             }
+        }
+        val fullDescription = stripHtmlTags(anime.description).ifBlank { "No synopsis is available yet." }
+        Column(
+            Modifier.fillMaxWidth().mizukiInfoGlass(hazeState).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text("Synopsis", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            Text(
+                fullDescription,
+                color = MizukiInfoTokens.Secondary,
+                fontSize = 13.sp,
+                lineHeight = 21.sp,
+            )
         }
         if (anime.genres.isNotEmpty()) {
             Text("Genres", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
