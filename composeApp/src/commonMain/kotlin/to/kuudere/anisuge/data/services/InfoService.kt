@@ -43,7 +43,9 @@ class InfoService(
             val response = httpClient.get("${AnisurgeApi.v1Base}/anime-themes/$anilistId")
             if (response.status.value in 200..299) {
                 val data = response.body<AnimeThemesResponse>()
-                if (data.themes.isNotEmpty()) return data
+                if (data.themes.isNotEmpty()) {
+                    return data.copy(themes = deduplicateThemes(data.themes))
+                }
             }
         } catch (e: Exception) {
             println("[InfoService] getAnimeThemes BFF error: ${e.message}")
@@ -97,12 +99,37 @@ class InfoService(
                     )
                 }
             }
-            items.sortWith(compareBy<AnimeThemeItem>({ it.type }, { it.sequence ?: Int.MAX_VALUE }))
-            AnimeThemesResponse(anilistId, animeName, items)
+            AnimeThemesResponse(anilistId, animeName, deduplicateThemes(items))
         } catch (e: Exception) {
             println("[InfoService] getAnimeThemes fallback error: ${e.message}")
             null
         }
+    }
+
+    private fun deduplicateThemes(themes: List<AnimeThemeItem>): List<AnimeThemeItem> {
+        val result = mutableListOf<AnimeThemeItem>()
+        val byTypeAndSeq = themes.groupBy { "${it.type.uppercase()}-${it.sequence ?: 0}" }
+        for ((_, group) in byTypeAndSeq) {
+            val byTitle = group.groupBy { item ->
+                item.songTitle.lowercase().trim()
+                    .replace(Regex("[^a-z0-9]"), "")
+                    .takeIf { it.isNotBlank() } ?: "generic"
+            }
+            for ((_, titleGroup) in byTitle) {
+                val best = titleGroup.maxByOrNull { item ->
+                    var score = 0
+                    if (item.artists.isNotEmpty() && item.artists.any { it.isNotBlank() }) score += 100
+                    if (!item.audioUrl.isNullOrBlank()) score += 50
+                    if (!item.videoUrl.isNullOrBlank()) score += 25
+                    score += (item.resolution ?: 0)
+                    score
+                }
+                if (best != null) {
+                    result.add(best)
+                }
+            }
+        }
+        return result.sortedWith(compareBy<AnimeThemeItem>({ it.type }, { it.sequence ?: Int.MAX_VALUE }))
     }
 
     private data class CachedVideoStream(

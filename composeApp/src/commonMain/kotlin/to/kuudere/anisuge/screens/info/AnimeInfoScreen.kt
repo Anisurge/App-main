@@ -874,22 +874,22 @@ private fun MizukiMusicTabSection(
             Column {
                 Text("Openings & Endings", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                 Text(
-                    "${state.themes.size} sound tracks available",
+                    "${filteredThemes.size} sound tracks available",
                     color = MizukiInfoTokens.Secondary,
-                    fontSize = 12.sp,
+                    fontSize = 12.5.sp,
                 )
             }
-            if (state.themes.isNotEmpty()) {
+            if (filteredThemes.isNotEmpty()) {
                 Box(
                     Modifier.clip(RoundedCornerShape(999.dp))
                         .background(MizukiInfoTokens.Amber.copy(alpha = 0.16f))
                         .border(1.dp, MizukiInfoTokens.Amber.copy(alpha = 0.40f), RoundedCornerShape(999.dp))
-                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                        .padding(horizontal = 12.dp, vertical = 5.dp),
                 ) {
                     Text(
-                        "${state.themes.size} tracks",
+                        "${filteredThemes.size} tracks",
                         color = MizukiInfoTokens.AmberLight,
-                        fontSize = 11.sp,
+                        fontSize = 11.5.sp,
                         fontWeight = FontWeight.Bold,
                     )
                 }
@@ -910,15 +910,16 @@ private fun MizukiMusicTabSection(
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     listOf("OP" to "Openings", "ED" to "Endings").forEach { (type, label) ->
                         val active = selectedCategory == type
+                        val count = state.themes.count { it.type.equals(type, ignoreCase = true) }
                         Box(
-                            Modifier.weight(1f).height(38.dp).clip(RoundedCornerShape(999.dp))
+                            Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(999.dp))
                                 .background(if (active) Color.White.copy(alpha = 0.16f) else Color.Transparent)
                                 .border(if (active) 1.dp else 0.dp, if (active) Color.White.copy(alpha = 0.30f) else Color.Transparent, RoundedCornerShape(999.dp))
                                 .clickable { selectedCategory = type },
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
-                                label,
+                                if (count > 0) "$label ($count)" else label,
                                 color = if (active) Color.White else MizukiInfoTokens.Secondary,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
@@ -957,31 +958,29 @@ private fun MizukiMusicTabSection(
                                     .background(MizukiInfoTokens.Card)
                                     .border(1.dp, MizukiInfoTokens.Border, RoundedCornerShape(16.dp))
                                     .clickable { selectedTheme = theme }
-                                    .padding(14.dp),
+                                    .padding(horizontal = 16.dp, vertical = 13.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
                                 Box(
-                                    Modifier.size(42.dp).clip(CircleShape)
+                                    Modifier.size(38.dp).clip(CircleShape)
                                         .background(MizukiInfoTokens.Amber.copy(alpha = 0.16f))
                                         .border(1.dp, MizukiInfoTokens.Amber.copy(alpha = 0.40f), CircleShape),
                                     contentAlignment = Alignment.Center,
                                 ) {
-                                    Icon(Icons.Default.PlayArrow, "Play", tint = MizukiInfoTokens.AmberLight, modifier = Modifier.size(20.dp))
+                                    Icon(Icons.Default.PlayArrow, "Play", tint = MizukiInfoTokens.AmberLight, modifier = Modifier.size(19.dp))
                                 }
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        Text(
-                                            "${theme.displayType} ${theme.sequence ?: ""}".trim(),
-                                            color = MizukiInfoTokens.AmberLight,
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
-                                        )
-                                    }
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        "${theme.displayType} ${theme.sequence ?: ""}".trim(),
+                                        color = MizukiInfoTokens.AmberLight,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                    )
                                     Text(
                                         theme.songTitle,
                                         color = Color.White,
-                                        fontSize = 13.sp,
+                                        fontSize = 13.5.sp,
                                         fontWeight = FontWeight.Bold,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
@@ -990,7 +989,7 @@ private fun MizukiMusicTabSection(
                                         Text(
                                             theme.artists.joinToString(),
                                             color = MizukiInfoTokens.Secondary,
-                                            fontSize = 11.sp,
+                                            fontSize = 11.5.sp,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                         )
@@ -998,9 +997,10 @@ private fun MizukiMusicTabSection(
                                 }
                                 IconButton(
                                     onClick = { downloadThemeFile(theme.playableUrl, theme.songTitle) { downloadStatus = it } },
-                                    modifier = Modifier.size(36.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.08f)),
+                                    modifier = Modifier.size(34.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.08f))
+                                        .border(1.dp, Color.White.copy(alpha = 0.12f), CircleShape),
                                 ) {
-                                    Icon(Icons.Default.Download, "Download", tint = Color.White, modifier = Modifier.size(17.dp))
+                                    Icon(Icons.Default.Download, "Download", tint = Color.White, modifier = Modifier.size(16.dp))
                                 }
                             }
                         }
