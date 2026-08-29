@@ -1889,7 +1889,7 @@ private enum class MizukiInfoTab(val label: String) {
     Episodes("Episodes"),
     Download("Download"),
     Details("Details"),
-    Music("Music"),
+    Music("More"),
 }
 
 private object MizukiInfoTokens {
@@ -2193,10 +2193,6 @@ private fun MizukiAnimeInfoLayout(
                         MizukiInfoDock(
                             hazeState = hazeState,
                             selected = selectedTab,
-                            onDownload = {
-                                state.episodes.minByOrNull { it.number }?.let(onDownloadEpisode)
-                                    ?: onDownloadsClick()
-                            },
                         ) { selectedTab = it }
                     }
                 }
@@ -2234,43 +2230,45 @@ private fun MizukiAnimeInfoLayout(
                                 verticalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
                                 ExtensionMappingChip(state.extensionMappingStatus, state.extensionMappedTitle, onExtensionChipClick)
-                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("Episodes", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                                Row(
+                                    Modifier.fillMaxWidth().mizukiInfoGlass(hazeState, RoundedCornerShape(16.dp))
+                                        .clickable { showRangeSheet = true }.padding(horizontal = 16.dp, vertical = 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
                                     Column(Modifier.weight(1f)) {
-                                        Text("Episodes", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                                        Text("$totalEpisodes total", color = MizukiInfoTokens.Secondary, fontSize = 13.sp)
+                                        Text(
+                                            "Episodes $rangeStart – ${(rangeStart + 99).coerceAtMost(totalEpisodes)}",
+                                            color = Color.White,
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Bold,
+                                        )
+                                        Text("$totalEpisodes episodes · Released ${state.episodes.size}", color = MizukiInfoTokens.Secondary, fontSize = 11.sp)
                                     }
+                                    Icon(Icons.Default.KeyboardArrowDown, "Select episode range", tint = Color.White)
+                                }
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                                     OutlinedButton(
-                                        onClick = { if (isPremiumUser) onDownloadSeason(state.episodes) },
+                                        onClick = { onDownloadSeason(state.episodes) },
                                         enabled = state.episodes.isNotEmpty(),
                                         shape = RoundedCornerShape(999.dp),
                                         border = BorderStroke(1.dp, MizukiInfoTokens.Border),
                                     ) {
-                                        Icon(if (isPremiumUser) Icons.Default.Download else Icons.Default.Lock, null, Modifier.size(17.dp), tint = Color.White)
+                                        Icon(Icons.Default.Download, null, Modifier.size(17.dp), tint = Color.White)
                                         Spacer(Modifier.width(7.dp))
                                         Text("Batch download", color = Color.White)
                                     }
                                 }
-                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    OutlinedTextField(
-                                        value = episodeSearch,
-                                        onValueChange = { episodeSearch = it },
-                                        modifier = Modifier.weight(1f),
-                                        placeholder = { Text("Search episode number or title") },
-                                        leadingIcon = { Icon(Icons.Outlined.Search, null) },
-                                        singleLine = true,
-                                        shape = RoundedCornerShape(16.dp),
-                                        colors = mizukiInfoTextFieldColors(),
-                                    )
-                                    OutlinedButton(
-                                        onClick = { showRangeSheet = true },
-                                        modifier = Modifier.height(56.dp),
-                                        shape = RoundedCornerShape(16.dp),
-                                        border = BorderStroke(1.dp, MizukiInfoTokens.Border),
-                                    ) {
-                                        Text("$rangeStart–${(rangeStart + 99).coerceAtMost(totalEpisodes)}", color = Color.White)
-                                        Icon(Icons.Default.KeyboardArrowDown, null, tint = MizukiInfoTokens.Secondary)
-                                    }
-                                }
+                                OutlinedTextField(
+                                    value = episodeSearch,
+                                    onValueChange = { episodeSearch = it },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    placeholder = { Text("Search episode number or title") },
+                                    leadingIcon = { Icon(Icons.Outlined.Search, null) },
+                                    singleLine = true,
+                                    shape = RoundedCornerShape(16.dp),
+                                    colors = mizukiInfoTextFieldColors(),
+                                )
                                 if (state.isLoadingEpisodes) {
                                     Box(Modifier.fillMaxWidth().height(160.dp), contentAlignment = Alignment.Center) {
                                         CircularProgressIndicator(color = MizukiInfoTokens.Amber)
@@ -2318,7 +2316,66 @@ private fun MizukiAnimeInfoLayout(
                             Spacer(Modifier.height(32.dp))
                         }
                     }
-                    MizukiInfoTab.Download -> Unit
+                    MizukiInfoTab.Download -> {
+                        item {
+                            Column(
+                                Modifier.fillMaxWidth().widthIn(max = contentWidth).padding(horizontal = sidePadding),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Text("Download episodes", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                                Text(
+                                    "Choose any episode below, or configure several episodes together.",
+                                    color = MizukiInfoTokens.Secondary,
+                                    fontSize = 13.sp,
+                                )
+                                Button(
+                                    onClick = { onDownloadSeason(state.episodes) },
+                                    enabled = state.episodes.isNotEmpty(),
+                                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                                    shape = RoundedCornerShape(16.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
+                                ) {
+                                    Icon(Icons.Default.Download, null, Modifier.size(18.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Batch download", fontWeight = FontWeight.Bold)
+                                }
+                                OutlinedTextField(
+                                    value = episodeSearch,
+                                    onValueChange = { episodeSearch = it },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    placeholder = { Text("Search episode number or title") },
+                                    leadingIcon = { Icon(Icons.Outlined.Search, null) },
+                                    singleLine = true,
+                                    shape = RoundedCornerShape(16.dp),
+                                    colors = mizukiInfoTextFieldColors(),
+                                )
+                            }
+                        }
+                        items(
+                            state.episodes.asSequence().filter { ep ->
+                                episodeSearch.isBlank() || ep.number.toString().contains(episodeSearch.trim()) ||
+                                    ep.resolvedTitle().contains(episodeSearch.trim(), ignoreCase = true)
+                            }.sortedBy { it.number }.chunked(if (isDesktop) 2 else 1).toList(),
+                        ) { rowEpisodes ->
+                            Row(
+                                Modifier.fillMaxWidth().widthIn(max = contentWidth).padding(horizontal = sidePadding, vertical = 6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                rowEpisodes.forEach { episode ->
+                                    MizukiInfoEpisodeRow(
+                                        episode = episode,
+                                        fallbackThumbnail = anime.bestCoverImage(),
+                                        progress = state.episodeProgress[episode.number],
+                                        modifier = Modifier.weight(1f),
+                                        onPlay = { onDownloadEpisode(episode) },
+                                        onDownload = { onDownloadEpisode(episode) },
+                                    )
+                                }
+                                if (isDesktop && rowEpisodes.size == 1) Spacer(Modifier.weight(1f))
+                            }
+                        }
+                        item { Spacer(Modifier.height(32.dp)) }
+                    }
                 }
             }
         }
@@ -2388,7 +2445,6 @@ private fun MizukiInfoSecondaryButton(
 private fun MizukiInfoDock(
     hazeState: HazeState,
     selected: MizukiInfoTab,
-    onDownload: () -> Unit,
     onSelected: (MizukiInfoTab) -> Unit,
 ) {
     Row(
@@ -2417,7 +2473,7 @@ private fun MizukiInfoDock(
                         if (active) MizukiInfoTokens.Amber.copy(alpha = 0.55f) else Color.Transparent,
                         RoundedCornerShape(16.dp),
                     )
-                    .clickable { if (tab == MizukiInfoTab.Download) onDownload() else onSelected(tab) },
+                    .clickable { onSelected(tab) },
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
@@ -2490,9 +2546,9 @@ private fun MizukiInfoEpisodeRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(Modifier.size(104.dp, 64.dp).clip(RoundedCornerShape(10.dp))) {
+        Box(Modifier.size(96.dp, 58.dp).clip(RoundedCornerShape(10.dp))) {
             AsyncImage(
-                model = episode.thumbnail ?: fallbackThumbnail,
+                model = episode.thumbnail?.takeIf { it.isNotBlank() } ?: fallbackThumbnail,
                 contentDescription = "Episode ${episode.number}",
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop,
