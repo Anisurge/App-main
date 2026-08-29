@@ -41,6 +41,7 @@ import com.r3ap3redit.anisurgex.data.models.excludingHidden
 import com.r3ap3redit.anisurgex.data.models.hidesServer
 import com.r3ap3redit.anisurgex.data.repository.ServerRepository
 import com.r3ap3redit.anisurgex.data.services.InfoService
+import com.r3ap3redit.anisurgex.data.services.StorageService
 import com.r3ap3redit.anisurgex.data.models.asHttpHeaderMap
 import com.r3ap3redit.anisurgex.extensions.preferredDownloadQualityIndex as extensionPreferredDownloadQualityIndex
 import com.r3ap3redit.anisurgex.extensions.resolvedForDownload
@@ -81,7 +82,7 @@ fun DownloadEpisodeDialog(
     val strings = LocalAppStrings.current
 
     // ---- Step 0: Sub or Dub ----
-    var selectedSubDub by remember { mutableStateOf<String?>(null) } // null = not chosen yet, "sub" or "dub"
+    var selectedSubDub by remember { mutableStateOf<String?>("sub") }
 
     // ---- Step 1: Server ----
     var selectedServer by remember { mutableStateOf("") }
@@ -117,6 +118,11 @@ fun DownloadEpisodeDialog(
     var shouldRequestNotificationPermission by remember { mutableStateOf(false) }
     var shouldRequestStoragePermission by remember { mutableStateOf(false) }
     var pendingDownloadParams by remember { mutableStateOf<Pair<String, Map<String, String>?>?>(null) }
+    var freeStorageBytes by remember { mutableLongStateOf(0L) }
+
+    LaunchedEffect(Unit) {
+        freeStorageBytes = runCatching { StorageService().getStorageInfo().freeSpace }.getOrDefault(0L)
+    }
 
 
     val settingsStore = com.r3ap3redit.anisurgex.AppComponent.settingsStore
@@ -586,8 +592,10 @@ fun DownloadEpisodeDialog(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = Color(0xFF121214),
-        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+        modifier = Modifier.fillMaxWidth().widthIn(max = 760.dp),
+        containerColor = Color(0xF20E1018),
+        scrimColor = Color.Black.copy(alpha = 0.68f),
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
         dragHandle = {
             Box(
                 Modifier
@@ -614,27 +622,44 @@ fun DownloadEpisodeDialog(
                 .padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
-            // Header
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = if (isSeasonBatch) {
-                        "Download ${batchEpisodeCount.coerceAtLeast(1)} episodes"
-                    } else {
-                        strings.downloadEpisode(episodeNumber)
-                    },
-                    color = Color.White,
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = (-0.3).sp,
-                )
-                Text(
-                    episodeDisplayTitle,
-                    color = Color.White.copy(alpha = 0.45f),
-                    fontSize = 13.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(
+                    Modifier.size(48.dp).clip(RoundedCornerShape(15.dp))
+                        .background(Color.White.copy(alpha = 0.08f))
+                        .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(15.dp)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("↓", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = if (isSeasonBatch) "Download ${batchEpisodeCount.coerceAtLeast(1)} episodes"
+                        else strings.downloadEpisode(episodeNumber),
+                        color = Color.White,
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = (-0.3).sp,
+                    )
+                    Text(
+                        episodeDisplayTitle,
+                        color = Color.White.copy(alpha = 0.55f),
+                        fontSize = 13.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                IconButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.size(44.dp).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.07f)),
+                ) { Icon(Icons.Default.Close, "Close", tint = Color.White) }
             }
+
+            Text(
+                if (isSeasonBatch) "$batchEpisodeCount episodes · ${selectedSubDub?.uppercase() ?: "SUB"}"
+                else "Episode $episodeNumber · ${selectedSubDub?.uppercase() ?: "SUB"} · ${estimatedDurationSeconds / 60} min",
+                color = Color.White.copy(alpha = 0.55f),
+                fontSize = 13.sp,
+            )
 
             // Audio type
             DlSectionLabel("Audio")
@@ -649,7 +674,7 @@ fun DownloadEpisodeDialog(
                         selected = selected,
                         modifier = Modifier.weight(1f),
                         tall = true,
-                        onClick = { selectedSubDub = if (selected) null else key },
+                        onClick = { selectedSubDub = key },
                     )
                 }
             }
@@ -740,6 +765,7 @@ fun DownloadEpisodeDialog(
                                     val (label, _, _) = availableQualities[index]
                                     DlChoiceChip(
                                         label = label,
+                                        supportingText = estimatedQualitySizeLabel(label, estimatedDurationSeconds),
                                         selected = index == selectedQualityIndex,
                                         onClick = {
                                             selectedQualityIndex = index
@@ -926,6 +952,28 @@ fun DownloadEpisodeDialog(
                 }
             }
 
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                    .background(Color.White.copy(alpha = 0.05f))
+                    .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(14.dp))
+                    .padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text("▰", color = Color.White.copy(alpha = 0.7f), fontSize = 22.sp)
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        if (estimatedSizeBytes > 0L) "${formatFileSize(estimatedSizeBytes)} · Available offline" else "Size calculated after quality selection",
+                        color = Color.White,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    if (freeStorageBytes > 0L) {
+                        Text("${formatFileSize(freeStorageBytes)} free device storage", color = Color.White.copy(alpha = 0.48f), fontSize = 12.sp)
+                    }
+                }
+            }
+
             // Live progress
             if (currentTask != null && !isFinished) {
                 Column(
@@ -994,11 +1042,9 @@ fun DownloadEpisodeDialog(
                         Text(strings.downloaded, color = Color.Black, fontWeight = FontWeight.Bold)
                     }
                 } else if (!showDirectMp4Picker || isSeasonBatch) {
-                    val canDownloadSubs = selectedSubDub != null &&
-                        selectedServer.isNotBlank() &&
-                        !isLoadingSubs &&
-                        selectedSubtitleLabels.isNotEmpty() &&
-                        !isSeasonBatch
+                    val canDownloadSubtitles = selectedSubDub != null &&
+                        selectedServer.isNotBlank() && !isLoadingSubs &&
+                        selectedSubtitleLabels.isNotEmpty() && !isSeasonBatch
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -1042,7 +1088,7 @@ fun DownloadEpisodeDialog(
                                 }
                             }
                         }
-                        if (canDownloadSubs || selectedSubtitleLabels.isNotEmpty()) {
+                        if (canDownloadSubtitles || selectedSubtitleLabels.isNotEmpty()) {
                             Button(
                                 onClick = {
                                     DownloadManager.startSubtitleOnlyDownload(
@@ -1059,7 +1105,7 @@ fun DownloadEpisodeDialog(
                                         subtitleTracks = selectedSubtitleTracksForDownload(),
                                     )
                                 },
-                                enabled = canDownloadSubs,
+                                enabled = canDownloadSubtitles,
                                 modifier = Modifier.fillMaxWidth().height(48.dp),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = Color.White.copy(alpha = 0.10f),
@@ -1096,6 +1142,7 @@ private fun DlSectionLabel(text: String) {
 @Composable
 private fun DlChoiceChip(
     label: String,
+    supportingText: String? = null,
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -1104,10 +1151,10 @@ private fun DlChoiceChip(
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(if (tall) 12.dp else 10.dp))
-            .background(if (selected) Color.White else Color.White.copy(alpha = 0.06f))
+            .background(if (selected) Color(0xFFF59E0B).copy(alpha = 0.16f) else Color.White.copy(alpha = 0.06f))
             .border(
                 1.dp,
-                if (selected) Color.White else Color.White.copy(alpha = 0.08f),
+                if (selected) Color(0xFFF59E0B).copy(alpha = 0.55f) else Color.White.copy(alpha = 0.08f),
                 RoundedCornerShape(if (tall) 12.dp else 10.dp),
             )
             .clickable(onClick = onClick)
@@ -1117,15 +1164,31 @@ private fun DlChoiceChip(
             ),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            label,
-            color = if (selected) Color.Black else Color.White.copy(alpha = 0.88f),
-            fontSize = if (tall) 15.sp else 13.sp,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                label,
+                color = if (selected) Color(0xFFFBBF24) else Color.White.copy(alpha = 0.88f),
+                fontSize = if (tall) 15.sp else 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            supportingText?.let {
+                Text(it, color = if (selected) Color.White.copy(alpha = 0.72f) else Color.White.copy(alpha = 0.46f), fontSize = 10.sp)
+            }
+        }
     }
+}
+
+private fun estimatedQualitySizeLabel(label: String, durationSeconds: Long): String {
+    val height = Regex("(\\d{3,4})").find(label)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 720
+    val baseMb = when {
+        height >= 1080 -> 780
+        height >= 720 -> 410
+        else -> 220
+    }
+    val scaledMb = (baseMb * (durationSeconds.coerceAtLeast(60L) / (24.0 * 60.0))).toInt().coerceAtLeast(1)
+    return "$scaledMb MB"
 }
 
 fun isDashManifestUrl(url: String): Boolean {

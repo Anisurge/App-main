@@ -2249,7 +2249,7 @@ private fun MizukiAnimeInfoLayout(
                                 }
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                                     OutlinedButton(
-                                        onClick = { onDownloadSeason(state.episodes) },
+                                        onClick = { onDownloadSeason(visibleEpisodes) },
                                         enabled = state.episodes.isNotEmpty(),
                                         shape = RoundedCornerShape(999.dp),
                                         border = BorderStroke(1.dp, MizukiInfoTokens.Border),
@@ -2546,7 +2546,7 @@ private fun MizukiInfoEpisodeRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(Modifier.size(96.dp, 58.dp).clip(RoundedCornerShape(10.dp))) {
+        Box(Modifier.size(110.dp, 68.dp).clip(RoundedCornerShape(14.dp))) {
             AsyncImage(
                 model = episode.thumbnail?.takeIf { it.isNotBlank() } ?: fallbackThumbnail,
                 contentDescription = "Episode ${episode.number}",
@@ -2570,6 +2570,11 @@ private fun MizukiInfoEpisodeRow(
                 "${minutes}m"
             }
             if (progressValue > 0f) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("In progress", color = MizukiInfoTokens.AmberLight, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    val remainingMinutes = ((progress!!.duration - progress.currentTime).coerceAtLeast(0.0) / 60.0).toInt()
+                    Text("${remainingMinutes}m left", color = MizukiInfoTokens.Secondary, fontSize = 11.sp)
+                }
                 LinearProgressIndicator(
                     progress = { progressValue },
                     modifier = Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(999.dp)),
@@ -2580,8 +2585,16 @@ private fun MizukiInfoEpisodeRow(
                 Text(duration, color = MizukiInfoTokens.Muted, fontSize = 11.sp)
             }
         }
-        IconButton(onClick = onDownload, modifier = Modifier.size(44.dp)) {
-            Icon(Icons.Default.Download, "Download episode ${episode.number}", tint = Color.White, modifier = Modifier.size(19.dp))
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            IconButton(
+                onClick = onPlay,
+                modifier = Modifier.size(40.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.10f)),
+            ) {
+                Icon(Icons.Default.PlayArrow, "Play episode ${episode.number}", tint = Color.White, modifier = Modifier.size(19.dp))
+            }
+            IconButton(onClick = onDownload, modifier = Modifier.size(40.dp)) {
+                Icon(Icons.Default.Download, "Download episode ${episode.number}", tint = MizukiInfoTokens.Secondary, modifier = Modifier.size(18.dp))
+            }
         }
     }
 }
@@ -4023,17 +4036,6 @@ private fun SeasonBatchPickerDialog(
     var selectedNumbers by remember(sortedEpisodes) {
         mutableStateOf(sortedEpisodes.take(12).map { it.number }.toSet())
     }
-    var rangeStart by remember(sortedEpisodes) {
-        mutableStateOf(
-            sortedEpisodes.firstOrNull()?.number?.toString().orEmpty()
-        )
-    }
-    var rangeEnd by remember(sortedEpisodes) {
-        mutableStateOf(
-            sortedEpisodes.getOrNull(11)?.number?.toString() ?: sortedEpisodes.lastOrNull()?.number?.toString()
-                .orEmpty()
-        )
-    }
     var searchQuery by remember { mutableStateOf("") }
     val filteredEpisodes = remember(sortedEpisodes, searchQuery) {
         if (searchQuery.isBlank()) {
@@ -4055,307 +4057,143 @@ private fun SeasonBatchPickerDialog(
     }
 
     val focusManager = LocalFocusManager.current
-    AlertDialog(
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
+    ModalBottomSheet(
         onDismissRequest = { focusManager.safeClearFocus(force = true); onDismiss() },
-        containerColor = AppColors.surface,
-        title = {
-            Text("Batch download", color = AppColors.text, fontWeight = FontWeight.Bold)
-        },
-        text = {
-            LazyColumn(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                item {
+        sheetState = sheetState,
+        modifier = Modifier.fillMaxWidth().widthIn(max = 760.dp),
+        containerColor = Color(0xF20E1018),
+        scrimColor = Color.Black.copy(alpha = 0.68f),
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        dragHandle = { BottomSheetDefaults.DragHandle(color = Color.White.copy(alpha = 0.28f)) },
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Batch download", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                     Text(
-                        "Choose up to ${com.r3ap3redit.anisurgex.utils.DownloadManager.MAX_SEASON_BATCH_EPISODES} episodes. You can use a quick range or pick episodes manually.",
-                        color = AppColors.textMuted,
-                        fontSize = 13.sp,
-                        lineHeight = 18.sp,
+                        "Choose up to ${com.r3ap3redit.anisurgex.utils.DownloadManager.MAX_SEASON_BATCH_EPISODES} episodes",
+                        color = MizukiInfoTokens.Secondary,
+                        fontSize = 12.sp,
                     )
                 }
+                IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, "Close", tint = Color.White) }
+            }
 
-                item {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            val quickActions = listOf(
-                                "12 eps" to 12,
-                                "24 eps" to 24,
-                            )
-                            quickActions.forEach { (label, count) ->
-                                AssistChip(
-                                    onClick = { selectFirst(count) },
-                                    label = { Text(label) },
-                                    enabled = sortedEpisodes.isNotEmpty(),
-                                )
-                            }
-                            AssistChip(
-                                onClick = {
-                                    selectedNumbers =
-                                        sortedEpisodes.take(com.r3ap3redit.anisurgex.utils.DownloadManager.MAX_SEASON_BATCH_EPISODES)
-                                            .map { it.number }.toSet()
-                                },
-                                label = { Text("Select All") },
-                                enabled = sortedEpisodes.isNotEmpty(),
-                            )
-                            AssistChip(
-                                onClick = {
-                                    selectedNumbers = emptySet()
-                                },
-                                label = { Text("Clear All") },
-                                enabled = selectedNumbers.isNotEmpty(),
-                            )
-                        }
-
-                        OutlinedTextField(
-                            value = searchQuery,
-                            onValueChange = { searchQuery = it },
-                            placeholder = {
-                                Text(
-                                    "Search episode number or title...",
-                                    color = AppColors.textMuted,
-                                    fontSize = 13.sp
-                                )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("12 eps" to 12, "24 eps" to 24, "Select all" to -1).forEach { (label, count) ->
+                    val active = when (count) {
+                        12 -> selectedNumbers.size == 12
+                        24 -> selectedNumbers.size == 24
+                        else -> selectedNumbers.size == sortedEpisodes.size.coerceAtMost(com.r3ap3redit.anisurgex.utils.DownloadManager.MAX_SEASON_BATCH_EPISODES)
+                    }
+                    Box(
+                        Modifier.weight(1f).height(42.dp).clip(RoundedCornerShape(999.dp))
+                            .background(if (active) MizukiInfoTokens.Amber.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.055f))
+                            .border(1.dp, if (active) MizukiInfoTokens.Amber.copy(alpha = 0.55f) else MizukiInfoTokens.Border, RoundedCornerShape(999.dp))
+                            .clickable {
+                                if (count < 0) {
+                                    selectedNumbers = sortedEpisodes
+                                        .take(com.r3ap3redit.anisurgex.utils.DownloadManager.MAX_SEASON_BATCH_EPISODES)
+                                        .map { it.number }.toSet()
+                                } else selectFirst(count)
                             },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedTextColor = AppColors.text,
-                                unfocusedTextColor = AppColors.text,
-                                focusedBorderColor = AppColors.border,
-                                unfocusedBorderColor = AppColors.border,
-                                focusedLabelColor = AppColors.text,
-                                unfocusedLabelColor = AppColors.textMuted,
-                            ),
-                        )
-                    }
-                }
-
-                item {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Box(Modifier.heightIn(max = 320.dp).fillMaxWidth()) {
-                            LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                items(filteredEpisodes, key = { it.number }) { episode ->
-                                    val checked = episode.number in selectedNumbers
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clip(RoundedCornerShape(10.dp))
-                                            .background(if (checked) AppColors.surfaceVariant else AppColors.surface)
-                                            .clickable {
-                                                selectedNumbers = if (checked) {
-                                                    selectedNumbers - episode.number
-                                                } else if (selectedNumbers.size < com.r3ap3redit.anisurgex.utils.DownloadManager.MAX_SEASON_BATCH_EPISODES) {
-                                                    selectedNumbers + episode.number
-                                                } else {
-                                                    selectedNumbers
-                                                }
-                                            }
-                                            .padding(horizontal = 10.dp, vertical = 8.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    ) {
-                                        Checkbox(
-                                            checked = checked,
-                                            onCheckedChange = { next ->
-                                                selectedNumbers = if (next) {
-                                                    if (selectedNumbers.size < com.r3ap3redit.anisurgex.utils.DownloadManager.MAX_SEASON_BATCH_EPISODES) selectedNumbers + episode.number else selectedNumbers
-                                                } else {
-                                                    selectedNumbers - episode.number
-                                                }
-                                            },
-                                            colors = CheckboxDefaults.colors(
-                                                checkedColor = AppColors.accent,
-                                                uncheckedColor = AppColors.textMuted,
-                                                checkmarkColor = AppColors.onAccent,
-                                            ),
-                                        )
-                                        Column(Modifier.weight(1f)) {
-                                            Text(
-                                                "Episode ${episode.number}",
-                                                color = AppColors.text,
-                                                fontSize = 13.sp,
-                                                fontWeight = FontWeight.SemiBold,
-                                            )
-                                            episode.title?.takeIf { it.isNotBlank() }?.let {
-                                                Text(
-                                                    it,
-                                                    color = AppColors.textMuted,
-                                                    fontSize = 11.sp,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis,
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            OutlinedTextField(
-                                value = rangeStart,
-                                onValueChange = { rangeStart = it.filter(Char::isDigit).take(4) },
-                                label = { Text("From") },
-                                singleLine = true,
-                                modifier = Modifier.weight(1f),
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedTextColor = AppColors.text,
-                                    unfocusedTextColor = AppColors.text,
-                                    focusedBorderColor = AppColors.border,
-                                    unfocusedBorderColor = AppColors.border,
-                                    focusedLabelColor = AppColors.text,
-                                    unfocusedLabelColor = AppColors.textMuted,
-                                ),
-                            )
-                            OutlinedTextField(
-                                value = rangeEnd,
-                                onValueChange = { rangeEnd = it.filter(Char::isDigit).take(4) },
-                                label = { Text("To") },
-                                singleLine = true,
-                                modifier = Modifier.weight(1f),
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedTextColor = AppColors.text,
-                                    unfocusedTextColor = AppColors.text,
-                                    focusedBorderColor = AppColors.border,
-                                    unfocusedBorderColor = AppColors.border,
-                                    focusedLabelColor = AppColors.text,
-                                    unfocusedLabelColor = AppColors.textMuted,
-                                ),
-                            )
-                            Button(
-                                onClick = {
-                                    val start = rangeStart.toIntOrNull()
-                                    val end = rangeEnd.toIntOrNull()
-                                    if (start != null && end != null) {
-                                        val low = minOf(start, end)
-                                        val high = maxOf(start, end)
-                                        selectedNumbers = sortedEpisodes
-                                            .filter { it.number in low..high }
-                                            .take(com.r3ap3redit.anisurgex.utils.DownloadManager.MAX_SEASON_BATCH_EPISODES)
-                                            .map { it.number }
-                                            .toSet()
-                                    }
-                                },
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = AppColors.accent,
-                                    contentColor = AppColors.onAccent
-                                ),
-                            ) {
-                                Text("Use")
-                            }
-                        }
-
-                        Text(
-                            "Selected ${selectedEpisodes.size} episode${if (selectedEpisodes.size == 1) "" else "s"}",
-                            color = AppColors.text,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    }
-                }
-
-                // ── Audio (Sub / Dub) ─────────────────────────────────────────
-                item {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Audio", color = AppColors.textMuted, fontSize = 13.sp)
-                        val dubSupported = selectedServerInfo?.supportsDub != false
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                            listOf(false to "Sub", true to "Dub").forEach { (dub, label) ->
-                                val enabled = !dub || dubSupported
-                                val isSelected = preferDub == dub
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(
-                                            when {
-                                                isSelected -> AppColors.accent
-                                                else -> AppColors.surface
-                                            }
-                                        )
-                                        .then(if (enabled) Modifier.clickable { preferDub = dub } else Modifier)
-                                        .alpha(if (enabled) 1f else 0.35f)
-                                        .padding(vertical = 10.dp),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(
-                                        text = label,
-                                        color = if (isSelected) AppColors.onAccent else AppColors.text,
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                    )
-                                }
-                            }
-                        }
-                        if (selectedServerInfo?.supportsDub == false) {
-                            Text(
-                                "${selectedServerInfo.displayName} is Sub-only.",
-                                color = AppColors.textDim,
-                                fontSize = 11.sp,
-                            )
-                        }
-                    }
-                }
-
-                // ── Server (recommended first) ────────────────────────────────
-                item {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Server", color = AppColors.textMuted, fontSize = 13.sp)
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(batchServers, key = { it.id }) { server ->
-                                val isSelected = server.id.equals(selectedServer, ignoreCase = true)
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(if (isSelected) AppColors.accent else AppColors.surface)
-                                        .clickable { selectedServer = server.id }
-                                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(
-                                        text = server.displayName,
-                                        color = if (isSelected) AppColors.onAccent else AppColors.text,
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                    )
-                                }
-                            }
-                        }
-                        Text(
-                            "If the selected server fails, we try Anikage, Anitaku, AniDB, then Miruro automatically.",
-                            color = AppColors.textDim,
-                            fontSize = 11.sp,
-                            lineHeight = 15.sp,
-                        )
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(label, color = if (active) MizukiInfoTokens.AmberLight else Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
-        },
-        confirmButton = {
-            Button(
-                enabled = selectedEpisodes.isNotEmpty(),
-                onClick = { onConfirm(selectedEpisodes, selectedServer, preferDub) },
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = AppColors.accent,
-                    contentColor = AppColors.onAccent
-                ),
+
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                modifier = Modifier.fillMaxWidth(),
+                placeholder = { Text("Search episode number or title") },
+                leadingIcon = { Icon(Icons.Outlined.Search, null) },
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp),
+                colors = mizukiInfoTextFieldColors(),
+            )
+
+            LazyColumn(
+                modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp, max = 300.dp)
+                    .clip(RoundedCornerShape(16.dp)).border(1.dp, MizukiInfoTokens.Border, RoundedCornerShape(16.dp)),
             ) {
-                Text("Continue")
+                items(filteredEpisodes, key = { it.number }) { episode ->
+                    val checked = episode.number in selectedNumbers
+                    Row(
+                        Modifier.fillMaxWidth().background(Color(0xFF14161E).copy(alpha = 0.68f))
+                            .clickable {
+                                selectedNumbers = if (checked) selectedNumbers - episode.number
+                                else if (selectedNumbers.size < com.r3ap3redit.anisurgex.utils.DownloadManager.MAX_SEASON_BATCH_EPISODES) selectedNumbers + episode.number
+                                else selectedNumbers
+                            }.padding(horizontal = 14.dp, vertical = 11.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Box(
+                            Modifier.size(22.dp).clip(CircleShape)
+                                .background(if (checked) MizukiInfoTokens.Amber else Color.Transparent)
+                                .border(1.5.dp, if (checked) MizukiInfoTokens.AmberLight else Color.White.copy(alpha = 0.30f), CircleShape),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (checked) Icon(Icons.Default.Check, "Selected", tint = Color.Black, modifier = Modifier.size(14.dp))
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text("Episode ${episode.number}", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            Text(episode.resolvedTitle(), color = MizukiInfoTokens.Secondary, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    HorizontalDivider(color = Color.White.copy(alpha = 0.06f))
+                }
             }
-        },
-        dismissButton = {
-            TextButton(onClick = { focusManager.safeClearFocus(force = true); onDismiss() }) {
-                Text("Cancel", color = AppColors.textMuted)
+
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val dubSupported = selectedServerInfo?.supportsDub != false
+                listOf(false to "Sub", true to "Dub").forEach { (dub, label) ->
+                    val active = preferDub == dub
+                    Box(
+                        Modifier.weight(1f).height(42.dp).clip(RoundedCornerShape(14.dp))
+                            .background(if (active) MizukiInfoTokens.Amber.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.055f))
+                            .border(1.dp, if (active) MizukiInfoTokens.Amber.copy(alpha = 0.55f) else MizukiInfoTokens.Border, RoundedCornerShape(14.dp))
+                            .then(if (!dub || dubSupported) Modifier.clickable { preferDub = dub } else Modifier)
+                            .alpha(if (!dub || dubSupported) 1f else 0.35f),
+                        contentAlignment = Alignment.Center,
+                    ) { Text(label, color = if (active) MizukiInfoTokens.AmberLight else Color.White, fontWeight = FontWeight.Bold) }
+                }
             }
-        },
-    )
+
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(batchServers, key = { it.id }) { server ->
+                    val active = server.id.equals(selectedServer, ignoreCase = true)
+                    Box(
+                        Modifier.height(40.dp).clip(RoundedCornerShape(14.dp))
+                            .background(if (active) MizukiInfoTokens.Amber.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.055f))
+                            .border(1.dp, if (active) MizukiInfoTokens.Amber.copy(alpha = 0.55f) else MizukiInfoTokens.Border, RoundedCornerShape(14.dp))
+                            .clickable { selectedServer = server.id }.padding(horizontal = 16.dp),
+                        contentAlignment = Alignment.Center,
+                    ) { Text(server.displayName, color = if (active) MizukiInfoTokens.AmberLight else Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
+                }
+            }
+
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                TextButton(onClick = { focusManager.safeClearFocus(force = true); onDismiss() }) {
+                    Text("Cancel", color = Color.White, fontWeight = FontWeight.Bold)
+                }
+                Button(
+                    enabled = selectedEpisodes.isNotEmpty(),
+                    onClick = { onConfirm(selectedEpisodes, selectedServer, preferDub) },
+                    modifier = Modifier.weight(1f).height(50.dp),
+                    shape = RoundedCornerShape(999.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
+                ) { Text("Continue · ${selectedEpisodes.size}", fontWeight = FontWeight.Bold) }
+            }
+        }
+    }
 }
 
 @Composable
@@ -4376,13 +4214,13 @@ private fun ExtensionMappingChip(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
-            .background(AppColors.surface)
-            .border(1.dp, AppColors.border, RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(14.dp))
+            .background(Color.White.copy(alpha = 0.045f))
+            .border(1.dp, MizukiInfoTokens.Border, RoundedCornerShape(14.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
-        Text(label, color = AppColors.textMuted, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(label, color = MizukiInfoTokens.Secondary, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
