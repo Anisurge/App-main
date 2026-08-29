@@ -2181,6 +2181,11 @@ private fun MizukiAnimeInfoLayout(
             rangeStart = ((relevantEpisode - 1) / episodesPerRange) * episodesPerRange + 1
         }
     }
+    LaunchedEffect(selectedTab) {
+        if (selectedTab == MizukiInfoTab.Music || selectedTab == MizukiInfoTab.Overview) {
+            onExpandThemes()
+        }
+    }
     val visibleEpisodes = remember(state.episodes, episodeSearch, rangeStart) {
         state.episodes.asSequence()
             .filter { ep -> ep.number in rangeStart until (rangeStart + episodesPerRange) }
@@ -2475,32 +2480,33 @@ private fun MizukiAnimeInfoLayout(
                                 Text("Episodes", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                                 if (isDesktop) {
                                     Row(
-                                        Modifier.fillMaxWidth(),
+                                        Modifier.fillMaxWidth().height(50.dp),
                                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
                                         Row(
-                                            Modifier.width(260.dp).mizukiInfoGlass(hazeState, RoundedCornerShape(16.dp))
-                                                .clickable { showRangeSheet = true }.padding(horizontal = 16.dp, vertical = 12.dp),
+                                            Modifier.width(260.dp).fillMaxHeight().mizukiInfoGlass(hazeState, RoundedCornerShape(16.dp))
+                                                .clickable { showRangeSheet = true }.padding(horizontal = 16.dp),
                                             verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween,
                                         ) {
-                                            Column(Modifier.weight(1f)) {
+                                            Column {
                                                 Text(
                                                     "Episodes $rangeStart – ${(rangeStart + 99).coerceAtMost(totalEpisodes)}",
                                                     color = Color.White,
                                                     fontSize = 13.5.sp,
                                                     fontWeight = FontWeight.Bold,
                                                 )
-                                                Text("$totalEpisodes total · Released ${state.episodes.size}", color = MizukiInfoTokens.Secondary, fontSize = 11.sp)
+                                                Text("$totalEpisodes total · Released ${state.episodes.size}", color = MizukiInfoTokens.Secondary, fontSize = 10.5.sp)
                                             }
-                                            Icon(Icons.Default.KeyboardArrowDown, "Select episode range", tint = Color.White)
+                                            Icon(Icons.Default.KeyboardArrowDown, "Select episode range", tint = Color.White, modifier = Modifier.size(19.dp))
                                         }
                                         OutlinedTextField(
                                             value = episodeSearch,
                                             onValueChange = { episodeSearch = it },
-                                            modifier = Modifier.weight(1f),
-                                            placeholder = { Text("Search episode number or title") },
-                                            leadingIcon = { Icon(Icons.Outlined.Search, null) },
+                                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                                            placeholder = { Text("Search episode number or title", fontSize = 13.5.sp) },
+                                            leadingIcon = { Icon(Icons.Outlined.Search, null, modifier = Modifier.size(18.dp)) },
                                             singleLine = true,
                                             shape = RoundedCornerShape(16.dp),
                                             colors = mizukiInfoTextFieldColors(),
@@ -2508,13 +2514,15 @@ private fun MizukiAnimeInfoLayout(
                                         OutlinedButton(
                                             onClick = { onDownloadSeason(visibleEpisodes) },
                                             enabled = state.episodes.isNotEmpty(),
-                                            shape = RoundedCornerShape(999.dp),
+                                            shape = RoundedCornerShape(16.dp),
                                             border = BorderStroke(1.dp, MizukiInfoTokens.Border),
-                                            modifier = Modifier.height(50.dp),
+                                            colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White.copy(alpha = 0.08f)),
+                                            modifier = Modifier.fillMaxHeight(),
+                                            contentPadding = PaddingValues(horizontal = 18.dp),
                                         ) {
                                             Icon(Icons.Default.Download, null, Modifier.size(17.dp), tint = Color.White)
-                                            Spacer(Modifier.width(7.dp))
-                                            Text("Batch download", color = Color.White, fontWeight = FontWeight.SemiBold)
+                                            Spacer(Modifier.width(8.dp))
+                                            Text("Batch download", color = Color.White, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
                                         }
                                     }
                                 } else {
@@ -2623,16 +2631,16 @@ private fun MizukiAnimeInfoLayout(
                                 )
                                 if (isDesktop) {
                                     Row(
-                                        Modifier.fillMaxWidth(),
+                                        Modifier.fillMaxWidth().height(50.dp),
                                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
                                         OutlinedTextField(
                                             value = episodeSearch,
                                             onValueChange = { episodeSearch = it },
-                                            modifier = Modifier.weight(1f),
-                                            placeholder = { Text("Search episode number or title") },
-                                            leadingIcon = { Icon(Icons.Outlined.Search, null) },
+                                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                                            placeholder = { Text("Search episode number or title", fontSize = 13.5.sp) },
+                                            leadingIcon = { Icon(Icons.Outlined.Search, null, modifier = Modifier.size(18.dp)) },
                                             singleLine = true,
                                             shape = RoundedCornerShape(16.dp),
                                             colors = mizukiInfoTextFieldColors(),
@@ -2640,13 +2648,14 @@ private fun MizukiAnimeInfoLayout(
                                         Button(
                                             onClick = { onDownloadSeason(state.episodes) },
                                             enabled = state.episodes.isNotEmpty(),
-                                            modifier = Modifier.height(52.dp),
+                                            modifier = Modifier.fillMaxHeight(),
                                             shape = RoundedCornerShape(16.dp),
                                             colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
+                                            contentPadding = PaddingValues(horizontal = 20.dp),
                                         ) {
                                             Icon(Icons.Default.Download, null, Modifier.size(18.dp))
                                             Spacer(Modifier.width(8.dp))
-                                            Text("Batch download", fontWeight = FontWeight.Bold)
+                                            Text("Batch download", fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
                                         }
                                     }
                                 } else {
@@ -2868,13 +2877,19 @@ private fun MizukiInfoEpisodeRow(
         (progress.currentTime / progress.duration).toFloat().coerceIn(0f, 1f)
     } else 0f
     Row(
-        modifier.clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = 0.055f))
-            .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(16.dp))
-            .clickable(onClick = onPlay).padding(10.dp),
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(MizukiInfoTokens.Card)
+            .border(1.dp, MizukiInfoTokens.Border, RoundedCornerShape(16.dp))
+            .clickable(onClick = onPlay)
+            .padding(10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(Modifier.size(110.dp, 68.dp).clip(RoundedCornerShape(14.dp))) {
+        Box(
+            Modifier.size(112.dp, 68.dp).clip(RoundedCornerShape(12.dp))
+                .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(12.dp)),
+        ) {
             AsyncImage(
                 model = episode.thumbnail?.takeIf { it.isNotBlank() } ?: fallbackThumbnail,
                 contentDescription = "Episode ${episode.number}",
@@ -2885,23 +2900,26 @@ private fun MizukiInfoEpisodeRow(
                 episode.number.toString().padStart(2, '0'),
                 color = Color.White,
                 fontSize = 10.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.align(Alignment.BottomStart).padding(6.dp)
-                    .background(Color.Black.copy(alpha = 0.72f), RoundedCornerShape(5.dp)).padding(horizontal = 5.dp, vertical = 2.dp),
+                fontWeight = FontWeight.ExtraBold,
+                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                modifier = Modifier.align(Alignment.BottomStart).padding(4.dp)
+                    .background(Color.Black.copy(alpha = 0.78f), RoundedCornerShape(6.dp))
+                    .border(1.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(6.dp))
+                    .padding(horizontal = 5.dp, vertical = 1.5.dp),
             )
         }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text("Episode ${episode.number}", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-            Text(episode.resolvedTitle(), color = MizukiInfoTokens.Secondary, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(episode.resolvedTitle(), color = MizukiInfoTokens.Secondary, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val duration = episode.duration?.takeIf { it > 0 }?.let { seconds ->
                 val minutes = if (seconds > 500) seconds / 60 else seconds
                 "${minutes}m"
             }
             if (progressValue > 0f) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("In progress", color = MizukiInfoTokens.AmberLight, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    Text("In progress", color = MizukiInfoTokens.AmberLight, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
                     val remainingMinutes = ((progress!!.duration - progress.currentTime).coerceAtLeast(0.0) / 60.0).toInt()
-                    Text("${remainingMinutes}m left", color = MizukiInfoTokens.Secondary, fontSize = 11.sp)
+                    Text("${remainingMinutes}m left", color = MizukiInfoTokens.Secondary, fontSize = 10.5.sp)
                 }
                 LinearProgressIndicator(
                     progress = { progressValue },
@@ -2913,15 +2931,25 @@ private fun MizukiInfoEpisodeRow(
                 Text(duration, color = MizukiInfoTokens.Muted, fontSize = 11.sp)
             }
         }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            IconButton(
-                onClick = onPlay,
-                modifier = Modifier.size(40.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.10f)),
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Box(
+                Modifier.size(34.dp).clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.10f))
+                    .border(1.dp, Color.White.copy(alpha = 0.16f), CircleShape)
+                    .clickable(onClick = onPlay),
+                contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Default.PlayArrow, "Play episode ${episode.number}", tint = Color.White, modifier = Modifier.size(19.dp))
+                Icon(Icons.Default.PlayArrow, "Play episode ${episode.number}", tint = Color.White, modifier = Modifier.size(16.dp))
             }
-            IconButton(onClick = onDownload, modifier = Modifier.size(40.dp)) {
-                Icon(Icons.Default.Download, "Download episode ${episode.number}", tint = MizukiInfoTokens.Secondary, modifier = Modifier.size(18.dp))
+            Box(
+                Modifier.size(28.dp).clip(CircleShape)
+                    .clickable(onClick = onDownload),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Default.Download, "Download episode ${episode.number}", tint = MizukiInfoTokens.Secondary, modifier = Modifier.size(16.dp))
             }
         }
     }
@@ -4631,17 +4659,25 @@ private fun ExtensionMappingChip(
         ExtensionMappingStatus.NeedsPick -> "Extension: Pick correct title"
         ExtensionMappingStatus.Idle -> return
     }
-    Spacer(Modifier.height(10.dp))
     Box(
         modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(Color.White.copy(alpha = 0.045f))
-            .border(1.dp, MizukiInfoTokens.Border, RoundedCornerShape(14.dp))
+            .wrapContentWidth()
+            .clip(RoundedCornerShape(999.dp))
+            .background(Color.White.copy(alpha = 0.055f))
+            .border(1.dp, MizukiInfoTokens.Border, RoundedCornerShape(999.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = 14.dp, vertical = 6.dp),
     ) {
-        Text(label, color = MizukiInfoTokens.Secondary, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Box(
+                Modifier.size(6.dp).clip(CircleShape)
+                    .background(if (status == ExtensionMappingStatus.Mapped) MizukiInfoTokens.Amber else MizukiInfoTokens.Secondary),
+            )
+            Text(label, color = MizukiInfoTokens.Secondary, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
 

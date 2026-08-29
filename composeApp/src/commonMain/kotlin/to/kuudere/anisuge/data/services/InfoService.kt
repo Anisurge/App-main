@@ -26,6 +26,7 @@ import com.r3ap3redit.anisurgex.data.models.RecommendationsResponse
 import com.r3ap3redit.anisurgex.data.models.SuzuEmbedStream
 import com.r3ap3redit.anisurgex.data.models.BffWatchProgressResponse
 import com.r3ap3redit.anisurgex.data.models.AnimeThemesResponse
+import com.r3ap3redit.anisurgex.data.models.AnimeThemeItem
 import com.r3ap3redit.anisurgex.data.models.WatchInfoResponse
 import com.r3ap3redit.anisurgex.data.services.builtin.MegaPlayStreamResolver
 import com.r3ap3redit.anisurgex.utils.currentTimeMillis
@@ -37,11 +38,69 @@ class InfoService(
     private val megaPlayResolver by lazy { MegaPlayStreamResolver(httpClient) }
     suspend fun getAnimeThemes(anilistId: Int): AnimeThemesResponse? {
         if (anilistId <= 0) return null
-        return try {
+        // 1. Try Anisurge BFF endpoint
+        try {
             val response = httpClient.get("${AnisurgeApi.v1Base}/anime-themes/$anilistId")
-            if (response.status.value in 200..299) response.body<AnimeThemesResponse>() else null
+            if (response.status.value in 200..299) {
+                val data = response.body<AnimeThemesResponse>()
+                if (data.themes.isNotEmpty()) return data
+            }
         } catch (e: Exception) {
-            println("[InfoService] getAnimeThemes error: ${e.message}")
+            println("[InfoService] getAnimeThemes BFF error: ${e.message}")
+        }
+
+        // 2. Direct api.animethemes.moe fallback
+        return try {
+            val url = "https://api.animethemes.moe/anime?filter[has]=resources&filter[site]=AniList&filter[external_id]=$anilistId&fields[anime]=name&fields[video]=id,basename,link,tags,resolution&fields[audio]=id,basename,link,size&include=animethemes.animethemeentries.videos,animethemes.animethemeentries.videos.audio,animethemes.song,animethemes.song.artists"
+            val response = httpClient.get(url)
+            if (response.status.value !in 200..299) return null
+            val bodyText = response.bodyAsText()
+            val jsonRoot = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }.parseToJsonElement(bodyText) as? kotlinx.serialization.json.JsonObject ?: return null
+            val animeList = jsonRoot["anime"] as? kotlinx.serialization.json.JsonArray ?: return null
+            val animeObj = animeList.firstOrNull() as? kotlinx.serialization.json.JsonObject ?: return null
+            val animeName = (animeObj["name"] as? kotlinx.serialization.json.JsonPrimitive)?.content ?: "AniList $anilistId"
+            val animethemes = animeObj["animethemes"] as? kotlinx.serialization.json.JsonArray ?: return AnimeThemesResponse(anilistId, animeName, emptyList())
+
+            val items = mutableListOf<AnimeThemeItem>()
+            animethemes.forEachIndexed { index, el ->
+                val themeObj = el as? kotlinx.serialization.json.JsonObject ?: return@forEachIndexed
+                val typeRaw = (themeObj["type"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.uppercase() ?: "IN"
+                val type = if (typeRaw == "OP" || typeRaw == "ED") typeRaw else "IN"
+                val sequence = (themeObj["sequence"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toIntOrNull()
+                val songObj = themeObj["song"] as? kotlinx.serialization.json.JsonObject
+                val songTitle = (songObj?.get("title") as? kotlinx.serialization.json.JsonPrimitive)?.content
+                    ?: "$type ${sequence ?: (index + 1)}"
+                val artistsArray = songObj?.get("artists") as? kotlinx.serialization.json.JsonArray
+                val artists = artistsArray?.mapNotNull { (it as? kotlinx.serialization.json.JsonObject)?.get("name")?.let { p -> (p as? kotlinx.serialization.json.JsonPrimitive)?.content } } ?: emptyList()
+
+                val entries = themeObj["animethemeentries"] as? kotlinx.serialization.json.JsonArray
+                val firstEntry = entries?.firstOrNull() as? kotlinx.serialization.json.JsonObject
+                val videos = firstEntry?.get("videos") as? kotlinx.serialization.json.JsonArray
+                val pickedVideo = videos?.firstOrNull() as? kotlinx.serialization.json.JsonObject
+                val videoUrl = (pickedVideo?.get("link") as? kotlinx.serialization.json.JsonPrimitive)?.content
+                val audioObj = pickedVideo?.get("audio") as? kotlinx.serialization.json.JsonObject
+                val audioUrl = (audioObj?.get("link") as? kotlinx.serialization.json.JsonPrimitive)?.content
+                val resolution = (pickedVideo?.get("resolution") as? kotlinx.serialization.json.JsonPrimitive)?.content?.toIntOrNull()
+
+                if (!videoUrl.isNullOrBlank() || !audioUrl.isNullOrBlank()) {
+                    items.add(
+                        AnimeThemeItem(
+                            id = (themeObj["id"] as? kotlinx.serialization.json.JsonPrimitive)?.content ?: "$type-${sequence ?: (index + 1)}",
+                            type = type,
+                            sequence = sequence,
+                            songTitle = songTitle,
+                            artists = artists,
+                            videoUrl = videoUrl,
+                            audioUrl = audioUrl,
+                            resolution = resolution,
+                        )
+                    )
+                }
+            }
+            items.sortWith(compareBy<AnimeThemeItem>({ it.type }, { it.sequence ?: Int.MAX_VALUE }))
+            AnimeThemesResponse(anilistId, animeName, items)
+        } catch (e: Exception) {
+            println("[InfoService] getAnimeThemes fallback error: ${e.message}")
             null
         }
     }

@@ -144,6 +144,7 @@ class AnimeInfoViewModel(
                     loadRecommendations(id)
                     loadFranchiseOrder(details)
                     prefetchExtensionMapping(details)
+                    expandThemes()
                 } else {
                     _uiState.update { it.copy(isLoading = false, error = "Failed to load anime details.") }
                 }
@@ -158,7 +159,10 @@ class AnimeInfoViewModel(
     fun expandThemes() {
         val state = _uiState.value
         if (state.isLoadingThemes || state.themes.isNotEmpty()) return
-        val anilistId = state.details?.anilistId ?: return
+        val anilistId = state.details?.anilistId
+            ?: state.details?.id?.toIntOrNull()
+            ?: currentAnimeId?.toIntOrNull()
+            ?: return
         if (anilistId <= 0) return
         viewModelScope.launch {
             _uiState.update { it.copy(isLoadingThemes = true) }
