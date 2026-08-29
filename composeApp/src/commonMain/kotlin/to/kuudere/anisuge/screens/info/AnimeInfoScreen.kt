@@ -2416,6 +2416,27 @@ private fun MizukiAnimeInfoLayout(
                                 }
                             }
                         }
+                        if (anime.genres.isNotEmpty()) {
+                            item {
+                                Column(Modifier.fillMaxWidth().widthIn(max = contentWidth).padding(horizontal = sidePadding)) {
+                                    Text("Genres", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                                    Spacer(Modifier.height(8.dp))
+                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        anime.genres.forEach { genre ->
+                                            Text(
+                                                genre,
+                                                color = Color.White,
+                                                fontSize = 12.sp,
+                                                modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(Color.White.copy(alpha = 0.08f))
+                                                    .border(1.dp, MizukiInfoTokens.Border, RoundedCornerShape(999.dp))
+                                                    .clickable { onGenreClick(genre) }.padding(horizontal = 12.dp, vertical = 7.dp),
+                                            )
+                                        }
+                                    }
+                                    Spacer(Modifier.height(16.dp))
+                                }
+                            }
+                        }
                         item {
                             Column(Modifier.fillMaxWidth().widthIn(max = contentWidth).padding(horizontal = sidePadding)) {
                                 FranchiseOrderSection(state, onAnimeClick)
@@ -2601,12 +2622,6 @@ private fun MizukiAnimeInfoLayout(
                     }
                     MizukiInfoTab.Details -> item {
                         Column(Modifier.fillMaxWidth().widthIn(max = contentWidth).padding(horizontal = sidePadding)) {
-                            MizukiEpisodesDetailsSwitcher(
-                                hazeState = hazeState,
-                                selected = MizukiInfoTab.Details,
-                                onSelected = { selectedTab = it },
-                            )
-                            Spacer(Modifier.height(18.dp))
                             MizukiInfoDetails(anime, hazeState, isDesktop, onGenreClick)
                             Spacer(Modifier.height(32.dp))
                         }
@@ -2791,16 +2806,16 @@ private fun MizukiInfoDock(
         listOf(
             MizukiInfoTab.Overview,
             MizukiInfoTab.Episodes,
-            MizukiInfoTab.Download,
+            MizukiInfoTab.Details,
             MizukiInfoTab.Music,
         ).forEach { tab ->
             val active = tab == selected
             val icon = when (tab) {
                 MizukiInfoTab.Overview -> Icons.Default.Dashboard
                 MizukiInfoTab.Episodes -> Icons.Default.VideoLibrary
-                MizukiInfoTab.Download -> Icons.Default.Download
                 MizukiInfoTab.Details -> Icons.Default.Info
                 MizukiInfoTab.Music -> Icons.Default.MusicNote
+                MizukiInfoTab.Download -> Icons.Default.Download
             }
             Column(
                 Modifier.weight(1f).height(60.dp).clip(RoundedCornerShape(16.dp))
@@ -2817,36 +2832,6 @@ private fun MizukiInfoDock(
                 Icon(icon, tab.label, tint = if (active) Color.White else MizukiInfoTokens.Secondary, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.height(3.dp))
                 Text(tab.label, color = if (active) Color.White else MizukiInfoTokens.Secondary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-            }
-        }
-    }
-}
-
-@Composable
-private fun MizukiEpisodesDetailsSwitcher(
-    hazeState: HazeState,
-    selected: MizukiInfoTab,
-    onSelected: (MizukiInfoTab) -> Unit,
-) {
-    Row(
-        Modifier.widthIn(max = 360.dp).fillMaxWidth()
-            .mizukiInfoGlass(hazeState, RoundedCornerShape(999.dp)).padding(4.dp),
-    ) {
-        listOf(MizukiInfoTab.Episodes, MizukiInfoTab.Details).forEach { tab ->
-            val active = tab == selected
-            Box(
-                Modifier.weight(1f).height(42.dp).clip(RoundedCornerShape(999.dp))
-                    .background(if (active) Color.White.copy(alpha = 0.16f) else Color.Transparent)
-                    .border(if (active) 1.dp else 0.dp, if (active) Color.White.copy(alpha = 0.30f) else Color.Transparent, RoundedCornerShape(999.dp))
-                    .clickable { onSelected(tab) },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    tab.label,
-                    color = if (active) Color.White else MizukiInfoTokens.Secondary,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                )
             }
         }
     }
@@ -2970,7 +2955,59 @@ private fun MizukiInfoDetails(
     val fullDescription = stripHtmlTags(anime.description).ifBlank { "No synopsis is available yet." }
 
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text("Details", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Details", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            Text("Complete anime metadata & production details", color = MizukiInfoTokens.Secondary, fontSize = 12.5.sp)
+        }
+
+        // Score / Source / Favorites Row
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            anime.averageScore?.takeIf { it > 0 }?.let { score ->
+                Row(
+                    Modifier.clip(RoundedCornerShape(999.dp))
+                        .background(MizukiInfoTokens.Amber.copy(alpha = 0.16f))
+                        .border(1.dp, MizukiInfoTokens.Amber.copy(alpha = 0.40f), RoundedCornerShape(999.dp))
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Icon(Icons.Default.Star, null, tint = MizukiInfoTokens.AmberLight, modifier = Modifier.size(15.dp))
+                    Text("${score / 10.0}", color = MizukiInfoTokens.AmberLight, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text("Score", color = MizukiInfoTokens.Secondary, fontSize = 11.sp)
+                }
+            }
+            anime.favourites?.takeIf { it > 0 }?.let { favs ->
+                Row(
+                    Modifier.clip(RoundedCornerShape(999.dp))
+                        .background(Color.White.copy(alpha = 0.08f))
+                        .border(1.dp, MizukiInfoTokens.Border, RoundedCornerShape(999.dp))
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Icon(Icons.Default.Favorite, null, tint = Color.Red.copy(alpha = 0.8f), modifier = Modifier.size(14.dp))
+                    Text("$favs", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Favorites", color = MizukiInfoTokens.Muted, fontSize = 11.sp)
+                }
+            }
+            anime.source?.takeIf { it.isNotBlank() }?.let { src ->
+                Row(
+                    Modifier.clip(RoundedCornerShape(999.dp))
+                        .background(Color.White.copy(alpha = 0.06f))
+                        .border(1.dp, MizukiInfoTokens.Border, RoundedCornerShape(999.dp))
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Source: ${src.replace('_', ' ')}", color = MizukiInfoTokens.Secondary, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                }
+            }
+        }
+
+        // About Grid
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
             maxItemsInEachRow = if (isDesktop) 5 else 3,
@@ -3048,18 +3085,23 @@ private fun MizukiInfoDetails(
                     MizukiInfoKeyValueCard(
                         hazeState,
                         "Names",
-                        listOf(
+                        listOfNotNull(
                             "English" to anime.title.english,
                             "Romaji" to anime.title.romaji,
                             "Native" to anime.title.native,
+                            if (anime.synonyms.isNotEmpty()) "Synonyms" to anime.synonyms.joinToString() else null,
                         ).filter { it.second.isNotBlank() },
                     )
                     if (studioNames.isNotEmpty()) MizukiInfoKeyValueCard(hazeState, "Studios", listOf("Animation" to studioNames.joinToString()))
                     anime.startDate?.takeIf { it.year > 0 }?.let { date ->
                         MizukiInfoKeyValueCard(
                             hazeState,
-                            "Premiered",
-                            listOf("Date" to listOf(date.year, date.month, date.day).joinToString("-")),
+                            "Airing",
+                            listOfNotNull(
+                                "Start Date" to listOf(date.year, date.month, date.day).joinToString("-"),
+                                anime.endDate?.takeIf { it.year > 0 }?.let { end -> "End Date" to listOf(end.year, end.month, end.day).joinToString("-") },
+                                anime.countryOfOrigin?.let { "Country" to it },
+                            ),
                         )
                     }
                 }
@@ -3100,18 +3142,23 @@ private fun MizukiInfoDetails(
             MizukiInfoKeyValueCard(
                 hazeState,
                 "Names",
-                listOf(
+                listOfNotNull(
                     "English" to anime.title.english,
                     "Romaji" to anime.title.romaji,
                     "Native" to anime.title.native,
+                    if (anime.synonyms.isNotEmpty()) "Synonyms" to anime.synonyms.joinToString() else null,
                 ).filter { it.second.isNotBlank() },
             )
             if (studioNames.isNotEmpty()) MizukiInfoKeyValueCard(hazeState, "Studios", listOf("Animation" to studioNames.joinToString()))
             anime.startDate?.takeIf { it.year > 0 }?.let { date ->
                 MizukiInfoKeyValueCard(
                     hazeState,
-                    "Premiered",
-                    listOf("Date" to listOf(date.year, date.month, date.day).joinToString("-")),
+                    "Airing",
+                    listOfNotNull(
+                        "Start Date" to listOf(date.year, date.month, date.day).joinToString("-"),
+                        anime.endDate?.takeIf { it.year > 0 }?.let { end -> "End Date" to listOf(end.year, end.month, end.day).joinToString("-") },
+                        anime.countryOfOrigin?.let { "Country" to it },
+                    ),
                 )
             }
         }
