@@ -55,20 +55,22 @@ fun DesktopTitleBar(
             .border(0.5.dp, Color.White.copy(alpha = 0.08f))
             .zIndex(3000f),
     ) {
-        // Full-width draggable window area (double click to toggle maximize)
-        DraggableWindowArea(
-            modifier = Modifier.fillMaxWidth().fillMaxHeight(),
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .fillMaxHeight(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Row(
+            // Left & Middle: Draggable window space (double click to toggle maximize)
+            DraggableWindowArea(
                 modifier = Modifier
-                    .fillMaxWidth()
+                    .weight(1f)
                     .fillMaxHeight()
                     .padding(start = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                // Left: Logo & App Title
                 Row(
+                    modifier = Modifier.fillMaxHeight(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
@@ -85,16 +87,13 @@ fun DesktopTitleBar(
                         letterSpacing = 0.3.sp,
                     )
                 }
-
-                // Middle: Draggable window space
-                Spacer(Modifier.weight(1f))
-
-                // Right: Window controls
-                WindowManagementButtons(
-                    onClose = onClose,
-                    force = true,
-                )
             }
+
+            // Right: Window controls (outside draggable area so clicks & hovers are instant)
+            WindowManagementButtons(
+                onClose = onClose,
+                force = true,
+            )
         }
     }
 }

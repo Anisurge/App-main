@@ -191,8 +191,7 @@ actual fun VideoPlayerSurface(
                         org.jetbrains.skia.ColorType.BGRA_8888,
                         org.jetbrains.skia.ColorAlphaType.PREMUL
                     )
-                    skiaBitmap.allocPixels(skiaImageInfo)
-                    skiaBitmap.installPixels(bytes)
+                    skiaBitmap.installPixels(skiaImageInfo, bytes, w * 4)
                     frameBitmap = skiaBitmap.asComposeImageBitmap()
                 }
             }

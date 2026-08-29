@@ -723,6 +723,13 @@ fun PlayerControls(
                                 val showVolumeChrome = !simple &&
                                     (!compactControls || com.r3ap3redit.anisurgex.platform.isDesktopPlatform)
                                 if (showVolumeChrome) {
+                                    val isDesktop = com.r3ap3redit.anisurgex.platform.isDesktopPlatform
+                                    val animatedVolumeTrackWidth by animateDpAsState(
+                                        targetValue = if (isDesktop || desktopVolumeExpanded) 76.dp else 0.dp,
+                                        animationSpec = tween(180),
+                                        label = "volume_track_width"
+                                    )
+
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -730,13 +737,19 @@ fun PlayerControls(
                                     ) {
                                         IconButton(
                                             onClick = {
-                                                desktopVolumeExpanded = !desktopVolumeExpanded
+                                                if (playerState.isMuted) {
+                                                    playerState.isMuted = false
+                                                    if (playerState.volume <= 0.0) playerState.volume = 100.0
+                                                } else {
+                                                    playerState.isMuted = true
+                                                }
+                                                desktopVolumeExpanded = true
                                                 recordInteraction(forceShow = false)
                                             },
                                             modifier = Modifier.size(34.dp),
                                         ) {
                                             Icon(
-                                                if (playerState.isMuted) Icons.AutoMirrored.Filled.VolumeOff
+                                                if (playerState.isMuted || playerState.volume <= 0.0) Icons.AutoMirrored.Filled.VolumeOff
                                                 else Icons.AutoMirrored.Filled.VolumeUp,
                                                 contentDescription = "Volume",
                                                 tint = chromeIcon,
@@ -744,52 +757,54 @@ fun PlayerControls(
                                             )
                                         }
                                         // Mini volume track
-                                        Box(
-                                            Modifier
-                                                .width(if (desktopVolumeExpanded) 72.dp else 0.dp)
-                                                .height(20.dp)
-                                                .pointerInput(playerState.volume, playerState.isMuted) {
-                                                    detectTapGestures { offset ->
-                                                        val v = (offset.x / size.width * 100.0)
-                                                            .coerceIn(0.0, 100.0)
-                                                        playerState.volume = v
-                                                        playerState.isMuted = v <= 0.5
-                                                        recordInteraction(forceShow = false)
+                                        if (animatedVolumeTrackWidth > 0.dp) {
+                                            Box(
+                                                Modifier
+                                                    .width(animatedVolumeTrackWidth)
+                                                    .height(20.dp)
+                                                    .pointerInput(playerState.volume, playerState.isMuted) {
+                                                        detectTapGestures { offset ->
+                                                            val v = (offset.x / size.width * 100.0)
+                                                                .coerceIn(0.0, 100.0)
+                                                            playerState.volume = v
+                                                            playerState.isMuted = v <= 0.5
+                                                            recordInteraction(forceShow = false)
+                                                        }
                                                     }
+                                                    .pointerInput(Unit) {
+                                                        detectDragGestures { change, _ ->
+                                                            change.consume()
+                                                            val v = (change.position.x / size.width * 100.0)
+                                                                .coerceIn(0.0, 100.0)
+                                                            playerState.volume = v
+                                                            playerState.isMuted = v <= 0.5
+                                                            recordInteraction(forceShow = false)
+                                                        }
+                                                    },
+                                                contentAlignment = Alignment.CenterStart,
+                                            ) {
+                                                val vol = if (playerState.isMuted) 0f
+                                                else (playerState.volume / 100.0).toFloat().coerceIn(0f, 1f)
+                                                Canvas(Modifier.fillMaxWidth().height(4.dp)) {
+                                                    val corner = CornerRadius(size.height / 2f)
+                                                    drawRoundRect(
+                                                        Color.White.copy(alpha = 0.20f),
+                                                        size = size,
+                                                        cornerRadius = corner,
+                                                    )
+                                                    drawRoundRect(
+                                                        MizukiChrome.Amber,
+                                                        size = Size(size.width * vol, size.height),
+                                                        cornerRadius = corner,
+                                                    )
                                                 }
-                                                .pointerInput(Unit) {
-                                                    detectDragGestures { change, _ ->
-                                                        change.consume()
-                                                        val v = (change.position.x / size.width * 100.0)
-                                                            .coerceIn(0.0, 100.0)
-                                                        playerState.volume = v
-                                                        playerState.isMuted = v <= 0.5
-                                                        recordInteraction(forceShow = false)
-                                                    }
-                                                },
-                                            contentAlignment = Alignment.CenterStart,
-                                        ) {
-                                            val vol = if (playerState.isMuted) 0f
-                                            else (playerState.volume / 100.0).toFloat().coerceIn(0f, 1f)
-                                            Canvas(Modifier.fillMaxWidth().height(4.dp)) {
-                                                val corner = CornerRadius(size.height / 2f)
-                                                drawRoundRect(
-                                                    Color.White.copy(alpha = 0.20f),
-                                                    size = size,
-                                                    cornerRadius = corner,
-                                                )
-                                                drawRoundRect(
-                                                    MizukiChrome.Amber,
-                                                    size = Size(size.width * vol, size.height),
-                                                    cornerRadius = corner,
-                                                )
-                                            }
-                                            Box(Modifier.fillMaxWidth(vol).wrapContentWidth(Alignment.End)) {
-                                                Box(
-                                                    Modifier
-                                                        .size(10.dp)
-                                                        .background(Color.White, CircleShape)
-                                                )
+                                                Box(Modifier.fillMaxWidth(vol).wrapContentWidth(Alignment.End)) {
+                                                    Box(
+                                                        Modifier
+                                                            .size(10.dp)
+                                                            .background(Color.White, CircleShape)
+                                                    )
+                                                }
                                             }
                                         }
                                     }

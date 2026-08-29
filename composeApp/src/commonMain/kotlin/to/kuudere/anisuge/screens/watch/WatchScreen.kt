@@ -528,10 +528,6 @@ private fun WatchLoadingChrome(
             )
         }
 
-        com.r3ap3redit.anisurgex.platform.DraggableWindowArea(
-            modifier = Modifier.fillMaxWidth().height(48.dp).align(Alignment.TopStart),
-        ) { }
-
         Row(
             Modifier
                 .align(Alignment.TopStart)
@@ -2817,7 +2813,8 @@ private fun EpisodeListContent(
         detailsEpisode?.let { episode ->
             val title = episode.resolvedTitle()
             val duration = normalizeEpisodeDurationSeconds(episode.duration)?.let { seconds ->
-                "${(seconds / 60).toString().padStart(2, '0')}:${(seconds % 60).toString().padStart(2, '0')}"
+                if (seconds % 60 == 0) "${seconds / 60}m"
+                else "${(seconds / 60).toString().padStart(2, '0')}:${(seconds % 60).toString().padStart(2, '0')}"
             }
             AlertDialog(
                 onDismissRequest = { detailsEpisode = null },
@@ -3100,10 +3097,10 @@ private fun EpisodeListRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val episodeDurationLabel = normalizeEpisodeDurationSeconds(episode.duration)?.let { seconds ->
-                buildString {
-                    append((seconds / 60).toString().padStart(2, '0'))
-                    append(":")
-                    append((seconds % 60).toString().padStart(2, '0'))
+                if (seconds % 60 == 0) {
+                    "${seconds / 60}m"
+                } else {
+                    "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}"
                 }
             }
             // Keep the artwork clean like the Mizuki reference; duration belongs in metadata.

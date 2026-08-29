@@ -386,10 +386,6 @@ fun AnimeInfoScreen(
     }
 
     Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
-        com.r3ap3redit.anisurgex.platform.DraggableWindowArea(
-            modifier = Modifier.fillMaxWidth().height(84.dp).align(Alignment.TopStart)
-        ) { }
-
         if (state.isLoading) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = MizukiInfoTokens.Amber, strokeWidth = 3.dp)

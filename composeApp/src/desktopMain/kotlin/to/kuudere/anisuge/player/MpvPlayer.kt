@@ -373,11 +373,11 @@ internal class MpvPlayer(
         mpv.mpv_set_option_string(handle, "demuxer-max-back-bytes", "25M")
 
         // Network optimizations for HTTP/HLS streaming
-        mpv.mpv_set_option_string(handle, "network-timeout", "5")        // Fail fast → retry faster
+        mpv.mpv_set_option_string(handle, "network-timeout", "10")       // 10s network timeout
         mpv.mpv_set_option_string(handle, "http-persistent", "yes")
         mpv.mpv_set_option_string(handle, "http-keepalive", "yes")
         mpv.mpv_set_option_string(handle, "hls-bitrate", "max")          // Skip quality probing
-        mpv.mpv_set_option_string(handle, "hr-seek", "no")               // Fast segment seek; skip downloading prior frames
+        mpv.mpv_set_option_string(handle, "hr-seek", "yes")              // Exact frame seeking without keyframe jumps
         mpv.mpv_set_option_string(handle, "stream-buffer-size", "256k")  // HLS chunks are small
         mpv.mpv_set_option_string(handle, "prefetch-playlist", "yes")
 
@@ -610,11 +610,14 @@ internal class MpvPlayer(
         val handle = ctx ?: return
         val mpv = lib ?: return
 
-        // Dedicated position polling loop since MPV_EVENT_TICK can be unreliable
+        // Dedicated position polling loop with relaxed delay and debounced UI dispatch
         scope.launch {
+            var lastPos = -1.0
+            var lastBuffered = -1.0
+            var lastBufState = false
+            var lastPauseState = false
+
             while (isActive && ctx != null) {
-                // Always poll cache/buffering (including cold open) so the server watchdog
-                // can see demux progress before FILE_LOADED / isPlaying.
                 val bufPtr = mpv.mpv_get_property_string(handle, "paused-for-cache")
                 val seekPtr = mpv.mpv_get_property_string(handle, "seeking")
                 val idlePtr = mpv.mpv_get_property_string(handle, "core-idle")
@@ -628,11 +631,13 @@ internal class MpvPlayer(
                     mpv.mpv_free(seekPtr)
                 }
                 if (idlePtr != null) {
-                    // core-idle=yes while opening/buffering with nothing to display yet
                     if (!fileLoaded && idlePtr.getString(0) == "yes") isBuf = true
                     mpv.mpv_free(idlePtr)
                 }
-                withContext(Dispatchers.Main) { state.isBuffering = isBuf }
+                if (isBuf != lastBufState) {
+                    lastBufState = isBuf
+                    withContext(Dispatchers.Main) { state.isBuffering = isBuf }
+                }
 
                 val cacheTimePtr = mpv.mpv_get_property_string(handle, "demuxer-cache-time")
                 val cacheDurPtr = mpv.mpv_get_property_string(handle, "demuxer-cache-duration")
@@ -647,7 +652,10 @@ internal class MpvPlayer(
                         cacheDur != null && cacheDur > 0 -> pos + cacheDur
                         else -> pos
                     }
-                    withContext(Dispatchers.Main) { state.bufferedPosition = bufferedPos }
+                    if (kotlin.math.abs(bufferedPos - lastBuffered) > 0.5) {
+                        lastBuffered = bufferedPos
+                        withContext(Dispatchers.Main) { state.bufferedPosition = bufferedPos }
+                    }
                 }
 
                 if (state.isPlaying) {
@@ -656,17 +664,10 @@ internal class MpvPlayer(
                         val pos = posPtr.getString(0).toDoubleOrNull() ?: 0.0
                         mpv.mpv_free(posPtr)
                         if (!isSeeking) {
-                            val oldPos = state.position
-                            if (kotlin.math.abs(pos - oldPos) > 3.0) {
-                                println(
-                                    "[MpvPlayer] POLL jump: %.2f → %.2f (delta=%.2f)".format(
-                                        oldPos,
-                                        pos,
-                                        pos - oldPos
-                                    )
-                                )
+                            if (kotlin.math.abs(pos - lastPos) > 0.08) {
+                                lastPos = pos
+                                withContext(Dispatchers.Main) { state.position = pos }
                             }
-                            withContext(Dispatchers.Main) { state.position = pos }
                         }
                     }
 
@@ -674,12 +675,15 @@ internal class MpvPlayer(
                     if (pausePtr != null) {
                         val isPaused = pausePtr.getString(0) == "yes"
                         mpv.mpv_free(pausePtr)
-                        withContext(Dispatchers.Main) {
-                            state.isPaused = isPaused
+                        if (isPaused != lastPauseState) {
+                            lastPauseState = isPaused
+                            withContext(Dispatchers.Main) {
+                                state.isPaused = isPaused
+                            }
                         }
                     }
                 }
-                kotlinx.coroutines.delay(50)
+                kotlinx.coroutines.delay(100)
             }
         }
 
@@ -899,12 +903,21 @@ internal class MpvPlayer(
                 if (state.cycleAudio) {
                     lib?.mpv_command(handle, arrayOf("cycle", "audio", null))
                     withContext(Dispatchers.Main) { state.cycleAudio = false }
-                    lastSentAudioTrack = null // reset so next explicit selection forces update
+                    lastSentAudioTrack = null
+                    val activeAid = mpv.mpv_get_property_string(handle, "aid")?.let { ptr ->
+                        val str = ptr.getString(0)
+                        mpv.mpv_free(ptr)
+                        str.toIntOrNull()
+                    }
+                    if (activeAid != null) {
+                        withContext(Dispatchers.Main) { state.selectedAudioTrack = activeAid }
+                    }
                 }
 
                 state.selectedAudioTrack?.let { aid ->
                     if (aid != lastSentAudioTrack) {
                         mpv.mpv_set_property_string(handle, "aid", aid.toString())
+                        println("[MpvPlayer] switched audio track to aid=$aid")
                         lastSentAudioTrack = aid
                     }
                 }
@@ -1141,6 +1154,15 @@ internal class MpvPlayer(
         }
     }
 
+    private var cachedBufferWidth = 0
+    private var cachedBufferHeight = 0
+    private var cachedBuffer: com.sun.jna.Memory? = null
+    private var cachedSizeMem: com.sun.jna.Memory? = null
+    private var cachedStrideMem: com.sun.jna.Memory? = null
+    private var cachedFmtMem: com.sun.jna.Memory? = null
+    private var cachedParams: Array<mpv_render_param>? = null
+    private var cachedByteArray: ByteArray? = null
+
     fun renderFrame(width: Int, height: Int): ByteArray? {
         val rc = renderCtx?.value ?: return null
         val mpv = lib ?: return null
@@ -1149,24 +1171,39 @@ internal class MpvPlayer(
         if (width <= 0 || height <= 0) return null
 
         val stride = width * 4L  // 4 bytes per pixel for "bgra"
-        val buffer = com.sun.jna.Memory(stride * height)
 
-        val sizeMem = com.sun.jna.Memory(8)
-        sizeMem.setInt(0, width)
-        sizeMem.setInt(4, height)
+        if (width != cachedBufferWidth || height != cachedBufferHeight || cachedBuffer == null) {
+            val buf = com.sun.jna.Memory(stride * height)
+            val sizeMem = com.sun.jna.Memory(8)
+            sizeMem.setInt(0, width)
+            sizeMem.setInt(4, height)
 
-        val strideMem = com.sun.jna.Memory(8)
-        strideMem.setLong(0, stride)
+            val strideMem = com.sun.jna.Memory(8)
+            strideMem.setLong(0, stride)
 
-        val fmtMem = com.sun.jna.Memory(5)
-        fmtMem.setString(0, "bgra")
+            val fmtMem = com.sun.jna.Memory(5)
+            fmtMem.setString(0, "bgra")
 
-        val params = mpv_render_param().toArray(6) as Array<mpv_render_param>
-        params[0].type = 17; params[0].data = sizeMem
-        params[1].type = 18; params[1].data = fmtMem
-        params[2].type = 19; params[2].data = strideMem
-        params[3].type = 20; params[3].data = buffer
-        params[4].type = 0; params[4].data = null  // terminator
+            val params = mpv_render_param().toArray(6) as Array<mpv_render_param>
+            params[0].type = 17; params[0].data = sizeMem
+            params[1].type = 18; params[1].data = fmtMem
+            params[2].type = 19; params[2].data = strideMem
+            params[3].type = 20; params[3].data = buf
+            params[4].type = 0; params[4].data = null  // terminator
+
+            cachedBuffer = buf
+            cachedSizeMem = sizeMem
+            cachedStrideMem = strideMem
+            cachedFmtMem = fmtMem
+            cachedParams = params
+            cachedByteArray = ByteArray((stride * height).toInt())
+            cachedBufferWidth = width
+            cachedBufferHeight = height
+        }
+
+        val params = cachedParams ?: return null
+        val buffer = cachedBuffer ?: return null
+        val bytes = cachedByteArray ?: return null
 
         mpv.mpv_render_context_update(rc)
         val r = mpv.mpv_render_context_render(rc, params[0])
@@ -1175,7 +1212,7 @@ internal class MpvPlayer(
             return null
         }
 
-        val bytes = buffer.getByteArray(0, (stride * height).toInt())
+        buffer.read(0, bytes, 0, bytes.size)
 
         // Detect pure black frames while playback advances (classic Linux/VAAPI + SW path).
         if (handle != null && !forcedSoftwareDecode && state.isPlaying && !state.isPaused) {

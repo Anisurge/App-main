@@ -669,10 +669,6 @@ private fun TabContent(
     onHomeScrollOffsetChange: (Int) -> Unit = {},
 ) {
     Box(Modifier.fillMaxSize()) {
-        com.r3ap3redit.anisurgex.platform.DraggableWindowArea(
-            modifier = Modifier.fillMaxWidth().height(84.dp).align(Alignment.TopStart)
-        ) { }
-
         when (tab) {
             AnisugTab.Home -> {
                 AnimatedContent(
@@ -3488,9 +3484,7 @@ private fun AnisugSidebar(
             .padding(bottom = 6.dp),
         contentAlignment = Alignment.Center,
     ) {
-        DraggableWindowArea(modifier = Modifier) {
-            FloatingDock(items = dockItems)
-        }
+        FloatingDock(items = dockItems)
     }
 }
 
