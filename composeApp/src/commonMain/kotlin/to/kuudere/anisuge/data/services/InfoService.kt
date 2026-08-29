@@ -108,25 +108,25 @@ class InfoService(
 
     private fun deduplicateThemes(themes: List<AnimeThemeItem>): List<AnimeThemeItem> {
         val result = mutableListOf<AnimeThemeItem>()
-        val byTypeAndSeq = themes.groupBy { "${it.type.uppercase()}-${it.sequence ?: 0}" }
+        // Group strictly by type (OP / ED / IN) and sequence number
+        val byTypeAndSeq = themes.groupBy { "${it.type.uppercase()}-${it.sequence ?: it.id}" }
         for ((_, group) in byTypeAndSeq) {
-            val byTitle = group.groupBy { item ->
-                item.songTitle.lowercase().trim()
-                    .replace(Regex("[^a-z0-9]"), "")
-                    .takeIf { it.isNotBlank() } ?: "generic"
+            val best = group.maxByOrNull { item ->
+                var score = 0
+                val lowerTitle = item.songTitle.lowercase()
+                if (lowerTitle.contains("theme") || lowerTitle.startsWith("op ") || lowerTitle.startsWith("ed ")) {
+                    score -= 50
+                }
+                if (item.artists.isNotEmpty() && item.artists.any { it.isNotBlank() }) {
+                    score += 200
+                }
+                if (!item.audioUrl.isNullOrBlank()) score += 50
+                if (!item.videoUrl.isNullOrBlank()) score += 25
+                score += (item.resolution ?: 0)
+                score
             }
-            for ((_, titleGroup) in byTitle) {
-                val best = titleGroup.maxByOrNull { item ->
-                    var score = 0
-                    if (item.artists.isNotEmpty() && item.artists.any { it.isNotBlank() }) score += 100
-                    if (!item.audioUrl.isNullOrBlank()) score += 50
-                    if (!item.videoUrl.isNullOrBlank()) score += 25
-                    score += (item.resolution ?: 0)
-                    score
-                }
-                if (best != null) {
-                    result.add(best)
-                }
+            if (best != null) {
+                result.add(best)
             }
         }
         return result.sortedWith(compareBy<AnimeThemeItem>({ it.type }, { it.sequence ?: Int.MAX_VALUE }))

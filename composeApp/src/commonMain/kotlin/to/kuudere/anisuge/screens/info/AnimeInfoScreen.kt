@@ -2863,11 +2863,12 @@ private fun MizukiInfoEpisodeRow(
     } else 0f
     Row(
         modifier = modifier
+            .height(92.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(MizukiInfoTokens.Card)
             .border(1.dp, MizukiInfoTokens.Border, RoundedCornerShape(16.dp))
             .clickable(onClick = onPlay)
-            .padding(10.dp),
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -2893,32 +2894,51 @@ private fun MizukiInfoEpisodeRow(
                     .padding(horizontal = 5.dp, vertical = 1.5.dp),
             )
         }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text("Episode ${episode.number}", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-            Text(episode.resolvedTitle(), color = MizukiInfoTokens.Secondary, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            val duration = episode.duration?.takeIf { it > 0 }?.let { seconds ->
-                val minutes = if (seconds > 500) seconds / 60 else seconds
-                "${minutes}m"
+        Column(
+            Modifier.weight(1f).fillMaxHeight(),
+            verticalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("Episode ${episode.number}", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    episode.resolvedTitle(),
+                    color = MizukiInfoTokens.Secondary,
+                    fontSize = 11.5.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
             if (progressValue > 0f) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("In progress", color = MizukiInfoTokens.AmberLight, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
-                    val remainingMinutes = ((progress!!.duration - progress.currentTime).coerceAtLeast(0.0) / 60.0).toInt()
-                    Text("${remainingMinutes}m left", color = MizukiInfoTokens.Secondary, fontSize = 10.5.sp)
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("In progress", color = MizukiInfoTokens.AmberLight, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
+                        val remainingMinutes = ((progress!!.duration - progress.currentTime).coerceAtLeast(0.0) / 60.0).toInt()
+                        Text("${remainingMinutes}m left", color = MizukiInfoTokens.Secondary, fontSize = 10.5.sp)
+                    }
+                    LinearProgressIndicator(
+                        progress = { progressValue },
+                        modifier = Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(999.dp)),
+                        color = MizukiInfoTokens.Amber,
+                        trackColor = Color.White.copy(alpha = 0.12f),
+                    )
                 }
-                LinearProgressIndicator(
-                    progress = { progressValue },
-                    modifier = Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(999.dp)),
-                    color = MizukiInfoTokens.Amber,
-                    trackColor = Color.White.copy(alpha = 0.12f),
+            } else {
+                val duration = episode.duration?.takeIf { it > 0 }?.let { seconds ->
+                    val minutes = if (seconds > 500) seconds / 60 else seconds
+                    "${minutes}m"
+                } ?: "24m"
+                Text(
+                    duration,
+                    color = MizukiInfoTokens.Muted,
+                    fontSize = 11.sp,
+                    modifier = Modifier.padding(bottom = 2.dp),
                 )
-            } else if (duration != null) {
-                Text(duration, color = MizukiInfoTokens.Muted, fontSize = 11.sp)
             }
         }
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.Center,
+            modifier = Modifier.fillMaxHeight(),
         ) {
             Box(
                 Modifier.size(34.dp).clip(CircleShape)
@@ -2927,14 +2947,15 @@ private fun MizukiInfoEpisodeRow(
                     .clickable(onClick = onPlay),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Default.PlayArrow, "Play episode ${episode.number}", tint = Color.White, modifier = Modifier.size(16.dp))
+                Icon(Icons.Default.PlayArrow, "Play episode ${episode.number}", tint = Color.White, modifier = Modifier.size(17.dp))
             }
+            Spacer(Modifier.height(6.dp))
             Box(
-                Modifier.size(28.dp).clip(CircleShape)
+                Modifier.size(24.dp).clip(CircleShape)
                     .clickable(onClick = onDownload),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Default.Download, "Download episode ${episode.number}", tint = MizukiInfoTokens.Secondary, modifier = Modifier.size(16.dp))
+                Icon(Icons.Default.Download, "Download episode ${episode.number}", tint = MizukiInfoTokens.Secondary, modifier = Modifier.size(15.dp))
             }
         }
     }
