@@ -796,7 +796,7 @@ fun DownloadEpisodeDialog(
                         if (availableSubtitles.size > 1) {
                             Text(
                                 if (selectedSubtitleLabels.size == availableSubtitles.size) "Clear" else "All",
-                                color = AppColors.accent,
+                                color = Color(0xFFF59E0B),
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.clickable {
