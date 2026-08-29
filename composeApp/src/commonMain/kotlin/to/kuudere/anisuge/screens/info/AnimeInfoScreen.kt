@@ -1983,6 +1983,14 @@ private fun MizukiAnimeInfoLayout(
     val episodeRanges = remember(totalEpisodes) {
         if (totalEpisodes > 0) (1..totalEpisodes step episodesPerRange).toList() else listOf(1)
     }
+    LaunchedEffect(state.episodes, anime.watchProgress?.episode) {
+        if (state.episodes.isNotEmpty() && rangeStart == 1 && state.episodes.none { it.number in 1..episodesPerRange }) {
+            val relevantEpisode = anime.watchProgress?.episode
+                ?.takeIf { watched -> state.episodes.any { it.number == watched } }
+                ?: state.episodes.minOf { it.number }
+            rangeStart = ((relevantEpisode - 1) / episodesPerRange) * episodesPerRange + 1
+        }
+    }
     val visibleEpisodes = remember(state.episodes, episodeSearch, rangeStart) {
         state.episodes.asSequence()
             .filter { ep -> ep.number in rangeStart until (rangeStart + episodesPerRange) }
