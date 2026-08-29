@@ -696,7 +696,8 @@ private fun GlassStatPill(
                 text,
                 color = Color.White.copy(alpha = 0.9f),
                 fontSize = 12.sp,
-                fontWeight = FontWeight.Medium
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
             )
         }
     }
@@ -2997,10 +2998,10 @@ private fun MizukiInfoDetails(
         }
 
         // Score / Source / Favorites Row
-        Row(
-            Modifier.fillMaxWidth(),
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             anime.averageScore?.takeIf { it > 0 }?.let { score ->
                 Row(
@@ -3009,7 +3010,7 @@ private fun MizukiInfoDetails(
                         .border(1.dp, MizukiInfoTokens.Amber.copy(alpha = 0.40f), RoundedCornerShape(999.dp))
                         .padding(horizontal = 12.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
                     Icon(Icons.Default.Star, null, tint = MizukiInfoTokens.AmberLight, modifier = Modifier.size(15.dp))
                     Text("${score / 10.0}", color = MizukiInfoTokens.AmberLight, fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -3023,7 +3024,7 @@ private fun MizukiInfoDetails(
                         .border(1.dp, MizukiInfoTokens.Border, RoundedCornerShape(999.dp))
                         .padding(horizontal = 12.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
                     Icon(Icons.Default.Favorite, null, tint = Color.Red.copy(alpha = 0.8f), modifier = Modifier.size(14.dp))
                     Text("$favs", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
@@ -3038,7 +3039,13 @@ private fun MizukiInfoDetails(
                         .padding(horizontal = 12.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("Source: ${src.replace('_', ' ')}", color = MizukiInfoTokens.Secondary, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                    Text(
+                        "Source: ${src.replace('_', ' ')}",
+                        color = MizukiInfoTokens.Secondary,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                    )
                 }
             }
         }
@@ -3046,28 +3053,47 @@ private fun MizukiInfoDetails(
         val epCount = anime.episodesTotal.takeIf { it > 0 }
             ?: anime.lastEpisode?.takeIf { it > 0 }
             ?: anime.episodes?.size?.takeIf { it > 0 }
+        val metadataCards = buildList {
+            add(Triple(Icons.Default.Tv, "Type", anime.format.ifBlank { anime.type ?: "Unknown" }))
+            add(Triple(Icons.Default.VideoLibrary, "Episodes", epCount?.toString() ?: "Ongoing"))
+            add(Triple(Icons.Default.Schedule, "Duration", anime.duration?.let { "${it}m/ep" } ?: "Unknown"))
+            add(Triple(Icons.Default.RadioButtonChecked, "Status", anime.status.ifBlank { "Unknown" }.replace('_', ' ')))
+            add(Triple(Icons.Default.CalendarToday, "Season", season))
+            if (studioNames.isNotEmpty()) {
+                add(Triple(Icons.Default.Business, "Studio", studioNames.first()))
+            }
+        }
+
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
-            maxItemsInEachRow = if (isDesktop) 5 else 3,
+            maxItemsInEachRow = if (isDesktop) 6 else 2,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            listOf(
-                Triple(Icons.Default.Tv, "Type", anime.format.ifBlank { anime.type ?: "Unknown" }),
-                Triple(Icons.Default.VideoLibrary, "Episodes", epCount?.toString() ?: "Ongoing"),
-                Triple(Icons.Default.Schedule, "Duration", anime.duration?.let { "${it}m/ep" } ?: "Unknown"),
-                Triple(Icons.Default.RadioButtonChecked, "Status", anime.status.ifBlank { "Unknown" }.replace('_', ' ')),
-                Triple(Icons.Default.CalendarToday, "Season", season),
-            ).forEach { (icon, label, value) ->
+            metadataCards.forEach { (icon, label, value) ->
                 Row(
-                    Modifier.weight(1f).heightIn(min = 72.dp).mizukiInfoGlass(hazeState, RoundedCornerShape(14.dp)).padding(12.dp),
+                    Modifier
+                        .weight(1f)
+                        .heightIn(min = 68.dp)
+                        .mizukiInfoGlass(hazeState, RoundedCornerShape(14.dp))
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(9.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Icon(icon, null, tint = MizukiInfoTokens.Secondary, modifier = Modifier.size(19.dp))
-                    Column {
-                        Text(label, color = MizukiInfoTokens.Muted, fontSize = 10.sp)
-                        Text(value, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Icon(icon, null, tint = MizukiInfoTokens.Secondary, modifier = Modifier.size(20.dp))
+                    Column(
+                        Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Text(label, color = MizukiInfoTokens.Muted, fontSize = 10.5.sp, maxLines = 1)
+                        Text(
+                            value,
+                            color = Color.White,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
             }

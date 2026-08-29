@@ -723,27 +723,20 @@ fun PlayerControls(
                                 val showVolumeChrome = !simple &&
                                     (!compactControls || com.r3ap3redit.anisurgex.platform.isDesktopPlatform)
                                 if (showVolumeChrome) {
-                                    val isDesktop = com.r3ap3redit.anisurgex.platform.isDesktopPlatform
                                     val animatedVolumeTrackWidth by animateDpAsState(
-                                        targetValue = if (isDesktop || desktopVolumeExpanded) 76.dp else 0.dp,
-                                        animationSpec = tween(180),
+                                        targetValue = if (desktopVolumeExpanded) 76.dp else 0.dp,
+                                        animationSpec = tween(200),
                                         label = "volume_track_width"
                                     )
 
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
                                         modifier = Modifier,
                                     ) {
                                         IconButton(
                                             onClick = {
-                                                if (playerState.isMuted) {
-                                                    playerState.isMuted = false
-                                                    if (playerState.volume <= 0.0) playerState.volume = 100.0
-                                                } else {
-                                                    playerState.isMuted = true
-                                                }
-                                                desktopVolumeExpanded = true
+                                                desktopVolumeExpanded = !desktopVolumeExpanded
                                                 recordInteraction(forceShow = false)
                                             },
                                             modifier = Modifier.size(34.dp),

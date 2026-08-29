@@ -272,6 +272,7 @@ internal class MpvPlayer(
         activeTempFile = null
         blackFrameStreak = 0
         forcedSoftwareDecode = false
+        hasRenderedFirstFrame = false
         // Tear down any previous handle for this player under the global lifecycle lock
         // so create+destroy never interleave with other MpvPlayer instances.
         val handle = synchronized(lifecycleLock) {
@@ -1162,6 +1163,7 @@ internal class MpvPlayer(
     private var cachedFmtMem: com.sun.jna.Memory? = null
     private var cachedParams: Array<mpv_render_param>? = null
     private var cachedByteArray: ByteArray? = null
+    private var hasRenderedFirstFrame = false
 
     fun renderFrame(width: Int, height: Int): ByteArray? {
         val rc = renderCtx?.value ?: return null
@@ -1205,12 +1207,18 @@ internal class MpvPlayer(
         val buffer = cachedBuffer ?: return null
         val bytes = cachedByteArray ?: return null
 
-        mpv.mpv_render_context_update(rc)
+        val flags = mpv.mpv_render_context_update(rc)
+        val hasNewFrame = (flags and 1L) != 0L
+        if (!hasNewFrame && hasRenderedFirstFrame && !isSeeking) {
+            return null
+        }
+
         val r = mpv.mpv_render_context_render(rc, params[0])
         if (r < 0) {
             println("[MpvPlayer] render failed: $r")
             return null
         }
+        hasRenderedFirstFrame = true
 
         buffer.read(0, bytes, 0, bytes.size)
 

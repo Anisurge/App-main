@@ -50,6 +50,17 @@ fun main() = application {
     forceLocaleC()
 
     System.setProperty("compose.interop.blending", "true")
+    try {
+        val desktopImageLoader = coil3.ImageLoader.Builder(coil3.PlatformContext.INSTANCE)
+            .memoryCache {
+                coil3.memory.MemoryCache.Builder()
+                    .maxSizeBytes(64L * 1024 * 1024)
+                    .build()
+            }
+            .build()
+        coil3.SingletonImageLoader.setUnsafe(desktopImageLoader)
+    } catch (_: Exception) {}
+
     CrashReporter.init(
         backendUrl = BuildConfig.CRASH_REPORTER_URL,
         appName = BuildConfig.CRASH_REPORTER_APP_NAME,

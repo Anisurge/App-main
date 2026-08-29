@@ -511,7 +511,12 @@ compose.desktop {
         jvmArgs += listOf(
             "--add-opens=jdk.security.auth/com.sun.security.auth.module=ALL-UNNAMED",
             "--add-exports=jdk.security.auth/com.sun.security.auth.module=ALL-UNNAMED",
-            "-Dfile.encoding=UTF-8"
+            "-Dfile.encoding=UTF-8",
+            "-Xms128m",
+            "-Xmx512m",
+            "-XX:+UseG1GC",
+            "-XX:G1ReservePercent=15",
+            "-XX:+UseStringDeduplication",
         )
 
         nativeDistributions {

@@ -196,7 +196,11 @@ actual fun VideoPlayerSurface(
                 }
             }
 
-            delay(16) // ~60 fps cap
+            if (state.isPaused) {
+                delay(80) // Sleep when paused — no new frames needed
+            } else {
+                delay(16) // ~60 fps max check rate
+            }
         }
     }
 
