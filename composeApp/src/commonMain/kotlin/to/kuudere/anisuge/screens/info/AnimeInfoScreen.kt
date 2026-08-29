@@ -1356,12 +1356,22 @@ private suspend fun preflightBatchDownloadServer(
         .filter { it.isNotBlank() }
         .distinctBy { it.lowercase() }
     val audioLabel = if (preferDub) "Dub" else "Sub"
+    val sampleEpisodes = if (episodes.size <= 3) {
+        episodes
+    } else {
+        listOfNotNull(
+            episodes.firstOrNull(),
+            episodes.getOrNull(episodes.size / 2),
+            episodes.lastOrNull(),
+        ).distinctBy { it.number }
+    }
+
     for (server in candidates) {
-        onStatus("Checking ${episodes.size} episode${if (episodes.size == 1) "" else "s"} ($audioLabel) on $server...")
-        val failed = coroutineScope {
-            episodes.map { episode ->
+        onStatus("Checking $server ($audioLabel)...")
+        val isWorking = coroutineScope {
+            val results = sampleEpisodes.map { episode ->
                 async {
-                    val usable = runCatching {
+                    runCatching {
                         if (com.r3ap3redit.anisurgex.extensions.parseExtensionServerId(server) != null) {
                             com.r3ap3redit.anisurgex.AppComponent.extensionManager.resolveStreamForEpisode(
                                 animeId = animeId,
@@ -1378,17 +1388,19 @@ private suspend fun preflightBatchDownloadServer(
                             if (preferDub) dubOk || subOk else subOk || dubOk
                         }
                     }.getOrDefault(false)
-                    if (usable) null else episode
                 }
-            }.awaitAll().filterNotNull()
+            }.awaitAll()
+            results.any { it }
         }
-        if (failed.isEmpty()) {
+
+        if (isWorking) {
             onStatus("$server ($audioLabel) is ready. Queueing batch...")
             return server
         }
-        onFailure(server, failed)
+        onFailure(server, sampleEpisodes)
     }
-    return null
+    // If none of the samples matched, still fallback to preferredServer since DownloadManager will attempt multi-server fallback per episode.
+    return candidates.firstOrNull()
 }
 
 @Composable
@@ -4644,22 +4656,29 @@ private fun SeasonBatchPickerDialog(
             }
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("12 eps" to 12, "24 eps" to 24, "Select all" to -1).forEach { (label, count) ->
+                listOf(
+                    "First 12" to 12,
+                    "First 24" to 24,
+                    if (selectedNumbers.size == sortedEpisodes.size) "Deselect all" to 0 else "Select all" to -1,
+                ).forEach { (label, count) ->
                     val active = when (count) {
                         12 -> selectedNumbers.size == 12
                         24 -> selectedNumbers.size == 24
+                        0 -> false
                         else -> selectedNumbers.size == sortedEpisodes.size.coerceAtMost(com.r3ap3redit.anisurgex.utils.DownloadManager.MAX_SEASON_BATCH_EPISODES)
                     }
                     Box(
-                        Modifier.weight(1f).height(42.dp).clip(RoundedCornerShape(999.dp))
+                        Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(999.dp))
                             .background(if (active) MizukiInfoTokens.Amber.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.055f))
                             .border(1.dp, if (active) MizukiInfoTokens.Amber.copy(alpha = 0.55f) else MizukiInfoTokens.Border, RoundedCornerShape(999.dp))
                             .clickable {
-                                if (count < 0) {
-                                    selectedNumbers = sortedEpisodes
+                                when (count) {
+                                    0 -> selectedNumbers = emptySet()
+                                    -1 -> selectedNumbers = sortedEpisodes
                                         .take(com.r3ap3redit.anisurgex.utils.DownloadManager.MAX_SEASON_BATCH_EPISODES)
                                         .map { it.number }.toSet()
-                                } else selectFirst(count)
+                                    else -> selectFirst(count)
+                                }
                             },
                         contentAlignment = Alignment.Center,
                     ) {
@@ -4673,20 +4692,34 @@ private fun SeasonBatchPickerDialog(
                 onValueChange = { searchQuery = it },
                 modifier = Modifier.fillMaxWidth(),
                 placeholder = { Text("Search episode number or title") },
-                leadingIcon = { Icon(Icons.Outlined.Search, null) },
+                leadingIcon = { Icon(Icons.Outlined.Search, null, tint = MizukiInfoTokens.Secondary) },
+                trailingIcon = {
+                    if (selectedEpisodes.isNotEmpty()) {
+                        Text(
+                            "${selectedEpisodes.size} picked",
+                            color = MizukiInfoTokens.AmberLight,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(end = 12.dp),
+                        )
+                    }
+                },
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp),
                 colors = mizukiInfoTextFieldColors(),
             )
 
             LazyColumn(
-                modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp, max = 300.dp)
-                    .clip(RoundedCornerShape(16.dp)).border(1.dp, MizukiInfoTokens.Border, RoundedCornerShape(16.dp)),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp, max = 280.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Color(0xFF10121A))
+                    .border(1.dp, MizukiInfoTokens.Border, RoundedCornerShape(16.dp)),
             ) {
                 items(filteredEpisodes, key = { it.number }) { episode ->
                     val checked = episode.number in selectedNumbers
                     Row(
-                        Modifier.fillMaxWidth().background(Color(0xFF14161E).copy(alpha = 0.68f))
+                        Modifier.fillMaxWidth()
+                            .background(if (checked) MizukiInfoTokens.Amber.copy(alpha = 0.08f) else Color(0xFF10121A))
                             .clickable {
                                 selectedNumbers = if (checked) selectedNumbers - episode.number
                                 else if (selectedNumbers.size < com.r3ap3redit.anisurgex.utils.DownloadManager.MAX_SEASON_BATCH_EPISODES) selectedNumbers + episode.number
@@ -4697,8 +4730,8 @@ private fun SeasonBatchPickerDialog(
                     ) {
                         Box(
                             Modifier.size(22.dp).clip(CircleShape)
-                                .background(if (checked) MizukiInfoTokens.Amber else Color.Transparent)
-                                .border(1.5.dp, if (checked) MizukiInfoTokens.AmberLight else Color.White.copy(alpha = 0.30f), CircleShape),
+                                .background(if (checked) MizukiInfoTokens.Amber else Color.White.copy(alpha = 0.06f))
+                                .border(1.5.dp, if (checked) MizukiInfoTokens.AmberLight else Color.White.copy(alpha = 0.25f), CircleShape),
                             contentAlignment = Alignment.Center,
                         ) {
                             if (checked) Icon(Icons.Default.Check, "Selected", tint = Color.Black, modifier = Modifier.size(14.dp))
@@ -4727,16 +4760,33 @@ private fun SeasonBatchPickerDialog(
                 }
             }
 
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(batchServers, key = { it.id }) { server ->
-                    val active = server.id.equals(selectedServer, ignoreCase = true)
-                    Box(
-                        Modifier.height(40.dp).clip(RoundedCornerShape(14.dp))
-                            .background(if (active) MizukiInfoTokens.Amber.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.055f))
-                            .border(1.dp, if (active) MizukiInfoTokens.Amber.copy(alpha = 0.55f) else MizukiInfoTokens.Border, RoundedCornerShape(14.dp))
-                            .clickable { selectedServer = server.id }.padding(horizontal = 16.dp),
-                        contentAlignment = Alignment.Center,
-                    ) { Text(server.displayName, color = if (active) MizukiInfoTokens.AmberLight else Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Select Preferred Server", color = MizukiInfoTokens.Secondary, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
+                    Text("⚡ Auto-Fallback On", color = MizukiInfoTokens.AmberLight, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                }
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(batchServers, key = { it.id }) { server ->
+                        val active = server.id.equals(selectedServer, ignoreCase = true)
+                        Box(
+                            Modifier.height(38.dp).clip(RoundedCornerShape(12.dp))
+                                .background(if (active) MizukiInfoTokens.Amber.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.055f))
+                                .border(1.dp, if (active) MizukiInfoTokens.Amber.copy(alpha = 0.55f) else MizukiInfoTokens.Border, RoundedCornerShape(12.dp))
+                                .clickable { selectedServer = server.id }.padding(horizontal = 14.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                server.displayName,
+                                color = if (active) MizukiInfoTokens.AmberLight else Color.White,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                    }
                 }
             }
 
@@ -4749,8 +4799,19 @@ private fun SeasonBatchPickerDialog(
                     onClick = { onConfirm(selectedEpisodes, selectedServer, preferDub) },
                     modifier = Modifier.weight(1f).height(50.dp),
                     shape = RoundedCornerShape(999.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
-                ) { Text("Continue · ${selectedEpisodes.size}", fontWeight = FontWeight.Bold) }
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color.White,
+                        contentColor = Color.Black,
+                        disabledContainerColor = Color.White.copy(alpha = 0.2f),
+                        disabledContentColor = Color.White.copy(alpha = 0.4f),
+                    ),
+                ) {
+                    Text(
+                        if (selectedEpisodes.isEmpty()) "Select episodes" else "Download ${selectedEpisodes.size} episodes",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp,
+                    )
+                }
             }
         }
     }

@@ -882,81 +882,91 @@ object DownloadManager {
                         currentHeaders = resolved.headers
                         mergeSubtitleTracks(resolved.subtitleTracks)
                     } else {
-                        val legacyDub = server.endsWith("-dub", ignoreCase = true)
-                        val apiServer = if (legacyDub) server.dropLast(4) else server
-                        val meta = AppComponent.serverRepository.getServerById(server)
-                            ?: AppComponent.serverRepository.getServerById(apiServer)
-                        val useDub = when {
-                            legacyDub -> true
-                            meta?.type == "dub" -> true
-                            meta?.type == "sub" -> false
-                            else -> preferBatchDub
-                        }
+                        val serverCandidates = listOf(server, "anikage", "anitaku-1", "anitaku", "anidb", "miruro")
+                            .map { it.trim() }
+                            .filter { it.isNotBlank() }
+                            .distinctBy { it.lowercase() }
 
-                        val response = withTimeoutOrNull(STREAM_FETCH_TIMEOUT_MS) {
-                            infoService.getVideoStream(anilistId, task.episodeNumber, apiServer)
-                        }
-                        if (response == null) {
-                            abortDownload(taskId, "stream fetch timed out")
-                            return@launch
-                        }
+                        var resolvedStreamInfo: com.r3ap3redit.anisurgex.data.models.StreamInfo? = null
+                        var resolvedStreamData: com.r3ap3redit.anisurgex.data.models.BatchScrapeStreamData? = null
+                        var resolvedServerId = server
 
-                        val streamData = if (useDub) response.dub else response.sub
-                        var streamInfo = streamData?.streams?.firstOrNull()
+                        for (candidate in serverCandidates) {
+                            try {
+                                val legacyDub = candidate.endsWith("-dub", ignoreCase = true)
+                                val apiServer = if (legacyDub) candidate.dropLast(4) else candidate
+                                val meta = AppComponent.serverRepository.getServerById(candidate)
+                                    ?: AppComponent.serverRepository.getServerById(apiServer)
+                                val useDub = when {
+                                    legacyDub -> true
+                                    meta?.type == "dub" -> true
+                                    meta?.type == "sub" -> false
+                                    else -> preferBatchDub
+                                }
 
-                        // Modern Suzu returns direct ninstream HLS with required senshi.live
-                        // headers from batch_scrape. Only fall back to the old embed refresh
-                        // when the API did not provide a playable stream.
-                        if (apiServer.equals("suzu", ignoreCase = true) && streamInfo == null) {
-                            val embedUrl = streamData?.episodeId
-                            if (!embedUrl.isNullOrBlank() && embedUrl.startsWith("http", ignoreCase = true)) {
-                                val embedStreams = infoService.fetchSuzuEmbedStreams(embedUrl)
-                                if (embedStreams != null && embedStreams.isNotEmpty()) {
-                                    val referer = try {
-                                        val schemeHost =
-                                            embedUrl.substringBefore("://", "") + "://" + embedUrl.substringAfter("://")
-                                                .substringBefore("/")
-                                        if (schemeHost.contains("://")) schemeHost else "https://senshi.live"
-                                    } catch (_: Exception) {
-                                        "https://senshi.live"
-                                    }
-                                    val freshStreams = embedStreams.map { embedStream ->
-                                        com.r3ap3redit.anisurgex.data.models.StreamInfo(
-                                            url = embedStream.url,
-                                            quality = embedStream.status ?: "Auto",
-                                            headers = com.r3ap3redit.anisurgex.data.models.StreamHeaders(
-                                                Referer = referer
-                                            )
-                                        )
-                                    }
-                                    val targetStreams = if (useDub) {
-                                        freshStreams.filter { it.quality.equals("Dub", ignoreCase = true) }
-                                    } else {
-                                        freshStreams.filter { !it.quality.equals("Dub", ignoreCase = true) }
-                                    }
-                                    if (targetStreams.isNotEmpty()) {
-                                        streamInfo = targetStreams.firstOrNull()
+                                val response = withTimeoutOrNull(STREAM_FETCH_TIMEOUT_MS) {
+                                    infoService.getVideoStream(anilistId, task.episodeNumber, apiServer)
+                                } ?: continue
+
+                                val streamData = if (useDub) response.dub else response.sub
+                                var streamInfo = streamData?.streams?.firstOrNull { !it.url.isNullOrBlank() }
+
+                                if (apiServer.equals("suzu", ignoreCase = true) && streamInfo == null) {
+                                    val embedUrl = streamData?.episodeId
+                                    if (!embedUrl.isNullOrBlank() && embedUrl.startsWith("http", ignoreCase = true)) {
+                                        val embedStreams = infoService.fetchSuzuEmbedStreams(embedUrl)
+                                        if (embedStreams != null && embedStreams.isNotEmpty()) {
+                                            val referer = try {
+                                                val schemeHost = embedUrl.substringBefore("://", "") + "://" + embedUrl.substringAfter("://").substringBefore("/")
+                                                if (schemeHost.contains("://")) schemeHost else "https://senshi.live"
+                                            } catch (_: Exception) {
+                                                "https://senshi.live"
+                                            }
+                                            val freshStreams = embedStreams.map { embedStream ->
+                                                com.r3ap3redit.anisurgex.data.models.StreamInfo(
+                                                    url = embedStream.url,
+                                                    quality = embedStream.status ?: "Auto",
+                                                    headers = com.r3ap3redit.anisurgex.data.models.StreamHeaders(Referer = referer)
+                                                )
+                                            }
+                                            val targetStreams = if (useDub) {
+                                                freshStreams.filter { it.quality.equals("Dub", ignoreCase = true) }
+                                            } else {
+                                                freshStreams.filter { !it.quality.equals("Dub", ignoreCase = true) }
+                                            }
+                                            if (targetStreams.isNotEmpty()) {
+                                                streamInfo = targetStreams.firstOrNull()
+                                            }
+                                        }
                                     }
                                 }
+
+                                if (streamInfo != null && !streamInfo.url.isNullOrBlank()) {
+                                    resolvedStreamInfo = streamInfo
+                                    resolvedStreamData = streamData
+                                    resolvedServerId = candidate
+                                    if (!candidate.equals(server, ignoreCase = true)) {
+                                        downloadLog(taskId, "Primary server $server failed/empty, fell back to $candidate")
+                                    }
+                                    break
+                                }
+                            } catch (e: Exception) {
+                                downloadLog(taskId, "Stream resolution error for $candidate: ${e.message}")
                             }
                         }
 
-                        if (streamInfo == null) {
-                            abortDownload(taskId, "no stream")
+                        val streamInfo = resolvedStreamInfo
+                        if (streamInfo == null || streamInfo.url.isNullOrBlank()) {
+                            abortDownload(taskId, "no stream from $server or backups")
                             return@launch
                         }
 
                         m3u8Url = streamInfo.url
-                        if (m3u8Url.isBlank()) {
-                            abortDownload(taskId, "no M3U8 URL")
-                            return@launch
-                        }
-
                         currentHeaders = (taskHeaders ?: emptyMap()).toMutableMap()
                         streamInfo.headers?.Referer?.let { currentHeaders["Referer"] = it }
                         streamInfo.headers?.userAgent?.let { currentHeaders["User-Agent"] = it }
                         streamInfo.headers?.Origin?.let { currentHeaders["Origin"] = it }
-                        mergeSubtitleTracks(BatchSubtitleExtract.trackUrls(streamData, m3u8Url = m3u8Url))
+                        mergeSubtitleTracks(BatchSubtitleExtract.trackUrls(resolvedStreamData, m3u8Url = m3u8Url))
                     }
                 }
 
