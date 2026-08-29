@@ -4608,6 +4608,39 @@ private fun SeasonBatchPickerDialog(
     var selectedNumbers by remember(sortedEpisodes) {
         mutableStateOf(sortedEpisodes.take(12).map { it.number }.toSet())
     }
+    var showRangePicker by remember { mutableStateOf(false) }
+    val minEp = sortedEpisodes.firstOrNull()?.number ?: 1
+    val maxEp = sortedEpisodes.lastOrNull()?.number ?: 1
+    var rangeFromText by remember(minEp) { mutableStateOf(minEp.toString()) }
+    var rangeToText by remember(minEp, maxEp) { mutableStateOf((minEp + 23).coerceAtMost(maxEp).toString()) }
+
+    fun selectRange(from: Int, to: Int) {
+        val start = minOf(from, to)
+        val end = maxOf(from, to)
+        val rangeSet = sortedEpisodes
+            .filter { it.number in start..end }
+            .take(com.r3ap3redit.anisurgex.utils.DownloadManager.MAX_SEASON_BATCH_EPISODES)
+            .map { it.number }
+            .toSet()
+        selectedNumbers = rangeSet
+    }
+
+    val episodeChunks = remember(sortedEpisodes) {
+        if (sortedEpisodes.size <= 24) emptyList()
+        else {
+            val chunks = mutableListOf<Pair<Int, Int>>()
+            val chunkSize = if (sortedEpisodes.size > 150) 50 else 25
+            var currentStart = sortedEpisodes.firstOrNull()?.number ?: 1
+            val lastEp = sortedEpisodes.lastOrNull()?.number ?: 1
+            while (currentStart <= lastEp) {
+                val currentEnd = (currentStart + chunkSize - 1).coerceAtMost(lastEp)
+                chunks.add(currentStart to currentEnd)
+                currentStart = currentEnd + 1
+            }
+            chunks
+        }
+    }
+
     var searchQuery by remember { mutableStateOf("") }
     val filteredEpisodes = remember(sortedEpisodes, searchQuery) {
         if (searchQuery.isBlank()) {
@@ -4659,19 +4692,20 @@ private fun SeasonBatchPickerDialog(
                 listOf(
                     "First 12" to 12,
                     "First 24" to 24,
-                    if (selectedNumbers.size == sortedEpisodes.size) "Deselect all" to 0 else "Select all" to -1,
+                    if (selectedNumbers.size == sortedEpisodes.size) "Deselect" to 0 else "All" to -1,
                 ).forEach { (label, count) ->
                     val active = when (count) {
-                        12 -> selectedNumbers.size == 12
-                        24 -> selectedNumbers.size == 24
+                        12 -> selectedNumbers.size == 12 && !showRangePicker
+                        24 -> selectedNumbers.size == 24 && !showRangePicker
                         0 -> false
-                        else -> selectedNumbers.size == sortedEpisodes.size.coerceAtMost(com.r3ap3redit.anisurgex.utils.DownloadManager.MAX_SEASON_BATCH_EPISODES)
+                        else -> selectedNumbers.size == sortedEpisodes.size && !showRangePicker
                     }
                     Box(
-                        Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(999.dp))
+                        Modifier.weight(1f).height(38.dp).clip(RoundedCornerShape(999.dp))
                             .background(if (active) MizukiInfoTokens.Amber.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.055f))
                             .border(1.dp, if (active) MizukiInfoTokens.Amber.copy(alpha = 0.55f) else MizukiInfoTokens.Border, RoundedCornerShape(999.dp))
                             .clickable {
+                                showRangePicker = false
                                 when (count) {
                                     0 -> selectedNumbers = emptySet()
                                     -1 -> selectedNumbers = sortedEpisodes
@@ -4682,7 +4716,101 @@ private fun SeasonBatchPickerDialog(
                             },
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(label, color = if (active) MizukiInfoTokens.AmberLight else Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text(label, color = if (active) MizukiInfoTokens.AmberLight else Color.White, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+
+                Box(
+                    Modifier.weight(1.15f).height(38.dp).clip(RoundedCornerShape(999.dp))
+                        .background(if (showRangePicker) MizukiInfoTokens.Amber.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.055f))
+                        .border(1.dp, if (showRangePicker) MizukiInfoTokens.Amber else MizukiInfoTokens.Border, RoundedCornerShape(999.dp))
+                        .clickable { showRangePicker = !showRangePicker },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Icon(Icons.Default.Tune, "Range", tint = if (showRangePicker) MizukiInfoTokens.AmberLight else Color.White, modifier = Modifier.size(14.dp))
+                        Text("Range...", color = if (showRangePicker) MizukiInfoTokens.AmberLight else Color.White, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+
+            AnimatedVisibility(
+                visible = showRangePicker,
+                enter = fadeIn() + expandVertically(),
+                exit = fadeOut() + shrinkVertically(),
+            ) {
+                Column(
+                    Modifier.fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Color(0xFF141724))
+                        .border(1.dp, MizukiInfoTokens.Amber.copy(alpha = 0.40f), RoundedCornerShape(16.dp))
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text("Select Episode Range (1 to $maxEp)", color = MizukiInfoTokens.AmberLight, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text("From", color = MizukiInfoTokens.Secondary, fontSize = 12.sp)
+                        OutlinedTextField(
+                            value = rangeFromText,
+                            onValueChange = { rangeFromText = it.filter(Char::isDigit) },
+                            modifier = Modifier.weight(1f).height(46.dp),
+                            singleLine = true,
+                            shape = RoundedCornerShape(10.dp),
+                            colors = mizukiInfoTextFieldColors(),
+                        )
+                        Text("To", color = MizukiInfoTokens.Secondary, fontSize = 12.sp)
+                        OutlinedTextField(
+                            value = rangeToText,
+                            onValueChange = { rangeToText = it.filter(Char::isDigit) },
+                            modifier = Modifier.weight(1f).height(46.dp),
+                            singleLine = true,
+                            shape = RoundedCornerShape(10.dp),
+                            colors = mizukiInfoTextFieldColors(),
+                        )
+                        Button(
+                            onClick = {
+                                val from = rangeFromText.toIntOrNull() ?: minEp
+                                val to = rangeToText.toIntOrNull() ?: maxEp
+                                selectRange(from, to)
+                            },
+                            modifier = Modifier.height(46.dp),
+                            shape = RoundedCornerShape(10.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = MizukiInfoTokens.Amber, contentColor = Color.Black),
+                        ) {
+                            Text("Select", fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+                        }
+                    }
+
+                    if (episodeChunks.isNotEmpty()) {
+                        Text("Quick Range Blocks:", color = MizukiInfoTokens.Secondary, fontSize = 11.sp)
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items(episodeChunks) { (start, end) ->
+                                val isChunkSelected = sortedEpisodes.filter { it.number in start..end }.all { it.number in selectedNumbers }
+                                Box(
+                                    Modifier.height(30.dp).clip(RoundedCornerShape(8.dp))
+                                        .background(if (isChunkSelected) MizukiInfoTokens.Amber.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.06f))
+                                        .border(1.dp, if (isChunkSelected) MizukiInfoTokens.Amber else MizukiInfoTokens.Border, RoundedCornerShape(8.dp))
+                                        .clickable {
+                                            rangeFromText = start.toString()
+                                            rangeToText = end.toString()
+                                            selectRange(start, end)
+                                        }.padding(horizontal = 10.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        "Ep $start–$end",
+                                        color = if (isChunkSelected) MizukiInfoTokens.AmberLight else Color.White,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
