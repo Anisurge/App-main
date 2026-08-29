@@ -584,7 +584,11 @@ private fun AnimeStatPillsRow(
     val seasonStr = anime.season?.lowercase()?.replaceFirstChar { it.uppercase() }
     val seasonLabel = if (seasonStr != null && anime.seasonYear != null) "$seasonStr ${anime.seasonYear}" else anime.year?.takeIf { it > 0 }?.toString()
     val formatLabel = anime.format.takeIf { it.isNotBlank() }
-    val durationLabel = anime.duration?.takeIf { it > 0 }?.let { "${it}m" }
+    val epCount = anime.episodesTotal.takeIf { it > 0 }
+        ?: anime.lastEpisode?.takeIf { it > 0 }
+        ?: anime.episodes?.size?.takeIf { it > 0 }
+    val epCountLabel = epCount?.let { "$it Episodes" }
+    val durationLabel = anime.duration?.takeIf { it > 0 }?.let { "${it}m/ep" }
     val statusLabel = anime.status.takeIf { it.isNotBlank() }?.replaceFirstChar { it.uppercase() }
 
     FlowRow(
@@ -626,6 +630,10 @@ private fun AnimeStatPillsRow(
 
         if (formatLabel != null) {
             GlassStatPill(text = formatLabel)
+        }
+
+        if (epCountLabel != null) {
+            GlassStatPill(icon = Icons.Default.VideoLibrary, text = epCountLabel)
         }
 
         if (durationLabel != null) {
@@ -2858,7 +2866,7 @@ private fun MizukiInfoEpisodeRow(
     onPlay: () -> Unit,
     onDownload: () -> Unit,
 ) {
-    val progressValue = if (progress != null && progress.duration > 0) {
+    val progressValue = if (progress != null && progress.duration > 0 && progress.currentTime >= 10.0) {
         (progress.currentTime / progress.duration).toFloat().coerceIn(0f, 1f)
     } else 0f
     Row(
@@ -2908,12 +2916,21 @@ private fun MizukiInfoEpisodeRow(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            if (progressValue > 0f) {
+            if (progressValue >= 0.90f) {
+                Row(
+                    Modifier.fillMaxWidth().padding(bottom = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Default.CheckCircle, null, tint = MizukiInfoTokens.Amber, modifier = Modifier.size(13.dp))
+                    Text("Watched", color = MizukiInfoTokens.AmberLight, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
+                }
+            } else if (progressValue > 0f) {
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("In progress", color = MizukiInfoTokens.AmberLight, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
-                        val remainingMinutes = ((progress!!.duration - progress.currentTime).coerceAtLeast(0.0) / 60.0).toInt()
-                        Text("${remainingMinutes}m left", color = MizukiInfoTokens.Secondary, fontSize = 10.5.sp)
+                        val pct = (progressValue * 100).toInt()
+                        Text("$pct%", color = MizukiInfoTokens.Secondary, fontSize = 10.5.sp)
                     }
                     LinearProgressIndicator(
                         progress = { progressValue },
@@ -2923,16 +2940,18 @@ private fun MizukiInfoEpisodeRow(
                     )
                 }
             } else {
-                val duration = episode.duration?.takeIf { it > 0 }?.let { seconds ->
+                val durationText = episode.duration?.takeIf { it > 0 }?.let { seconds ->
                     val minutes = if (seconds > 500) seconds / 60 else seconds
                     "${minutes}m"
-                } ?: "24m"
-                Text(
-                    duration,
-                    color = MizukiInfoTokens.Muted,
-                    fontSize = 11.sp,
-                    modifier = Modifier.padding(bottom = 2.dp),
-                )
+                } ?: episode.aired?.take(10)
+                if (durationText != null) {
+                    Text(
+                        durationText,
+                        color = MizukiInfoTokens.Muted,
+                        fontSize = 11.sp,
+                        modifier = Modifier.padding(bottom = 2.dp),
+                    )
+                }
             }
         }
         Column(
@@ -3028,7 +3047,9 @@ private fun MizukiInfoDetails(
             }
         }
 
-        // About Grid
+        val epCount = anime.episodesTotal.takeIf { it > 0 }
+            ?: anime.lastEpisode?.takeIf { it > 0 }
+            ?: anime.episodes?.size?.takeIf { it > 0 }
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
             maxItemsInEachRow = if (isDesktop) 5 else 3,
@@ -3037,8 +3058,8 @@ private fun MizukiInfoDetails(
         ) {
             listOf(
                 Triple(Icons.Default.Tv, "Type", anime.format.ifBlank { anime.type ?: "Unknown" }),
-                Triple(Icons.Default.VideoLibrary, "Episodes", anime.episodesTotal.takeIf { it > 0 }?.toString() ?: "Unknown"),
-                Triple(Icons.Default.Schedule, "Duration", anime.duration?.let { "${it}m" } ?: "Unknown"),
+                Triple(Icons.Default.VideoLibrary, "Episodes", epCount?.toString() ?: "Ongoing"),
+                Triple(Icons.Default.Schedule, "Duration", anime.duration?.let { "${it}m/ep" } ?: "Unknown"),
                 Triple(Icons.Default.RadioButtonChecked, "Status", anime.status.ifBlank { "Unknown" }.replace('_', ' ')),
                 Triple(Icons.Default.CalendarToday, "Season", season),
             ).forEach { (icon, label, value) ->
