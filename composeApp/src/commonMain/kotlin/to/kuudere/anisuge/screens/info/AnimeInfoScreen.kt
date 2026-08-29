@@ -846,6 +846,7 @@ private fun AnimeThemesSection(
 @Composable
 private fun MizukiMusicTabSection(
     state: AnimeInfoUiState,
+    isDesktop: Boolean,
     onExpandThemes: () -> Unit,
 ) {
     var selectedCategory by remember { mutableStateOf("OP") }
@@ -897,27 +898,33 @@ private fun MizukiMusicTabSection(
 
         // Category Switcher
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(999.dp))
-                .background(Color.White.copy(alpha = 0.055f))
-                .border(1.dp, MizukiInfoTokens.Border, RoundedCornerShape(999.dp))
-                .padding(4.dp),
+            modifier = if (isDesktop) Modifier.widthIn(max = 360.dp) else Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            listOf("OP" to "Openings", "ED" to "Endings").forEach { (type, label) ->
-                val active = selectedCategory == type
-                Box(
-                    Modifier.weight(1f).height(38.dp).clip(RoundedCornerShape(999.dp))
-                        .background(if (active) Color.White.copy(alpha = 0.16f) else Color.Transparent)
-                        .border(if (active) 1.dp else 0.dp, if (active) Color.White.copy(alpha = 0.30f) else Color.Transparent, RoundedCornerShape(999.dp))
-                        .clickable { selectedCategory = type },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        label,
-                        color = if (active) Color.White else MizukiInfoTokens.Secondary,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
+            Box(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(999.dp))
+                    .background(Color.White.copy(alpha = 0.055f))
+                    .border(1.dp, MizukiInfoTokens.Border, RoundedCornerShape(999.dp))
+                    .padding(4.dp),
+            ) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    listOf("OP" to "Openings", "ED" to "Endings").forEach { (type, label) ->
+                        val active = selectedCategory == type
+                        Box(
+                            Modifier.weight(1f).height(38.dp).clip(RoundedCornerShape(999.dp))
+                                .background(if (active) Color.White.copy(alpha = 0.16f) else Color.Transparent)
+                                .border(if (active) 1.dp else 0.dp, if (active) Color.White.copy(alpha = 0.30f) else Color.Transparent, RoundedCornerShape(999.dp))
+                                .clickable { selectedCategory = type },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                label,
+                                color = if (active) Color.White else MizukiInfoTokens.Secondary,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -937,57 +944,70 @@ private fun MizukiMusicTabSection(
                 Text("No themes available in this category", color = MizukiInfoTokens.Secondary, fontSize = 13.sp)
             }
         } else {
+            val musicColumns = if (isDesktop) 2 else 1
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                filteredThemes.forEach { theme ->
+                filteredThemes.chunked(musicColumns).forEach { rowThemes ->
                     Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-                            .background(MizukiInfoTokens.Card)
-                            .border(1.dp, MizukiInfoTokens.Border, RoundedCornerShape(16.dp))
-                            .clickable { selectedTheme = theme }
-                            .padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                        Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Box(
-                            Modifier.size(42.dp).clip(CircleShape)
-                                .background(MizukiInfoTokens.Amber.copy(alpha = 0.16f))
-                                .border(1.dp, MizukiInfoTokens.Amber.copy(alpha = 0.40f), CircleShape),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(Icons.Default.PlayArrow, "Play", tint = MizukiInfoTokens.AmberLight, modifier = Modifier.size(20.dp))
-                        }
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text(
-                                    "${theme.displayType} ${theme.sequence ?: ""}".trim(),
-                                    color = MizukiInfoTokens.AmberLight,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                )
+                        rowThemes.forEach { theme ->
+                            Row(
+                                Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
+                                    .background(MizukiInfoTokens.Card)
+                                    .border(1.dp, MizukiInfoTokens.Border, RoundedCornerShape(16.dp))
+                                    .clickable { selectedTheme = theme }
+                                    .padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Box(
+                                    Modifier.size(42.dp).clip(CircleShape)
+                                        .background(MizukiInfoTokens.Amber.copy(alpha = 0.16f))
+                                        .border(1.dp, MizukiInfoTokens.Amber.copy(alpha = 0.40f), CircleShape),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(Icons.Default.PlayArrow, "Play", tint = MizukiInfoTokens.AmberLight, modifier = Modifier.size(20.dp))
+                                }
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Text(
+                                            "${theme.displayType} ${theme.sequence ?: ""}".trim(),
+                                            color = MizukiInfoTokens.AmberLight,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                        )
+                                    }
+                                    Text(
+                                        theme.songTitle,
+                                        color = Color.White,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    if (theme.artists.isNotEmpty()) {
+                                        Text(
+                                            theme.artists.joinToString(),
+                                            color = MizukiInfoTokens.Secondary,
+                                            fontSize = 11.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                }
+                                IconButton(
+                                    onClick = { downloadThemeFile(theme.playableUrl, theme.songTitle) { downloadStatus = it } },
+                                    modifier = Modifier.size(36.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.08f)),
+                                ) {
+                                    Icon(Icons.Default.Download, "Download", tint = Color.White, modifier = Modifier.size(17.dp))
+                                }
                             }
-                            Text(
-                                theme.songTitle,
-                                color = Color.White,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            if (theme.artists.isNotEmpty()) {
-                                Text(
-                                    theme.artists.joinToString(),
-                                    color = MizukiInfoTokens.Secondary,
-                                    fontSize = 11.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
                         }
-                        IconButton(
-                            onClick = { downloadThemeFile(theme.playableUrl, theme.songTitle) { downloadStatus = it } },
-                            modifier = Modifier.size(36.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.08f)),
-                        ) {
-                            Icon(Icons.Default.Download, "Download", tint = Color.White, modifier = Modifier.size(17.dp))
+                        if (rowThemes.size < musicColumns) {
+                            repeat(musicColumns - rowThemes.size) {
+                                Spacer(Modifier.weight(1f))
+                            }
                         }
                     }
                 }
@@ -2335,35 +2355,40 @@ private fun MizukiAnimeInfoLayout(
                             }
                         }
                         Spacer(Modifier.height(18.dp))
-                        if (isDesktop) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                MizukiInfoWatchButton(anime, Modifier.weight(1f), onWatchNow, onWatchEpisode)
-                                anime.trailer?.let { trailer ->
-                                    trailer.id.takeIf { it.isNotBlank() }?.let { trailerId ->
-                                        MizukiInfoSecondaryButton(
-                                            "Trailer",
-                                            Icons.Default.PlayCircle,
-                                            Modifier.weight(0.55f),
-                                        ) { uriHandler.openUri(resolveTrailerUrl(trailer.site, trailerId)) }
-                                    }
-                                }
-                            }
-                        } else {
-                            MizukiInfoWatchButton(anime, Modifier.fillMaxWidth(), onWatchNow, onWatchEpisode)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = if (isDesktop) Arrangement.Start else Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            MizukiInfoWatchButton(
+                                anime = anime,
+                                modifier = if (isDesktop) Modifier.widthIn(min = 220.dp, max = 280.dp) else Modifier.weight(1f),
+                                onWatchNow = onWatchNow,
+                                onWatchEpisode = onWatchEpisode,
+                            )
                             anime.trailer?.let { trailer ->
                                 trailer.id.takeIf { it.isNotBlank() }?.let { trailerId ->
-                                    Spacer(Modifier.height(10.dp))
-                                    MizukiInfoSecondaryButton("Trailer", Icons.Default.PlayCircle, Modifier.fillMaxWidth()) {
-                                        uriHandler.openUri(resolveTrailerUrl(trailer.site, trailerId))
-                                    }
+                                    Spacer(Modifier.width(12.dp))
+                                    MizukiInfoSecondaryButton(
+                                        "Trailer",
+                                        Icons.Default.PlayCircle,
+                                        modifier = if (isDesktop) Modifier.widthIn(min = 140.dp, max = 180.dp) else Modifier.weight(0.55f),
+                                    ) { uriHandler.openUri(resolveTrailerUrl(trailer.site, trailerId)) }
                                 }
                             }
                         }
                         Spacer(Modifier.height(18.dp))
-                        MizukiInfoDock(
-                            hazeState = hazeState,
-                            selected = selectedTab,
-                        ) { selectedTab = it }
+                        Box(
+                            modifier = Modifier.fillMaxWidth(),
+                            contentAlignment = if (isDesktop) Alignment.Center else Alignment.CenterStart,
+                        ) {
+                            MizukiInfoDock(
+                                hazeState = hazeState,
+                                selected = selectedTab,
+                                modifier = if (isDesktop) Modifier.widthIn(max = 560.dp).fillMaxWidth() else Modifier.fillMaxWidth(),
+                                onSelected = { selectedTab = it },
+                            )
+                        }
                     }
                 }
 
@@ -2448,44 +2473,90 @@ private fun MizukiAnimeInfoLayout(
                             ) {
                                 ExtensionMappingChip(state.extensionMappingStatus, state.extensionMappedTitle, onExtensionChipClick)
                                 Text("Episodes", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                                Row(
-                                    Modifier.fillMaxWidth().mizukiInfoGlass(hazeState, RoundedCornerShape(16.dp))
-                                        .clickable { showRangeSheet = true }.padding(horizontal = 16.dp, vertical = 14.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Column(Modifier.weight(1f)) {
-                                        Text(
-                                            "Episodes $rangeStart – ${(rangeStart + 99).coerceAtMost(totalEpisodes)}",
-                                            color = Color.White,
-                                            fontSize = 14.sp,
-                                            fontWeight = FontWeight.Bold,
-                                        )
-                                        Text("$totalEpisodes episodes · Released ${state.episodes.size}", color = MizukiInfoTokens.Secondary, fontSize = 11.sp)
-                                    }
-                                    Icon(Icons.Default.KeyboardArrowDown, "Select episode range", tint = Color.White)
-                                }
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                    OutlinedButton(
-                                        onClick = { onDownloadSeason(visibleEpisodes) },
-                                        enabled = state.episodes.isNotEmpty(),
-                                        shape = RoundedCornerShape(999.dp),
-                                        border = BorderStroke(1.dp, MizukiInfoTokens.Border),
+                                if (isDesktop) {
+                                    Row(
+                                        Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
                                     ) {
-                                        Icon(Icons.Default.Download, null, Modifier.size(17.dp), tint = Color.White)
-                                        Spacer(Modifier.width(7.dp))
-                                        Text("Batch download", color = Color.White)
+                                        Row(
+                                            Modifier.width(260.dp).mizukiInfoGlass(hazeState, RoundedCornerShape(16.dp))
+                                                .clickable { showRangeSheet = true }.padding(horizontal = 16.dp, vertical = 12.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Column(Modifier.weight(1f)) {
+                                                Text(
+                                                    "Episodes $rangeStart – ${(rangeStart + 99).coerceAtMost(totalEpisodes)}",
+                                                    color = Color.White,
+                                                    fontSize = 13.5.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                )
+                                                Text("$totalEpisodes total · Released ${state.episodes.size}", color = MizukiInfoTokens.Secondary, fontSize = 11.sp)
+                                            }
+                                            Icon(Icons.Default.KeyboardArrowDown, "Select episode range", tint = Color.White)
+                                        }
+                                        OutlinedTextField(
+                                            value = episodeSearch,
+                                            onValueChange = { episodeSearch = it },
+                                            modifier = Modifier.weight(1f),
+                                            placeholder = { Text("Search episode number or title") },
+                                            leadingIcon = { Icon(Icons.Outlined.Search, null) },
+                                            singleLine = true,
+                                            shape = RoundedCornerShape(16.dp),
+                                            colors = mizukiInfoTextFieldColors(),
+                                        )
+                                        OutlinedButton(
+                                            onClick = { onDownloadSeason(visibleEpisodes) },
+                                            enabled = state.episodes.isNotEmpty(),
+                                            shape = RoundedCornerShape(999.dp),
+                                            border = BorderStroke(1.dp, MizukiInfoTokens.Border),
+                                            modifier = Modifier.height(50.dp),
+                                        ) {
+                                            Icon(Icons.Default.Download, null, Modifier.size(17.dp), tint = Color.White)
+                                            Spacer(Modifier.width(7.dp))
+                                            Text("Batch download", color = Color.White, fontWeight = FontWeight.SemiBold)
+                                        }
                                     }
+                                } else {
+                                    Row(
+                                        Modifier.fillMaxWidth().mizukiInfoGlass(hazeState, RoundedCornerShape(16.dp))
+                                            .clickable { showRangeSheet = true }.padding(horizontal = 16.dp, vertical = 14.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text(
+                                                "Episodes $rangeStart – ${(rangeStart + 99).coerceAtMost(totalEpisodes)}",
+                                                color = Color.White,
+                                                fontSize = 14.sp,
+                                                fontWeight = FontWeight.Bold,
+                                            )
+                                            Text("$totalEpisodes episodes · Released ${state.episodes.size}", color = MizukiInfoTokens.Secondary, fontSize = 11.sp)
+                                        }
+                                        Icon(Icons.Default.KeyboardArrowDown, "Select episode range", tint = Color.White)
+                                    }
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                        OutlinedButton(
+                                            onClick = { onDownloadSeason(visibleEpisodes) },
+                                            enabled = state.episodes.isNotEmpty(),
+                                            shape = RoundedCornerShape(999.dp),
+                                            border = BorderStroke(1.dp, MizukiInfoTokens.Border),
+                                        ) {
+                                            Icon(Icons.Default.Download, null, Modifier.size(17.dp), tint = Color.White)
+                                            Spacer(Modifier.width(7.dp))
+                                            Text("Batch download", color = Color.White)
+                                        }
+                                    }
+                                    OutlinedTextField(
+                                        value = episodeSearch,
+                                        onValueChange = { episodeSearch = it },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        placeholder = { Text("Search episode number or title") },
+                                        leadingIcon = { Icon(Icons.Outlined.Search, null) },
+                                        singleLine = true,
+                                        shape = RoundedCornerShape(16.dp),
+                                        colors = mizukiInfoTextFieldColors(),
+                                    )
                                 }
-                                OutlinedTextField(
-                                    value = episodeSearch,
-                                    onValueChange = { episodeSearch = it },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    placeholder = { Text("Search episode number or title") },
-                                    leadingIcon = { Icon(Icons.Outlined.Search, null) },
-                                    singleLine = true,
-                                    shape = RoundedCornerShape(16.dp),
-                                    colors = mizukiInfoTextFieldColors(),
-                                )
                                 if (state.isLoadingEpisodes) {
                                     Box(Modifier.fillMaxWidth().height(160.dp), contentAlignment = Alignment.Center) {
                                         CircularProgressIndicator(color = MizukiInfoTokens.Amber)
@@ -2495,7 +2566,8 @@ private fun MizukiAnimeInfoLayout(
                                 }
                             }
                         }
-                        items(visibleEpisodes.chunked(if (isDesktop) 2 else 1)) { rowEpisodes ->
+                        val episodeColumns = if (isDesktop) 3 else 1
+                        items(visibleEpisodes.chunked(episodeColumns)) { rowEpisodes ->
                             Row(
                                 Modifier.fillMaxWidth().widthIn(max = contentWidth).padding(horizontal = sidePadding, vertical = 6.dp),
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -2510,7 +2582,11 @@ private fun MizukiAnimeInfoLayout(
                                         onDownload = { onDownloadEpisode(episode) },
                                     )
                                 }
-                                if (isDesktop && rowEpisodes.size == 1) Spacer(Modifier.weight(1f))
+                                if (rowEpisodes.size < episodeColumns) {
+                                    repeat(episodeColumns - rowEpisodes.size) {
+                                        Spacer(Modifier.weight(1f))
+                                    }
+                                }
                             }
                         }
                         item { Spacer(Modifier.height(32.dp)) }
@@ -2523,13 +2599,13 @@ private fun MizukiAnimeInfoLayout(
                                 onSelected = { selectedTab = it },
                             )
                             Spacer(Modifier.height(18.dp))
-                            MizukiInfoDetails(anime, hazeState, onGenreClick)
+                            MizukiInfoDetails(anime, hazeState, isDesktop, onGenreClick)
                             Spacer(Modifier.height(32.dp))
                         }
                     }
                     MizukiInfoTab.Music -> item {
                         Column(Modifier.fillMaxWidth().widthIn(max = contentWidth).padding(horizontal = sidePadding)) {
-                            MizukiMusicTabSection(state, onExpandThemes)
+                            MizukiMusicTabSection(state, isDesktop, onExpandThemes)
                             Spacer(Modifier.height(32.dp))
                         }
                     }
@@ -2545,35 +2621,65 @@ private fun MizukiAnimeInfoLayout(
                                     color = MizukiInfoTokens.Secondary,
                                     fontSize = 13.sp,
                                 )
-                                Button(
-                                    onClick = { onDownloadSeason(state.episodes) },
-                                    enabled = state.episodes.isNotEmpty(),
-                                    modifier = Modifier.fillMaxWidth().height(52.dp),
-                                    shape = RoundedCornerShape(16.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
-                                ) {
-                                    Icon(Icons.Default.Download, null, Modifier.size(18.dp))
-                                    Spacer(Modifier.width(8.dp))
-                                    Text("Batch download", fontWeight = FontWeight.Bold)
+                                if (isDesktop) {
+                                    Row(
+                                        Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        OutlinedTextField(
+                                            value = episodeSearch,
+                                            onValueChange = { episodeSearch = it },
+                                            modifier = Modifier.weight(1f),
+                                            placeholder = { Text("Search episode number or title") },
+                                            leadingIcon = { Icon(Icons.Outlined.Search, null) },
+                                            singleLine = true,
+                                            shape = RoundedCornerShape(16.dp),
+                                            colors = mizukiInfoTextFieldColors(),
+                                        )
+                                        Button(
+                                            onClick = { onDownloadSeason(state.episodes) },
+                                            enabled = state.episodes.isNotEmpty(),
+                                            modifier = Modifier.height(52.dp),
+                                            shape = RoundedCornerShape(16.dp),
+                                            colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
+                                        ) {
+                                            Icon(Icons.Default.Download, null, Modifier.size(18.dp))
+                                            Spacer(Modifier.width(8.dp))
+                                            Text("Batch download", fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                } else {
+                                    Button(
+                                        onClick = { onDownloadSeason(state.episodes) },
+                                        enabled = state.episodes.isNotEmpty(),
+                                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                                        shape = RoundedCornerShape(16.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
+                                    ) {
+                                        Icon(Icons.Default.Download, null, Modifier.size(18.dp))
+                                        Spacer(Modifier.width(8.dp))
+                                        Text("Batch download", fontWeight = FontWeight.Bold)
+                                    }
+                                    OutlinedTextField(
+                                        value = episodeSearch,
+                                        onValueChange = { episodeSearch = it },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        placeholder = { Text("Search episode number or title") },
+                                        leadingIcon = { Icon(Icons.Outlined.Search, null) },
+                                        singleLine = true,
+                                        shape = RoundedCornerShape(16.dp),
+                                        colors = mizukiInfoTextFieldColors(),
+                                    )
                                 }
-                                OutlinedTextField(
-                                    value = episodeSearch,
-                                    onValueChange = { episodeSearch = it },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    placeholder = { Text("Search episode number or title") },
-                                    leadingIcon = { Icon(Icons.Outlined.Search, null) },
-                                    singleLine = true,
-                                    shape = RoundedCornerShape(16.dp),
-                                    colors = mizukiInfoTextFieldColors(),
-                                )
                             }
                         }
-                        items(
-                            state.episodes.asSequence().filter { ep ->
-                                episodeSearch.isBlank() || ep.number.toString().contains(episodeSearch.trim()) ||
-                                    ep.resolvedTitle().contains(episodeSearch.trim(), ignoreCase = true)
-                            }.sortedBy { it.number }.chunked(if (isDesktop) 2 else 1).toList(),
-                        ) { rowEpisodes ->
+                        val dlColumns = if (isDesktop) 3 else 1
+                        val dlFiltered = state.episodes.asSequence().filter { ep ->
+                            episodeSearch.isBlank() || ep.number.toString().contains(episodeSearch.trim()) ||
+                                ep.resolvedTitle().contains(episodeSearch.trim(), ignoreCase = true)
+                        }.sortedBy { it.number }.toList()
+                        items(dlFiltered.chunked(dlColumns)) { rowEpisodes ->
                             Row(
                                 Modifier.fillMaxWidth().widthIn(max = contentWidth).padding(horizontal = sidePadding, vertical = 6.dp),
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -2588,7 +2694,11 @@ private fun MizukiAnimeInfoLayout(
                                         onDownload = { onDownloadEpisode(episode) },
                                     )
                                 }
-                                if (isDesktop && rowEpisodes.size == 1) Spacer(Modifier.weight(1f))
+                                if (rowEpisodes.size < dlColumns) {
+                                    repeat(dlColumns - rowEpisodes.size) {
+                                        Spacer(Modifier.weight(1f))
+                                    }
+                                }
                             }
                         }
                         item { Spacer(Modifier.height(32.dp)) }
@@ -2662,10 +2772,11 @@ private fun MizukiInfoSecondaryButton(
 private fun MizukiInfoDock(
     hazeState: HazeState,
     selected: MizukiInfoTab,
+    modifier: Modifier = Modifier,
     onSelected: (MizukiInfoTab) -> Unit,
 ) {
     Row(
-        Modifier.fillMaxWidth().mizukiInfoGlass(hazeState, RoundedCornerShape(20.dp)).padding(4.dp),
+        modifier.mizukiInfoGlass(hazeState, RoundedCornerShape(20.dp)).padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         listOf(
@@ -2817,17 +2928,24 @@ private fun MizukiInfoEpisodeRow(
 }
 
 @Composable
-private fun MizukiInfoDetails(anime: AnimeDetails, hazeState: HazeState, onGenreClick: (String) -> Unit) {
+private fun MizukiInfoDetails(
+    anime: AnimeDetails,
+    hazeState: HazeState,
+    isDesktop: Boolean,
+    onGenreClick: (String) -> Unit,
+) {
     val season = listOfNotNull(
         anime.season?.lowercase()?.replaceFirstChar(Char::uppercase),
         anime.seasonYear?.toString(),
     ).joinToString(" ").ifBlank { "Unknown" }
     val studioNames = anime.studios.mapNotNull { it.stringValue("name") }
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    val fullDescription = stripHtmlTags(anime.description).ifBlank { "No synopsis is available yet." }
+
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("Details", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
-            maxItemsInEachRow = 3,
+            maxItemsInEachRow = if (isDesktop) 5 else 3,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -2851,50 +2969,123 @@ private fun MizukiInfoDetails(anime: AnimeDetails, hazeState: HazeState, onGenre
                 }
             }
         }
-        val fullDescription = stripHtmlTags(anime.description).ifBlank { "No synopsis is available yet." }
-        Column(
-            Modifier.fillMaxWidth().mizukiInfoGlass(hazeState).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text("Synopsis", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-            Text(
-                fullDescription,
-                color = MizukiInfoTokens.Secondary,
-                fontSize = 13.sp,
-                lineHeight = 21.sp,
-            )
-        }
-        if (anime.genres.isNotEmpty()) {
-            Text("Genres", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                anime.genres.forEach { genre ->
-                    Text(
-                        genre,
-                        color = Color.White,
-                        fontSize = 12.sp,
-                        modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(Color.White.copy(alpha = 0.08f))
-                            .border(1.dp, MizukiInfoTokens.Border, RoundedCornerShape(999.dp))
-                            .clickable { onGenreClick(genre) }.padding(horizontal = 12.dp, vertical = 7.dp),
+
+        if (isDesktop) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Column(
+                    Modifier.weight(1.15f),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    Column(
+                        Modifier.fillMaxWidth().mizukiInfoGlass(hazeState).padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text("Synopsis", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            fullDescription,
+                            color = MizukiInfoTokens.Secondary,
+                            fontSize = 13.5.sp,
+                            lineHeight = 22.sp,
+                        )
+                    }
+                    if (anime.genres.isNotEmpty()) {
+                        Column(
+                            Modifier.fillMaxWidth().mizukiInfoGlass(hazeState).padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Text("Genres", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                anime.genres.forEach { genre ->
+                                    Text(
+                                        genre,
+                                        color = Color.White,
+                                        fontSize = 12.sp,
+                                        modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(Color.White.copy(alpha = 0.08f))
+                                            .border(1.dp, MizukiInfoTokens.Border, RoundedCornerShape(999.dp))
+                                            .clickable { onGenreClick(genre) }.padding(horizontal = 12.dp, vertical = 7.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Column(
+                    Modifier.weight(0.85f),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    MizukiInfoKeyValueCard(
+                        hazeState,
+                        "Names",
+                        listOf(
+                            "English" to anime.title.english,
+                            "Romaji" to anime.title.romaji,
+                            "Native" to anime.title.native,
+                        ).filter { it.second.isNotBlank() },
                     )
+                    if (studioNames.isNotEmpty()) MizukiInfoKeyValueCard(hazeState, "Studios", listOf("Animation" to studioNames.joinToString()))
+                    anime.startDate?.takeIf { it.year > 0 }?.let { date ->
+                        MizukiInfoKeyValueCard(
+                            hazeState,
+                            "Premiered",
+                            listOf("Date" to listOf(date.year, date.month, date.day).joinToString("-")),
+                        )
+                    }
                 }
             }
-        }
-        MizukiInfoKeyValueCard(
-            hazeState,
-            "Names",
-            listOf(
-                "English" to anime.title.english,
-                "Romaji" to anime.title.romaji,
-                "Native" to anime.title.native,
-            ).filter { it.second.isNotBlank() },
-        )
-        if (studioNames.isNotEmpty()) MizukiInfoKeyValueCard(hazeState, "Studios", listOf("Animation" to studioNames.joinToString()))
-        anime.startDate?.takeIf { it.year > 0 }?.let { date ->
+        } else {
+            Column(
+                Modifier.fillMaxWidth().mizukiInfoGlass(hazeState).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text("Synopsis", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    fullDescription,
+                    color = MizukiInfoTokens.Secondary,
+                    fontSize = 13.sp,
+                    lineHeight = 21.sp,
+                )
+            }
+            if (anime.genres.isNotEmpty()) {
+                Column(
+                    Modifier.fillMaxWidth().mizukiInfoGlass(hazeState).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text("Genres", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        anime.genres.forEach { genre ->
+                            Text(
+                                genre,
+                                color = Color.White,
+                                fontSize = 12.sp,
+                                modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(Color.White.copy(alpha = 0.08f))
+                                    .border(1.dp, MizukiInfoTokens.Border, RoundedCornerShape(999.dp))
+                                    .clickable { onGenreClick(genre) }.padding(horizontal = 12.dp, vertical = 7.dp),
+                            )
+                        }
+                    }
+                }
+            }
             MizukiInfoKeyValueCard(
                 hazeState,
-                "Premiered",
-                listOf("Date" to listOf(date.year, date.month, date.day).joinToString("-")),
+                "Names",
+                listOf(
+                    "English" to anime.title.english,
+                    "Romaji" to anime.title.romaji,
+                    "Native" to anime.title.native,
+                ).filter { it.second.isNotBlank() },
             )
+            if (studioNames.isNotEmpty()) MizukiInfoKeyValueCard(hazeState, "Studios", listOf("Animation" to studioNames.joinToString()))
+            anime.startDate?.takeIf { it.year > 0 }?.let { date ->
+                MizukiInfoKeyValueCard(
+                    hazeState,
+                    "Premiered",
+                    listOf("Date" to listOf(date.year, date.month, date.day).joinToString("-")),
+                )
+            }
         }
     }
 }
