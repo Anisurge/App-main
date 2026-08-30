@@ -150,27 +150,32 @@ fun LevelRankTag(
     val style = rankStyle(rankTier)
     val label = if (showTitle) {
         val title = rankTitleForLevel(level, rankTitle)
-        if (compact) "Lv$level · $title" else "Level $level · $title"
+        "$title • LVL $level"
     } else {
-        if (compact) "Lv$level" else "Level $level"
+        "Lv$level"
     }
 
     // Chat path: soft chip, no animation, no heavy fill
     if (compact) {
         SoftBadge(
             label = label,
-            textColor = style.border.copy(alpha = 0.95f).let {
-                // Prefer readable tier tint over dark fill text
-                when (rankTier) {
-                    RankTier.Bronze -> Color(0xFFE0B48A)
-                    RankTier.Silver -> Color(0xFFD4D4DC)
-                    RankTier.Gold -> Color(0xFFFFD54F)
-                    RankTier.Diamond -> Color(0xFF7DD3FC)
-                    RankTier.Max -> Color(0xFF38BDF8)
-                }
+            textColor = when (rankTier) {
+                RankTier.Bronze -> Color(0xFFE0B48A)
+                RankTier.Silver -> Color(0xFFD4D4DC)
+                RankTier.Gold -> Color(0xFFFEF3C7)
+                RankTier.Diamond -> Color(0xFFE0F2FE)
+                RankTier.Max -> Color(0xFF38BDF8)
             },
-            fill = style.border.copy(alpha = 0.12f),
-            border = style.border.copy(alpha = 0.28f),
+            fill = when (rankTier) {
+                RankTier.Gold -> Color(0xFFF59E0B).copy(alpha = 0.16f)
+                RankTier.Diamond, RankTier.Max -> Color(0xFF0284C7).copy(alpha = 0.18f)
+                else -> Color.White.copy(alpha = 0.08f)
+            },
+            border = when (rankTier) {
+                RankTier.Gold -> Color(0xFFF59E0B).copy(alpha = 0.45f)
+                RankTier.Diamond, RankTier.Max -> Color(0xFF38BDF8).copy(alpha = 0.45f)
+                else -> Color.White.copy(alpha = 0.16f)
+            },
             modifier = modifier,
             compact = true,
             fontSize = fontSize,
