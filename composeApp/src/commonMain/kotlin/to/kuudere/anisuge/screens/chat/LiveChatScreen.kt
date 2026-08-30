@@ -1108,25 +1108,22 @@ fun LiveChatScreen(
                                     )
                                     Spacer(Modifier.height(6.dp))
                                 }
-                                // Liquid OLED composer dock shared with player/info surfaces.
+                                // Liquid OLED composer dock matching mizuki-chat.html 1:1
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .mizukiGlass(RoundedCornerShape(999.dp))
-                                        .padding(
-                                            start = 8.dp,
-                                            end = 6.dp,
-                                            top = 5.dp,
-                                            bottom = 5.dp,
-                                        ),
+                                        .padding(horizontal = 6.dp, vertical = 5.dp),
                                     verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 ) {
                                     if (state.canSendChatImages) {
                                         Box(
                                             modifier = Modifier
                                                 .size(38.dp)
                                                 .clip(CircleShape)
-                                                .background(ChatIconCircle)
+                                                .background(Color.White.copy(alpha = 0.08f))
+                                                .border(1.dp, Color.White.copy(alpha = 0.14f), CircleShape)
                                                 .clickable(
                                                     enabled = !state.isSending && state.cooldownSecondsLeft == 0,
                                                     onClick = pickChatImage,
@@ -1134,10 +1131,10 @@ fun LiveChatScreen(
                                             contentAlignment = Alignment.Center,
                                         ) {
                                             Icon(
-                                                Icons.Outlined.AttachFile,
+                                                Icons.Default.Add,
                                                 contentDescription = "Attach",
-                                                tint = ChatSecondary,
-                                                modifier = Modifier.size(18.dp),
+                                                tint = Color.White,
+                                                modifier = Modifier.size(20.dp),
                                             )
                                         }
                                     }
@@ -1155,23 +1152,26 @@ fun LiveChatScreen(
                                         Icon(
                                             Icons.Default.EmojiEmotions,
                                             contentDescription = "Emojis & Stickers",
-                                            tint = ChatSecondary,
-                                            modifier = Modifier.size(18.dp),
+                                            tint = Color.White.copy(alpha = 0.85f),
+                                            modifier = Modifier.size(20.dp),
                                         )
                                     }
                                     val draftEnabled = !state.isSending
                                     Box(
                                         modifier = Modifier
                                             .weight(1f)
-                                            .heightIn(min = 40.dp)
-                                            .padding(horizontal = 8.dp, vertical = 8.dp),
+                                            .heightIn(min = 38.dp)
+                                            .clip(RoundedCornerShape(999.dp))
+                                            .background(Color.White.copy(alpha = 0.07f))
+                                            .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(999.dp))
+                                            .padding(horizontal = 14.dp, vertical = 8.dp),
                                         contentAlignment = Alignment.CenterStart,
                                     ) {
                                         if (state.draft.isEmpty()) {
                                             Text(
-                                                if (state.replyingTo != null) "Reply…" else "Message community…",
-                                                color = Color.White.copy(alpha = 0.30f),
-                                                fontSize = 15.sp,
+                                                if (state.replyingTo != null) "Reply…" else "Message #global-lounge… (@staff, /roll)",
+                                                color = Color.White.copy(alpha = 0.35f),
+                                                fontSize = 13.5.sp,
                                             )
                                         }
                                         BasicTextField(
@@ -1180,11 +1180,11 @@ fun LiveChatScreen(
                                             modifier = Modifier.fillMaxWidth(),
                                             enabled = draftEnabled,
                                             textStyle = TextStyle(
-                                                color = ChatLabel,
-                                                fontSize = 15.sp,
-                                                lineHeight = 20.sp,
+                                                color = Color.White,
+                                                fontSize = 13.5.sp,
+                                                lineHeight = 19.sp,
                                             ),
-                                            cursorBrush = SolidColor(ChatBrand),
+                                            cursorBrush = SolidColor(Color(0xFF64D2FF)),
                                             maxLines = 4,
                                         )
                                     }
@@ -1193,21 +1193,32 @@ fun LiveChatScreen(
                                         state.cooldownSecondsLeft == 0
                                     Box(
                                         modifier = Modifier
-                                            .size(40.dp)
+                                            .size(38.dp)
                                             .clip(CircleShape)
                                             .graphicsLayer {
                                                 scaleX = sendScale
                                                 scaleY = sendScale
                                                 rotationZ = sendRotation
                                             }
-                                            .background(if (canSend) Color.White else ChatIconCircle)
+                                            .background(
+                                                if (canSend) Brush.verticalGradient(
+                                                    listOf(Color.White, Color(0xFFE2E8F0))
+                                                ) else Brush.verticalGradient(
+                                                    listOf(Color.White.copy(alpha = 0.12f), Color.White.copy(alpha = 0.06f))
+                                                )
+                                            )
+                                            .border(
+                                                1.dp,
+                                                if (canSend) Color.White else Color.White.copy(alpha = 0.12f),
+                                                CircleShape
+                                            )
                                             .clickable(enabled = canSend) { viewModel.sendMessage() },
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         if (state.isSending) {
                                             CircularProgressIndicator(
                                                 modifier = Modifier.size(16.dp),
-                                                color = Color.White,
+                                                color = if (canSend) Color.Black else Color.White,
                                                 strokeWidth = 1.5.dp,
                                             )
                                         } else {
@@ -1215,7 +1226,7 @@ fun LiveChatScreen(
                                                 Icons.AutoMirrored.Filled.Send,
                                                 contentDescription = "Send",
                                                 tint = if (canSend) Color.Black
-                                                else Color.White.copy(alpha = 0.28f),
+                                                else Color.White.copy(alpha = 0.35f),
                                                 modifier = Modifier.size(17.dp),
                                             )
                                         }
@@ -1950,6 +1961,72 @@ private fun PinnedMessageBanner(
                     fontWeight = FontWeight.Medium,
                 )
             }
+        }
+    }
+}
+
+/** Watch Party live room banner matching mizuki-chat.html */
+@Composable
+private fun WatchPartyLiveBar(
+    title: String,
+    viewerCount: Int,
+    host: String,
+    onJoin: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .mizukiGlass(RoundedCornerShape(16.dp), selected = true)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(999.dp))
+                .background(Color(0xFFF59E0B).copy(alpha = 0.22f))
+                .border(0.8.dp, Color(0xFFF59E0B).copy(alpha = 0.60f), RoundedCornerShape(999.dp))
+                .padding(horizontal = 8.dp, vertical = 3.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                "📺 LIVE W2G",
+                color = Color(0xFFFEF3C7),
+                fontSize = 9.5.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = 0.4.sp,
+            )
+        }
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = title,
+                color = Color.White,
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = "$viewerCount Watching • Synced • Host: $host",
+                color = Color(0xFF94A3B8),
+                fontSize = 10.5.sp,
+                maxLines = 1,
+            )
+        }
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(999.dp))
+                .background(Brush.linearGradient(listOf(Color(0xFFF59E0B), Color(0xFFD97706))))
+                .clickable(onClick = onJoin)
+                .padding(horizontal = 11.dp, vertical = 5.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                "Join Stream ▶",
+                color = Color.Black,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.ExtraBold,
+            )
         }
     }
 }
