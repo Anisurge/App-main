@@ -978,7 +978,6 @@ fun App(
                             onOpenChat = { msgId ->
                                 openChatFromNotification(msgId, liveChatVm, navController)
                             },
-                            onExit = onAppExit,
                         )
                     }
 

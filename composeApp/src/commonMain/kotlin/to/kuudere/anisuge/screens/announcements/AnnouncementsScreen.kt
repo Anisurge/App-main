@@ -5,9 +5,14 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -32,14 +37,17 @@ import coil3.compose.AsyncImage
 import com.r3ap3redit.anisurgex.data.models.Announcement
 import com.r3ap3redit.anisurgex.data.models.AnnouncementPoll
 import com.r3ap3redit.anisurgex.platform.rememberChatImagePicker
-import com.r3ap3redit.anisurgex.theme.AppColors
+import com.r3ap3redit.anisurgex.platform.isDesktopPlatform
 import com.r3ap3redit.anisurgex.ui.ProfileAvatar
 import com.r3ap3redit.anisurgex.ui.AppToastCard
 import com.r3ap3redit.anisurgex.ui.inferAppToastKind
+import com.r3ap3redit.anisurgex.screens.watch.mizukiGlass
+import kotlinx.datetime.Clock
+import kotlinx.datetime.Instant
 
 private object MizukiNotifTokens {
     val Oled = Color.Black
-    val CardBg = Color(0xFF14161E).copy(alpha = 0.70f)
+    val CardBg = Color(0xFF14161B).copy(alpha = 0.82f)
     val CardBorder = Color.White.copy(alpha = 0.12f)
     val Crimson = Color(0xFFE50914)
     val Amber = Color(0xFFF59E0B)
@@ -56,7 +64,6 @@ fun AnnouncementsScreen(
     onWatchAnime: (String, Int) -> Unit = { _, _ -> },
     onOpenAnimeInfo: (String) -> Unit = {},
     onOpenChat: (String?) -> Unit = {},
-    onExit: () -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsState()
     val uriHandler = LocalUriHandler.current
@@ -66,7 +73,7 @@ fun AnnouncementsScreen(
     )
 
     LaunchedEffect(Unit) {
-        viewModel.load(force = true)
+        viewModel.load(force = false)
     }
 
     DisposableEffect(Unit) {
@@ -99,15 +106,15 @@ fun AnnouncementsScreen(
             .fillMaxSize()
             .background(MizukiNotifTokens.Oled),
     ) {
-        // Ambient background gradient glow
+        // A restrained ambient glow keeps this screen aligned with the player surfaces.
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(280.dp)
+                .height(360.dp)
                 .background(
-                    Brush.verticalGradient(
+                    Brush.radialGradient(
                         listOf(
-                            MizukiNotifTokens.Crimson.copy(alpha = 0.10f),
+                            MizukiNotifTokens.Amber.copy(alpha = 0.075f),
                             Color.Transparent,
                         ),
                     ),
@@ -117,89 +124,14 @@ fun AnnouncementsScreen(
         Scaffold(
             containerColor = Color.Transparent,
             topBar = {
-                TopAppBar(
-                    title = {
-                        Column {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(
-                                    "Notifications",
-                                    color = MizukiNotifTokens.Primary,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 20.sp,
-                                )
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .background(MizukiNotifTokens.Crimson.copy(alpha = 0.18f))
-                                        .padding(horizontal = 7.dp, vertical = 2.dp),
-                                ) {
-                                    Text(
-                                        "LIVE",
-                                        color = MizukiNotifTokens.Crimson,
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Black,
-                                    )
-                                }
-                            }
-                            Text(
-                                when (state.selectedTab) {
-                                    NotificationTab.Anime -> "Fresh episode releases from your anime catalog"
-                                    NotificationTab.Community -> "Mentions, tagged messages, pinned chat alerts & replies"
-                                    NotificationTab.Team -> if (state.unreadCount > 0) "${state.unreadCount} unread official team notices" else "Official Anisurge broadcasts and updates"
-                                },
-                                color = MizukiNotifTokens.Secondary,
-                                fontSize = 12.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    },
-                    navigationIcon = {
-                        IconButton(
-                            onClick = onBack,
-                            modifier = Modifier
-                                .padding(start = 8.dp)
-                                .size(40.dp)
-                                .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.08f))
-                                .border(1.dp, Color.White.copy(alpha = 0.12f), CircleShape),
-                        ) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White, modifier = Modifier.size(19.dp))
-                        }
-                    },
-                    actions = {
-                        Row(
-                            modifier = Modifier.padding(end = if (com.r3ap3redit.anisurgex.platform.isDesktopPlatform) 110.dp else 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            IconButton(
-                                onClick = { viewModel.loadAll(force = true) },
-                                modifier = Modifier
-                                    .size(38.dp)
-                                    .clip(CircleShape)
-                                    .background(Color.White.copy(alpha = 0.06f))
-                                    .border(1.dp, Color.White.copy(alpha = 0.10f), CircleShape),
-                            ) {
-                                Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = Color.White, modifier = Modifier.size(18.dp))
-                            }
-
-                            if (state.selectedTab == NotificationTab.Team && state.isStaff) {
-                                Button(
-                                    onClick = viewModel::openComposer,
-                                    shape = RoundedCornerShape(999.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = MizukiNotifTokens.Crimson),
-                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-                                    modifier = Modifier.height(38.dp),
-                                ) {
-                                    Icon(Icons.Default.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.width(4.dp))
-                                    Text("New Notice", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                }
-                            }
-                        }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
+                NotificationInboxTopBar(
+                    selectedTab = state.selectedTab,
+                    unreadCount = state.unreadCount,
+                    isStaff = state.isStaff,
+                    isRefreshing = state.isLoading || state.isLoadingAnime || state.isLoadingCommunity,
+                    onBack = onBack,
+                    onRefresh = { viewModel.loadAll(force = true) },
+                    onNewNotice = viewModel::openComposer,
                 )
             },
         ) { padding ->
@@ -212,18 +144,22 @@ fun AnnouncementsScreen(
                     modifier = Modifier.fillMaxSize(),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    // Mizuki Segmented Dock Switcher
-                    MizukiNotificationTabs(
-                        selectedTab = state.selectedTab,
-                        unreadTeamCount = state.unreadCount,
-                        communityCount = state.communityMentions.size,
-                        animeCount = state.animeReleases.size,
-                        onSelectTab = { viewModel.selectTab(it) },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .widthIn(max = 760.dp)
-                            .padding(horizontal = if (com.r3ap3redit.anisurgex.platform.isDesktopPlatform) 32.dp else 16.dp, vertical = 12.dp),
-                    )
+                    Box(
+                        modifier = Modifier.fillMaxWidth().padding(
+                            horizontal = if (isDesktopPlatform) 32.dp else 16.dp,
+                            vertical = 14.dp,
+                        ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        MizukiNotificationTabs(
+                            selectedTab = state.selectedTab,
+                            unreadTeamCount = state.unreadCount,
+                            communityCount = state.communityMentions.size,
+                            animeCount = state.animeReleases.size,
+                            onSelectTab = { viewModel.selectTab(it) },
+                            modifier = Modifier.widthIn(max = 1120.dp).fillMaxWidth(),
+                        )
+                    }
 
                     // Tab Content Container
                     AnimatedContent(
@@ -274,6 +210,145 @@ fun AnnouncementsScreen(
 }
 
 @Composable
+private fun NotificationInboxTopBar(
+    selectedTab: NotificationTab,
+    unreadCount: Int,
+    isStaff: Boolean,
+    isRefreshing: Boolean,
+    onBack: () -> Unit,
+    onRefresh: () -> Unit,
+    onNewNotice: () -> Unit,
+) {
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Color.Black.copy(alpha = 0.74f))
+            .padding(
+                start = 10.dp,
+                end = if (isDesktopPlatform) 110.dp else 10.dp,
+                top = 9.dp,
+                bottom = 9.dp,
+            ),
+    ) {
+        val compact = maxWidth < 520.dp
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp),
+        ) {
+            IconButton(
+                onClick = onBack,
+                modifier = Modifier
+                    .size(42.dp)
+                    .clip(CircleShape)
+                    .background(MizukiNotifTokens.CardBg)
+                    .border(1.dp, MizukiNotifTokens.CardBorder, CircleShape),
+            ) {
+                Icon(
+                    Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "Back",
+                    tint = Color.White,
+                    modifier = Modifier.size(19.dp),
+                )
+            }
+
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "Notifications",
+                        color = Color.White,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = if (compact) 18.sp else 23.sp,
+                        maxLines = 1,
+                    )
+                    if (!compact) {
+                        Text(
+                            "INBOX",
+                            color = MizukiNotifTokens.Amber,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(Color.White.copy(alpha = 0.07f))
+                                .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(999.dp))
+                                .padding(horizontal = 8.dp, vertical = 3.dp),
+                        )
+                    }
+                }
+                Text(
+                    when (selectedTab) {
+                        NotificationTab.Anime -> "New episode releases"
+                        NotificationTab.Community -> "Mentions, replies and pinned messages"
+                        NotificationTab.Team -> if (unreadCount > 0) "$unreadCount unread team notices" else "Official team notices"
+                    },
+                    color = MizukiNotifTokens.Secondary,
+                    fontSize = 11.5.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+
+            if (isRefreshing) {
+                Box(
+                    modifier = Modifier.size(42.dp).clip(CircleShape).background(MizukiNotifTokens.CardBg),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        color = MizukiNotifTokens.Amber,
+                        strokeWidth = 2.dp,
+                    )
+                }
+            } else {
+                HeaderIconButton(Icons.Default.Refresh, "Refresh", onRefresh)
+            }
+
+            if (selectedTab == NotificationTab.Team && isStaff) {
+                if (compact) {
+                    HeaderIconButton(Icons.Default.Add, "New notice", onNewNotice, emphasized = true)
+                } else {
+                    Button(
+                        onClick = onNewNotice,
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
+                        contentPadding = PaddingValues(horizontal = 14.dp),
+                        modifier = Modifier.height(42.dp),
+                    ) {
+                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(17.dp))
+                        Spacer(Modifier.width(5.dp))
+                        Text("New notice", fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HeaderIconButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    description: String,
+    onClick: () -> Unit,
+    emphasized: Boolean = false,
+) {
+    IconButton(
+        onClick = onClick,
+        modifier = Modifier
+            .size(42.dp)
+            .clip(CircleShape)
+            .background(if (emphasized) Color.White else MizukiNotifTokens.CardBg)
+            .border(1.dp, if (emphasized) Color.White else MizukiNotifTokens.CardBorder, CircleShape),
+    ) {
+        Icon(
+            icon,
+            contentDescription = description,
+            tint = if (emphasized) Color.Black else Color.White,
+            modifier = Modifier.size(18.dp),
+        )
+    }
+}
+
+@Composable
 private fun MizukiNotificationTabs(
     selectedTab: NotificationTab,
     unreadTeamCount: Int,
@@ -284,17 +359,8 @@ private fun MizukiNotificationTabs(
 ) {
     Row(
         modifier = modifier
-            .shadow(16.dp, RoundedCornerShape(999.dp), spotColor = Color.Black)
-            .clip(RoundedCornerShape(999.dp))
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        Color(0xFF1C1F2B).copy(alpha = 0.88f),
-                        Color(0xFF10121A).copy(alpha = 0.95f),
-                    ),
-                ),
-            )
-            .border(1.dp, MizukiNotifTokens.CardBorder, RoundedCornerShape(999.dp))
+            .shadow(18.dp, RoundedCornerShape(18.dp), spotColor = Color.Black)
+            .mizukiGlass(RoundedCornerShape(18.dp))
             .padding(5.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -313,21 +379,31 @@ private fun MizukiNotificationTabs(
             Row(
                 modifier = Modifier
                     .weight(1f)
-                    .height(42.dp)
-                    .clip(RoundedCornerShape(999.dp))
+                    .height(46.dp)
+                    .clip(RoundedCornerShape(14.dp))
                     .background(containerColor)
                     .clickable { onSelectTab(tab) }
                     .padding(horizontal = 12.dp),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = tab.icon,
-                    fontSize = 14.sp,
+                Icon(
+                    imageVector = when (tab) {
+                        NotificationTab.Anime -> Icons.Outlined.Tv
+                        NotificationTab.Community -> Icons.Outlined.AlternateEmail
+                        NotificationTab.Team -> Icons.Outlined.Campaign
+                    },
+                    contentDescription = null,
+                    tint = contentColor,
+                    modifier = Modifier.size(17.dp),
                 )
                 Spacer(Modifier.width(6.dp))
                 Text(
-                    text = tab.label,
+                    text = if (isDesktopPlatform) tab.label else when (tab) {
+                        NotificationTab.Anime -> "Anime"
+                        NotificationTab.Community -> "Chat"
+                        NotificationTab.Team -> "Team"
+                    },
                     color = contentColor,
                     fontSize = 13.sp,
                     fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
@@ -338,13 +414,13 @@ private fun MizukiNotificationTabs(
                     Box(
                         modifier = Modifier
                             .clip(CircleShape)
-                            .background(if (isSelected) MizukiNotifTokens.Crimson else Color.White.copy(alpha = 0.12f))
+                            .background(if (isSelected) Color.Black else MizukiNotifTokens.Amber.copy(alpha = 0.18f))
                             .padding(horizontal = 6.dp, vertical = 2.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             text = badgeCount.toString(),
-                            color = Color.White,
+                            color = if (isSelected) Color.White else MizukiNotifTokens.Amber,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                         )
@@ -394,22 +470,25 @@ private fun AnimeReleasesTabContent(
             }
         }
         else -> {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(
-                    horizontal = if (com.r3ap3redit.anisurgex.platform.isDesktopPlatform) 32.dp else 16.dp,
-                    vertical = 14.dp,
-                ),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                items(releases, key = { "${it.animeId}-${it.episodeNumber}" }) { release ->
-                    AnimeReleaseMizukiCard(
-                        release = release,
-                        onWatch = { onWatch(release.animeId, release.episodeNumber) },
-                        onInfo = { onInfo(release.animeId) },
-                        modifier = Modifier.widthIn(max = 760.dp).fillMaxWidth(),
-                    )
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                LazyVerticalGrid(
+                    columns = if (isDesktopPlatform) GridCells.Adaptive(440.dp) else GridCells.Fixed(1),
+                    modifier = Modifier.fillMaxHeight().widthIn(max = 1120.dp).fillMaxWidth(),
+                    contentPadding = PaddingValues(
+                        horizontal = if (isDesktopPlatform) 16.dp else 16.dp,
+                        vertical = 10.dp,
+                    ),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    gridItems(releases, key = { "${it.animeId}-${it.episodeNumber}" }) { release ->
+                        AnimeReleaseMizukiCard(
+                            release = release,
+                            onWatch = { onWatch(release.animeId, release.episodeNumber) },
+                            onInfo = { onInfo(release.animeId) },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                 }
             }
         }
@@ -425,16 +504,7 @@ private fun AnimeReleaseMizukiCard(
 ) {
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(20.dp))
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        Color(0xFF181B26).copy(alpha = 0.78f),
-                        Color(0xFF10121A).copy(alpha = 0.88f),
-                    ),
-                ),
-            )
-            .border(1.dp, MizukiNotifTokens.CardBorder, RoundedCornerShape(20.dp))
+            .mizukiGlass(RoundedCornerShape(18.dp))
             .padding(14.dp),
     ) {
         Row(
@@ -580,21 +650,21 @@ private fun CommunityMentionsTabContent(
             }
         }
         else -> {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(
-                    horizontal = if (com.r3ap3redit.anisurgex.platform.isDesktopPlatform) 32.dp else 16.dp,
-                    vertical = 14.dp,
-                ),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                items(mentions, key = { it.id }) { item ->
-                    CommunityMentionMizukiCard(
-                        mention = item,
-                        onClick = { onOpenChat(item.targetMessageId) },
-                        modifier = Modifier.widthIn(max = 760.dp).fillMaxWidth(),
-                    )
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                LazyVerticalGrid(
+                    columns = if (isDesktopPlatform) GridCells.Adaptive(440.dp) else GridCells.Fixed(1),
+                    modifier = Modifier.fillMaxHeight().widthIn(max = 1120.dp).fillMaxWidth(),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    gridItems(mentions, key = { it.id }) { item ->
+                        CommunityMentionMizukiCard(
+                            mention = item,
+                            onClick = { onOpenChat(item.targetMessageId) },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                 }
             }
         }
@@ -611,16 +681,7 @@ private fun CommunityMentionMizukiCard(
 
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(20.dp))
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        Color(0xFF181B26).copy(alpha = 0.78f),
-                        Color(0xFF10121A).copy(alpha = 0.88f),
-                    ),
-                ),
-            )
-            .border(1.dp, badgeColor.copy(alpha = 0.30f), RoundedCornerShape(20.dp))
+            .mizukiGlass(RoundedCornerShape(18.dp))
             .clickable(onClick = onClick)
             .padding(16.dp),
     ) {
@@ -738,7 +799,7 @@ private fun TeamAnnouncementsTabContent(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text(state.error ?: "Failed to load team notices", color = MizukiNotifTokens.Secondary)
+                Text(state.error, color = MizukiNotifTokens.Secondary)
                 Button(
                     onClick = { viewModel.loadAnnouncements(force = true) },
                     shape = RoundedCornerShape(999.dp),
@@ -757,10 +818,10 @@ private fun TeamAnnouncementsTabContent(
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
-                    horizontal = if (com.r3ap3redit.anisurgex.platform.isDesktopPlatform) 32.dp else 16.dp,
-                    vertical = 14.dp,
+                    horizontal = if (isDesktopPlatform) 32.dp else 16.dp,
+                    vertical = 10.dp,
                 ),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 items(state.announcements, key = { it.id }) { announcement ->
@@ -769,14 +830,14 @@ private fun TeamAnnouncementsTabContent(
                         onUpvote = { viewModel.toggleUpvote(announcement.id) },
                         onPollVote = { optionId -> viewModel.votePoll(announcement.id, optionId) },
                         onOpenUrl = { url -> runCatching { uriHandler.openUri(url) } },
-                        modifier = Modifier.widthIn(max = 760.dp).fillMaxWidth(),
+                        modifier = Modifier.widthIn(max = 1040.dp).fillMaxWidth(),
                     )
                 }
                 if (state.hasMore) {
                     item {
                         TextButton(
                             onClick = viewModel::loadMore,
-                            modifier = Modifier.fillMaxWidth().widthIn(max = 760.dp),
+                            modifier = Modifier.widthIn(max = 1040.dp).fillMaxWidth(),
                         ) {
                             Text(
                                 if (state.isLoading) "Loading…" else "Load more notices",
@@ -801,20 +862,7 @@ private fun AnnouncementMizukiCard(
 ) {
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(20.dp))
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        Color(0xFF181B26).copy(alpha = 0.78f),
-                        Color(0xFF10121A).copy(alpha = 0.88f),
-                    ),
-                ),
-            )
-            .border(
-                1.dp,
-                if (announcement.pinned) MizukiNotifTokens.Amber.copy(alpha = 0.45f) else MizukiNotifTokens.CardBorder,
-                RoundedCornerShape(20.dp),
-            )
+            .mizukiGlass(RoundedCornerShape(18.dp), selected = announcement.pinned)
             .padding(16.dp),
     ) {
         Column(
@@ -824,53 +872,52 @@ private fun AnnouncementMizukiCard(
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 ProfileAvatar(
                     url = announcement.author.avatarUrl,
-                    avatarSize = 38.dp,
+                    avatarSize = 40.dp,
                     contentDescription = announcement.author.username,
                 )
                 Column(Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            announcement.title,
-                            color = MizukiNotifTokens.Primary,
-                            fontSize = 16.sp,
-                            lineHeight = 20.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false),
-                        )
-                        if (announcement.pinned) {
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(MizukiNotifTokens.Amber.copy(alpha = 0.18f))
-                                    .border(1.dp, MizukiNotifTokens.Amber.copy(alpha = 0.40f), RoundedCornerShape(6.dp))
-                                    .padding(horizontal = 6.dp, vertical = 2.dp),
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    Icon(Icons.Default.PushPin, contentDescription = "Pinned", tint = MizukiNotifTokens.Amber, modifier = Modifier.size(11.dp))
-                                    Text("PINNED", color = MizukiNotifTokens.Amber, fontSize = 9.sp, fontWeight = FontWeight.Black)
-                                }
-                            }
-                        }
-                        if (!announcement.read) {
-                            Box(
-                                Modifier
-                                    .size(8.dp)
-                                    .clip(CircleShape)
-                                    .background(MizukiNotifTokens.Crimson),
-                            )
-                        }
-                    }
                     Text(
-                        "${announcement.author.username} • ${formatAnnouncementDate(announcement.publishedAt ?: announcement.createdAt)}",
+                        announcement.author.username,
+                        color = MizukiNotifTokens.Primary,
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        formatAnnouncementDate(announcement.publishedAt ?: announcement.createdAt),
                         color = MizukiNotifTokens.Muted,
-                        fontSize = 12.sp,
+                        fontSize = 11.5.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+                if (!announcement.read) {
+                    Box(Modifier.size(7.dp).clip(CircleShape).background(MizukiNotifTokens.Crimson))
+                }
+                if (announcement.pinned) {
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(MizukiNotifTokens.Amber.copy(alpha = 0.16f))
+                            .border(1.dp, MizukiNotifTokens.Amber.copy(alpha = 0.38f), RoundedCornerShape(8.dp))
+                            .padding(horizontal = 8.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Icon(Icons.Default.PushPin, contentDescription = null, tint = MizukiNotifTokens.Amber, modifier = Modifier.size(12.dp))
+                        Text("PINNED", color = MizukiNotifTokens.Amber, fontSize = 9.sp, fontWeight = FontWeight.Black)
+                    }
+                }
             }
+
+            Text(
+                announcement.title,
+                color = MizukiNotifTokens.Primary,
+                fontSize = 18.sp,
+                lineHeight = 23.sp,
+                fontWeight = FontWeight.Bold,
+            )
 
             MarkdownText(announcement.body)
 
@@ -967,7 +1014,7 @@ private fun AnnouncementPollMizukiView(
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        poll.question?.takeIf { it.isNotBlank() }?.let { q ->
+        poll.question.takeIf { it.isNotBlank() }?.let { q ->
             Text(q, color = MizukiNotifTokens.Primary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
         }
         poll.options.forEach { opt ->
@@ -1046,13 +1093,25 @@ private fun AnnouncementComposerDialog(
     onPollOptionChange: (Int, String) -> Unit,
     onSave: () -> Unit,
 ) {
+    val validPoll = state.pollOptions.isEmpty() || state.pollOptions.count { it.isNotBlank() } >= 2
     AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("New Announcement", fontWeight = FontWeight.Bold) },
+        onDismissRequest = { if (!saving) onDismiss() },
+        shape = RoundedCornerShape(24.dp),
+        containerColor = Color(0xFF111318),
+        tonalElevation = 0.dp,
+        title = {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("New announcement", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 21.sp)
+                Text("Publish an official Team Notice", color = MizukiNotifTokens.Secondary, fontSize = 12.sp)
+            }
+        },
         text = {
             Column(
-                modifier = Modifier.fillMaxWidth().heightIn(max = 500.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 560.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 OutlinedTextField(
                     value = state.title,
@@ -1064,41 +1123,186 @@ private fun AnnouncementComposerDialog(
                 OutlinedTextField(
                     value = state.body,
                     onValueChange = { b -> onChange { it.copy(body = b) } },
-                    label = { Text("Body (Markdown supported)") },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 100.dp),
+                    label = { Text("Message") },
+                    placeholder = { Text("Write the announcement…") },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp),
                 )
+
+                Text("Publishing", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    listOf(true to "Publish now", false to "Save draft").forEach { (publishNow, label) ->
+                        FilterChip(
+                            selected = state.publishNow == publishNow,
+                            onClick = { onChange { it.copy(publishNow = publishNow) } },
+                            label = { Text(label) },
+                            modifier = Modifier.weight(1f).heightIn(min = 42.dp),
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = Color.White,
+                                selectedLabelColor = Color.Black,
+                                containerColor = Color.White.copy(alpha = 0.05f),
+                                labelColor = MizukiNotifTokens.Secondary,
+                            ),
+                        )
+                    }
+                }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .mizukiGlass(RoundedCornerShape(14.dp))
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
                 ) {
-                    Text("Pin to top", color = AppColors.text)
+                    Column(Modifier.weight(1f)) {
+                        Text("Pin to top", color = Color.White, fontWeight = FontWeight.SemiBold)
+                        Text("Keep this notice above newer posts", color = MizukiNotifTokens.Secondary, fontSize = 11.sp)
+                    }
                     Switch(
                         checked = state.pinned,
                         onCheckedChange = { p -> onChange { it.copy(pinned = p) } },
+                        colors = SwitchDefaults.colors(
+                            checkedTrackColor = MizukiNotifTokens.Amber,
+                            checkedThumbColor = Color.Black,
+                        ),
                     )
+                }
+
+                HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+                Text("Media", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                if (state.imageUrl.isNotBlank()) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(130.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Color.Black),
+                    ) {
+                        AsyncImage(
+                            model = state.imageUrl,
+                            contentDescription = "Attached announcement image",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                        IconButton(
+                            onClick = { onChange { it.copy(imageUrl = "") } },
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(6.dp)
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .background(Color.Black.copy(alpha = 0.72f)),
+                        ) {
+                            Icon(Icons.Default.Close, contentDescription = "Remove image", tint = Color.White)
+                        }
+                    }
+                } else {
+                    OutlinedButton(
+                        onClick = onPickImage,
+                        enabled = !state.uploadingImage,
+                        modifier = Modifier.fillMaxWidth().height(44.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, MizukiNotifTokens.CardBorder),
+                    ) {
+                        if (state.uploadingImage) {
+                            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = Color.White)
+                        } else {
+                            Icon(Icons.Outlined.Image, contentDescription = null, modifier = Modifier.size(17.dp))
+                        }
+                        Spacer(Modifier.width(7.dp))
+                        Text(if (state.uploadingImage) "Uploading…" else "Attach image")
+                    }
+                }
+                OutlinedTextField(
+                    value = state.videoUrl,
+                    onValueChange = { value -> onChange { it.copy(videoUrl = value) } },
+                    label = { Text("Video URL (optional)") },
+                    placeholder = { Text("https://…") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                )
+
+                HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Poll", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                        Text("Add 2–6 choices", color = MizukiNotifTokens.Secondary, fontSize = 11.sp)
+                    }
+                    TextButton(
+                        onClick = {
+                            if (state.pollOptions.isEmpty()) {
+                                onAddPollOption()
+                                onAddPollOption()
+                            } else {
+                                onAddPollOption()
+                            }
+                        },
+                        enabled = state.pollOptions.size < 6,
+                    ) {
+                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(if (state.pollOptions.isEmpty()) "Add poll" else "Add choice")
+                    }
+                }
+                if (state.pollOptions.isNotEmpty()) {
+                    OutlinedTextField(
+                        value = state.pollQuestion,
+                        onValueChange = { value -> onChange { it.copy(pollQuestion = value) } },
+                        label = { Text("Question (optional)") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                    )
+                    state.pollOptions.forEachIndexed { index, option ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedTextField(
+                                value = option,
+                                onValueChange = { value -> onPollOptionChange(index, value) },
+                                label = { Text("Choice ${index + 1}") },
+                                modifier = Modifier.weight(1f),
+                                singleLine = true,
+                            )
+                            IconButton(onClick = { onRemovePollOption(index) }) {
+                                Icon(Icons.Outlined.Delete, contentDescription = "Remove choice", tint = MizukiNotifTokens.Secondary)
+                            }
+                        }
+                    }
                 }
             }
         },
         confirmButton = {
             Button(
                 onClick = onSave,
-                enabled = !saving && state.title.isNotBlank() && state.body.isNotBlank(),
-                colors = ButtonDefaults.buttonColors(containerColor = MizukiNotifTokens.Crimson),
+                enabled = !saving && !state.uploadingImage && validPoll &&
+                    state.title.trim().length >= 3 && state.body.isNotBlank(),
+                colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
+                shape = RoundedCornerShape(13.dp),
             ) {
-                Text(if (saving) "Posting…" else "Post Notice")
+                Text(
+                    if (saving) "Saving…" else if (state.publishNow) "Publish notice" else "Save draft",
+                    fontWeight = FontWeight.Bold,
+                )
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss, enabled = !saving) {
+                Text("Cancel", color = MizukiNotifTokens.Secondary)
+            }
         },
     )
 }
 
 private fun formatAnnouncementDate(isoString: String): String {
-    return try {
-        isoString.take(10)
-    } catch (_: Exception) {
-        "Recent"
+    val instant = runCatching { Instant.parse(isoString) }.getOrNull()
+        ?: return isoString.take(10).ifBlank { "Recent" }
+    val elapsedSeconds = ((Clock.System.now().toEpochMilliseconds() - instant.toEpochMilliseconds()) / 1_000L)
+        .coerceAtLeast(0L)
+    return when {
+        elapsedSeconds < 60 -> "Just now"
+        elapsedSeconds < 3_600 -> "${elapsedSeconds / 60}m ago"
+        elapsedSeconds < 86_400 -> "${elapsedSeconds / 3_600}h ago"
+        elapsedSeconds < 604_800 -> "${elapsedSeconds / 86_400}d ago"
+        else -> isoString.take(10)
     }
 }

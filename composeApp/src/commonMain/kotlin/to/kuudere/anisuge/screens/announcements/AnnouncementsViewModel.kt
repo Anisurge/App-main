@@ -7,6 +7,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.datetime.Clock
+import kotlinx.datetime.Instant
 import com.r3ap3redit.anisurgex.data.models.Announcement
 import com.r3ap3redit.anisurgex.data.models.AnnouncementCreatePoll
 import com.r3ap3redit.anisurgex.data.models.AnnouncementCreatePollOption
@@ -22,10 +24,10 @@ import com.r3ap3redit.anisurgex.data.services.ChatService
 import com.r3ap3redit.anisurgex.data.services.HomeService
 import com.r3ap3redit.anisurgex.platform.ChatImagePick
 
-enum class NotificationTab(val label: String, val icon: String) {
-    Anime("Anime", "📺"),
-    Community("Community", "💬"),
-    Team("Team Notices", "🛡️"),
+enum class NotificationTab(val label: String) {
+    Anime("Anime"),
+    Community("Community"),
+    Team("Team Notices"),
 }
 
 enum class CommunityNoticeType(val label: String, val badgeColorHex: Long) {
@@ -114,7 +116,9 @@ class AnnouncementsViewModel(
         when (tab) {
             NotificationTab.Anime -> if (_uiState.value.animeReleases.isEmpty()) loadAnimeReleases()
             NotificationTab.Community -> if (_uiState.value.communityMentions.isEmpty()) loadCommunityMentions()
-            NotificationTab.Team -> if (_uiState.value.announcements.isEmpty()) loadAnnouncements()
+            NotificationTab.Team -> {
+                if (_uiState.value.announcements.isEmpty()) loadAnnouncements() else markAllRead()
+            }
         }
     }
 
@@ -158,7 +162,8 @@ class AnnouncementsViewModel(
                             error = null,
                         )
                     }
-                    markAllRead()
+                    // Reading Anime or Community must not silently clear Team notices.
+                    if (_uiState.value.selectedTab == NotificationTab.Team) markAllRead()
                 }
                 .onFailure { e ->
                     _uiState.update {
@@ -236,7 +241,9 @@ class AnnouncementsViewModel(
                                 snippet = ann,
                                 contextType = "Room Announcement",
                                 timestamp = "Active Notice",
-                                targetMessageId = room.pinned?.messageId,
+                                // A room banner has no message row of its own. Pointing it at the
+                                // current pin opened an unrelated message and felt random.
+                                targetMessageId = null,
                             )
                         )
                     }
@@ -490,6 +497,10 @@ class AnnouncementsViewModel(
             return
         }
         val pollOptions = composer.pollOptions.map { it.trim() }.filter { it.isNotBlank() }
+        if (composer.pollOptions.isNotEmpty() && pollOptions.size < 2) {
+            _uiState.update { it.copy(toast = "A poll needs at least 2 choices") }
+            return
+        }
         val poll = if (pollOptions.size >= 2) {
             AnnouncementCreatePoll(
                 question = composer.pollQuestion.trim().takeIf { it.isNotBlank() },
@@ -533,9 +544,15 @@ class AnnouncementsViewModel(
 }
 
 private fun formatAnnouncementDate(isoString: String): String {
-    return try {
-        isoString.take(10)
-    } catch (_: Exception) {
-        "Recent"
+    val instant = runCatching { Instant.parse(isoString) }.getOrNull()
+        ?: return isoString.take(10).ifBlank { "Recent" }
+    val elapsedSeconds = ((Clock.System.now().toEpochMilliseconds() - instant.toEpochMilliseconds()) / 1_000L)
+        .coerceAtLeast(0L)
+    return when {
+        elapsedSeconds < 60 -> "Just now"
+        elapsedSeconds < 3_600 -> "${elapsedSeconds / 60}m ago"
+        elapsedSeconds < 86_400 -> "${elapsedSeconds / 3_600}h ago"
+        elapsedSeconds < 604_800 -> "${elapsedSeconds / 86_400}d ago"
+        else -> isoString.take(10)
     }
 }

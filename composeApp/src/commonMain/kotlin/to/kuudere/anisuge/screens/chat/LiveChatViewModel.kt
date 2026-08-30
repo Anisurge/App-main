@@ -899,16 +899,9 @@ class LiveChatViewModel(
                 firstUnreadMessageId = null,
             )
         }
-        // Already on chat (or VM already warm): load context around the target instead of
-        // only relying on onScreenVisible — that can miss when launchSingleTop keeps the route.
-        if (screenActive && hasInitialized) {
-            viewModelScope.launch {
-                ensureMessageInWindow(id)
-            }
-        } else if (!hasInitialized || screenActive) {
-            // Cold open: start() will pick up highlightMessageId.
-            // If screen is active but not initialized yet, start() is about to run.
-        }
+        // LiveChatScreen owns the context fetch for this request. Starting another fetch here
+        // races two context windows and can replace the exact target with a neighbouring page.
+        // On cold open start() reads highlightMessageId before loading its first window.
     }
 
     fun clearHighlightMessage() {

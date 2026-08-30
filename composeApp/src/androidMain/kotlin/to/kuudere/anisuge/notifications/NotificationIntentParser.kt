@@ -140,12 +140,14 @@ object NotificationIntentParser {
 
         val actionUrl = extraString(intent, "actionUrl") ?: data.toString()
         // Chat message ids only — referenceId is delivery tracking, not a chat id.
-        val chatMessageId = data.getQueryParameter("messageId")
-            ?: data.getQueryParameter("message_id")
-            ?: extraString(intent, "messageId")
+        // Explicit extras belong to the PendingIntent that was tapped and must win over the
+        // URI. This also repairs already-posted notifications whose data URI was reused.
+        val chatMessageId = extraString(intent, "messageId")
             ?: extraString(intent, "message_id")
             ?: extraString(intent, "chatMessageId")
             ?: extraString(intent, "chat_message_id")
+            ?: data.getQueryParameter("messageId")
+            ?: data.getQueryParameter("message_id")
             ?: messageIdFromActionUrl(actionUrl)
         val referenceId = extraString(intent, "referenceId")
             ?: extraString(intent, "reference_id")

@@ -10,6 +10,7 @@ import android.net.Uri
 import android.os.Build
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.concurrent.atomic.AtomicInteger
 import androidx.core.app.NotificationCompat
 import com.r3ap3redit.anisurgex.MainActivity
 import com.r3ap3redit.anisurgex.R
@@ -18,6 +19,7 @@ import com.r3ap3redit.anisurgex.utils.hasNotificationPermission
 object NotificationDisplayManager {
 
     private const val NOTIF_ID_BASE = 3000
+    private val nextRequestCode = AtomicInteger((System.currentTimeMillis() and 0x1FFFFFFF).toInt())
 
     fun showNotification(
         context: Context,
@@ -63,6 +65,10 @@ object NotificationDisplayManager {
             (chatMessageId ?: referenceId ?: "$normalizedType|$animeId|$episodeNumber|$title")
                 .hashCode() and 0xFFFF
             )
+        // Reserve a small block: content uses N, chat action N+1 and episode action N+2.
+        // Incrementing by one made the next notification's content PendingIntent collide with
+        // the previous notification's action PendingIntent, which could open the wrong message.
+        val requestCode = nextRequestCode.getAndAdd(4)
 
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(deepLink), context, MainActivity::class.java).apply {
             // NEW_TASK: required from NotificationService context when process was dead.
@@ -86,7 +92,7 @@ object NotificationDisplayManager {
         }
 
         val pendingIntent = PendingIntent.getActivity(
-            context, notifId, intent,
+            context, requestCode, intent,
             PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0
         )
 
@@ -120,7 +126,7 @@ object NotificationDisplayManager {
                     chatMessageId?.let { putExtra("messageId", it) }
                 }
                 val chatPending = PendingIntent.getActivity(
-                    context, notifId + 2, chatIntent,
+                    context, requestCode + 1, chatIntent,
                     PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0
                 )
                 builder.addAction(0, actionLabel ?: if (chatMessageId != null) "Open Message" else "Open Chat", chatPending)
@@ -147,7 +153,7 @@ object NotificationDisplayManager {
                         campaign?.let { putExtra("campaign", it) }
                     }
                     val watchPending = PendingIntent.getActivity(
-                        context, notifId + 1, watchIntent,
+                        context, requestCode + 2, watchIntent,
                         PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0
                     )
                     builder.addAction(0, actionLabel ?: "Watch Now", watchPending)
@@ -195,15 +201,17 @@ object NotificationDisplayManager {
         actionUrl: String?,
         messageId: String?,
     ): String {
-        if (!actionUrl.isNullOrBlank()) {
-            // Ensure chat action URLs always carry messageId for cold-start highlight.
-            if (!messageId.isNullOrBlank() &&
-                actionUrl.contains("://chat", ignoreCase = true) &&
-                !actionUrl.contains("messageId=", ignoreCase = true)
-            ) {
-                val sep = if (actionUrl.contains('?')) "&" else "?"
-                return "$actionUrl${sep}messageId=${Uri.encode(messageId)}"
+        // The id on this notification payload is authoritative. Reusing a server-provided
+        // chat URL here can retain another notification's query value through PendingIntent
+        // matching and make a mention jump to a nearby/random message.
+        if (type in setOf("CHAT", "CHAT_REPLY", "CHAT_MENTION", "CHAT_PINNED", "CHAT_ANNOUNCEMENT")) {
+            return if (!messageId.isNullOrBlank()) {
+                "anisurgex://chat?messageId=${Uri.encode(messageId)}"
+            } else {
+                "anisurgex://chat"
             }
+        }
+        if (!actionUrl.isNullOrBlank()) {
             // Prefer type-correct deep links when actionUrl is a generic announcement/home link
             // but we have episode fields (common FCM payload shape).
             val actionLooksGeneric = actionUrl.contains("://announcement", ignoreCase = true) ||
@@ -218,13 +226,6 @@ object NotificationDisplayManager {
             animeId != null -> "anisurgex://anime/$animeId"
             type == "DONATION" -> "anisurgex://donate"
             type == "MAINTENANCE" -> "anisurgex://maintenance"
-            type == "CHAT_REPLY" || type == "CHAT_MENTION" || type == "CHAT" || type == "CHAT_PINNED" || type == "CHAT_ANNOUNCEMENT" -> {
-                if (!messageId.isNullOrBlank()) {
-                    "anisurgex://chat?messageId=${Uri.encode(messageId)}"
-                } else {
-                    "anisurgex://chat"
-                }
-            }
             type == "DEV" || type == "ADMIN" || type == "BROADCAST" || type == "CUSTOM" ||
                 type == "ANNOUNCEMENT" || type == "ANNOUNCEMENTS" ->
                 "anisurgex://announcement"
