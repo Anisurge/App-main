@@ -30,12 +30,16 @@ enum class NotificationTab(val label: String) {
     Team("Team Notices"),
 }
 
-enum class CommunityNoticeType(val label: String, val badgeColorHex: Long) {
-    Pinned("Pinned Message", 0xFFF59E0B),
-    Announcement("Chat Announcement", 0xFFE50914),
-    Mention("Tagged You", 0xFF3B82F6),
-    Reply("Replied to You", 0xFF10B981),
-    StaffTag("Staff Tag", 0xFF8B5CF6),
+enum class CommunityNoticeType(
+    val label: String,
+    val compactLabel: String,
+    val badgeColorHex: Long,
+) {
+    Pinned("Pinned Message", "Pinned", 0xFFF59E0B),
+    Announcement("Chat Announcement", "Notice", 0xFFE50914),
+    Mention("Tagged You", "Tagged", 0xFF3B82F6),
+    Reply("Replied to You", "Reply", 0xFF10B981),
+    StaffTag("Staff Tag", "Staff", 0xFF8B5CF6),
 }
 
 data class AnimeEpisodeRelease(
@@ -226,31 +230,16 @@ class AnnouncementsViewModel(
                 val isStaffUser = user?.isStaff == true
 
                 val items = mutableListOf<CommunityMentionItem>()
+                val pinnedItems = mutableListOf<CommunityMentionItem>()
 
-                // 1. Important Room Pinned Message & Announcement Banner
+                // Room-wide announcements do not have a concrete chat message id, so they
+                // belong in the Team/room banners rather than this exact-message inbox.
+                // Keeping them here made a tap open the chat at an arbitrary position.
                 val room = chatService.fetchRoom()
                 if (room != null) {
-                    room.announcement?.takeIf { it.isNotBlank() }?.let { ann ->
-                        items.add(
-                            CommunityMentionItem(
-                                id = "room-ann-${ann.hashCode()}",
-                                type = CommunityNoticeType.Announcement,
-                                authorUsername = "Anisurge Team",
-                                authorAvatarUrl = null,
-                                authorFrameUrl = null,
-                                snippet = ann,
-                                contextType = "Room Announcement",
-                                timestamp = "Active Notice",
-                                // A room banner has no message row of its own. Pointing it at the
-                                // current pin opened an unrelated message and felt random.
-                                targetMessageId = null,
-                            )
-                        )
-                    }
-
                     room.pinned?.let { pinned ->
                         if (pinned.messageId.isNotBlank() && pinned.body.isNotBlank()) {
-                            items.add(
+                            pinnedItems.add(
                                 CommunityMentionItem(
                                     id = "room-pinned-${pinned.messageId}",
                                     type = CommunityNoticeType.Pinned,
@@ -269,7 +258,10 @@ class AnnouncementsViewModel(
 
                 // 2. Chat history strictly filtered for tagged mentions and direct replies
                 val history = chatService.fetchHistory(limit = 80)
-                val messages = history?.messages.orEmpty()
+                val messages = history?.messages.orEmpty().sortedByDescending { message ->
+                    runCatching { Instant.parse(message.createdAt).toEpochMilliseconds() }
+                        .getOrDefault(Long.MIN_VALUE)
+                }
                 for (msg in messages) {
                     val text = msg.body
                     val isDirectMention = myName.isNotBlank() && text.contains("@$myName", ignoreCase = true)
@@ -304,7 +296,11 @@ class AnnouncementsViewModel(
                 _uiState.update {
                     it.copy(
                         isLoadingCommunity = false,
-                        communityMentions = items,
+                        // Real notifications are strictly newest-first. A room pin remains
+                        // available after them and still carries its exact target message id.
+                        communityMentions = items + pinnedItems.filter { pin ->
+                            items.none { it.targetMessageId == pin.targetMessageId }
+                        },
                     )
                 }
             } catch (e: Exception) {
