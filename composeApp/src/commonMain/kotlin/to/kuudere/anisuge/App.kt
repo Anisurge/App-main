@@ -51,6 +51,7 @@ import com.r3ap3redit.anisurgex.screens.splash.SplashScreen
 import com.r3ap3redit.anisurgex.screens.splash.SplashViewModel
 import com.r3ap3redit.anisurgex.screens.splash.SplashDestination
 import com.r3ap3redit.anisurgex.screens.home.HomeScreen
+import com.r3ap3redit.anisurgex.screens.home.NotificationPreview
 import com.r3ap3redit.anisurgex.screens.home.HomeViewModel
 import com.r3ap3redit.anisurgex.screens.home.ContinueWatchingScreen
 import com.r3ap3redit.anisurgex.screens.chat.LiveChatScreen
@@ -360,6 +361,7 @@ fun App(
                 AppComponent.chatService,
                 AppComponent.homeService,
                 AppComponent.authService,
+                AppComponent.settingsStore,
             )
         }
         val gamesVm = remember { GamesViewModel() }
@@ -388,6 +390,9 @@ fun App(
         )
         val currentUserProfile = (authState as? SessionCheckResult.Valid)?.user
         val announcementsState by announcementsVm.uiState.collectAsState()
+        val notificationUnreadCount = announcementsState.announcements.count { !it.read } +
+            announcementsState.animeReleases.count { !it.isRead } +
+            announcementsState.communityMentions.count { !it.isRead }
 
         LaunchedEffect(
             authState is SessionCheckResult.Valid,
@@ -795,7 +800,27 @@ fun App(
                                     }
                                 },
                                 onChatAction = handleChatAction,
-                                announcementUnreadCount = announcementsState.unreadCount,
+                                announcementUnreadCount = notificationUnreadCount,
+                                notificationItems = buildList {
+                                    announcementsState.communityMentions.forEach { item ->
+                                        add(NotificationPreview("Community", item.authorUsername, item.snippet, null, item.isRead, item.id) {
+                                            announcementsVm.markCommunityRead(item.id)
+                                            openChatFromNotification(item.targetMessageId, liveChatVm, navController)
+                                        })
+                                    }
+                                    announcementsState.animeReleases.forEach { item ->
+                                        add(NotificationPreview("Anime", "${item.title} — Episode ${item.episodeNumber}", item.latestEpisode ?: "New episode available", item.posterUrl, item.isRead, item.animeId) {
+                                            announcementsVm.markAnimeRead(item.animeId)
+                                            navController.navigate(Screen.Info(item.animeId).route)
+                                        })
+                                    }
+                                    announcementsState.announcements.forEach { item ->
+                                        add(NotificationPreview("Team", item.title, item.body, item.media.imageUrl, item.read, item.id) {
+                                            announcementsVm.markTeamRead(item.id)
+                                            navController.navigate(Screen.Announcements.route) { launchSingleTop = true }
+                                        })
+                                    }
+                                },
                                 startOnDownloads = downloadsArg || (splashVm.destination.value == SplashDestination.GoHomeOffline),
                                 startTab = requestedTab,
                                 startSettingsTab = requestedSettingsTab,
@@ -959,7 +984,7 @@ fun App(
                                 }
                             },
                             onAction = handleChatAction,
-                            announcementUnreadCount = announcementsState.unreadCount,
+                            announcementUnreadCount = notificationUnreadCount,
                             onAnnouncementsClick = { navController.navigate(Screen.Announcements.route) },
                             onExit = onAppExit,
                         )

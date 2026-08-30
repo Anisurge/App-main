@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
 import kotlinx.datetime.Clock
 import kotlinx.datetime.Instant
 import com.r3ap3redit.anisurgex.data.models.Announcement
@@ -22,12 +23,13 @@ import com.r3ap3redit.anisurgex.data.services.AnnouncementService
 import com.r3ap3redit.anisurgex.data.services.AuthService
 import com.r3ap3redit.anisurgex.data.services.ChatService
 import com.r3ap3redit.anisurgex.data.services.HomeService
+import com.r3ap3redit.anisurgex.data.services.SettingsStore
 import com.r3ap3redit.anisurgex.platform.ChatImagePick
 
 enum class NotificationTab(val label: String) {
     Anime("Anime"),
     Community("Community"),
-    Team("Team Notices"),
+    Team("Notifications"),
 }
 
 enum class CommunityNoticeType(
@@ -107,11 +109,17 @@ class AnnouncementsViewModel(
     private val chatService: ChatService,
     private val homeService: HomeService,
     private val authService: AuthService,
+    private val settingsStore: SettingsStore,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(AnnouncementsUiState())
     val uiState: StateFlow<AnnouncementsUiState> = _uiState.asStateFlow()
 
     init {
+        viewModelScope.launch {
+            settingsStore.readAnimeNotificationIdsFlow.collect { readIds ->
+                _uiState.update { state -> state.copy(animeReleases = state.animeReleases.map { it.copy(isRead = it.animeId in readIds) }) }
+            }
+        }
         loadAll()
     }
 
@@ -209,7 +217,9 @@ class AnnouncementsViewModel(
                 _uiState.update {
                     it.copy(
                         isLoadingAnime = false,
-                        animeReleases = releases,
+                        animeReleases = releases.map { release ->
+                            release.copy(isRead = settingsStore.readAnimeNotificationIdsFlow.first().contains(release.animeId))
+                        },
                     )
                 }
             } catch (e: Exception) {
@@ -336,6 +346,22 @@ class AnnouncementsViewModel(
         }
     }
 
+    fun markAnimeRead(animeId: String) {
+        _uiState.update { state -> state.copy(animeReleases = state.animeReleases.map { if (it.animeId == animeId) it.copy(isRead = true) else it }) }
+        viewModelScope.launch { settingsStore.setAnimeNotificationRead(animeId) }
+    }
+
+    fun markCommunityRead(id: String) {
+        _uiState.update { state -> state.copy(communityMentions = state.communityMentions.map { if (it.id == id) it.copy(isRead = true) else it }) }
+    }
+
+    fun markTeamRead(id: String) {
+        _uiState.update { state -> state.copy(announcements = state.announcements.map { if (it.id == id) it.copy(read = true) else it }, unreadCount = state.unreadCount - if (state.announcements.any { it.id == id && !it.read }) 1 else 0) }
+        viewModelScope.launch {
+            announcementService.markRead(id)
+        }
+    }
+
     fun markAllRead() {
         viewModelScope.launch {
             announcementService.markAllRead().onSuccess { response ->
@@ -343,6 +369,8 @@ class AnnouncementsViewModel(
                     state.copy(
                         unreadCount = response.unreadCount,
                         announcements = state.announcements.map { it.copy(read = true) },
+                        animeReleases = state.animeReleases.map { it.copy(isRead = true) },
+                        communityMentions = state.communityMentions.map { it.copy(isRead = true) },
                     )
                 }
             }

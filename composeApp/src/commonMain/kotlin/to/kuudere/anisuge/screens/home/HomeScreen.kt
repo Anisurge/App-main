@@ -3,6 +3,8 @@ package com.r3ap3redit.anisurgex.screens.home
 import com.r3ap3redit.anisurgex.ui.OfflineState
 import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.data.models.UserProfile
+import com.r3ap3redit.anisurgex.data.models.Announcement
+import com.r3ap3redit.anisurgex.screens.announcements.AnnouncementsUiState
 import androidx.compose.material.icons.outlined.Person
 
 import androidx.compose.animation.core.animateDpAsState
@@ -69,6 +71,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -165,6 +168,7 @@ import androidx.compose.ui.Alignment
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -230,6 +234,16 @@ import androidx.compose.ui.zIndex
 
 enum class AnisugTab { Home, Search, Calendar, Bookmarks, Downloads, Settings }
 
+data class NotificationPreview(
+    val category: String,
+    val title: String,
+    val body: String,
+    val imageUrl: String? = null,
+    val isRead: Boolean = false,
+    val id: String? = null,
+    val onClick: () -> Unit = {},
+)
+
 @Composable
 fun HomeScreen(
     homeViewModel: HomeViewModel,
@@ -254,6 +268,7 @@ fun HomeScreen(
     onLiveChatSignIn: () -> Unit = {},
     onChatAction: (String) -> Unit = {},
     announcementUnreadCount: Int = 0,
+    notificationItems: List<NotificationPreview> = emptyList(),
     onOpenLayoutEditor: () -> Unit = {},
     startOnDownloads: Boolean = false,
     startTab: String? = null,
@@ -313,6 +328,7 @@ fun HomeScreen(
     var showWatchlistFor by remember { mutableStateOf<AnimeItem?>(null) }
     var showLogoutConfirm by remember { mutableStateOf(false) }
     var showDesktopLiveChat by rememberSaveable { mutableStateOf(false) }
+    var showDesktopNotifications by rememberSaveable { mutableStateOf(false) }
     val hazeState = remember { HazeState() }
 
     // Function to switch tabs with history tracking
@@ -577,6 +593,7 @@ fun HomeScreen(
                             onW2gClick = onW2gClick,
                             chatUnreadCount = chatUnreadCount,
                             announcementUnreadCount = announcementUnreadCount,
+                            notificationItems = notificationItems,
                             useQuickActionMenu = settingsState.quickActionMenu,
                             hazeState = hazeState,
                             scrimProgress = topScrimProgress,
@@ -3034,7 +3051,7 @@ private fun AnisugBottomDock(
             badgeCount = chatUnreadCount,
             badgeColor = Color(0xFFE50914),
         ) { onLiveChatClick() },
-        DockEntry(false, Icons.Default.Notifications, "News", badgeCount = announcementUnreadCount, badgeColor = Color(0xFFE50914)) {
+        DockEntry(false, Icons.Default.Notifications, "Notifications", badgeCount = announcementUnreadCount, badgeColor = Color(0xFFE50914)) {
             onAnnouncementsClick()
         },
         DockEntry(false, Icons.Default.AutoAwesome, "AI") { onAiChatClick() },
@@ -3651,6 +3668,7 @@ private fun MobileTopBar(
     onW2gClick: () -> Unit = {},
     chatUnreadCount: Int = 0,
     announcementUnreadCount: Int = 0,
+    notificationItems: List<NotificationPreview> = emptyList(),
     useQuickActionMenu: Boolean = true,
     hazeState: HazeState,
     /** 0 = fully clear over hero (no black strip); 1 = black→transparent readability scrim. */
@@ -3659,6 +3677,10 @@ private fun MobileTopBar(
     modifier: Modifier = Modifier,
 ) {
     var quickMenuExpanded by remember { mutableStateOf(false) }
+    var notificationsExpanded by remember { mutableStateOf(false) }
+    val notificationPreview = notificationItems.take(12)
+    val notificationCategories = listOf("Community", "Anime", "Team")
+    var selectedNotificationCategory by rememberSaveable { mutableStateOf("Community") }
     val downloadTasks by DownloadManager.tasks.collectAsState()
     val finishedDownloadCount = remember(downloadTasks) {
         DownloadManager.countFinishedDownloads(downloadTasks)
@@ -3691,7 +3713,6 @@ private fun MobileTopBar(
                     Modifier
                 }
             )
-            .pointerInput(Unit) { /* Consume clicks to prevent pass-through */ }
             .windowInsetsPadding(WindowInsets.statusBars)
     ) {
         Row(
@@ -3719,6 +3740,78 @@ private fun MobileTopBar(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
+                // Notifications button — kept directly before chat so the inbox is easy to reach.
+                Box(contentAlignment = Alignment.TopEnd) {
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(if (notificationsExpanded) AppColors.accent.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.08f))
+                            .border(0.5.dp, Color.White.copy(alpha = 0.14f), CircleShape)
+                            .clickable { notificationsExpanded = !notificationsExpanded },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            Icons.Default.Notifications,
+                            contentDescription = "Notifications",
+                            tint = if (notificationsExpanded) AppColors.accent else Color.White.copy(alpha = 0.92f),
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                    if (announcementUnreadCount > 0) {
+                        Box(
+                            modifier = Modifier
+                                .padding(top = 2.dp, end = 2.dp)
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFFFF3B30))
+                                .border(1.5.dp, Color.Black.copy(alpha = 0.4f), CircleShape),
+                        )
+                    }
+                }
+
+                DropdownMenu(
+                    expanded = notificationsExpanded,
+                    onDismissRequest = { notificationsExpanded = false },
+                    offset = DpOffset(x = (-244).dp, y = 6.dp),
+                    modifier = Modifier
+                        .width(280.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Color.White.copy(alpha = 0.045f), RoundedCornerShape(14.dp))
+                        .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(14.dp))
+                        .hazeEffect(
+                            state = hazeState,
+                            style = HazeStyle(tints = emptyList(), blurRadius = 28.dp, noiseFactor = 0.01f),
+                        ),
+                ) {
+                    Column(modifier = Modifier.padding(8.dp).heightIn(max = 360.dp)) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Notifications", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                            TextButton(onClick = { notificationsExpanded = false; onAnnouncementsClick() }) { Text("View all", color = AppColors.accent) }
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            notificationCategories.forEach { category ->
+                                val selected = selectedNotificationCategory == category
+                                Text(category, color = if (selected) Color.Black else Color.White.copy(alpha = 0.62f), fontSize = 10.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(if (selected) AppColors.accent else Color.White.copy(alpha = 0.06f)).clickable { selectedNotificationCategory = category }.padding(horizontal = 8.dp, vertical = 5.dp))
+                            }
+                        }
+                        val selectedItems = notificationPreview.filter { it.category == selectedNotificationCategory }.take(4)
+                        Column(Modifier.heightIn(max = 325.dp).verticalScroll(rememberScrollState()).padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                            if (selectedItems.isEmpty()) {
+                                Text("Nothing new", color = Color.White.copy(alpha = 0.42f), fontSize = 10.sp)
+                            } else selectedItems.forEach { item ->
+                                Row(Modifier.fillMaxWidth().alpha(if (item.isRead) 0.52f else 1f).clickable { notificationsExpanded = false; item.onClick() }, verticalAlignment = Alignment.Top) {
+                                    item.imageUrl?.takeIf { it.isNotBlank() }?.let { imageUrl -> AsyncImage(model = imageUrl, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.padding(end = 7.dp).size(width = 32.dp, height = 42.dp).clip(RoundedCornerShape(5.dp))) }
+                                    Column(Modifier.weight(1f)) {
+                                        Text(item.title.ifBlank { "Notification" }, color = Color.White, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                        Text(item.body, color = Color.White.copy(alpha = 0.58f), fontSize = 9.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    }
+                                }
+                            }
+                            }
+                        }
+                    }
+
                 // Live Chat button
                 Box(contentAlignment = Alignment.TopEnd) {
                     Box(

@@ -86,6 +86,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         val DEBUG_CAPTURE_ENABLED_KEY = booleanPreferencesKey("debug_capture_enabled")
         /** Last community chat message id the user has scrolled past (unread resume). */
         val CHAT_LAST_SEEN_MESSAGE_ID_KEY = stringPreferencesKey("chat_last_seen_message_id")
+        val READ_ANIME_NOTIFICATION_IDS_KEY = stringPreferencesKey("read_anime_notification_ids_v1")
         /**
          * Community chat wallpaper preset id (`default`, `midnight`, …, `custom`).
          * Custom image URL is [CHAT_WALLPAPER_URL_KEY] (premium).
@@ -358,6 +359,18 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
             } else {
                 prefs.remove(CHAT_WALLPAPER_URL_KEY)
             }
+        }
+    }
+
+    val readAnimeNotificationIdsFlow: Flow<Set<String>> = prefsData.map { prefs ->
+        prefs[READ_ANIME_NOTIFICATION_IDS_KEY].orEmpty().split('|').filter { it.isNotBlank() }.toSet()
+    }
+
+    suspend fun setAnimeNotificationRead(animeId: String) {
+        dataStore.edit { prefs ->
+            val ids = prefs[READ_ANIME_NOTIFICATION_IDS_KEY].orEmpty().split('|').filter { it.isNotBlank() }.toMutableSet()
+            ids += animeId
+            prefs[READ_ANIME_NOTIFICATION_IDS_KEY] = ids.joinToString("|")
         }
     }
 

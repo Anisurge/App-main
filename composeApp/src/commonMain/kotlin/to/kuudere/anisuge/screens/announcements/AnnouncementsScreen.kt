@@ -5,6 +5,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
@@ -20,6 +21,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
@@ -146,51 +148,52 @@ fun AnnouncementsScreen(
                     modifier = Modifier.fillMaxSize(),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Box(
+                    Column(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
-                        contentAlignment = Alignment.Center,
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         MizukiNotificationTabs(
                             selectedTab = state.selectedTab,
-                            unreadTeamCount = state.unreadCount,
-                            communityCount = state.communityMentions.size,
-                            animeCount = state.animeReleases.size,
+                            unreadTeamCount = state.announcements.count { !it.read },
+                            communityCount = state.communityMentions.count { !it.isRead },
+                            animeCount = state.animeReleases.count { !it.isRead },
                             onSelectTab = { viewModel.selectTab(it) },
                             modifier = Modifier.widthIn(max = 920.dp).fillMaxWidth(),
                         )
+                        TextButton(
+                            onClick = viewModel::markAllRead,
+                            modifier = Modifier.height(30.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                        ) {
+                            Text("Mark all as read", color = MizukiNotifTokens.Amber, fontSize = 11.sp)
+                        }
                     }
 
-                    // Tab Content Container
+                    // Show one category at a time; the tabs choose the visible column.
                     AnimatedContent(
                         targetState = state.selectedTab,
                         transitionSpec = { fadeIn() togetherWith fadeOut() },
                         modifier = Modifier.weight(1f).fillMaxWidth(),
                     ) { tab ->
                         when (tab) {
-                            NotificationTab.Anime -> {
-                                AnimeReleasesTabContent(
-                                    releases = state.animeReleases,
-                                    isLoading = state.isLoadingAnime,
-                                    onWatch = onWatchAnime,
-                                    onInfo = onOpenAnimeInfo,
-                                    onRetry = { viewModel.loadAnimeReleases(force = true) },
-                                )
-                            }
-                            NotificationTab.Community -> {
-                                CommunityMentionsTabContent(
-                                    mentions = state.communityMentions,
-                                    isLoading = state.isLoadingCommunity,
-                                    onOpenChat = onOpenChat,
-                                    onRetry = { viewModel.loadCommunityMentions(force = true) },
-                                )
-                            }
-                            NotificationTab.Team -> {
-                                TeamAnnouncementsTabContent(
-                                    state = state,
-                                    viewModel = viewModel,
-                                    uriHandler = uriHandler,
-                                )
-                            }
+                            NotificationTab.Anime -> AnimeReleasesTabContent(
+                                releases = state.animeReleases,
+                                isLoading = state.isLoadingAnime,
+                                onWatch = onWatchAnime,
+                                onInfo = onOpenAnimeInfo,
+                                onRetry = { viewModel.loadAnimeReleases(force = true) },
+                            )
+                            NotificationTab.Community -> CommunityMentionsTabContent(
+                                mentions = state.communityMentions,
+                                isLoading = state.isLoadingCommunity,
+                                onOpenChat = onOpenChat,
+                                onRetry = { viewModel.loadCommunityMentions(force = true) },
+                            )
+                            NotificationTab.Team -> TeamAnnouncementsTabContent(
+                                state = state,
+                                viewModel = viewModel,
+                                uriHandler = uriHandler,
+                            )
                         }
                     }
                 }
@@ -222,6 +225,7 @@ private fun NotificationInboxTopBar(
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
+            .windowInsetsPadding(WindowInsets.statusBars)
             .mizukiGlass(RoundedCornerShape(bottomStart = 22.dp, bottomEnd = 22.dp))
             .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
@@ -249,7 +253,7 @@ private fun NotificationInboxTopBar(
             Column(Modifier.weight(1f).widthIn(min = 0.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        "Notifications",
+                        "Notification",
                         color = Color.White,
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = if (veryCompact) 16.sp else if (compact) 19.sp else 23.sp,
@@ -420,7 +424,7 @@ private fun MizukiNotificationTabs(
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
-                            text = badgeCount.toString(),
+                            text = if (badgeCount > 99) "99+" else badgeCount.toString(),
                             color = if (isSelected) Color.White else MizukiNotifTokens.Amber,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
@@ -501,6 +505,7 @@ private fun AnimeReleaseMizukiCard(
 ) {
     BoxWithConstraints(
         modifier = modifier
+            .alpha(if (release.isRead) 0.52f else 1f)
             .mizukiGlass(RoundedCornerShape(18.dp))
             .padding(14.dp),
     ) {
@@ -679,6 +684,7 @@ private fun CommunityMentionMizukiCard(
 
     BoxWithConstraints(
         modifier = modifier
+            .alpha(if (mention.isRead) 0.52f else 1f)
             .mizukiGlass(RoundedCornerShape(18.dp))
             .clickable(onClick = onClick)
             .padding(14.dp),
@@ -873,6 +879,7 @@ private fun AnnouncementMizukiCard(
 ) {
     Box(
         modifier = modifier
+            .alpha(if (announcement.read) 0.52f else 1f)
             .mizukiGlass(RoundedCornerShape(18.dp), selected = announcement.pinned)
             .padding(16.dp),
     ) {
