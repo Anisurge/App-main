@@ -77,7 +77,17 @@ fun ChatMemberSheet(
         runCatching { sheetState.expand() }
     }
 
-    val sheetFraction = 0.85f
+    val watchlistRowCount = (member.watchlist.size + 1) / 2
+    val desktopSheetHeight = when {
+        member.isLoadingDetails -> 330.dp
+        member.detailError != null || member.hidden -> 300.dp
+        member.isBot -> 390.dp
+        else -> (
+            270 +
+                if (member.watchHistory.isEmpty()) 62 else 190 +
+                (watchlistRowCount.coerceAtMost(4) * 78)
+            ).dp.coerceIn(410.dp, 700.dp)
+    }
     ModalBottomSheet(
         onDismissRequest = {
             focusManager.safeClearFocus(force = true)
@@ -87,8 +97,11 @@ fun ChatMemberSheet(
         containerColor = Color(0xF20A0B0E),
         scrimColor = Color.Black.copy(alpha = 0.68f),
         modifier = Modifier
-            .fillMaxHeight(sheetFraction)
-            .fillMaxWidth(),
+            .fillMaxWidth()
+            .then(
+                if (isDesktopPlatform) Modifier.height(desktopSheetHeight)
+                else Modifier.fillMaxHeight(0.85f),
+            ),
         dragHandle = {
             Box(
                 Modifier
@@ -108,7 +121,7 @@ fun ChatMemberSheet(
                 .navigationBarsPadding(),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(if (isDesktopPlatform) 12.dp else 10.dp),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 120.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 20.dp),
         ) {
             item {
                 ProfileHeader(member, compact = true)
@@ -207,7 +220,7 @@ fun ChatMemberSheet(
                 }
             }
 
-            item { Spacer(Modifier.height(24.dp)) }
+            item { Spacer(Modifier.height(4.dp)) }
         }
     }
 }

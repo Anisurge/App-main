@@ -1468,7 +1468,15 @@ private fun LiveChatBackground(
                 Box(
                     Modifier
                         .fillMaxSize()
-                        .background(Color.Black.copy(alpha = 0.70f))
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    Color.Black.copy(alpha = 0.28f),
+                                    Color.Black.copy(alpha = 0.40f),
+                                    Color.Black.copy(alpha = 0.52f),
+                                ),
+                            ),
+                        )
                 )
             }
             preset != "default" -> {
