@@ -2409,9 +2409,7 @@ private fun ModernMessageActionSheet(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(18.dp))
-                            .background(Color(0xF0181824))
-                            .border(0.5.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(18.dp))
+                            .mizukiGlass(RoundedCornerShape(18.dp))
                             .padding(horizontal = 10.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.SpaceEvenly,
                         verticalAlignment = Alignment.CenterVertically,
@@ -2494,9 +2492,7 @@ private fun ModernMessageActionSheet(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(18.dp))
-                            .background(Color(0xF0181824))
-                            .border(0.5.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(18.dp))
+                            .mizukiGlass(RoundedCornerShape(18.dp))
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
@@ -2520,9 +2516,7 @@ private fun ModernMessageActionSheet(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(Color(0xF0181824))
-                        .border(0.5.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
+                        .mizukiGlass(RoundedCornerShape(16.dp))
                         .clickable(onClick = onDismiss)
                         .padding(vertical = 14.dp),
                     contentAlignment = Alignment.Center,
@@ -3163,8 +3157,7 @@ private fun QuickActionBar(
     val pillShape = RoundedCornerShape(20.dp)
     Row(
         modifier = modifier
-            .clip(pillShape)
-            .background(Color(0xE8161620))
+            .mizukiGlass(pillShape)
             .padding(horizontal = 4.dp, vertical = 3.dp),
         horizontalArrangement = Arrangement.spacedBy(0.dp),
         verticalAlignment = Alignment.CenterVertically,

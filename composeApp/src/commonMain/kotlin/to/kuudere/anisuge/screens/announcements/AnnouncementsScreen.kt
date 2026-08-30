@@ -38,6 +38,9 @@ import com.r3ap3redit.anisurgex.ui.ProfileAvatar
 import com.r3ap3redit.anisurgex.ui.AppToastCard
 import com.r3ap3redit.anisurgex.ui.inferAppToastKind
 import com.r3ap3redit.anisurgex.screens.watch.mizukiGlass
+import com.r3ap3redit.anisurgex.screens.watch.LocalMizukiHazeState
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 import kotlinx.datetime.Clock
 import kotlinx.datetime.Instant
 
@@ -97,9 +100,12 @@ fun AnnouncementsScreen(
         )
     }
 
+    val mizukiHazeState = remember { HazeState() }
+    CompositionLocalProvider(LocalMizukiHazeState provides mizukiHazeState) {
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .hazeSource(mizukiHazeState)
             .background(MizukiNotifTokens.Oled),
     ) {
         // A restrained ambient glow keeps this screen aligned with the player surfaces.
@@ -200,6 +206,7 @@ fun AnnouncementsScreen(
             }
         }
     }
+    }
 }
 
 @Composable
@@ -215,7 +222,7 @@ private fun NotificationInboxTopBar(
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
-            .background(Color.Black.copy(alpha = 0.74f))
+            .mizukiGlass(RoundedCornerShape(bottomStart = 22.dp, bottomEnd = 22.dp))
             .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
         val compact = maxWidth < 520.dp
@@ -229,9 +236,7 @@ private fun NotificationInboxTopBar(
                 onClick = onBack,
                 modifier = Modifier
                     .size(if (veryCompact) 38.dp else 42.dp)
-                    .clip(CircleShape)
-                    .background(MizukiNotifTokens.CardBg)
-                    .border(1.dp, MizukiNotifTokens.CardBorder, CircleShape),
+                    .mizukiGlass(CircleShape),
             ) {
                 Icon(
                     Icons.AutoMirrored.Filled.ArrowBack,
@@ -326,9 +331,10 @@ private fun HeaderIconButton(
         onClick = onClick,
         modifier = Modifier
             .size(42.dp)
-            .clip(CircleShape)
-            .background(if (emphasized) Color.White else MizukiNotifTokens.CardBg)
-            .border(1.dp, if (emphasized) Color.White else MizukiNotifTokens.CardBorder, CircleShape),
+            .then(
+                if (emphasized) Modifier.clip(CircleShape).background(Color.White)
+                else Modifier.mizukiGlass(CircleShape),
+            ),
     ) {
         Icon(
             icon,
