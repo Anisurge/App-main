@@ -1493,6 +1493,36 @@ private fun LiveChatBackground(
                 val widthPx = with(density) { maxWidth.toPx() }
                 val heightPx = with(density) { maxHeight.toPx() }
                 val longSide = maxOf(widthPx, heightPx)
+                // The bundled portrait artwork is the default Mizuki wallpaper. A
+                // cropped underlay fills wide desktop windows while the fitted copy
+                // keeps the actual composition visible instead of cropping it away.
+                Image(
+                    painter = painterResource(Res.drawable.chat_bg),
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop,
+                    alpha = 0.36f,
+                )
+                Image(
+                    painter = painterResource(Res.drawable.chat_bg),
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Fit,
+                    alpha = 0.58f,
+                )
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    Color.Black.copy(alpha = 0.24f),
+                                    Color.Black.copy(alpha = 0.38f),
+                                    Color.Black.copy(alpha = 0.52f),
+                                ),
+                            ),
+                        ),
+                )
                 Box(
                     Modifier
                         .fillMaxSize()
