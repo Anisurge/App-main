@@ -696,7 +696,10 @@ private fun CommunityMentionMizukiCard(
                 ProfileAvatar(
                     url = mention.authorAvatarUrl,
                     avatarSize = 40.dp,
+                    frameUrl = mention.authorFrameUrl,
                     contentDescription = mention.authorUsername,
+                    playVideo = false,
+                    animateFrames = false,
                 )
 
                 Column(Modifier.weight(1f)) {
