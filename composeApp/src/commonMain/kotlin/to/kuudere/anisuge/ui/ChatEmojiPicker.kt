@@ -15,11 +15,13 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -65,6 +67,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -82,10 +86,11 @@ import com.r3ap3redit.anisurgex.data.models.Sticker
 import com.r3ap3redit.anisurgex.theme.AppColors
 import kotlinx.coroutines.launch
 
-private val PickerSheetBg = Color(0xF214141E)
-private val PickerElevatedBg = Color(0xFF1C1C28)
-private val PickerBorderColor = Color.White.copy(alpha = 0.12f)
-private val AccentGold = Color(0xFFFFD54F)
+private val PickerSheetBg = Color(0xF20B0C10)
+private val PickerElevatedBg = Color(0xE617191F)
+private val PickerBorderColor = Color.White.copy(alpha = 0.16f)
+private val AccentGold = Color(0xFFFFB000)
+private val PickerCyan = Color(0xFF54D7FF)
 
 enum class ChatMediaPickerTab(val label: String) {
     EMOJIS("Emojis"),
@@ -125,6 +130,9 @@ fun ChatMediaPickerDialog(
     var searchQuery by remember { mutableStateOf("") }
     var customReactInput by remember { mutableStateOf("") }
     var showCustomizeSheet by remember { mutableStateOf(false) }
+    val compact = with(LocalDensity.current) {
+        LocalWindowInfo.current.containerSize.width.toDp() < 600.dp
+    }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -134,7 +142,7 @@ fun ChatMediaPickerDialog(
             dismissOnClickOutside = true,
         ),
     ) {
-        Box(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Color.Black.copy(alpha = 0.68f))
@@ -143,28 +151,38 @@ fun ChatMediaPickerDialog(
                     indication = null,
                     onClick = onDismiss,
                 ),
-            contentAlignment = Alignment.Center,
+            contentAlignment = Alignment.BottomCenter,
         ) {
+            val sheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
             Column(
                 modifier = Modifier
-                    .widthIn(min = 340.dp, max = 480.dp)
-                    .fillMaxWidth(0.94f)
-                    .padding(vertical = 16.dp)
-                    .clip(RoundedCornerShape(26.dp))
+                    .fillMaxWidth()
+                    .fillMaxHeight(0.85f)
+                    .padding(
+                        start = 0.dp,
+                        end = 0.dp,
+                        top = 16.dp,
+                        bottom = 0.dp,
+                    )
+                    .clip(sheetShape)
                     .background(
                         Brush.verticalGradient(
-                            listOf(Color(0xFF1C1C2A), Color(0xFF12121B)),
+                            listOf(Color(0xF21B1D22), PickerSheetBg, Color(0xFA050608)),
                         ),
                     )
-                    .border(0.75.dp, PickerBorderColor, RoundedCornerShape(26.dp))
+                    .border(0.75.dp, PickerBorderColor, sheetShape)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                         onClick = {},
                     )
-                    .padding(horizontal = 18.dp, vertical = 16.dp)
-                    .height(560.dp),
+                    .padding(horizontal = if (compact) 14.dp else 22.dp, vertical = 14.dp),
             ) {
+                Box(
+                    Modifier.align(Alignment.CenterHorizontally).width(36.dp).height(4.dp)
+                        .clip(CircleShape).background(Color.White.copy(alpha = 0.28f)),
+                )
+                Spacer(Modifier.height(10.dp))
                 // ── Header: Tab Switcher (Emojis | Stickers) + Close ──────────
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -192,37 +210,18 @@ fun ChatMediaPickerDialog(
                             )
                         }
                     } else {
-                        // Tab Capsule Switcher
-                        Row(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(Color.White.copy(alpha = 0.06f))
-                                .border(0.5.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(999.dp))
-                                .padding(3.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            ChatMediaPickerTab.values().forEach { tab ->
-                                val selected = activeTab == tab
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(999.dp))
-                                        .background(
-                                            if (selected) Brush.horizontalGradient(
-                                                listOf(Color(0xFF7C3AED), Color(0xFF6366F1))
-                                            ) else SolidColor(Color.Transparent),
-                                        )
-                                        .clickable { activeTab = tab }
-                                        .padding(horizontal = 14.dp, vertical = 6.dp),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(
-                                        tab.label,
-                                        color = if (selected) Color.White else Color.White.copy(alpha = 0.65f),
-                                        fontSize = 13.sp,
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                    )
-                                }
-                            }
+                        Column {
+                            Text(
+                                "Media & Attachments",
+                                color = Color.White,
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                            )
+                            Text(
+                                "Emoji and sticker library",
+                                color = Color.White.copy(alpha = 0.50f),
+                                fontSize = 11.5.sp,
+                            )
                         }
                     }
 
@@ -292,6 +291,38 @@ fun ChatMediaPickerDialog(
 
                 Spacer(Modifier.height(10.dp))
 
+                if (!isReactionPicker) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        ChatMediaPickerTab.values().forEach { tab ->
+                            val selected = activeTab == tab
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(if (selected) AccentGold else Color.White.copy(alpha = 0.06f))
+                                    .border(
+                                        0.5.dp,
+                                        if (selected) Color(0xFFFBBF24) else PickerBorderColor,
+                                        RoundedCornerShape(999.dp),
+                                    )
+                                    .clickable { activeTab = tab }
+                                    .padding(horizontal = 14.dp, vertical = 7.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    if (tab == ChatMediaPickerTab.EMOJIS) "😊 Emojis" else "🌸 Stickers",
+                                    color = if (selected) Color.Black else Color.White.copy(alpha = 0.68f),
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                }
+
                 // ── Direct Custom Emoji / Kaomoji Instant Input ───────────────
                 if (isReactionPicker || activeTab == ChatMediaPickerTab.EMOJIS) {
                     Row(
@@ -331,9 +362,7 @@ fun ChatMediaPickerDialog(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(8.dp))
                                     .background(
-                                        Brush.horizontalGradient(
-                                            listOf(Color(0xFF7C3AED), Color(0xFF6366F1))
-                                        )
+                                        Brush.horizontalGradient(listOf(Color.White, Color(0xFFE6E8EC)))
                                     )
                                     .clickable {
                                         val trimmed = customReactInput.trim()
@@ -349,7 +378,7 @@ fun ChatMediaPickerDialog(
                             ) {
                                 Text(
                                     if (isReactionPicker) "⚡ React" else "+ Insert",
-                                    color = Color.White,
+                                    color = Color.Black,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
                                 )
@@ -582,13 +611,11 @@ private fun EmojiPickerTabContent(
                     modifier = Modifier
                         .clip(RoundedCornerShape(999.dp))
                         .background(
-                            if (isAll) Brush.horizontalGradient(
-                                listOf(Color(0xFF7C3AED), Color(0xFF6366F1))
-                            ) else SolidColor(Color.White.copy(alpha = 0.05f)),
+                            if (isAll) SolidColor(Color.White) else SolidColor(Color.White.copy(alpha = 0.05f)),
                         )
                         .border(
                             0.5.dp,
-                            if (isAll) Color(0xFF9D67FF) else Color.White.copy(alpha = 0.08f),
+                            if (isAll) Color.White else Color.White.copy(alpha = 0.10f),
                             RoundedCornerShape(999.dp),
                         )
                         .clickable { onSelectCategory(null) }
@@ -597,7 +624,7 @@ private fun EmojiPickerTabContent(
                 ) {
                     Text(
                         "✨ All",
-                        color = if (isAll) Color.White else Color.White.copy(alpha = 0.70f),
+                        color = if (isAll) Color.Black else Color.White.copy(alpha = 0.70f),
                         fontSize = 12.sp,
                         fontWeight = if (isAll) FontWeight.Bold else FontWeight.Normal,
                     )
@@ -611,13 +638,11 @@ private fun EmojiPickerTabContent(
                         modifier = Modifier
                             .clip(RoundedCornerShape(999.dp))
                             .background(
-                                if (isRecent) Brush.horizontalGradient(
-                                    listOf(Color(0xFF7C3AED), Color(0xFF6366F1))
-                                ) else SolidColor(Color.White.copy(alpha = 0.05f)),
+                                if (isRecent) SolidColor(Color.White) else SolidColor(Color.White.copy(alpha = 0.05f)),
                             )
                             .border(
                                 0.5.dp,
-                                if (isRecent) Color(0xFF9D67FF) else Color.White.copy(alpha = 0.08f),
+                                if (isRecent) Color.White else Color.White.copy(alpha = 0.10f),
                                 RoundedCornerShape(999.dp),
                             )
                             .clickable { onSelectCategory(EmojiCategory.RECENT) }
@@ -626,7 +651,7 @@ private fun EmojiPickerTabContent(
                     ) {
                         Text(
                             "🕒 Recent",
-                            color = if (isRecent) Color.White else Color.White.copy(alpha = 0.70f),
+                            color = if (isRecent) Color.Black else Color.White.copy(alpha = 0.70f),
                             fontSize = 12.sp,
                             fontWeight = if (isRecent) FontWeight.Bold else FontWeight.Normal,
                         )
@@ -640,13 +665,11 @@ private fun EmojiPickerTabContent(
                     modifier = Modifier
                         .clip(RoundedCornerShape(999.dp))
                         .background(
-                            if (isSelected) Brush.horizontalGradient(
-                                listOf(Color(0xFF7C3AED), Color(0xFF6366F1))
-                            ) else SolidColor(Color.White.copy(alpha = 0.05f)),
+                            if (isSelected) SolidColor(Color.White) else SolidColor(Color.White.copy(alpha = 0.05f)),
                         )
                         .border(
                             0.5.dp,
-                            if (isSelected) Color(0xFF9D67FF) else Color.White.copy(alpha = 0.08f),
+                            if (isSelected) Color.White else Color.White.copy(alpha = 0.10f),
                             RoundedCornerShape(999.dp),
                         )
                         .clickable { onSelectCategory(category) }
@@ -655,7 +678,7 @@ private fun EmojiPickerTabContent(
                 ) {
                     Text(
                         "${category.iconEmoji} ${category.label}",
-                        color = if (isSelected) Color.White else Color.White.copy(alpha = 0.70f),
+                        color = if (isSelected) Color.Black else Color.White.copy(alpha = 0.70f),
                         fontSize = 12.sp,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                     )
@@ -743,7 +766,7 @@ private fun EmojiPickerTabContent(
                             expanded = menuExpanded,
                             onDismissRequest = { menuExpanded = false },
                             modifier = Modifier
-                                .background(Color(0xFF1E1E2C))
+                                .background(PickerElevatedBg)
                                 .border(0.5.dp, Color.White.copy(alpha = 0.15f), RoundedCornerShape(12.dp)),
                         ) {
                             DropdownMenuItem(
@@ -827,7 +850,7 @@ private fun EmojiPickerTabContent(
                             expanded = menuExpanded,
                             onDismissRequest = { menuExpanded = false },
                             modifier = Modifier
-                                .background(Color(0xFF1E1E2C))
+                                .background(PickerElevatedBg)
                                 .border(0.5.dp, Color.White.copy(alpha = 0.15f), RoundedCornerShape(12.dp)),
                         ) {
                             DropdownMenuItem(
@@ -1022,22 +1045,31 @@ fun CustomizeEmojisDialog(
                     indication = null,
                     onClick = onDismiss,
                 ),
-            contentAlignment = Alignment.Center,
+            contentAlignment = Alignment.BottomCenter,
         ) {
             Column(
                 modifier = Modifier
-                    .widthIn(min = 340.dp, max = 460.dp)
-                    .fillMaxWidth(0.94f)
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(Color(0xFF161624))
-                    .border(0.75.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(24.dp))
+                    .fillMaxWidth()
+                    .fillMaxHeight(0.85f)
+                    .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                    .background(PickerSheetBg)
+                    .border(
+                        0.75.dp,
+                        Color.White.copy(alpha = 0.14f),
+                        RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+                    )
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                         onClick = {},
                     )
-                    .padding(20.dp),
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
             ) {
+                Box(
+                    Modifier.align(Alignment.CenterHorizontally).width(36.dp).height(4.dp)
+                        .clip(CircleShape).background(Color.White.copy(alpha = 0.28f)),
+                )
+                Spacer(Modifier.height(10.dp))
                 // Header
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -1097,7 +1129,7 @@ fun CustomizeEmojisDialog(
                                 .clip(RoundedCornerShape(10.dp))
                                 .background(
                                     if (isSelected) Brush.horizontalGradient(
-                                        listOf(Color(0xFF7C3AED), Color(0xFF6366F1))
+                                        listOf(Color.White, Color(0xFFE6E8EC))
                                     ) else SolidColor(Color.Transparent)
                                 )
                                 .clickable { activeSubtab = index }
@@ -1106,7 +1138,7 @@ fun CustomizeEmojisDialog(
                         ) {
                             Text(
                                 label,
-                                color = if (isSelected) Color.White else Color.White.copy(alpha = 0.65f),
+                                color = if (isSelected) Color.Black else Color.White.copy(alpha = 0.65f),
                                 fontSize = 11.5.sp,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                 maxLines = 1,
@@ -1155,7 +1187,7 @@ fun CustomizeEmojisDialog(
                             .clip(RoundedCornerShape(8.dp))
                             .background(
                                 if (customInput.isNotBlank()) Brush.horizontalGradient(
-                                    listOf(Color(0xFF7C3AED), Color(0xFF6366F1))
+                                    listOf(Color.White, Color(0xFFE6E8EC))
                                 ) else SolidColor(Color.White.copy(alpha = 0.08f))
                             )
                             .clickable(enabled = customInput.isNotBlank()) {
@@ -1180,7 +1212,7 @@ fun CustomizeEmojisDialog(
                     ) {
                         Text(
                             if (activeSubtab == 0) "+ Add to Reacts" else "+ Add to Favs",
-                            color = if (customInput.isNotBlank()) Color.White else Color.White.copy(alpha = 0.40f),
+                            color = if (customInput.isNotBlank()) Color.Black else Color.White.copy(alpha = 0.40f),
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold,
                         )
@@ -1215,7 +1247,7 @@ fun CustomizeEmojisDialog(
                                             .height(52.dp)
                                             .clip(RoundedCornerShape(14.dp))
                                             .background(Color(0xFF202032))
-                                            .border(0.5.dp, Color(0xFF7C3AED).copy(alpha = 0.50f), RoundedCornerShape(14.dp)),
+                                            .border(0.5.dp, PickerCyan.copy(alpha = 0.50f), RoundedCornerShape(14.dp)),
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         Text(emoji, fontSize = if (emoji.length > 2) 13.sp else 22.sp)
@@ -1288,8 +1320,8 @@ fun CustomizeEmojisDialog(
                                     modifier = Modifier
                                         .size(36.dp)
                                         .clip(RoundedCornerShape(10.dp))
-                                        .background(if (alreadyIn) Color(0xFF7C3AED).copy(alpha = 0.35f) else Color.White.copy(alpha = 0.06f))
-                                        .border(0.5.dp, if (alreadyIn) Color(0xFF9D67FF) else Color.White.copy(alpha = 0.08f), RoundedCornerShape(10.dp))
+                                        .background(if (alreadyIn) PickerCyan.copy(alpha = 0.20f) else Color.White.copy(alpha = 0.06f))
+                                        .border(0.5.dp, if (alreadyIn) PickerCyan else Color.White.copy(alpha = 0.08f), RoundedCornerShape(10.dp))
                                         .clickable {
                                             if (!alreadyIn && editableReactions.size < 8) {
                                                 editableReactions = editableReactions + sugg
@@ -1407,12 +1439,12 @@ fun CustomizeEmojisDialog(
                                         .height(44.dp)
                                         .clip(RoundedCornerShape(12.dp))
                                         .background(
-                                            if (inReactions) Color(0xFF7C3AED).copy(alpha = 0.30f)
+                                            if (inReactions) PickerCyan.copy(alpha = 0.20f)
                                             else Color(0xFF202030)
                                         )
                                         .border(
                                             0.5.dp,
-                                            if (inReactions) Color(0xFF9D67FF) else Color.White.copy(alpha = 0.10f),
+                                            if (inReactions) PickerCyan else Color.White.copy(alpha = 0.10f),
                                             RoundedCornerShape(12.dp)
                                         )
                                         .clickable {
@@ -1450,7 +1482,7 @@ fun CustomizeEmojisDialog(
                         .clip(RoundedCornerShape(14.dp))
                         .background(
                             Brush.horizontalGradient(
-                                listOf(Color(0xFF7C3AED), Color(0xFF6366F1))
+                                listOf(Color.White, Color(0xFFE6E8EC))
                             )
                         )
                         .clickable { onDismiss() }
@@ -1459,7 +1491,7 @@ fun CustomizeEmojisDialog(
                 ) {
                     Text(
                         "Done",
-                        color = Color.White,
+                        color = Color.Black,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
                     )
@@ -1468,4 +1500,3 @@ fun CustomizeEmojisDialog(
         }
     }
 }
-

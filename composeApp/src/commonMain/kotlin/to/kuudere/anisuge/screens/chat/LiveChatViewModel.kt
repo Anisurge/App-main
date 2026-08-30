@@ -714,6 +714,10 @@ class LiveChatViewModel(
         }
     }
 
+    fun clearError() {
+        _uiState.update { it.copy(error = null) }
+    }
+
     fun appendDraftEmoji(emoji: String) {
         if (emoji.isBlank()) return
         val current = _uiState.value.draft
@@ -1159,6 +1163,11 @@ class LiveChatViewModel(
     fun executeSlashCommand(command: String) {
         when (command.lowercase()) {
             "anime" -> this.openAnimePicker()
+            "roll" -> {
+                val value = kotlin.random.Random.nextInt(from = 1, until = 101)
+                _uiState.update { it.copy(draft = "🎲 rolled **$value** (1–100)") }
+                sendMessage()
+            }
             "donate" -> openUrl("https://ai.xibebase.in")
         }
     }
@@ -1869,6 +1878,7 @@ class LiveChatViewModel(
                 onSuccess = { reactions ->
                     _uiState.update { state ->
                         state.copy(
+                            error = null,
                             messages = state.messages.map { msg ->
                                 if (msg.id != messageId) msg
                                 else msg.copy(reactions = reactions)
@@ -1886,6 +1896,12 @@ class LiveChatViewModel(
                                 else msg.copy(reactions = optimisticToggleReaction(msg.reactions, emoji))
                             },
                         )
+                    }
+                    kotlinx.coroutines.delay(4_000)
+                    _uiState.update { state ->
+                        if (state.error == e.message || state.error == "Failed to react") {
+                            state.copy(error = null)
+                        } else state
                     }
                 },
             )

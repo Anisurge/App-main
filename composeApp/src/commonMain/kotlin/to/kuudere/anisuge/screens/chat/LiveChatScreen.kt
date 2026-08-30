@@ -23,6 +23,8 @@ import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -72,11 +74,14 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.outlined.AddReaction
 import androidx.compose.material.icons.outlined.AttachFile
 import androidx.compose.material3.AlertDialog
@@ -231,6 +236,12 @@ fun LiveChatScreen(
     onExit: () -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsState()
+    LaunchedEffect(state.error) {
+        if (!state.error.isNullOrBlank()) {
+            delay(5_000)
+            viewModel.clearError()
+        }
+    }
     val displayMessages = state.messages
     val listState = rememberLazyListState()
     var didInitialScroll by remember { mutableStateOf(false) }
@@ -771,10 +782,31 @@ fun LiveChatScreen(
                                 .fillMaxSize(),
                         ) {
                             if (state.error != null) {
-                                com.r3ap3redit.anisurgex.ui.AppToastBand(
-                                    message = state.error ?: "",
-                                    kind = com.r3ap3redit.anisurgex.ui.AppToastKind.Error,
-                                )
+                                Row(
+                                    modifier = Modifier
+                                        .align(Alignment.CenterHorizontally)
+                                        .padding(horizontal = 16.dp, vertical = 6.dp)
+                                        .widthIn(max = 520.dp)
+                                        .mizukiGlass(RoundedCornerShape(999.dp))
+                                        .padding(horizontal = 14.dp, vertical = 9.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(9.dp),
+                                ) {
+                                    Icon(
+                                        Icons.Default.Close,
+                                        contentDescription = null,
+                                        tint = ChatError,
+                                        modifier = Modifier.size(15.dp),
+                                    )
+                                    Text(
+                                        state.error.orEmpty(),
+                                        color = Color.White,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
                             }
 
                             CompositionLocalProvider(LocalOverscrollFactory provides null) {
@@ -1084,8 +1116,7 @@ fun LiveChatScreen(
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .background(Color(0xFF060709).copy(alpha = 0.92f))
-                                        .border(0.5.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
+                                        .mizukiGlass(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp))
                                         .padding(horizontal = 10.dp, vertical = 8.dp),
                                 ) {
                                     Row(
@@ -1097,9 +1128,7 @@ fun LiveChatScreen(
                                             Box(
                                                 modifier = Modifier
                                                     .size(36.dp)
-                                                    .clip(CircleShape)
-                                                    .background(Color.White.copy(alpha = 0.08f))
-                                                    .border(1.dp, Color.White.copy(alpha = 0.14f), CircleShape)
+                                                    .mizukiGlass(CircleShape)
                                                     .clickable(
                                                         enabled = !state.isSending && state.cooldownSecondsLeft == 0,
                                                         onClick = pickChatImage,
@@ -1117,9 +1146,7 @@ fun LiveChatScreen(
                                         Box(
                                             modifier = Modifier
                                                 .size(36.dp)
-                                                .clip(CircleShape)
-                                                .background(Color.White.copy(alpha = 0.08f))
-                                                .border(1.dp, Color.White.copy(alpha = 0.14f), CircleShape)
+                                                .mizukiGlass(CircleShape)
                                                 .clickable(
                                                     enabled = !state.isSending && state.cooldownSecondsLeft == 0,
                                                     onClick = {
@@ -1152,7 +1179,8 @@ fun LiveChatScreen(
                                         ) {
                                             if (state.draft.isEmpty()) {
                                                 Text(
-                                                    if (state.replyingTo != null) "Reply…" else "Message #global-lounge…",
+                                                    if (state.replyingTo != null) "Reply…"
+                                                    else "Message #${state.roomName.ifBlank { "global-lounge" }.removePrefix("#")}… (@staff, /roll)",
                                                     color = Color.White.copy(alpha = 0.35f),
                                                     fontSize = 13.sp,
                                                     maxLines = 1,
@@ -1428,7 +1456,7 @@ private fun LiveChatBackground(
     preset: String = "default",
     customUrl: String? = null,
 ) {
-    Box(Modifier.fillMaxSize().background(Color(0xFF060709))) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
         when {
             preset == "custom" && !customUrl.isNullOrBlank() -> {
                 AsyncImage(
@@ -1453,15 +1481,18 @@ private fun LiveChatBackground(
                 )
             }
             else -> {
-                // Mizuki Liquid Aurora Mesh matching mizuki-chat.html (.aurora-backdrop) 1:1
+                val density = LocalDensity.current
+                val widthPx = with(density) { maxWidth.toPx() }
+                val heightPx = with(density) { maxHeight.toPx() }
+                val longSide = maxOf(widthPx, heightPx)
                 Box(
                     Modifier
                         .fillMaxSize()
                         .background(
                             Brush.radialGradient(
-                                colors = listOf(Color(0xFFF59E0B).copy(alpha = 0.15f), Color.Transparent),
-                                center = androidx.compose.ui.geometry.Offset(x = 250f, y = 150f),
-                                radius = 700f,
+                                colors = listOf(Color(0xFFF59E0B).copy(alpha = 0.12f), Color.Transparent),
+                                center = androidx.compose.ui.geometry.Offset(widthPx * 0.50f, heightPx * 0.15f),
+                                radius = longSide * 0.60f,
                             )
                         )
                 )
@@ -1470,11 +1501,20 @@ private fun LiveChatBackground(
                         .fillMaxSize()
                         .background(
                             Brush.radialGradient(
-                                colors = listOf(Color(0xFF6366F1).copy(alpha = 0.18f), Color.Transparent),
-                                center = androidx.compose.ui.geometry.Offset(x = 1200f, y = 900f),
-                                radius = 850f,
+                                colors = listOf(Color(0xFF4F63D8).copy(alpha = 0.10f), Color.Transparent),
+                                center = androidx.compose.ui.geometry.Offset(widthPx * 0.85f, heightPx * 0.85f),
+                                radius = longSide * 0.50f,
                             )
                         )
+                )
+                Box(
+                    Modifier.fillMaxSize().background(
+                        Brush.radialGradient(
+                            colors = listOf(Color(0xFF64D2FF).copy(alpha = 0.06f), Color.Transparent),
+                            center = androidx.compose.ui.geometry.Offset(widthPx * 0.15f, heightPx * 0.55f),
+                            radius = longSide * 0.45f,
+                        ),
+                    ),
                 )
             }
         }
@@ -1506,17 +1546,29 @@ private fun ChatWallpaperSheet(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-                .widthIn(max = 440.dp)
-                .clip(RoundedCornerShape(20.dp))
-                .background(ChatSurfaceElevated)
-                .border(1.dp, ChatHairline, RoundedCornerShape(20.dp))
-                .padding(20.dp)
-                .verticalScroll(rememberScrollState()),
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.64f))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() }, indication = null,
+                    onClick = onDismiss,
+                ),
+            contentAlignment = Alignment.BottomCenter,
         ) {
+            val shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .fillMaxHeight(0.85f)
+                    .clip(shape)
+                    .mizukiGlass(shape)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() }, indication = null,
+                    ) {}
+                    .padding(20.dp)
+                    .verticalScroll(rememberScrollState()),
+            ) {
             Row(
                 Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1609,7 +1661,7 @@ private fun ChatWallpaperSheet(
                                     )
                                     .border(
                                         width = if (selected) 2.dp else 1.dp,
-                                        color = if (selected) AppColors.accent
+                                    color = if (selected) Color.White
                                         else Color.White.copy(alpha = 0.12f),
                                         shape = RoundedCornerShape(12.dp),
                                     ),
@@ -1658,22 +1710,24 @@ private fun ChatWallpaperSheet(
             }
 
             // Custom image
-            OutlinedButton(
-                onClick = {
-                    if (isPremium) pickWallpaper() else onSelectPreset("custom")
-                },
-                enabled = !isSaving,
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    contentColor = if (isPremium) Color.White else Color.White.copy(alpha = 0.5f),
-                ),
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .fillMaxHeight(0.85f)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(if (isPremium) Color.White else Color.White.copy(alpha = 0.08f))
+                    .clickable(enabled = !isSaving) {
+                        if (isPremium) pickWallpaper() else onSelectPreset("custom")
+                    }
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
             ) {
                 if (isSaving) {
                     CircularProgressIndicator(
                         Modifier.size(16.dp),
                         strokeWidth = 2.dp,
-                        color = AppColors.accent,
+                        color = if (isPremium) Color.Black else Color.White,
                     )
                     Spacer(Modifier.width(8.dp))
                 }
@@ -1688,6 +1742,7 @@ private fun ChatWallpaperSheet(
                         "Upload custom image · Premium"
                     },
                     fontWeight = FontWeight.Medium,
+                    color = if (isPremium) Color.Black else Color.White.copy(alpha = 0.5f),
                 )
             }
 
@@ -1702,6 +1757,7 @@ private fun ChatWallpaperSheet(
                 }
             }
         }
+    }
     }
 }
 
@@ -2007,12 +2063,19 @@ private fun ChatMessageRow(
 ) {
     val accent = remember(message.userId, isMine) { chatAccentColor(message.userId, isMine) }
     val timestamp = remember(message.createdAt) { formatChatTimestamp(message.createdAt) }
-    val renderedBody = remember(message.body, knownStaff) { markdownText(message.body, knownStaff) }
+    var revealSpoilers by remember(message.id) { mutableStateOf(false) }
+    val hasSpoilers = remember(message.body) { message.body.contains("||") }
+    val renderedBody = remember(message.body, knownStaff, revealSpoilers) {
+        markdownText(message.body, knownStaff, revealSpoilers)
+    }
     val wideLayout = isDesktopPlatform && with(LocalDensity.current) {
         LocalWindowInfo.current.containerSize.width.toDp() >= 840.dp
     }
 
     var showMessageMenu by remember { mutableStateOf(false) }
+    var actionReaction by remember(message.id) {
+        mutableStateOf<com.r3ap3redit.anisurgex.data.models.ChatReaction?>(null)
+    }
     val canOpenOptions =
         onReply != null || onDelete != null || onPin != null || onReact != null || message.body.isNotBlank()
 
@@ -2039,6 +2102,17 @@ private fun ChatMessageRow(
                 { copyToClipboard(message.body) }
             } else null,
             onViewProfile = onProfileClick,
+            onWhoReacted = message.reactions.firstOrNull()?.let { first ->
+                { actionReaction = first }
+            },
+        )
+    }
+    actionReaction?.let { reaction ->
+        WhoReactedSheet(
+            reaction = reaction,
+            allReactions = message.reactions,
+            messageId = message.id,
+            onDismiss = { actionReaction = null },
         )
     }
 
@@ -2063,12 +2137,12 @@ private fun ChatMessageRow(
             )
             .hoverable(hoverInteraction)
             .then(rowModifier)
-            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .padding(horizontal = 6.dp, vertical = 4.dp)
             .graphicsLayer { alpha = if (isPendingSend) 0.72f else 1f }
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.Top,
         ) {
             // Avatar with equipped APNG frame
@@ -2081,7 +2155,7 @@ private fun ChatMessageRow(
                     avatarUrl = message.effectiveAvatarUrl,
                     frameUrl = message.avatarFrameUrl,
                     outerFrameUrl = message.avatarOuterUrl,
-                    avatarSize = 40.dp,
+                    avatarSize = 38.dp,
                     contentDescription = message.username,
                     userId = message.userId,
                     playVideo = false,
@@ -2164,7 +2238,7 @@ private fun ChatMessageRow(
                             Modifier
                                 .width(2.5.dp)
                                 .height(14.dp)
-                                .background(Color(0xFF6366F1), RoundedCornerShape(2.dp))
+                                .background(Color(0xFF8B9CF8), RoundedCornerShape(2.dp))
                         )
                         Text(
                             text = "↩ @${parent.username}: ${parent.body.take(60)}",
@@ -2184,6 +2258,9 @@ private fun ChatMessageRow(
                         fontSize = 13.5.sp,
                         lineHeight = 19.5.sp,
                         style = TextStyle(textDirection = TextDirection.ContentOrLtr),
+                        modifier = Modifier.clickable(enabled = hasSpoilers) {
+                            revealSpoilers = !revealSpoilers
+                        },
                     )
                 }
 
@@ -2267,9 +2344,9 @@ private fun ModernMessageActionSheet(
     onDelete: (() -> Unit)?,
     onCopy: (() -> Unit)?,
     onViewProfile: (() -> Unit)? = null,
+    onWhoReacted: (() -> Unit)? = null,
 ) {
-    val mobileSheet = !isDesktopPlatform
-    val sheetMax = if (mobileSheet) 380.dp else 340.dp
+    val mobileSheet = true
     val settingsStore = com.r3ap3redit.anisurgex.AppComponent.settingsStore
     val customReactions by settingsStore.chatCustomReactionsFlow.collectAsState(initial = emptyList())
     val reactionEmojis = remember(customReactions) {
@@ -2299,9 +2376,8 @@ private fun ModernMessageActionSheet(
         ) {
             Column(
                 modifier = Modifier
-                    .widthIn(min = 280.dp, max = sheetMax)
                     .fillMaxWidth()
-                    .padding(horizontal = 14.dp)
+                    .padding(horizontal = 16.dp)
                     .padding(bottom = if (mobileSheet) 14.dp else 0.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
@@ -2384,6 +2460,11 @@ private fun ModernMessageActionSheet(
                     }
                     onViewProfile?.let {
                         add(SheetAction(Icons.Default.AccountCircle, "View Member Profile", Color.White.copy(alpha = 0.88f), false) {
+                            onDismiss(); it()
+                        })
+                    }
+                    onWhoReacted?.let {
+                        add(SheetAction(Icons.Default.People, "Who Reacted", Color(0xFF54D7FF), false) {
                             onDismiss(); it()
                         })
                     }
@@ -2500,6 +2581,7 @@ private fun ModernSheetAction(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
 private fun ChatReactionRow(
     reactions: List<com.r3ap3redit.anisurgex.data.models.ChatReaction>,
@@ -2514,17 +2596,16 @@ private fun ChatReactionRow(
     // Long-press a pill → show the who-reacted sheet
     var whoReactedFor by remember { mutableStateOf<com.r3ap3redit.anisurgex.data.models.ChatReaction?>(null) }
 
-    Row(
+    FlowRow(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
         modifier = Modifier
-            .horizontalScroll(rememberScrollState())
             .padding(horizontal = 0.dp, vertical = 2.dp),
     ) {
         reactions.forEach { reaction ->
             val selected = reaction.reactedByMe
             val pillBg = if (selected)
-                Brush.linearGradient(listOf(AppColors.accent.copy(alpha = 0.32f), Color(0xFF1C1C22).copy(alpha = 0.90f)))
+                Brush.linearGradient(listOf(Color(0xFFF59E0B).copy(alpha = 0.20f), Color(0xFF1C1C22).copy(alpha = 0.90f)))
             else
                 Brush.linearGradient(listOf(Color(0xFF242430).copy(alpha = 0.92f), Color(0xFF1A1A24).copy(alpha = 0.92f)))
 
@@ -2535,7 +2616,7 @@ private fun ChatReactionRow(
                     .background(pillBg)
                     .border(
                         width = if (selected) 1.dp else 0.5.dp,
-                        color = if (selected) AppColors.accent.copy(alpha = 0.70f) else Color.White.copy(alpha = 0.14f),
+                        color = if (selected) Color(0xFFF59E0B) else Color.White.copy(alpha = 0.14f),
                         shape = RoundedCornerShape(20.dp),
                     )
                     .combinedClickable(
@@ -2550,7 +2631,7 @@ private fun ChatReactionRow(
                     Spacer(Modifier.width(5.dp))
                     Text(
                         reaction.count.toString(),
-                        color = if (selected) AppColors.accent else Color.White.copy(alpha = 0.80f),
+                        color = if (selected) Color(0xFFFBBF24) else Color.White.copy(alpha = 0.80f),
                         fontSize = 12.sp,
                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                         letterSpacing = (-0.3).sp,
@@ -2640,7 +2721,6 @@ private fun WhoReactedSheet(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .widthIn(max = 420.dp)
                     .then(if (isDesktopPlatform) Modifier else Modifier.navigationBarsPadding())
                     .padding(horizontal = 16.dp)
                     .padding(bottom = 16.dp)
@@ -2665,9 +2745,7 @@ private fun WhoReactedSheet(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(Color(0xF2181824))
-                        .border(0.5.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(20.dp)),
+                        .mizukiGlass(RoundedCornerShape(22.dp)),
                 ) {
                     // Header: emoji tabs
                     Row(
@@ -2684,12 +2762,12 @@ private fun WhoReactedSheet(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(20.dp))
                                     .background(
-                                        if (isSelected) AppColors.accent.copy(alpha = 0.18f)
+                                        if (isSelected) Color.White
                                         else Color.White.copy(alpha = 0.06f)
                                     )
                                     .border(
                                         if (isSelected) 1.dp else 0.5.dp,
-                                        if (isSelected) AppColors.accent.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.10f),
+                                        if (isSelected) Color.White else Color.White.copy(alpha = 0.10f),
                                         RoundedCornerShape(20.dp),
                                     )
                                     .padding(horizontal = 12.dp, vertical = 6.dp),
@@ -2699,7 +2777,7 @@ private fun WhoReactedSheet(
                                 Text(r.emoji, fontSize = 18.sp)
                                 Text(
                                     r.count.toString(),
-                                    color = if (isSelected) AppColors.accent else Color.White.copy(alpha = 0.65f),
+                                    color = if (isSelected) Color.Black else Color.White.copy(alpha = 0.65f),
                                     fontSize = 13.sp,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                 )
@@ -3238,9 +3316,7 @@ private fun PendingChatImageChip(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(ChatSurfaceElevated)
-            .border(1.dp, ChatHairline, RoundedCornerShape(12.dp))
+            .mizukiGlass(RoundedCornerShape(16.dp))
             .padding(start = 10.dp, end = 4.dp, top = 7.dp, bottom = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -3248,7 +3324,7 @@ private fun PendingChatImageChip(
         Icon(
             Icons.Default.Image,
             contentDescription = null,
-            tint = AppColors.accent.copy(alpha = 0.85f),
+        tint = AppColors.accent.copy(alpha = 0.85f),
             modifier = Modifier.size(16.dp),
         )
         Column(Modifier.weight(1f)) {
@@ -3289,14 +3365,14 @@ private fun ChatImageAttachmentView(
         model = image.url,
         contentDescription = image.fileName ?: "Chat image",
         modifier = Modifier
-            .widthIn(max = 220.dp)
-            .heightIn(min = 96.dp, max = 180.dp)
-            .clip(RoundedCornerShape(10.dp))
+            .widthIn(max = 352.dp)
+            .heightIn(min = 112.dp, max = 260.dp)
+            .clip(RoundedCornerShape(16.dp))
             .background(Color.Black.copy(alpha = 0.35f))
-            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(10.dp))
+            .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(16.dp))
             .clickable(onClick = onClick)
-            .padding(4.dp),
-        contentScale = ContentScale.Fit,
+            .padding(3.dp),
+        contentScale = ContentScale.Crop,
     )
 }
 
@@ -3360,26 +3436,37 @@ private fun FullScreenChatImagePreview(
                 },
         )
 
-        IconButton(
-            onClick = onDismiss,
+        Row(
             modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(16.dp)
-                .background(Color.Black.copy(alpha = 0.5f), CircleShape),
+                .align(Alignment.TopCenter)
+                .padding(horizontal = 16.dp, vertical = 14.dp)
+                .widthIn(max = 760.dp)
+                .fillMaxWidth()
+                .mizukiGlass(RoundedCornerShape(20.dp))
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                Icons.Default.Close,
-                contentDescription = "Close",
-                tint = Color.White,
-            )
+            Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
+                Text("Image", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    image.fileName ?: "Shared in chat",
+                    color = Color(0xFF94A3B8),
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            IconButton(onClick = onDismiss, modifier = Modifier.size(40.dp)) {
+                Icon(Icons.Default.Close, contentDescription = "Close", tint = Color.White)
+            }
         }
 
         Row(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .padding(bottom = 32.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(Color.Black.copy(alpha = 0.62f))
+                .clip(RoundedCornerShape(999.dp))
+                .background(Color.White)
                 .clickable(enabled = !isSaving) {
                     scope.launch {
                         isSaving = true
@@ -3436,7 +3523,7 @@ private fun FullScreenChatImagePreview(
             Spacer(Modifier.width(8.dp))
             Text(
                 text = saveMessage ?: "Save Image",
-                color = Color.White,
+                color = Color.Black,
                 fontSize = 14.sp,
             )
         }
@@ -3556,6 +3643,7 @@ data class SlashCommand(val trigger: String, val label: String, val description:
 
 private val SLASH_COMMANDS = listOf(
     SlashCommand("/anime", "/anime", "Search and share an anime card"),
+    SlashCommand("/roll", "/roll", "Roll a number from 1 to 100"),
     SlashCommand("/donate", "/donate", "Support the project"),
 )
 
@@ -3564,7 +3652,7 @@ private fun shouldShowCommandSuggestion(draft: String): Boolean {
     if (trimmed.equals("/", ignoreCase = true)) return true
     if (!trimmed.startsWith("/")) return false
     if (trimmed.contains(" ")) return false
-    return false
+    return SLASH_COMMANDS.any { it.trigger.startsWith(trimmed, ignoreCase = true) }
 }
 
 @Composable
@@ -3591,7 +3679,7 @@ private fun CommandSuggestionRow(onCommand: (String) -> Unit) {
             ) {
                 Text(
                     cmd.label,
-                    color = AppColors.accent,
+                    color = ChatBrand,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -3614,17 +3702,39 @@ private fun ChatActionButtons(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         actions.filter { it.label.isNotBlank() && it.deeplink.isNotBlank() }.forEach { action ->
-            OutlinedButton(
-                onClick = { onActionClick(action.deeplink) },
-                modifier = Modifier.fillMaxWidth(),
+            Row(
+                modifier = Modifier
+                    .widthIn(max = 352.dp)
+                    .fillMaxWidth()
+                    .mizukiGlass(RoundedCornerShape(14.dp))
+                    .clickable { onActionClick(action.deeplink) }
+                    .padding(horizontal = 14.dp, vertical = 11.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(action.label, fontSize = 12.sp, maxLines = 1)
+                Text(
+                    action.label,
+                    color = Color.White,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    modifier = Modifier.weight(1f),
+                )
+                Icon(
+                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = Color.White.copy(alpha = 0.55f),
+                    modifier = Modifier.size(18.dp),
+                )
             }
         }
     }
 }
 
-private fun markdownText(raw: String, knownStaff: Set<String> = emptySet()): AnnotatedString {
+private fun markdownText(
+    raw: String,
+    knownStaff: Set<String> = emptySet(),
+    revealSpoilers: Boolean = false,
+): AnnotatedString {
     val normalized = raw
         .replace("\r\n", "\n")
         .lines()
@@ -3638,14 +3748,38 @@ private fun markdownText(raw: String, knownStaff: Set<String> = emptySet()): Ann
         }
 
     return buildAnnotatedString {
-        appendMarkdownInline(normalized, knownStaff)
+        appendMarkdownInline(normalized, knownStaff, revealSpoilers)
     }
 }
 
-private fun AnnotatedString.Builder.appendMarkdownInline(text: String, knownStaff: Set<String> = emptySet()) {
+private fun AnnotatedString.Builder.appendMarkdownInline(
+    text: String,
+    knownStaff: Set<String> = emptySet(),
+    revealSpoilers: Boolean = false,
+) {
     var i = 0
     while (i < text.length) {
         when {
+            text.startsWith("||", i) -> {
+                val end = text.indexOf("||", startIndex = i + 2)
+                if (end > i + 2) {
+                    val start = length
+                    append(text.substring(i + 2, end))
+                    addStyle(
+                        SpanStyle(
+                            color = if (revealSpoilers) Color.White else Color(0xFF1C1E2A),
+                            background = if (revealSpoilers) Color.White.copy(alpha = 0.14f) else Color(0xFF1C1E2A),
+                        ),
+                        start,
+                        length,
+                    )
+                    i = end + 2
+                } else {
+                    append(text[i])
+                    i++
+                }
+            }
+
             text.startsWith("**", i) -> {
                 val end = text.indexOf("**", startIndex = i + 2)
                 if (end > i + 2) {
@@ -3741,6 +3875,7 @@ private fun ChatAnimeCardView(
 ) {
     Row(
         modifier = Modifier
+            .widthIn(max = 352.dp)
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
             .mizukiGlass(RoundedCornerShape(14.dp))
@@ -3824,6 +3959,7 @@ private fun ChatExtensionCardView(
 
     Row(
         modifier = Modifier
+            .widthIn(max = 352.dp)
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
             .mizukiGlass(RoundedCornerShape(14.dp))
@@ -3899,68 +4035,114 @@ private fun AnimePickerDialog(
     onDismiss: () -> Unit,
 ) {
     val focusManager = LocalFocusManager.current
-    AlertDialog(
+    val compact = with(LocalDensity.current) {
+        LocalWindowInfo.current.containerSize.width.toDp() < 600.dp
+    }
+    Dialog(
         onDismissRequest = { focusManager.safeClearFocus(force = true); onDismiss() },
-        containerColor = AppColors.surface,
-        titleContentColor = Color.White,
-        textContentColor = Color.White,
-        title = { Text("Share anime") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = onQueryChange,
-                    modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text("Search anime", color = Color.White.copy(alpha = 0.45f)) },
-                    singleLine = true,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = Color.White,
-                        unfocusedTextColor = Color.White,
-                        cursorColor = AppColors.accent,
-                        focusedBorderColor = AppColors.accent,
-                        unfocusedBorderColor = Color.White.copy(alpha = 0.25f),
-                    ),
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.68f))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                ) { focusManager.safeClearFocus(force = true); onDismiss() },
+            contentAlignment = Alignment.BottomCenter,
+        ) {
+            val shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .fillMaxHeight(0.85f)
+                    .clip(shape)
+                    .mizukiGlass(shape)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) {}
+                    .padding(horizontal = if (compact) 16.dp else 22.dp, vertical = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Box(
+                    Modifier.align(Alignment.CenterHorizontally).width(38.dp).height(4.dp)
+                        .clip(CircleShape).background(Color.White.copy(alpha = 0.24f)),
                 )
-
-                if (error != null) {
-                    Text(error, color = AppColors.error, fontSize = 12.sp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Anime cards", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                        Text("Search and share a card in #global-lounge", color = Color(0xFF94A3B8), fontSize = 12.sp)
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(42.dp)
+                            .clip(CircleShape)
+                            .mizukiGlass(CircleShape)
+                            .clickable { focusManager.safeClearFocus(force = true); onDismiss() },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            Icons.Default.Close,
+                            contentDescription = "Close anime picker",
+                            tint = Color.White,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
                 }
-
-                Box(Modifier.fillMaxWidth().heightIn(min = 180.dp, max = 390.dp)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Color.Black.copy(alpha = 0.38f))
+                        .border(1.dp, ChatHairline, RoundedCornerShape(16.dp))
+                        .padding(horizontal = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Default.Search, null, tint = Color(0xFF94A3B8), modifier = Modifier.size(19.dp))
+                    Spacer(Modifier.width(10.dp))
+                    BasicTextField(
+                        value = query,
+                        onValueChange = onQueryChange,
+                        modifier = Modifier.weight(1f),
+                        singleLine = true,
+                        textStyle = TextStyle(color = Color.White, fontSize = 14.sp),
+                        cursorBrush = SolidColor(ChatBrand),
+                        decorationBox = { inner ->
+                            if (query.isBlank()) Text("Search anime title…", color = Color(0xFF94A3B8), fontSize = 14.sp)
+                            inner()
+                        },
+                    )
+                }
+                if (error != null) Text(error, color = AppColors.error, fontSize = 12.sp)
+                Box(Modifier.fillMaxWidth().weight(1f)) {
                     when {
                         isLoading -> CircularProgressIndicator(
-                            modifier = Modifier.align(Alignment.Center),
-                            color = Color.White,
+                            modifier = Modifier.align(Alignment.Center), color = Color.White, strokeWidth = 2.dp,
                         )
-
-                        results.isEmpty() -> Text(
-                            "No results yet",
-                            color = Color.White.copy(alpha = 0.55f),
-                            fontSize = 13.sp,
+                        results.isEmpty() -> Column(
                             modifier = Modifier.align(Alignment.Center),
-                        )
-
-                        else -> LazyColumn(
+                            horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            items(results) { anime ->
-                                AnimePickerResultRow(
-                                    anime = anime,
-                                    onClick = { onSelect(anime) },
-                                )
+                            Icon(Icons.Default.Movie, null, tint = Color(0xFF94A3B8), modifier = Modifier.size(28.dp))
+                            Text(if (query.isBlank()) "Start typing to find an anime" else "No anime found", color = Color(0xFF94A3B8))
+                        }
+                        else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(results, key = { it.animeId }) { anime ->
+                                AnimePickerResultRow(anime = anime, onClick = { onSelect(anime) })
                             }
                         }
                     }
                 }
             }
-        },
-        confirmButton = {},
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Close")
-            }
-        },
-    )
+        }
+    }
 }
 
 @Composable
@@ -3971,10 +4153,11 @@ private fun AnimePickerResultRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
-            .background(Color.White.copy(alpha = 0.06f))
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color(0xC9121419))
+            .border(1.dp, ChatHairline, RoundedCornerShape(16.dp))
             .clickable(onClick = onClick)
-            .padding(8.dp),
+            .padding(10.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -3982,9 +4165,9 @@ private fun AnimePickerResultRow(
             model = anime.imageUrl,
             contentDescription = anime.displayTitle,
             modifier = Modifier
-                .width(48.dp)
-                .height(68.dp)
-                .clip(RoundedCornerShape(6.dp))
+                .width(64.dp)
+                .height(82.dp)
+                .clip(RoundedCornerShape(10.dp))
                 .background(Color.White.copy(alpha = 0.08f)),
             contentScale = ContentScale.Crop,
         )
@@ -3995,8 +4178,8 @@ private fun AnimePickerResultRow(
             Text(
                 anime.displayTitle.ifBlank { anime.animeId },
                 color = Color.White,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
                 maxLines = 2,
             )
             val meta = listOfNotNull(
@@ -4022,6 +4205,15 @@ private fun AnimePickerResultRow(
                     maxLines = 2,
                 )
             }
+        }
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(999.dp))
+                .background(Color.White)
+                .padding(horizontal = 12.dp, vertical = 7.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("Share", color = Color.Black, fontSize = 11.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -4100,16 +4292,14 @@ private fun StaffChatAdminSheet(
                     indication = null,
                     onClick = onDismiss,
                 ),
-            contentAlignment = if (isDesktopPlatform) Alignment.Center else Alignment.BottomCenter,
+            contentAlignment = Alignment.BottomCenter,
         ) {
             Column(
                 modifier = Modifier
-                    .widthIn(min = 320.dp, max = 460.dp)
                     .fillMaxWidth()
                     .then(
                         if (isDesktopPlatform) Modifier else Modifier.navigationBarsPadding()
                     )
-                    .padding(horizontal = if (isDesktopPlatform) 24.dp else 0.dp)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -4120,30 +4310,24 @@ private fun StaffChatAdminSheet(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(
-                            if (isDesktopPlatform) RoundedCornerShape(24.dp)
-                            else RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
-                        )
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
                         .background(sheetBg)
                         .border(
                             0.5.dp,
                             Color.White.copy(alpha = 0.10f),
-                            if (isDesktopPlatform) RoundedCornerShape(24.dp)
-                            else RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+                            RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
                         ),
                 ) {
-                    // Drag handle (mobile)
-                    if (!isDesktopPlatform) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.CenterHorizontally)
-                                .padding(top = 10.dp)
-                                .width(36.dp)
-                                .height(5.dp)
-                                .clip(RoundedCornerShape(3.dp))
-                                .background(Color.White.copy(alpha = 0.18f)),
-                        )
-                    }
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.CenterHorizontally)
+                            .padding(top = 10.dp)
+                            .width(36.dp)
+                            .height(5.dp)
+                            .clip(RoundedCornerShape(3.dp))
+                            .background(Color.White.copy(alpha = 0.18f)),
+                    )
 
                     Column(
                         modifier = Modifier

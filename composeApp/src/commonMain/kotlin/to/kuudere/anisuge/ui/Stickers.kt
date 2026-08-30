@@ -67,10 +67,10 @@ internal fun Sticker.matchesPickerFilter(filter: StickerPickerFilter): Boolean =
     StickerPickerFilter.PRO -> accessMode.equals("pro", ignoreCase = true)
 }
 
-private val PickerSheet = Color(0xF014141A)
-private val PickerElevated = Color(0xFF1E1E26)
-private val PickerBorder = Color.White.copy(alpha = 0.1f)
-private val BerryGold = Color(0xFFFFD54F)
+private val PickerSheet = Color(0xF20B0C10)
+private val PickerElevated = Color(0xE617191F)
+private val PickerBorder = Color.White.copy(alpha = 0.16f)
+private val BerryGold = Color(0xFFFFB000)
 
 @Composable
 fun StickerMedia(
@@ -87,7 +87,7 @@ fun StickerMedia(
         modifier = modifier
             .size(size)
             .clip(RoundedCornerShape(14.dp))
-            .background(Color.White.copy(alpha = 0.04f)),
+            .background(Color.Transparent),
         contentAlignment = Alignment.Center,
     ) {
         when {
@@ -168,26 +168,26 @@ fun StickerPickerDialog(
                     indication = null,
                     onClick = onDismiss,
                 ),
-            contentAlignment = Alignment.Center,
+            contentAlignment = Alignment.BottomCenter,
         ) {
+            val shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
             Column(
                 modifier = Modifier
-                    .widthIn(max = 420.dp)
-                    .padding(horizontal = 20.dp)
-                    .clip(RoundedCornerShape(24.dp))
+                    .fillMaxWidth()
+                    .fillMaxHeight(0.85f)
+                    .clip(shape)
                     .background(
                         Brush.verticalGradient(
-                            listOf(Color(0xFF1A1A22), Color(0xFF121218)),
+                            listOf(Color(0xF21B1D22), PickerSheet, Color(0xFA050608)),
                         ),
                     )
-                    .border(0.5.dp, PickerBorder, RoundedCornerShape(24.dp))
+                    .border(0.75.dp, PickerBorder, shape)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                         onClick = {},
                     )
-                    .padding(18.dp)
-                    .height(460.dp),
+                    .padding(18.dp),
             ) {
                 // Header
                 Row(
@@ -452,15 +452,7 @@ internal fun StickerPickerFilterRow(
                     .clip(RoundedCornerShape(9.dp))
                     .then(
                         if (isSelected) {
-                            Modifier.background(
-                                Brush.horizontalGradient(
-                                    listOf(
-                                        AppColors.accent.copy(alpha = 0.95f),
-                                        AppColors.accent.copy(alpha = 0.75f),
-                                    ),
-                                ),
-                                RoundedCornerShape(9.dp),
-                            )
+                            Modifier.background(Color.White, RoundedCornerShape(9.dp))
                         } else {
                             Modifier
                         },
@@ -470,7 +462,7 @@ internal fun StickerPickerFilterRow(
             ) {
                 Text(
                     text = option.label,
-                    color = if (isSelected) AppColors.onAccent else Color.White.copy(alpha = 0.65f),
+                    color = if (isSelected) Color.Black else Color.White.copy(alpha = 0.65f),
                     fontSize = 13.sp,
                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                 )
