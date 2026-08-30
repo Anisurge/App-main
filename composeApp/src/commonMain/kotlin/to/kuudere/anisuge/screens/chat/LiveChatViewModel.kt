@@ -453,14 +453,13 @@ class LiveChatViewModel(
                     val selfId = snap.currentUserId
                     // Don't count our own echoed messages.
                     if (selfId != null && msg.userId == selfId) return@collect
-                    val isReplyToMe = selfId != null && msg.replyTo?.userId == selfId
                     val usernameMention = snap.currentUsername?.takeIf { it.isNotBlank() }?.let { "@$it" }
                     val isUserMention = !usernameMention.isNullOrBlank() &&
                         msg.body.contains(usernameMention, ignoreCase = true)
                     val isStaffMention = snap.isCurrentUserStaff &&
                         msg.body.contains("@staff", ignoreCase = true)
 
-                    if (isReplyToMe || isUserMention || isStaffMention) {
+                    if (isUserMention || isStaffMention) {
                         _uiState.update { s ->
                             val nextMentions = if (msg.id in s.unreadMentionIds) s.unreadMentionIds else s.unreadMentionIds + msg.id
                             s.copy(unreadMentionIds = nextMentions)
@@ -468,16 +467,16 @@ class LiveChatViewModel(
                     }
 
                     if (!screenActive) {
-                        if (isReplyToMe || isUserMention || isStaffMention) {
+                        if (isUserMention || isStaffMention) {
                             val title = when {
                                 isStaffMention -> "${msg.username} tagged @staff"
-                                isReplyToMe -> "${msg.username} replied"
                                 else -> "${msg.username} mentioned you"
                             }
                             com.r3ap3redit.anisurgex.platform.postLocalChatNotification(
                                 title = title,
                                 body = msg.body.take(120).ifBlank { "New message in Community Chat" },
                                 messageId = msg.id,
+                                type = "CHAT_MENTION",
                             )
                         }
                         _uiState.update { it.copy(unreadCount = (it.unreadCount + 1).coerceAtMost(99)) }
@@ -1719,12 +1718,11 @@ class LiveChatViewModel(
                             }
                         }
 
-                        // Background / other screens: system notify for replies & @mentions.
+                        // Background / other screens: system notify for tags, pinned posts, and announcements.
                         if (!screenActive && selfId != null && senderId != selfId) {
-                            if (isReplyToMe || isUserMention || isStaffMention) {
+                            if (isUserMention || isStaffMention) {
                                 val title = when {
                                     isStaffMention -> "${incoming.username} tagged @staff"
-                                    isReplyToMe -> "${incoming.username} replied"
                                     else -> "${incoming.username} mentioned you"
                                 }
                                 val body = incoming.body.take(120).ifBlank { "New message in Community Chat" }
@@ -1732,6 +1730,7 @@ class LiveChatViewModel(
                                     title = title,
                                     body = body,
                                     messageId = incoming.id,
+                                    type = "CHAT_MENTION",
                                 )
                             }
                             _uiState.update {
@@ -1764,6 +1763,15 @@ class LiveChatViewModel(
                                 pinnedMessage = event.pinned,
                             )
                         }
+                        val pinned = event.pinned
+                        if (!screenActive && pinned != null && pinned.messageId.isNotBlank()) {
+                            com.r3ap3redit.anisurgex.platform.postLocalChatNotification(
+                                title = "Pinned message",
+                                body = pinned.body.take(120).ifBlank { "Pinned message in Community Chat" },
+                                messageId = pinned.messageId,
+                                type = "CHAT_PINNED",
+                            )
+                        }
                     }
 
                     is ChatLiveEvent.Delete -> {
@@ -1789,7 +1797,16 @@ class LiveChatViewModel(
                     }
 
                     is ChatLiveEvent.Announcement -> {
-                        _uiState.update { it.copy(staffAnnouncement = event.text?.takeIf { t -> t.isNotBlank() }) }
+                        val announcement = event.text?.takeIf { t -> t.isNotBlank() }
+                        _uiState.update { it.copy(staffAnnouncement = announcement) }
+                        if (!screenActive && !announcement.isNullOrBlank()) {
+                            com.r3ap3redit.anisurgex.platform.postLocalChatNotification(
+                                title = "Chat announcement",
+                                body = announcement.take(140),
+                                messageId = null,
+                                type = "CHAT_ANNOUNCEMENT",
+                            )
+                        }
                     }
 
                     is ChatLiveEvent.Moderated -> {

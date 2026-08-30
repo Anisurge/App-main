@@ -74,6 +74,7 @@ actual fun postLocalChatNotification(
     title: String,
     body: String,
     messageId: String?,
+    type: String,
 ) {
     // TODO: iOS local notification for chat replies
 }

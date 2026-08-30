@@ -13,7 +13,7 @@ object NotificationIntentParser {
     private val APP_SCHEMES = setOf("anisurgex", "anisurge")
     private val OAUTH_HOSTS = setOf("mal", "anilist", "lunar", "tv-login", "mal-linked", "anilist-linked")
     private val WEB_HOSTS = setOf("www.anisurge.lol", "anisurge.lol")
-    private val CHAT_TYPES = setOf("CHAT", "CHAT_REPLY", "CHAT_MENTION", "LIVE_CHAT", "COMMUNITY_CHAT")
+    private val CHAT_TYPES = setOf("CHAT", "CHAT_REPLY", "CHAT_MENTION", "CHAT_PINNED", "CHAT_ANNOUNCEMENT", "LIVE_CHAT", "COMMUNITY_CHAT")
     private val NAV_HOSTS = setOf(
         "donate", "maintenance", "announcement", "announcements",
         "chat", "live-chat", "livechat", "community-chat",

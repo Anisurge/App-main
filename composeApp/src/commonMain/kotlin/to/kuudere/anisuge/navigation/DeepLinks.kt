@@ -337,7 +337,7 @@ private fun inviteCodeFromActionUrl(actionUrl: String?): String? {
 
 private fun isChatLike(launch: NotificationLaunch): Boolean {
     val t = normalizeDeepLinkType(launch.type)
-    if (t in setOf("CHAT", "CHAT_REPLY", "CHAT_MENTION", "LIVE_CHAT", "COMMUNITY_CHAT")) return true
+    if (t in setOf("CHAT", "CHAT_REPLY", "CHAT_MENTION", "CHAT_PINNED", "CHAT_ANNOUNCEMENT", "LIVE_CHAT", "COMMUNITY_CHAT")) return true
     val url = launch.actionUrl.orEmpty()
     return url.contains("://chat", ignoreCase = true) ||
         url.contains("://live-chat", ignoreCase = true)
@@ -373,7 +373,7 @@ private fun parseAppOrWebUrl(raw: String): ParsedDeepLinkUrl? {
     val realQuery = Uri.parseQueryParams(url)
 
     val webHosts = setOf("www.anisurge.lol", "anisurge.lol")
-    if (scheme == "https" || scheme == "http") {
+            "CHAT", "CHAT_REPLY", "CHAT_MENTION", "CHAT_PINNED", "CHAT_ANNOUNCEMENT", "LIVE_CHAT", "COMMUNITY_CHAT" ->
         val slash = pathPart.indexOf('/')
         val host = if (slash >= 0) pathPart.substring(0, slash).lowercase() else pathPart.lowercase()
         if (host !in webHosts) return null

@@ -23,9 +23,17 @@ import com.r3ap3redit.anisurgex.data.services.HomeService
 import com.r3ap3redit.anisurgex.platform.ChatImagePick
 
 enum class NotificationTab(val label: String, val icon: String) {
-    Anime("Anime Releases", "📺"),
+    Anime("Anime", "📺"),
     Community("Community", "💬"),
     Team("Team Notices", "🛡️"),
+}
+
+enum class CommunityNoticeType(val label: String, val badgeColorHex: Long) {
+    Pinned("Pinned Message", 0xFFF59E0B),
+    Announcement("Chat Announcement", 0xFFE50914),
+    Mention("Tagged You", 0xFF3B82F6),
+    Reply("Replied to You", 0xFF10B981),
+    StaffTag("Staff Tag", 0xFF8B5CF6),
 }
 
 data class AnimeEpisodeRelease(
@@ -41,14 +49,14 @@ data class AnimeEpisodeRelease(
 
 data class CommunityMentionItem(
     val id: String,
+    val type: CommunityNoticeType,
     val authorUsername: String,
     val authorAvatarUrl: String?,
     val authorFrameUrl: String? = null,
     val snippet: String,
-    val contextType: String = "chat",
+    val contextType: String = "Global Chat",
     val timestamp: String,
-    val targetId: String?,
-    val isMention: Boolean = false,
+    val targetMessageId: String?,
     val isRead: Boolean = false,
 )
 
@@ -207,31 +215,89 @@ class AnnouncementsViewModel(
         viewModelScope.launch {
             _uiState.update { it.copy(isLoadingCommunity = true) }
             try {
-                val myName = when (val auth = authService.authState.value) {
-                    is SessionCheckResult.Valid -> auth.user?.username?.lowercase().orEmpty()
-                    else -> ""
+                val user = (authService.authState.value as? SessionCheckResult.Valid)?.user
+                val myName = user?.username?.trim()?.lowercase().orEmpty()
+                val myId = user?.id?.trim().orEmpty()
+                val isStaffUser = user?.isStaff == true
+
+                val items = mutableListOf<CommunityMentionItem>()
+
+                // 1. Important Room Pinned Message & Announcement Banner
+                val room = chatService.fetchRoom()
+                if (room != null) {
+                    room.announcement?.takeIf { it.isNotBlank() }?.let { ann ->
+                        items.add(
+                            CommunityMentionItem(
+                                id = "room-ann-${ann.hashCode()}",
+                                type = CommunityNoticeType.Announcement,
+                                authorUsername = "Anisurge Team",
+                                authorAvatarUrl = null,
+                                authorFrameUrl = null,
+                                snippet = ann,
+                                contextType = "Room Announcement",
+                                timestamp = "Active Notice",
+                                targetMessageId = room.pinned?.messageId,
+                            )
+                        )
+                    }
+
+                    room.pinned?.let { pinned ->
+                        if (pinned.messageId.isNotBlank() && pinned.body.isNotBlank()) {
+                            items.add(
+                                CommunityMentionItem(
+                                    id = "room-pinned-${pinned.messageId}",
+                                    type = CommunityNoticeType.Pinned,
+                                    authorUsername = pinned.username.ifBlank { "Staff" },
+                                    authorAvatarUrl = pinned.avatarUrl,
+                                    authorFrameUrl = null,
+                                    snippet = pinned.body,
+                                    contextType = "Pinned in Global Chat",
+                                    timestamp = "Pinned Notice",
+                                    targetMessageId = pinned.messageId,
+                                )
+                            )
+                        }
+                    }
                 }
-                val history = chatService.fetchHistory(limit = 40)
+
+                // 2. Chat history strictly filtered for tagged mentions and direct replies
+                val history = chatService.fetchHistory(limit = 80)
                 val messages = history?.messages.orEmpty()
-                val mentions = messages.map { msg ->
+                for (msg in messages) {
                     val text = msg.body
-                    val isMention = myName.isNotBlank() && (text.contains("@$myName", ignoreCase = true) || text.contains("@staff", ignoreCase = true))
-                    CommunityMentionItem(
-                        id = msg.id,
-                        authorUsername = msg.username.ifBlank { "Community Member" },
-                        authorAvatarUrl = msg.effectiveAvatarUrl,
-                        authorFrameUrl = msg.avatarFrameUrl,
-                        snippet = text,
-                        contextType = "Global Chat",
-                        timestamp = "Recent",
-                        targetId = msg.id,
-                        isMention = isMention,
-                    )
+                    val isDirectMention = myName.isNotBlank() && text.contains("@$myName", ignoreCase = true)
+                    val isReplyToMe = (myId.isNotBlank() && msg.replyTo?.userId == myId) ||
+                                      (myName.isNotBlank() && msg.replyTo?.username?.equals(myName, ignoreCase = true) == true)
+                    val isStaffTag = isStaffUser && (text.contains("@staff", ignoreCase = true) || text.contains("@admin", ignoreCase = true) || text.contains("@mods", ignoreCase = true))
+
+                    if (isDirectMention || isReplyToMe || isStaffTag) {
+                        val noticeType = when {
+                            isDirectMention -> CommunityNoticeType.Mention
+                            isReplyToMe -> CommunityNoticeType.Reply
+                            else -> CommunityNoticeType.StaffTag
+                        }
+                        if (items.none { it.targetMessageId == msg.id }) {
+                            items.add(
+                                CommunityMentionItem(
+                                    id = "msg-${msg.id}",
+                                    type = noticeType,
+                                    authorUsername = msg.username.ifBlank { "Community Member" },
+                                    authorAvatarUrl = msg.effectiveAvatarUrl,
+                                    authorFrameUrl = msg.avatarFrameUrl,
+                                    snippet = text,
+                                    contextType = "Global Chat",
+                                    timestamp = formatAnnouncementDate(msg.createdAt),
+                                    targetMessageId = msg.id,
+                                )
+                            )
+                        }
+                    }
                 }
+
                 _uiState.update {
                     it.copy(
                         isLoadingCommunity = false,
-                        communityMentions = mentions,
+                        communityMentions = items,
                     )
                 }
             } catch (e: Exception) {
@@ -463,5 +529,13 @@ class AnnouncementsViewModel(
 
     fun clearToast() {
         _uiState.update { it.copy(toast = null) }
+    }
+}
+
+private fun formatAnnouncementDate(isoString: String): String {
+    return try {
+        isoString.take(10)
+    } catch (_: Exception) {
+        "Recent"
     }
 }

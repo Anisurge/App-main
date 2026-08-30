@@ -74,6 +74,7 @@ expect fun postLocalChatNotification(
     title: String,
     body: String,
     messageId: String? = null,
+    type: String = "CHAT_MENTION",
 )
 
 /**

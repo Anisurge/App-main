@@ -242,8 +242,9 @@ actual fun postLocalChatNotification(
     title: String,
     body: String,
     messageId: String?,
+    type: String,
 ) {
-    println("[ChatNotif] $title — $body (msg=$messageId)")
+    println("[ChatNotif] $type $title — $body (msg=$messageId)")
     val safeTitle = title.trim().ifBlank { "Community Chat" }
     val safeBody = body.trim().ifBlank { "New message" }
 

@@ -42,14 +42,14 @@ object NotificationDisplayManager {
         val normalizedType = type.uppercase().replace('-', '_')
         val channelId = when (normalizedType) {
             "NEW_EPISODE" -> NotificationChannels.NEW_EPISODE
-            "CHAT", "CHAT_REPLY", "CHAT_MENTION" -> NotificationChannels.CHAT
+            "CHAT", "CHAT_REPLY", "CHAT_MENTION", "CHAT_PINNED", "CHAT_ANNOUNCEMENT" -> NotificationChannels.CHAT
             "DONATION" -> NotificationChannels.DONATION
             "ANNOUNCEMENT" -> NotificationChannels.ANNOUNCEMENT
             "MAINTENANCE" -> NotificationChannels.MAINTENANCE
             else -> NotificationChannels.ANNOUNCEMENT
         }
 
-        val isChat = normalizedType in setOf("CHAT", "CHAT_REPLY", "CHAT_MENTION")
+        val isChat = normalizedType in setOf("CHAT", "CHAT_REPLY", "CHAT_MENTION", "CHAT_PINNED", "CHAT_ANNOUNCEMENT")
         // Chat highlight id only — never promote referenceId to messageId (that forced
         // episode/dev notifications into community chat on tap).
         val chatMessageId = if (isChat) {
@@ -111,7 +111,7 @@ object NotificationDisplayManager {
         }
 
         when (normalizedType) {
-            "CHAT", "CHAT_REPLY", "CHAT_MENTION" -> {
+            "CHAT", "CHAT_REPLY", "CHAT_MENTION", "CHAT_PINNED", "CHAT_ANNOUNCEMENT" -> {
                 builder.setPriority(NotificationCompat.PRIORITY_HIGH)
                 val chatIntent = Intent(Intent.ACTION_VIEW, Uri.parse(deepLink), context, MainActivity::class.java).apply {
                     flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -123,7 +123,7 @@ object NotificationDisplayManager {
                     context, notifId + 2, chatIntent,
                     PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0
                 )
-                builder.addAction(0, actionLabel ?: "View Chat", chatPending)
+                builder.addAction(0, actionLabel ?: if (chatMessageId != null) "Open Message" else "Open Chat", chatPending)
             }
             "NEW_EPISODE", "WATCH", "EPISODE", "RELEASE", "NEW_RELEASE" -> {
                 builder.setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -218,7 +218,7 @@ object NotificationDisplayManager {
             animeId != null -> "anisurgex://anime/$animeId"
             type == "DONATION" -> "anisurgex://donate"
             type == "MAINTENANCE" -> "anisurgex://maintenance"
-            type == "CHAT_REPLY" || type == "CHAT_MENTION" || type == "CHAT" -> {
+            type == "CHAT_REPLY" || type == "CHAT_MENTION" || type == "CHAT" || type == "CHAT_PINNED" || type == "CHAT_ANNOUNCEMENT" -> {
                 if (!messageId.isNullOrBlank()) {
                     "anisurgex://chat?messageId=${Uri.encode(messageId)}"
                 } else {

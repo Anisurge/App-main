@@ -386,11 +386,12 @@ actual fun postLocalChatNotification(
     title: String,
     body: String,
     messageId: String?,
+    type: String,
 ) {
     try {
         com.r3ap3redit.anisurgex.notifications.NotificationDisplayManager.showNotification(
             context = androidAppContext,
-            type = "CHAT_REPLY",
+            type = type,
             title = title,
             body = body,
             messageId = messageId,
