@@ -358,6 +358,8 @@ fun App(
             AnnouncementsViewModel(
                 AppComponent.announcementService,
                 AppComponent.chatService,
+                AppComponent.homeService,
+                AppComponent.authService,
             )
         }
         val gamesVm = remember { GamesViewModel() }
@@ -967,6 +969,15 @@ fun App(
                         AnnouncementsScreen(
                             viewModel = announcementsVm,
                             onBack = { navController.popBackStack() },
+                            onWatchAnime = { animeId, ep ->
+                                navController.navigate(Screen.Watch(animeId, ep).route)
+                            },
+                            onOpenAnimeInfo = { animeId ->
+                                navController.navigate(Screen.Info(animeId).route)
+                            },
+                            onOpenChat = { msgId ->
+                                openChatFromNotification(msgId, liveChatVm, navController)
+                            },
                             onExit = onAppExit,
                         )
                     }

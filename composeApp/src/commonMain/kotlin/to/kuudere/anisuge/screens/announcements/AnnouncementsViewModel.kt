@@ -13,9 +13,44 @@ import com.r3ap3redit.anisurgex.data.models.AnnouncementCreatePollOption
 import com.r3ap3redit.anisurgex.data.models.AnnouncementCreateRequest
 import com.r3ap3redit.anisurgex.data.models.AnnouncementPoll
 import com.r3ap3redit.anisurgex.data.models.AnnouncementPollOption
+import com.r3ap3redit.anisurgex.data.models.AnimeItem
+import com.r3ap3redit.anisurgex.data.models.ChatMessage
+import com.r3ap3redit.anisurgex.data.models.SessionCheckResult
 import com.r3ap3redit.anisurgex.data.services.AnnouncementService
+import com.r3ap3redit.anisurgex.data.services.AuthService
 import com.r3ap3redit.anisurgex.data.services.ChatService
+import com.r3ap3redit.anisurgex.data.services.HomeService
 import com.r3ap3redit.anisurgex.platform.ChatImagePick
+
+enum class NotificationTab(val label: String, val icon: String) {
+    Anime("Anime Releases", "📺"),
+    Community("Community", "💬"),
+    Team("Team Notices", "🛡️"),
+}
+
+data class AnimeEpisodeRelease(
+    val animeId: String,
+    val title: String,
+    val posterUrl: String?,
+    val episodeNumber: Int,
+    val latestEpisode: String?,
+    val format: String?,
+    val airTime: String?,
+    val isRead: Boolean = false,
+)
+
+data class CommunityMentionItem(
+    val id: String,
+    val authorUsername: String,
+    val authorAvatarUrl: String?,
+    val authorFrameUrl: String? = null,
+    val snippet: String,
+    val contextType: String = "chat",
+    val timestamp: String,
+    val targetId: String?,
+    val isMention: Boolean = false,
+    val isRead: Boolean = false,
+)
 
 data class AnnouncementComposerState(
     val open: Boolean = false,
@@ -31,13 +66,22 @@ data class AnnouncementComposerState(
 )
 
 data class AnnouncementsUiState(
+    val selectedTab: NotificationTab = NotificationTab.Anime,
     val isLoading: Boolean = false,
     val isRefreshingStatus: Boolean = false,
+    // Team announcements
     val announcements: List<Announcement> = emptyList(),
     val unreadCount: Int = 0,
     val latestId: String? = null,
     val hasMore: Boolean = false,
     val isStaff: Boolean = false,
+    // Anime releases
+    val animeReleases: List<AnimeEpisodeRelease> = emptyList(),
+    val isLoadingAnime: Boolean = false,
+    // Community mentions
+    val communityMentions: List<CommunityMentionItem> = emptyList(),
+    val isLoadingCommunity: Boolean = false,
+    // General
     val error: String? = null,
     val toast: String? = null,
     val composer: AnnouncementComposerState = AnnouncementComposerState(),
@@ -47,9 +91,30 @@ data class AnnouncementsUiState(
 class AnnouncementsViewModel(
     private val announcementService: AnnouncementService,
     private val chatService: ChatService,
+    private val homeService: HomeService,
+    private val authService: AuthService,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(AnnouncementsUiState())
     val uiState: StateFlow<AnnouncementsUiState> = _uiState.asStateFlow()
+
+    init {
+        loadAll()
+    }
+
+    fun selectTab(tab: NotificationTab) {
+        _uiState.update { it.copy(selectedTab = tab) }
+        when (tab) {
+            NotificationTab.Anime -> if (_uiState.value.animeReleases.isEmpty()) loadAnimeReleases()
+            NotificationTab.Community -> if (_uiState.value.communityMentions.isEmpty()) loadCommunityMentions()
+            NotificationTab.Team -> if (_uiState.value.announcements.isEmpty()) loadAnnouncements()
+        }
+    }
+
+    fun loadAll(force: Boolean = false) {
+        loadAnnouncements(force)
+        loadAnimeReleases(force)
+        loadCommunityMentions(force)
+    }
 
     fun refreshStatus() {
         viewModelScope.launch {
@@ -66,6 +131,10 @@ class AnnouncementsViewModel(
     }
 
     fun load(force: Boolean = false) {
+        loadAll(force)
+    }
+
+    fun loadAnnouncements(force: Boolean = false) {
         if (_uiState.value.isLoading && !force) return
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
@@ -91,6 +160,84 @@ class AnnouncementsViewModel(
                         )
                     }
                 }
+        }
+    }
+
+    fun loadAnimeReleases(force: Boolean = false) {
+        if (_uiState.value.isLoadingAnime && !force) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingAnime = true) }
+            try {
+                val latest = homeService.fetchLatestAired(limit = 30)
+                val releases = latest?.episodes?.mapNotNull { item ->
+                    val epNum = item.episode?.episodeNumber
+                        ?: item.episodes
+                        ?: item.episodesTotal
+                        ?: 1
+                    val title = item.title.english.ifBlank {
+                        item.title.romaji.ifBlank { item.title.userPreferred }
+                    }.ifBlank { "Episode $epNum" }
+                    val poster = item.coverImage.bestUrl.takeIf { it.isNotBlank() }
+                        ?: item.bannerImage.takeIf { it.isNotBlank() }
+                    AnimeEpisodeRelease(
+                        animeId = item.animeId.ifBlank { item.title.romaji },
+                        title = title,
+                        posterUrl = poster,
+                        episodeNumber = epNum,
+                        latestEpisode = "Episode $epNum",
+                        format = item.format.takeIf { it.isNotBlank() },
+                        airTime = "Recently released",
+                    )
+                }.orEmpty()
+                _uiState.update {
+                    it.copy(
+                        isLoadingAnime = false,
+                        animeReleases = releases,
+                    )
+                }
+            } catch (e: Exception) {
+                println("[AnnouncementsVM] loadAnimeReleases error: ${e.message}")
+                _uiState.update { it.copy(isLoadingAnime = false) }
+            }
+        }
+    }
+
+    fun loadCommunityMentions(force: Boolean = false) {
+        if (_uiState.value.isLoadingCommunity && !force) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingCommunity = true) }
+            try {
+                val myName = when (val auth = authService.authState.value) {
+                    is SessionCheckResult.Valid -> auth.user?.username?.lowercase().orEmpty()
+                    else -> ""
+                }
+                val history = chatService.fetchHistory(limit = 40)
+                val messages = history?.messages.orEmpty()
+                val mentions = messages.map { msg ->
+                    val text = msg.body
+                    val isMention = myName.isNotBlank() && (text.contains("@$myName", ignoreCase = true) || text.contains("@staff", ignoreCase = true))
+                    CommunityMentionItem(
+                        id = msg.id,
+                        authorUsername = msg.username.ifBlank { "Community Member" },
+                        authorAvatarUrl = msg.effectiveAvatarUrl,
+                        authorFrameUrl = msg.avatarFrameUrl,
+                        snippet = text,
+                        contextType = "Global Chat",
+                        timestamp = "Recent",
+                        targetId = msg.id,
+                        isMention = isMention,
+                    )
+                }
+                _uiState.update {
+                    it.copy(
+                        isLoadingCommunity = false,
+                        communityMentions = mentions,
+                    )
+                }
+            } catch (e: Exception) {
+                println("[AnnouncementsVM] loadCommunityMentions error: ${e.message}")
+                _uiState.update { it.copy(isLoadingCommunity = false) }
+            }
         }
     }
 
@@ -120,7 +267,7 @@ class AnnouncementsViewModel(
         }
     }
 
-    private fun markAllRead() {
+    fun markAllRead() {
         viewModelScope.launch {
             announcementService.markAllRead().onSuccess { response ->
                 _uiState.update { state ->
@@ -305,7 +452,7 @@ class AnnouncementsViewModel(
                         toast = "Announcement posted",
                     )
                 }
-                load(force = true)
+                loadAnnouncements(force = true)
             }.onFailure { e ->
                 _uiState.update {
                     it.copy(saving = false, toast = e.message ?: "Could not post announcement")

@@ -420,8 +420,8 @@ fun AnimeInfoScreen(
                         onBack = onBack,
                         onWatchlistUpdate = { viewModel.updateWatchlist(it) },
                         onWatchNow = {
-                            val ep = anime.watchProgress?.episode ?: 1
-                            onWatchEpisode(anime.activeSlug, tvLang, ep)
+                            val target = resolveContinueTarget(anime, state.episodeProgress, state.episodes)
+                            onWatchEpisode(anime.activeSlug, tvLang, target.episodeNumber)
                         },
                         onWatchEpisode = { epNum ->
                             onWatchEpisode(anime.activeSlug, tvLang, epNum)
@@ -436,7 +436,10 @@ fun AnimeInfoScreen(
                         isDesktop = isDesktop,
                         onBack = onBack,
                         onWatchlistUpdate = { viewModel.updateWatchlist(it) },
-                        onWatchNow = { requestWatch(anime.activeSlug, 1) },
+                        onWatchNow = {
+                            val target = resolveContinueTarget(anime, state.episodeProgress, state.episodes)
+                            requestWatch(anime.activeSlug, target.episodeNumber)
+                        },
                         onWatchEpisode = { epNum -> requestWatch(anime.activeSlug, epNum) },
                         onGenreClick = onGenreClick,
                         onDownloadEpisode = { selectedEpisodeForDownload = it },
@@ -2384,7 +2387,8 @@ private fun MizukiAnimeInfoLayout(
                         ) {
                             MizukiInfoWatchButton(
                                 anime = anime,
-                                modifier = if (isDesktop) Modifier.widthIn(min = 220.dp, max = 280.dp) else Modifier.weight(1f),
+                                state = state,
+                                modifier = if (isDesktop) Modifier.widthIn(min = 240.dp, max = 320.dp) else Modifier.weight(1f),
                                 onWatchNow = onWatchNow,
                                 onWatchEpisode = onWatchEpisode,
                             )
@@ -2769,23 +2773,155 @@ private fun MizukiInfoCircleButton(
     ) { Icon(icon, description, tint = Color.White, modifier = Modifier.size(20.dp)) }
 }
 
+private data class ResolvedContinueTarget(
+    val episodeNumber: Int,
+    val isResume: Boolean,
+    val progressSeconds: Double = 0.0,
+    val durationSeconds: Double = 0.0,
+    val progressFraction: Float = 0f,
+    val mainTitle: String,
+    val subBadge: String,
+)
+
+private fun resolveContinueTarget(
+    anime: AnimeDetails,
+    progressMap: Map<Int, EpisodeProgress>,
+    episodes: List<EpisodeItem>,
+): ResolvedContinueTarget {
+    if (progressMap.isNotEmpty()) {
+        val inProgressEntry = progressMap.entries
+            .filter { (_, prog) -> prog.currentTime > 5.0 }
+            .maxByOrNull { it.key }
+
+        if (inProgressEntry != null) {
+            val (epNum, prog) = inProgressEntry
+            val fraction = if (prog.duration > 0) (prog.currentTime / prog.duration).toFloat().coerceIn(0f, 1f) else 0f
+            if (fraction >= 0.90f) {
+                val nextEpNum = epNum + 1
+                val hasNext = episodes.any { it.number == nextEpNum } || nextEpNum <= (anime.episodesTotal.takeIf { it > 0 } ?: Int.MAX_VALUE)
+                if (hasNext) {
+                    return ResolvedContinueTarget(
+                        episodeNumber = nextEpNum,
+                        isResume = false,
+                        mainTitle = "Continue Episode $nextEpNum",
+                        subBadge = "Up Next • Ep $epNum Finished",
+                    )
+                }
+            }
+            val curMin = (prog.currentTime / 60).toInt()
+            val curSec = (prog.currentTime % 60).toInt()
+            val durMin = (prog.duration / 60).toInt()
+            val durSec = (prog.duration % 60).toInt()
+            val timeStr = if (durMin > 0) "$curMin:${curSec.toString().padStart(2, '0')} / $durMin:${durSec.toString().padStart(2, '0')}"
+                          else "$curMin:${curSec.toString().padStart(2, '0')}"
+            val percentInt = (fraction * 100).toInt()
+            return ResolvedContinueTarget(
+                episodeNumber = epNum,
+                isResume = true,
+                progressSeconds = prog.currentTime,
+                durationSeconds = prog.duration,
+                progressFraction = fraction,
+                mainTitle = "Continue Episode $epNum",
+                subBadge = "Resume from $timeStr ($percentInt%)",
+            )
+        }
+    }
+
+    val fallbackEp = anime.watchProgress?.episode
+    if (fallbackEp != null && fallbackEp > 0) {
+        return ResolvedContinueTarget(
+            episodeNumber = fallbackEp,
+            isResume = true,
+            mainTitle = "Continue Episode $fallbackEp",
+            subBadge = "Resume last watched",
+        )
+    }
+
+    return ResolvedContinueTarget(
+        episodeNumber = 1,
+        isResume = false,
+        mainTitle = "Watch Episode 1",
+        subBadge = "Start watching",
+    )
+}
+
 @Composable
 private fun MizukiInfoWatchButton(
     anime: AnimeDetails,
+    state: AnimeInfoUiState,
     modifier: Modifier,
     onWatchNow: () -> Unit,
     onWatchEpisode: (Int) -> Unit,
 ) {
-    val continueEpisode = anime.watchProgress?.episode
+    val target = remember(anime, state.episodeProgress, state.episodes) {
+        resolveContinueTarget(anime, state.episodeProgress, state.episodes)
+    }
+
     Button(
-        onClick = { continueEpisode?.let(onWatchEpisode) ?: onWatchNow() },
-        modifier = modifier.height(52.dp),
-        shape = RoundedCornerShape(999.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
+        onClick = { onWatchEpisode(target.episodeNumber) },
+        modifier = modifier.heightIn(min = 54.dp),
+        shape = RoundedCornerShape(16.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = Color.White,
+            contentColor = Color.Black,
+        ),
+        elevation = ButtonDefaults.buttonElevation(defaultElevation = 6.dp),
     ) {
-        Icon(Icons.Default.PlayArrow, null, Modifier.size(21.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(if (continueEpisode != null) "Continue Episode $continueEpisode" else "Watch Episode 1", fontWeight = FontWeight.Bold)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(Color.Black),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Default.PlayArrow,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Text(
+                    text = target.mainTitle,
+                    color = Color.Black,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = target.subBadge,
+                    color = Color.Black.copy(alpha = 0.65f),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (target.isResume && target.progressFraction > 0f) {
+                    Spacer(Modifier.height(3.dp))
+                    LinearProgressIndicator(
+                        progress = { target.progressFraction },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(3.dp)
+                            .clip(RoundedCornerShape(999.dp)),
+                        color = Color(0xFFE50914),
+                        trackColor = Color.Black.copy(alpha = 0.12f),
+                    )
+                }
+            }
+        }
     }
 }
 

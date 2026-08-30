@@ -1,69 +1,26 @@
 package com.r3ap3redit.anisurgex.screens.announcements
 
+import androidx.compose.animation.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.filled.Link
-import androidx.compose.material.icons.filled.PlayCircle
-import androidx.compose.material.icons.filled.PushPin
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -82,6 +39,9 @@ import com.r3ap3redit.anisurgex.ui.inferAppToastKind
 fun AnnouncementsScreen(
     viewModel: AnnouncementsViewModel,
     onBack: () -> Unit,
+    onWatchAnime: (String, Int) -> Unit = { _, _ -> },
+    onOpenAnimeInfo: (String) -> Unit = {},
+    onOpenChat: (String?) -> Unit = {},
     onExit: () -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsState()
@@ -126,9 +86,13 @@ fun AnnouncementsScreen(
             TopAppBar(
                 title = {
                     Column {
-                        Text("Announcements", color = AppColors.text, fontWeight = FontWeight.Bold)
+                        Text("Notifications", color = AppColors.text, fontWeight = FontWeight.Bold)
                         Text(
-                            if (state.unreadCount > 0) "${state.unreadCount} new" else "Official Anisurge notices",
+                            when (state.selectedTab) {
+                                NotificationTab.Anime -> "New episode releases & airing schedule"
+                                NotificationTab.Community -> "Tagged messages & chat replies"
+                                NotificationTab.Team -> if (state.unreadCount > 0) "${state.unreadCount} unread notices" else "Official Anisurge team updates"
+                            },
                             color = AppColors.textMuted,
                             fontSize = 12.sp,
                         )
@@ -144,7 +108,10 @@ fun AnnouncementsScreen(
                         modifier = Modifier.padding(end = if (com.r3ap3redit.anisurgex.platform.isDesktopPlatform) 110.dp else 0.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        if (state.isStaff) {
+                        IconButton(onClick = { viewModel.loadAll(force = true) }) {
+                            Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = AppColors.textMuted)
+                        }
+                        if (state.selectedTab == NotificationTab.Team && state.isStaff) {
                             IconButton(onClick = viewModel::openComposer) {
                                 Icon(Icons.Default.Add, contentDescription = "New announcement", tint = AppColors.accent)
                             }
@@ -160,65 +127,51 @@ fun AnnouncementsScreen(
                 .fillMaxSize()
                 .padding(padding),
         ) {
-            when {
-                state.isLoading && state.announcements.isEmpty() -> {
-                    CircularProgressIndicator(
-                        color = AppColors.accent,
-                        modifier = Modifier.align(Alignment.Center),
-                    )
-                }
-                state.error != null && state.announcements.isEmpty() -> {
-                    Column(
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .padding(top = 80.dp, start = 24.dp, end = 24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Text(state.error ?: "Failed to load announcements", color = AppColors.textMuted)
-                        Button(onClick = { viewModel.load(force = true) }) { Text("Retry") }
-                    }
-                }
-                state.announcements.isEmpty() -> {
-                    Text(
-                        "No announcements yet",
-                        color = AppColors.textMuted,
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .padding(top = 96.dp),
-                    )
-                }
-                else -> {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                            horizontal = if (com.r3ap3redit.anisurgex.platform.isDesktopPlatform) 32.dp else 16.dp,
-                            vertical = 12.dp,
-                        ),
-                        verticalArrangement = Arrangement.spacedBy(14.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        items(state.announcements, key = { it.id }) { announcement ->
-                            AnnouncementCard(
-                                announcement = announcement,
-                                onUpvote = { viewModel.toggleUpvote(announcement.id) },
-                                onPollVote = { optionId -> viewModel.votePoll(announcement.id, optionId) },
-                                onOpenUrl = { url -> runCatching { uriHandler.openUri(url) } },
-                                modifier = Modifier.widthIn(max = 720.dp).fillMaxWidth(),
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                // Top Segmented Tab Switcher (Anime, Community, Team)
+                NotificationSegmentedTabs(
+                    selectedTab = state.selectedTab,
+                    unreadTeamCount = state.unreadCount,
+                    onSelectTab = { viewModel.selectTab(it) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 720.dp)
+                        .padding(horizontal = if (com.r3ap3redit.anisurgex.platform.isDesktopPlatform) 32.dp else 16.dp, vertical = 10.dp),
+                )
+
+                // Tab Content
+                AnimatedContent(
+                    targetState = state.selectedTab,
+                    transitionSpec = { fadeIn() togetherWith fadeOut() },
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                ) { tab ->
+                    when (tab) {
+                        NotificationTab.Anime -> {
+                            AnimeReleasesTabContent(
+                                releases = state.animeReleases,
+                                isLoading = state.isLoadingAnime,
+                                onWatch = onWatchAnime,
+                                onInfo = onOpenAnimeInfo,
+                                onRetry = { viewModel.loadAnimeReleases(force = true) },
                             )
                         }
-                        if (state.hasMore) {
-                            item {
-                                TextButton(
-                                    onClick = viewModel::loadMore,
-                                    modifier = Modifier.fillMaxWidth().widthIn(max = 720.dp),
-                                ) {
-                                    Text(
-                                        if (state.isLoading) "Loading…" else "Load more",
-                                        color = AppColors.accent,
-                                    )
-                                }
-                            }
+                        NotificationTab.Community -> {
+                            CommunityMentionsTabContent(
+                                mentions = state.communityMentions,
+                                isLoading = state.isLoadingCommunity,
+                                onOpenChat = onOpenChat,
+                                onRetry = { viewModel.loadCommunityMentions(force = true) },
+                            )
+                        }
+                        NotificationTab.Team -> {
+                            TeamAnnouncementsTabContent(
+                                state = state,
+                                viewModel = viewModel,
+                                uriHandler = uriHandler,
+                            )
                         }
                     }
                 }
@@ -231,6 +184,404 @@ fun AnnouncementsScreen(
                     onDismiss = viewModel::clearToast,
                     modifier = Modifier.align(Alignment.BottomCenter).padding(18.dp),
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun NotificationSegmentedTabs(
+    selectedTab: NotificationTab,
+    unreadTeamCount: Int,
+    onSelectTab: (NotificationTab) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(Color.White.copy(alpha = 0.05f))
+            .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(14.dp))
+            .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        NotificationTab.entries.forEach { tab ->
+            val isSelected = tab == selectedTab
+            val badge = if (tab == NotificationTab.Team && unreadTeamCount > 0) unreadTeamCount else null
+
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(if (isSelected) AppColors.accent else Color.Transparent)
+                    .clickable { onSelectTab(tab) }
+                    .padding(vertical = 9.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "${tab.icon} ${tab.label}",
+                    color = if (isSelected) Color.White else AppColors.textMuted,
+                    fontSize = 13.sp,
+                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                    maxLines = 1,
+                )
+                if (badge != null) {
+                    Spacer(Modifier.width(6.dp))
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(if (isSelected) Color.White else AppColors.accent)
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                    ) {
+                        Text(
+                            text = badge.toString(),
+                            color = if (isSelected) AppColors.accent else Color.White,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AnimeReleasesTabContent(
+    releases: List<AnimeEpisodeRelease>,
+    isLoading: Boolean,
+    onWatch: (String, Int) -> Unit,
+    onInfo: (String) -> Unit,
+    onRetry: () -> Unit,
+) {
+    when {
+        isLoading && releases.isEmpty() -> {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = AppColors.accent)
+            }
+        }
+        releases.isEmpty() -> {
+            Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Icon(Icons.Outlined.Tv, contentDescription = null, tint = AppColors.textMuted, modifier = Modifier.size(44.dp))
+                    Text("No new episode releases right now", color = AppColors.textMuted, fontSize = 14.sp)
+                    Button(onClick = onRetry) { Text("Check for updates") }
+                }
+            }
+        }
+        else -> {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    horizontal = if (com.r3ap3redit.anisurgex.platform.isDesktopPlatform) 32.dp else 16.dp,
+                    vertical = 12.dp,
+                ),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                items(releases, key = { "${it.animeId}-${it.episodeNumber}" }) { release ->
+                    AnimeReleaseCard(
+                        release = release,
+                        onWatch = { onWatch(release.animeId, release.episodeNumber) },
+                        onInfo = { onInfo(release.animeId) },
+                        modifier = Modifier.widthIn(max = 720.dp).fillMaxWidth(),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AnimeReleaseCard(
+    release: AnimeEpisodeRelease,
+    onWatch: () -> Unit,
+    onInfo: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Card(
+        modifier = modifier,
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.04f)),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.07f)),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            AsyncImage(
+                model = release.posterUrl,
+                contentDescription = release.title,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .size(width = 64.dp, height = 88.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Color.Black.copy(alpha = 0.3f))
+                    .clickable(onClick = onInfo),
+            )
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        release.latestEpisode ?: "Episode ${release.episodeNumber}",
+                        color = AppColors.accent,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(AppColors.accent.copy(alpha = 0.15f))
+                            .padding(horizontal = 7.dp, vertical = 2.dp),
+                    )
+                    release.format?.let { fmt ->
+                        Text(
+                            fmt,
+                            color = AppColors.textMuted,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
+                }
+
+                Text(
+                    text = release.title,
+                    color = AppColors.text,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.clickable(onClick = onInfo),
+                )
+
+                Text(
+                    text = release.airTime ?: "Recently released",
+                    color = AppColors.textDim,
+                    fontSize = 12.sp,
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Button(
+                        onClick = onWatch,
+                        shape = RoundedCornerShape(8.dp),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                        modifier = Modifier.height(34.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = AppColors.accent),
+                    ) {
+                        Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Watch Now", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+
+                    OutlinedButton(
+                        onClick = onInfo,
+                        shape = RoundedCornerShape(8.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier.height(34.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.15f)),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                    ) {
+                        Text("Info", fontSize = 12.sp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CommunityMentionsTabContent(
+    mentions: List<CommunityMentionItem>,
+    isLoading: Boolean,
+    onOpenChat: (String?) -> Unit,
+    onRetry: () -> Unit,
+) {
+    when {
+        isLoading && mentions.isEmpty() -> {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = AppColors.accent)
+            }
+        }
+        mentions.isEmpty() -> {
+            Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Icon(Icons.Outlined.ChatBubbleOutline, contentDescription = null, tint = AppColors.textMuted, modifier = Modifier.size(44.dp))
+                    Text("No tagged messages or mentions yet", color = AppColors.textMuted, fontSize = 14.sp)
+                    Button(onClick = onRetry) { Text("Refresh Community") }
+                }
+            }
+        }
+        else -> {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    horizontal = if (com.r3ap3redit.anisurgex.platform.isDesktopPlatform) 32.dp else 16.dp,
+                    vertical = 12.dp,
+                ),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                items(mentions, key = { it.id }) { item ->
+                    CommunityMentionCard(
+                        mention = item,
+                        onClick = { onOpenChat(item.targetId) },
+                        modifier = Modifier.widthIn(max = 720.dp).fillMaxWidth(),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CommunityMentionCard(
+    mention: CommunityMentionItem,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Card(
+        modifier = modifier.clickable(onClick = onClick),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = if (mention.isMention) AppColors.accent.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.03f),
+        ),
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            if (mention.isMention) AppColors.accent.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.06f),
+        ),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                ProfileAvatar(
+                    url = mention.authorAvatarUrl,
+                    avatarSize = 36.dp,
+                    contentDescription = mention.authorUsername,
+                )
+
+                Column(Modifier.weight(1f)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(
+                            mention.authorUsername,
+                            color = AppColors.text,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        if (mention.isMention) {
+                            Text(
+                                "Tagged you",
+                                color = AppColors.accent,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(AppColors.accent.copy(alpha = 0.2f))
+                                    .padding(horizontal = 5.dp, vertical = 1.dp),
+                            )
+                        }
+                    }
+
+                    Text(
+                        "${mention.contextType} · ${mention.timestamp}",
+                        color = AppColors.textDim,
+                        fontSize = 11.sp,
+                    )
+                }
+
+                IconButton(onClick = onClick) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Open", tint = AppColors.textMuted, modifier = Modifier.size(18.dp))
+                }
+            }
+
+            Text(
+                text = mention.snippet,
+                color = AppColors.textMuted,
+                fontSize = 13.sp,
+                lineHeight = 18.sp,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun TeamAnnouncementsTabContent(
+    state: AnnouncementsUiState,
+    viewModel: AnnouncementsViewModel,
+    uriHandler: androidx.compose.ui.platform.UriHandler,
+) {
+    when {
+        state.isLoading && state.announcements.isEmpty() -> {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = AppColors.accent)
+            }
+        }
+        state.error != null && state.announcements.isEmpty() -> {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(top = 80.dp, start = 24.dp, end = 24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(state.error ?: "Failed to load team notices", color = AppColors.textMuted)
+                Button(onClick = { viewModel.loadAnnouncements(force = true) }) { Text("Retry") }
+            }
+        }
+        state.announcements.isEmpty() -> {
+            Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
+                Text("No official team notices yet", color = AppColors.textMuted, fontSize = 14.sp)
+            }
+        }
+        else -> {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    horizontal = if (com.r3ap3redit.anisurgex.platform.isDesktopPlatform) 32.dp else 16.dp,
+                    vertical = 12.dp,
+                ),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                items(state.announcements, key = { it.id }) { announcement ->
+                    AnnouncementCard(
+                        announcement = announcement,
+                        onUpvote = { viewModel.toggleUpvote(announcement.id) },
+                        onPollVote = { optionId -> viewModel.votePoll(announcement.id, optionId) },
+                        onOpenUrl = { url -> runCatching { uriHandler.openUri(url) } },
+                        modifier = Modifier.widthIn(max = 720.dp).fillMaxWidth(),
+                    )
+                }
+                if (state.hasMore) {
+                    item {
+                        TextButton(
+                            onClick = viewModel::loadMore,
+                            modifier = Modifier.fillMaxWidth().widthIn(max = 720.dp),
+                        ) {
+                            Text(
+                                if (state.isLoading) "Loading…" else "Load more notices",
+                                color = AppColors.accent,
+                            )
+                        }
+                    }
+                }
             }
         }
     }
@@ -302,7 +653,7 @@ private fun AnnouncementCard(
             AsyncImage(
                 model = url,
                 contentDescription = announcement.title,
-                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 140.dp, max = 280.dp)
@@ -348,13 +699,18 @@ private fun AnnouncementCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
-                    Icons.Default.Favorite,
-                    contentDescription = null,
-                    tint = if (announcement.upvoted) Color(0xFFFF5A7D) else AppColors.textDim,
-                    modifier = Modifier.size(15.dp),
+                    imageVector = if (announcement.upvoted) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                    contentDescription = "Upvote",
+                    tint = if (announcement.upvoted) Color(0xFFFF5A7D) else AppColors.textMuted,
+                    modifier = Modifier.size(16.dp),
                 )
                 Spacer(Modifier.width(6.dp))
-                Text("${announcement.upvoteCount}", color = AppColors.text, fontSize = 13.sp)
+                Text(
+                    text = announcement.upvoteCount.toString(),
+                    color = if (announcement.upvoted) Color(0xFFFF5A7D) else AppColors.textMuted,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                )
             }
         }
     }
@@ -364,44 +720,81 @@ private fun AnnouncementCard(
 private fun AnnouncementPollView(
     poll: AnnouncementPoll,
     onVote: (String) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val totalVotes = poll.options.sumOf { it.votes }.coerceAtLeast(1)
+    val hasVoted = poll.myOptionId != null
+
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(Color.White.copy(alpha = 0.05f))
+            .background(Color.White.copy(alpha = 0.04f))
+            .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(12.dp))
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(poll.question.ifBlank { "Poll" }, color = AppColors.text, fontWeight = FontWeight.Bold)
-        poll.options.forEach { option ->
-            val selected = poll.myOptionId == option.id
-            val fraction = option.votes.toFloat() / totalVotes.toFloat()
+        poll.question?.takeIf { it.isNotBlank() }?.let { q ->
+            Text(q, color = AppColors.text, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+        }
+        poll.options.forEach { opt ->
+            val percent = (opt.votes.toFloat() / totalVotes.toFloat()).coerceIn(0f, 1f)
+            val selected = poll.myOptionId == opt.id
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(if (selected) AppColors.accent.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.04f))
-                    .clickable { onVote(option.id) }
-                    .padding(10.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(
+                        if (selected) AppColors.accent.copy(alpha = 0.18f) else Color.White.copy(alpha = 0.03f),
+                    )
+                    .clickable { onVote(opt.id) }
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(option.text, color = AppColors.text, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text("${option.votes}", color = AppColors.textMuted, fontSize = 12.sp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        opt.text,
+                        color = if (selected) AppColors.accent else AppColors.text,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                        fontSize = 13.sp,
+                    )
+                    if (hasVoted) {
+                        Text(
+                            "${(percent * 100).toInt()}%",
+                            color = AppColors.textMuted,
+                            fontSize = 11.sp,
+                        )
+                    }
                 }
-                LinearProgressIndicator(
-                    progress = { fraction },
-                    color = if (selected) AppColors.accent else AppColors.textMuted,
-                    trackColor = Color.White.copy(alpha = 0.08f),
-                    modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(99.dp)),
-                )
+                if (hasVoted) {
+                    LinearProgressIndicator(
+                        progress = { percent },
+                        modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(999.dp)),
+                        color = if (selected) AppColors.accent else AppColors.textMuted.copy(alpha = 0.6f),
+                        trackColor = Color.White.copy(alpha = 0.08f),
+                    )
+                }
             }
         }
     }
 }
 
+@Composable
+private fun MarkdownText(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text = text,
+        color = AppColors.textMuted,
+        fontSize = 14.sp,
+        lineHeight = 21.sp,
+        modifier = modifier,
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AnnouncementComposerDialog(
     state: AnnouncementComposerState,
@@ -416,201 +809,56 @@ private fun AnnouncementComposerDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("New announcement", color = AppColors.text, modifier = Modifier.weight(1f))
-                IconButton(onClick = onDismiss) {
-                    Icon(Icons.Default.Close, contentDescription = "Close", tint = AppColors.textMuted)
-                }
-            }
-        },
+        title = { Text("New announcement", fontWeight = FontWeight.Bold) },
         text = {
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 560.dp)
-                    .verticalScroll(rememberScrollState()),
+                modifier = Modifier.fillMaxWidth().heightIn(max = 500.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 OutlinedTextField(
                     value = state.title,
-                    onValueChange = { value -> onChange { it.copy(title = value.take(140)) } },
+                    onValueChange = { t -> onChange { it.copy(title = t) } },
                     label = { Text("Title") },
-                    singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
                 )
                 OutlinedTextField(
                     value = state.body,
-                    onValueChange = { value -> onChange { it.copy(body = value.take(8000)) } },
-                    label = { Text("Markdown body") },
-                    minLines = 5,
-                    maxLines = 10,
-                    modifier = Modifier.fillMaxWidth(),
+                    onValueChange = { b -> onChange { it.copy(body = b) } },
+                    label = { Text("Body (Markdown supported)") },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 100.dp),
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedButton(onClick = onPickImage, enabled = !state.uploadingImage) {
-                        Icon(Icons.Default.Image, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(if (state.uploadingImage) "Uploading…" else "Upload image")
-                    }
-                    if (state.imageUrl.isNotBlank()) {
-                        Text("Image ready", color = AppColors.accent, fontSize = 12.sp)
-                    }
-                }
-                OutlinedTextField(
-                    value = state.imageUrl,
-                    onValueChange = { value -> onChange { it.copy(imageUrl = value) } },
-                    label = { Text("Image URL") },
-                    singleLine = true,
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = state.videoUrl,
-                    onValueChange = { value -> onChange { it.copy(videoUrl = value) } },
-                    label = { Text("Direct video URL") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Switch(checked = state.pinned, onCheckedChange = { checked -> onChange { it.copy(pinned = checked) } })
-                    Text("Pinned", color = AppColors.text)
-                    Spacer(Modifier.weight(1f))
-                    Text("Publish", color = AppColors.text)
-                    Switch(checked = state.publishNow, onCheckedChange = { checked -> onChange { it.copy(publishNow = checked) } })
-                }
-                Text("Poll", color = AppColors.text, fontWeight = FontWeight.Bold)
-                OutlinedTextField(
-                    value = state.pollQuestion,
-                    onValueChange = { value -> onChange { it.copy(pollQuestion = value.take(180)) } },
-                    label = { Text("Poll question") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                state.pollOptions.forEachIndexed { index, option ->
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        OutlinedTextField(
-                            value = option,
-                            onValueChange = { value -> onPollOptionChange(index, value.take(120)) },
-                            label = { Text("Option ${index + 1}") },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f),
-                        )
-                        IconButton(onClick = { onRemovePollOption(index) }) {
-                            Icon(Icons.Default.Close, contentDescription = "Remove option")
-                        }
-                    }
-                }
-                OutlinedButton(onClick = onAddPollOption, enabled = state.pollOptions.size < 6) {
-                    Text("Add poll option")
+                ) {
+                    Text("Pin to top", color = AppColors.text)
+                    Switch(
+                        checked = state.pinned,
+                        onCheckedChange = { p -> onChange { it.copy(pinned = p) } },
+                    )
                 }
             }
         },
         confirmButton = {
-            Button(onClick = onSave, enabled = !saving) {
-                if (saving) {
-                    CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                } else {
-                    Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                }
-                Text(if (state.publishNow) "Post" else "Save draft")
+            Button(
+                onClick = onSave,
+                enabled = !saving && state.title.isNotBlank() && state.body.isNotBlank(),
+            ) {
+                Text(if (saving) "Posting…" else "Post")
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text("Cancel") }
         },
-        containerColor = AppColors.surface,
     )
 }
 
-@Composable
-private fun MarkdownText(raw: String) {
-    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        raw.replace("\r\n", "\n").split("\n").forEach { line ->
-            val trimmed = line.trim()
-            when {
-                trimmed.isBlank() -> Spacer(Modifier.height(4.dp))
-                trimmed.startsWith("### ") -> Text(inlineMarkdown(trimmed.removePrefix("### ")), color = AppColors.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                trimmed.startsWith("## ") -> Text(inlineMarkdown(trimmed.removePrefix("## ")), color = AppColors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                trimmed.startsWith("# ") -> Text(inlineMarkdown(trimmed.removePrefix("# ")), color = AppColors.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                trimmed.startsWith("> ") -> Text(
-                    inlineMarkdown(trimmed.removePrefix("> ")),
-                    color = AppColors.textMuted,
-                    fontStyle = FontStyle.Italic,
-                    modifier = Modifier
-                        .border(2.dp, AppColors.accent.copy(alpha = 0.45f), RoundedCornerShape(4.dp))
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
-                )
-                trimmed.startsWith("- ") || trimmed.startsWith("* ") -> Text("• ${trimmed.drop(2)}", color = AppColors.text, lineHeight = 20.sp)
-                Regex("^\\d+\\.\\s+").containsMatchIn(trimmed) -> Text(trimmed, color = AppColors.text, lineHeight = 20.sp)
-                else -> Text(inlineMarkdown(trimmed), color = AppColors.text, lineHeight = 20.sp)
-            }
-        }
+private fun formatAnnouncementDate(isoString: String): String {
+    return try {
+        isoString.take(10)
+    } catch (_: Exception) {
+        "Recent"
     }
-}
-
-private fun inlineMarkdown(text: String): AnnotatedString = buildAnnotatedString {
-    var index = 0
-    while (index < text.length) {
-        val boldStart = text.indexOf("**", index)
-        val italicStart = text.indexOf("*", index).takeIf { it >= 0 && text.getOrNull(it + 1) != '*' } ?: -1
-        val codeStart = text.indexOf("`", index)
-        val next = listOf(boldStart, italicStart, codeStart).filter { it >= 0 }.minOrNull()
-        if (next == null) {
-            append(text.substring(index))
-            break
-        }
-        if (next > index) append(text.substring(index, next))
-        when (next) {
-            boldStart -> {
-                val end = text.indexOf("**", next + 2)
-                if (end > next) {
-                    val start = length
-                    append(text.substring(next + 2, end))
-                    addStyle(SpanStyle(fontWeight = FontWeight.Bold), start, length)
-                    index = end + 2
-                } else {
-                    append("**")
-                    index = next + 2
-                }
-            }
-            italicStart -> {
-                val end = text.indexOf("*", next + 1)
-                if (end > next) {
-                    val start = length
-                    append(text.substring(next + 1, end))
-                    addStyle(SpanStyle(fontStyle = FontStyle.Italic), start, length)
-                    index = end + 1
-                } else {
-                    append("*")
-                    index = next + 1
-                }
-            }
-            else -> {
-                val end = text.indexOf("`", next + 1)
-                if (end > next) {
-                    val start = length
-                    append(text.substring(next + 1, end))
-                    addStyle(
-                        SpanStyle(
-                            fontFamily = FontFamily.Monospace,
-                            background = Color.White.copy(alpha = 0.10f),
-                        ),
-                        start,
-                        length,
-                    )
-                    index = end + 1
-                } else {
-                    append("`")
-                    index = next + 1
-                }
-            }
-        }
-    }
-}
-
-private fun formatAnnouncementDate(raw: String?): String {
-    if (raw.isNullOrBlank()) return ""
-    return raw.substringBefore("T").ifBlank { raw.take(16) }
 }
