@@ -1267,7 +1267,7 @@ private fun LiveChatTopBar(
     onExit: () -> Unit,
 ) {
     val statusColor = when (connectionState) {
-        LiveChatConnectionState.Connected -> ChatOnline
+        LiveChatConnectionState.Connected -> Color(0xFF10B981)
         LiveChatConnectionState.Connecting -> ChatConnecting
         LiveChatConnectionState.Disconnected -> ChatOffline
         LiveChatConnectionState.Error -> ChatError
@@ -1283,16 +1283,16 @@ private fun LiveChatTopBar(
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
-            .background(Color.Black.copy(alpha = 0.68f))
+            .background(Color.Black.copy(alpha = 0.72f))
             .statusBarsPadding()
-            .padding(horizontal = 10.dp, vertical = 9.dp),
+            .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
         val compact = maxWidth < 560.dp
         val veryCompact = maxWidth < 360.dp
         Row(
             modifier = Modifier.widthIn(max = 1120.dp).fillMaxWidth().align(Alignment.Center),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(if (veryCompact) 6.dp else 9.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (veryCompact) 6.dp else 10.dp),
         ) {
             ChatCircleIconButton(onClick = onBack, contentDescription = "Back", compact = veryCompact) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = Color.White, modifier = Modifier.size(19.dp))
@@ -1300,10 +1300,10 @@ private fun LiveChatTopBar(
             if (!veryCompact) {
                 Box(
                     Modifier
-                        .size(38.dp)
+                        .size(36.dp)
                         .clip(CircleShape)
-                        .background(Brush.radialGradient(listOf(Color(0xFF2A3140), Color(0xFF10131A))))
-                        .border(1.dp, Color.White.copy(alpha = 0.22f), CircleShape),
+                        .background(Brush.linearGradient(listOf(Color(0xFF8B9CF8), Color(0xFF4F63D8))))
+                        .border(1.2.dp, Color.White.copy(alpha = 0.35f), CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text("A", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Black)
@@ -1313,20 +1313,22 @@ private fun LiveChatTopBar(
                 Text(
                     if (roomName.startsWith("#")) roomName else "# $roomName",
                     color = Color.White,
-                    fontSize = if (veryCompact) 14.sp else 16.sp,
+                    fontSize = if (veryCompact) 14.sp else 15.5.sp,
                     fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = (-0.2).sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     Box(Modifier.size(6.dp).clip(CircleShape).background(statusColor))
                     Text(
-                        if (compact && onlineCount > 0) onlineCount.toString() else statusLabel,
-                        color = ChatSecondary,
-                        fontSize = 10.5.sp,
+                        if (compact && onlineCount > 0) "$onlineCount online" else statusLabel,
+                        color = Color(0xFF94A3B8),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
                         maxLines = 1,
                     )
-                    if (!veryCompact) Text("• LIVE", color = ChatError, fontSize = 9.sp, fontWeight = FontWeight.Black)
+                    if (!veryCompact) Text("• ⏱️ 5s", color = Color(0xFF64748B), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
             ChatCircleIconButton(
@@ -1334,7 +1336,7 @@ private fun LiveChatTopBar(
                 contentDescription = if (isPremium) "Chat wallpaper" else "Chat wallpaper (Premium)",
                 compact = veryCompact,
             ) {
-                Icon(Icons.Default.Image, null, tint = if (isPremium) ChatProGold else ChatSecondary, modifier = Modifier.size(18.dp))
+                Icon(Icons.Default.Image, null, tint = if (isPremium) Color(0xFFFFD60A) else Color.White.copy(alpha = 0.85f), modifier = Modifier.size(18.dp))
             }
             ChatCircleIconButton(onClick = onAnnouncementsClick, contentDescription = "Notifications", compact = veryCompact) {
                 Box {
@@ -1349,11 +1351,11 @@ private fun LiveChatTopBar(
             }
             if (isStaff) {
                 ChatCircleIconButton(onClick = onStaffAdminClick, contentDescription = "Staff controls", compact = veryCompact) {
-                    Icon(Icons.Default.Security, null, tint = ChatProGold, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.Security, null, tint = Color(0xFF64D2FF), modifier = Modifier.size(18.dp))
                 }
             } else if (!compact && isDesktopPlatform) {
                 ChatCircleIconButton(onClick = onExit, contentDescription = "Close chat") {
-                    Icon(Icons.Default.Close, null, tint = ChatSecondary, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.Close, null, tint = Color.White.copy(alpha = 0.7f), modifier = Modifier.size(18.dp))
                 }
             }
         }
@@ -1369,13 +1371,12 @@ private fun ChatCircleIconButton(
 ) {
     Box(
         modifier = Modifier
-            .size(if (compact) 34.dp else 40.dp)
+            .size(if (compact) 34.dp else 38.dp)
             .clip(CircleShape)
             .mizukiGlass(CircleShape)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        // contentDescription used by a11y tooling via Icon inside [content]
         content()
     }
 }
@@ -1420,8 +1421,7 @@ private fun LiveChatBackground(
     preset: String = "default",
     customUrl: String? = null,
 ) {
-    // Full-bleed wallpaper with a darker scrim for bubble readability.
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
         when {
             preset == "custom" && !customUrl.isNullOrBlank() -> {
                 AsyncImage(
@@ -1441,12 +1441,35 @@ private fun LiveChatBackground(
                 )
             }
             else -> {
+                // Mizuki Liquid Aurora Mesh: Subtle radial ambient glow layers over OLED Pitch Black
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.radialGradient(
+                                colors = listOf(Color(0xFFF59E0B).copy(alpha = 0.12f), Color.Transparent),
+                                center = androidx.compose.ui.geometry.Offset(x = 400f, y = 200f),
+                                radius = 900f,
+                            )
+                        )
+                )
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.radialGradient(
+                                colors = listOf(Color(0xFF4F63D8).copy(alpha = 0.10f), Color.Transparent),
+                                center = androidx.compose.ui.geometry.Offset(x = 800f, y = 1400f),
+                                radius = 1000f,
+                            )
+                        )
+                )
                 Image(
                     painter = painterResource(Res.drawable.chat_bg),
                     contentDescription = null,
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop,
-                    alpha = 1.0f,
+                    alpha = 0.85f,
                 )
             }
         }
@@ -1456,10 +1479,10 @@ private fun LiveChatBackground(
                 .background(
                     Brush.verticalGradient(
                         colorStops = arrayOf(
-                            0.0f to Color.Black.copy(alpha = 0.30f),
-                            0.30f to Color.Black.copy(alpha = 0.22f),
-                            0.60f to Color.Black.copy(alpha = 0.42f),
-                            1.0f to Color.Black.copy(alpha = 0.82f),
+                            0.0f to Color.Black.copy(alpha = 0.40f),
+                            0.30f to Color.Black.copy(alpha = 0.25f),
+                            0.60f to Color.Black.copy(alpha = 0.45f),
+                            1.0f to Color.Black.copy(alpha = 0.85f),
                         ),
                     ),
                 ),
@@ -1808,23 +1831,36 @@ private fun ChatAnnouncementBanner(
     Row(
         modifier = modifier
             .mizukiGlass(RoundedCornerShape(16.dp))
-            .border(1.dp, ChatError.copy(alpha = 0.42f), RoundedCornerShape(16.dp))
-            .padding(horizontal = 14.dp, vertical = 11.dp),
+            .border(1.dp, Color(0xFF64D2FF).copy(alpha = 0.45f), RoundedCornerShape(16.dp))
+            .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(9.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Icon(
-            Icons.Default.Campaign,
-            contentDescription = "Announcement",
-            tint = ChatError,
-            modifier = Modifier.size(18.dp),
-        )
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(999.dp))
+                .background(Color(0xFF64D2FF).copy(alpha = 0.18f))
+                .border(0.8.dp, Color(0xFF64D2FF).copy(alpha = 0.50f), RoundedCornerShape(999.dp))
+                .padding(horizontal = 7.dp, vertical = 2.5.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                "📢 BROADCAST",
+                color = Color(0xFFE0F2FE),
+                fontSize = 9.5.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = 0.4.sp,
+            )
+        }
         Text(
             text,
             color = Color.White,
-            fontSize = 13.sp,
+            fontSize = 12.5.sp,
             fontWeight = FontWeight.Medium,
-            lineHeight = 18.sp,
+            lineHeight = 17.sp,
+            modifier = Modifier.weight(1f),
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -1946,32 +1982,10 @@ private fun ChatMessageRow(
         LocalWindowInfo.current.containerSize.width.toDp() >= 840.dp
     }
 
-    // Spacing: airy between authors, tight within a run (reference messaging)
-    val topPadding = when {
-        showHeader && wideLayout -> 14.dp
-        showHeader -> 16.dp
-        wideLayout -> 3.dp
-        else -> 4.dp
-    }
-    // Keep chat avatars compact — frames still render but base size stays tight.
-    val avatarSize = if (isDesktopPlatform) 28.dp else 28.dp
-    // Match ProfileAvatar frame scale (~1.28 ring) so consecutive rows align.
-    val avatarGutter = avatarSize * 1.28f + 6.dp
-
-    val highlightBorder = if (isHighlighted) {
-        Modifier
-            .clip(RoundedCornerShape(18.dp))
-            .background(ChatBubbleOther.copy(alpha = 0.12f))
-            .border(1.dp, ChatBubbleOther.copy(alpha = 0.40f), RoundedCornerShape(18.dp))
-    } else {
-        Modifier
-    }
-
     var showMessageMenu by remember { mutableStateOf(false) }
     val canOpenOptions =
         onReply != null || onDelete != null || onPin != null || onReact != null || message.body.isNotBlank()
 
-    // Desktop has no touch long-press, so reveal a quick React/Reply/More bar on hover.
     val hoverInteraction = remember { MutableInteractionSource() }
     val isRowHovered by hoverInteraction.collectIsHoveredAsState()
 
@@ -1997,355 +2011,208 @@ private fun ChatMessageRow(
         )
     }
 
-    // Optimistic own sends use local-* ids until HTTP/WS confirms.
     val isPendingSend = message.id.startsWith("local-")
 
-    Column(
+    // ── Unified Liquid OLED Stream Layout (Discord / Mizuki Prototype 1:1) ──
+    Box(
         modifier = Modifier
             .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(
+                when {
+                    isHighlighted -> Color(0xFFF59E0B).copy(alpha = 0.12f)
+                    isRowHovered -> Color.White.copy(alpha = 0.035f)
+                    else -> Color.Transparent
+                }
+            )
+            .border(
+                1.dp,
+                if (isHighlighted) Color(0xFFF59E0B).copy(alpha = 0.40f) else Color.Transparent,
+                RoundedCornerShape(12.dp)
+            )
             .hoverable(hoverInteraction)
             .then(rowModifier)
-            .then(highlightBorder)
-            .padding(top = topPadding)
+            .padding(horizontal = 12.dp, vertical = 6.dp)
             .graphicsLayer { alpha = if (isPendingSend) 0.72f else 1f }
     ) {
         Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = ChatRowSidePad),
-            horizontalArrangement = if (isMine) Arrangement.End else Arrangement.Start,
-            // Avatar sits on the bubble baseline of the last message in a run
-            verticalAlignment = Alignment.Bottom,
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.Top,
         ) {
-            if (!isMine) {
-                if (showAvatar) {
-                    ChatDecoratedAvatar(
-                        avatarUrl = message.effectiveAvatarUrl,
-                        frameUrl = message.avatarFrameUrl,
-                        // Outer frame is huge in lists — keep only the ring for compact rows.
-                        outerFrameUrl = null,
-                        modifier = Modifier
-                            .padding(bottom = if (showTimestamp) 16.dp else 2.dp)
-                            .clickable(onClick = onProfileClick),
-                        avatarSize = avatarSize,
-                        contentDescription = message.username,
-                        userId = message.userId,
-                        playVideo = false,
-                        animateFrames = true,
-                    )
-                    Spacer(Modifier.width(6.dp))
-                } else {
-                    Spacer(Modifier.width(avatarGutter))
-                }
+            // Avatar with equipped APNG frame
+            Box(
+                modifier = Modifier
+                    .padding(top = 2.dp)
+                    .clickable(onClick = onProfileClick)
+            ) {
+                ChatDecoratedAvatar(
+                    avatarUrl = message.effectiveAvatarUrl,
+                    frameUrl = message.avatarFrameUrl,
+                    outerFrameUrl = null,
+                    avatarSize = 36.dp,
+                    contentDescription = message.username,
+                    userId = message.userId,
+                    playVideo = false,
+                    animateFrames = true,
+                )
             }
 
-            // Grow into remaining row width (no artificial 300dp / 0.78f island).
-            // weight(fill=false) sizes to content but can expand up to sibling leftover space.
+            // Message content column
             Column(
-                modifier = Modifier
-                    .weight(1f, fill = false)
-                    .widthIn(max = if (wideLayout) 720.dp else 520.dp)
-                    .padding(
-                        end = if (isMine) 0.dp else 0.dp,
-                        start = if (isMine) 24.dp else 0.dp,
-                    ),
-                horizontalAlignment = if (isMine) Alignment.End else Alignment.Start,
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                val stickerOnly = message.body.isBlank() &&
-                        message.metadata.sticker != null &&
-                        message.metadata.anime == null &&
-                        message.metadata.actions.isEmpty()
-                // First message in a consecutive run: name + badges (own + others)
-                if (showHeader) {
+                // Header row: Username + Badges + Timestamp
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    ChatUsernameLabel(
+                        message = message,
+                        isMine = isMine,
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+
+                    // Liquid Badges
+                    if (message.effectiveIsBot) {
+                        com.r3ap3redit.anisurgex.ui.BotBadge(compact = true)
+                    }
+                    if (message.isStaff && !message.effectiveIsBot) {
+                        com.r3ap3redit.anisurgex.ui.StaffBadge(compact = true)
+                    }
+                    if (message.effectivePremium && !message.effectiveIsBot) {
+                        com.r3ap3redit.anisurgex.ui.ProBadge(compact = true)
+                    }
+                    if (!message.effectiveIsBot && message.level >= 1) {
+                        com.r3ap3redit.anisurgex.ui.LevelRankTag(
+                            level = message.level,
+                            rankTitle = message.rankTitle,
+                            rankTier = com.r3ap3redit.anisurgex.ui.RankTier.fromApi(
+                                message.rankTier,
+                                message.level,
+                            ),
+                            showTitle = false,
+                            compact = true,
+                        )
+                    }
+
+                    Spacer(Modifier.weight(1f))
+
+                    Text(
+                        text = timestamp,
+                        color = Color(0xFF64748B),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                }
+
+                // Reply Quote Banner
+                message.replyTo?.let { parent ->
                     Row(
                         modifier = Modifier
-                            .padding(bottom = 4.dp, start = 2.dp, end = 2.dp),
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(Color.White.copy(alpha = 0.05f))
+                            .border(
+                                1.dp,
+                                Color.White.copy(alpha = 0.08f),
+                                RoundedCornerShape(6.dp)
+                            )
+                            .clickable {
+                                if (parent.id.isNotBlank()) onReplyQuoteClick?.invoke(parent.id)
+                            }
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        ChatUsernameLabel(
-                            message = message,
-                            isMine = isMine,
-                            modifier = Modifier.weight(1f, fill = false),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                        )
-                        // Compact chips only — keep header light
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(3.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            if (message.effectiveIsBot) {
-                                com.r3ap3redit.anisurgex.ui.BotBadge(compact = true)
-                            }
-                            if (message.isStaff && !message.effectiveIsBot) {
-                                com.r3ap3redit.anisurgex.ui.StaffBadge(compact = true)
-                            }
-                            if (message.effectivePremium && !message.effectiveIsBot) {
-                                com.r3ap3redit.anisurgex.ui.ProBadge(compact = true)
-                            }
-                            if (!message.effectiveIsBot && message.level >= 1) {
-                                com.r3ap3redit.anisurgex.ui.LevelRankTag(
-                                    level = message.level,
-                                    rankTitle = message.rankTitle,
-                                    rankTier = com.r3ap3redit.anisurgex.ui.RankTier.fromApi(
-                                        message.rankTier,
-                                        message.level,
-                                    ),
-                                    showTitle = false,
-                                    compact = true,
-                                )
-                            }
-                        }
-                    }
-                }
-                if (stickerOnly) {
-                    Column(
-                        horizontalAlignment = if (isMine) Alignment.End else Alignment.Start,
-                        verticalArrangement = Arrangement.spacedBy(3.dp),
-                    ) {
-                        message.replyTo?.let { parent ->
-                            ChatReplyQuote(
-                                username = parent.username,
-                                body = parent.body,
-                                accent = accent,
-                                onClick = {
-                                    if (parent.id.isNotBlank()) {
-                                        onReplyQuoteClick?.invoke(parent.id)
-                                    }
-                                },
-                            )
-                        }
-                        StickerInline(
-                            sticker = message.metadata.sticker,
-                            playAnimation = false,
-                        )
-                        if (showTimestamp) {
-                            Text(
-                                text = timestamp,
-                                color = Color.White.copy(alpha = 0.32f),
-                                fontSize = 10.5.sp,
-                            )
-                        }
-                        if (message.reactions.isNotEmpty()) {
-                            ChatReactionRow(
-                                reactions = message.reactions,
-                                canReact = onReact != null,
-                                onToggle = { onReact?.invoke(it) },
-                                onAdd = if (onOpenReactionPicker != null) {
-                                    onOpenReactionPicker
-                                } else if (onReact != null) {
-                                    { showMessageMenu = true }
-                                } else null,
-                                messageId = message.id,
-                            )
-                        }
-                    }
-                } else {
-                    // ─── Soft full-round bubbles (reference messaging) ───
-                    val r = ChatBubbleRadius
-                    val bubbleShape = if (isMine) {
-                        RoundedCornerShape(
-                            topStart = r,
-                            topEnd = r,
-                            bottomStart = r,
-                            bottomEnd = 6.dp,
-                        )
-                    } else {
-                        RoundedCornerShape(
-                            topStart = r,
-                            topEnd = r,
-                            bottomStart = 6.dp,
-                            bottomEnd = r,
-                        )
-                    }
-                    // iOS-style frosted glass bubbles — background shows through
-                    val bubbleCardModifier = if (isMine) {
-                        Modifier
-                            .clip(bubbleShape)
-                            .background(
-                                Brush.verticalGradient(
-                                    listOf(
-                                        Color.White.copy(alpha = 0.18f),
-                                        Color(0xFFF59E0B).copy(alpha = 0.08f),
-                                        Color.Black.copy(alpha = 0.54f),
-                                    ),
-                                ),
-                            )
-                            .border(1.dp, Color.White.copy(alpha = 0.20f), bubbleShape)
-                    } else {
-                        Modifier
-                            .clip(bubbleShape)
-                            .background(
-                                Brush.verticalGradient(
-                                    listOf(Color.White.copy(alpha = 0.10f), Color.Black.copy(alpha = 0.58f)),
-                                ),
-                            )
-                            .border(1.dp, Color.White.copy(alpha = 0.12f), bubbleShape)
-                    }
-                    val finalBubbleCardModifier = if (canOpenOptions) {
-                        bubbleCardModifier
-                            .pointerInput(message.id) {
-                                awaitPointerEventScope {
-                                    while (true) {
-                                        val event = awaitPointerEvent()
-                                        if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) {
-                                            showMessageMenu = true
-                                        }
-                                    }
-                                }
-                            }
-                            .combinedClickable(
-                                onLongClick = { showMessageMenu = true },
-                                onClick = {},
-                            )
-                    } else bubbleCardModifier
-
-                    // The bubble
-                    Box(
-                        modifier = finalBubbleCardModifier
-                            .widthIn(min = if (wideLayout) 48.dp else 52.dp)
-                            .padding(
-                                horizontal = 14.dp,
-                                vertical = 10.dp,
-                            ),
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(
-                                bottom = if (isMine && readByUsername != null) 12.dp else 0.dp,
-                            ),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            message.replyTo?.let { parent ->
-                                ChatReplyQuote(
-                                    username = parent.username,
-                                    body = parent.body.ifBlank { "Original message" },
-                                    accent = if (isMine) Color.White.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.90f),
-                                    onClick = {
-                                        if (parent.id.isNotBlank()) {
-                                            onReplyQuoteClick?.invoke(parent.id)
-                                        }
-                                    },
-                                )
-                            }
-                            if (message.body.isNotBlank()) {
-                                Text(
-                                    renderedBody,
-                                    color = Color.White.copy(alpha = 0.97f),
-                                    fontSize = if (wideLayout) 14.5.sp else 15.sp,
-                                    lineHeight = if (wideLayout) 20.sp else 21.sp,
-                                    style = TextStyle(textDirection = TextDirection.ContentOrLtr),
-                                )
-                            }
-                            message.metadata.image?.let { image ->
-                                ChatImageAttachmentView(
-                                    image = image,
-                                    onClick = { onImageClick(image) },
-                                )
-                            }
-                            message.metadata.anime?.let { anime ->
-                                ChatAnimeCardView(
-                                    anime = anime,
-                                    onClick = { onActionClick("anisurgex://anime/${anime.animeId}") },
-                                )
-                            }
-                            message.metadata.extension?.let { ext ->
-                                ChatExtensionCardView(
-                                    ext = ext,
-                                    onInstallClick = {
-                                        val deeplink = buildExtensionInstallDeeplink(ext)
-                                        onActionClick(deeplink)
-                                    },
-                                )
-                            }
-                            if (message.metadata.actions.isNotEmpty()) {
-                                ChatActionButtons(
-                                    actions = message.metadata.actions,
-                                    onActionClick = onActionClick,
-                                )
-                            }
-                            message.metadata.sticker?.let { sticker ->
-                                StickerInline(sticker = sticker, playAnimation = false)
-                            }
-                        }
-                        // ✓✓ read receipt inside bubble bottom-right
-                        if (isMine && readByUsername != null) {
-                            Text(
-                                text = "✓✓",
-                                color = Color(0xFFA5D8FF),
-                                fontSize = 11.sp,
-                                modifier = Modifier.align(Alignment.BottomEnd),
-                            )
-                        }
-                    }
-                    // Timestamp — centered frosted pill (iOS style)
-                    if (showTimestamp) {
                         Box(
-                            modifier = Modifier
-                                .padding(top = 6.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(Color(0x33000000))
-                                .padding(horizontal = 10.dp, vertical = 3.dp),
-                        ) {
-                            Text(
-                                text = timestamp,
-                                color = Color.White.copy(alpha = 0.6f),
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Medium,
-                            )
-                        }
-                    }
-                    if (message.reactions.isNotEmpty()) {
-                        Spacer(Modifier.height(3.dp))
-                        ChatReactionRow(
-                            reactions = message.reactions,
-                            canReact = onReact != null,
-                            onToggle = { onReact?.invoke(it) },
-                            onAdd = if (onOpenReactionPicker != null) {
-                                onOpenReactionPicker
-                            } else if (onReact != null) {
-                                { showMessageMenu = true }
-                            } else null,
-                            messageId = message.id,
+                            Modifier
+                                .width(2.5.dp)
+                                .height(14.dp)
+                                .background(Color(0xFF6366F1), RoundedCornerShape(2.dp))
+                        )
+                        Text(
+                            text = "↩ @${parent.username}: ${parent.body.take(60)}",
+                            color = Color(0xFF94A3B8),
+                            fontSize = 11.5.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
-            }
 
-            // Own messages: pfp on the last bubble in a consecutive run (right side)
-            if (isMine) {
-                if (showAvatar) {
-                    Spacer(Modifier.width(6.dp))
-                    ChatDecoratedAvatar(
-                        avatarUrl = message.effectiveAvatarUrl,
-                        frameUrl = message.avatarFrameUrl,
-                        outerFrameUrl = null,
-                        modifier = Modifier
-                            .padding(bottom = if (showTimestamp) 16.dp else 2.dp)
-                            .clickable(onClick = onProfileClick),
-                        avatarSize = avatarSize,
-                        contentDescription = message.username,
-                        userId = message.userId,
-                        playVideo = false,
-                        animateFrames = true,
+                // Message Text Body
+                if (message.body.isNotBlank()) {
+                    Text(
+                        text = renderedBody,
+                        color = Color(0xFFE2E8F0),
+                        fontSize = 13.5.sp,
+                        lineHeight = 19.5.sp,
+                        style = TextStyle(textDirection = TextDirection.ContentOrLtr),
                     )
-                } else {
-                    Spacer(Modifier.width(avatarGutter))
+                }
+
+                // Attachments
+                message.metadata.image?.let { image ->
+                    ChatImageAttachmentView(
+                        image = image,
+                        onClick = { onImageClick(image) },
+                    )
+                }
+
+                message.metadata.anime?.let { anime ->
+                    ChatAnimeCardView(
+                        anime = anime,
+                        onClick = { onActionClick("anisurgex://anime/${anime.animeId}") },
+                    )
+                }
+
+                message.metadata.extension?.let { ext ->
+                    ChatExtensionCardView(
+                        ext = ext,
+                        onInstallClick = {
+                            val deeplink = buildExtensionInstallDeeplink(ext)
+                            onActionClick(deeplink)
+                        },
+                    )
+                }
+
+                if (message.metadata.actions.isNotEmpty()) {
+                    ChatActionButtons(
+                        actions = message.metadata.actions,
+                        onActionClick = onActionClick,
+                    )
+                }
+
+                message.metadata.sticker?.let { sticker ->
+                    StickerInline(sticker = sticker, playAnimation = false)
+                }
+
+                // Reactions Row
+                if (message.reactions.isNotEmpty()) {
+                    ChatReactionRow(
+                        reactions = message.reactions,
+                        canReact = onReact != null,
+                        onToggle = { onReact?.invoke(it) },
+                        onAdd = if (onOpenReactionPicker != null) {
+                            onOpenReactionPicker
+                        } else if (onReact != null) {
+                            { showMessageMenu = true }
+                        } else null,
+                        messageId = message.id,
+                    )
                 }
             }
         }
 
-        // Desktop hover: compact glass chips under bubble (no layout jump)
+        // Desktop hover quick action bar
         if (wideLayout && isRowHovered && canOpenOptions) {
             Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(
-                        start = if (isMine) 0.dp else avatarGutter,
-                        end = if (isMine) avatarGutter else 0.dp,
-                        top = 4.dp,
-                    ),
-                contentAlignment = if (isMine) Alignment.CenterEnd else Alignment.CenterStart,
+                    .align(Alignment.TopEnd)
+                    .padding(top = 2.dp, end = 4.dp),
             ) {
                 QuickActionBar(
                     onReact = if (onOpenReactionPicker != null) onOpenReactionPicker else if (onReact != null) ({ showMessageMenu = true }) else null,
@@ -3070,28 +2937,44 @@ private fun ReplyComposerBanner(
 @Composable
 private fun NewMessagesDivider(modifier: Modifier = Modifier) {
     Row(
-        modifier = modifier,
+        modifier = modifier.padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Box(
             Modifier
                 .weight(1f)
                 .height(1.dp)
-                .background(Color(0xFF5B5CF0).copy(alpha = 0.45f)),
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(Color.Transparent, Color(0xFFEF4444).copy(alpha = 0.60f))
+                    )
+                ),
         )
-        Text(
-            "New messages",
-            color = Color(0xFFA5B4FC),
-            fontSize = 11.sp,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = 0.3.sp,
-        )
+        Box(
+            Modifier
+                .clip(RoundedCornerShape(999.dp))
+                .background(Color(0xFFEF4444).copy(alpha = 0.18f))
+                .border(1.dp, Color(0xFFEF4444).copy(alpha = 0.45f), RoundedCornerShape(999.dp))
+                .padding(horizontal = 10.dp, vertical = 2.dp),
+        ) {
+            Text(
+                "NEW MESSAGES",
+                color = Color(0xFFFCA5A5),
+                fontSize = 9.5.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = 0.6.sp,
+            )
+        }
         Box(
             Modifier
                 .weight(1f)
                 .height(1.dp)
-                .background(Color(0xFF5B5CF0).copy(alpha = 0.45f)),
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(Color(0xFFEF4444).copy(alpha = 0.60f), Color.Transparent)
+                    )
+                ),
         )
     }
 }
@@ -3820,50 +3703,58 @@ private fun ChatAnimeCardView(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
-            .background(Color.Black.copy(alpha = 0.35f))
-            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(14.dp))
+            .mizukiGlass(RoundedCornerShape(14.dp))
             .clickable(onClick = onClick)
-            .padding(8.dp),
+            .padding(10.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         AsyncImage(
             model = anime.imageUrl,
             contentDescription = anime.title,
             modifier = Modifier
-                .width(58.dp)
-                .height(82.dp)
-                .clip(RoundedCornerShape(6.dp))
+                .width(52.dp)
+                .height(74.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(8.dp))
                 .background(Color.White.copy(alpha = 0.08f)),
             contentScale = ContentScale.Crop,
         )
         Column(
             modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
             Text(
                 anime.title.ifBlank { "Anime" },
                 color = Color.White,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 2,
+                fontSize = 13.5.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
             chatAnimeMetaLine(anime)?.let {
                 Text(
                     it,
-                    color = Color.White.copy(alpha = 0.62f),
+                    color = Color(0xFF94A3B8),
                     fontSize = 11.sp,
                     maxLines = 1,
                 )
             }
-            val description = plainChatDescription(anime.description)
-            if (description.isNotBlank()) {
+            Spacer(Modifier.height(2.dp))
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(Color.White)
+                    .padding(horizontal = 9.dp, vertical = 3.dp),
+                contentAlignment = Alignment.Center,
+            ) {
                 Text(
-                    description,
-                    color = Color.White.copy(alpha = 0.72f),
-                    fontSize = 11.sp,
-                    lineHeight = 15.sp,
-                    maxLines = 3,
+                    "▶ Watch Episode",
+                    color = Color.Black,
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 0.2.sp,
                 )
             }
         }
@@ -3890,20 +3781,13 @@ private fun ChatExtensionCardView(
     onInstallClick: () -> Unit,
 ) {
     val isRepo = ext.type.equals("repo", ignoreCase = true)
-    val accent = when (ext.engine?.uppercase()) {
-        "ANIYOMI" -> Color(0xFF3F51B5)
-        "CLOUDSTREAM" -> Color(0xFF42A5F5)
-        "MANGAYOMI" -> Color(0xFFE53935)
-        "SORA" -> Color(0xFF8D6E63)
-        else -> AppColors.accent
-    }
+    val accent = Color(0xFF8B9CF8)
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(Color.Black.copy(alpha = 0.30f))
-            .border(1.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(14.dp))
+            .mizukiGlass(RoundedCornerShape(14.dp))
             .padding(10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -3911,25 +3795,21 @@ private fun ChatExtensionCardView(
         // Icon area
         Box(
             modifier = Modifier
-                .size(44.dp)
+                .size(40.dp)
                 .clip(RoundedCornerShape(10.dp))
-                .background(accent.copy(alpha = 0.25f)),
+                .background(Brush.linearGradient(listOf(Color(0xFFF59E0B), Color(0xFFD97706))))
+                .border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(10.dp)),
             contentAlignment = Alignment.Center,
         ) {
             if (!ext.iconUrl.isNullOrBlank()) {
                 AsyncImage(
                     model = ext.iconUrl,
                     contentDescription = ext.name,
-                    modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp)),
+                    modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp)),
                     contentScale = ContentScale.Crop,
                 )
             } else {
-                Icon(
-                    Icons.Default.Extension,
-                    contentDescription = null,
-                    tint = accent,
-                    modifier = Modifier.size(22.dp)
-                )
+                Text("AP", color = Color.Black, fontSize = 14.sp, fontWeight = FontWeight.Black)
             }
         }
 
@@ -3938,38 +3818,33 @@ private fun ChatExtensionCardView(
                 ext.name.ifBlank { if (isRepo) "Extension Repository" else "Extension" },
                 color = Color.White,
                 fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                (if (isRepo) "Repository" else "Extension") + (ext.engine?.let { " · $it" } ?: ""),
-                color = Color.White.copy(alpha = 0.6f),
+                (if (isRepo) "Repository" else "Extension") + (ext.version?.let { " · v$it" } ?: ""),
+                color = Color(0xFF94A3B8),
                 fontSize = 11.sp,
                 maxLines = 1,
             )
-            if (ext.version?.isNotBlank() == true) {
-                Text(
-                    "v${ext.version}",
-                    color = Color.White.copy(alpha = 0.45f),
-                    fontSize = 10.sp,
-                )
-            }
         }
 
-        Button(
-            onClick = onInstallClick,
-            colors = ButtonDefaults.buttonColors(
-                containerColor = accent,
-                contentColor = Color.White,
-            ),
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-            shape = RoundedCornerShape(8.dp),
-            modifier = Modifier.height(32.dp),
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(999.dp))
+                .background(Color(0xFF8B9CF8).copy(alpha = 0.20f))
+                .border(1.dp, Color(0xFF8B9CF8).copy(alpha = 0.50f), RoundedCornerShape(999.dp))
+                .clickable(onClick = onInstallClick)
+                .padding(horizontal = 12.dp, vertical = 5.dp),
+            contentAlignment = Alignment.Center,
         ) {
-            Icon(Icons.Default.Download, null, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(4.dp))
-            Text(if (isRepo) "Add Repo" else "Install", fontSize = 11.sp, fontWeight = FontWeight.Medium)
+            Text(
+                if (isRepo) "Add Repo" else "Install",
+                color = Color(0xFF8B9CF8),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.ExtraBold,
+            )
         }
     }
 }
