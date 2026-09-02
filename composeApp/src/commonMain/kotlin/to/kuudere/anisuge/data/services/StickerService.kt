@@ -49,7 +49,7 @@ class StickerService(
         val stored = sessionStore.get() ?: return Result.failure(IllegalStateException("Not signed in"))
         return try {
             val response = httpClient.get(
-                "${AnisurgeApi.v1Base}/stickers/catalog?catalogLimit=$catalogLimit&catalogOffset=$catalogOffset&sellOnly=$sellOnly",
+                "${AnisurgeApi.v1Base}/stickers/catalog?catalogLimit=$catalogLimit&catalogOffset=$catalogOffset&sellOnly=$sellOnly&updatedAt=${kotlinx.datetime.Clock.System.now().toEpochMilliseconds()}",
             ) {
                 applyAnisurgeAuth(stored)
             }

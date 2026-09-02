@@ -857,8 +857,8 @@ fun LiveChatScreen(
                                             state = listState,
                                             modifier = Modifier.fillMaxSize(),
                                             contentPadding = PaddingValues(
-                                                start = 16.dp,
-                                                end = 16.dp,
+                                                start = 4.dp,
+                                                end = 4.dp,
                                                 top = 8.dp,
                                                 bottom = 12.dp,
                                             ),
@@ -2175,12 +2175,12 @@ private fun ChatMessageRow(
             )
             .hoverable(hoverInteraction)
             .then(rowModifier)
-            .padding(horizontal = 6.dp, vertical = 4.dp)
+            .padding(horizontal = 0.dp, vertical = 4.dp)
             .graphicsLayer { alpha = if (isPendingSend) 0.72f else 1f }
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.Top,
         ) {
             // Avatar with equipped APNG frame

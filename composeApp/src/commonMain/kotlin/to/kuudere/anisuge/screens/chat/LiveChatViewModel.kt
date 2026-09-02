@@ -136,6 +136,10 @@ class LiveChatViewModel(
     private val _uiState = MutableStateFlow(LiveChatUiState())
     val uiState: StateFlow<LiveChatUiState> = _uiState.asStateFlow()
 
+    private var stickersLoadedAtMs: Long = 0L
+    private var stickersLoadJob: Job? = null
+    private val stickersRefreshWindowMs = 60_000L
+
     init {
         viewModelScope.launch {
             authService.authState.collect { result ->
@@ -365,6 +369,8 @@ class LiveChatViewModel(
     /** Called when the chat screen enters composition (including return from back stack). */
     fun onScreenVisible() {
         screenActive = true
+        // Warm the sticker catalog while chat opens so the picker is ready immediately.
+        loadStickers()
         // Opening chat clears the unread badge.
         if (_uiState.value.unreadCount != 0) {
             _uiState.update { it.copy(unreadCount = 0) }
@@ -1029,12 +1035,18 @@ class LiveChatViewModel(
     }
 
     fun loadStickers(force: Boolean = false) {
+        val now = Clock.System.now().toEpochMilliseconds()
         val state = _uiState.value
-        if (!force && (state.stickers.isNotEmpty() || state.isLoadingStickers)) return
-        viewModelScope.launch {
+        val cacheIsFresh = stickersLoadedAtMs > 0L && now - stickersLoadedAtMs < stickersRefreshWindowMs
+        if (!force && state.stickers.isNotEmpty() && cacheIsFresh) return
+        if (state.isLoadingStickers) return
+
+        stickersLoadJob?.cancel()
+        stickersLoadJob = viewModelScope.launch {
             _uiState.update { it.copy(isLoadingStickers = true, stickerError = null) }
             stickerService.fetchCatalog(catalogLimit = 100).fold(
                 onSuccess = { res ->
+                    stickersLoadedAtMs = Clock.System.now().toEpochMilliseconds()
                     _uiState.update {
                         it.copy(
                             stickers = res.catalog.map { item -> item.toSticker() },
