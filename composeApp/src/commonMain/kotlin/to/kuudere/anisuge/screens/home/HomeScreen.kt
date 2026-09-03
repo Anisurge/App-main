@@ -1424,33 +1424,6 @@ private fun HeroCarousel(
                                                 )
                                             }
                                         }
-                                        if (animItem.malScore != null && animItem.malScore > 0) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .clip(RoundedCornerShape(8.dp))
-                                                    .background(Color(0xFFFACC15).copy(alpha = 0.20f))
-                                                    .border(0.5.dp, Color(0xFFFACC15).copy(alpha = 0.45f), RoundedCornerShape(8.dp))
-                                                    .padding(horizontal = 9.dp, vertical = 4.dp),
-                                            ) {
-                                                Row(
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(3.dp),
-                                                ) {
-                                                    Icon(
-                                                        Icons.Default.Star,
-                                                        contentDescription = null,
-                                                        tint = Color(0xFFFACC15),
-                                                        modifier = Modifier.size(12.dp),
-                                                    )
-                                                    Text(
-                                                        "${animItem.malScore}",
-                                                        color = Color(0xFFFACC15),
-                                                        fontSize = 11.sp,
-                                                        fontWeight = FontWeight.Bold,
-                                                    )
-                                                }
-                                            }
-                                        }
                                     }
                                 }
 
@@ -1468,66 +1441,104 @@ private fun HeroCarousel(
 
                                 Spacer(Modifier.height(18.dp))
 
-                                // Frosted material actions
+                                // Frosted material actions with Apple TV interactions
                                 Row(
                                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
+                                    val playInter = remember { MutableInteractionSource() }
+                                    val playHovered by playInter.collectIsHoveredAsState()
+                                    val playScale by animateFloatAsState(
+                                        if (playHovered) 1.035f else 1f,
+                                        spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
+                                        label = "play_btn_scale"
+                                    )
                                     Button(
                                         onClick = { onWatchClick(animItem, preferredWatchLang, 1) },
+                                        interactionSource = playInter,
                                         colors = ButtonDefaults.buttonColors(
                                             containerColor = Color.White,
                                             contentColor = Color.Black
                                         ),
                                         shape = RoundedCornerShape(12.dp),
-                                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 11.dp),
+                                        contentPadding = PaddingValues(horizontal = 22.dp, vertical = 12.dp),
                                         elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
+                                        modifier = Modifier.graphicsLayer {
+                                            scaleX = playScale
+                                            scaleY = playScale
+                                        }
                                     ) {
                                         Icon(
                                             Icons.Default.PlayArrow,
                                             contentDescription = null,
-                                            modifier = Modifier.size(18.dp)
+                                            modifier = Modifier.size(19.dp)
                                         )
                                         Spacer(Modifier.width(6.dp))
-                                        Text("Watch Now", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                        Text("Play Now", fontSize = 14.sp, fontWeight = FontWeight.Black)
                                     }
 
+                                    val wlInter = remember { MutableInteractionSource() }
+                                    val wlHovered by wlInter.collectIsHoveredAsState()
+                                    val wlScale by animateFloatAsState(
+                                        if (wlHovered) 1.035f else 1f,
+                                        spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
+                                        label = "wl_btn_scale"
+                                    )
                                     Button(
                                         onClick = { onWatchlistClick(animItem) },
+                                        interactionSource = wlInter,
                                         colors = ButtonDefaults.buttonColors(
-                                            containerColor = Color.White.copy(alpha = 0.16f),
+                                            containerColor = if (wlHovered) Color.White.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.14f),
                                             contentColor = Color.White
                                         ),
                                         shape = RoundedCornerShape(12.dp),
-                                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 11.dp),
+                                        border = BorderStroke(1.dp, if (wlHovered) Color.White.copy(alpha = 0.45f) else Color.White.copy(alpha = 0.20f)),
+                                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
                                         elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
+                                        modifier = Modifier.graphicsLayer {
+                                            scaleX = wlScale
+                                            scaleY = wlScale
+                                        }
                                     ) {
                                         Icon(
                                             Icons.Outlined.BookmarkBorder,
                                             contentDescription = "Watchlist",
-                                            modifier = Modifier.size(17.dp)
+                                            modifier = Modifier.size(18.dp)
                                         )
                                         Spacer(Modifier.width(6.dp))
-                                        Text("Watchlist", fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                                        Text("Watchlist", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                                     }
 
+                                    val infoInter = remember { MutableInteractionSource() }
+                                    val infoHovered by infoInter.collectIsHoveredAsState()
+                                    val infoScale by animateFloatAsState(
+                                        if (infoHovered) 1.035f else 1f,
+                                        spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
+                                        label = "info_btn_scale"
+                                    )
                                     Button(
                                         onClick = { onAnimeClick(animItem) },
+                                        interactionSource = infoInter,
                                         colors = ButtonDefaults.buttonColors(
-                                            containerColor = Color.White.copy(alpha = 0.16f),
+                                            containerColor = if (infoHovered) Color.White.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.14f),
                                             contentColor = Color.White
                                         ),
                                         shape = RoundedCornerShape(12.dp),
-                                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 11.dp),
+                                        border = BorderStroke(1.dp, if (infoHovered) Color.White.copy(alpha = 0.45f) else Color.White.copy(alpha = 0.20f)),
+                                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
                                         elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
+                                        modifier = Modifier.graphicsLayer {
+                                            scaleX = infoScale
+                                            scaleY = infoScale
+                                        }
                                     ) {
                                         Icon(
                                             Icons.Outlined.Info,
                                             contentDescription = "Info",
-                                            modifier = Modifier.size(17.dp)
+                                            modifier = Modifier.size(18.dp)
                                         )
                                         Spacer(Modifier.width(6.dp))
-                                        Text("Details", fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                                        Text("Details", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                                     }
                                 }
                             }
@@ -2514,8 +2525,9 @@ private fun NetflixTop10Card(
     )
     val numberOverlap = if (cardWidth > 150.dp) 52.dp else 40.dp
     val totalWidth = cardWidth + numberOverlap
+    val posterHeight = cardWidth * (4.4f / 3f)
 
-    Box(
+    Column(
         modifier = Modifier
             .width(totalWidth)
             .offset(y = -lift)
@@ -2530,52 +2542,53 @@ private fun NetflixTop10Card(
                 onClick = { onItemClick(item) }
             )
     ) {
-        val rankNumber = (index + 1).toString()
-        val numFontSize = if (cardWidth > 150.dp) 110.sp else 88.sp
-
-        // Giant Netflix Number: Black shadow base
-        Text(
-            text = rankNumber,
-            fontSize = numFontSize,
-            fontWeight = FontWeight.Black,
-            color = Color.Black,
-            style = TextStyle(
-                drawStyle = Stroke(
-                    width = if (cardWidth > 150.dp) 9f else 7f,
-                    join = StrokeJoin.Round
-                )
-            ),
+        Box(
             modifier = Modifier
-                .align(Alignment.BottomStart)
-                .offset(x = (-4).dp, y = (-28).dp)
-        )
-        // Giant Netflix Number: High-contrast white/amber outline
-        Text(
-            text = rankNumber,
-            fontSize = numFontSize,
-            fontWeight = FontWeight.Black,
-            color = if (hovered) Color(0xFFF59E0B) else Color.White.copy(alpha = 0.45f),
-            style = TextStyle(
-                drawStyle = Stroke(
-                    width = if (cardWidth > 150.dp) 4.5f else 3.5f,
-                    join = StrokeJoin.Round
-                )
-            ),
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .offset(x = (-4).dp, y = (-28).dp)
-        )
-
-        // The Poster Box
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .width(cardWidth)
+                .fillMaxWidth()
+                .height(posterHeight)
         ) {
+            val rankNumber = (index + 1).toString()
+            val numFontSize = if (cardWidth > 150.dp) 116.sp else 94.sp
+
+            // Giant Netflix Number: Black shadow base
+            Text(
+                text = rankNumber,
+                fontSize = numFontSize,
+                fontWeight = FontWeight.Black,
+                color = Color.Black,
+                style = TextStyle(
+                    drawStyle = Stroke(
+                        width = if (cardWidth > 150.dp) 10f else 8f,
+                        join = StrokeJoin.Round
+                    )
+                ),
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .offset(x = (-4).dp, y = 14.dp)
+            )
+            // Giant Netflix Number: High-contrast white/amber outline
+            Text(
+                text = rankNumber,
+                fontSize = numFontSize,
+                fontWeight = FontWeight.Black,
+                color = if (hovered) Color(0xFFF59E0B) else Color.White.copy(alpha = 0.45f),
+                style = TextStyle(
+                    drawStyle = Stroke(
+                        width = if (cardWidth > 150.dp) 4.5f else 3.5f,
+                        join = StrokeJoin.Round
+                    )
+                ),
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .offset(x = (-4).dp, y = 14.dp)
+            )
+
+            // The Poster Box
             Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(3f / 4.4f)
+                    .align(Alignment.CenterEnd)
+                    .width(cardWidth)
+                    .fillMaxHeight()
                     .clip(RoundedCornerShape(14.dp))
                     .background(Color(0xFF121218))
                     .border(
@@ -2644,8 +2657,14 @@ private fun NetflixTop10Card(
                     }
                 }
             }
+        }
 
-            Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(8.dp))
+        Column(
+            modifier = Modifier
+                .align(Alignment.End)
+                .width(cardWidth)
+        ) {
             Text(
                 text = item.resolveDisplayTitle(),
                 color = Color.White,
@@ -2764,11 +2783,12 @@ private fun AnimeSection(
 
 @Composable
 private fun SectionHeader(title: String, onViewMore: (() -> Unit)?) {
+    val hPad = if (isDesktopPlatform) 20.dp else 16.dp
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp)
-            .padding(top = 14.dp, bottom = 10.dp),
+            .padding(horizontal = hPad)
+            .padding(top = 18.dp, bottom = 12.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -2881,10 +2901,10 @@ private fun HomeQuickActionsBar(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = if (mobile) 16.dp else 24.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(AppColors.surfaceVariant.copy(alpha = 0.40f))
-            .border(0.5.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
+            .padding(horizontal = if (mobile) 16.dp else 20.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(Color(0xFF10121A).copy(alpha = 0.55f))
+            .border(0.5.dp, Color.White.copy(alpha = 0.09f), RoundedCornerShape(14.dp))
             .padding(horizontal = 4.dp, vertical = 4.dp)
     ) {
         Row(
@@ -2894,29 +2914,29 @@ private fun HomeQuickActionsBar(
         ) {
             QuickActionChip(
                 icon = Icons.Default.AutoAwesome,
-                label = "Surprise",
-                accentColor = Color(0xFFBF80FF),
+                label = "Random",
+                accentColor = Color(0xFFF59E0B),
                 modifier = Modifier.weight(1f),
                 onClick = onRandomClick,
             )
             QuickActionChip(
                 icon = Icons.Default.PlayArrow,
                 label = "Latest",
-                accentColor = Color(0xFF00E5FF),
+                accentColor = Color(0xFFF59E0B),
                 modifier = Modifier.weight(1f),
                 onClick = onLatestClick,
             )
             QuickActionChip(
                 icon = Icons.Default.Star,
                 label = "New",
-                accentColor = Color(0xFFFFD54F),
+                accentColor = Color(0xFFF59E0B),
                 modifier = Modifier.weight(1f),
                 onClick = onNewOnClick,
             )
             QuickActionChip(
                 icon = Icons.Default.Layers,
-                label = "Edit",
-                accentColor = Color(0xFF69F0AE),
+                label = "Customize",
+                accentColor = Color(0xFFF59E0B),
                 modifier = Modifier.weight(1f),
                 onClick = onCustomizeClick,
             )
