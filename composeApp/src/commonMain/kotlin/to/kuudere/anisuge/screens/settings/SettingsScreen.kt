@@ -6,6 +6,12 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -958,14 +964,14 @@ fun SettingsScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 ) {
-                                    // Quick Search Pill
+                                    // Quick Search Pill (Clean Minimal Dark Capsule)
                                     Row(
                                         modifier = Modifier
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(AppColors.surfaceVariant)
-                                            .border(0.5.dp, AppColors.border, RoundedCornerShape(12.dp))
+                                            .clip(RoundedCornerShape(999.dp))
+                                            .background(Color(0xFF141416))
+                                            .border(0.5.dp, Color(0x18FFFFFF), RoundedCornerShape(999.dp))
                                             .clickable { showSettingsSearch = true }
-                                            .padding(horizontal = 14.dp, vertical = 9.dp),
+                                            .padding(horizontal = 14.dp, vertical = 8.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     ) {
@@ -973,12 +979,13 @@ fun SettingsScreen(
                                             Icons.Default.Search,
                                             contentDescription = "Search",
                                             tint = AppColors.textMuted,
-                                            modifier = Modifier.size(16.dp),
+                                            modifier = Modifier.size(15.dp),
                                         )
                                         Text(
                                             "Search settings…",
                                             color = AppColors.textMuted,
                                             fontSize = 13.sp,
+                                            fontWeight = FontWeight.Medium,
                                         )
                                     }
                                 }
@@ -8045,7 +8052,7 @@ private fun MobileProfileAccountDetail(
     }
 }
 
-// ── Bento Nav Card Component ───────────────────────────────────────────────────
+// ── Bento Nav Card Component (Clean Minimal Dark) ───────────────────────────
 @Composable
 private fun BentoNavCard(
     title: String,
@@ -8055,17 +8062,20 @@ private fun BentoNavCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val cardBg = if (AppColors.background == Color.Black) Color(0xFF0C0C0C) else AppColors.surface
-    val cardBorder = if (AppColors.background == Color.Black) Color(0x33FFFFFF) else AppColors.border
-    val text = AppColors.text
-    val muted = AppColors.textMuted
+    val inter = remember { MutableInteractionSource() }
+    val hovered by inter.collectIsHoveredAsState()
+    val cardShape = RoundedCornerShape(16.dp)
+
+    val cardBg = if (hovered) Color(0xFF141418) else Color(0xFF0C0C0E)
+    val borderColor = if (hovered) Color(0x33FFFFFF) else Color(0x18FFFFFF)
 
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(22.dp))
+            .clip(cardShape)
             .background(cardBg)
-            .border(1.dp, cardBorder, RoundedCornerShape(22.dp))
-            .clickable(onClick = onClick)
+            .border(0.5.dp, borderColor, cardShape)
+            .hoverable(inter)
+            .clickable(interactionSource = inter, indication = null, onClick = onClick)
             .padding(16.dp),
     ) {
         Column {
@@ -8076,33 +8086,34 @@ private fun BentoNavCard(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .background(iconColor.copy(alpha = 0.15f)),
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(iconColor.copy(alpha = 0.12f)),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(icon, contentDescription = null, tint = iconColor, modifier = Modifier.size(20.dp))
+                    Icon(icon, contentDescription = null, tint = iconColor, modifier = Modifier.size(18.dp))
                 }
+
                 Icon(
                     Icons.AutoMirrored.Filled.KeyboardArrowRight,
                     contentDescription = null,
-                    tint = muted,
-                    modifier = Modifier.size(18.dp),
+                    tint = if (hovered) AppColors.text else AppColors.textMuted,
+                    modifier = Modifier.size(17.dp),
                 )
             }
             Spacer(Modifier.height(14.dp))
             Text(
                 title,
-                color = text,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.ExtraBold,
+                color = AppColors.text,
+                fontSize = 14.5.sp,
+                fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
                 subtitle,
-                color = muted,
-                fontSize = 11.sp,
+                color = AppColors.textMuted,
+                fontSize = 11.5.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 2.dp),
@@ -8111,7 +8122,7 @@ private fun BentoNavCard(
     }
 }
 
-// ── Desktop Bento Dashboard Component (Image 2 Wireframe) ─────────────────────
+// ── Desktop Bento Dashboard Component (Clean Minimal Dark) ───────────────────
 @Composable
 private fun DesktopBentoDashboard(
     uiState: SettingsUiState,
@@ -8122,37 +8133,27 @@ private fun DesktopBentoDashboard(
     isLoggingOut: Boolean = false,
 ) {
     val user = uiState.userProfile
-    val cardBg = if (AppColors.background == Color.Black) Color(0xFF0C0C0C) else AppColors.surface
-    val cardBorder = if (AppColors.background == Color.Black) Color(0x33FFFFFF) else AppColors.border
     val text = AppColors.text
     val muted = AppColors.textMuted
-    val accent = AppColors.accent
-    val onAccent = AppColors.onAccent
     val uriHandler = LocalUriHandler.current
 
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         // ROW 1: Giant Profile Hero Card (Left) + 2x2 Bento Action Tiles (Right)
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            // Giant Profile Hero Card (Span 2x)
+            // Profile Hero Card (Clean Minimal Dark)
+            val heroShape = RoundedCornerShape(18.dp)
             Box(
                 modifier = Modifier
                     .weight(1.3f)
-                    .clip(RoundedCornerShape(26.dp))
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                if (AppColors.isDark) accent.copy(alpha = 0.22f) else accent.copy(alpha = 0.12f),
-                                cardBg,
-                            )
-                        )
-                    )
-                    .border(1.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(26.dp))
+                    .clip(heroShape)
+                    .background(Color(0xFF0C0C0E))
+                    .border(0.5.dp, Color(0x18FFFFFF), heroShape)
                     .padding(20.dp),
             ) {
                 Column {
@@ -8162,7 +8163,7 @@ private fun DesktopBentoDashboard(
                     ) {
                         com.r3ap3redit.anisurgex.ui.ProfileAvatar(
                             url = user?.effectiveAvatar,
-                            avatarSize = 72.dp,
+                            avatarSize = 64.dp,
                             frameUrl = user?.equippedFrameUrl,
                             frameCacheKey = user?.equippedFrameItemId,
                             showBundledTestFrame = false,
@@ -8173,9 +8174,9 @@ private fun DesktopBentoDashboard(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
                                     user?.displayName ?: user?.username ?: "Guest",
-                                    color = text,
-                                    fontSize = 20.sp,
-                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Color.White,
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.Bold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
@@ -8184,10 +8185,11 @@ private fun DesktopBentoDashboard(
                                     Box(
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(6.dp))
-                                            .background(Color(0xFFEAB308))
+                                            .background(Color(0xFFF59E0B).copy(alpha = 0.15f))
+                                            .border(0.5.dp, Color(0xFFF59E0B).copy(alpha = 0.40f), RoundedCornerShape(6.dp))
                                             .padding(horizontal = 6.dp, vertical = 2.dp),
                                     ) {
-                                        Text("PRO", color = Color.Black, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+                                        Text("PRO ✨", color = Color(0xFFF59E0B), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                     }
                                 }
                             }
@@ -8203,73 +8205,86 @@ private fun DesktopBentoDashboard(
                         IconButton(
                             onClick = onOpenAccount,
                             modifier = Modifier
-                                .size(40.dp)
+                                .size(36.dp)
                                 .clip(CircleShape)
-                                .background(AppColors.surfaceVariant),
+                                .background(Color(0xFF141418))
+                                .border(0.5.dp, Color(0x18FFFFFF), CircleShape),
                         ) {
-                            Icon(Icons.Default.Settings, contentDescription = "Edit Profile", tint = text, modifier = Modifier.size(20.dp))
+                            Icon(Icons.Default.Settings, contentDescription = "Edit Profile", tint = muted, modifier = Modifier.size(18.dp))
                         }
                     }
 
-                    Spacer(Modifier.height(18.dp))
+                    Spacer(Modifier.height(16.dp))
 
-                    // Stats Banner
+                    // Stats Banner (Clean Dark Pill)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(18.dp))
-                            .background(AppColors.surfaceVariant.copy(alpha = 0.5f))
-                            .border(0.5.dp, cardBorder, RoundedCornerShape(18.dp))
-                            .padding(vertical = 12.dp),
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color(0xFF141418))
+                            .border(0.5.dp, Color(0x14FFFFFF), RoundedCornerShape(12.dp))
+                            .padding(vertical = 10.dp),
                         horizontalArrangement = Arrangement.SpaceEvenly,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("Lvl ${user?.level ?: 1}", color = text, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
-                            Text("Rank Tier", color = muted, fontSize = 11.sp)
+                            Text("Lvl ${user?.level ?: 1}", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                            Text("Rank Tier", color = muted, fontSize = 10.5.sp)
                         }
-                        Box(Modifier.width(1.dp).height(24.dp).background(cardBorder))
+                        Box(Modifier.width(1.dp).height(20.dp).background(Color.White.copy(alpha = 0.08f)))
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("${user?.xp ?: 0}", color = text, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
-                            Text("Total XP", color = muted, fontSize = 11.sp)
+                            Text("${user?.xp ?: 0}", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                            Text("Total XP", color = muted, fontSize = 10.5.sp)
                         }
-                        Box(Modifier.width(1.dp).height(24.dp).background(cardBorder))
+                        Box(Modifier.width(1.dp).height(20.dp).background(Color.White.copy(alpha = 0.08f)))
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("${uiState.shopCoins} ฿", color = Color(0xFFFACC15), fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
-                            Text("Berries", color = muted, fontSize = 11.sp)
+                            Text("${uiState.shopCoins} ฿", color = Color(0xFFF59E0B), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                            Text("Berries", color = muted, fontSize = 10.5.sp)
                         }
                     }
 
                     Spacer(Modifier.height(14.dp))
 
-                    // Action Buttons Row (Edit | Frames | Perks)
+                    // Action Buttons Row (Clean Dark Pills)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Button(
-                            onClick = onOpenAccount,
-                            shape = CircleShape,
-                            colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = onAccent),
-                            modifier = Modifier.weight(1f).height(40.dp),
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(36.dp)
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(Color(0xFF1E1E24))
+                                .border(0.5.dp, Color(0x2EFFFFFF), RoundedCornerShape(999.dp))
+                                .clickable { onOpenAccount() },
+                            contentAlignment = Alignment.Center,
                         ) {
-                            Text("✏ Edit", fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
+                            Text("✏ Edit", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp)
                         }
-                        Button(
-                            onClick = { onTabSelect(SettingsTab.Shop) },
-                            shape = CircleShape,
-                            colors = ButtonDefaults.buttonColors(containerColor = AppColors.surfaceVariant, contentColor = text),
-                            modifier = Modifier.weight(1f).height(40.dp),
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(36.dp)
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(Color(0xFF141418))
+                                .border(0.5.dp, Color(0x18FFFFFF), RoundedCornerShape(999.dp))
+                                .clickable { onTabSelect(SettingsTab.Shop) },
+                            contentAlignment = Alignment.Center,
                         ) {
-                            Text("🛍 Frames", fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
+                            Text("🛍 Frames", color = muted, fontWeight = FontWeight.Medium, fontSize = 12.5.sp)
                         }
-                        Button(
-                            onClick = { onTabSelect(SettingsTab.Level) },
-                            shape = CircleShape,
-                            colors = ButtonDefaults.buttonColors(containerColor = AppColors.surfaceVariant, contentColor = text),
-                            modifier = Modifier.weight(1f).height(40.dp),
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(36.dp)
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(Color(0xFF141418))
+                                .border(0.5.dp, Color(0x18FFFFFF), RoundedCornerShape(999.dp))
+                                .clickable { onTabSelect(SettingsTab.Level) },
+                            contentAlignment = Alignment.Center,
                         ) {
-                            Text("★ Perks", fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
+                            Text("★ Perks", color = muted, fontWeight = FontWeight.Medium, fontSize = 12.5.sp)
                         }
                     }
                 }
@@ -8322,7 +8337,7 @@ private fun DesktopBentoDashboard(
         // ROW 2: App Settings Bento Row (4 Columns)
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             BentoNavCard(
                 title = "Servers",
@@ -8361,7 +8376,7 @@ private fun DesktopBentoDashboard(
         // ROW 3: Integration & System Bento Row (4 Columns)
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             BentoNavCard(
                 title = "Sync",
@@ -8400,7 +8415,7 @@ private fun DesktopBentoDashboard(
         // ROW 4: Security & Utility Bento Row (4 Columns)
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             BentoNavCard(
                 title = "Security",
@@ -8439,7 +8454,7 @@ private fun DesktopBentoDashboard(
         // ROW 5: Developer & Debug Tools (4 Columns)
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             BentoNavCard(
                 title = "Developer",
@@ -8452,80 +8467,67 @@ private fun DesktopBentoDashboard(
             Spacer(modifier = Modifier.weight(3f))
         }
 
-        // ROW 5b: Premium Card — full width
+        // ROW 5b: Premium Card — Clean Minimal Dark
         val isPremium = uiState.userProfile?.isPremium == true
         val premiumExpiry = uiState.userProfile?.premiumExpiresAt?.substringBefore("T")?.takeIf { it.isNotBlank() }
+        val premiumShape = RoundedCornerShape(16.dp)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(22.dp))
-                .background(
-                    if (isPremium) {
-                        Brush.linearGradient(listOf(Color(0xFFFBBF24), Color(0xFFD97706)))
-                    } else {
-                        Brush.linearGradient(listOf(Color(0xFFD97706).copy(alpha = 0.20f), Color(0xFFFBBF24).copy(alpha = 0.10f)))
-                    }
-                )
-                .border(
-                    1.dp,
-                    if (isPremium) Color(0xFFFBBF24).copy(alpha = 0.60f) else Color(0xFFFBBF24).copy(alpha = 0.35f),
-                    RoundedCornerShape(22.dp)
-                )
+                .clip(premiumShape)
+                .background(Color(0xFF0F0E09))
+                .border(0.5.dp, Color(0xFFF59E0B).copy(alpha = 0.35f), premiumShape)
                 .then(
                     if (!isPremium) Modifier.clickable(enabled = !uiState.isStartingPremiumCheckout) { onBuyPremium() }
                     else Modifier
                 )
-                .padding(20.dp),
+                .padding(18.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                // Icon
                 Box(
                     modifier = Modifier
-                        .size(48.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(
-                            if (isPremium) Color.Black.copy(alpha = 0.18f)
-                            else Color(0xFFFBBF24).copy(alpha = 0.20f)
-                        ),
+                        .size(42.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFFF59E0B).copy(alpha = 0.14f)),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (uiState.isStartingPremiumCheckout) {
                         CircularProgressIndicator(
-                            color = Color(0xFFFBBF24),
-                            modifier = Modifier.size(22.dp),
+                            color = Color(0xFFF59E0B),
+                            modifier = Modifier.size(20.dp),
                             strokeWidth = 2.dp,
                         )
                     } else {
                         Icon(
                             Icons.Default.WorkspacePremium,
                             contentDescription = null,
-                            tint = if (isPremium) Color.White else Color(0xFFFBBF24),
-                            modifier = Modifier.size(26.dp),
+                            tint = Color(0xFFF59E0B),
+                            modifier = Modifier.size(24.dp),
                         )
                     }
                 }
 
-                // Text block
                 Column(modifier = Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
                             if (isPremium) "Premium Active" else "Upgrade to Premium",
-                            color = if (isPremium) Color.White else text,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.ExtraBold,
+                            color = Color.White,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
                         )
                         if (isPremium) {
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(6.dp))
-                                    .background(Color.Black.copy(alpha = 0.22f))
-                                    .padding(horizontal = 7.dp, vertical = 2.dp),
+                                    .background(Color(0xFFF59E0B).copy(alpha = 0.15f))
+                                    .border(0.5.dp, Color(0xFFF59E0B).copy(alpha = 0.40f), RoundedCornerShape(6.dp))
+                                    .padding(horizontal = 6.dp, vertical = 2.dp),
                             ) {
-                                Text("PRO ✨", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+                                Text("PRO ✨", color = Color(0xFFF59E0B), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -8535,24 +8537,22 @@ private fun DesktopBentoDashboard(
                             isPremium -> "Downloads, animated profiles, chat perks & shop discounts enabled"
                             else -> "Unlock downloads, animated profiles, chat perks, shop discount & more"
                         },
-                        color = if (isPremium) Color.White.copy(alpha = 0.80f) else muted,
+                        color = muted,
                         fontSize = 12.sp,
-                        lineHeight = 16.sp,
-                        modifier = Modifier.padding(top = 3.dp),
+                        modifier = Modifier.padding(top = 2.dp),
                     )
                     if (!isPremium) {
                         Spacer(Modifier.height(8.dp))
-                        // Mini benefit pills
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             listOf("Downloads", "Chat", "Shop 10%", "Animated PFP").forEach { benefit ->
                                 Box(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(6.dp))
-                                        .background(Color(0xFFFBBF24).copy(alpha = 0.18f))
-                                        .border(0.5.dp, Color(0xFFFBBF24).copy(alpha = 0.40f), RoundedCornerShape(6.dp))
-                                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                                        .background(Color(0xFFF59E0B).copy(alpha = 0.10f))
+                                        .border(0.5.dp, Color(0xFFF59E0B).copy(alpha = 0.25f), RoundedCornerShape(6.dp))
+                                        .padding(horizontal = 7.dp, vertical = 2.5.dp),
                                 ) {
-                                    Text(benefit, color = Color(0xFFFBBF24), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    Text(benefit, color = Color(0xFFF59E0B), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
                                 }
                             }
                         }
@@ -8562,50 +8562,45 @@ private fun DesktopBentoDashboard(
                 if (!isPremium) {
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(Color(0xFFFBBF24))
-                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Color(0xFFF59E0B))
+                            .padding(horizontal = 16.dp, vertical = 9.dp),
                     ) {
-                        Text("Get Pro", color = Color.Black, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("Get Pro", color = Color.Black, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
         }
 
-        // ROW 6: Community & Support + Version Info + Logout / Donate
+        // ROW 6: Community & Support + Version Info + Logout / Donate (Clean Minimal Dark)
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             // Community & Support wide card (2.5 weight)
+            val supportShape = RoundedCornerShape(16.dp)
             Box(
                 modifier = Modifier
                     .weight(2.5f)
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(cardBg)
-                    .border(1.dp, cardBorder, RoundedCornerShape(20.dp))
-                    .padding(18.dp),
+                    .clip(supportShape)
+                    .background(Color(0xFF0C0C0E))
+                    .border(0.5.dp, Color(0x18FFFFFF), supportShape)
+                    .padding(16.dp),
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Column {
-                            Text(
-                                "Community & Support",
-                                color = text,
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Bold,
-                            )
-                            Text(
-                                "Official updates, feature requests & giveaways",
-                                color = muted,
-                                fontSize = 11.sp,
-                                modifier = Modifier.padding(top = 2.dp),
-                            )
-                        }
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column {
+                        Text(
+                            "Community & Support",
+                            color = Color.White,
+                            fontSize = 14.5.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            "Official updates, feature requests & giveaways",
+                            color = muted,
+                            fontSize = 11.sp,
+                            modifier = Modifier.padding(top = 2.dp),
+                        )
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -8615,11 +8610,11 @@ private fun DesktopBentoDashboard(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(Color(0xFF5865F2).copy(alpha = 0.18f))
-                                .border(1.dp, Color(0xFF5865F2).copy(alpha = 0.40f), RoundedCornerShape(14.dp))
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color(0xFF141418))
+                                .border(0.5.dp, Color(0xFF5865F2).copy(alpha = 0.35f), RoundedCornerShape(12.dp))
                                 .clickable { uriHandler.openUri(ANISURGE_DISCORD_URL) }
-                                .padding(12.dp),
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -8630,16 +8625,16 @@ private fun DesktopBentoDashboard(
                                     Image(
                                         painter = painterResource(Res.drawable.ic_discord),
                                         contentDescription = "Discord",
-                                        modifier = Modifier.size(18.dp),
+                                        modifier = Modifier.size(16.dp),
                                     )
                                     Spacer(Modifier.width(8.dp))
-                                    Text("Discord", color = text, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                    Text("Discord", color = Color.White, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
                                 }
                                 Icon(
                                     Icons.AutoMirrored.Filled.KeyboardArrowRight,
                                     contentDescription = null,
                                     tint = Color(0xFF5865F2),
-                                    modifier = Modifier.size(15.dp),
+                                    modifier = Modifier.size(14.dp),
                                 )
                             }
                         }
@@ -8647,11 +8642,11 @@ private fun DesktopBentoDashboard(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(Color(0xFF24A1DE).copy(alpha = 0.18f))
-                                .border(1.dp, Color(0xFF24A1DE).copy(alpha = 0.40f), RoundedCornerShape(14.dp))
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color(0xFF141418))
+                                .border(0.5.dp, Color(0xFF24A1DE).copy(alpha = 0.35f), RoundedCornerShape(12.dp))
                                 .clickable { uriHandler.openUri(ANISURGE_TELEGRAM_URL) }
-                                .padding(12.dp),
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -8662,16 +8657,16 @@ private fun DesktopBentoDashboard(
                                     Image(
                                         painter = painterResource(Res.drawable.ic_telegram),
                                         contentDescription = "Telegram",
-                                        modifier = Modifier.size(18.dp),
+                                        modifier = Modifier.size(16.dp),
                                     )
                                     Spacer(Modifier.width(8.dp))
-                                    Text("Telegram", color = text, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                    Text("Telegram", color = Color.White, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
                                 }
                                 Icon(
                                     Icons.AutoMirrored.Filled.KeyboardArrowRight,
                                     contentDescription = null,
                                     tint = Color(0xFF24A1DE),
-                                    modifier = Modifier.size(15.dp),
+                                    modifier = Modifier.size(14.dp),
                                 )
                             }
                         }
@@ -8680,89 +8675,88 @@ private fun DesktopBentoDashboard(
             }
 
             // Version / App info card
+            val versionShape = RoundedCornerShape(16.dp)
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(cardBg)
-                    .border(1.dp, cardBorder, RoundedCornerShape(20.dp))
-                    .padding(18.dp),
+                    .clip(versionShape)
+                    .background(Color(0xFF0C0C0E))
+                    .border(0.5.dp, Color(0x18FFFFFF), versionShape)
+                    .padding(16.dp),
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Box(
                         modifier = Modifier
-                            .size(36.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(AppColors.accent.copy(alpha = 0.16f)),
+                            .size(32.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(Color(0xFFF59E0B).copy(alpha = 0.12f)),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
                             Icons.Default.Info,
                             contentDescription = null,
-                            tint = AppColors.accent,
-                            modifier = Modifier.size(18.dp),
+                            tint = Color(0xFFF59E0B),
+                            modifier = Modifier.size(16.dp),
                         )
                     }
                     Text(
                         "Anisurge v$AppVersion",
-                        color = text,
-                        fontSize = 13.sp,
+                        color = Color.White,
+                        fontSize = 12.5.sp,
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
-                        "Build #$AppBuildNumber · ${PlatformName.replaceFirstChar { it.uppercase() }}" ,
+                        "Build #$AppBuildNumber · ${PlatformName.replaceFirstChar { it.uppercase() }}",
                         color = muted,
-                        fontSize = 11.sp,
+                        fontSize = 10.5.sp,
                     )
                 }
             }
 
             // Donate card
+            val donateShape = RoundedCornerShape(16.dp)
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(Color(0xFFE91E63).copy(alpha = 0.22f), cardBg)
-                        )
-                    )
-                    .border(1.dp, Color(0xFFE91E63).copy(alpha = 0.35f), RoundedCornerShape(20.dp))
+                    .clip(donateShape)
+                    .background(Color(0xFF0C0C0E))
+                    .border(0.5.dp, Color(0x18FFFFFF), donateShape)
                     .clickable { uriHandler.openUri("https://anisurge.lol/donate") }
-                    .padding(18.dp),
+                    .padding(16.dp),
             ) {
                 Column(
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(36.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(Color(0xFFE91E63).copy(alpha = 0.18f)),
+                            .size(32.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(Color(0xFFFF4081).copy(alpha = 0.12f)),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
                             Icons.Default.Favorite,
                             contentDescription = null,
-                            tint = Color(0xFFE91E63),
-                            modifier = Modifier.size(18.dp),
+                            tint = Color(0xFFFF4081),
+                            modifier = Modifier.size(16.dp),
                         )
                     }
-                    Text("Donate", color = text, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                    Text("Support Mizuki", color = muted, fontSize = 11.sp)
+                    Text("Donate", color = Color.White, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                    Text("Support Mizuki", color = muted, fontSize = 10.5.sp)
                 }
             }
         }
 
         // Logout row
+        val logoutShape = RoundedCornerShape(14.dp)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(Color(0xFFE50914).copy(alpha = 0.09f))
-                .border(1.dp, Color(0xFFE50914).copy(alpha = 0.22f), RoundedCornerShape(16.dp))
+                .clip(logoutShape)
+                .background(Color(0xFF140809))
+                .border(0.5.dp, Color(0xFFFF3B30).copy(alpha = 0.25f), logoutShape)
                 .clickable(enabled = !isLoggingOut) { onLogout() }
-                .padding(16.dp),
+                .padding(14.dp),
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -8770,28 +8764,28 @@ private fun DesktopBentoDashboard(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(34.dp)
-                        .clip(RoundedCornerShape(9.dp))
-                        .background(Color(0xFFE50914).copy(alpha = 0.18f)),
+                        .size(30.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Color(0xFFFF3B30).copy(alpha = 0.12f)),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (isLoggingOut) {
                         CircularProgressIndicator(
-                            color = Color(0xFFE50914),
-                            modifier = Modifier.size(16.dp),
+                            color = Color(0xFFFF3B30),
+                            modifier = Modifier.size(14.dp),
                             strokeWidth = 2.dp,
                         )
                     } else {
                         Icon(
                             Icons.AutoMirrored.Filled.ExitToApp,
                             contentDescription = null,
-                            tint = Color(0xFFE50914),
-                            modifier = Modifier.size(18.dp),
+                            tint = Color(0xFFFF3B30),
+                            modifier = Modifier.size(16.dp),
                         )
                     }
                 }
                 Column {
-                    Text("Logout", color = Color(0xFFE50914), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text("Logout", color = Color(0xFFFF3B30), fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
                     Text("Sign out of your account", color = muted, fontSize = 11.sp)
                 }
             }
