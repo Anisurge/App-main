@@ -3,6 +3,7 @@ package com.r3ap3redit.anisurgex.data.services
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.longPreferencesKey
@@ -15,6 +16,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlin.math.roundToInt
 import com.r3ap3redit.anisurgex.data.models.LayoutConfig
 import com.r3ap3redit.anisurgex.data.models.AiChatUiMessage
 import com.r3ap3redit.anisurgex.platform.randomInstallUuid
@@ -64,6 +66,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         /** When true: search uses include_adult=true; adult titles unlock hentai-named stream servers. */
         val INCLUDE_HENTAI_KEY = booleanPreferencesKey("include_hentai")
         val VIDEO_SCALE_MODE_KEY = stringPreferencesKey("video_scale_mode")
+        val DEFAULT_PLAYBACK_SPEED_KEY = doublePreferencesKey("default_playback_speed")
         val THEME_ID_KEY = stringPreferencesKey("theme_id")
         val UI_STYLE_KEY = stringPreferencesKey("ui_style")
         val LEGACY_SCHEDULE_UI_KEY = booleanPreferencesKey("legacy_schedule_ui")
@@ -187,6 +190,9 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
     val videoScaleModeFlow: Flow<String> = prefsData.map { preferences ->
         preferences[VIDEO_SCALE_MODE_KEY]?.takeIf { it == "Fit" || it == "Zoom" || it == "Stretch" } ?: "Fit"
     }
+    val defaultPlaybackSpeedFlow: Flow<Double> = prefsData.map { preferences ->
+        preferences[DEFAULT_PLAYBACK_SPEED_KEY]?.coerceIn(0.25, 4.0) ?: 1.0
+    }.distinctUntilChanged()
     val playerEnhancementsFlow: Flow<PlayerEnhancementSettings> = prefsData.map { preferences ->
         preferences[PLAYER_ENHANCEMENTS_KEY]
             ?.let { raw ->
@@ -588,6 +594,13 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
                 "Stretch" -> "Stretch"
                 else -> "Fit"
             }
+        }
+    }
+
+    suspend fun setDefaultPlaybackSpeed(speed: Double) {
+        val clamped = ((speed * 100.0).roundToInt() / 100.0).coerceIn(0.25, 4.0)
+        dataStore.edit {
+            it[DEFAULT_PLAYBACK_SPEED_KEY] = clamped
         }
     }
 

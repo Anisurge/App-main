@@ -22,6 +22,7 @@ import androidx.compose.material.icons.automirrored.filled.Comment
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material3.*
+import kotlin.math.roundToInt
 import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -3446,7 +3447,9 @@ fun WatchVideoPlayer(
                 mediaKey = "${uiState.animeId}:${uiState.currentEpisodeNumber}:webview",
                 startPosition = uiState.savedWatchPosition,
                 autoPlay = uiState.autoPlay,
-                speed = if (uiState.isBoostSpeedActive) 2.0 else uiState.playbackSpeed,
+                speed = if (uiState.isBoostSpeedActive) {
+                    if (uiState.playbackSpeed >= 2.0) (uiState.playbackSpeed + 1.0).coerceAtMost(4.0) else 2.0
+                } else uiState.playbackSpeed,
             )
 
             LaunchedEffect(uiState.currentEpisodeNumber, embedUrl) {
@@ -3844,7 +3847,9 @@ fun WatchVideoPlayer(
                 embeddedFonts = useEmbeddedFonts,
                 showControls = useOsc,
                 autoPlay = uiState.autoPlay,
-                speed = if (uiState.isBoostSpeedActive) 2.0 else uiState.playbackSpeed,
+                speed = if (uiState.isBoostSpeedActive) {
+                    if (uiState.playbackSpeed >= 2.0) (uiState.playbackSpeed + 1.0).coerceAtMost(4.0) else 2.0
+                } else uiState.playbackSpeed,
                 subtitleSize = uiState.subtitleSize,
                 headers = streamHeaders,
                 enhancements = uiState.playerEnhancements,
@@ -4367,8 +4372,13 @@ fun WatchVideoPlayer(
             }
 
             LaunchedEffect(uiState.playbackSpeed, uiState.isBoostSpeedActive) {
-                playerState.playbackSpeed = if (uiState.isBoostSpeedActive) 2.0 else uiState.playbackSpeed
-                playerState.indicatorText = if (uiState.isBoostSpeedActive) "2x" else null
+                val effectiveSpeed = if (uiState.isBoostSpeedActive) {
+                    if (uiState.playbackSpeed >= 2.0) (uiState.playbackSpeed + 1.0).coerceAtMost(4.0) else 2.0
+                } else {
+                    uiState.playbackSpeed
+                }
+                playerState.playbackSpeed = effectiveSpeed
+                playerState.indicatorText = if (uiState.isBoostSpeedActive) "${effectiveSpeed}x" else null
             }
 
             LaunchedEffect(uiState.videoScaleMode) {
@@ -4846,6 +4856,28 @@ fun WatchVideoPlayer(
                                     } else {
                                         false
                                     }
+                                }
+
+                                Key.LeftBracket -> {
+                                    val current = uiState.playbackSpeed
+                                    val next = (((current - 0.1) * 100.0).roundToInt() / 100.0).coerceIn(0.25, 4.0)
+                                    viewModel.setSpeed(next)
+                                    playerState.indicatorText = "${next}x"
+                                    true
+                                }
+
+                                Key.RightBracket -> {
+                                    val current = uiState.playbackSpeed
+                                    val next = (((current + 0.1) * 100.0).roundToInt() / 100.0).coerceIn(0.25, 4.0)
+                                    viewModel.setSpeed(next)
+                                    playerState.indicatorText = "${next}x"
+                                    true
+                                }
+
+                                Key.Backslash -> {
+                                    viewModel.setSpeed(1.0)
+                                    playerState.indicatorText = "1.0x"
+                                    true
                                 }
 
                                 Key.C -> {

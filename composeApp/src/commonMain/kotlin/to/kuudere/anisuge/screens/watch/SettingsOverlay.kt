@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -61,6 +62,8 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 enum class SettingsMenuPage {
     MAIN, MORE, SERVER, QUALITY, AUDIO, SUBTITLES, SPEED, SCALE, WATCHLIST, AUTOPLAY,
@@ -446,25 +449,15 @@ fun SettingsOverlay(
                     }
 
                     SettingsMenuPage.SPEED -> {
-                        val speeds = listOf(0.5, 0.75, 1.0, 1.25, 1.5, 2.0)
                         Column(modifier = Modifier.fillMaxSize()) {
-                            SubMenuHeader(
-                                "Playback speed",
+                            PlaybackSpeedSettingsPage(
+                                currentSpeed = uiState.playbackSpeed,
+                                onSpeedSelected = onSpeedSelected,
                                 onBack = { currentPage = SettingsMenuPage.MAIN },
                                 onClose = onDismiss,
                                 backFocusRequester = headerBackFocus,
+                                firstFocusRequester = pageFirstFocus,
                             )
-                            LazyColumn(modifier = settingsPageBody()) {
-                                items(speeds) { speed ->
-                                    val titleStr = if (speed == 1.0) "Normal" else "${speed}x"
-                                    SubMenuItem(
-                                        title = titleStr,
-                                        isSelected = speed == uiState.playbackSpeed,
-                                        focusRequester = if (speed == speeds.first()) pageFirstFocus else null,
-                                        onClick = { onSpeedSelected(speed); onDismiss() }
-                                    )
-                                }
-                            }
                         }
                     }
 
@@ -1520,7 +1513,7 @@ private fun MizukiDesktopSettingsMainPage(
                 SettingsMenuItem(
                     icon = { Icon(getGaugeIcon(), null, tint = SettingsIcon, modifier = Modifier.size(17.dp)) },
                     title = "Speed",
-                    subtitle = if (uiState.playbackSpeed == 1.0) "1x" else "${uiState.playbackSpeed}x",
+                    subtitle = formatPlaybackSpeedLabel(uiState.playbackSpeed),
                     onClick = { onNavigate(SettingsMenuPage.SPEED) },
                 )
                 SettingsMenuItem(
@@ -1741,7 +1734,7 @@ private fun MizukiSettingsMainPage(
         SettingsMenuItem(
             icon = { Icon(getGaugeIcon(), null, tint = SettingsIcon, modifier = Modifier.size(20.dp)) },
             title = "Speed",
-            subtitle = if (uiState.playbackSpeed == 1.0) "1×" else "${uiState.playbackSpeed}×",
+            subtitle = formatPlaybackSpeedLabel(uiState.playbackSpeed),
             onClick = { onNavigate(SettingsMenuPage.SPEED) },
         )
 
@@ -2095,6 +2088,331 @@ private fun SettingsMenuItem(
                 tint = SettingsSecondary.copy(alpha = 0.7f),
                 modifier = Modifier.size(if (isDesktop) 16.dp else 18.dp)
             )
+        }
+    }
+}
+
+private fun formatPlaybackSpeedLabel(speed: Double): String {
+    val rounded = (speed * 100.0).roundToInt() / 100.0
+    return if (abs(rounded - 1.0) < 0.001) "1.0x (Normal)"
+    else if (rounded % 1.0 == 0.0) "${rounded.toInt()}.0x"
+    else "${rounded}x"
+}
+
+@Composable
+private fun ColumnScope.PlaybackSpeedSettingsPage(
+    currentSpeed: Double,
+    onSpeedSelected: (Double) -> Unit,
+    onBack: () -> Unit,
+    onClose: () -> Unit,
+    backFocusRequester: FocusRequester? = null,
+    firstFocusRequester: FocusRequester? = null,
+) {
+    val isTv = isAndroidTvPlatform
+
+    SubMenuHeader(
+        title = "Playback speed",
+        onBack = onBack,
+        onClose = onClose,
+        backFocusRequester = backFocusRequester,
+    )
+
+    LazyColumn(modifier = settingsPageBody()) {
+        item {
+            // MX Player Style Custom Speed Hero Card
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 6.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Color(0xFF13151F))
+                    .border(0.5.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(16.dp))
+                    .padding(16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                // Top status bar with dynamic badges & Reset button
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    val (statusText, statusBg, statusFg) = when {
+                        abs(currentSpeed - 1.0) < 0.01 -> Triple("NORMAL", Color(0xFF22C55E).copy(alpha = 0.15f), Color(0xFF22C55E))
+                        currentSpeed < 1.0 -> Triple("SLOW MOTION", Color(0xFF0EA5E9).copy(alpha = 0.15f), Color(0xFF38BDF8))
+                        currentSpeed in 1.01..2.0 -> Triple("FAST", Color(0xFFF59E0B).copy(alpha = 0.15f), Color(0xFFF59E0B))
+                        currentSpeed in 2.01..2.99 -> Triple("DOUBLE SPEED", Color(0xFFF59E0B).copy(alpha = 0.20f), Color(0xFFFBBF24))
+                        else -> Triple("3X+ REWATCH SPEED", Color(0xFFEF4444).copy(alpha = 0.20f), Color(0xFFF87171))
+                    }
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(statusBg)
+                            .border(0.5.dp, statusFg.copy(alpha = 0.35f), RoundedCornerShape(6.dp))
+                            .padding(horizontal = 8.dp, vertical = 3.dp)
+                    ) {
+                        Text(
+                            statusText,
+                            color = statusFg,
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.5.sp,
+                        )
+                    }
+
+                    if (abs(currentSpeed - 1.0) >= 0.01) {
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(Color.White.copy(alpha = 0.10f))
+                                .clickable { onSpeedSelected(1.0) }
+                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Icon(
+                                Icons.Default.Refresh,
+                                contentDescription = "Reset",
+                                tint = Color.White.copy(alpha = 0.9f),
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Text(
+                                "Reset 1.0x",
+                                color = Color.White.copy(alpha = 0.9f),
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(14.dp))
+
+                // Giant Speed Display
+                val displaySpeedStr = if (abs(currentSpeed - currentSpeed.toInt().toDouble()) < 0.001) {
+                    "${currentSpeed.toInt()}.0x"
+                } else {
+                    "${((currentSpeed * 100.0).roundToInt() / 100.0)}x"
+                }
+
+                Text(
+                    text = displaySpeedStr,
+                    color = Color.White,
+                    fontSize = 38.sp,
+                    fontWeight = FontWeight.Black,
+                    letterSpacing = (-0.5).sp,
+                )
+
+                Spacer(Modifier.height(14.dp))
+
+                // Stepper & Slider Row (MX Player layout)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    // [-] 0.05x Stepper
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.12f))
+                            .clickable {
+                                val next = ((currentSpeed - 0.05) * 100.0).roundToInt() / 100.0
+                                onSpeedSelected(next.coerceIn(0.25, 4.0))
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            Icons.Default.Remove,
+                            contentDescription = "Decrease speed",
+                            tint = Color.White,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+
+                    // Continuous Custom Slider
+                    Box(modifier = Modifier.weight(1f)) {
+                        if (!isTv) {
+                            Slider(
+                                value = currentSpeed.toFloat().coerceIn(0.25f, 4.00f),
+                                onValueChange = { raw ->
+                                    val stepped = ((raw * 20.0).roundToInt() / 20.0).coerceIn(0.25, 4.0)
+                                    onSpeedSelected(stepped)
+                                },
+                                valueRange = 0.25f..4.00f,
+                                colors = SliderDefaults.colors(
+                                    thumbColor = Color.White,
+                                    activeTrackColor = Color(0xFFF59E0B),
+                                    inactiveTrackColor = Color.White.copy(alpha = 0.18f)
+                                ),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        } else {
+                            Box(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .onPreviewKeyEvent { event ->
+                                        if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                                        when (event.key) {
+                                            Key.DirectionLeft -> {
+                                                val next = ((currentSpeed - 0.1) * 10.0).roundToInt() / 10.0
+                                                onSpeedSelected(next.coerceIn(0.25, 4.0))
+                                                true
+                                            }
+                                            Key.DirectionRight -> {
+                                                val next = ((currentSpeed + 0.1) * 10.0).roundToInt() / 10.0
+                                                onSpeedSelected(next.coerceIn(0.25, 4.0))
+                                                true
+                                            }
+                                            else -> false
+                                        }
+                                    }
+                                    .tvFocusableClick(
+                                        shape = RoundedCornerShape(SettingsRowRadius),
+                                        focusRequester = firstFocusRequester,
+                                        scaleOnFocus = 1.02f,
+                                        onClick = {},
+                                    )
+                                    .padding(vertical = 8.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    "Speed: $displaySpeedStr  ·  ← →",
+                                    color = SettingsSecondary,
+                                    fontSize = 13.sp,
+                                )
+                            }
+                        }
+                    }
+
+                    // [+] 0.05x Stepper
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.12f))
+                            .clickable {
+                                val next = ((currentSpeed + 0.05) * 100.0).roundToInt() / 100.0
+                                onSpeedSelected(next.coerceIn(0.25, 4.0))
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            Icons.Default.Add,
+                            contentDescription = "Increase speed",
+                            tint = Color.White,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+
+                // Slider Scale Ticks
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 4.dp, vertical = 2.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    listOf("0.25x", "1.0x", "2.0x", "3.0x", "4.0x").forEach { tick ->
+                        Text(
+                            text = tick,
+                            color = Color.White.copy(alpha = 0.45f),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
+                }
+            }
+        }
+
+        item {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+            ) {
+                Text(
+                    "PRESET SPEEDS",
+                    color = Color.White.copy(alpha = 0.5f),
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.8.sp,
+                    modifier = Modifier.padding(start = 4.dp, bottom = 10.dp)
+                )
+
+                val presets = listOf(
+                    0.25, 0.5, 0.75, 1.0,
+                    1.25, 1.5, 1.75, 2.0,
+                    2.25, 2.5, 3.0, 4.0
+                )
+
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    presets.chunked(4).forEach { rowSpeeds ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            rowSpeeds.forEach { speed ->
+                                val isSelected = abs(currentSpeed - speed) < 0.02
+                                val label = if (speed == 1.0) "1.0x" else "${speed}x"
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(
+                                            if (isSelected) Color(0xFFF59E0B)
+                                            else Color.White.copy(alpha = 0.08f)
+                                        )
+                                        .border(
+                                            width = 0.5.dp,
+                                            color = if (isSelected) Color(0xFFF59E0B) else Color.White.copy(alpha = 0.12f),
+                                            shape = RoundedCornerShape(10.dp)
+                                        )
+                                        .clickable { onSpeedSelected(speed) }
+                                        .padding(vertical = 10.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = label,
+                                        color = if (isSelected) Color.Black else Color.White,
+                                        fontSize = 12.sp,
+                                        fontWeight = if (isSelected) FontWeight.Black else FontWeight.SemiBold,
+                                        maxLines = 1,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        item {
+            Spacer(Modifier.height(10.dp))
+            Button(
+                onClick = onClose,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color.White.copy(alpha = 0.14f),
+                    contentColor = Color.White
+                ),
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(0.5.dp, Color.White.copy(alpha = 0.20f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 6.dp)
+                    .height(44.dp),
+                contentPadding = PaddingValues(0.dp)
+            ) {
+                Text(
+                    "Done",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            Spacer(Modifier.height(16.dp))
         }
     }
 }

@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.coroutines.coroutineContext
+import kotlin.math.roundToInt
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -261,6 +262,7 @@ class WatchViewModel(
         viewModelScope.launch { settingsStore.syncPercentageFlow.collect { v -> _uiState.update { it.copy(syncPercentage = v) } } }
         viewModelScope.launch { settingsStore.subtitleSizeFlow.collect { v -> _uiState.update { it.copy(subtitleSize = v) } } }
         viewModelScope.launch { settingsStore.videoScaleModeFlow.collect { v -> _uiState.update { it.copy(videoScaleMode = v) } } }
+        viewModelScope.launch { settingsStore.defaultPlaybackSpeedFlow.collect { v -> _uiState.update { it.copy(playbackSpeed = v) } } }
         viewModelScope.launch {
             settingsStore.playerEnhancementsFlow.collect { value ->
                 if (!hasSessionEnhancementOverride) {
@@ -2446,7 +2448,9 @@ class WatchViewModel(
     }
 
     fun setSpeed(speed: Double) {
-        _uiState.update { it.copy(playbackSpeed = speed, isBoostSpeedActive = false) }
+        val clamped = ((speed * 100.0).roundToInt() / 100.0).coerceIn(0.25, 4.0)
+        _uiState.update { it.copy(playbackSpeed = clamped, isBoostSpeedActive = false) }
+        viewModelScope.launch { settingsStore.setDefaultPlaybackSpeed(clamped) }
     }
 
     fun setVideoScaleMode(mode: String) {
