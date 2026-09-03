@@ -449,16 +449,16 @@ fun HomeScreen(
                     }
 
                     if (!showDesktopLiveChat) {
-                        // Soft Bottom Gradient Scrim so content glides smoothly behind dock
+                        // Subtle Bottom Gradient Scrim so content glides smoothly behind dock while preserving liquid glass refraction
                         Box(
                             Modifier
                                 .align(Alignment.BottomCenter)
                                 .fillMaxWidth()
-                                .height(110.dp)
+                                .height(100.dp)
                                 .background(
                                     Brush.verticalGradient(
                                         0f to Color.Transparent,
-                                        1f to AppColors.background.copy(alpha = 0.88f),
+                                        1f to AppColors.background.copy(alpha = 0.40f),
                                     )
                                 )
                         )
@@ -487,6 +487,7 @@ fun HomeScreen(
                                 onW2gClick = onW2gClick,
                                 chatUnreadCount = chatUnreadCount,
                                 announcementUnreadCount = announcementUnreadCount,
+                                hazeState = hazeState,
                                 onLogout = { showLogoutConfirm = true },
                             )
                         }
@@ -3876,6 +3877,7 @@ private fun AnisugSidebar(
     onW2gClick: () -> Unit = {},
     chatUnreadCount: Int = 0,
     announcementUnreadCount: Int = 0,
+    hazeState: HazeState? = null,
     onLogout: () -> Unit,
 ) {
     val strings = LocalAppStrings.current
@@ -3975,7 +3977,7 @@ private fun AnisugSidebar(
                     Icon(
                         entry.icon,
                         contentDescription = entry.label,
-                        tint = if (entry.selected) Color.Black else AppColors.text.copy(alpha = 0.72f),
+                        tint = if (entry.selected) Color.White else Color.White.copy(alpha = 0.72f),
                         modifier = Modifier.size(iconSize),
                     )
                 }
@@ -3986,12 +3988,13 @@ private fun AnisugSidebar(
                 key = "donate",
                 label = "Donate",
                 onClick = { uriHandler.openUri("https://anisurge.lol/donate") },
-                tint = Color(0xFFE91E63),
+                tint = Color(0xFFFF4081),
+                isDividerBefore = true,
             ) { iconSize ->
                 Icon(
                     Icons.Default.Favorite,
                     contentDescription = "Donate",
-                    tint = Color(0xFFE91E63),
+                    tint = Color(0xFFFF4081),
                     modifier = Modifier.size(iconSize),
                 )
             }
@@ -4001,11 +4004,11 @@ private fun AnisugSidebar(
                 key = "logout",
                 label = strings.logout,
                 onClick = { if (!isLoggingOut) onLogout() },
-                tint = Color(0xFFE50914),
+                tint = Color(0xFFFF3B30),
             ) { iconSize ->
                 if (isLoggingOut) {
                     CircularProgressIndicator(
-                        color = Color(0xFFE50914),
+                        color = Color(0xFFFF3B30),
                         strokeWidth = 2.dp,
                         modifier = Modifier.size(iconSize),
                     )
@@ -4013,7 +4016,7 @@ private fun AnisugSidebar(
                     Icon(
                         Icons.AutoMirrored.Filled.ExitToApp,
                         contentDescription = strings.logout,
-                        tint = Color(0xFFE50914),
+                        tint = Color(0xFFFF3B30),
                         modifier = Modifier.size(iconSize),
                     )
                 }
@@ -4027,7 +4030,10 @@ private fun AnisugSidebar(
             .padding(bottom = 6.dp),
         contentAlignment = Alignment.Center,
     ) {
-        FloatingDock(items = dockItems)
+        FloatingDock(
+            items = dockItems,
+            hazeState = hazeState,
+        )
     }
 }
 

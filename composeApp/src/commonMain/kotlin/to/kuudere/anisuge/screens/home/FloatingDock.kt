@@ -16,19 +16,11 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,8 +32,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.ui.tvFocusableClick
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.HazeTint
+import dev.chrisbanes.haze.hazeEffect
+import kotlin.math.abs
 
 /**
  * One slot in the [FloatingDock].
@@ -54,54 +50,142 @@ data class FloatingDockItem(
     val badgeCount: Int = 0,
     val badgeColor: Color = Color(0xFFE50914),
     val tint: Color? = null,
+    val isDividerBefore: Boolean = false,
     val content: @Composable (iconSize: Dp) -> Unit,
 )
 
 /**
- * Ultra-clean Apple macOS styled floating glass dock.
- * Frosted glass background, smooth non-overlapping hover lift physics,
- * and high-contrast active pill indicator.
+ * Apple VisionOS & macOS Liquid Glass floating dock.
+ * Features:
+ * - Real-time frosted Haze glass blur over background content.
+ * - Multi-stop translucent smoked obsidian glass with dual-layer specular rim reflections.
+ * - Classic macOS parabolic magnification wave / fisheye proximity physics on hover.
+ * - Luminous frosted liquid lens selection with glowing amber liquid capsule indicator.
+ * - Frosted glass vertical separators and VisionOS liquid capsule tooltips.
  */
 @Composable
 fun FloatingDock(
     items: List<FloatingDockItem>,
     modifier: Modifier = Modifier,
-    baseSize: Dp = 38.dp,
-    spacing: Dp = 5.dp,
+    hazeState: HazeState? = null,
+    baseSize: Dp = 40.dp,
+    spacing: Dp = 4.dp,
 ) {
+    val dockShape = RoundedCornerShape(999.dp)
+    var hoveredIndex by remember { mutableStateOf<Int?>(null) }
+
     Box(
         modifier = modifier
+            // Outer ambient & drop shadow
             .shadow(
-                elevation = 20.dp,
-                shape = RoundedCornerShape(999.dp),
-                spotColor = Color.Black.copy(alpha = 0.50f),
-                ambientColor = Color.Black.copy(alpha = 0.35f),
+                elevation = 30.dp,
+                shape = dockShape,
+                spotColor = Color.Black.copy(alpha = 0.70f),
+                ambientColor = Color.Black.copy(alpha = 0.45f),
             )
-            .clip(RoundedCornerShape(999.dp))
-            .background(Color(0xE614141E))
+            .clip(dockShape)
+            // Real-time Haze glass blur if available
+            .then(
+                if (hazeState != null) {
+                    Modifier.hazeEffect(
+                        state = hazeState,
+                        style = HazeStyle(
+                            tints = listOf(
+                                HazeTint(Color(0xFF1E2235).copy(alpha = 0.42f)),
+                                HazeTint(Color.White.copy(alpha = 0.08f)),
+                            ),
+                            blurRadius = 32.dp,
+                            noiseFactor = 0.02f,
+                        )
+                    )
+                } else Modifier
+            )
+            // Multi-stop liquid smoked obsidian glass
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        Color(0x8C252A3C), // Frosted top refraction catch-light
+                        Color(0x9E121420), // Smoked translucent core
+                        Color(0xB8090B12), // Deep obsidian base
+                    )
+                )
+            )
+            // Dual-layer specular edge: crisp top catch-light to delicate bottom bounce
             .border(
                 BorderStroke(
-                    0.75.dp,
-                    Brush.linearGradient(
+                    0.9.dp,
+                    Brush.verticalGradient(
                         listOf(
-                            Color.White.copy(alpha = 0.22f),
+                            Color.White.copy(alpha = 0.50f), // Crisp top reflection
+                            Color.White.copy(alpha = 0.18f),
                             Color.White.copy(alpha = 0.06f),
+                            Color.White.copy(alpha = 0.24f), // Bottom bounce reflection
                         )
                     )
                 ),
-                RoundedCornerShape(999.dp),
+                dockShape,
             )
-            .padding(horizontal = 8.dp, vertical = 6.dp),
+            .padding(horizontal = 9.dp, vertical = 5.dp),
         contentAlignment = Alignment.Center,
     ) {
+        // Inner top gloss catch-light sheen
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .clip(dockShape)
+                .background(
+                    Brush.verticalGradient(
+                        0.0f to Color.White.copy(alpha = 0.12f),
+                        0.4f to Color.White.copy(alpha = 0.02f),
+                        1.0f to Color.Transparent,
+                    )
+                )
+        )
+
         Row(
             horizontalArrangement = Arrangement.spacedBy(spacing),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            items.forEach { item ->
+            items.forEachIndexed { index, item ->
+                if (item.isDividerBefore) {
+                    Box(
+                        modifier = Modifier
+                            .padding(horizontal = 4.dp)
+                            .width(1.dp)
+                            .height(20.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.18f))
+                    )
+                }
+
+                // Apple macOS Parabolic Fisheye Magnification Physics
+                val distance = if (hoveredIndex != null) abs(index - hoveredIndex!!) else 999
+                val targetScale = when (distance) {
+                    0 -> 1.28f
+                    1 -> 1.14f
+                    2 -> 1.05f
+                    else -> 1.00f
+                }
+                val targetLift = when (distance) {
+                    0 -> (-5.5).dp
+                    1 -> (-2.5).dp
+                    2 -> (-0.8).dp
+                    else -> 0.dp
+                }
+
                 DockSlot(
                     item = item,
                     baseSize = baseSize,
+                    isDirectlyHovered = hoveredIndex == index,
+                    targetScale = targetScale,
+                    targetLift = targetLift,
+                    onHoverChange = { isHovered ->
+                        if (isHovered) {
+                            hoveredIndex = index
+                        } else if (hoveredIndex == index) {
+                            hoveredIndex = null
+                        }
+                    },
                 )
             }
         }
@@ -112,83 +196,157 @@ fun FloatingDock(
 private fun DockSlot(
     item: FloatingDockItem,
     baseSize: Dp,
+    isDirectlyHovered: Boolean,
+    targetScale: Float,
+    targetLift: Dp,
+    onHoverChange: (Boolean) -> Unit,
 ) {
     val inter = remember { MutableInteractionSource() }
     val hovered by inter.collectIsHoveredAsState()
 
-    // Smooth subtle hover lift & icon scale without expanding slot bounds
+    LaunchedEffect(hovered) {
+        onHoverChange(hovered)
+    }
+
+    // Apple spring physics for parabolic wave & lift
     val iconLift by animateDpAsState(
-        targetValue = if (hovered && !item.selected) (-3).dp else 0.dp,
-        animationSpec = spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
-        label = "dock_icon_lift",
+        targetValue = targetLift,
+        animationSpec = spring(dampingRatio = 0.68f, stiffness = Spring.StiffnessLow),
+        label = "dock_lift",
     )
     val iconScale by animateFloatAsState(
-        targetValue = if (hovered) 1.14f else 1f,
-        animationSpec = spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
-        label = "dock_icon_scale",
+        targetValue = targetScale,
+        animationSpec = spring(dampingRatio = 0.68f, stiffness = Spring.StiffnessLow),
+        label = "dock_scale",
     )
 
+    // Liquid Glass lens styling:
+    // - Selected: Frosted translucent liquid glass lens with bright specular highlight
+    // - Directly Hovered: Soft ambient glass hover glow
+    // - Tinted (Donate/Logout): Gentle color wash on hover only
     val slotBg = when {
-        item.selected -> Color.White
-        item.tint != null -> item.tint.copy(alpha = if (hovered) 0.22f else 0.12f)
-        hovered -> Color.White.copy(alpha = 0.14f)
-        else -> Color.Transparent
+        item.selected -> Brush.verticalGradient(
+            listOf(
+                Color.White.copy(alpha = 0.24f),
+                Color.White.copy(alpha = 0.12f),
+            )
+        )
+        isDirectlyHovered && item.tint != null -> Brush.radialGradient(
+            listOf(
+                item.tint.copy(alpha = 0.22f),
+                item.tint.copy(alpha = 0.08f),
+            )
+        )
+        isDirectlyHovered -> Brush.verticalGradient(
+            listOf(
+                Color.White.copy(alpha = 0.15f),
+                Color.White.copy(alpha = 0.08f),
+            )
+        )
+        else -> Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
+    }
+
+    val slotBorder = when {
+        item.selected -> BorderStroke(
+            0.9.dp,
+            Brush.verticalGradient(
+                listOf(
+                    Color.White.copy(alpha = 0.65f),
+                    Color.White.copy(alpha = 0.22f),
+                )
+            )
+        )
+        isDirectlyHovered && item.tint != null -> BorderStroke(0.5.dp, item.tint.copy(alpha = 0.40f))
+        isDirectlyHovered -> BorderStroke(0.5.dp, Color.White.copy(alpha = 0.28f))
+        else -> null
     }
 
     Box(
-        modifier = Modifier.size(baseSize),
+        modifier = Modifier
+            .size(width = baseSize, height = baseSize + 5.dp),
         contentAlignment = Alignment.Center,
     ) {
-        // Slot clickable pill
-        Box(
-            modifier = Modifier
-                .size(baseSize)
-                .offset(y = iconLift)
-                .hoverable(inter)
-                .clip(CircleShape)
-                .background(slotBg)
-                .tvFocusableClick(shape = CircleShape, onClick = item.onClick),
-            contentAlignment = Alignment.Center,
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
         ) {
+            // Slot clickable liquid capsule
             Box(
-                modifier = Modifier.graphicsLayer {
-                    scaleX = iconScale
-                    scaleY = iconScale
-                },
+                modifier = Modifier
+                    .size(baseSize)
+                    .offset(y = iconLift)
+                    .hoverable(inter)
+                    .clip(CircleShape)
+                    .background(slotBg)
+                    .then(
+                        if (slotBorder != null) Modifier.border(slotBorder, CircleShape)
+                        else Modifier
+                    )
+                    .tvFocusableClick(shape = CircleShape, onClick = item.onClick),
                 contentAlignment = Alignment.Center,
             ) {
-                item.content(baseSize * 0.48f)
+                Box(
+                    modifier = Modifier.graphicsLayer {
+                        scaleX = iconScale
+                        scaleY = iconScale
+                    },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    item.content(baseSize * 0.48f)
+                }
+
+                // Apple Notification / Unread Badge
+                if (item.badgeCount > 0) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(top = 2.dp, end = 2.dp)
+                            .size(7.dp)
+                            .clip(CircleShape)
+                            .background(item.badgeColor)
+                            .border(1.dp, Color(0xFF10121A), CircleShape),
+                    )
+                }
             }
 
-            // Notification / Unread Badge
-            if (item.badgeCount > 0) {
+            // Apple macOS Active Indicator (Glowing Amber Liquid Capsule)
+            if (item.selected) {
                 Box(
                     modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(top = 2.dp, end = 2.dp)
-                        .size(7.dp)
-                        .clip(CircleShape)
-                        .background(item.badgeColor)
-                        .border(1.dp, Color(0xFF14141E), CircleShape),
+                        .padding(top = 2.dp)
+                        .size(width = 11.dp, height = 3.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(
+                                    Color(0xFFF59E0B).copy(alpha = 0.5f),
+                                    Color(0xFFF59E0B),
+                                    Color(0xFFF59E0B).copy(alpha = 0.5f),
+                                )
+                            )
+                        ),
                 )
+            } else {
+                Spacer(Modifier.height(5.dp))
             }
         }
 
-        // Clean Frosted Tooltip on Hover
+        // Frosted Liquid Capsule Tooltip on Hover
         AnimatedVisibility(
-            visible = hovered,
-            enter = fadeIn(tween(90)) + slideInVertically(tween(90)) { it / 3 },
-            exit = fadeOut(tween(70)) + slideOutVertically(tween(70)) { it / 3 },
+            visible = isDirectlyHovered,
+            enter = fadeIn(tween(90)) + slideInVertically(tween(90)) { it / 2 },
+            exit = fadeOut(tween(70)) + slideOutVertically(tween(70)) { it / 2 },
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .offset(y = -(baseSize + 12.dp)),
+                .offset(y = -(baseSize + 14.dp)),
         ) {
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(Color(0xF01C1C28))
-                    .border(0.5.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(8.dp))
-                    .padding(horizontal = 8.dp, vertical = 3.5.dp),
+                    .shadow(10.dp, RoundedCornerShape(999.dp), spotColor = Color.Black.copy(alpha = 0.55f))
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(Color(0xF2161926))
+                    .border(0.5.dp, Color.White.copy(alpha = 0.30f), RoundedCornerShape(999.dp))
+                    .padding(horizontal = 9.5.dp, vertical = 3.5.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
@@ -196,6 +354,7 @@ private fun DockSlot(
                     color = Color.White,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
+                    letterSpacing = (-0.2).sp,
                     maxLines = 1,
                 )
             }
