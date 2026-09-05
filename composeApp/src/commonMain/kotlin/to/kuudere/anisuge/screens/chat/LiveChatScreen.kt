@@ -2298,9 +2298,11 @@ private fun ChatMessageRow(
                         fontSize = 13.5.sp,
                         lineHeight = 19.5.sp,
                         style = TextStyle(textDirection = TextDirection.ContentOrLtr),
-                        modifier = Modifier.clickable(enabled = hasSpoilers) {
-                            revealSpoilers = !revealSpoilers
-                        },
+                        modifier = Modifier.combinedClickable(
+                            enabled = true,
+                            onClick = { if (hasSpoilers) revealSpoilers = !revealSpoilers },
+                            onLongClick = { if (canOpenOptions) showMessageMenu = true },
+                        ),
                     )
                 }
 
