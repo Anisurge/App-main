@@ -25,6 +25,7 @@ import com.r3ap3redit.anisurgex.data.services.ChatService
 import com.r3ap3redit.anisurgex.data.services.HomeService
 import com.r3ap3redit.anisurgex.data.services.NotificationService
 import com.r3ap3redit.anisurgex.data.services.SettingsStore
+import com.r3ap3redit.anisurgex.data.services.WatchlistService
 import com.r3ap3redit.anisurgex.platform.ChatImagePick
 
 enum class NotificationTab(val label: String) {
@@ -53,6 +54,8 @@ data class AnimeEpisodeRelease(
     val latestEpisode: String?,
     val format: String?,
     val airTime: String?,
+    val anilistId: Int? = null,
+    val malId: Int? = null,
     val isRead: Boolean = false,
 )
 
@@ -112,6 +115,7 @@ class AnnouncementsViewModel(
     private val authService: AuthService,
     private val settingsStore: SettingsStore,
     private val notificationService: NotificationService,
+    private val watchlistService: WatchlistService? = null,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(AnnouncementsUiState())
     val uiState: StateFlow<AnnouncementsUiState> = _uiState.asStateFlow()
@@ -193,7 +197,7 @@ class AnnouncementsViewModel(
         viewModelScope.launch {
             _uiState.update { it.copy(isLoadingAnime = true) }
             try {
-                val latest = homeService.fetchLatestAired(limit = 30)
+                val latest = homeService.fetchLatestAired(limit = 50)
                 val releases = latest?.episodes?.mapNotNull { item ->
                     val epNum = item.episode?.episodeNumber
                         ?: item.episodes
@@ -212,13 +216,17 @@ class AnnouncementsViewModel(
                         latestEpisode = "Episode $epNum",
                         format = item.format.takeIf { it.isNotBlank() },
                         airTime = "Recently released",
+                        anilistId = item.anilistId,
+                        malId = item.malId,
                     )
                 }.orEmpty()
-                refreshAnimeReads(releases)
+                val watchlistMatches = fetchWatchlistMatches()
+                val myReleases = releases.filter { matchesWatchlist(it, watchlistMatches) }
+                refreshAnimeReads(myReleases)
                 _uiState.update {
                     it.copy(
                         isLoadingAnime = false,
-                        animeReleases = visibleAnimeReleases(releases),
+                        animeReleases = visibleAnimeReleases(myReleases),
                     )
                 }
             } catch (e: Exception) {
@@ -226,6 +234,37 @@ class AnnouncementsViewModel(
                 _uiState.update { it.copy(isLoadingAnime = false) }
             }
         }
+    }
+
+    /**
+     * Ids of the user's watchlist entries (excluding the DROPPED folder, matching
+     * the server-side push job). Null when the watchlist can't be fetched —
+     * callers then keep the previous behavior instead of showing everyone's anime.
+     */
+    private suspend fun fetchWatchlistMatches(): Map<String, String>? {
+        val service = watchlistService ?: return null
+        val entries = runCatching { service.getWatchlist(limit = 200)?.entries.orEmpty() }
+            .getOrDefault(emptyList())
+        if (service != null && entries.isEmpty()) return null
+        val matches = mutableMapOf<String, String>()
+        for (entry in entries) {
+            if (entry.displayFolder == "DROPPED") continue
+            entry.effectiveAnimeId.takeIf { it.isNotBlank() }?.let { matches[it] = it }
+            entry.anime.animeId.takeIf { it.isNotBlank() }?.let { matches[it] = it }
+            entry.anime.anilistId?.let { matches["anilist:$it"] = it.toString() }
+            entry.anime.malId?.let { matches["mal:$it"] = it.toString() }
+        }
+        return matches
+    }
+
+    private fun matchesWatchlist(release: AnimeEpisodeRelease, watchlist: Map<String, String>?): Boolean {
+        // Without a watchlist we can't tell what's "mine" — show nothing rather
+        // than the whole site feed, so this tab only ever reflects the user's list.
+        if (watchlist == null) return false
+        if (release.animeId in watchlist) return true
+        release.anilistId?.let { if ("anilist:$it" in watchlist) return true }
+        release.malId?.let { if ("mal:$it" in watchlist) return true }
+        return false
     }
 
     fun loadCommunityMentions(force: Boolean = false) {
@@ -355,7 +394,10 @@ class AnnouncementsViewModel(
         }
         viewModelScope.launch {
             settingsStore.setAnimeNotificationRead(animeId)
-            notificationService.markAnimeRead(animeId, ep)
+            // Retry once so a failed POST doesn't resurrect the item on next load.
+            if (!notificationService.markAnimeRead(animeId, ep)) {
+                notificationService.markAnimeRead(animeId, ep)
+            }
         }
     }
 
@@ -370,24 +412,40 @@ class AnnouncementsViewModel(
         }
     }
 
+    /** Marks every notification in the currently selected tab as read. */
     fun markAllRead() {
-        val animeBatch = _uiState.value.animeReleases.map {
-            NotificationService.AnimeNotificationRead(it.animeId, it.episodeNumber)
+        when (_uiState.value.selectedTab) {
+            NotificationTab.Anime -> markAllAnimeRead()
+            NotificationTab.Community -> _uiState.update { state ->
+                state.copy(communityMentions = state.communityMentions.map { it.copy(isRead = true) })
+            }
+            NotificationTab.Team -> markAllTeamRead()
         }
-        animeBatch.forEach { rememberAnimeRead(it.animeId, it.episodeNumber) }
+    }
+
+    private fun markAllTeamRead() {
         _uiState.update { state ->
-            state.copy(
-                announcements = state.announcements.map { it.copy(read = true) },
-                animeReleases = emptyList(),
-                communityMentions = state.communityMentions.map { it.copy(isRead = true) },
-            )
+            state.copy(announcements = state.announcements.map { it.copy(read = true) })
         }
         viewModelScope.launch {
-            animeBatch.forEach { settingsStore.setAnimeNotificationRead(it.animeId) }
-            notificationService.markAnimeReads(animeBatch)
             announcementService.markAllRead().onSuccess { response ->
                 _uiState.update { it.copy(unreadCount = response.unreadCount) }
             }
+        }
+    }
+
+    private fun markAllAnimeRead() {
+        val animeBatch = _uiState.value.animeReleases.map {
+            NotificationService.AnimeNotificationRead(it.animeId, it.episodeNumber)
+        }
+        if (animeBatch.isEmpty()) return
+        animeBatch.forEach { rememberAnimeRead(it.animeId, it.episodeNumber) }
+        _uiState.update { state -> state.copy(animeReleases = emptyList()) }
+        viewModelScope.launch {
+            animeBatch.forEach { settingsStore.setAnimeNotificationRead(it.animeId) }
+            // Retry once: a lost POST would resurrect everything on next load.
+            val sent = notificationService.markAnimeReads(animeBatch)
+            if (!sent) notificationService.markAnimeReads(animeBatch)
         }
     }
 

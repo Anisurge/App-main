@@ -363,6 +363,7 @@ fun App(
                 AppComponent.authService,
                 AppComponent.settingsStore,
                 AppComponent.notificationService,
+                AppComponent.watchlistService,
             )
         }
         val gamesVm = remember { GamesViewModel() }
