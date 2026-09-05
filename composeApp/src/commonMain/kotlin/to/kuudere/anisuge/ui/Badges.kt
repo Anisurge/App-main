@@ -53,6 +53,32 @@ fun ProBadge(
 }
 
 @Composable
+fun DevBadge(
+    modifier: Modifier = Modifier,
+    compact: Boolean = true,
+) {
+    LiquidBadge(
+        label = "DEV",
+        icon = "✦",
+        textColor = Color(0xFFFCE7F3),
+        fillBrush = Brush.linearGradient(
+            listOf(
+                Color(0xFFE879F9).copy(alpha = if (compact) 0.32f else 0.38f),
+                Color(0xFFA21CAF).copy(alpha = if (compact) 0.16f else 0.22f),
+            )
+        ),
+        borderBrush = Brush.verticalGradient(
+            listOf(
+                Color(0xFFF5D0FE).copy(alpha = 0.80f),
+                Color(0xFFD946EF).copy(alpha = 0.45f),
+            )
+        ),
+        modifier = modifier,
+        compact = compact,
+    )
+}
+
+@Composable
 fun StaffBadge(
     modifier: Modifier = Modifier,
     compact: Boolean = true,

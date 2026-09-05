@@ -1090,7 +1090,8 @@ fun SettingsScreen(
                     onClick = { showSettingsSearch = true },
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(top = 10.dp, end = 12.dp)
+                        .statusBarsPadding()
+                        .padding(top = 56.dp, end = 16.dp)
                         .clip(CircleShape)
                         .background(BG_CARD),
                 ) {
@@ -1837,17 +1838,6 @@ private fun MobileSettingsList(
 ) {
     val uriHandler = LocalUriHandler.current
     var showLogoutConfirm by remember { mutableStateOf(false) }
-    var showSettingsSearch by remember { mutableStateOf(false) }
-
-    if (showSettingsSearch) {
-        SettingsSearchDialog(
-            onDismiss = { showSettingsSearch = false },
-            onSelect = { entry ->
-                showSettingsSearch = false
-                onItemClick(entry.tab)
-            },
-        )
-    }
 
     Column(
         modifier = Modifier
@@ -1859,37 +1849,14 @@ private fun MobileSettingsList(
             .padding(top = 12.dp, bottom = 120.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        // iOS Large Main Header: Settings + Search Pill
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 4.dp, bottom = 2.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                "Settings",
-                color = AppColors.text,
-                fontSize = 32.sp,
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = (-0.5).sp,
-            )
-            IconButton(
-                onClick = { showSettingsSearch = true },
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(AppColors.surfaceVariant)
-                    .border(0.5.dp, AppColors.border, CircleShape),
-            ) {
-                Icon(
-                    Icons.Default.Search,
-                    contentDescription = "Search settings",
-                    tint = AppColors.text,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-        }
+        Text(
+            "Settings",
+            color = AppColors.text,
+            fontSize = 32.sp,
+            fontWeight = FontWeight.ExtraBold,
+            letterSpacing = (-0.5).sp,
+            modifier = Modifier.padding(top = 4.dp, bottom = 2.dp),
+        )
 
         // Profile Card at the Top
         if (uiState.isOffline && uiState.userProfile == null) {

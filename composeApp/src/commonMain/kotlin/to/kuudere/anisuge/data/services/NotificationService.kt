@@ -194,6 +194,72 @@ class NotificationService(
         }.getOrDefault(false)
     }
 
+    @Serializable
+    data class AnimeNotificationRead(
+        val animeId: String = "",
+        val episodeNumber: Int = 0,
+    )
+
+    @Serializable
+    private data class AnimeReadsResponse(
+        val reads: List<AnimeNotificationRead> = emptyList(),
+    )
+
+    @Serializable
+    private data class AnimeReadRequest(
+        val animeId: String,
+        val episodeNumber: Int = 0,
+    )
+
+    @Serializable
+    private data class AnimeReadAllRequest(
+        val items: List<AnimeReadRequest>,
+    )
+
+    suspend fun fetchAnimeReads(): List<AnimeNotificationRead> {
+        val session = sessionStore.get() ?: return emptyList()
+        if (session.anisurgeToken.isNullOrBlank()) return emptyList()
+        return runCatching {
+            val response = httpClient.get("${AnisurgeApi.v1Base}/notifications/anime-reads") {
+                applyAnisurgeAuth(session)
+            }
+            if (!response.status.isSuccess()) return@runCatching emptyList()
+            json.decodeFromString<AnimeReadsResponse>(response.bodyAsText()).reads
+                .filter { it.animeId.isNotBlank() }
+        }.getOrDefault(emptyList())
+    }
+
+    suspend fun markAnimeRead(animeId: String, episodeNumber: Int): Boolean {
+        val session = sessionStore.get() ?: return false
+        if (session.anisurgeToken.isNullOrBlank() || animeId.isBlank()) return false
+        return runCatching {
+            val response = httpClient.post("${AnisurgeApi.v1Base}/notifications/anime-reads") {
+                applyAnisurgeAuth(session)
+                contentType(ContentType.Application.Json)
+                setBody(AnimeReadRequest(animeId = animeId, episodeNumber = episodeNumber.coerceAtLeast(0)))
+            }
+            response.status.isSuccess()
+        }.getOrDefault(false)
+    }
+
+    suspend fun markAnimeReads(items: List<AnimeNotificationRead>): Boolean {
+        val session = sessionStore.get() ?: return false
+        if (session.anisurgeToken.isNullOrBlank()) return false
+        val payload = items
+            .map { AnimeReadRequest(it.animeId.trim(), it.episodeNumber.coerceAtLeast(0)) }
+            .filter { it.animeId.isNotBlank() }
+            .distinctBy { it.animeId }
+        if (payload.isEmpty()) return true
+        return runCatching {
+            val response = httpClient.post("${AnisurgeApi.v1Base}/notifications/anime-reads/all") {
+                applyAnisurgeAuth(session)
+                contentType(ContentType.Application.Json)
+                setBody(AnimeReadAllRequest(payload))
+            }
+            response.status.isSuccess()
+        }.getOrDefault(false)
+    }
+
     suspend fun unregisterCurrentDevice(): Boolean {
         if (!isAndroidPlatform || isAndroidTvPlatform) return false
         val session = sessionStore.get() ?: return false

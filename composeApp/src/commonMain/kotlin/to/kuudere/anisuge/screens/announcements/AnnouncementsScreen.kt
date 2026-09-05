@@ -181,6 +181,7 @@ fun AnnouncementsScreen(
                                 isLoading = state.isLoadingAnime,
                                 onWatch = onWatchAnime,
                                 onInfo = onOpenAnimeInfo,
+                                onMarkRead = { viewModel.markAnimeRead(it.animeId, it.episodeNumber) },
                                 onRetry = { viewModel.loadAnimeReleases(force = true) },
                             )
                             NotificationTab.Community -> CommunityMentionsTabContent(
@@ -443,6 +444,7 @@ private fun AnimeReleasesTabContent(
     isLoading: Boolean,
     onWatch: (String, Int) -> Unit,
     onInfo: (String) -> Unit,
+    onMarkRead: (AnimeEpisodeRelease) -> Unit,
     onRetry: () -> Unit,
 ) {
     when {
@@ -487,6 +489,7 @@ private fun AnimeReleasesTabContent(
                             release = release,
                             onWatch = { onWatch(release.animeId, release.episodeNumber) },
                             onInfo = { onInfo(release.animeId) },
+                            onMarkRead = { onMarkRead(release) },
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
@@ -501,11 +504,11 @@ private fun AnimeReleaseMizukiCard(
     release: AnimeEpisodeRelease,
     onWatch: () -> Unit,
     onInfo: () -> Unit,
+    onMarkRead: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     BoxWithConstraints(
         modifier = modifier
-            .alpha(if (release.isRead) 0.52f else 1f)
             .mizukiGlass(RoundedCornerShape(18.dp))
             .padding(14.dp),
     ) {
@@ -609,6 +612,13 @@ private fun AnimeReleaseMizukiCard(
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
                     ) {
                         Text("Details", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                    TextButton(
+                        onClick = onMarkRead,
+                        modifier = Modifier.height(36.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                    ) {
+                        Text("Mark as read", color = MizukiNotifTokens.Muted, fontSize = 12.sp)
                     }
                 }
             }

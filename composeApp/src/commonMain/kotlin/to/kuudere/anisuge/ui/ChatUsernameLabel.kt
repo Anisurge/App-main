@@ -47,6 +47,15 @@ private val staffGradientColors = listOf(
     Color(0xFF3B82F6), // wrap back to start
 )
 
+/** Dev gradient — magenta → gold, above staff. */
+private val devGradientColors = listOf(
+    Color(0xFFE879F9),
+    Color(0xFFFBBF24),
+    Color(0xFFF472B6),
+    Color(0xFFA78BFA),
+    Color(0xFFE879F9),
+)
+
 @Composable
 fun ChatUsernameLabel(
     message: ChatMessage,
@@ -56,7 +65,7 @@ fun ChatUsernameLabel(
     fontWeight: FontWeight? = null,
 ) {
     val isBot = message.effectiveIsBot
-    val showGradient = isBot || message.effectivePremium || message.isStaff
+    val showGradient = isBot || message.effectivePremium || message.isStaff || message.isDev
 
     val gradient = if (showGradient) {
         val infiniteTransition = rememberInfiniteTransition(label = "proGradient")
@@ -71,6 +80,7 @@ fun ChatUsernameLabel(
         )
 
         val colors = when {
+            message.isDev -> devGradientColors
             message.isStaff -> staffGradientColors
             isBot -> botGradientColors
             else -> premiumGradientColors

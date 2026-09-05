@@ -362,6 +362,7 @@ fun App(
                 AppComponent.homeService,
                 AppComponent.authService,
                 AppComponent.settingsStore,
+                AppComponent.notificationService,
             )
         }
         val gamesVm = remember { GamesViewModel() }
@@ -810,7 +811,7 @@ fun App(
                                     }
                                     announcementsState.animeReleases.forEach { item ->
                                         add(NotificationPreview("Anime", "${item.title} — Episode ${item.episodeNumber}", item.latestEpisode ?: "New episode available", item.posterUrl, item.isRead, item.animeId) {
-                                            announcementsVm.markAnimeRead(item.animeId)
+                                            announcementsVm.markAnimeRead(item.animeId, item.episodeNumber)
                                             navController.navigate(Screen.Info(item.animeId).route)
                                         })
                                     }

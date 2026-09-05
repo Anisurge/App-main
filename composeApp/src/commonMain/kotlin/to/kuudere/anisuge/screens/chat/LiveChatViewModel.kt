@@ -82,6 +82,7 @@ data class LiveChatUiState(
     /** Messages from other users received while the chat screen was not open. */
     val unreadCount: Int = 0,
     val isCurrentUserStaff: Boolean = false,
+    val isCurrentUserDev: Boolean = false,
     /** Level ≥ 10 (from BFF) or staff — unlocks chat image attach. */
     val canSendChatImages: Boolean = false,
     val stickers: List<Sticker> = emptyList(),
@@ -188,7 +189,8 @@ class LiveChatViewModel(
             }
         }
         _uiState.update { state ->
-            val staff = profile?.isStaff == true
+            val staff = profile?.isStaff == true || profile?.isDev == true
+            val dev = profile?.isDev == true
             if (staff) {
                 isCurrentUserStaff = true
             }
@@ -207,6 +209,7 @@ class LiveChatViewModel(
                 currentUserRankTier = profile?.rankTier,
                 isPremium = profile?.isPremium == true,
                 isCurrentUserStaff = staff,
+                isCurrentUserDev = dev,
                 canSendChatImages = canImages,
             )
             next.copy(messages = next.messages.map { enrichOwnMessage(it, next) })
@@ -324,6 +327,7 @@ class LiveChatViewModel(
             avatarOuterUrl = state.currentUserOuterFrameUrl ?: message.avatarOuterUrl,
             isPremium = message.isPremium || state.isPremium,
             isStaff = message.isStaff || state.isCurrentUserStaff,
+            isDev = message.isDev || state.isCurrentUserDev,
             // Prefer richer of server payload vs local profile (defaults to 1 either side).
             level = maxOf(message.level.coerceAtLeast(1), state.currentUserLevel.coerceAtLeast(1)),
             rankTitle = message.rankTitle ?: state.currentUserRankTitle,
@@ -1393,6 +1397,7 @@ class LiveChatViewModel(
             createdAt = Clock.System.now().toString(),
             isPremium = state.isPremium,
             isStaff = state.isCurrentUserStaff,
+            isDev = state.isCurrentUserDev,
             level = state.currentUserLevel.coerceAtLeast(1),
             rankTitle = state.currentUserRankTitle,
             rankTier = state.currentUserRankTier,
@@ -1851,13 +1856,17 @@ class LiveChatViewModel(
             .map { it.username.lowercase() }
             .toSet()
         val selfId = _uiState.value.currentUserId
-        val isSelfStaff = selfId != null && messages.any { it.userId == selfId && it.isStaff }
+        val isSelfStaff = selfId != null && messages.any {
+            it.userId == selfId && (it.isStaff || it.isDev)
+        }
+        val isSelfDev = selfId != null && messages.any { it.userId == selfId && it.isDev }
         if (isSelfStaff) {
             isCurrentUserStaff = true
         }
         _uiState.update { state ->
             state.copy(
                 isCurrentUserStaff = isCurrentUserStaff || isSelfStaff,
+                isCurrentUserDev = state.isCurrentUserDev || isSelfDev,
                 knownStaffUsernames = state.knownStaffUsernames + newStaff,
             )
         }

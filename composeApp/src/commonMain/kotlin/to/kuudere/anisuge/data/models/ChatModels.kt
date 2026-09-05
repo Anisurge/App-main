@@ -75,6 +75,7 @@ data class ChatMessage(
     @SerialName("joinedAt") val joinedAt: String? = null,
     @SerialName("isPremium") val isPremium: Boolean = false,
     @SerialName("isStaff") val isStaff: Boolean = false,
+    @SerialName("isDev") val isDev: Boolean = false,
     @SerialName("nameStyle") val nameStyle: ChatNameStyle? = null,
     val coins: Int = 0,
     val level: Int = 1,
@@ -113,6 +114,8 @@ data class ChatMessage(
         rankTier = rankTier,
         nameColor = nameColor,
         isBot = effectiveIsBot,
+        isStaff = isStaff,
+        isDev = isDev,
     )
 }
 
@@ -183,6 +186,8 @@ data class ChatMemberProfile(
     val bio: String? = null,
     val website: String? = null,
     val nameColor: String? = null,
+    val isStaff: Boolean = false,
+    val isDev: Boolean = false,
     val isBot: Boolean = false,
     val hidden: Boolean = false,
     val anilistId: String? = null,
@@ -219,6 +224,8 @@ data class ChatMemberProfileUserDto(
     @SerialName("avatarOuterUrl") val avatarOuterUrl: String? = null,
     @SerialName("joinedAt") val joinedAt: String? = null,
     @SerialName("isPremium") val isPremium: Boolean = false,
+    @SerialName("isStaff") val isStaff: Boolean = false,
+    @SerialName("isDev") val isDev: Boolean = false,
     @SerialName("isBot") val isBot: Boolean = false,
     val coins: Int = 0,
     @SerialName("karmaPoints") val karmaPoints: Int = 0,
@@ -250,6 +257,8 @@ data class ChatMemberProfileResponse(
         avatarOuterUrl = user.avatarOuterUrl ?: fallback?.avatarOuterUrl,
         joinedAt = user.joinedAt ?: fallback?.joinedAt,
         isPremium = user.isPremium || fallback?.isPremium == true,
+        isStaff = user.isStaff || fallback?.isStaff == true,
+        isDev = user.isDev || fallback?.isDev == true,
         nameStyle = fallback?.nameStyle,
         coins = user.coins,
         karmaPoints = user.karmaPoints,

@@ -100,7 +100,7 @@ fun ChatMemberSheet(
             .fillMaxWidth()
             .then(
                 if (isDesktopPlatform) Modifier.height(desktopSheetHeight)
-                else Modifier.fillMaxHeight(0.85f),
+                else Modifier.fillMaxHeight(),
             ),
         dragHandle = {
             Box(
@@ -267,6 +267,8 @@ private fun ProfileHeader(
             verticalArrangement = Arrangement.spacedBy(5.dp),
         ) {
             if (member.isBot) BotBadge(compact = true)
+            if (member.isDev) com.r3ap3redit.anisurgex.ui.DevBadge(compact = true)
+            else if (member.isStaff) com.r3ap3redit.anisurgex.ui.StaffBadge(compact = true)
             if (member.isPremium) ProBadge(compact = true)
             if (!member.isBot && member.level >= 1) {
                 LevelRankTag(

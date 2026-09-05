@@ -2223,7 +2223,9 @@ private fun ChatMessageRow(
                     if (message.effectiveIsBot) {
                         com.r3ap3redit.anisurgex.ui.BotBadge(compact = true)
                     }
-                    if (message.isStaff && !message.effectiveIsBot) {
+                    if (message.isDev && !message.effectiveIsBot) {
+                        com.r3ap3redit.anisurgex.ui.DevBadge(compact = true)
+                    } else if (message.isStaff && !message.effectiveIsBot) {
                         com.r3ap3redit.anisurgex.ui.StaffBadge(compact = true)
                     }
                     if (message.effectivePremium && !message.effectiveIsBot) {

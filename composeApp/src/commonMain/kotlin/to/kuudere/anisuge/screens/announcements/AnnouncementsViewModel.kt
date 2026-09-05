@@ -23,6 +23,7 @@ import com.r3ap3redit.anisurgex.data.services.AnnouncementService
 import com.r3ap3redit.anisurgex.data.services.AuthService
 import com.r3ap3redit.anisurgex.data.services.ChatService
 import com.r3ap3redit.anisurgex.data.services.HomeService
+import com.r3ap3redit.anisurgex.data.services.NotificationService
 import com.r3ap3redit.anisurgex.data.services.SettingsStore
 import com.r3ap3redit.anisurgex.platform.ChatImagePick
 
@@ -110,16 +111,15 @@ class AnnouncementsViewModel(
     private val homeService: HomeService,
     private val authService: AuthService,
     private val settingsStore: SettingsStore,
+    private val notificationService: NotificationService,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(AnnouncementsUiState())
     val uiState: StateFlow<AnnouncementsUiState> = _uiState.asStateFlow()
 
+    /** animeId → last dismissed episode (server, with local fallback). */
+    private var animeReadEpisodes: Map<String, Int> = emptyMap()
+
     init {
-        viewModelScope.launch {
-            settingsStore.readAnimeNotificationIdsFlow.collect { readIds ->
-                _uiState.update { state -> state.copy(animeReleases = state.animeReleases.map { it.copy(isRead = it.animeId in readIds) }) }
-            }
-        }
         loadAll()
     }
 
@@ -214,12 +214,11 @@ class AnnouncementsViewModel(
                         airTime = "Recently released",
                     )
                 }.orEmpty()
+                refreshAnimeReads(releases)
                 _uiState.update {
                     it.copy(
                         isLoadingAnime = false,
-                        animeReleases = releases.map { release ->
-                            release.copy(isRead = settingsStore.readAnimeNotificationIdsFlow.first().contains(release.animeId))
-                        },
+                        animeReleases = visibleAnimeReleases(releases),
                     )
                 }
             } catch (e: Exception) {
@@ -346,9 +345,18 @@ class AnnouncementsViewModel(
         }
     }
 
-    fun markAnimeRead(animeId: String) {
-        _uiState.update { state -> state.copy(animeReleases = state.animeReleases.map { if (it.animeId == animeId) it.copy(isRead = true) else it }) }
-        viewModelScope.launch { settingsStore.setAnimeNotificationRead(animeId) }
+    fun markAnimeRead(animeId: String, episodeNumber: Int = 0) {
+        val ep = episodeNumber.coerceAtLeast(
+            _uiState.value.animeReleases.firstOrNull { it.animeId == animeId }?.episodeNumber ?: 0,
+        )
+        rememberAnimeRead(animeId, ep)
+        _uiState.update { state ->
+            state.copy(animeReleases = visibleAnimeReleases(state.animeReleases))
+        }
+        viewModelScope.launch {
+            settingsStore.setAnimeNotificationRead(animeId)
+            notificationService.markAnimeRead(animeId, ep)
+        }
     }
 
     fun markCommunityRead(id: String) {
@@ -363,18 +371,52 @@ class AnnouncementsViewModel(
     }
 
     fun markAllRead() {
+        val animeBatch = _uiState.value.animeReleases.map {
+            NotificationService.AnimeNotificationRead(it.animeId, it.episodeNumber)
+        }
+        animeBatch.forEach { rememberAnimeRead(it.animeId, it.episodeNumber) }
+        _uiState.update { state ->
+            state.copy(
+                announcements = state.announcements.map { it.copy(read = true) },
+                animeReleases = emptyList(),
+                communityMentions = state.communityMentions.map { it.copy(isRead = true) },
+            )
+        }
         viewModelScope.launch {
+            animeBatch.forEach { settingsStore.setAnimeNotificationRead(it.animeId) }
+            notificationService.markAnimeReads(animeBatch)
             announcementService.markAllRead().onSuccess { response ->
-                _uiState.update { state ->
-                    state.copy(
-                        unreadCount = response.unreadCount,
-                        announcements = state.announcements.map { it.copy(read = true) },
-                        animeReleases = state.animeReleases.map { it.copy(isRead = true) },
-                        communityMentions = state.communityMentions.map { it.copy(isRead = true) },
-                    )
-                }
+                _uiState.update { it.copy(unreadCount = response.unreadCount) }
             }
         }
+    }
+
+    private fun rememberAnimeRead(animeId: String, episodeNumber: Int) {
+        if (animeId.isBlank()) return
+        val current = animeReadEpisodes[animeId] ?: 0
+        animeReadEpisodes = animeReadEpisodes + (animeId to maxOf(current, episodeNumber))
+    }
+
+    private fun isAnimeDismissed(release: AnimeEpisodeRelease): Boolean {
+        val last = animeReadEpisodes[release.animeId] ?: return false
+        return release.episodeNumber <= last
+    }
+
+    private fun visibleAnimeReleases(releases: List<AnimeEpisodeRelease>): List<AnimeEpisodeRelease> =
+        releases.filterNot(::isAnimeDismissed)
+
+    private suspend fun refreshAnimeReads(releases: List<AnimeEpisodeRelease>) {
+        val remoteMap = notificationService.fetchAnimeReads()
+            .associate { it.animeId to it.episodeNumber }
+            .toMutableMap()
+        val localIds = runCatching { settingsStore.readAnimeNotificationIdsFlow.first() }
+            .getOrDefault(emptySet())
+        for (id in localIds) {
+            if (id in remoteMap) continue
+            val ep = releases.filter { it.animeId == id }.maxOfOrNull { it.episodeNumber } ?: continue
+            remoteMap[id] = ep
+        }
+        animeReadEpisodes = remoteMap
     }
 
     fun toggleUpvote(id: String) {
