@@ -32,6 +32,8 @@ import com.r3ap3redit.anisurgex.data.models.excludingUnsupportedPlatformServers
 import com.r3ap3redit.anisurgex.data.models.filterForHentaiPreference
 import com.r3ap3redit.anisurgex.data.models.filterForDonghua
 import com.r3ap3redit.anisurgex.data.models.filterIdsForDonghua
+import com.r3ap3redit.anisurgex.data.models.isDonghuaServer
+import com.r3ap3redit.anisurgex.data.models.isDonghuaServerId
 import com.r3ap3redit.anisurgex.data.models.filterIdsForHentaiPreference
 import com.r3ap3redit.anisurgex.data.models.hidesServer
 import com.r3ap3redit.anisurgex.data.models.isHentaiServer
@@ -1064,6 +1066,15 @@ class WatchViewModel(
         return info?.isHentaiServer() == true
     }
 
+    /** True when this id is a donghua source: `-CN` in the id **or** catalog label (`dw-CN` on id `donghuaworld`). */
+    private fun isDonghuaSourceId(serverId: String): Boolean {
+        if (serverId.isDonghuaServerId()) return true
+        val base = serverId.lowercase().removeSuffix("-dub").removeSuffix(":dub")
+        val info = serverRepository.getServerById(base)
+            ?: serverRepository.getSelectableServerInfo(serverId)
+        return info?.isDonghuaServer() == true
+    }
+
     /**
      * Stream priority with hentai preference applied:
      * adult + includeHentai → only hentai-named servers; else exclude them.
@@ -1077,7 +1088,7 @@ class WatchViewModel(
                 isHentaiId = { isHentaiSourceId(it) },
             )
             // Donghua: CN-suffixed servers first for Chinese titles, hidden otherwise.
-            .filterIdsForDonghua(state.isDonghuaContent)
+            .filterIdsForDonghua(state.isDonghuaContent, isDonghuaId = { isDonghuaSourceId(it) })
     }
 
     private fun pickStreamServer(reqServer: String?, reqLang: String?): Pair<String, String> {

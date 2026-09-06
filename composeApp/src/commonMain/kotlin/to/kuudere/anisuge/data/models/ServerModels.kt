@@ -118,7 +118,8 @@ fun String.isHentaiServerId(): Boolean {
  * Visible only for Chinese titles, where they also take priority over generic mirrors
  * (generic mirrors may still carry the title, so they stay in the list after CN rows).
  */
-fun ServerInfo.isDonghuaServer(): Boolean = id.contains("-CN", ignoreCase = true)
+fun ServerInfo.isDonghuaServer(): Boolean =
+    id.contains("-CN", ignoreCase = true) || label.contains("-CN", ignoreCase = true)
 
 fun String.isDonghuaServerId(): Boolean {
     // Strip a trailing `-dub`/`:dub` language suffix so `foo-CN-dub` still counts.
@@ -140,9 +141,12 @@ fun List<ServerInfo>.filterForDonghua(isDonghuaContent: Boolean): List<ServerInf
     else -> filterNot { it.isDonghuaServer() }
 }
 
-fun List<String>.filterIdsForDonghua(isDonghuaContent: Boolean): List<String> = when {
-    isDonghuaContent -> sortedByDescending { it.isDonghuaServerId() }
-    else -> filterNot { it.isDonghuaServerId() }
+fun List<String>.filterIdsForDonghua(
+    isDonghuaContent: Boolean,
+    isDonghuaId: (String) -> Boolean = { it.isDonghuaServerId() },
+): List<String> = when {
+    isDonghuaContent -> sortedByDescending { isDonghuaId(it) }
+    else -> filterNot { isDonghuaId(it) }
 }
 
 /**
