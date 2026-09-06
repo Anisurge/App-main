@@ -114,6 +114,38 @@ fun String.isHentaiServerId(): Boolean {
 }
 
 /**
+ * Donghua-specific servers — ids carry the `-CN` suffix (e.g. `foo-CN`, `foo-CN-dub`).
+ * Visible only for Chinese titles, where they also take priority over generic mirrors
+ * (generic mirrors may still carry the title, so they stay in the list after CN rows).
+ */
+fun ServerInfo.isDonghuaServer(): Boolean = id.contains("-CN", ignoreCase = true)
+
+fun String.isDonghuaServerId(): Boolean {
+    // Strip a trailing `-dub`/`:dub` language suffix so `foo-CN-dub` still counts.
+    val base = when {
+        endsWith("-dub", ignoreCase = true) -> dropLast(4)
+        endsWith(":dub", ignoreCase = true) -> dropLast(4)
+        else -> this
+    }
+    return base.contains("-CN", ignoreCase = true)
+}
+
+/**
+ * Server list visibility for donghua sources:
+ * - Chinese title → CN servers first, then the regular catalog
+ * - Non-Chinese title → CN servers hidden entirely
+ */
+fun List<ServerInfo>.filterForDonghua(isDonghuaContent: Boolean): List<ServerInfo> = when {
+    isDonghuaContent -> sortedByDescending { it.isDonghuaServer() }
+    else -> filterNot { it.isDonghuaServer() }
+}
+
+fun List<String>.filterIdsForDonghua(isDonghuaContent: Boolean): List<String> = when {
+    isDonghuaContent -> sortedByDescending { it.isDonghuaServerId() }
+    else -> filterNot { it.isDonghuaServerId() }
+}
+
+/**
  * Server picker rules for the Include Hentai preference:
  * - Adult title + preference on → only hentai-named servers
  * - Otherwise → hide all hentai-named servers (safe for the general catalog)

@@ -30,6 +30,8 @@ import com.r3ap3redit.anisurgex.data.models.WatchInfoResponse
 import com.r3ap3redit.anisurgex.data.models.expandForSelection
 import com.r3ap3redit.anisurgex.data.models.excludingUnsupportedPlatformServers
 import com.r3ap3redit.anisurgex.data.models.filterForHentaiPreference
+import com.r3ap3redit.anisurgex.data.models.filterForDonghua
+import com.r3ap3redit.anisurgex.data.models.filterIdsForDonghua
 import com.r3ap3redit.anisurgex.data.models.filterIdsForHentaiPreference
 import com.r3ap3redit.anisurgex.data.models.hidesServer
 import com.r3ap3redit.anisurgex.data.models.isHentaiServer
@@ -131,6 +133,8 @@ data class WatchUiState(
     val includeHentai: Boolean = false,
     /** Current title is adult (is_adult / Hentai genre). */
     val isAdultContent: Boolean = false,
+    /** Current title is Chinese donghua (country_of_origin == "CN") — CN-suffixed servers first. */
+    val isDonghuaContent: Boolean = false,
     /** Server IDs that returned no streams for this specific episode (catalog miss — not playback failure). */
     val noStreamServersThisEpisode: Set<String> = emptySet(),
     /**
@@ -161,6 +165,7 @@ data class WatchUiState(
             val real = servers
                 .filterNot { it.isAutoServer() }
                 .filterForHentaiPreference(includeHentai, isAdultContent)
+                .filterForDonghua(isDonghuaContent)
             return listOf(AUTO_SERVER_INFO) + real
         }
 
@@ -799,11 +804,14 @@ class WatchViewModel(
             runCatching { settingsStore.includeHentaiFlow.first() }.getOrDefault(_uiState.value.includeHentai)
         // Resolve adult flag before server pick so hentai-only mirrors apply on first stream.
         val isAdult = resolveIsAdultContent(currentAnimeId)
+        // Same for donghua: CN servers must be preferred/hidden before the pick.
+        val isDonghua = resolveIsDonghua(currentAnimeId)
         _uiState.update {
             it.copy(
                 defaultLang = storedDefaultLang,
                 includeHentai = storedIncludeHentai,
                 isAdultContent = isAdult,
+                isDonghuaContent = isDonghua,
             )
         }
 
@@ -1036,6 +1044,15 @@ class WatchViewModel(
         return details.genres.any { it.equals("Hentai", ignoreCase = true) }
     }
 
+    /** Donghua = Chinese origin. Genre tags are unreliable (Link Click has none) — country only. */
+    private suspend fun resolveIsDonghua(animeId: String): Boolean {
+        if (animeId.isBlank()) return false
+        val details = runCatching {
+            infoService.getAnimeDetails(animeId, includeEpisodes = false)
+        }.getOrNull() ?: return false
+        return details.countryOfOrigin.equals("CN", ignoreCase = true)
+    }
+
     /** True when this selectable/source id is a hentai catalog row (id or label contains "hentai"). */
     private fun isHentaiSourceId(serverId: String): Boolean {
         val lower = serverId.lowercase()
@@ -1053,11 +1070,14 @@ class WatchViewModel(
      */
     private fun contentAwarePriority(): List<String> {
         val state = _uiState.value
-        return serverRepository.getFallbackPriority().filterIdsForHentaiPreference(
-            includeHentai = state.includeHentai,
-            isAdultContent = state.isAdultContent,
-            isHentaiId = { isHentaiSourceId(it) },
-        )
+        return serverRepository.getFallbackPriority()
+            .filterIdsForHentaiPreference(
+                includeHentai = state.includeHentai,
+                isAdultContent = state.isAdultContent,
+                isHentaiId = { isHentaiSourceId(it) },
+            )
+            // Donghua: CN-suffixed servers first for Chinese titles, hidden otherwise.
+            .filterIdsForDonghua(state.isDonghuaContent)
     }
 
     private fun pickStreamServer(reqServer: String?, reqLang: String?): Pair<String, String> {

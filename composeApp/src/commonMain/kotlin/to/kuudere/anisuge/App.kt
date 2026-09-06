@@ -813,7 +813,7 @@ fun App(
                                     announcementsState.animeReleases.forEach { item ->
                                         add(NotificationPreview("Anime", "${item.title} — Episode ${item.episodeNumber}", item.latestEpisode ?: "New episode available", item.posterUrl, item.isRead, item.animeId) {
                                             announcementsVm.markAnimeRead(item.animeId, item.episodeNumber)
-                                            navController.navigate(Screen.Info(item.animeId).route)
+                                            navController.navigate(Screen.Watch(item.animeId, item.episodeNumber).route)
                                         })
                                     }
                                     announcementsState.announcements.forEach { item ->
