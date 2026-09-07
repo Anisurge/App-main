@@ -72,6 +72,7 @@ data class BffWatchProgressReward(
     val amount: Int = 0,
     val source: String = "",
     val reason: String? = null,
+    val xp: BffXpSummary? = null,
 )
 
 @Serializable

@@ -4,15 +4,11 @@ import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.get
 import io.ktor.client.request.post
-import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
-import io.ktor.http.ContentType
-import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import com.r3ap3redit.anisurgex.data.models.BffErrorResponse
-import com.r3ap3redit.anisurgex.data.models.WatchXpResponse
 import com.r3ap3redit.anisurgex.data.services.AnisurgeApi.applyAnisurgeAuth
 
 @Serializable
@@ -76,31 +72,6 @@ class LevelService(
         }
     }
 
-    suspend fun grantWatchXp(
-        episodeId: String,
-        animeId: String,
-        duration: Double,
-    ): Result<WatchXpResponse> {
-        val stored = sessionStore.get() ?: return Result.failure(IllegalStateException("Not signed in"))
-        return try {
-            val response = httpClient.post("${AnisurgeApi.v1Base}/me/xp/watch") {
-                applyAnisurgeAuth(stored)
-                contentType(ContentType.Application.Json)
-                setBody(WatchXpRequest(episodeId, animeId, duration.toLong().coerceAtLeast(60)))
-            }
-            if (response.status.isSuccess()) {
-                Result.success(response.body())
-            } else {
-                val message = runCatching {
-                    json.decodeFromString<BffErrorResponse>(response.bodyAsText()).displayMessage()
-                }.getOrElse { "Failed to report watch XP" }
-                Result.failure(Exception(message))
-            }
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
-    }
-
     suspend fun claimLevelReward(level: Int): Result<LevelClaimResponse> {
         val stored = sessionStore.get() ?: return Result.failure(IllegalStateException("Not signed in"))
         return try {
@@ -139,10 +110,3 @@ class LevelService(
         }
     }
 }
-
-@Serializable
-private data class WatchXpRequest(
-    val episodeId: String,
-    val animeId: String,
-    val duration: Long,
-)

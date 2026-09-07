@@ -316,7 +316,6 @@ fun App(
                 AppComponent.anizipService,
                 AppComponent.syncManager,
                 AppComponent.trackingService,
-                AppComponent.levelService,
             )
         }
         val watchlistVm = remember { WatchlistViewModel() }

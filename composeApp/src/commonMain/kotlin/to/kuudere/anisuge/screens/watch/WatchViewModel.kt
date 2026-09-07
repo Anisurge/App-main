@@ -51,7 +51,6 @@ import com.r3ap3redit.anisurgex.data.services.HomeService
 import com.r3ap3redit.anisurgex.data.services.SyncManager
 import com.r3ap3redit.anisurgex.data.services.TrackingService
 import com.r3ap3redit.anisurgex.data.services.WatchlistService
-import com.r3ap3redit.anisurgex.data.services.LevelService
 import com.r3ap3redit.anisurgex.screens.settings.LevelUpTrigger
 import okio.Path.Companion.toPath
 import com.r3ap3redit.anisurgex.platform.KmpFileSystem
@@ -205,7 +204,6 @@ class WatchViewModel(
     private val anizipService: com.r3ap3redit.anisurgex.data.services.AniZipService,
     private val syncManager: SyncManager? = null,
     private val trackingService: TrackingService? = null,
-    private val levelService: LevelService? = null,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(WatchUiState())
     val uiState = _uiState.asStateFlow()
@@ -3130,6 +3128,10 @@ class WatchViewModel(
                     it.copy(berriesToast = "+${reward.amount} Berries — episode complete")
                 }
             }
+            val xp = reward?.xp
+            if (xp != null && xp.didLevelUp && xp.level > 0) {
+                LevelUpTrigger.fire(xp.level)
+            }
         }
     }
 
@@ -3175,31 +3177,13 @@ class WatchViewModel(
 
     /**
      * Called when an episode finishes playing (watched to completion).
-     * Syncs progress to MAL/AniList if connected, and grants watch XP.
+     * Syncs progress to MAL/AniList if connected. (Watch XP is granted
+     * server-side on every progress save.)
      */
     fun markEpisodeWatched(anilistId: Int?, malId: Int?, totalEpisodes: Int?) {
         val episodeNumber = _uiState.value.currentEpisodeNumber
         if (_uiState.value.didMarkWatched) return // prevent double-sync
         _uiState.update { it.copy(didMarkWatched = true) }
-
-        val episodeId = "ep-$episodeNumber"
-        val animeId = currentAnimeId
-        val effectiveDuration = lastKnownDurationSec.takeIf { it > 0 }
-            ?: (lastPlaybackPositionSec + 120.0)
-
-        // Grant watch XP and trigger level-up overlay if the user leveled up
-        levelService?.let { lvl ->
-            viewModelScope.launch {
-                lvl.grantWatchXp(episodeId, animeId, effectiveDuration).fold(
-                    onSuccess = { resp ->
-                        if (resp.didLevelUp && resp.level > 0) {
-                            LevelUpTrigger.fire(resp.level)
-                        }
-                    },
-                    onFailure = { /* XP grant failure is non-critical; don't disturb playback */ },
-                )
-            }
-        }
 
         val animeTitle = _uiState.value.episodeData?.anime?.title?.displayTitle?.takeIf { it.isNotBlank() }
         val dataAl = _uiState.value.episodeData?.anilistId ?: _uiState.value.episodeData?.anime?.anilistId
