@@ -220,8 +220,11 @@ fun SettingsOverlay(
                 .clickable(enabled = false, onClick = {}) // block touch propagation
                 .windowInsetsPadding(WindowInsets.safeDrawing)
                 .padding(vertical = if (isLandscape) 0.dp else 8.dp)
-                .animateContentSize(animationSpec = tween(durationMillis = 110))
         ) {
+            // AnimatedContent owns the size animation via SizeTransform(clip = true) below —
+            // an outer animateContentSize() here used to race it, letting the exiting page's
+            // rows render at a different, unclipped offset than the entering page's for a
+            // couple frames (the "doubled/ghosted text" bug).
             AnimatedContent(
                 modifier = Modifier.fillMaxSize(),
                 targetState = currentPage,
@@ -236,7 +239,7 @@ fun SettingsOverlay(
                                 animationSpec = tween(dur),
                                 targetOffsetX = { -it }
                             ) + fadeOut(tween(dur - 30))
-                        )
+                        ).using(SizeTransform(clip = true))
                     } else if (targetState == SettingsMenuPage.MAIN && initialState != SettingsMenuPage.MAIN) {
                         (slideInHorizontally(
                             animationSpec = tween(dur),
@@ -246,9 +249,10 @@ fun SettingsOverlay(
                                 animationSpec = tween(dur),
                                 targetOffsetX = { it }
                             ) + fadeOut(tween(dur - 30))
-                        )
+                        ).using(SizeTransform(clip = true))
                     } else {
                         fadeIn(tween(dur)).togetherWith(fadeOut(tween(dur - 30)))
+                            .using(SizeTransform(clip = true))
                     }
                 }
             ) { page ->
