@@ -27,6 +27,13 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import com.r3ap3redit.anisurgex.screens.settings.DockFrostCardBrush
+import com.r3ap3redit.anisurgex.screens.settings.DockFrostCardHoverBrush
+import com.r3ap3redit.anisurgex.screens.settings.DockFrostBorderBrush
+import com.r3ap3redit.anisurgex.screens.settings.DockFrostHoverBorderBrush
+import com.r3ap3redit.anisurgex.screens.settings.DockFrostWellBg
+import com.r3ap3redit.anisurgex.screens.settings.DockFrostWellBorder
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.geometry.Offset as GeomOffset
@@ -180,32 +187,44 @@ fun SearchScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(top = 8.dp, bottom = 4.dp),
+                                .padding(top = 12.dp, bottom = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
                                 text = if (state.keyword.isNotBlank() || hasActiveFilters(state)) strings.search else "Spotlight",
                                 color = AppColors.text,
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.Bold
+                                fontSize = 19.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = (-0.3).sp
                             )
 
                             Box(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(AppColors.accent.copy(alpha = 0.15f))
-                                    .border(0.5.dp, AppColors.accent.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
-                                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(DockFrostCardBrush)
+                                    .border(BorderStroke(1.dp, DockFrostBorderBrush), RoundedCornerShape(14.dp))
+                                    .padding(horizontal = 12.dp, vertical = 5.dp)
                             ) {
-                                Text(
-                                    text = strings.resultsCount(
-                                        if (state.total > 0) state.total else state.results.size
-                                    ),
-                                    color = AppColors.accent,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(6.dp)
+                                            .clip(CircleShape)
+                                            .background(AppColors.accent)
+                                    )
+                                    Text(
+                                        text = strings.resultsCount(
+                                            if (state.total > 0) state.total else state.results.size
+                                        ),
+                                        color = AppColors.text,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
                             }
                         }
                     }
@@ -227,26 +246,26 @@ fun SearchScreen(
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(top = 36.dp),
+                                    .padding(vertical = 48.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Column(
                                     horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(14.dp),
                                 ) {
                                     Box(
                                         modifier = Modifier
-                                            .size(64.dp)
+                                            .size(72.dp)
                                             .clip(CircleShape)
-                                            .background(AppColors.surfaceVariant)
-                                            .border(0.5.dp, AppColors.border, CircleShape),
+                                            .background(DockFrostCardBrush)
+                                            .border(BorderStroke(1.dp, DockFrostBorderBrush), CircleShape),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.Search,
                                             contentDescription = null,
-                                            tint = AppColors.textMuted,
-                                            modifier = Modifier.size(28.dp),
+                                            tint = AppColors.accent.copy(alpha = 0.85f),
+                                            modifier = Modifier.size(32.dp),
                                         )
                                     }
                                     Text(
@@ -254,6 +273,7 @@ fun SearchScreen(
                                         color = AppColors.text,
                                         fontSize = 18.sp,
                                         fontWeight = FontWeight.Bold,
+                                        letterSpacing = (-0.2).sp
                                     )
                                     Text(
                                         text = strings.tryAdjustingFilters,
@@ -265,9 +285,14 @@ fun SearchScreen(
                                     Box(
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(16.dp))
-                                            .background(AppColors.accent)
+                                            .background(
+                                                Brush.verticalGradient(
+                                                    listOf(AppColors.accent, AppColors.accent.copy(alpha = 0.85f))
+                                                )
+                                            )
+                                            .border(BorderStroke(1.dp, Color.White.copy(alpha = 0.25f)), RoundedCornerShape(16.dp))
                                             .clickable { viewModel.clearFilters(); viewModel.onKeywordChange("") }
-                                            .padding(horizontal = 18.dp, vertical = 10.dp)
+                                            .padding(horizontal = 20.dp, vertical = 11.dp)
                                     ) {
                                         Text(
                                             text = "Reset Search",
@@ -338,6 +363,26 @@ private fun IosSearchBar(
     activeFilterCount: Int
 ) {
     val strings = LocalAppStrings.current
+    var isFocused by remember { mutableStateOf(false) }
+    val interClear = remember { MutableInteractionSource() }
+    val clearHovered by interClear.collectIsHoveredAsState()
+    val interFilter = remember { MutableInteractionSource() }
+    val filterHovered by interFilter.collectIsHoveredAsState()
+
+    val searchBarBorder = if (isFocused) {
+        BorderStroke(
+            1.dp,
+            Brush.verticalGradient(
+                listOf(
+                    AppColors.accent.copy(alpha = 0.85f),
+                    AppColors.accent.copy(alpha = 0.35f)
+                )
+            )
+        )
+    } else {
+        BorderStroke(1.dp, DockFrostBorderBrush)
+    }
+
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -349,8 +394,8 @@ private fun IosSearchBar(
                     .weight(1f)
                     .height(52.dp)
                     .clip(RoundedCornerShape(26.dp))
-                    .background(AppColors.surface)
-                    .border(0.5.dp, AppColors.border, RoundedCornerShape(26.dp))
+                    .background(DockFrostCardBrush)
+                    .border(searchBarBorder, RoundedCornerShape(26.dp))
                     .padding(horizontal = 16.dp),
                 contentAlignment = Alignment.CenterStart
             ) {
@@ -361,7 +406,7 @@ private fun IosSearchBar(
                     Icon(
                         Icons.Default.Search,
                         contentDescription = null,
-                        tint = AppColors.textMuted,
+                        tint = if (isFocused) AppColors.accent else AppColors.textMuted,
                         modifier = Modifier.size(20.dp)
                     )
                     Spacer(Modifier.width(10.dp))
@@ -369,15 +414,21 @@ private fun IosSearchBar(
                         if (value.isEmpty()) {
                             Text(
                                 text = "Search anime...",
-                                color = AppColors.textMuted,
+                                color = AppColors.textMuted.copy(alpha = 0.7f),
                                 fontSize = 15.sp
                             )
                         }
                         BasicTextField(
                             value = value,
                             onValueChange = onValueChange,
-                            modifier = Modifier.fillMaxWidth(),
-                            textStyle = TextStyle(color = AppColors.text, fontSize = 15.sp, fontWeight = FontWeight.Medium),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .onFocusChanged { isFocused = it.isFocused },
+                            textStyle = TextStyle(
+                                color = AppColors.text,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Medium
+                            ),
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                             keyboardActions = KeyboardActions(onSearch = { onSearch() }),
                             singleLine = true,
@@ -391,7 +442,12 @@ private fun IosSearchBar(
                             modifier = Modifier
                                 .size(24.dp)
                                 .clip(CircleShape)
-                                .background(AppColors.surfaceVariant)
+                                .background(
+                                    if (clearHovered) Color.White.copy(alpha = 0.18f)
+                                    else Color.White.copy(alpha = 0.10f)
+                                )
+                                .border(BorderStroke(0.5.dp, Color.White.copy(alpha = 0.15f)), CircleShape)
+                                .hoverable(interClear)
                                 .clickable { onValueChange("") },
                             contentAlignment = Alignment.Center
                         ) {
@@ -399,7 +455,7 @@ private fun IosSearchBar(
                                 Icons.Default.Close,
                                 contentDescription = "Clear",
                                 tint = AppColors.textMuted,
-                                modifier = Modifier.size(14.dp)
+                                modifier = Modifier.size(13.dp)
                             )
                         }
                     }
@@ -408,26 +464,49 @@ private fun IosSearchBar(
 
             // Filter button
             val hasFilters = activeFilterCount > 0
+            val filterBorder = if (hasFilters) {
+                BorderStroke(
+                    1.dp,
+                    Brush.verticalGradient(
+                        listOf(
+                            AppColors.accent.copy(alpha = 0.90f),
+                            AppColors.accent.copy(alpha = 0.40f)
+                        )
+                    )
+                )
+            } else if (filterHovered) {
+                BorderStroke(1.dp, DockFrostHoverBorderBrush)
+            } else {
+                BorderStroke(1.dp, DockFrostBorderBrush)
+            }
+
+            val filterBg = if (hasFilters) {
+                Brush.verticalGradient(
+                    listOf(
+                        AppColors.accent.copy(alpha = 0.28f),
+                        AppColors.accent.copy(alpha = 0.14f)
+                    )
+                )
+            } else if (filterHovered) {
+                DockFrostCardHoverBrush
+            } else {
+                DockFrostCardBrush
+            }
+
             Box(
                 modifier = Modifier
                     .height(52.dp)
                     .clip(RoundedCornerShape(26.dp))
-                    .background(
-                        if (hasFilters) AppColors.accent.copy(alpha = 0.16f)
-                        else AppColors.surface
-                    )
-                    .border(
-                        width = if (hasFilters) 1.dp else 0.5.dp,
-                        color = if (hasFilters) AppColors.accent.copy(alpha = 0.60f) else AppColors.border,
-                        shape = RoundedCornerShape(26.dp)
-                    )
+                    .background(filterBg)
+                    .border(filterBorder, RoundedCornerShape(26.dp))
+                    .hoverable(interFilter)
                     .clickable(onClick = onOpenFilters)
                     .padding(horizontal = 16.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(7.dp),
                 ) {
                     Icon(
                         Icons.Default.Tune,
@@ -437,7 +516,7 @@ private fun IosSearchBar(
                     )
                     Text(
                         text = if (hasFilters) "$activeFilterCount" else "Filters",
-                        color = if (hasFilters) AppColors.accent else AppColors.textMuted,
+                        color = if (hasFilters) AppColors.accent else AppColors.text.copy(alpha = 0.85f),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
@@ -483,33 +562,61 @@ private fun IosCategoryPills(
         categories.forEach { cat ->
             val isSelected = isCategorySelected(cat, state)
             val resolvedColor = if (cat.activeColor != Color.Unspecified) cat.activeColor else AppColors.accent
-            val bg = if (isSelected) resolvedColor else AppColors.surface
-            val textColor = if (isSelected) Color.White else AppColors.text
-            val iconTint = if (isSelected) Color.White else resolvedColor
+            val inter = remember { MutableInteractionSource() }
+            val hovered by inter.collectIsHoveredAsState()
+
+            val bgBrush = if (isSelected) {
+                Brush.verticalGradient(
+                    listOf(
+                        resolvedColor.copy(alpha = 0.28f),
+                        resolvedColor.copy(alpha = 0.14f)
+                    )
+                )
+            } else if (hovered) {
+                DockFrostCardHoverBrush
+            } else {
+                DockFrostCardBrush
+            }
+
+            val border = if (isSelected) {
+                BorderStroke(
+                    1.dp,
+                    Brush.verticalGradient(
+                        listOf(
+                            resolvedColor.copy(alpha = 0.90f),
+                            resolvedColor.copy(alpha = 0.45f)
+                        )
+                    )
+                )
+            } else if (hovered) {
+                BorderStroke(1.dp, DockFrostHoverBorderBrush)
+            } else {
+                BorderStroke(1.dp, DockFrostBorderBrush)
+            }
+
+            val textColor = if (isSelected) Color.White else AppColors.text.copy(alpha = 0.85f)
+            val iconTint = if (isSelected) resolvedColor else resolvedColor.copy(alpha = 0.75f)
 
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(22.dp))
-                    .background(bg)
-                    .border(
-                        width = if (isSelected) 0.dp else 0.5.dp,
-                        color = if (isSelected) Color.Transparent else AppColors.border,
-                        shape = RoundedCornerShape(22.dp)
-                    )
+                    .background(bgBrush)
+                    .border(border, RoundedCornerShape(22.dp))
+                    .hoverable(inter)
                     .clickable { applyCategoryFilter(cat, viewModel) }
                     .padding(horizontal = 14.dp, vertical = 9.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     if (cat.icon != null) {
                         Icon(
                             cat.icon,
                             contentDescription = null,
                             tint = iconTint,
-                            modifier = Modifier.size(14.dp),
+                            modifier = Modifier.size(15.dp),
                         )
                     }
                     Text(
@@ -578,22 +685,38 @@ private fun applyCategoryFilter(cat: CategoryPillData, viewModel: SearchViewMode
 private fun IosPresetCardsSection(
     viewModel: SearchViewModel
 ) {
+    val interPopular = remember { MutableInteractionSource() }
+    val popHovered by interPopular.collectIsHoveredAsState()
+    val interMovies = remember { MutableInteractionSource() }
+    val movHovered by interMovies.collectIsHoveredAsState()
+
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Popular Anime — orange/red flame gradient
+        // Popular Anime — flame ember bento card
         Box(
             modifier = Modifier
                 .weight(1f)
-                .height(120.dp)
+                .height(124.dp)
                 .clip(RoundedCornerShape(22.dp))
                 .background(
                     Brush.linearGradient(
-                        listOf(Color(0xFFFF6B00), Color(0xFFEF4444))
+                        listOf(
+                            Color(0xFFFF5722),
+                            Color(0xFFE63946),
+                            Color(0xFF9E0038)
+                        )
                     )
                 )
-                .border(1.dp, Color.White.copy(alpha = 0.2f), RoundedCornerShape(22.dp))
+                .border(
+                    BorderStroke(
+                        1.dp,
+                        if (popHovered) Color.White.copy(alpha = 0.40f) else Color.White.copy(alpha = 0.22f)
+                    ),
+                    RoundedCornerShape(22.dp)
+                )
+                .hoverable(interPopular)
                 .clickable {
                     val current = viewModel.uiState.value
                     viewModel.applyPreset(
@@ -618,7 +741,8 @@ private fun IosPresetCardsSection(
                     modifier = Modifier
                         .size(38.dp)
                         .clip(CircleShape)
-                        .background(Color.Black.copy(alpha = 0.18f)),
+                        .background(Color.Black.copy(alpha = 0.22f))
+                        .border(1.dp, Color.White.copy(alpha = 0.25f), CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -628,12 +752,20 @@ private fun IosPresetCardsSection(
                         modifier = Modifier.size(20.dp),
                     )
                 }
-                Icon(
-                    Icons.AutoMirrored.Filled.ArrowForward,
-                    contentDescription = null,
-                    tint = Color.White.copy(alpha = 0.8f),
-                    modifier = Modifier.size(16.dp),
-                )
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Color.White.copy(alpha = 0.20f))
+                        .border(0.5.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(8.dp))
+                        .padding(horizontal = 7.dp, vertical = 3.dp),
+                ) {
+                    Text(
+                        "Trending",
+                        color = Color.White,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
             }
             Column(
                 modifier = Modifier.align(Alignment.BottomStart),
@@ -641,32 +773,43 @@ private fun IosPresetCardsSection(
                 Text(
                     "Popular",
                     color = Color.White,
-                    fontSize = 16.sp,
+                    fontSize = 17.sp,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = (-0.3).sp,
                 )
                 Text(
                     "Top Airings & Hits",
-                    color = Color.White.copy(alpha = 0.78f),
-                    fontSize = 11.sp,
+                    color = Color.White.copy(alpha = 0.85f),
+                    fontSize = 11.5.sp,
                     fontWeight = FontWeight.Medium,
                     modifier = Modifier.padding(top = 1.dp),
                 )
             }
         }
 
-        // Feature Movies — purple/indigo gradient
+        // Feature Movies — violet / indigo bento card
         Box(
             modifier = Modifier
                 .weight(1f)
-                .height(120.dp)
+                .height(124.dp)
                 .clip(RoundedCornerShape(22.dp))
                 .background(
                     Brush.linearGradient(
-                        listOf(Color(0xFF6366F1), Color(0xFF8B5CF6))
+                        listOf(
+                            Color(0xFF6366F1),
+                            Color(0xFF8B5CF6),
+                            Color(0xFF4338CA)
+                        )
                     )
                 )
-                .border(1.dp, Color.White.copy(alpha = 0.2f), RoundedCornerShape(22.dp))
+                .border(
+                    BorderStroke(
+                        1.dp,
+                        if (movHovered) Color.White.copy(alpha = 0.40f) else Color.White.copy(alpha = 0.22f)
+                    ),
+                    RoundedCornerShape(22.dp)
+                )
+                .hoverable(interMovies)
                 .clickable {
                     val current = viewModel.uiState.value
                     val newFormat = if (current.selectedType == "Movie") null else "Movie"
@@ -692,7 +835,8 @@ private fun IosPresetCardsSection(
                     modifier = Modifier
                         .size(38.dp)
                         .clip(CircleShape)
-                        .background(Color.Black.copy(alpha = 0.18f)),
+                        .background(Color.Black.copy(alpha = 0.22f))
+                        .border(1.dp, Color.White.copy(alpha = 0.25f), CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -706,12 +850,13 @@ private fun IosPresetCardsSection(
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
                         .background(Color.White.copy(alpha = 0.20f))
+                        .border(0.5.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(8.dp))
                         .padding(horizontal = 7.dp, vertical = 3.dp),
                 ) {
                     Text(
                         "Top",
                         color = Color.White,
-                        fontSize = 11.sp,
+                        fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
                     )
                 }
@@ -722,14 +867,14 @@ private fun IosPresetCardsSection(
                 Text(
                     "Movies",
                     color = Color.White,
-                    fontSize = 16.sp,
+                    fontSize = 17.sp,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = (-0.3).sp,
                 )
                 Text(
                     "High Rated Films",
-                    color = Color.White.copy(alpha = 0.78f),
-                    fontSize = 11.sp,
+                    color = Color.White.copy(alpha = 0.85f),
+                    fontSize = 11.5.sp,
                     fontWeight = FontWeight.Medium,
                     modifier = Modifier.padding(top = 1.dp),
                 )
@@ -754,11 +899,13 @@ private fun PresetCard(
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(20.dp))
-            .background(AppColors.surface)
+            .background(if (hovered) DockFrostCardHoverBrush else DockFrostCardBrush)
             .border(
-                width = if (hovered) 1.dp else 0.5.dp,
-                color = if (hovered) AppColors.accent.copy(alpha = 0.50f) else AppColors.border,
-                shape = RoundedCornerShape(20.dp)
+                BorderStroke(
+                    1.dp,
+                    if (hovered) DockFrostHoverBorderBrush else DockFrostBorderBrush
+                ),
+                RoundedCornerShape(20.dp)
             )
             .hoverable(inter)
             .clickable(onClick = onClick)
@@ -776,7 +923,8 @@ private fun PresetCard(
                     modifier = Modifier
                         .size(40.dp)
                         .clip(CircleShape)
-                        .background(AppColors.surfaceVariant),
+                        .background(DockFrostWellBg)
+                        .border(DockFrostWellBorder, CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -854,7 +1002,7 @@ private fun IosDiscoverHeroBanner(
         Text(
             text = "Spotlight",
             color = AppColors.text,
-            fontSize = 20.sp,
+            fontSize = 19.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = (-0.4).sp
         )
@@ -862,13 +1010,15 @@ private fun IosDiscoverHeroBanner(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(220.dp)
-                .clip(RoundedCornerShape(24.dp))
-                .background(AppColors.surfaceVariant)
+                .height(230.dp)
+                .clip(RoundedCornerShape(22.dp))
+                .background(DockFrostCardBrush)
                 .border(
-                    width = if (hovered) 1.dp else 0.5.dp,
-                    color = if (hovered) AppColors.accent.copy(alpha = 0.50f) else AppColors.border,
-                    shape = RoundedCornerShape(24.dp)
+                    BorderStroke(
+                        1.dp,
+                        if (hovered) DockFrostHoverBorderBrush else DockFrostBorderBrush
+                    ),
+                    RoundedCornerShape(22.dp)
                 )
                 .hoverable(inter)
                 .clickable(onClick = onClick)
@@ -886,26 +1036,7 @@ private fun IosDiscoverHeroBanner(
                 modifier = Modifier.fillMaxSize()
             )
 
-            // Center radial spotlight vignette
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.radialGradient(
-                            center = androidx.compose.ui.geometry.Offset(Float.MAX_VALUE / 2, Float.MAX_VALUE / 2 * 0.8f),
-                            radius = 800f,
-                            colorStops = arrayOf(
-                                0.0f to Color.Transparent,
-                                0.48f to Color.Transparent,
-                                0.82f to Color.Black.copy(alpha = 0.26f),
-                                1.0f to Color.Black.copy(alpha = 0.50f),
-                            ),
-                        )
-                    ),
-            )
-
-
-            // Gradient Overlay
+            // Ambient dark gradient overlay
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -913,21 +1044,22 @@ private fun IosDiscoverHeroBanner(
                         Brush.verticalGradient(
                             listOf(
                                 Color.Transparent,
-                                Color.Black.copy(alpha = 0.80f)
+                                Color(0x60000000),
+                                Color(0xE0050508)
                             )
                         )
                     )
             )
 
-            // Bottom info area
+            // Bottom floating liquid frosted glass panel
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .align(Alignment.BottomCenter)
-                    .padding(14.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Color.Black.copy(alpha = 0.60f))
-                    .border(0.5.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(16.dp))
+                    .padding(12.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(DockFrostCardBrush)
+                    .border(BorderStroke(1.dp, DockFrostBorderBrush), RoundedCornerShape(18.dp))
                     .padding(horizontal = 14.dp, vertical = 12.dp)
             ) {
                 Row(
@@ -936,7 +1068,7 @@ private fun IosDiscoverHeroBanner(
                 ) {
                     Column(
                         modifier = Modifier.weight(1f).padding(end = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         Text(
                             text = item.resolveDisplayTitle(),
@@ -959,20 +1091,32 @@ private fun IosDiscoverHeroBanner(
                             chips.forEach { chip ->
                                 Box(
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(5.dp))
-                                        .background(Color.White.copy(alpha = 0.14f))
-                                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .background(Color.White.copy(alpha = 0.10f))
+                                        .border(BorderStroke(0.5.dp, Color.White.copy(alpha = 0.15f)), RoundedCornerShape(6.dp))
+                                        .padding(horizontal = 7.dp, vertical = 2.5.dp),
                                 ) {
-                                    Text(chip, color = Color.White.copy(alpha = 0.85f), fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                                    Text(
+                                        chip,
+                                        color = Color.White.copy(alpha = 0.88f),
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Medium
+                                    )
                                 }
                             }
                             Box(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(5.dp))
+                                    .clip(RoundedCornerShape(6.dp))
                                     .background(AppColors.accent.copy(alpha = 0.22f))
-                                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                                    .border(BorderStroke(0.5.dp, AppColors.accent.copy(alpha = 0.45f)), RoundedCornerShape(6.dp))
+                                    .padding(horizontal = 7.dp, vertical = 2.5.dp),
                             ) {
-                                Text("Sub & Dub", color = AppColors.accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text(
+                                    "Sub & Dub",
+                                    color = AppColors.accent,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
                             }
                         }
                     }
@@ -980,12 +1124,15 @@ private fun IosDiscoverHeroBanner(
                     if ((item.score ?: 0) > 0) {
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(Color(0xFFFACC15).copy(alpha = 0.18f))
-                                .border(0.5.dp, Color(0xFFFACC15).copy(alpha = 0.40f), RoundedCornerShape(10.dp))
-                                .padding(horizontal = 10.dp, vertical = 7.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color(0xFFFACC15).copy(alpha = 0.16f))
+                                .border(BorderStroke(1.dp, Color(0xFFFACC15).copy(alpha = 0.45f)), RoundedCornerShape(12.dp))
+                                .padding(horizontal = 10.dp, vertical = 6.dp)
                         ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
                                 Icon(
                                     Icons.Default.Star,
                                     contentDescription = null,
@@ -998,7 +1145,7 @@ private fun IosDiscoverHeroBanner(
                                         if (d == i.toDouble()) "$i.0" else "${(d * 10).toInt() / 10.0}"
                                     },
                                     color = Color(0xFFFACC15),
-                                    fontSize = 11.sp,
+                                    fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold
                                 )
                             }
@@ -1016,11 +1163,14 @@ private fun ActiveFilterChipsRow(
     state: SearchUiState,
     viewModel: SearchViewModel
 ) {
+    val interClear = remember { MutableInteractionSource() }
+    val clearHovered by interClear.collectIsHoveredAsState()
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
@@ -1051,15 +1201,25 @@ private fun ActiveFilterChipsRow(
 
         Box(
             modifier = Modifier
-                .clip(RoundedCornerShape(12.dp))
-                .background(AppColors.surfaceVariant)
+                .clip(RoundedCornerShape(14.dp))
+                .background(
+                    if (clearHovered) DockFrostCardHoverBrush else DockFrostCardBrush
+                )
+                .border(
+                    BorderStroke(
+                        1.dp,
+                        if (clearHovered) DockFrostHoverBorderBrush else DockFrostBorderBrush
+                    ),
+                    RoundedCornerShape(14.dp)
+                )
+                .hoverable(interClear)
                 .clickable { viewModel.clearFilters() }
-                .padding(horizontal = 10.dp, vertical = 5.dp)
+                .padding(horizontal = 11.dp, vertical = 6.dp)
         ) {
             Text(
                 text = "Clear all",
                 color = AppColors.textMuted,
-                fontSize = 11.sp,
+                fontSize = 11.5.sp,
                 fontWeight = FontWeight.Bold
             )
         }
@@ -1071,19 +1231,42 @@ private fun ActiveChip(label: String, onRemove: () -> Unit) {
     Row(
         modifier = Modifier
             .clip(RoundedCornerShape(14.dp))
-            .background(AppColors.accent.copy(alpha = 0.18f))
-            .border(0.5.dp, AppColors.accent.copy(alpha = 0.40f), RoundedCornerShape(14.dp))
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        AppColors.accent.copy(alpha = 0.25f),
+                        AppColors.accent.copy(alpha = 0.12f)
+                    )
+                )
+            )
+            .border(
+                BorderStroke(
+                    1.dp,
+                    Brush.verticalGradient(
+                        listOf(
+                            AppColors.accent.copy(alpha = 0.80f),
+                            AppColors.accent.copy(alpha = 0.35f)
+                        )
+                    )
+                ),
+                RoundedCornerShape(14.dp)
+            )
             .padding(horizontal = 10.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Text(text = label, color = AppColors.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Text(
+            text = label,
+            color = AppColors.accent,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold
+        )
         Icon(
             imageVector = Icons.Default.Close,
             contentDescription = "Remove",
             tint = AppColors.accent,
             modifier = Modifier
-                .size(14.dp)
+                .size(13.dp)
                 .clickable(onClick = onRemove)
         )
     }
@@ -1108,7 +1291,7 @@ private fun IosFilterModalSheet(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.60f))
+                .background(Color.Black.copy(alpha = 0.65f))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -1119,26 +1302,26 @@ private fun IosFilterModalSheet(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .widthIn(max = 500.dp)
+                    .widthIn(max = 520.dp)
                     .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
-                    .background(AppColors.surface)
-                    .border(0.5.dp, AppColors.border, RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                    .background(DockFrostCardBrush)
+                    .border(BorderStroke(1.dp, DockFrostBorderBrush), RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                         onClick = {}
                     )
-                    .padding(20.dp),
+                    .padding(horizontal = 22.dp, vertical = 18.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                // Drag handle
+                // Frosted drag handle
                 Box(
                     modifier = Modifier
                         .align(Alignment.CenterHorizontally)
-                        .width(36.dp)
+                        .width(40.dp)
                         .height(5.dp)
                         .clip(RoundedCornerShape(3.dp))
-                        .background(AppColors.border)
+                        .background(Color.White.copy(alpha = 0.20f))
                 )
 
                 // Header
@@ -1151,7 +1334,8 @@ private fun IosFilterModalSheet(
                         text = strings.filters,
                         color = AppColors.text,
                         fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = (-0.3).sp
                     )
                     Text(
                         text = strings.resetFilters,
@@ -1162,11 +1346,27 @@ private fun IosFilterModalSheet(
                     )
                 }
 
+                // Divider
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(1.dp)
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(
+                                    Color.Transparent,
+                                    Color.White.copy(alpha = 0.08f),
+                                    Color.Transparent
+                                )
+                            )
+                        )
+                )
+
                 // Vertical scroll container for filter options
                 Column(
                     modifier = Modifier
                         .weight(1f, fill = false)
-                        .heightIn(max = 420.dp)
+                        .heightIn(max = 440.dp)
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
@@ -1185,6 +1385,22 @@ private fun IosFilterModalSheet(
                         }
                     }
 
+                    // Divider
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(
+                                        Color.Transparent,
+                                        Color.White.copy(alpha = 0.06f),
+                                        Color.Transparent
+                                    )
+                                )
+                            )
+                    )
+
                     // Genres
                     FilterGroupTitle(strings.genres)
                     FlowRow(
@@ -1200,6 +1416,22 @@ private fun IosFilterModalSheet(
                         }
                     }
 
+                    // Divider
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(
+                                        Color.Transparent,
+                                        Color.White.copy(alpha = 0.06f),
+                                        Color.Transparent
+                                    )
+                                )
+                            )
+                    )
+
                     // Format
                     FilterGroupTitle(strings.format)
                     FlowRow(
@@ -1214,6 +1446,22 @@ private fun IosFilterModalSheet(
                             )
                         }
                     }
+
+                    // Divider
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(
+                                        Color.Transparent,
+                                        Color.White.copy(alpha = 0.06f),
+                                        Color.Transparent
+                                    )
+                                )
+                            )
+                    )
 
                     // Season
                     FilterGroupTitle(strings.season)
@@ -1235,16 +1483,27 @@ private fun IosFilterModalSheet(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .height(50.dp)
                         .clip(RoundedCornerShape(20.dp))
-                        .background(AppColors.accent)
-                        .clickable(onClick = onDismiss)
-                        .padding(vertical = 14.dp),
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    AppColors.accent,
+                                    AppColors.accent.copy(alpha = 0.85f)
+                                )
+                            )
+                        )
+                        .border(
+                            BorderStroke(1.dp, Color.White.copy(alpha = 0.30f)),
+                            RoundedCornerShape(20.dp)
+                        )
+                        .clickable(onClick = onDismiss),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = "Apply Filters",
                         color = AppColors.onAccent,
-                        fontSize = 16.sp,
+                        fontSize = 15.sp,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -1257,11 +1516,11 @@ private fun IosFilterModalSheet(
 private fun FilterGroupTitle(title: String) {
     Text(
         text = title.uppercase(),
-        color = AppColors.textMuted,
+        color = AppColors.textMuted.copy(alpha = 0.75f),
         fontSize = 11.sp,
         fontWeight = FontWeight.Bold,
-        letterSpacing = 0.8.sp,
-        modifier = Modifier.padding(bottom = 4.dp)
+        letterSpacing = 1.sp,
+        modifier = Modifier.padding(bottom = 2.dp)
     )
 }
 
@@ -1271,21 +1530,60 @@ private fun FilterSelectChip(
     isSelected: Boolean,
     onClick: () -> Unit
 ) {
+    val inter = remember { MutableInteractionSource() }
+    val hovered by inter.collectIsHoveredAsState()
+
+    val bgBrush = if (isSelected) {
+        Brush.verticalGradient(
+            listOf(
+                AppColors.accent.copy(alpha = 0.32f),
+                AppColors.accent.copy(alpha = 0.18f)
+            )
+        )
+    } else if (hovered) {
+        Brush.verticalGradient(
+            listOf(
+                Color(0xF01C1D27),
+                Color(0xF814151E)
+            )
+        )
+    } else {
+        Brush.verticalGradient(
+            listOf(
+                Color(0xF014151D),
+                Color(0xF80E0F15)
+            )
+        )
+    }
+
+    val border = if (isSelected) {
+        BorderStroke(
+            1.dp,
+            Brush.verticalGradient(
+                listOf(
+                    AppColors.accent,
+                    AppColors.accent.copy(alpha = 0.50f)
+                )
+            )
+        )
+    } else if (hovered) {
+        BorderStroke(1.dp, Color.White.copy(alpha = 0.16f))
+    } else {
+        BorderStroke(1.dp, Color.White.copy(alpha = 0.07f))
+    }
+
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(16.dp))
-            .background(if (isSelected) AppColors.accent else AppColors.surfaceVariant)
-            .border(
-                width = if (isSelected) 0.dp else 0.5.dp,
-                color = AppColors.border,
-                shape = RoundedCornerShape(16.dp)
-            )
+            .background(bgBrush)
+            .border(border, RoundedCornerShape(16.dp))
+            .hoverable(inter)
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 8.dp)
     ) {
         Text(
             text = label,
-            color = if (isSelected) AppColors.onAccent else AppColors.text,
+            color = if (isSelected) Color.White else AppColors.text.copy(alpha = 0.85f),
             fontSize = 13.sp,
             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
         )

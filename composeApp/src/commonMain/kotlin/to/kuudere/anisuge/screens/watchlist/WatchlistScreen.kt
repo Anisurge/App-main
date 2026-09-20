@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.*
@@ -29,8 +30,16 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import com.r3ap3redit.anisurgex.screens.settings.DockFrostCardBrush
+import com.r3ap3redit.anisurgex.screens.settings.DockFrostCardHoverBrush
+import com.r3ap3redit.anisurgex.screens.settings.DockFrostBorderBrush
+import com.r3ap3redit.anisurgex.screens.settings.DockFrostHoverBorderBrush
+import com.r3ap3redit.anisurgex.screens.settings.DockFrostWellBg
+import com.r3ap3redit.anisurgex.screens.settings.DockFrostWellBorder
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -265,24 +274,29 @@ fun WatchlistScreen(
                         }
                     } else if (!hasAnyItems && !state.isLoading) {
                         item(span = { GridItemSpan(maxLineSpan) }) {
-                            Box(Modifier.fillMaxWidth().height(280.dp), Alignment.Center) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 48.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
                                 Column(
                                     horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(14.dp),
                                 ) {
                                     Box(
                                         modifier = Modifier
-                                            .size(64.dp)
+                                            .size(72.dp)
                                             .clip(CircleShape)
-                                            .background(AppColors.surfaceVariant)
-                                            .border(0.5.dp, AppColors.border, CircleShape),
+                                            .background(DockFrostCardBrush)
+                                            .border(BorderStroke(1.dp, DockFrostBorderBrush), CircleShape),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.BookmarkBorder,
                                             contentDescription = null,
-                                            tint = AppColors.textMuted,
-                                            modifier = Modifier.size(28.dp),
+                                            tint = AppColors.accent.copy(alpha = 0.85f),
+                                            modifier = Modifier.size(32.dp),
                                         )
                                     }
                                     Text(
@@ -290,13 +304,44 @@ fun WatchlistScreen(
                                         color = AppColors.text,
                                         fontSize = 18.sp,
                                         fontWeight = FontWeight.Bold,
+                                        letterSpacing = (-0.2).sp
                                     )
                                     Text(
-                                        text = "Add anime to your watchlist to track them here.",
+                                        text = if (searchQuery.isNotEmpty() || hasActiveFilters(state)) {
+                                            "No anime match your active filters in this folder."
+                                        } else {
+                                            "Add anime to your watchlist to track them here."
+                                        },
                                         color = AppColors.textMuted,
                                         fontSize = 13.sp,
                                         textAlign = TextAlign.Center,
+                                        modifier = Modifier.padding(horizontal = 32.dp),
                                     )
+                                    if (searchQuery.isNotEmpty() || hasActiveFilters(state)) {
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(16.dp))
+                                                .background(
+                                                    Brush.verticalGradient(
+                                                        listOf(AppColors.accent, AppColors.accent.copy(alpha = 0.85f))
+                                                    )
+                                                )
+                                                .border(BorderStroke(1.dp, Color.White.copy(alpha = 0.25f)), RoundedCornerShape(16.dp))
+                                                .clickable {
+                                                    searchQuery = ""
+                                                    viewModel.onSearchQueryChange("")
+                                                    viewModel.resetAllFilters()
+                                                }
+                                                .padding(horizontal = 20.dp, vertical = 11.dp)
+                                        ) {
+                                            Text(
+                                                text = "Reset Filters",
+                                                color = AppColors.onAccent,
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -325,6 +370,26 @@ private fun IosSearchBar(
     onOpenFilters: () -> Unit,
     activeFilterCount: Int
 ) {
+    var isFocused by remember { mutableStateOf(false) }
+    val interClear = remember { MutableInteractionSource() }
+    val clearHovered by interClear.collectIsHoveredAsState()
+    val interFilter = remember { MutableInteractionSource() }
+    val filterHovered by interFilter.collectIsHoveredAsState()
+
+    val searchBarBorder = if (isFocused) {
+        BorderStroke(
+            1.dp,
+            Brush.verticalGradient(
+                listOf(
+                    AppColors.accent.copy(alpha = 0.85f),
+                    AppColors.accent.copy(alpha = 0.35f)
+                )
+            )
+        )
+    } else {
+        BorderStroke(1.dp, DockFrostBorderBrush)
+    }
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -335,10 +400,10 @@ private fun IosSearchBar(
         Box(
             modifier = Modifier
                 .weight(1f)
-                .height(48.dp)
-                .clip(RoundedCornerShape(24.dp))
-                .background(AppColors.surface)
-                .border(0.5.dp, AppColors.border, RoundedCornerShape(24.dp))
+                .height(52.dp)
+                .clip(RoundedCornerShape(26.dp))
+                .background(DockFrostCardBrush)
+                .border(searchBarBorder, RoundedCornerShape(26.dp))
                 .padding(horizontal = 16.dp),
             contentAlignment = Alignment.CenterStart
         ) {
@@ -346,19 +411,32 @@ private fun IosSearchBar(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth()
             ) {
+                Icon(
+                    Icons.Default.Search,
+                    contentDescription = null,
+                    tint = if (isFocused) AppColors.accent else AppColors.textMuted,
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(Modifier.width(10.dp))
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                     if (value.isEmpty()) {
                         Text(
                             text = "Search watchlist...",
-                            color = AppColors.textMuted,
-                            fontSize = 14.sp
+                            color = AppColors.textMuted.copy(alpha = 0.7f),
+                            fontSize = 14.5.sp
                         )
                     }
                     BasicTextField(
                         value = value,
                         onValueChange = onValueChange,
-                        modifier = Modifier.fillMaxWidth(),
-                        textStyle = TextStyle(color = AppColors.text, fontSize = 14.sp, fontWeight = FontWeight.Medium),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .onFocusChanged { isFocused = it.isFocused },
+                        textStyle = TextStyle(
+                            color = AppColors.text,
+                            fontSize = 14.5.sp,
+                            fontWeight = FontWeight.Medium
+                        ),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                         keyboardActions = KeyboardActions(onSearch = { onSearch() }),
                         singleLine = true,
@@ -367,11 +445,17 @@ private fun IosSearchBar(
                 }
 
                 if (value.isNotEmpty()) {
+                    Spacer(Modifier.width(8.dp))
                     Box(
                         modifier = Modifier
                             .size(24.dp)
                             .clip(CircleShape)
-                            .background(AppColors.surfaceVariant)
+                            .background(
+                                if (clearHovered) Color.White.copy(alpha = 0.18f)
+                                else Color.White.copy(alpha = 0.10f)
+                            )
+                            .border(BorderStroke(0.5.dp, Color.White.copy(alpha = 0.15f)), CircleShape)
+                            .hoverable(interClear)
                             .clickable { onValueChange("") },
                         contentAlignment = Alignment.Center
                     ) {
@@ -379,58 +463,71 @@ private fun IosSearchBar(
                             Icons.Default.Close,
                             contentDescription = "Clear",
                             tint = AppColors.textMuted,
-                            modifier = Modifier.size(14.dp)
+                            modifier = Modifier.size(13.dp)
                         )
                     }
-                    Spacer(Modifier.width(8.dp))
                 }
-
-                Icon(
-                    Icons.Default.Search,
-                    contentDescription = null,
-                    tint = AppColors.textMuted,
-                    modifier = Modifier.size(20.dp)
-                )
             }
         }
 
         // Filter button with badge
+        val hasFilters = activeFilterCount > 0
+        val filterBorder = if (hasFilters) {
+            BorderStroke(
+                1.dp,
+                Brush.verticalGradient(
+                    listOf(
+                        AppColors.accent.copy(alpha = 0.90f),
+                        AppColors.accent.copy(alpha = 0.40f)
+                    )
+                )
+            )
+        } else if (filterHovered) {
+            BorderStroke(1.dp, DockFrostHoverBorderBrush)
+        } else {
+            BorderStroke(1.dp, DockFrostBorderBrush)
+        }
+
+        val filterBg = if (hasFilters) {
+            Brush.verticalGradient(
+                listOf(
+                    AppColors.accent.copy(alpha = 0.28f),
+                    AppColors.accent.copy(alpha = 0.14f)
+                )
+            )
+        } else if (filterHovered) {
+            DockFrostCardHoverBrush
+        } else {
+            DockFrostCardBrush
+        }
+
         Box(
             modifier = Modifier
-                .size(48.dp)
-                .clip(CircleShape)
-                .background(if (activeFilterCount > 0) AppColors.accent.copy(alpha = 0.20f) else AppColors.surface)
-                .border(
-                    width = if (activeFilterCount > 0) 1.dp else 0.5.dp,
-                    color = if (activeFilterCount > 0) AppColors.accent.copy(alpha = 0.60f) else AppColors.border,
-                    shape = CircleShape
-                )
-                .clickable(onClick = onOpenFilters),
+                .height(52.dp)
+                .clip(RoundedCornerShape(26.dp))
+                .background(filterBg)
+                .border(filterBorder, RoundedCornerShape(26.dp))
+                .hoverable(interFilter)
+                .clickable(onClick = onOpenFilters)
+                .padding(horizontal = 16.dp),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                Icons.Default.Tune,
-                contentDescription = "Filters",
-                tint = if (activeFilterCount > 0) AppColors.accent else AppColors.textMuted,
-                modifier = Modifier.size(20.dp)
-            )
-            if (activeFilterCount > 0) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .offset(x = 2.dp, y = (-2).dp)
-                        .size(16.dp)
-                        .clip(CircleShape)
-                        .background(AppColors.accent),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = activeFilterCount.toString(),
-                        color = AppColors.onAccent,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                Icon(
+                    Icons.Default.Tune,
+                    contentDescription = "Filters",
+                    tint = if (hasFilters) AppColors.accent else AppColors.textMuted,
+                    modifier = Modifier.size(18.dp)
+                )
+                Text(
+                    text = if (hasFilters) "$activeFilterCount" else "Filters",
+                    color = if (hasFilters) AppColors.accent else AppColors.text.copy(alpha = 0.85f),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
             }
         }
     }
@@ -452,29 +549,69 @@ private fun IosFolderPills(
     ) {
         libraryFolderTabs.forEach { tab ->
             val isSelected = selectedKey == tab.key
-            val bg = if (isSelected) AppColors.accent else AppColors.surface
-            val textColor = if (isSelected) AppColors.onAccent else AppColors.text
+            val inter = remember { MutableInteractionSource() }
+            val hovered by inter.collectIsHoveredAsState()
+
+            val bgBrush = if (isSelected) {
+                Brush.verticalGradient(
+                    listOf(
+                        AppColors.accent.copy(alpha = 0.28f),
+                        AppColors.accent.copy(alpha = 0.14f)
+                    )
+                )
+            } else if (hovered) {
+                DockFrostCardHoverBrush
+            } else {
+                DockFrostCardBrush
+            }
+
+            val border = if (isSelected) {
+                BorderStroke(
+                    1.dp,
+                    Brush.verticalGradient(
+                        listOf(
+                            AppColors.accent.copy(alpha = 0.90f),
+                            AppColors.accent.copy(alpha = 0.45f)
+                        )
+                    )
+                )
+            } else if (hovered) {
+                BorderStroke(1.dp, DockFrostHoverBorderBrush)
+            } else {
+                BorderStroke(1.dp, DockFrostBorderBrush)
+            }
+
+            val textColor = if (isSelected) Color.White else AppColors.text.copy(alpha = 0.85f)
+            val iconTint = if (isSelected) AppColors.accent else AppColors.textMuted
 
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(22.dp))
-                    .background(bg)
-                    .border(
-                        width = if (isSelected) 0.dp else 0.5.dp,
-                        color = AppColors.border,
-                        shape = RoundedCornerShape(22.dp)
-                    )
+                    .background(bgBrush)
+                    .border(border, RoundedCornerShape(22.dp))
+                    .hoverable(inter)
                     .clickable { onFolderSelected(tab.key) }
-                    .padding(horizontal = 18.dp, vertical = 10.dp),
+                    .padding(horizontal = 16.dp, vertical = 9.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = tab.label,
-                    color = textColor,
-                    fontSize = 14.sp,
-                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                    letterSpacing = (-0.2).sp
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = tab.icon,
+                        contentDescription = null,
+                        tint = iconTint,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Text(
+                        text = tab.label,
+                        color = textColor,
+                        fontSize = 13.5.sp,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                        letterSpacing = (-0.1).sp
+                    )
+                }
             }
         }
     }
@@ -486,11 +623,14 @@ private fun ActiveWatchlistFilterChipsRow(
     state: WatchlistState,
     viewModel: WatchlistViewModel
 ) {
+    val interClear = remember { MutableInteractionSource() }
+    val clearHovered by interClear.collectIsHoveredAsState()
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
@@ -515,15 +655,25 @@ private fun ActiveWatchlistFilterChipsRow(
 
         Box(
             modifier = Modifier
-                .clip(RoundedCornerShape(12.dp))
-                .background(AppColors.surfaceVariant)
+                .clip(RoundedCornerShape(14.dp))
+                .background(
+                    if (clearHovered) DockFrostCardHoverBrush else DockFrostCardBrush
+                )
+                .border(
+                    BorderStroke(
+                        1.dp,
+                        if (clearHovered) DockFrostHoverBorderBrush else DockFrostBorderBrush
+                    ),
+                    RoundedCornerShape(14.dp)
+                )
+                .hoverable(interClear)
                 .clickable { viewModel.resetAllFilters() }
-                .padding(horizontal = 10.dp, vertical = 5.dp)
+                .padding(horizontal = 11.dp, vertical = 6.dp)
         ) {
             Text(
                 text = "Clear all",
                 color = AppColors.textMuted,
-                fontSize = 11.sp,
+                fontSize = 11.5.sp,
                 fontWeight = FontWeight.Bold
             )
         }
@@ -535,19 +685,42 @@ private fun ActiveWatchlistChip(label: String, onRemove: () -> Unit) {
     Row(
         modifier = Modifier
             .clip(RoundedCornerShape(14.dp))
-            .background(AppColors.accent.copy(alpha = 0.18f))
-            .border(0.5.dp, AppColors.accent.copy(alpha = 0.40f), RoundedCornerShape(14.dp))
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        AppColors.accent.copy(alpha = 0.25f),
+                        AppColors.accent.copy(alpha = 0.12f)
+                    )
+                )
+            )
+            .border(
+                BorderStroke(
+                    1.dp,
+                    Brush.verticalGradient(
+                        listOf(
+                            AppColors.accent.copy(alpha = 0.80f),
+                            AppColors.accent.copy(alpha = 0.35f)
+                        )
+                    )
+                ),
+                RoundedCornerShape(14.dp)
+            )
             .padding(horizontal = 10.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Text(text = label, color = AppColors.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Text(
+            text = label,
+            color = AppColors.accent,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold
+        )
         Icon(
             imageVector = Icons.Default.Close,
             contentDescription = "Remove",
             tint = AppColors.accent,
             modifier = Modifier
-                .size(14.dp)
+                .size(13.dp)
                 .clickable(onClick = onRemove)
         )
     }
@@ -571,7 +744,7 @@ private fun WatchlistFilterModalSheet(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.60f))
+                .background(Color.Black.copy(alpha = 0.65f))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -582,27 +755,29 @@ private fun WatchlistFilterModalSheet(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .widthIn(max = 500.dp)
+                    .widthIn(max = 520.dp)
                     .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
-                    .background(AppColors.surface)
-                    .border(0.5.dp, AppColors.border, RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                    .background(DockFrostCardBrush)
+                    .border(BorderStroke(1.dp, DockFrostBorderBrush), RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                         onClick = {}
                     )
-                    .padding(20.dp),
+                    .padding(horizontal = 22.dp, vertical = 18.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
+                // Frosted drag handle
                 Box(
                     modifier = Modifier
                         .align(Alignment.CenterHorizontally)
-                        .width(36.dp)
+                        .width(40.dp)
                         .height(5.dp)
                         .clip(RoundedCornerShape(3.dp))
-                        .background(AppColors.border)
+                        .background(Color.White.copy(alpha = 0.20f))
                 )
 
+                // Header
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -612,7 +787,8 @@ private fun WatchlistFilterModalSheet(
                         text = "Filters",
                         color = AppColors.text,
                         fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = (-0.3).sp
                     )
                     Text(
                         text = "Reset Filters",
@@ -623,10 +799,27 @@ private fun WatchlistFilterModalSheet(
                     )
                 }
 
+                // Divider
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(1.dp)
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(
+                                    Color.Transparent,
+                                    Color.White.copy(alpha = 0.08f),
+                                    Color.Transparent
+                                )
+                            )
+                        )
+                )
+
+                // Vertical scroll container for filter options
                 Column(
                     modifier = Modifier
                         .weight(1f, fill = false)
-                        .heightIn(max = 420.dp)
+                        .heightIn(max = 440.dp)
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
@@ -644,6 +837,22 @@ private fun WatchlistFilterModalSheet(
                             )
                         }
                     }
+
+                    // Divider
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(
+                                        Color.Transparent,
+                                        Color.White.copy(alpha = 0.06f),
+                                        Color.Transparent
+                                    )
+                                )
+                            )
+                    )
 
                     // Genres
                     FilterGroupTitle("GENRES")
@@ -666,6 +875,22 @@ private fun WatchlistFilterModalSheet(
                         }
                     }
 
+                    // Divider
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(
+                                        Color.Transparent,
+                                        Color.White.copy(alpha = 0.06f),
+                                        Color.Transparent
+                                    )
+                                )
+                            )
+                    )
+
                     // Format
                     FilterGroupTitle("FORMAT")
                     FlowRow(
@@ -680,6 +905,22 @@ private fun WatchlistFilterModalSheet(
                             )
                         }
                     }
+
+                    // Divider
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(
+                                        Color.Transparent,
+                                        Color.White.copy(alpha = 0.06f),
+                                        Color.Transparent
+                                    )
+                                )
+                            )
+                    )
 
                     // Status
                     FilterGroupTitle("STATUS")
@@ -697,19 +938,31 @@ private fun WatchlistFilterModalSheet(
                     }
                 }
 
+                // Apply button
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .height(50.dp)
                         .clip(RoundedCornerShape(20.dp))
-                        .background(AppColors.accent)
-                        .clickable(onClick = onDismiss)
-                        .padding(vertical = 14.dp),
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    AppColors.accent,
+                                    AppColors.accent.copy(alpha = 0.85f)
+                                )
+                            )
+                        )
+                        .border(
+                            BorderStroke(1.dp, Color.White.copy(alpha = 0.30f)),
+                            RoundedCornerShape(20.dp)
+                        )
+                        .clickable(onClick = onDismiss),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = "Apply Filters",
                         color = AppColors.onAccent,
-                        fontSize = 16.sp,
+                        fontSize = 15.sp,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -722,11 +975,11 @@ private fun WatchlistFilterModalSheet(
 private fun FilterGroupTitle(title: String) {
     Text(
         text = title.uppercase(),
-        color = AppColors.textMuted,
+        color = AppColors.textMuted.copy(alpha = 0.75f),
         fontSize = 11.sp,
         fontWeight = FontWeight.Bold,
-        letterSpacing = 0.8.sp,
-        modifier = Modifier.padding(bottom = 4.dp)
+        letterSpacing = 1.sp,
+        modifier = Modifier.padding(bottom = 2.dp)
     )
 }
 
@@ -736,21 +989,60 @@ private fun FilterSelectChip(
     isSelected: Boolean,
     onClick: () -> Unit
 ) {
+    val inter = remember { MutableInteractionSource() }
+    val hovered by inter.collectIsHoveredAsState()
+
+    val bgBrush = if (isSelected) {
+        Brush.verticalGradient(
+            listOf(
+                AppColors.accent.copy(alpha = 0.32f),
+                AppColors.accent.copy(alpha = 0.18f)
+            )
+        )
+    } else if (hovered) {
+        Brush.verticalGradient(
+            listOf(
+                Color(0xF01C1D27),
+                Color(0xF814151E)
+            )
+        )
+    } else {
+        Brush.verticalGradient(
+            listOf(
+                Color(0xF014151D),
+                Color(0xF80E0F15)
+            )
+        )
+    }
+
+    val border = if (isSelected) {
+        BorderStroke(
+            1.dp,
+            Brush.verticalGradient(
+                listOf(
+                    AppColors.accent,
+                    AppColors.accent.copy(alpha = 0.50f)
+                )
+            )
+        )
+    } else if (hovered) {
+        BorderStroke(1.dp, Color.White.copy(alpha = 0.16f))
+    } else {
+        BorderStroke(1.dp, Color.White.copy(alpha = 0.07f))
+    }
+
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(16.dp))
-            .background(if (isSelected) AppColors.accent else AppColors.surfaceVariant)
-            .border(
-                width = if (isSelected) 0.dp else 0.5.dp,
-                color = AppColors.border,
-                shape = RoundedCornerShape(16.dp)
-            )
+            .background(bgBrush)
+            .border(border, RoundedCornerShape(16.dp))
+            .hoverable(inter)
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 8.dp)
     ) {
         Text(
             text = label,
-            color = if (isSelected) AppColors.onAccent else AppColors.text,
+            color = if (isSelected) Color.White else AppColors.text.copy(alpha = 0.85f),
             fontSize = 13.sp,
             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
         )
@@ -763,15 +1055,38 @@ fun WatchlistSectionHeader(title: String, count: Int) {
         modifier = Modifier.padding(bottom = 8.dp, top = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(title, color = AppColors.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.width(12.dp))
+        Text(
+            text = title,
+            color = AppColors.text,
+            fontSize = 20.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = (-0.3).sp
+        )
+        Spacer(Modifier.width(10.dp))
         Box(
             modifier = Modifier
-                .clip(RoundedCornerShape(10.dp))
-                .background(AppColors.surfaceVariant)
-                .padding(horizontal = 8.dp, vertical = 2.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(DockFrostCardBrush)
+                .border(BorderStroke(1.dp, DockFrostBorderBrush), RoundedCornerShape(12.dp))
+                .padding(horizontal = 10.dp, vertical = 4.dp)
         ) {
-            Text(count.toString(), color = AppColors.textMuted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(5.dp)
+                        .clip(CircleShape)
+                        .background(AppColors.accent)
+                )
+                Text(
+                    text = count.toString(),
+                    color = AppColors.text,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
         }
     }
 }
@@ -779,15 +1094,16 @@ fun WatchlistSectionHeader(title: String, count: Int) {
 private data class LibraryFolderTab(
     val key: String,
     val label: String,
+    val icon: androidx.compose.ui.graphics.vector.ImageVector,
 )
 
 private val libraryFolderTabs = listOf(
-    LibraryFolderTab("ALL", "All"),
-    LibraryFolderTab("WATCHING", "Watching"),
-    LibraryFolderTab("PLANNING", "Plan to Watch"),
-    LibraryFolderTab("COMPLETED", "Completed"),
-    LibraryFolderTab("PAUSED", "On Hold"),
-    LibraryFolderTab("DROPPED", "Dropped"),
+    LibraryFolderTab("ALL", "All", Icons.Default.ViewList),
+    LibraryFolderTab("WATCHING", "Watching", Icons.Default.PlayArrow),
+    LibraryFolderTab("PLANNING", "Plan to Watch", Icons.Default.Bookmark),
+    LibraryFolderTab("COMPLETED", "Completed", Icons.Default.CheckCircle),
+    LibraryFolderTab("PAUSED", "On Hold", Icons.Default.Pause),
+    LibraryFolderTab("DROPPED", "Dropped", Icons.Default.Cancel),
 )
 
 private fun normalizeLibraryFolder(folder: String): String =
