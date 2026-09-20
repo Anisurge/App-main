@@ -292,11 +292,16 @@ internal fun restoreFloatingWindow(window: AwtWindow, windowState: WindowState) 
 /**
  * Maximize for undecorated frames.
  *
- * Windows / Wine: do **not** set Compose [WindowPlacement.Maximized] — it desyncs size
- * with the host WM (partial screen + console strip). Instead fill the monitor work area
- * with explicit bounds and keep placement Floating, tracking [workAreaMaximized].
+ * Never hand geometry to the WM via [Frame.MAXIMIZED_BOTH] on an undecorated frame — the
+ * WM (DWM/Wine on Windows, or the Linux compositor) resizes the frame to *its own* idea of
+ * the maximized rect asynchronously, racing our explicit [java.awt.Window.setBounds] call.
+ * When that race is lost, the AWT frame ends up bigger than the work-area rect we compute,
+ * but Compose's [WindowState] gets force-synced to our (now stale/undersized) rect, so the
+ * scene renders smaller than the real window — a visible black/uncovered gap around the UI.
  *
- * Linux: work-area bounds + MAXIMIZED_BOTH (WM-friendly for undecorated frames).
+ * Instead, on every platform: keep [Frame.NORMAL] and fill the monitor work area with
+ * explicit bounds, applied on the EDT (twice, since some WMs settle the frame one tick late),
+ * then re-sync Compose to the frame's *actual* post-resize bounds rather than the target rect.
  */
 internal fun maximizeWindow(window: AwtWindow, windowState: WindowState) {
     saveFloatingBounds(window)
@@ -306,8 +311,6 @@ internal fun maximizeWindow(window: AwtWindow, windowState: WindowState) {
     }
     windowState.isMinimized = false
     val frame = window.asFrame()
-    // Use the monitor the window is currently on (fixes multi-monitor + DPI offset-to-right).
-    val area = workAreaBounds(window)
     try {
         if (frame != null) {
             // Un-iconify if needed
@@ -316,38 +319,29 @@ internal fun maximizeWindow(window: AwtWindow, windowState: WindowState) {
             }
         }
 
-        // Always keep Compose placement Floating — Maximized desyncs size with AWT/DWM.
-        // Still sync size/position so the Compose scene fills the AWT frame (Windows bug:
-        // AWT grew but content stayed 1280×800 — looked like maximize "didn't work").
+        // Always keep Compose placement Floating — Maximized desyncs size with AWT/WM.
+        // Still sync size/position so the Compose scene fills the AWT frame (bug: AWT grew
+        // but content stayed at its old size — looked like maximize "didn't work").
         workAreaMaximized = true
         windowState.placement = WindowPlacement.Floating
 
-        if (isWindowsOs()) {
-            // Explicit work-area bounds for the *current* GC. Avoid MAXIMIZED_BOTH on
-            // undecorated frames (DWM/Wine often leave a strip or wrong offset).
-            EventQueue.invokeLater {
-                try {
-                    val live = workAreaBounds(window)
-                    applyWindowBounds(window, windowState, live, frame, Frame.NORMAL)
-                    EventQueue.invokeLater {
-                        try {
-                            val again = workAreaBounds(window)
-                            applyWindowBounds(window, windowState, again, frame, Frame.NORMAL)
-                        } catch (_: Exception) {
-                        }
-                    }
-                } catch (_: Exception) {
-                }
-            }
-        } else {
+        // Explicit work-area bounds for the *current* GC. Avoid MAXIMIZED_BOTH on
+        // undecorated frames on any OS — WMs often leave a strip or wrong offset.
+        EventQueue.invokeLater {
             try {
-                applyWindowBounds(window, windowState, area, frame, Frame.MAXIMIZED_BOTH)
-            } catch (_: Exception) {
-                try {
-                    window.setBounds(area)
-                    syncComposeWindowState(windowState, area, window)
-                } catch (_: Exception) {
+                val live = workAreaBounds(window)
+                applyWindowBounds(window, windowState, live, frame, Frame.NORMAL)
+                EventQueue.invokeLater {
+                    try {
+                        val again = workAreaBounds(window)
+                        applyWindowBounds(window, windowState, again, frame, Frame.NORMAL)
+                        // Re-sync to whatever bounds the frame actually settled at, in case
+                        // the WM adjusted them after our setBounds call.
+                        syncComposeWindowState(windowState, window.bounds, window)
+                    } catch (_: Exception) {
+                    }
                 }
+            } catch (_: Exception) {
             }
         }
     } catch (_: Exception) {
