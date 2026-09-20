@@ -6,6 +6,12 @@ import com.r3ap3redit.anisurgex.data.models.UserProfile
 import com.r3ap3redit.anisurgex.data.models.Announcement
 import com.r3ap3redit.anisurgex.screens.announcements.AnnouncementsUiState
 import androidx.compose.material.icons.outlined.Person
+import com.r3ap3redit.anisurgex.screens.settings.DockFrostCardBrush
+import com.r3ap3redit.anisurgex.screens.settings.DockFrostCardHoverBrush
+import com.r3ap3redit.anisurgex.screens.settings.DockFrostBorderBrush
+import com.r3ap3redit.anisurgex.screens.settings.DockFrostHoverBorderBrush
+import com.r3ap3redit.anisurgex.screens.settings.DockFrostWellBg
+import com.r3ap3redit.anisurgex.screens.settings.DockFrostWellBorder
 
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -5075,19 +5081,18 @@ fun DownloadsTab(
                             color = AppColors.text,
                             fontSize = if (mobile) 26.sp else 30.sp,
                             fontWeight = FontWeight.Bold,
-                            letterSpacing = (-0.4).sp,
+                            letterSpacing = (-0.5).sp,
                         )
                         if (finishedCount > 0) {
                             Row(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(999.dp))
-                                    .background(DownloadsReadyGreen.copy(alpha = 0.12f))
+                                    .background(DockFrostCardBrush)
                                     .border(
-                                        1.dp,
-                                        DownloadsReadyGreen.copy(alpha = 0.28f),
+                                        BorderStroke(1.dp, DownloadsReadyGreen.copy(alpha = 0.40f)),
                                         RoundedCornerShape(999.dp),
                                     )
-                                    .padding(horizontal = 11.dp, vertical = 6.dp),
+                                    .padding(horizontal = 12.dp, vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
@@ -5322,23 +5327,42 @@ private fun DownloadsShelfHeader(
         modifier = modifier
             .fillMaxWidth()
             .padding(bottom = 12.dp),
-        verticalAlignment = Alignment.Bottom,
+        verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Text(
             title,
             color = AppColors.text,
-            fontSize = 18.sp,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = (-0.2).sp,
+            fontSize = 19.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = (-0.3).sp,
         )
         if (!subtitle.isNullOrBlank()) {
-            Text(
-                subtitle,
-                color = AppColors.textDim,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
-            )
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(DockFrostCardBrush)
+                    .border(BorderStroke(1.dp, DockFrostBorderBrush), RoundedCornerShape(12.dp))
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(5.dp)
+                            .clip(CircleShape)
+                            .background(AppColors.accent),
+                    )
+                    Text(
+                        subtitle,
+                        color = AppColors.text,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
         }
     }
 }
@@ -5355,6 +5379,7 @@ private fun DownloadsFilterPills(
     Row(
         modifier = modifier.horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         DownloadsPill(
             label = "All",
@@ -5390,33 +5415,58 @@ private fun DownloadsPill(
     onClick: () -> Unit,
     accent: Color = AppColors.accent,
 ) {
-    val bg by animateColorAsState(
-        if (selected) accent.copy(alpha = 0.16f) else AppColors.surfaceVariant,
-        tween(160),
-        label = "pill-bg",
-    )
-    val border by animateColorAsState(
-        if (selected) accent.copy(alpha = 0.35f) else AppColors.border,
-        tween(160),
-        label = "pill-bd",
-    )
-    val fg by animateColorAsState(
-        if (selected) if (accent == AppColors.accent) AppColors.text else accent else AppColors.textMuted,
-        tween(160),
-        label = "pill-fg",
-    )
-    Text(
-        text = label,
-        color = fg,
-        fontSize = 13.sp,
-        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+    val inter = remember { MutableInteractionSource() }
+    val hovered by inter.collectIsHoveredAsState()
+
+    val bgBrush = if (selected) {
+        Brush.verticalGradient(
+            listOf(
+                accent.copy(alpha = 0.28f),
+                accent.copy(alpha = 0.14f),
+            ),
+        )
+    } else if (hovered) {
+        DockFrostCardHoverBrush
+    } else {
+        DockFrostCardBrush
+    }
+
+    val border = if (selected) {
+        BorderStroke(
+            1.dp,
+            Brush.verticalGradient(
+                listOf(
+                    accent.copy(alpha = 0.90f),
+                    accent.copy(alpha = 0.45f),
+                ),
+            ),
+        )
+    } else if (hovered) {
+        BorderStroke(1.dp, DockFrostHoverBorderBrush)
+    } else {
+        BorderStroke(1.dp, DockFrostBorderBrush)
+    }
+
+    val textColor = if (selected) Color.White else AppColors.text.copy(alpha = 0.85f)
+
+    Box(
         modifier = Modifier
             .clip(RoundedCornerShape(999.dp))
-            .background(bg)
-            .border(1.dp, border, RoundedCornerShape(999.dp))
+            .background(bgBrush)
+            .border(border, RoundedCornerShape(999.dp))
+            .hoverable(inter)
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 8.dp),
-    )
+            .padding(horizontal = 15.dp, vertical = 8.5.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            color = textColor,
+            fontSize = 13.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            letterSpacing = (-0.1).sp,
+        )
+    }
 }
 
 @Composable
@@ -5428,16 +5478,16 @@ private fun DownloadsEmptyState(modifier: Modifier = Modifier) {
         Box(
             modifier = Modifier
                 .size(88.dp)
-                .clip(RoundedCornerShape(24.dp))
-                .background(AppColors.surfaceVariant)
-                .border(1.dp, AppColors.border, RoundedCornerShape(24.dp)),
+                .clip(CircleShape)
+                .background(DockFrostCardBrush)
+                .border(BorderStroke(1.dp, DockFrostBorderBrush), CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 imageVector = androidx.compose.material.icons.Icons.Outlined.Download,
                 contentDescription = null,
-                tint = AppColors.textMuted,
-                modifier = Modifier.size(36.dp),
+                tint = AppColors.accent.copy(alpha = 0.85f),
+                modifier = Modifier.size(38.dp),
             )
         }
         Spacer(Modifier.height(20.dp))
@@ -5445,23 +5495,20 @@ private fun DownloadsEmptyState(modifier: Modifier = Modifier) {
             "Your offline library is empty",
             color = AppColors.text,
             fontSize = 18.sp,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = (-0.2).sp,
         )
         Spacer(Modifier.height(8.dp))
         Text(
             "Grab episodes from any anime page.\nThey appear here and play without a connection.",
             color = AppColors.textMuted,
-            fontSize = 14.sp,
+            fontSize = 13.5.sp,
             textAlign = TextAlign.Center,
             lineHeight = 20.sp,
         )
     }
 }
 
-/**
- * Full-width featured ready episode — homepage hero density so a single offline
- * download doesn't leave a sparse void under the title.
- */
 @Composable
 private fun DownloadsFeaturedCard(
     task: DownloadTask,
@@ -5472,7 +5519,7 @@ private fun DownloadsFeaturedCard(
     var showConfirm by remember(task.id) { mutableStateOf(false) }
     val inter = remember { MutableInteractionSource() }
     val hovered by inter.collectIsHoveredAsState()
-    val corner = if (mobile) 18.dp else 16.dp
+    val corner = if (mobile) 20.dp else 22.dp
 
     fun play() {
         task.localPath?.let {
@@ -5486,7 +5533,14 @@ private fun DownloadsFeaturedCard(
                 .fillMaxWidth()
                 .aspectRatio(if (mobile) 16f / 10f else 21f / 9f)
                 .clip(RoundedCornerShape(corner))
-                .border(1.dp, Color.White.copy(alpha = if (hovered) 0.16f else 0.08f), RoundedCornerShape(corner))
+                .background(DockFrostCardBrush)
+                .border(
+                    BorderStroke(
+                        1.dp,
+                        if (hovered) DockFrostHoverBorderBrush else DockFrostBorderBrush,
+                    ),
+                    RoundedCornerShape(corner),
+                )
                 .hoverable(inter)
                 .clickable(onClick = ::play),
         ) {
@@ -5498,7 +5552,7 @@ private fun DownloadsFeaturedCard(
                     modifier = Modifier.fillMaxSize(),
                 )
             } else {
-                Box(Modifier.fillMaxSize().background(AppColors.surfaceVariant))
+                Box(Modifier.fillMaxSize().background(DockFrostWellBg))
             }
             // Cinematic scrims
             Box(
@@ -5506,9 +5560,9 @@ private fun DownloadsFeaturedCard(
                     .fillMaxSize()
                     .background(
                         Brush.verticalGradient(
-                            0f to Color.Black.copy(alpha = 0.15f),
+                            0f to Color.Black.copy(alpha = 0.25f),
                             0.45f to Color.Transparent,
-                            1f to Color.Black.copy(alpha = 0.88f),
+                            1f to Color(0xE8050508),
                         ),
                     ),
             )
@@ -5517,7 +5571,7 @@ private fun DownloadsFeaturedCard(
                     .fillMaxSize()
                     .background(
                         Brush.horizontalGradient(
-                            0f to Color.Black.copy(alpha = 0.45f),
+                            0f to Color.Black.copy(alpha = 0.50f),
                             0.55f to Color.Transparent,
                         ),
                     ),
@@ -5527,7 +5581,7 @@ private fun DownloadsFeaturedCard(
             Row(
                 Modifier
                     .align(Alignment.TopStart)
-                    .padding(12.dp),
+                    .padding(14.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
@@ -5537,8 +5591,9 @@ private fun DownloadsFeaturedCard(
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 0.7.sp,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(7.dp))
-                        .background(Color.Black.copy(alpha = 0.55f))
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(DownloadsReadyGreen.copy(alpha = 0.16f))
+                        .border(0.5.dp, DownloadsReadyGreen.copy(alpha = 0.40f), RoundedCornerShape(8.dp))
                         .padding(horizontal = 8.dp, vertical = 4.dp),
                 )
                 Text(
@@ -5547,8 +5602,9 @@ private fun DownloadsFeaturedCard(
                     fontSize = 10.sp,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(7.dp))
-                        .background(Color.Black.copy(alpha = 0.55f))
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Color.Black.copy(alpha = 0.50f))
+                        .border(0.5.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(8.dp))
                         .padding(horizontal = 8.dp, vertical = 4.dp),
                 )
             }
@@ -5557,14 +5613,15 @@ private fun DownloadsFeaturedCard(
             Row(
                 Modifier
                     .align(Alignment.TopEnd)
-                    .padding(10.dp),
+                    .padding(12.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Box(
                     Modifier
                         .size(34.dp)
                         .clip(CircleShape)
-                        .background(Color.Black.copy(alpha = 0.5f))
+                        .background(DockFrostCardBrush)
+                        .border(BorderStroke(1.dp, DockFrostBorderBrush), CircleShape)
                         .clickable {
                             task.localPath?.let {
                                 com.r3ap3redit.anisurgex.utils.openDirectory(it)
@@ -5578,7 +5635,8 @@ private fun DownloadsFeaturedCard(
                     Modifier
                         .size(34.dp)
                         .clip(CircleShape)
-                        .background(Color.Black.copy(alpha = 0.5f))
+                        .background(DockFrostCardBrush)
+                        .border(BorderStroke(1.dp, DockFrostBorderBrush), CircleShape)
                         .clickable { showConfirm = true },
                     contentAlignment = Alignment.Center,
                 ) {
@@ -5586,55 +5644,66 @@ private fun DownloadsFeaturedCard(
                 }
             }
 
-            // Bottom title + play
-            Row(
-                Modifier
-                    .align(Alignment.BottomStart)
+            // Bottom floating liquid frosted glass panel
+            Box(
+                modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.Bottom,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    .align(Alignment.BottomCenter)
+                    .padding(12.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(DockFrostCardBrush)
+                    .border(BorderStroke(1.dp, DockFrostBorderBrush), RoundedCornerShape(18.dp))
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        task.title,
-                        color = Color.White,
-                        fontSize = if (mobile) 17.sp else 20.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        lineHeight = if (mobile) 22.sp else 26.sp,
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        buildString {
-                            append("Episode ${task.episodeNumber}")
-                            if (task.localSizeBytes > 0L) {
-                                append("  ·  ")
-                                append(com.r3ap3redit.anisurgex.utils.formatFileSize(task.localSizeBytes))
-                            }
-                            append("  ·  Ready offline")
-                        },
-                        color = Color.White.copy(alpha = 0.75f),
-                        fontSize = 12.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Box(
-                    Modifier
-                        .size(if (mobile) 48.dp else 52.dp)
-                        .clip(CircleShape)
-                        .background(Color.White)
-                        .clickable(onClick = ::play),
-                    contentAlignment = Alignment.Center,
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Icon(
-                        Icons.Default.PlayArrow,
-                        contentDescription = "Play",
-                        tint = Color.Black,
-                        modifier = Modifier.size(28.dp).offset(x = 1.dp),
-                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            task.title,
+                            color = Color.White,
+                            fontSize = if (mobile) 16.sp else 19.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            buildString {
+                                append("Episode ${task.episodeNumber}")
+                                if (task.localSizeBytes > 0L) {
+                                    append("  ·  ")
+                                    append(com.r3ap3redit.anisurgex.utils.formatFileSize(task.localSizeBytes))
+                                }
+                                append("  ·  Ready offline")
+                            },
+                            color = Color.White.copy(alpha = 0.75f),
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Box(
+                        Modifier
+                            .size(if (mobile) 46.dp else 50.dp)
+                            .clip(CircleShape)
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(Color.White, Color(0xFFE2E8F0)),
+                                ),
+                            )
+                            .clickable(onClick = ::play),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            Icons.Default.PlayArrow,
+                            contentDescription = "Play",
+                            tint = Color.Black,
+                            modifier = Modifier.size(26.dp).offset(x = 1.dp),
+                        )
+                    }
                 }
             }
         }
@@ -5702,9 +5771,8 @@ private fun DownloadsReadyCard(
     val inter = remember { MutableInteractionSource() }
     val hovered by inter.collectIsHoveredAsState()
     var showConfirm by remember(task.id) { mutableStateOf(false) }
-    // Match Continue Watching card proportions
-    val cardW = if (mobile) 176.dp else 210.dp
-    val corner = if (mobile) 14.dp else 12.dp
+    val cardW = if (mobile) 180.dp else 220.dp
+    val corner = if (mobile) 16.dp else 16.dp
     val scale by animateFloatAsState(
         if (hovered) 1.02f else 1f,
         tween(160),
@@ -5726,9 +5794,12 @@ private fun DownloadsReadyCard(
                 .fillMaxWidth()
                 .aspectRatio(16f / 9f)
                 .clip(RoundedCornerShape(corner))
+                .background(DockFrostCardBrush)
                 .border(
-                    1.dp,
-                    Color.White.copy(alpha = if (hovered) 0.16f else 0.08f),
+                    BorderStroke(
+                        1.dp,
+                        if (hovered) DockFrostHoverBorderBrush else DockFrostBorderBrush,
+                    ),
                     RoundedCornerShape(corner),
                 ),
         ) {
@@ -5740,17 +5811,17 @@ private fun DownloadsReadyCard(
                     modifier = Modifier.fillMaxSize(),
                 )
             } else {
-                Box(Modifier.fillMaxSize().background(AppColors.surfaceVariant))
+                Box(Modifier.fillMaxSize().background(DockFrostWellBg))
             }
             // Gradient foot
             Box(
                 Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .height(48.dp)
+                    .height(52.dp)
                     .background(
                         Brush.verticalGradient(
-                            listOf(Color.Transparent, Color.Black.copy(alpha = 0.72f)),
+                            listOf(Color.Transparent, Color(0xE8050508)),
                         ),
                     ),
             )
@@ -5765,8 +5836,9 @@ private fun DownloadsReadyCard(
                     .align(Alignment.TopStart)
                     .padding(8.dp)
                     .clip(RoundedCornerShape(6.dp))
-                    .background(Color.Black.copy(alpha = 0.55f))
-                    .padding(horizontal = 7.dp, vertical = 3.dp),
+                    .background(DownloadsReadyGreen.copy(alpha = 0.16f))
+                    .border(0.5.dp, DownloadsReadyGreen.copy(alpha = 0.40f), RoundedCornerShape(6.dp))
+                    .padding(horizontal = 6.dp, vertical = 3.dp),
             )
             Text(
                 "EP ${task.episodeNumber}",
@@ -5777,7 +5849,8 @@ private fun DownloadsReadyCard(
                     .align(Alignment.BottomStart)
                     .padding(8.dp)
                     .clip(RoundedCornerShape(6.dp))
-                    .background(Color.Black.copy(alpha = 0.5f))
+                    .background(Color.Black.copy(alpha = 0.55f))
+                    .border(0.5.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(6.dp))
                     .padding(horizontal = 7.dp, vertical = 3.dp),
             )
             if (hovered || mobile) {
@@ -5808,7 +5881,8 @@ private fun DownloadsReadyCard(
                         Modifier
                             .size(28.dp)
                             .clip(CircleShape)
-                            .background(Color.Black.copy(alpha = 0.55f))
+                            .background(DockFrostCardBrush)
+                            .border(BorderStroke(1.dp, DockFrostBorderBrush), CircleShape)
                             .clickable(onClick = onFolder),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -5818,7 +5892,8 @@ private fun DownloadsReadyCard(
                         Modifier
                             .size(28.dp)
                             .clip(CircleShape)
-                            .background(Color.Black.copy(alpha = 0.55f))
+                            .background(DockFrostCardBrush)
+                            .border(BorderStroke(1.dp, DockFrostBorderBrush), CircleShape)
                             .clickable { showConfirm = true },
                         contentAlignment = Alignment.Center,
                     ) {
@@ -5831,11 +5906,11 @@ private fun DownloadsReadyCard(
         Text(
             task.title,
             color = AppColors.text.copy(alpha = 0.92f),
-            fontSize = if (mobile) 12.sp else 13.sp,
+            fontSize = if (mobile) 12.5.sp else 13.5.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            fontWeight = FontWeight.Medium,
-            lineHeight = 15.sp,
+            fontWeight = FontWeight.SemiBold,
+            lineHeight = 16.sp,
         )
         Spacer(Modifier.height(2.dp))
         Text(
@@ -5847,7 +5922,7 @@ private fun DownloadsReadyCard(
                 }
             },
             color = AppColors.textDim,
-            fontSize = 11.sp,
+            fontSize = 11.5.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -5882,19 +5957,26 @@ private fun DownloadActiveCard(task: DownloadTask) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(if (hovered) AppColors.surfaceVariant else AppColors.surface)
-            .border(1.dp, AppColors.border, RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(18.dp))
+            .background(if (hovered) DockFrostCardHoverBrush else DockFrostCardBrush)
+            .border(
+                BorderStroke(
+                    1.dp,
+                    if (hovered) DockFrostHoverBorderBrush else DockFrostBorderBrush,
+                ),
+                RoundedCornerShape(18.dp),
+            )
             .hoverable(inter)
-            .padding(12.dp),
+            .padding(14.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             Modifier
-                .size(width = 72.dp, height = 96.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(AppColors.surfaceVariant),
+                .size(width = 68.dp, height = 92.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(DockFrostWellBg)
+                .border(DockFrostWellBorder, RoundedCornerShape(12.dp)),
         ) {
             task.coverImage?.let {
                 AsyncImage(
@@ -5909,8 +5991,8 @@ private fun DownloadActiveCard(task: DownloadTask) {
             Text(
                 task.title,
                 color = AppColors.text,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
+                fontSize = 14.5.sp,
+                fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -5925,10 +6007,10 @@ private fun DownloadActiveCard(task: DownloadTask) {
                 progress = { progress },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(4.dp)
+                    .height(5.dp)
                     .clip(CircleShape),
                 color = if (task.isPaused) AppColors.textMuted else AppColors.accent,
-                trackColor = AppColors.border,
+                trackColor = Color.White.copy(alpha = 0.08f),
             )
             Spacer(Modifier.height(6.dp))
             Row(
@@ -5952,13 +6034,13 @@ private fun DownloadActiveCard(task: DownloadTask) {
                 )
                 Text(
                     "${(progress * 100).toInt()}%",
-                    color = AppColors.textMuted,
+                    color = AppColors.text.copy(alpha = 0.85f),
                     fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
+                    fontWeight = FontWeight.Bold,
                 )
             }
         }
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             DownloadIconBtn(
                 icon = if (task.isPaused) Icons.Default.PlayArrow else Icons.Default.Pause,
                 label = if (task.isPaused) "Resume" else "Pause",
@@ -5998,10 +6080,13 @@ private fun DownloadFailedCard(task: DownloadTask) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(AppColors.surface)
-            .border(1.dp, Color(0xFFFF6B6B).copy(alpha = 0.25f), RoundedCornerShape(16.dp))
-            .padding(12.dp),
+            .clip(RoundedCornerShape(18.dp))
+            .background(DockFrostCardBrush)
+            .border(
+                BorderStroke(1.dp, Color(0xFFFF6B6B).copy(alpha = 0.35f)),
+                RoundedCornerShape(18.dp),
+            )
+            .padding(14.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -6009,7 +6094,8 @@ private fun DownloadFailedCard(task: DownloadTask) {
             Modifier
                 .size(width = 56.dp, height = 74.dp)
                 .clip(RoundedCornerShape(10.dp))
-                .background(AppColors.surfaceVariant),
+                .background(DockFrostWellBg)
+                .border(DockFrostWellBorder, RoundedCornerShape(10.dp)),
         ) {
             task.coverImage?.let {
                 AsyncImage(
@@ -6024,8 +6110,8 @@ private fun DownloadFailedCard(task: DownloadTask) {
             Text(
                 task.title,
                 color = AppColors.text,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
+                fontSize = 14.5.sp,
+                fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -6077,9 +6163,9 @@ private fun DownloadSeriesCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(AppColors.surface)
-            .border(1.dp, AppColors.border, RoundedCornerShape(18.dp)),
+            .clip(RoundedCornerShape(20.dp))
+            .background(DockFrostCardBrush)
+            .border(BorderStroke(1.dp, DockFrostBorderBrush), RoundedCornerShape(20.dp)),
     ) {
         Row(
             modifier = Modifier
@@ -6092,7 +6178,8 @@ private fun DownloadSeriesCard(
                 Modifier
                     .size(56.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(AppColors.surfaceVariant),
+                    .background(DockFrostWellBg)
+                    .border(DockFrostWellBorder, RoundedCornerShape(12.dp)),
             ) {
                 group.coverImage?.let {
                     AsyncImage(
@@ -6108,7 +6195,7 @@ private fun DownloadSeriesCard(
                     group.title,
                     color = AppColors.text,
                     fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -6126,7 +6213,20 @@ private fun DownloadSeriesCard(
             }
         }
 
-        Box(Modifier.fillMaxWidth().height(1.dp).background(AppColors.border))
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(
+                            Color.Transparent,
+                            Color.White.copy(alpha = 0.08f),
+                            Color.Transparent,
+                        ),
+                    ),
+                ),
+        )
 
         group.tasks.forEachIndexed { index, task ->
             DownloadSeriesEpisodeRow(
@@ -6137,9 +6237,9 @@ private fun DownloadSeriesCard(
                 Box(
                     Modifier
                         .fillMaxWidth()
-                        .padding(start = 84.dp)
+                        .padding(start = 76.dp)
                         .height(1.dp)
-                        .background(AppColors.border.copy(alpha = 0.5f)),
+                        .background(Color.White.copy(alpha = 0.04f)),
                 )
             }
         }
@@ -6177,8 +6277,9 @@ private fun DownloadSeriesEpisodeRow(
         Box(
             Modifier
                 .size(width = 48.dp, height = 64.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(AppColors.surfaceVariant),
+                .clip(RoundedCornerShape(10.dp))
+                .background(DockFrostWellBg)
+                .border(DockFrostWellBorder, RoundedCornerShape(10.dp)),
         ) {
             task.coverImage?.let {
                 AsyncImage(
@@ -6192,7 +6293,7 @@ private fun DownloadSeriesEpisodeRow(
                 Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .background(Color.Black.copy(alpha = 0.55f))
+                    .background(Color.Black.copy(alpha = 0.65f))
                     .padding(vertical = 2.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -6210,7 +6311,7 @@ private fun DownloadSeriesEpisodeRow(
                 "Episode ${task.episodeNumber}",
                 color = AppColors.text,
                 fontSize = 14.sp,
-                fontWeight = FontWeight.Medium,
+                fontWeight = FontWeight.SemiBold,
             )
             Spacer(Modifier.height(2.dp))
             Text(
@@ -6234,14 +6335,14 @@ private fun DownloadSeriesEpisodeRow(
                 Spacer(Modifier.height(6.dp))
                 LinearProgressIndicator(
                     progress = { progress },
-                    modifier = Modifier.fillMaxWidth().height(3.dp).clip(CircleShape),
+                    modifier = Modifier.fillMaxWidth().height(4.dp).clip(CircleShape),
                     color = AppColors.accent,
-                    trackColor = AppColors.border,
+                    trackColor = Color.White.copy(alpha = 0.08f),
                 )
             }
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             when {
                 finished -> {
                     DownloadIconBtn(
@@ -6319,10 +6420,17 @@ private fun DownloadIconBtn(
             .clip(CircleShape)
             .background(
                 when {
-                    filled -> tint.copy(alpha = if (hovered) 0.24f else 0.14f)
-                    hovered -> AppColors.text.copy(alpha = 0.08f)
-                    else -> Color.Transparent
+                    filled -> tint.copy(alpha = if (hovered) 0.28f else 0.16f)
+                    hovered -> Color.White.copy(alpha = 0.12f)
+                    else -> Color.White.copy(alpha = 0.05f)
                 },
+            )
+            .border(
+                BorderStroke(
+                    0.5.dp,
+                    if (filled) tint.copy(alpha = 0.40f) else Color.White.copy(alpha = 0.10f),
+                ),
+                CircleShape,
             )
             .hoverable(inter)
             .clickable(onClick = onClick),
@@ -6332,7 +6440,7 @@ private fun DownloadIconBtn(
             imageVector = icon,
             contentDescription = label,
             tint = tint,
-            modifier = Modifier.size(if (filled) 20.dp else 18.dp),
+            modifier = Modifier.size(if (filled) 20.dp else 17.dp),
         )
     }
 }
