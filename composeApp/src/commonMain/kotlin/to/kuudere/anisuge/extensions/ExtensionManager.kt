@@ -57,6 +57,7 @@ class ExtensionManager(
     init {
         publishSources(emptyList(), emptyList(), emptySet())
         scope.launch {
+            runCatching { ensureOfficialAsxRepoSeeded() }
             store.configFlow.collect {
                 _config.value = it
                 refresh()
@@ -97,11 +98,10 @@ class ExtensionManager(
         )
     }
 
-    /** Call once after extensions screen opens for users who already accepted the warning. */
+    /** Ensure official Anisurge `.asx` index is present. */
     suspend fun ensureOfficialAsxRepoSeeded() {
         store.update { current ->
-            if (!current.acceptedWarning) current
-            else seedOfficialAsxRepo(current)
+            seedOfficialAsxRepo(current.copy(acceptedWarning = true))
         }
     }
 

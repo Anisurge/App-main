@@ -750,6 +750,7 @@ fun SettingsScreen(
             if (isLargeScreen) {
                 // Desktop: Pure Bento Grid Dashboard (No sidebar!)
                 val isShopTab = selectedTab is SettingsTab.Shop
+                val isExtensionsTab = selectedTab is SettingsTab.Extensions
                 val isDashboard = selectedTab is SettingsTab.Profile && !uiState.showProfileAccount
                 val scrollState = rememberScrollState()
 
@@ -758,14 +759,14 @@ fun SettingsScreen(
                         .fillMaxSize()
                         .background(SETTINGS_SHEET)
                         .then(
-                            if (!isShopTab) Modifier.verticalScroll(scrollState) else Modifier,
+                            if (!isShopTab && !isExtensionsTab) Modifier.verticalScroll(scrollState) else Modifier,
                         ),
                     contentAlignment = Alignment.TopCenter,
                 ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .then(if (isShopTab) Modifier.fillMaxSize() else Modifier)
+                            .then(if (isShopTab || isExtensionsTab) Modifier.fillMaxSize() else Modifier)
                             .widthIn(max = 1120.dp)
                             .padding(horizontal = 32.dp, vertical = 24.dp),
                         horizontalAlignment = Alignment.Start,
@@ -1016,7 +1017,7 @@ fun SettingsScreen(
                             },
                             modifier = Modifier
                                 .then(
-                                    if (isShopTab) {
+                                    if (isShopTab || isExtensionsTab) {
                                         Modifier
                                             .weight(1f)
                                             .fillMaxWidth()
@@ -1026,7 +1027,7 @@ fun SettingsScreen(
                                 )
                                 .padding(
                                     top = 0.dp,
-                                    bottom = if (isShopTab) 16.dp else 48.dp,
+                                    bottom = if (isShopTab || isExtensionsTab) 16.dp else 48.dp,
                                 ),
                         )
                     }
@@ -3190,7 +3191,10 @@ private fun SettingsContent(
 
             is SettingsTab.Status -> StatusTab(onOpenStatus = { uriHandler.openUri(ANISURGE_STATUS_URL) })
 
-            is SettingsTab.Extensions -> ExtensionsSettings()
+            is SettingsTab.Extensions -> ExtensionsSettings(
+                modifier = Modifier.fillMaxSize(),
+                showPageHeader = true,
+            )
 
             is SettingsTab.Notifications -> NotificationsTab(
                 enabled = uiState.notificationsEnabled,

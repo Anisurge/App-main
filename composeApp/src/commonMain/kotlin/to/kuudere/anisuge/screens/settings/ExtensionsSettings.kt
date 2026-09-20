@@ -35,6 +35,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
@@ -319,6 +320,69 @@ fun ExtensionsSettings(
                 icon = Icons.Default.Extension,
                 iconColor = Color(0xFF7C3AED),
                 modifier = Modifier.padding(horizontal = 4.dp),
+                trailing = {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        IconButton(
+                            onClick = { changeSortDialog(true) },
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(Color.White.copy(alpha = 0.08f)),
+                        ) {
+                            Icon(
+                                Icons.AutoMirrored.Filled.Sort,
+                                "Sort & Filter",
+                                tint = Color.White,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                        IconButton(
+                            onClick = { guarded { manager.refresh() } },
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(Color.White.copy(alpha = 0.08f)),
+                        ) {
+                            Icon(
+                                Icons.Default.Refresh,
+                                "Refresh",
+                                tint = Color.White,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                        IconButton(
+                            onClick = { changeRuntimeDialog(true) },
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(Color.White.copy(alpha = 0.08f)),
+                        ) {
+                            Icon(
+                                Icons.Default.Build,
+                                "Runtime",
+                                tint = Color.White,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                        IconButton(
+                            onClick = { changeRepoDialog(true) },
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(AppColors.accent.copy(alpha = 0.2f)),
+                        ) {
+                            Icon(
+                                Icons.Default.Settings,
+                                "Repositories",
+                                tint = AppColors.accent,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                },
             )
         }
         OutlinedTextField(
@@ -379,6 +443,31 @@ fun ExtensionsSettings(
                         else "No extensions found.",
                         color = AppColors.textMuted,
                     )
+                    Spacer(Modifier.height(16.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Button(
+                            onClick = {
+                                guarded {
+                                    manager.ensureOfficialAsxRepoSeeded()
+                                    manager.refresh()
+                                }
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = AppColors.accent),
+                            shape = RoundedCornerShape(10.dp),
+                        ) {
+                            Icon(Icons.Default.Download, null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Load Official Repo", fontSize = 13.sp)
+                        }
+                        OutlinedButton(
+                            onClick = { changeRepoDialog(true) },
+                            shape = RoundedCornerShape(10.dp),
+                        ) {
+                            Icon(Icons.Default.Add, null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Manage Repos", fontSize = 13.sp)
+                        }
+                    }
                 }
             }
         } else {

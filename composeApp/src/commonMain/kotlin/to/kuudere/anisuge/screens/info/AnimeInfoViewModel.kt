@@ -18,6 +18,7 @@ import com.r3ap3redit.anisurgex.data.services.SettingsStore
 import com.r3ap3redit.anisurgex.extensions.ExtensionManager
 import com.r3ap3redit.anisurgex.extensions.ExtensionPrefetchResult
 import com.r3ap3redit.anisurgex.extensions.isBridgeCapableOnPlatform
+import com.r3ap3redit.anisurgex.extensions.isAnisurgePack
 import com.r3ap3redit.anisurgex.extensions.selectableServerId
 import com.r3ap3redit.anisurgex.extensions.serverId
 import com.r3ap3redit.anisurgex.data.models.RecommendationItem
@@ -293,7 +294,11 @@ class AnimeInfoViewModel(
 
     private fun prefetchExtensionMapping(details: AnimeDetails) {
         viewModelScope.launch {
-            if (!extensionManager.runtime.state.value.ready) {
+            if (extensionManager.busy.value) {
+                extensionManager.busy.first { !it }
+            }
+            val installed = extensionManager.installed.value.filter { it.isBridgeCapableOnPlatform() }
+            if (installed.isEmpty()) {
                 _uiState.update {
                     it.copy(
                         extensionMappingStatus = ExtensionMappingStatus.Idle,
@@ -303,11 +308,8 @@ class AnimeInfoViewModel(
                 }
                 return@launch
             }
-            if (extensionManager.busy.value) {
-                extensionManager.busy.first { !it }
-            }
-            val installed = extensionManager.installed.value.filter { it.isBridgeCapableOnPlatform() }
-            if (installed.isEmpty()) {
+            val needsBridge = installed.any { !it.isAnisurgePack() }
+            if (needsBridge && !extensionManager.runtime.state.value.ready) {
                 _uiState.update {
                     it.copy(
                         extensionMappingStatus = ExtensionMappingStatus.Idle,

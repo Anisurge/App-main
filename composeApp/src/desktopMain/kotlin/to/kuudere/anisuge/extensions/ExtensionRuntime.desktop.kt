@@ -259,8 +259,17 @@ actual class ExtensionRuntime actual constructor() {
         if (!_state.value.ready) error("Install the extension runtime first")
     }
     private fun findJava(): String {
-        val bundled = File(ExtensionPlatformFiles.rootDir(), "runtime/jre/bin/${if (System.getProperty("os.name").contains("win", true)) "java.exe" else "java"}")
-        return if (bundled.exists()) bundled.absolutePath else "java"
+        val exe = if (System.getProperty("os.name").contains("win", true)) "java.exe" else "java"
+        val bundled = File(ExtensionPlatformFiles.rootDir(), "runtime/jre/bin/$exe")
+        if (bundled.exists()) return bundled.absolutePath
+        val runningJava = File(System.getProperty("java.home"), "bin/$exe")
+        if (runningJava.exists()) return runningJava.absolutePath
+        val javaHome = System.getenv("JAVA_HOME")
+        if (!javaHome.isNullOrBlank()) {
+            val homeJava = File(javaHome, "bin/$exe")
+            if (homeJava.exists()) return homeJava.absolutePath
+        }
+        return "java"
     }
     private fun log(value: String) {
         if (logLines.size >= 200) logLines.removeFirst()
