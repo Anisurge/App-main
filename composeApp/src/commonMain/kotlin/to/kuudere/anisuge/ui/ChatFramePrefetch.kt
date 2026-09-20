@@ -4,6 +4,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.r3ap3redit.anisurgex.data.models.ChatMessage
 import com.r3ap3redit.anisurgex.data.services.AnimatedFrameBytesCache
+import com.r3ap3redit.anisurgex.data.services.OptionalPreloadPolicy
 
 /** Warms APNG frame bytes for chat avatars in parallel (history, live messages, profile). */
 object ChatFramePrefetch {
@@ -47,11 +48,12 @@ object ChatFramePrefetch {
     }
 
     suspend fun prefetch(messages: Collection<ChatMessage>) {
+        if (OptionalPreloadPolicy.deferredForMemory) return
         prefetchEntries(entriesFrom(messages))
     }
 
     suspend fun prefetchEntries(entries: List<Pair<String, String?>>) {
-        if (entries.isEmpty()) return
+        if (entries.isEmpty() || OptionalPreloadPolicy.deferredForMemory) return
         val pending = entries.filter { (url, _) ->
             synchronized(inFlightLock) { inFlightUrls.add(url) }
         }

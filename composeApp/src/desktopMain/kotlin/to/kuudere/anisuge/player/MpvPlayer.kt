@@ -28,14 +28,19 @@ internal class MpvPlayer(
     private val config: VideoPlayerConfig,
     private val state: VideoPlayerState,
     private val onFinished: (() -> Unit)? = null,
+    private val lib: LibMpv? = LibMpv.load(),
 ) {
-    private val lib: LibMpv? = LibMpv.load()
-    private var ctx: Pointer? = null
+    @Volatile private var ctx: Pointer? = null
     private var currentUrl: String? = null
+    private val initializationLock = Any()
+    private val renderLock = Any()
+    private val commandLock = Any()
+    private val destroyRequested = java.util.concurrent.atomic.AtomicBoolean(false)
 
     @Volatile
     private var isSeeking = false
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val playbackJob = SupervisorJob()
+    private val scope = CoroutineScope(playbackJob + Dispatchers.IO)
 
     // Track the in-flight sub-add job so we can cancel it before starting another.
     // This prevents SIGSEGV when rapid episode changes fire concurrent sub-add commands on a dying handle.
@@ -257,7 +262,12 @@ internal class MpvPlayer(
      * Create the mpv handle, set ALL options BEFORE initialising,
      * then start playback. This is the correct libmpv lifecycle.
      */
-    fun initAndPlay(url: String) {
+    fun initAndPlay(url: String) = synchronized(initializationLock) {
+        if (destroyRequested.get() || ctx != null) return@synchronized
+        initializeAndPlay(url)
+    }
+
+    private fun initializeAndPlay(url: String) {
         println("[MpvPlayer] initAndPlay: url=$url")
         val mpv = lib ?: run {
             println("[MpvPlayer] ERROR: lib is null (libmpv not loaded)")
@@ -273,16 +283,7 @@ internal class MpvPlayer(
         blackFrameStreak = 0
         forcedSoftwareDecode = false
         hasRenderedFirstFrame = false
-        // Tear down any previous handle for this player under the global lifecycle lock
-        // so create+destroy never interleave with other MpvPlayer instances.
         val handle = synchronized(lifecycleLock) {
-            val oldC = ctx
-            val oldRc = renderCtx
-            ctx = null
-            renderCtx = null
-            if (oldRc != null) runCatching { mpv.mpv_render_context_free(oldRc.value) }
-            if (oldC != null) runCatching { mpv.mpv_terminate_destroy(oldC) }
-
             val created = mpv.mpv_create() ?: run {
                 println("[MpvPlayer] ERROR: mpv_create() returned null")
                 return
@@ -466,24 +467,37 @@ internal class MpvPlayer(
         println("[MpvPlayer] mpv_initialize() → $initResult")
         if (initResult != 0) {
             println("[MpvPlayer] ERROR: mpv_initialize() failed")
-            mpv.mpv_terminate_destroy(handle)
-            ctx = null
+            synchronized(commandLock) {
+                ctx = null
+                synchronized(lifecycleLock) { mpv.mpv_terminate_destroy(handle) }
+            }
             return
         }
 
-        // Setup SW Render Context
-        val params = mpv_render_param().toArray(2) as Array<mpv_render_param>
-        params[0].type = 1 // MPV_RENDER_PARAM_API_TYPE
-        val strMem = com.sun.jna.Memory(3)
-        strMem.setString(0, "sw")
-        params[0].data = strMem
-        params[1].type = 0 // terminate array
-        params[1].data = null
-
-        val ctxRef = com.sun.jna.ptr.PointerByReference()
-        val rCtx = mpv.mpv_render_context_create(ctxRef, handle, params[0])
+        val rCtx = synchronized(renderLock) {
+            val params = mpv_render_param().toArray(2)
+            com.sun.jna.Memory(3).use { format ->
+                format.setString(0, "sw")
+                params[0].type = 1
+                params[0].data = format
+                params[1].type = 0
+                params[1].data = null
+                val ctxRef = com.sun.jna.ptr.PointerByReference()
+                mpv.mpv_render_context_create(ctxRef, handle, params[0]).also { result ->
+                    if (result >= 0 && ctxRef.value != null) renderCtx = ctxRef
+                }
+            }
+        }
         println("[MpvPlayer] render_context_create -> $rCtx")
-        renderCtx = ctxRef
+        if (rCtx < 0 || synchronized(renderLock) { renderCtx == null }) {
+            synchronized(commandLock) {
+                ctx = null
+                synchronized(lifecycleLock) { mpv.mpv_terminate_destroy(handle) }
+            }
+            scope.launch(Dispatchers.Main) { state.error = "Video renderer could not be initialized" }
+            return
+        }
+        if (destroyRequested.get()) return
 
         if (config.startPosition > 0.0) {
             mpv.mpv_set_property_string(handle, "start", config.startPosition.toString())
@@ -1010,44 +1024,51 @@ internal class MpvPlayer(
     }
 
     fun destroy() {
-        // Cancel in-flight sub-add job BEFORE destroying context.
-        // If the job is mid-download it will null-check ctx and abort cleanly.
+        if (!destroyRequested.compareAndSet(false, true)) return
         subAddJob?.cancel()
         subAddJob = null
         scope.cancel()
-        // Serialize create/destroy across all MpvPlayer instances. Concurrent
-        // mpv_terminate_destroy races libmpv's event queue and aborts the process:
-        //   dispatch.c: queue_dtor: Assertion `!queue->lock_requests' failed
-        synchronized(lifecycleLock) {
-            val c = ctx
-            val rc = renderCtx
-            // Null ctx first so any still-running IO job sees null and stops
-            ctx = null
-            renderCtx = null
-            lib?.let { mpv ->
-                runCatching {
-                    if (rc != null) mpv.mpv_render_context_free(rc.value)
-                }.onFailure { e ->
-                    println("[MpvPlayer] render_context_free: ${e.message}")
+        cleanupScope.launch {
+            val handle = synchronized(initializationLock) {
+                synchronized(renderLock) {
+                    val rc = renderCtx
+                    renderCtx = null
+                    runCatching {
+                        if (rc != null) lib?.mpv_render_context_free(rc.value)
+                    }.onFailure { e -> println("[MpvPlayer] render_context_free: ${e.message}") }
+                    renderBuffer?.close()
+                    renderBuffer = null
+                    hasRenderedFirstFrame = false
                 }
-                runCatching {
-                    if (c != null) mpv.mpv_terminate_destroy(c)
-                }.onFailure { e ->
-                    println("[MpvPlayer] terminate_destroy: ${e.message}")
+                synchronized(commandLock) {
+                    val previous = ctx
+                    ctx = null
+                    previous
                 }
             }
+            // Stop audio immediately even if a cancelled subtitle download is still unwinding.
+            if (handle != null) runCatching { lib?.mpv_command(handle, arrayOf("stop", null)) }
+            // Cancellation alone does not stop a JNI call already using the handle.
+            playbackJob.join()
+            if (handle != null) {
+                synchronized(lifecycleLock) {
+                    runCatching { lib?.mpv_terminate_destroy(handle) }
+                        .onFailure { e -> println("[MpvPlayer] terminate_destroy: ${e.message}") }
+                }
+            }
+            activeTempFile?.delete()
+            activeTempFile = null
         }
-        // Clean up the last subtitle temp file
-        activeTempFile?.delete()
-        activeTempFile = null
     }
 
     companion object {
         /** Shared lock for all libmpv handle create/destroy (not re-entrant per instance). */
         private val lifecycleLock = Any()
+        private val cleanupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     }
 
-    fun captureScreenshot(fileName: String): String {
+    fun captureScreenshot(fileName: String): String = synchronized(commandLock) {
+        check(!destroyRequested.get()) { "Player is closing" }
         val handle = ctx ?: error("Player is not ready")
         val mpv = lib ?: error("libmpv is unavailable")
         val outputDir = java.io.File(
@@ -1060,7 +1081,7 @@ internal class MpvPlayer(
             arrayOf("screenshot-to-file", output.absolutePath, "subtitles", null),
         )
         if (result < 0 || !output.exists()) error("Screenshot capture failed ($result)")
-        return "Saved to ${output.absolutePath}"
+        "Saved to ${output.absolutePath}"
     }
 
     /** Tracks consecutive empty/black SW frames so we can force software decode once. */
@@ -1155,87 +1176,54 @@ internal class MpvPlayer(
         }
     }
 
-    private var cachedBufferWidth = 0
-    private var cachedBufferHeight = 0
-    private var cachedBuffer: com.sun.jna.Memory? = null
-    private var cachedSizeMem: com.sun.jna.Memory? = null
-    private var cachedStrideMem: com.sun.jna.Memory? = null
-    private var cachedFmtMem: com.sun.jna.Memory? = null
-    private var cachedParams: Array<mpv_render_param>? = null
-    private var cachedByteArray: ByteArray? = null
+    private var renderBuffer: MpvSoftwareRenderBuffer? = null
     private var hasRenderedFirstFrame = false
 
-    fun renderFrame(width: Int, height: Int): ByteArray? {
-        val rc = renderCtx?.value ?: return null
-        val mpv = lib ?: return null
+    fun renderFrame(width: Int, height: Int, consume: (ByteArray) -> Unit): Boolean = synchronized(renderLock) {
+        if (destroyRequested.get()) return@synchronized false
+        val rc = renderCtx?.value ?: return@synchronized false
+        val mpv = lib ?: return@synchronized false
         val handle = ctx
+        if (width <= 0 || height <= 0) return@synchronized false
 
-        if (width <= 0 || height <= 0) return null
-
-        val stride = width * 4L  // 4 bytes per pixel for "bgra"
-
-        if (width != cachedBufferWidth || height != cachedBufferHeight || cachedBuffer == null) {
-            val buf = com.sun.jna.Memory(stride * height)
-            val sizeMem = com.sun.jna.Memory(8)
-            sizeMem.setInt(0, width)
-            sizeMem.setInt(4, height)
-
-            val strideMem = com.sun.jna.Memory(8)
-            strideMem.setLong(0, stride)
-
-            val fmtMem = com.sun.jna.Memory(5)
-            fmtMem.setString(0, "bgra")
-
-            val params = mpv_render_param().toArray(6) as Array<mpv_render_param>
-            params[0].type = 17; params[0].data = sizeMem
-            params[1].type = 18; params[1].data = fmtMem
-            params[2].type = 19; params[2].data = strideMem
-            params[3].type = 20; params[3].data = buf
-            params[4].type = 0; params[4].data = null  // terminator
-
-            cachedBuffer = buf
-            cachedSizeMem = sizeMem
-            cachedStrideMem = strideMem
-            cachedFmtMem = fmtMem
-            cachedParams = params
-            cachedByteArray = ByteArray((stride * height).toInt())
-            cachedBufferWidth = width
-            cachedBufferHeight = height
+        if (renderBuffer?.width != width || renderBuffer?.height != height) {
+            renderBuffer?.close()
+            renderBuffer = null
+            hasRenderedFirstFrame = false
+            renderBuffer = MpvSoftwareRenderBuffer(width, height)
         }
-
-        val params = cachedParams ?: return null
-        val buffer = cachedBuffer ?: return null
-        val bytes = cachedByteArray ?: return null
-
+        val buffer = renderBuffer ?: return@synchronized false
         val flags = mpv.mpv_render_context_update(rc)
-        val hasNewFrame = (flags and 1L) != 0L
-        if (!hasNewFrame && hasRenderedFirstFrame && !isSeeking) {
-            return null
-        }
+        if ((flags and 1L) == 0L && hasRenderedFirstFrame && !isSeeking) return@synchronized false
 
-        val r = mpv.mpv_render_context_render(rc, params[0])
-        if (r < 0) {
-            println("[MpvPlayer] render failed: $r")
-            return null
+        val result = mpv.mpv_render_context_render(rc, buffer.params[0])
+        if (result < 0) {
+            println("[MpvPlayer] render failed: $result")
+            return@synchronized false
         }
         hasRenderedFirstFrame = true
+        val bytes = buffer.readPixels()
 
-        buffer.read(0, bytes, 0, bytes.size)
-
-        // Detect pure black frames while playback advances (classic Linux/VAAPI + SW path).
         if (handle != null && !forcedSoftwareDecode && state.isPlaying && !state.isPaused) {
             if (isMostlyBlackFrame(bytes)) {
                 blackFrameStreak++
-                if (blackFrameStreak >= 45) { // ~0.75s at 60fps poll
+                if (blackFrameStreak >= 45) {
                     forcedSoftwareDecode = true
                     blackFrameStreak = 0
-                    println("[MpvPlayer] black frames with audio — forcing hwdec=no and reloading")
                     val resumeAt = state.position.coerceAtLeast(0.0)
                     val url = currentUrl
                     if (url != null) {
-                        mpv.mpv_set_property_string(handle, "hwdec", "no")
-                        mpv.mpv_set_property_string(handle, "start", resumeAt.toString())
-                        mpv.mpv_command(handle, arrayOf("loadfile", url, "replace", null))
+                        // Ordinary mpv commands must not block the render thread or hold its lock.
+                        scope.launch {
+                            synchronized(commandLock) {
+                                if (!destroyRequested.get() && ctx == handle) {
+                                    println("[MpvPlayer] black frames with audio — forcing hwdec=no and reloading")
+                                    mpv.mpv_set_property_string(handle, "hwdec", "no")
+                                    mpv.mpv_set_property_string(handle, "start", resumeAt.toString())
+                                    mpv.mpv_command(handle, arrayOf("loadfile", url, "replace", null))
+                                }
+                            }
+                        }
                     }
                 }
             } else {
@@ -1243,7 +1231,9 @@ internal class MpvPlayer(
             }
         }
 
-        return bytes
+        // The consumer copies the borrowed pixels before the next render or teardown can reuse them.
+        consume(bytes)
+        true
     }
 
     /**

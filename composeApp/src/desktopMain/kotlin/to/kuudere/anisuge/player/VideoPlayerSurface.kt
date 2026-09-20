@@ -1,6 +1,6 @@
 package com.r3ap3redit.anisurgex.player
 
-import androidx.compose.foundation.Image
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,7 +12,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asComposeImageBitmap
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -20,22 +21,9 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.jetbrains.skia.Bitmap
-import org.jetbrains.skia.ColorAlphaType
-import org.jetbrains.skia.ColorType
-import org.jetbrains.skia.ImageInfo
 
-/**
- * Desktop actual of [VideoPlayerSurface].
- *
- * Renders video via JNA libmpv (SW renderer) directly into a Compose ImageBitmap.
- * - No X11/AWT window embedding — pure Compose, no layering hacks.
- * - Full Compose overlay support (controls, subtitles UI, etc.).
- * - Reuses Skia Bitmap across frames — no GC pressure.
- * - Render loop does NOT restart on resize; uses refs for dimensions.
- */
+/** Desktop software frames are owned independently of Compose snapshots and released on replacement. */
 @Composable
 actual fun VideoPlayerSurface(
     state:      VideoPlayerState,
@@ -43,8 +31,9 @@ actual fun VideoPlayerSurface(
     onFinished: (() -> Unit)?,
 ) {
     val currentOnFinished by rememberUpdatedState(onFinished)
-    var player       by remember { mutableStateOf<MpvPlayer?>(null) }
-    var frameBitmap  by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
+    var player by remember { mutableStateOf<MpvPlayer?>(null) }
+    val frame = remember(state.config) { DesktopVideoFrame() }
+    var frameVersion by remember(frame) { mutableIntStateOf(0) }
 
     // Use refs so the render loop reads the latest values without restarting
     val widthRef  = remember { mutableStateOf(1280) }
@@ -54,7 +43,10 @@ actual fun VideoPlayerSurface(
     DisposableEffect(state.config) {
         val p = MpvPlayer(config = state.config, state = state, onFinished = { currentOnFinished?.invoke() })
         player = p
-        onDispose { p.destroy() }
+        onDispose {
+            frame.close()
+            p.destroy()
+        }
     }
 
     if (player?.isAvailable != true) {
@@ -115,7 +107,7 @@ actual fun VideoPlayerSurface(
     }
 
     // ── Start playback ───────────────────────────────────────────────────────
-    LaunchedEffect(resolvedUrl) {
+    LaunchedEffect(resolvedUrl, player) {
         if (resolvedUrl.isEmpty()) return@LaunchedEffect
         val p = player ?: return@LaunchedEffect
         withContext(Dispatchers.IO) { p.initAndPlay(resolvedUrl) }
@@ -172,28 +164,19 @@ actual fun VideoPlayerSurface(
     }
 
     // ── Render loop — only restarts when URL changes ─────────────────────────
-    LaunchedEffect(resolvedUrl, player) {
+    LaunchedEffect(resolvedUrl, player, frame) {
         if (resolvedUrl.isEmpty()) return@LaunchedEffect
         val p = player ?: return@LaunchedEffect
 
-        // Ensure absolute BGRA color type instead of OS-dependent N32 which guesses RGBA on Windows
-        
         while (isActive) {
             val w = widthRef.value
             val h = heightRef.value
 
             if (w > 0 && h > 0) {
-                val bytes = withContext(Dispatchers.IO) { p.renderFrame(w, h) }
-                if (bytes != null) {
-                    val skiaBitmap = org.jetbrains.skia.Bitmap()
-                    val skiaImageInfo = org.jetbrains.skia.ImageInfo(
-                        w, h,
-                        org.jetbrains.skia.ColorType.BGRA_8888,
-                        org.jetbrains.skia.ColorAlphaType.PREMUL
-                    )
-                    skiaBitmap.installPixels(skiaImageInfo, bytes, w * 4)
-                    frameBitmap = skiaBitmap.asComposeImageBitmap()
+                val updated = withContext(Dispatchers.IO) {
+                    p.renderFrame(w, h) { bytes -> frame.update(bytes, w, h) }
                 }
+                if (updated) frameVersion++
             }
 
             if (state.isPaused) {
@@ -216,14 +199,13 @@ actual fun VideoPlayerSurface(
                 }
             }
     ) {
-        frameBitmap?.let { bmp ->
-            Image(
-                bitmap            = bmp,
-                contentDescription = "Video Frame",
-                modifier          = Modifier.fillMaxSize()
-            )
+        Canvas(Modifier.fillMaxSize()) {
+            if (frameVersion > 0) {
+                drawIntoCanvas { canvas ->
+                    frame.draw(canvas.nativeCanvas, size.width, size.height)
+                }
+            }
         }
-        // ← Drop your Compose controls/overlay here, on top of the video
     }
 }
 
