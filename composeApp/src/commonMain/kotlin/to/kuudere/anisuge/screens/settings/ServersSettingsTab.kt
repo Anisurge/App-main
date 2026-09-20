@@ -1,0 +1,609 @@
+package com.r3ap3redit.anisurgex.screens.settings
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DragIndicator
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.RestartAlt
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
+import com.r3ap3redit.anisurgex.data.models.ServerInfo
+import com.r3ap3redit.anisurgex.data.models.isServerVisibleInSettings
+import com.r3ap3redit.anisurgex.data.repository.ServerRepository
+import com.r3ap3redit.anisurgex.theme.AppColors
+import com.r3ap3redit.anisurgex.ui.safeClearFocus
+
+/**
+ * Clean, minimalist Apple iOS-style liquid frosted glass server priority list.
+ * Uncluttered, elegant, and focused on usability.
+ */
+@Composable
+fun ServersSettingsTab(
+    uiState: SettingsUiState,
+    onReorder: (List<String>) -> Unit,
+    onSave: () -> Unit,
+    onReset: () -> Unit,
+    onServerVisibilityChange: (String, Boolean) -> Unit,
+    onRename: (String, String) -> Unit,
+    isMobile: Boolean = false,
+    modifier: Modifier = Modifier,
+) {
+    val serverList = remember(uiState.availableServers, uiState.serverPriority) {
+        ServerRepository.sortServersForSettingsDisplay(uiState.availableServers, uiState.serverPriority)
+    }
+
+    var localServerList by remember(serverList) { mutableStateOf(serverList) }
+    LaunchedEffect(uiState.serverPriority, uiState.availableServers) {
+        localServerList = serverList
+    }
+
+    val autoSaveReorder = { newList: List<ServerInfo> ->
+        localServerList = newList
+        onReorder(newList.map { it.id })
+        onSave()
+    }
+
+    var draggingItemIndex by remember { mutableStateOf<Int?>(null) }
+    var dragOffset by remember { mutableStateOf(0f) }
+    val itemHeightPx = if (isMobile) 60f else 54f
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        // Clean Header with contextual reset
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Column(modifier = Modifier.weight(1f, fill = false)) {
+                Text(
+                    text = "Stream Sources",
+                    color = AppColors.text,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-0.3).sp,
+                )
+                Text(
+                    text = "Drag to arrange playback priority. Sources at the top are queried first.",
+                    color = AppColors.textMuted,
+                    fontSize = 12.5.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
+
+            val resetInter = remember { MutableInteractionSource() }
+            val resetHovered by resetInter.collectIsHoveredAsState()
+            Row(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(if (resetHovered) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.08f))
+                    .border(0.75.dp, if (resetHovered) Color.White.copy(alpha = 0.30f) else Color.White.copy(alpha = 0.14f), CircleShape)
+                    .clickable(
+                        interactionSource = resetInter,
+                        indication = null,
+                        onClick = onReset,
+                    )
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Default.RestartAlt,
+                    contentDescription = "Reset to Default",
+                    tint = AppColors.textMuted,
+                    modifier = Modifier.size(14.dp),
+                )
+                Text(
+                    text = "Reset",
+                    color = Color.White,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+        }
+
+        // Main Inset-Grouped Frosted Glass Card
+        when {
+            uiState.isLoadingServers -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(160.dp)
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(DockFrostCardBrush)
+                        .border(1.dp, DockFrostBorderBrush, RoundedCornerShape(18.dp)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CircularProgressIndicator(
+                        color = Color.White.copy(alpha = 0.85f),
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.size(26.dp),
+                    )
+                }
+            }
+
+            localServerList.isEmpty() -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(120.dp)
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(DockFrostCardBrush)
+                        .border(1.dp, DockFrostBorderBrush, RoundedCornerShape(18.dp)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        "No servers available",
+                        color = AppColors.textMuted,
+                        fontSize = 13.sp,
+                    )
+                }
+            }
+
+            else -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .shadow(
+                            elevation = 12.dp,
+                            shape = RoundedCornerShape(18.dp),
+                            ambientColor = Color.Black.copy(alpha = 0.50f),
+                            spotColor = Color.Black.copy(alpha = 0.70f),
+                        )
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(DockFrostCardBrush)
+                        .border(1.dp, DockFrostBorderBrush, RoundedCornerShape(18.dp)),
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        localServerList.forEachIndexed { index, server ->
+                            val isDragging = draggingItemIndex == index
+                            val visualOffset = if (isDragging) dragOffset.dp else 0.dp
+
+                            ServerListRow(
+                                server = server,
+                                priority = index + 1,
+                                visible = uiState.hiddenServerIds.isServerVisibleInSettings(server),
+                                serverLabelOverrides = uiState.serverLabelOverrides,
+                                isDragging = isDragging,
+                                offsetY = visualOffset,
+                                showDivider = index < localServerList.size - 1,
+                                onVisibilityChange = { checked ->
+                                    onServerVisibilityChange(server.id, checked)
+                                },
+                                onDragStart = { draggingItemIndex = index },
+                                onDrag = { delta ->
+                                    dragOffset += delta
+                                    if (draggingItemIndex != null) {
+                                        val currentDragIndex = draggingItemIndex!!
+                                        val dragItems = (dragOffset / itemHeightPx).toInt()
+                                        val targetIndex = (currentDragIndex + dragItems).coerceIn(0, localServerList.size - 1)
+                                        if (targetIndex != currentDragIndex) {
+                                            val newList = localServerList.toMutableList()
+                                            val item = newList.removeAt(currentDragIndex)
+                                            newList.add(targetIndex, item)
+                                            localServerList = newList
+                                            draggingItemIndex = targetIndex
+                                            dragOffset -= (dragItems * itemHeightPx)
+                                        }
+                                    }
+                                },
+                                onDragEnd = {
+                                    draggingItemIndex = null
+                                    dragOffset = 0f
+                                    autoSaveReorder(localServerList)
+                                },
+                                onMoveUp = {
+                                    if (index > 0) {
+                                        val newList = localServerList.toMutableList()
+                                        val item = newList.removeAt(index)
+                                        newList.add(index - 1, item)
+                                        autoSaveReorder(newList)
+                                    }
+                                },
+                                onMoveDown = {
+                                    if (index < localServerList.size - 1) {
+                                        val newList = localServerList.toMutableList()
+                                        val item = newList.removeAt(index)
+                                        newList.add(index + 1, item)
+                                        autoSaveReorder(newList)
+                                    }
+                                },
+                                onRename = onRename,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Refined, calm single row for a stream source within the frosted panel.
+ */
+@Composable
+private fun ServerListRow(
+    server: ServerInfo,
+    priority: Int,
+    visible: Boolean,
+    serverLabelOverrides: Map<String, String>,
+    isDragging: Boolean,
+    offsetY: androidx.compose.ui.unit.Dp,
+    showDivider: Boolean,
+    onVisibilityChange: (Boolean) -> Unit,
+    onDragStart: () -> Unit,
+    onDrag: (Float) -> Unit,
+    onDragEnd: () -> Unit,
+    onMoveUp: () -> Unit,
+    onMoveDown: () -> Unit,
+    onRename: (String, String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val inter = remember { MutableInteractionSource() }
+    val isHovered by inter.collectIsHoveredAsState()
+
+    val scale by animateFloatAsState(
+        targetValue = if (isDragging) 1.015f else 1f,
+        animationSpec = tween(120),
+        label = "server_row_scale",
+    )
+
+    val rowBg = when {
+        isDragging -> Color.White.copy(alpha = 0.12f)
+        isHovered -> Color.White.copy(alpha = 0.05f)
+        else -> Color.Transparent
+    }
+
+    var showRenameDialog by remember { mutableStateOf(false) }
+    if (showRenameDialog) {
+        ServerRenameDialog(
+            currentLabel = serverLabelOverrides[server.id] ?: server.label,
+            originalLabel = server.label,
+            hasCustomLabel = server.id in serverLabelOverrides,
+            onConfirm = { newLabel ->
+                onRename(server.id, newLabel)
+                showRenameDialog = false
+            },
+            onReset = {
+                onRename(server.id, "")
+                showRenameDialog = false
+            },
+            onDismiss = { showRenameDialog = false },
+        )
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .offset(y = offsetY)
+            .scale(scale)
+            .zIndex(if (isDragging) 10f else 0f)
+            .background(rowBg),
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                // Drag handle
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .background(if (isHovered) Color.White.copy(alpha = 0.08f) else Color.Transparent)
+                        .pointerInput(Unit) {
+                            detectDragGestures(
+                                onDragStart = { onDragStart() },
+                                onDragEnd = { onDragEnd() },
+                                onDragCancel = { onDragEnd() },
+                                onDrag = { _, dragAmount -> onDrag(dragAmount.y) },
+                            )
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.DragIndicator,
+                        contentDescription = "Drag to reorder",
+                        tint = if (isHovered || isDragging) Color.White.copy(alpha = 0.75f) else Color.White.copy(alpha = 0.35f),
+                        modifier = Modifier.size(17.dp),
+                    )
+                }
+
+                // Priority Rank number
+                Text(
+                    text = "$priority",
+                    color = if (priority == 1) Color(0xFFFBBF24) else Color.White.copy(alpha = 0.40f),
+                    fontSize = 12.sp,
+                    fontWeight = if (priority == 1) FontWeight.Bold else FontWeight.Medium,
+                    modifier = Modifier.widthIn(min = 18.dp),
+                )
+
+                // Server Name & clean subtle meta
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = server.displayName,
+                        color = if (visible) Color.White else Color.White.copy(alpha = 0.40f),
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+
+                    // Minimal tags
+                    if (server.id in serverLabelOverrides) {
+                        Text(
+                            text = "(renamed)",
+                            color = Color(0xFFFBBF24).copy(alpha = 0.75f),
+                            fontSize = 10.5.sp,
+                        )
+                    }
+
+                    if (server.isExtensionServer) {
+                        Text(
+                            text = "EXT",
+                            color = Color(0xFFA855F7).copy(alpha = 0.85f),
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(Color(0xFFA855F7).copy(alpha = 0.12f))
+                                .border(0.5.dp, Color(0xFFA855F7).copy(alpha = 0.30f), RoundedCornerShape(4.dp))
+                                .padding(horizontal = 4.dp, vertical = 1.dp),
+                        )
+                    } else if (server.supportsDub && !server.supportsSub) {
+                        Text(
+                            text = "DUB",
+                            color = Color(0xFFF59E0B).copy(alpha = 0.85f),
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(Color(0xFFF59E0B).copy(alpha = 0.12f))
+                                .border(0.5.dp, Color(0xFFF59E0B).copy(alpha = 0.30f), RoundedCornerShape(4.dp))
+                                .padding(horizontal = 4.dp, vertical = 1.dp),
+                        )
+                    }
+                }
+
+                // Action Controls: Rename & Reorder Arrows
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    // Rename button
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.05f))
+                            .clickable { showRenameDialog = true },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Edit,
+                            contentDescription = "Rename",
+                            tint = Color.White.copy(alpha = 0.55f),
+                            modifier = Modifier.size(13.dp),
+                        )
+                    }
+
+                    // Move Up
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.05f))
+                            .clickable(onClick = onMoveUp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.KeyboardArrowUp,
+                            contentDescription = "Move Up",
+                            tint = Color.White.copy(alpha = 0.55f),
+                            modifier = Modifier.size(15.dp),
+                        )
+                    }
+
+                    // Move Down
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.05f))
+                            .clickable(onClick = onMoveDown),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.KeyboardArrowDown,
+                            contentDescription = "Move Down",
+                            tint = Color.White.copy(alpha = 0.55f),
+                            modifier = Modifier.size(15.dp),
+                        )
+                    }
+
+                    Spacer(Modifier.width(4.dp))
+
+                    // Minimal iOS-style toggle switch
+                    Switch(
+                        checked = visible,
+                        onCheckedChange = onVisibilityChange,
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = Color.White,
+                            checkedTrackColor = Color(0xFF10B981),
+                            uncheckedThumbColor = Color.White.copy(alpha = 0.50f),
+                            uncheckedTrackColor = Color.White.copy(alpha = 0.12f),
+                            uncheckedBorderColor = Color.White.copy(alpha = 0.20f),
+                        ),
+                        modifier = Modifier.scale(0.80f),
+                    )
+                }
+            }
+
+            // Inset Divider between rows
+            if (showDivider) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 54.dp, end = 16.dp)
+                        .height(0.75.dp)
+                        .background(Color.White.copy(alpha = 0.07f)),
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Minimalist Frosted Rename Modal
+ */
+@Composable
+private fun ServerRenameDialog(
+    currentLabel: String,
+    originalLabel: String,
+    hasCustomLabel: Boolean,
+    onConfirm: (String) -> Unit,
+    onReset: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var label by remember { mutableStateOf(currentLabel) }
+    var isError by remember { mutableStateOf(false) }
+    val focusManager = LocalFocusManager.current
+
+    AlertDialog(
+        onDismissRequest = {
+            focusManager.safeClearFocus(force = true)
+            onDismiss()
+        },
+        containerColor = Color(0xFF141724),
+        modifier = Modifier
+            .widthIn(max = 400.dp)
+            .shadow(20.dp, RoundedCornerShape(18.dp))
+            .border(1.dp, DockFrostBorderBrush, RoundedCornerShape(18.dp)),
+        title = {
+            Text("Rename Source", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                OutlinedTextField(
+                    value = label,
+                    onValueChange = {
+                        label = it
+                        isError = false
+                    },
+                    label = { Text("Display Name", color = AppColors.textMuted, fontSize = 12.sp) },
+                    singleLine = true,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = Color.White,
+                        unfocusedTextColor = Color.White,
+                        focusedBorderColor = Color.White.copy(alpha = 0.60f),
+                        unfocusedBorderColor = Color.White.copy(alpha = 0.20f),
+                        cursorColor = Color.White,
+                    ),
+                    isError = isError,
+                    supportingText = if (isError) {
+                        { Text("Name cannot be empty", color = Color(0xFFF87171), fontSize = 11.sp) }
+                    } else null,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+
+                if (hasCustomLabel) {
+                    TextButton(
+                        onClick = onReset,
+                        modifier = Modifier.align(Alignment.Start),
+                    ) {
+                        Text("Reset to default (\"$originalLabel\")", color = AppColors.textMuted, fontSize = 12.sp)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    val trimmed = label.trim()
+                    if (trimmed.isEmpty()) {
+                        isError = true
+                    } else {
+                        focusManager.safeClearFocus(force = true)
+                        onConfirm(trimmed)
+                    }
+                },
+            ) {
+                Text("Save", color = Color.White, fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = {
+                    focusManager.safeClearFocus(force = true)
+                    onDismiss()
+                },
+            ) {
+                Text("Cancel", color = AppColors.textMuted)
+            }
+        },
+    )
+}
