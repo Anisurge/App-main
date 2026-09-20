@@ -518,6 +518,8 @@ fun HomeScreen(
                     animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
                     label = "home_top_scrim",
                 )
+                val hideBottomNavOnDetail = currentTab == AnisugTab.Settings &&
+                        (settingsState.mobileSettingsDetailTab != null || settingsState.showProfileAccount)
 
                 Box(Modifier.weight(1f).fillMaxHeight()) {
                     // Content draws under floating chrome so Haze can blur real pixels through the
@@ -531,7 +533,7 @@ fun HomeScreen(
                             .padding(
                                 top = if (isHomeTab || currentTab == AnisugTab.Settings) 0.dp else topBarHeight,
                                 // Full-height bar only: reserve space. Floating liquid dock: 0.
-                                bottom = if (useFloatingBottomBar) 0.dp else bottomBarHeight,
+                                bottom = if (useFloatingBottomBar || hideBottomNavOnDetail) 0.dp else bottomBarHeight,
                             )
                     ) {
                         // Smooth fluid tab switch
@@ -606,26 +608,32 @@ fun HomeScreen(
                         )
                     }
 
-                    // Bottom Bar — measured so content knows how tall it is
-                    if (useFloatingBottomBar) {
-                        AnisugBottomBar(
-                            selectedTab = currentTab,
-                            onTabSelect = { newTab -> switchTab(newTab, null) },
-                            hazeState = hazeState,
-                            liquidGlass = settingsState.liquidGlassBottomNav,
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .onGloballyPositioned { bottomBarHeightPx = it.size.height }
-                        )
-                    } else {
-                        NormalAnisugBottomBar(
-                            selectedTab = currentTab,
-                            onTabSelect = { newTab -> switchTab(newTab, null) },
-                            hazeState = hazeState,
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .onGloballyPositioned { bottomBarHeightPx = it.size.height }
-                        )
+                    // Bottom Bar — measured so content knows how tall it is.
+                    // Automatically hidden when inside settings sub-detail screens to avoid overlapping controls.
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = !hideBottomNavOnDetail,
+                        enter = fadeIn(tween(180)) + slideInVertically(tween(180)) { it },
+                        exit = fadeOut(tween(150)) + slideOutVertically(tween(150)) { it },
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                    ) {
+                        if (useFloatingBottomBar) {
+                            AnisugBottomBar(
+                                selectedTab = currentTab,
+                                onTabSelect = { newTab -> switchTab(newTab, null) },
+                                hazeState = hazeState,
+                                liquidGlass = settingsState.liquidGlassBottomNav,
+                                modifier = Modifier
+                                    .onGloballyPositioned { bottomBarHeightPx = it.size.height }
+                            )
+                        } else {
+                            NormalAnisugBottomBar(
+                                selectedTab = currentTab,
+                                onTabSelect = { newTab -> switchTab(newTab, null) },
+                                hazeState = hazeState,
+                                modifier = Modifier
+                                    .onGloballyPositioned { bottomBarHeightPx = it.size.height }
+                            )
+                        }
                     }
                 }
             }
@@ -3896,11 +3904,12 @@ private fun AnisugSidebar(
         val selectedTint: Color = Color.White,
         val badgeCount: Int = 0,
         val badgeColor: Color = AppColors.accent,
+        val isDividerBefore: Boolean = false,
         val onClick: () -> Unit,
     )
 
     val primaryEntries = listOf(
-        SidebarEntry(tabSelected(AnisugTab.Home), Icons.Outlined.Home, "Home") {
+        SidebarEntry(tabSelected(AnisugTab.Home), Icons.Outlined.Home, "Home", isDividerBefore = true) {
             onTabSelect(AnisugTab.Home, null)
         },
         SidebarEntry(tabSelected(AnisugTab.Search), Icons.Default.Search, "Search") {
@@ -3917,6 +3926,7 @@ private fun AnisugSidebar(
             Icons.Outlined.Download,
             "Downloads",
             badgeCount = finishedDownloadCount,
+            badgeColor = Color(0xFF8B5CF6),
         ) { onTabSelect(AnisugTab.Downloads, null) },
     )
     val socialEntries = listOf(
@@ -3925,28 +3935,29 @@ private fun AnisugSidebar(
             Icons.Default.ChatBubbleOutline,
             "Chat",
             badgeCount = chatUnreadCount,
-            badgeColor = Color(0xFFE50914),
+            badgeColor = Color(0xFFEF4444),
+            isDividerBefore = true,
         ) { onLiveChatClick() },
         SidebarEntry(
             false,
             Icons.Default.Notifications,
             "News",
             badgeCount = announcementUnreadCount,
-            badgeColor = Color(0xFFE50914),
+            badgeColor = Color(0xFFF59E0B),
         ) { onAnnouncementsClick() },
         SidebarEntry(false, Icons.Outlined.Group, "W2G") { onW2gClick() },
     )
     val moreEntries = listOf(
-        SidebarEntry(false, Icons.Default.AutoAwesome, "Surge AI") { onAiChatClick() },
+        SidebarEntry(false, Icons.Default.AutoAwesome, "Surge AI", isDividerBefore = true) { onAiChatClick() },
         SidebarEntry(false, Icons.Filled.Star, "Games") { onGamesClick() },
-        SidebarEntry(tabSelected(AnisugTab.Settings), Icons.Outlined.Settings, "Settings") {
+        SidebarEntry(tabSelected(AnisugTab.Settings), Icons.Outlined.Settings, "Settings", isDividerBefore = true) {
             onTabSelect(AnisugTab.Settings, null)
         },
     )
     val allEntries = primaryEntries + socialEntries + moreEntries
     val uriHandler = LocalUriHandler.current
 
-    // macOS-style floating dock — cursor-proximity magnification, hover labels.
+    // Minimalist Apple TV & macOS Floating Liquid Glass Dock
     val dockItems = buildList {
         add(
             FloatingDockItem(
@@ -3954,14 +3965,39 @@ private fun AnisugSidebar(
                 label = strings.profile,
                 onClick = { onTabSelect(AnisugTab.Settings, SettingsTab.Profile) },
             ) { iconSize ->
-                ProfileAvatar(
-                    url = avatarUrl,
-                    frameUrl = avatarFrameUrl,
-                    outerFrameUrl = avatarOuterFrameUrl,
-                    avatarSize = iconSize * 1.7f,
-                    showBundledTestFrame = false,
-                    contentDescription = strings.userAvatar,
-                )
+                Box(
+                    modifier = Modifier
+                        .size(30.dp)
+                        .clip(CircleShape)
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    Color(0x28FFFFFF),
+                                    Color(0x10FFFFFF),
+                                )
+                            )
+                        )
+                        .border(
+                            0.75.dp,
+                            Brush.verticalGradient(
+                                listOf(
+                                    Color(0x55FFFFFF),
+                                    Color(0x15FFFFFF),
+                                )
+                            ),
+                            CircleShape,
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    ProfileAvatar(
+                        url = avatarUrl,
+                        frameUrl = avatarFrameUrl,
+                        outerFrameUrl = avatarOuterFrameUrl,
+                        avatarSize = 26.dp,
+                        showBundledTestFrame = false,
+                        contentDescription = strings.userAvatar,
+                    )
+                }
             }
         )
         allEntries.forEach { entry ->
@@ -3973,11 +4009,12 @@ private fun AnisugSidebar(
                     selected = entry.selected,
                     badgeCount = entry.badgeCount,
                     badgeColor = entry.badgeColor,
+                    isDividerBefore = entry.isDividerBefore,
                 ) { iconSize ->
                     Icon(
                         entry.icon,
                         contentDescription = entry.label,
-                        tint = if (entry.selected) Color.White else Color.White.copy(alpha = 0.72f),
+                        tint = if (entry.selected) Color.White else Color.White.copy(alpha = 0.65f),
                         modifier = Modifier.size(iconSize),
                     )
                 }
@@ -3988,13 +4025,12 @@ private fun AnisugSidebar(
                 key = "donate",
                 label = "Donate",
                 onClick = { uriHandler.openUri("https://anisurge.lol/donate") },
-                tint = Color(0xFFFF4081),
                 isDividerBefore = true,
             ) { iconSize ->
                 Icon(
                     Icons.Default.Favorite,
                     contentDescription = "Donate",
-                    tint = Color(0xFFFF4081),
+                    tint = Color.White.copy(alpha = 0.65f),
                     modifier = Modifier.size(iconSize),
                 )
             }
@@ -4004,11 +4040,10 @@ private fun AnisugSidebar(
                 key = "logout",
                 label = strings.logout,
                 onClick = { if (!isLoggingOut) onLogout() },
-                tint = Color(0xFFFF3B30),
             ) { iconSize ->
                 if (isLoggingOut) {
                     CircularProgressIndicator(
-                        color = Color(0xFFFF3B30),
+                        color = Color.White.copy(alpha = 0.85f),
                         strokeWidth = 2.dp,
                         modifier = Modifier.size(iconSize),
                     )
@@ -4016,7 +4051,7 @@ private fun AnisugSidebar(
                     Icon(
                         Icons.AutoMirrored.Filled.ExitToApp,
                         contentDescription = strings.logout,
-                        tint = Color(0xFFFF3B30),
+                        tint = Color.White.copy(alpha = 0.65f),
                         modifier = Modifier.size(iconSize),
                     )
                 }

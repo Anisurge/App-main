@@ -63,6 +63,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -875,189 +877,187 @@ fun SettingsScreen(
                             }
                             val user = uiState.userProfile
 
+                            // Sleek Integrated Desktop Navigation Header
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(bottom = 22.dp)
+                                    .padding(bottom = 18.dp)
                                     .shadow(
-                                        elevation = 6.dp,
-                                        shape = RoundedCornerShape(20.dp),
+                                        elevation = 5.dp,
+                                        shape = RoundedCornerShape(14.dp),
                                         ambientColor = Color.Black.copy(alpha = 0.5f),
-                                        spotColor = Color.Black.copy(alpha = 0.7f),
+                                        spotColor = Color.Black.copy(alpha = 0.65f),
                                     )
-                                    .clip(RoundedCornerShape(20.dp))
+                                    .clip(RoundedCornerShape(14.dp))
                                     .background(
                                         Brush.verticalGradient(
                                             listOf(
-                                                Color(0xFF1E202E),
-                                                Color(0xFF13141E),
+                                                Color(0x99191B28),
+                                                Color(0x750F111A),
                                             )
                                         )
                                     )
                                     .border(
                                         BorderStroke(
-                                            0.85.dp,
-                                            Brush.linearGradient(
+                                            0.8.dp,
+                                            Brush.horizontalGradient(
                                                 listOf(
-                                                    (currentNavItem?.iconColor ?: AppColors.accent).copy(alpha = 0.5f),
-                                                    Color(0x35FFFFFF),
-                                                    Color(0x08FFFFFF),
+                                                    (currentNavItem?.iconColor ?: AppColors.accent).copy(alpha = 0.45f),
+                                                    Color(0x28FFFFFF),
+                                                    Color(0x06FFFFFF),
                                                 )
                                             )
                                         ),
-                                        RoundedCornerShape(20.dp)
+                                        RoundedCornerShape(14.dp)
                                     )
-                                    .padding(horizontal = 18.dp, vertical = 14.dp),
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
+                                // Left: Breadcrumb Navigation
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.weight(1f, fill = false),
                                 ) {
-                                    // Tactile Back Button
+                                    // Circular Back Button
+                                    val backInter = remember { MutableInteractionSource() }
+                                    val backHovered by backInter.collectIsHoveredAsState()
                                     Box(
                                         modifier = Modifier
-                                            .shadow(3.dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.6f))
+                                            .size(34.dp)
                                             .clip(CircleShape)
-                                            .background(
-                                                Brush.verticalGradient(
-                                                    listOf(
-                                                        Color(0xFF282A3A),
-                                                        Color(0xFF181924),
-                                                    )
-                                                )
-                                            )
+                                            .background(if (backHovered) Color(0x24FFFFFF) else Color(0x12FFFFFF))
                                             .border(
-                                                BorderStroke(
-                                                    0.75.dp,
-                                                    Brush.verticalGradient(
-                                                        listOf(
-                                                            Color(0x50FFFFFF),
-                                                            (currentNavItem?.iconColor ?: AppColors.accent).copy(alpha = 0.35f),
-                                                        )
-                                                    )
-                                                ),
+                                                0.65.dp,
+                                                if (backHovered) Color(0x40FFFFFF) else Color(0x18FFFFFF),
                                                 CircleShape
                                             )
-                                            .clickable {
-                                                selectedTab = SettingsTab.Profile
-                                                viewModel.onTabSelected(SettingsTab.Profile)
-                                                if (uiState.showProfileAccount) {
-                                                    viewModel.closeProfileAccount()
+                                            .clickable(
+                                                interactionSource = backInter,
+                                                indication = null,
+                                                onClick = {
+                                                    selectedTab = SettingsTab.Profile
+                                                    viewModel.onTabSelected(SettingsTab.Profile)
+                                                    if (uiState.showProfileAccount) {
+                                                        viewModel.closeProfileAccount()
+                                                    }
                                                 }
-                                            }
-                                            .padding(horizontal = 16.dp, vertical = 9.dp),
+                                            ),
                                         contentAlignment = Alignment.Center,
                                     ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        ) {
-                                            Icon(
-                                                Icons.AutoMirrored.Filled.ArrowBack,
-                                                contentDescription = "Back",
-                                                tint = currentNavItem?.iconColor ?: AppColors.accent,
-                                                modifier = Modifier.size(17.dp),
-                                            )
-                                            Text(
-                                                "Back to Settings",
-                                                fontSize = 13.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = AppColors.text,
-                                            )
-                                        }
+                                        Icon(
+                                            Icons.AutoMirrored.Filled.ArrowBack,
+                                            contentDescription = "Back to Settings",
+                                            tint = if (backHovered) Color.White else AppColors.textMuted,
+                                            modifier = Modifier.size(16.dp),
+                                        )
                                     }
 
+                                    // Breadcrumb root "Settings"
+                                    val settingsInter = remember { MutableInteractionSource() }
+                                    val settingsHovered by settingsInter.collectIsHoveredAsState()
+                                    Text(
+                                        "Settings",
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (settingsHovered) Color.White else AppColors.textMuted,
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .clickable(
+                                                interactionSource = settingsInter,
+                                                indication = null,
+                                                onClick = {
+                                                    selectedTab = SettingsTab.Profile
+                                                    viewModel.onTabSelected(SettingsTab.Profile)
+                                                    if (uiState.showProfileAccount) {
+                                                        viewModel.closeProfileAccount()
+                                                    }
+                                                }
+                                            )
+                                            .padding(horizontal = 4.dp, vertical = 2.dp),
+                                    )
+
+                                    // Breadcrumb separator chevron
+                                    Icon(
+                                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                        contentDescription = null,
+                                        tint = Color(0x40FFFFFF),
+                                        modifier = Modifier.size(15.dp),
+                                    )
+
+                                    // Active Section Indicator Chip
                                     if (currentNavItem != null) {
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(7.dp),
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .background(currentNavItem.iconColor.copy(alpha = 0.12f))
+                                                .border(0.6.dp, currentNavItem.iconColor.copy(alpha = 0.30f), RoundedCornerShape(8.dp))
+                                                .padding(horizontal = 9.dp, vertical = 5.dp),
                                         ) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(40.dp)
-                                                    .shadow(2.dp, RoundedCornerShape(12.dp), ambientColor = Color.Black.copy(alpha = 0.5f))
-                                                    .clip(RoundedCornerShape(12.dp))
-                                                    .background(
-                                                        Brush.verticalGradient(
-                                                            listOf(
-                                                                Color(0xFF0A0B11),
-                                                                Color(0xFF141520),
-                                                            )
-                                                        )
-                                                    )
-                                                    .border(
-                                                        BorderStroke(
-                                                            0.75.dp,
-                                                            Brush.verticalGradient(
-                                                                listOf(
-                                                                    Color(0xFF040508),
-                                                                    currentNavItem.iconColor.copy(alpha = 0.45f),
-                                                                )
-                                                            )
-                                                        ),
-                                                        RoundedCornerShape(12.dp)
-                                                    ),
-                                                contentAlignment = Alignment.Center,
-                                            ) {
-                                                if (currentNavItem.useBeliIcon) {
-                                                    Text("฿", color = currentNavItem.iconColor, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                                                } else {
-                                                    Icon(
-                                                        currentNavItem.icon,
-                                                        contentDescription = null,
-                                                        tint = currentNavItem.iconColor,
-                                                        modifier = Modifier.size(20.dp),
-                                                    )
-                                                }
-                                            }
-                                            Column {
+                                            if (currentNavItem.useBeliIcon) {
                                                 Text(
-                                                    currentNavItem.label,
-                                                    color = AppColors.text,
-                                                    fontSize = 18.sp,
-                                                    fontWeight = FontWeight.ExtraBold,
+                                                    "฿",
+                                                    color = currentNavItem.iconColor,
+                                                    fontSize = 14.sp,
+                                                    fontWeight = FontWeight.Bold
                                                 )
-                                                if (!currentNavItem.detailSubtitle.isNullOrBlank()) {
-                                                    Text(
-                                                        currentNavItem.detailSubtitle,
-                                                        color = AppColors.textMuted,
-                                                        fontSize = 11.5.sp,
-                                                    )
-                                                }
+                                            } else {
+                                                Icon(
+                                                    currentNavItem.icon,
+                                                    contentDescription = null,
+                                                    tint = currentNavItem.iconColor,
+                                                    modifier = Modifier.size(15.dp),
+                                                )
                                             }
+                                            Text(
+                                                currentNavItem.label,
+                                                color = Color.White,
+                                                fontSize = 13.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                            )
+                                        }
+
+                                        if (!currentNavItem.detailSubtitle.isNullOrBlank()) {
+                                            Text(
+                                                "·  ${currentNavItem.detailSubtitle}",
+                                                color = AppColors.textMuted.copy(alpha = 0.75f),
+                                                fontSize = 12.sp,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.padding(start = 2.dp),
+                                            )
                                         }
                                     }
                                 }
 
+                                // Right: Actions & Badges
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
-                                    // Berries pill (Tactile Inset Well)
+                                    // Berries pill
                                     Row(
                                         modifier = Modifier
                                             .shadow(2.dp, RoundedCornerShape(999.dp), ambientColor = Color.Black.copy(alpha = 0.5f))
                                             .clip(RoundedCornerShape(999.dp))
                                             .background(
                                                 Brush.verticalGradient(
-                                                    listOf(
-                                                        Color(0xFF1B1C27),
-                                                        Color(0xFF111218),
-                                                    )
+                                                    listOf(Color(0xFF1B1C27), Color(0xFF111218))
                                                 )
                                             )
                                             .border(0.75.dp, Color(0xFFFFD54F).copy(alpha = 0.45f), RoundedCornerShape(999.dp))
-                                            .padding(horizontal = 13.dp, vertical = 6.dp),
+                                            .padding(horizontal = 11.dp, vertical = 5.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(5.dp),
                                     ) {
-                                        Text("฿", color = Color(0xFFFFD54F), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                        Text("฿", color = Color(0xFFFFD54F), fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
                                         Text(
                                             "${user?.coins ?: 0}",
                                             color = AppColors.text,
-                                            fontSize = 13.sp,
+                                            fontSize = 12.5.sp,
                                             fontWeight = FontWeight.Bold,
                                         )
                                     }
@@ -1070,41 +1070,37 @@ fun SettingsScreen(
                                                 .clip(RoundedCornerShape(999.dp))
                                                 .background(
                                                     Brush.verticalGradient(
-                                                        listOf(
-                                                            Color(0xFFFBBF24),
-                                                            Color(0xFFD97706),
-                                                        )
+                                                        listOf(Color(0xFFFBBF24), Color(0xFFD97706))
                                                     )
                                                 )
                                                 .border(0.75.dp, Color(0x60FFFFFF), RoundedCornerShape(999.dp))
-                                                .padding(horizontal = 10.dp, vertical = 5.dp),
+                                                .padding(horizontal = 9.dp, vertical = 4.dp),
                                         ) {
-                                            Text("PRO", color = Color.Black, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+                                            Text("PRO", color = Color.Black, fontSize = 9.5.sp, fontWeight = FontWeight.ExtraBold)
                                         }
                                     }
 
-                                    // Search Button (Tactile 3D Circular Button)
-                                    IconButton(
-                                        onClick = { showSettingsSearch = true },
+                                    // Search Button
+                                    val searchInter = remember { MutableInteractionSource() }
+                                    val searchHovered by searchInter.collectIsHoveredAsState()
+                                    Box(
                                         modifier = Modifier
-                                            .size(38.dp)
-                                            .shadow(2.dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.5f))
+                                            .size(34.dp)
                                             .clip(CircleShape)
-                                            .background(
-                                                Brush.verticalGradient(
-                                                    listOf(
-                                                        Color(0xFF222432),
-                                                        Color(0xFF14151E),
-                                                    )
-                                                )
-                                            )
-                                            .border(0.75.dp, Color(0x30FFFFFF), CircleShape),
+                                            .background(if (searchHovered) Color(0x28FFFFFF) else Color(0x14FFFFFF))
+                                            .border(0.65.dp, if (searchHovered) Color(0x45FFFFFF) else Color(0x1EFFFFFF), CircleShape)
+                                            .clickable(
+                                                interactionSource = searchInter,
+                                                indication = null,
+                                                onClick = { showSettingsSearch = true }
+                                            ),
+                                        contentAlignment = Alignment.Center,
                                     ) {
                                         Icon(
                                             Icons.Default.Search,
                                             contentDescription = "Search settings",
-                                            tint = AppColors.text,
-                                            modifier = Modifier.size(18.dp),
+                                            tint = if (searchHovered) Color.White else AppColors.textMuted,
+                                            modifier = Modifier.size(16.dp),
                                         )
                                     }
                                 }
@@ -1266,29 +1262,13 @@ fun SettingsScreen(
                             onBuyPremium = { viewModel.startPremiumCheckout(uriHandler::openUri) },
                             onRetry = { viewModel.refresh() },
                             onProfileClick = { viewModel.openProfileAccount() },
+                            onSearchClick = { showSettingsSearch = true },
                             onItemClick = {
                                 viewModel.openMobileSettingsDetail(it)
                                 viewModel.onTabSelected(it)
                             },
                         )
                     }
-                }
-            }
-
-            // Mobile search overlay highlight
-            val onMobileSettingsList =
-                !uiState.showProfileAccount && uiState.mobileSettingsDetailTab == null
-            if (!isLargeScreen && onMobileSettingsList) {
-                IconButton(
-                    onClick = { showSettingsSearch = true },
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .statusBarsPadding()
-                        .padding(top = 56.dp, end = 16.dp)
-                        .clip(CircleShape)
-                        .background(BG_CARD),
-                ) {
-                    Icon(Icons.Default.Search, contentDescription = "Search settings", tint = TEXT)
                 }
             }
             if (!isLargeScreen) {
@@ -2028,6 +2008,7 @@ private fun MobileSettingsList(
     isLoggingOut: Boolean = false,
     onBuyPremium: () -> Unit,
     onRetry: () -> Unit = {},
+    onSearchClick: () -> Unit = {},
 ) {
     val uriHandler = LocalUriHandler.current
     var showLogoutConfirm by remember { mutableStateOf(false) }
@@ -2042,14 +2023,89 @@ private fun MobileSettingsList(
             .padding(top = 12.dp, bottom = 120.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text(
-            "Settings",
-            color = AppColors.text,
-            fontSize = 32.sp,
-            fontWeight = FontWeight.ExtraBold,
-            letterSpacing = (-0.5).sp,
-            modifier = Modifier.padding(top = 4.dp, bottom = 2.dp),
-        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 4.dp, bottom = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                "Settings",
+                color = AppColors.text,
+                fontSize = 32.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = (-0.5).sp,
+            )
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                // Berries Balance Pill
+                uiState.userProfile?.let { user ->
+                    Row(
+                        modifier = Modifier
+                            .shadow(2.dp, RoundedCornerShape(999.dp))
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(Color(0xFF1B1C27), Color(0xFF111218))
+                                )
+                            )
+                            .border(0.75.dp, Color(0xFFFFD54F).copy(alpha = 0.45f), RoundedCornerShape(999.dp))
+                            .clickable { onItemClick(SettingsTab.Berries) }
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text("฿", color = Color(0xFFFFD54F), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            "${user.coins}",
+                            color = AppColors.text,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
+
+                // Search Glass Button
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    Color(0x22FFFFFF),
+                                    Color(0x0EFFFFFF),
+                                )
+                            )
+                        )
+                        .border(
+                            BorderStroke(
+                                0.75.dp,
+                                Brush.verticalGradient(
+                                    listOf(
+                                        Color(0x40FFFFFF),
+                                        Color(0x12FFFFFF),
+                                    )
+                                )
+                            ),
+                            CircleShape
+                        )
+                        .clickable(onClick = onSearchClick),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        Icons.Default.Search,
+                        contentDescription = "Search settings",
+                        tint = Color.White.copy(alpha = 0.85f),
+                        modifier = Modifier.size(17.dp),
+                    )
+                }
+            }
+        }
 
         // Profile Card at the Top
         if (uiState.isOffline && uiState.userProfile == null) {
@@ -2910,123 +2966,200 @@ private fun MobileSettingsItem(
     }
 }
 
-// ── iOS Inline Auto-Hiding Mobile Header ──────────────────────────────────────────
+// ── iOS Inline Mobile Header (Pinned at Top) ──────────────────────────────────────────
 @Composable
 private fun IosPageHeader(
     title: String,
     subtitle: String = "",
     icon: ImageVector? = null,
+    useBeliIcon: Boolean = false,
     iconColor: Color = AppColors.accent,
     onBack: () -> Unit,
     trailingContent: @Composable (() -> Unit)? = null,
-    visible: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
-    AnimatedVisibility(
-        visible = visible,
-        enter = fadeIn(tween(200)) + slideInVertically(animationSpec = tween(200)) { -it },
-        exit = fadeOut(tween(180)) + slideOutVertically(animationSpec = tween(180)) { -it },
-        modifier = modifier.fillMaxWidth(),
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        Color(0xF511131E),
+                        Color(0xEB0A0B12),
+                    )
+                )
+            )
+            .statusBarsPadding(),
     ) {
-        Row(
+        // Subtle top gloss sheen line
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
+                .height(1.dp)
                 .background(
-                    Brush.verticalGradient(
+                    Brush.horizontalGradient(
                         listOf(
-                            AppColors.background.copy(alpha = 0.98f),
-                            AppColors.background.copy(alpha = 0.92f),
+                            Color.Transparent,
+                            Color.White.copy(alpha = 0.15f),
+                            Color.White.copy(alpha = 0.05f),
+                            Color.Transparent,
                         )
                     )
                 )
-                .border(
-                    BorderStroke(0.5.dp, AppColors.border)
-                )
-                .statusBarsPadding()
-                .padding(start = 12.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
+        )
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            // Left Side: iOS Pill Back Button
-            Surface(
-                onClick = onBack,
-                shape = CircleShape,
-                color = AppColors.surfaceVariant,
-                border = BorderStroke(0.5.dp, AppColors.border),
-                contentColor = AppColors.text,
+            // Left: Back Button + Title Section
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(11.dp),
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                // Tactile Circular Glass Back Button
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    Color(0x22FFFFFF),
+                                    Color(0x0EFFFFFF),
+                                )
+                            )
+                        )
+                        .border(
+                            BorderStroke(
+                                0.75.dp,
+                                Brush.verticalGradient(
+                                    listOf(
+                                        Color(0x40FFFFFF),
+                                        Color(0x12FFFFFF),
+                                    )
+                                )
+                            ),
+                            CircleShape
+                        )
+                        .clickable(onClick = onBack),
+                    contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = "Back",
-                        tint = AppColors.text,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Spacer(Modifier.width(4.dp))
-                    Text(
-                        "Settings",
-                        color = AppColors.text,
-                        fontSize = 12.5.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        tint = Color.White,
+                        modifier = Modifier.size(17.dp),
                     )
                 }
-            }
 
-            // Center / Leading: Title Stack + Icon Badge
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(horizontal = 10.dp),
-            ) {
-                if (icon != null) {
+                // Illuminated Icon Well
+                if (icon != null || useBeliIcon) {
                     Box(
                         modifier = Modifier
-                            .size(32.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(iconColor.copy(alpha = 0.18f))
-                            .border(0.5.dp, iconColor.copy(alpha = 0.35f), RoundedCornerShape(8.dp)),
+                            .size(34.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(
+                                        iconColor.copy(alpha = 0.24f),
+                                        iconColor.copy(alpha = 0.08f),
+                                    )
+                                )
+                            )
+                            .border(
+                                BorderStroke(
+                                    0.75.dp,
+                                    Brush.verticalGradient(
+                                        listOf(
+                                            iconColor.copy(alpha = 0.50f),
+                                            iconColor.copy(alpha = 0.15f),
+                                        )
+                                    )
+                                ),
+                                RoundedCornerShape(10.dp)
+                            ),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(
-                            icon,
-                            contentDescription = null,
-                            tint = iconColor,
-                            modifier = Modifier.size(17.dp),
-                        )
+                        if (useBeliIcon) {
+                            Text(
+                                "฿",
+                                color = iconColor,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        } else if (icon != null) {
+                            Icon(
+                                icon,
+                                contentDescription = null,
+                                tint = iconColor,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
                     }
                 }
 
-                Column {
+                // Title & Subtitle Stack
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.Center,
+                ) {
                     Text(
-                        title,
-                        color = AppColors.text,
-                        fontSize = 15.5.sp,
+                        text = title,
+                        color = Color.White,
+                        fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
+                        letterSpacing = (-0.3).sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     if (subtitle.isNotBlank()) {
                         Text(
-                            subtitle,
-                            color = AppColors.textMuted,
-                            fontSize = 10.5.sp,
+                            text = subtitle,
+                            color = AppColors.textMuted.copy(alpha = 0.85f),
+                            fontSize = 11.5.sp,
+                            letterSpacing = (-0.1).sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 0.5.dp),
                         )
                     }
                 }
             }
 
-            // Right: Trailing Content
+            // Trailing actions if any
             if (trailingContent != null) {
-                trailingContent()
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.padding(start = 8.dp),
+                ) {
+                    trailingContent()
+                }
             }
         }
+
+        // Bottom hairline border separator
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(0.6.dp)
+                .align(Alignment.BottomCenter)
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(
+                            Color.Transparent,
+                            Color.White.copy(alpha = 0.16f),
+                            Color.White.copy(alpha = 0.06f),
+                            Color.Transparent,
+                        )
+                    )
+                )
+        )
     }
 }
 
@@ -3050,58 +3183,43 @@ private fun MobileSettingsDetail(
     var exRuntimeDialog by remember { mutableStateOf(false) }
     var exRepoDialog by remember { mutableStateOf(false) }
 
-    var isHeaderVisible by remember { mutableStateOf(true) }
-
-    val nestedScrollConnection = remember {
-        object : NestedScrollConnection {
-            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                val delta = available.y
-                if (delta < -6f) {
-                    isHeaderVisible = false
-                } else if (delta > 6f) {
-                    isHeaderVisible = true
-                }
-                return Offset.Zero
-            }
-        }
-    }
-
-    Box(
+    Column(
         Modifier
             .fillMaxSize()
             .background(BG)
-            .nestedScroll(nestedScrollConnection)
     ) {
-        Column(
+        // Pinned Top Header (Always visible, never disappears on scroll)
+        IosPageHeader(
+            title = navItem?.label ?: "",
+            subtitle = navItem?.tab?.let { settingsNavSubtitle(it) } ?: "",
+            icon = navItem?.icon ?: Icons.Default.Settings,
+            useBeliIcon = navItem?.useBeliIcon ?: false,
+            iconColor = navItem?.tab?.let { settingsIconColor(it) } ?: AppColors.accent,
+            onBack = onBack,
+            trailingContent = if (isExtensionsTab) {
+                {
+                    ExtensionsSettingsButton(
+                        Icons.AutoMirrored.Filled.Sort,
+                        "Sort",
+                        onClick = { exSortDialog = true },
+                    )
+                    ExtensionsSettingsButton(Icons.Default.Build, "Runtime", onClick = { exRuntimeDialog = true })
+                    ExtensionsSettingsButton(Icons.Default.Settings, "Repos", onClick = { exRepoDialog = true })
+                }
+            } else null,
+        )
+
+        // Content Area fills the rest of the screen viewport
+        Box(
             modifier = Modifier
-                .fillMaxSize()
-                // Clear status bar + floating IosPageHeader (~56dp row under insets).
-                .statusBarsPadding()
-                .padding(top = 56.dp)
+                .weight(1f)
+                .fillMaxWidth()
                 .then(
                     if (!isShopTab && !isExtensionsTab) Modifier.verticalScroll(rememberScrollState()) else Modifier,
-                ),
+                )
+                .padding(horizontal = if (isExtensionsTab) 0.dp else 20.dp)
+                .padding(top = 8.dp, bottom = 32.dp),
         ) {
-            // Content
-            Box(
-                modifier = Modifier
-                    .then(
-                        when {
-                            isShopTab || isExtensionsTab -> Modifier
-                                .weight(1f)
-                                .fillMaxWidth()
-
-                            else -> Modifier.fillMaxWidth()
-                        },
-                    )
-                    .padding(horizontal = if (isExtensionsTab) 0.dp else 20.dp)
-                    .padding(
-                        top = 8.dp, bottom = when {
-                            isShopTab || isExtensionsTab -> 24.dp
-                            else -> 156.dp
-                        }
-                    ),
-            ) {
                 when (tab) {
                     is SettingsTab.Profile -> MobileProfileContent(
                         uiState = uiState,
@@ -3344,41 +3462,38 @@ private fun MobileSettingsDetail(
                 }
             }
         }
-
-        // Floating Auto-Hiding iOS Page Header at Top
-        IosPageHeader(
-            title = navItem?.label ?: "",
-            subtitle = navItem?.tab?.let { settingsNavSubtitle(it) } ?: "",
-            icon = navItem?.icon ?: Icons.Default.Settings,
-            iconColor = navItem?.tab?.let { settingsIconColor(it) } ?: AppColors.accent,
-            onBack = onBack,
-            visible = isHeaderVisible,
-            modifier = Modifier.align(Alignment.TopCenter),
-            trailingContent = if (isExtensionsTab) {
-                {
-                    ExtensionsSettingsButton(
-                        Icons.AutoMirrored.Filled.Sort,
-                        "Sort",
-                        onClick = { exSortDialog = true },
-                    )
-                    ExtensionsSettingsButton(Icons.Default.Build, "Runtime", onClick = { exRuntimeDialog = true })
-                    ExtensionsSettingsButton(Icons.Default.Settings, "Repos", onClick = { exRepoDialog = true })
-                }
-            } else null,
-        )
     }
-}
 
 @Composable
 private fun ExtensionsSettingsButton(icon: ImageVector, contentDesc: String, onClick: () -> Unit) {
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(AppColors.accent.copy(alpha = 0.15f))
-            .clickable(onClick = onClick)
-            .padding(8.dp),
+            .size(34.dp)
+            .clip(RoundedCornerShape(9.dp))
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        Color(0x22FFFFFF),
+                        Color(0x0EFFFFFF),
+                    )
+                )
+            )
+            .border(
+                BorderStroke(
+                    0.65.dp,
+                    Brush.verticalGradient(
+                        listOf(
+                            Color(0x35FFFFFF),
+                            Color(0x10FFFFFF),
+                        )
+                    )
+                ),
+                RoundedCornerShape(9.dp)
+            )
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDesc, tint = AppColors.accent, modifier = Modifier.size(20.dp))
+        Icon(icon, contentDesc, tint = Color.White.copy(alpha = 0.9f), modifier = Modifier.size(16.dp))
     }
 }
 
@@ -5078,13 +5193,15 @@ private fun PreferencesTab(
         ) {
             SettingsInlineRow(
                 title = "Interface Language",
-                caption = "Select the display language for menus, buttons, and app text",
+                caption = strings.systemDefaultEnglishFallback,
                 icon = Icons.Default.Translate,
                 iconColor = Color(0xFF10B981),
             ) {
                 AppLanguageSelector(
                     selectedLocale = uiState.appLocale,
-                    onLocaleSelected = onAppLocaleChange
+                    onLocaleSelected = onAppLocaleChange,
+                    modifier = Modifier.widthIn(min = 200.dp, max = 280.dp),
+                    showFallbackHint = false,
                 )
             }
         }
@@ -6076,7 +6193,10 @@ internal fun SettingsInlineRow(
                 )
             }
         }
-        Column(Modifier.weight(1f)) {
+        Column(
+            modifier = Modifier.weight(1f, fill = true),
+            verticalArrangement = Arrangement.Center,
+        ) {
             Text(
                 title,
                 color = TEXT,
@@ -6096,7 +6216,12 @@ internal fun SettingsInlineRow(
                 )
             }
         }
-        trailingContent()
+        Box(
+            modifier = Modifier.wrapContentSize(),
+            contentAlignment = Alignment.CenterEnd,
+        ) {
+            trailingContent()
+        }
     }
 }
 
@@ -6495,74 +6620,160 @@ private fun SettingsChoice(
 private fun AppLanguageSelector(
     selectedLocale: AppLocale,
     onLocaleSelected: (AppLocale) -> Unit,
+    modifier: Modifier = Modifier,
+    showFallbackHint: Boolean = true,
 ) {
     val strings = LocalAppStrings.current
     var expanded by remember { mutableStateOf(false) }
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Box(modifier = Modifier.fillMaxWidth()) {
-            OutlinedButton(
-                onClick = { expanded = true },
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = TEXT),
-                border = ButtonDefaults.outlinedButtonBorder(enabled = true).copy(brush = SolidColor(BORDER)),
-                shape = RoundedCornerShape(10.dp),
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
+
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Box(modifier = Modifier.wrapContentWidth()) {
+            val inter = remember { MutableInteractionSource() }
+            val isHovered by inter.collectIsHoveredAsState()
+            val buttonShape = RoundedCornerShape(12.dp)
+
+            Row(
+                modifier = Modifier
+                    .shadow(3.dp, buttonShape, ambientColor = Color.Black.copy(alpha = 0.5f))
+                    .clip(buttonShape)
+                    .background(
+                        Brush.verticalGradient(
+                            if (isHovered) {
+                                listOf(Color(0xFF26283B), Color(0xFF181A28))
+                            } else {
+                                listOf(Color(0xFF1F2132), Color(0xFF131420))
+                            }
+                        )
+                    )
+                    .border(
+                        BorderStroke(
+                            0.85.dp,
+                            Brush.verticalGradient(
+                                if (isHovered) {
+                                    listOf(Color(0x60FFFFFF), Color(0x18FFFFFF))
+                                } else {
+                                    listOf(Color(0x35FFFFFF), Color(0x0AFFFFFF))
+                                }
+                            )
+                        ),
+                        buttonShape
+                    )
+                    .clickable(
+                        interactionSource = inter,
+                        indication = null,
+                        onClick = { expanded = true }
+                    )
+                    .padding(horizontal = 14.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                Box(
+                    modifier = Modifier
+                        .size(6.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFF10B981))
+                )
+
                 Text(
                     text = "${selectedLocale.nativeName} (${selectedLocale.displayName})",
-                    color = TEXT,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Medium,
-                    modifier = Modifier.weight(1f),
-                    textAlign = TextAlign.Start
+                    color = AppColors.text,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+
+                val arrowRotation by animateFloatAsState(
+                    targetValue = if (expanded) 180f else 0f,
+                    animationSpec = tween(durationMillis = 200),
+                    label = "arrow_rot",
                 )
                 Icon(
                     imageVector = Icons.Default.KeyboardArrowDown,
                     contentDescription = null,
-                    tint = MUTED,
-                    modifier = Modifier.size(20.dp)
+                    tint = if (isHovered) AppColors.text else AppColors.textMuted,
+                    modifier = Modifier
+                        .size(18.dp)
+                        .graphicsLayer { rotationZ = arrowRotation },
                 )
             }
 
             DropdownMenu(
                 expanded = expanded,
                 onDismissRequest = { expanded = false },
-                modifier = Modifier.background(BG_CARD)
+                modifier = Modifier
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                Color(0xFF1A1C2B),
+                                Color(0xFF11121C),
+                            )
+                        )
+                    )
+                    .border(
+                        BorderStroke(0.85.dp, Color(0x30FFFFFF)),
+                        RoundedCornerShape(14.dp)
+                    ),
             ) {
                 AppLocale.entries.forEach { locale ->
+                    val isSelected = locale == selectedLocale
                     DropdownMenuItem(
                         text = {
                             Column {
-                                Text(locale.nativeName, color = TEXT, fontSize = 14.sp)
+                                Text(
+                                    locale.nativeName,
+                                    color = if (isSelected) Color.White else AppColors.text,
+                                    fontSize = 13.5.sp,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                )
                                 if (locale.nativeName != locale.displayName) {
-                                    Text(locale.displayName, color = MUTED, fontSize = 12.sp)
+                                    Text(
+                                        locale.displayName,
+                                        color = AppColors.textMuted,
+                                        fontSize = 11.5.sp,
+                                    )
                                 }
                             }
                         },
-                        leadingIcon = if (locale == selectedLocale) {
+                        leadingIcon = if (isSelected) {
                             {
-                                Icon(
-                                    imageVector = Icons.Default.Check,
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(18.dp)
-                                )
+                                Box(
+                                    modifier = Modifier
+                                        .size(20.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(0xFF10B981).copy(alpha = 0.2f)),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Check,
+                                        contentDescription = null,
+                                        tint = Color(0xFF10B981),
+                                        modifier = Modifier.size(14.dp),
+                                    )
+                                }
                             }
                         } else null,
                         onClick = {
                             expanded = false
                             onLocaleSelected(locale)
-                        }
+                        },
                     )
                 }
             }
         }
-        Text(
-            strings.systemDefaultEnglishFallback,
-            color = MUTED,
-            fontSize = 12.sp,
-            lineHeight = 16.sp
-        )
+
+        if (showFallbackHint) {
+            Text(
+                strings.systemDefaultEnglishFallback,
+                color = MUTED,
+                fontSize = 12.sp,
+                lineHeight = 16.sp,
+            )
+        }
     }
 }
 
@@ -9033,70 +9244,45 @@ private fun MobileProfileAccountDetail(
     onBack: () -> Unit,
 ) {
     val pickPfp = com.r3ap3redit.anisurgex.platform.rememberProfileImagePicker(viewModel::onCustomPfpPicked)
-    var isHeaderVisible by remember { mutableStateOf(true) }
-
-    val nestedScrollConnection = remember {
-        object : NestedScrollConnection {
-            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                val delta = available.y
-                if (delta < -6f) {
-                    isHeaderVisible = false
-                } else if (delta > 6f) {
-                    isHeaderVisible = true
-                }
-                return Offset.Zero
-            }
-        }
-    }
-
-    Box(
+    Column(
         Modifier
             .fillMaxSize()
             .background(BG)
-            .nestedScroll(nestedScrollConnection)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .padding(top = 56.dp)
-                .verticalScroll(rememberScrollState()),
-        ) {
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 16.dp)
-                    .padding(bottom = 156.dp),
-            ) {
-                if (uiState.userProfile != null) {
-                    ProfileAccountSection(
-                        uiState = uiState,
-                        onPickCustomPfp = pickPfp,
-                        onUsernameChange = viewModel::setUsernameDraft,
-                        onSaveUsername = viewModel::saveUsername,
-                        onBioChange = viewModel::setBioDraft,
-                        onWebsiteChange = viewModel::setWebsiteDraft,
-                        onSaveProfileDetails = viewModel::saveProfileDetails,
-                        onCurrentPasswordChange = viewModel::setCurrentPassword,
-                        onNewPasswordChange = viewModel::setNewPassword,
-                        onConfirmPasswordChange = viewModel::setConfirmPassword,
-                        onChangePassword = viewModel::changePassword,
-                        onEquipFrame = viewModel::equipShopFrame,
-                        onChatProfilePrivacyChange = viewModel::setChatProfilePrivate,
-                    )
-                }
-            }
-        }
-
         IosPageHeader(
             title = "Account",
             subtitle = "Email, photo, and username stay on Anisurge only",
             icon = Icons.Default.Person,
             iconColor = settingsIconColor(SettingsTab.Profile),
             onBack = onBack,
-            visible = isHeaderVisible,
-            modifier = Modifier.align(Alignment.TopCenter),
         )
+
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 16.dp)
+                .padding(bottom = 32.dp),
+        ) {
+            if (uiState.userProfile != null) {
+                ProfileAccountSection(
+                    uiState = uiState,
+                    onPickCustomPfp = pickPfp,
+                    onUsernameChange = viewModel::setUsernameDraft,
+                    onSaveUsername = viewModel::saveUsername,
+                    onBioChange = viewModel::setBioDraft,
+                    onWebsiteChange = viewModel::setWebsiteDraft,
+                    onSaveProfileDetails = viewModel::saveProfileDetails,
+                    onCurrentPasswordChange = viewModel::setCurrentPassword,
+                    onNewPasswordChange = viewModel::setNewPassword,
+                    onConfirmPasswordChange = viewModel::setConfirmPassword,
+                    onChangePassword = viewModel::changePassword,
+                    onEquipFrame = viewModel::equipShopFrame,
+                    onChatProfilePrivacyChange = viewModel::setChatProfilePrivate,
+                )
+            }
+        }
     }
 }
 
