@@ -222,6 +222,7 @@ object AnimatedFrameBytesCache {
     }
 
     suspend fun prefetch(urls: List<String>, concurrency: Int = 2) {
+        if (OptionalPreloadPolicy.deferredForMemory) return
         prefetchEntries(
             urls.map { url -> url to null },
             concurrency = concurrency,
@@ -236,6 +237,7 @@ object AnimatedFrameBytesCache {
         entries: List<Pair<String, String?>>,
         concurrency: Int = 2,
     ) {
+        if (OptionalPreloadPolicy.deferredForMemory) return
         val normalized = entries
             .mapNotNull { (rawUrl, itemId) ->
                 val url = rawUrl.trim()
@@ -247,6 +249,7 @@ object AnimatedFrameBytesCache {
 
         // Promote disk → RAM first so remounts don't wait on IO for known frames.
         for ((url, _) in normalized) {
+            if (OptionalPreloadPolicy.deferredForMemory) return
             if (peekMemory(url) == null) {
                 promoteFromDisk(url)
             }
@@ -259,7 +262,9 @@ object AnimatedFrameBytesCache {
             val gate = Semaphore(concurrency.coerceIn(1, 3))
             pending.map { (url, itemId) ->
                 async {
-                    gate.withPermit { load(url, itemId = itemId) }
+                    gate.withPermit {
+                        if (!OptionalPreloadPolicy.deferredForMemory) load(url, itemId = itemId)
+                    }
                 }
             }.awaitAll()
         }
@@ -270,6 +275,7 @@ object AnimatedFrameBytesCache {
      * Displayed items will promote to memory via normal load() when rendered.
      */
     suspend fun warmDiskOnly(entries: List<Pair<String, String?>>, concurrency: Int = 2) {
+        if (OptionalPreloadPolicy.deferredForMemory) return
         val pending = entries
             .mapNotNull { (rawUrl, itemId) ->
                 val url = rawUrl.trim()
@@ -285,7 +291,9 @@ object AnimatedFrameBytesCache {
             pending.map { (url, itemId) ->
                 async {
                     gate.withPermit {
+                        if (OptionalPreloadPolicy.deferredForMemory) return@withPermit
                         lockFor(url).withLock {
+                            if (OptionalPreloadPolicy.deferredForMemory) return@withLock
                             if (readDisk(url) != null) return@withLock
                             val downloaded = withContext(Dispatchers.IO) {
                                 runCatching {

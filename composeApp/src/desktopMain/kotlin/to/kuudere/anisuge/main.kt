@@ -2,6 +2,10 @@ package com.r3ap3redit.anisurgex
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import com.r3ap3redit.anisurgex.data.services.AnimatedFrameBytesCache
+import com.r3ap3redit.anisurgex.platform.DesktopMemoryGuard
+import com.r3ap3redit.anisurgex.platform.DesktopResidentMemory
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -50,16 +54,28 @@ fun main() = application {
     forceLocaleC()
 
     System.setProperty("compose.interop.blending", "true")
-    try {
-        val desktopImageLoader = coil3.ImageLoader.Builder(coil3.PlatformContext.INSTANCE)
-            .memoryCache {
-                coil3.memory.MemoryCache.Builder()
-                    .maxSizeBytes(64L * 1024 * 1024)
-                    .build()
-            }
-            .build()
-        coil3.SingletonImageLoader.setUnsafe(desktopImageLoader)
-    } catch (_: Exception) {}
+    val desktopImageLoader = remember {
+        try {
+            coil3.ImageLoader.Builder(coil3.PlatformContext.INSTANCE)
+                .memoryCache {
+                    coil3.memory.MemoryCache.Builder()
+                        .maxSizeBytes(64L * 1024 * 1024)
+                        .build()
+                }
+                .build()
+                .also { coil3.SingletonImageLoader.setUnsafe(it) }
+        } catch (_: Exception) {
+            null
+        }
+    }
+    LaunchedEffect(desktopImageLoader) {
+        if (DesktopResidentMemory.supported) {
+            DesktopMemoryGuard(
+                trimImageCache = { desktopImageLoader?.memoryCache?.clear() },
+                trimFrameCache = AnimatedFrameBytesCache::trimSoft,
+            ).run()
+        }
+    }
 
     CrashReporter.init(
         backendUrl = BuildConfig.CRASH_REPORTER_URL,
