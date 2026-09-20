@@ -881,6 +881,10 @@ fun SettingsScreen(
                 val isDashboard = selectedTab is SettingsTab.Profile && !uiState.showProfileAccount
                 val scrollState = rememberScrollState()
 
+                LaunchedEffect(selectedTab, uiState.showProfileAccount) {
+                    scrollState.scrollTo(0)
+                }
+
                 val desktopCanvasGradient = Brush.verticalGradient(
                     listOf(
                         Color(0xFF0E0F19),
@@ -889,45 +893,43 @@ fun SettingsScreen(
                     )
                 )
 
-                Box(
+                Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(desktopCanvasGradient)
-                        .then(
-                            if (!isShopTab && !isExtensionsTab) Modifier.verticalScroll(scrollState) else Modifier,
-                        ),
-                    contentAlignment = Alignment.TopCenter,
+                        .background(desktopCanvasGradient),
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .widthIn(max = if (isDashboard || isShopTab || isExtensionsTab) 1440.dp else 1180.dp)
-                            .fillMaxWidth()
-                            .then(if (isShopTab || isExtensionsTab) Modifier.fillMaxSize() else Modifier)
-                            .padding(horizontal = if (isUltraWide) 44.dp else 28.dp, vertical = 24.dp),
-                        horizontalAlignment = Alignment.Start,
-                    ) {
-                        // Desktop Settings Header with Liquid Glass Navigation Dock
-                        val currentNavItem = if (uiState.showProfileAccount) {
-                            SettingsNavItem(
-                                tab = SettingsTab.Profile,
-                                label = "Account & Profile",
-                                icon = Icons.Default.Person,
-                                accent = Color(0xFF8B5CF6),
-                                subtitle = "Manage your username, bio, photo and security",
-                            )
-                        } else {
-                            navItems.find { it.tab == selectedTab }
-                        }
+                    // Desktop Settings Header with Liquid Glass Navigation Dock (PINNED at top, 100% stable!)
+                    val currentNavItem = if (uiState.showProfileAccount) {
+                        SettingsNavItem(
+                            tab = SettingsTab.Profile,
+                            label = "Account & Profile",
+                            icon = Icons.Default.Person,
+                            accent = Color(0xFF8B5CF6),
+                            subtitle = "Manage your username, bio, photo and security",
+                        )
+                    } else {
+                        navItems.find { it.tab == selectedTab }
+                    }
 
-                        Row(
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 22.dp, bottom = 12.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(
                             modifier = Modifier
+                                .widthIn(max = 1440.dp)
                                 .fillMaxWidth()
-                                .padding(bottom = 20.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                                .padding(horizontal = if (isUltraWide) 44.dp else 28.dp),
                         ) {
-                            // Left: Header Title & Subtitle
-                            Column(modifier = Modifier.weight(1f, fill = false)) {
+                            // Left: Header Title & Subtitle (pinned to start, max width prevents collision)
+                            Column(
+                                modifier = Modifier
+                                    .align(Alignment.CenterStart)
+                                    .widthIn(max = 340.dp),
+                            ) {
                                 Text(
                                     text = if (isDashboard) "Settings" else (currentNavItem?.label ?: "Settings"),
                                     color = AppColors.text,
@@ -949,28 +951,33 @@ fun SettingsScreen(
                                 )
                             }
 
-                            // Center: Liquid Glass Settings Navigation Dock
-                            SettingsTopDock(
-                                selectedTab = selectedTab,
-                                showProfileAccount = uiState.showProfileAccount,
-                                onTabSelect = { tab ->
-                                    selectedTab = tab
-                                    viewModel.onTabSelected(tab)
-                                    viewModel.closeProfileAccount()
-                                },
-                                onOverview = {
-                                    selectedTab = SettingsTab.Profile
-                                    viewModel.onTabSelected(SettingsTab.Profile)
-                                    viewModel.closeProfileAccount()
-                                },
-                                onOpenAccount = {
-                                    selectedTab = SettingsTab.Profile
-                                    viewModel.openProfileAccount()
-                                },
-                            )
+                            // Center: Liquid Glass Settings Navigation Dock (LOCKED to true center of screen!)
+                            Box(
+                                modifier = Modifier.align(Alignment.Center),
+                            ) {
+                                SettingsTopDock(
+                                    selectedTab = selectedTab,
+                                    showProfileAccount = uiState.showProfileAccount,
+                                    onTabSelect = { tab ->
+                                        selectedTab = tab
+                                        viewModel.onTabSelected(tab)
+                                        viewModel.closeProfileAccount()
+                                    },
+                                    onOverview = {
+                                        selectedTab = SettingsTab.Profile
+                                        viewModel.onTabSelected(SettingsTab.Profile)
+                                        viewModel.closeProfileAccount()
+                                    },
+                                    onOpenAccount = {
+                                        selectedTab = SettingsTab.Profile
+                                        viewModel.openProfileAccount()
+                                    },
+                                )
+                            }
 
-                            // Right: Liquid Glass Berries & Search Pills
+                            // Right: Liquid Glass Berries & Search Pills (pinned to end)
                             Row(
+                                modifier = Modifier.align(Alignment.CenterEnd),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
@@ -1064,8 +1071,27 @@ fun SettingsScreen(
                                 }
                             }
                         }
+                    }
 
-                        // Sub-tab Breadcrumb Indicator when not on Overview dashboard
+                    // Content Area (Scrollable tab content underneath pinned top bar)
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .then(
+                                if (!isShopTab && !isExtensionsTab) Modifier.verticalScroll(scrollState) else Modifier,
+                            ),
+                        contentAlignment = Alignment.TopCenter,
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .widthIn(max = 1440.dp)
+                                .fillMaxWidth()
+                                .then(if (isShopTab || isExtensionsTab) Modifier.fillMaxSize() else Modifier)
+                                .padding(horizontal = if (isUltraWide) 44.dp else 28.dp, vertical = 8.dp),
+                            horizontalAlignment = Alignment.Start,
+                        ) {
+                            // Sub-tab Breadcrumb Indicator when not on Overview dashboard
                         if (!isDashboard) {
                             Row(
                                 modifier = Modifier
@@ -1209,7 +1235,8 @@ fun SettingsScreen(
                         )
                     }
                 }
-            } else {
+            }
+        } else {
                 // Mobile: List menu with navigation to detail screens
                 val showProfileAccount = uiState.showProfileAccount
                 val showDetail = uiState.mobileSettingsDetailTab
@@ -9269,21 +9296,6 @@ private fun SettingsDockSlot(
     val inter = remember { MutableInteractionSource() }
     val hovered by inter.collectIsHoveredAsState()
 
-    val iconLift by animateDpAsState(
-        targetValue = if (hovered && !item.isSelected) (-2.5).dp else 0.dp,
-        animationSpec = spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
-        label = "settings_dock_lift",
-    )
-    val iconScale by animateFloatAsState(
-        targetValue = when {
-            hovered && !item.isSelected -> 1.10f
-            item.isSelected -> 1.00f
-            else -> 1.00f
-        },
-        animationSpec = spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
-        label = "settings_dock_scale",
-    )
-
     val slotShape = CircleShape
 
     val slotBg = when {
@@ -9324,9 +9336,7 @@ private fun SettingsDockSlot(
     )
 
     Box(
-        modifier = Modifier
-            .size(baseSize)
-            .offset(y = iconLift),
+        modifier = Modifier.size(baseSize),
         contentAlignment = Alignment.Center,
     ) {
         Box(
@@ -9356,28 +9366,20 @@ private fun SettingsDockSlot(
                 ),
             contentAlignment = Alignment.Center,
         ) {
-            Box(
-                modifier = Modifier.graphicsLayer {
-                    scaleX = iconScale
-                    scaleY = iconScale
-                },
-                contentAlignment = Alignment.Center,
-            ) {
-                if (item.useBeli) {
-                    Text(
-                        "฿",
-                        color = if (item.isSelected) Color(0xFF0F1017) else Color(0xFFFBBF24),
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                    )
-                } else if (item.icon != null) {
-                    Icon(
-                        imageVector = item.icon,
-                        contentDescription = item.label,
-                        tint = iconTint,
-                        modifier = Modifier.size(baseSize * 0.48f),
-                    )
-                }
+            if (item.useBeli) {
+                Text(
+                    "฿",
+                    color = if (item.isSelected) Color(0xFF0F1017) else Color(0xFFFBBF24),
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+            } else if (item.icon != null) {
+                Icon(
+                    imageVector = item.icon,
+                    contentDescription = item.label,
+                    tint = iconTint,
+                    modifier = Modifier.size(baseSize * 0.48f),
+                )
             }
         }
 
