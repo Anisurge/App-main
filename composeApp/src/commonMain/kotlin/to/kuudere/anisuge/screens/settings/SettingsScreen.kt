@@ -825,6 +825,7 @@ fun SettingsScreen(
                 .padding(padding)
         ) {
             val isLargeScreen = maxWidth >= 900.dp
+            val isUltraWide = maxWidth >= 1400.dp
 
             if (isLargeScreen) {
                 // Desktop: Pure Bento Grid Dashboard (No sidebar!)
@@ -833,10 +834,18 @@ fun SettingsScreen(
                 val isDashboard = selectedTab is SettingsTab.Profile && !uiState.showProfileAccount
                 val scrollState = rememberScrollState()
 
+                val desktopCanvasGradient = Brush.verticalGradient(
+                    listOf(
+                        Color(0xFF0E0F19),
+                        Color(0xFF0A0B12),
+                        Color(0xFF06070B),
+                    )
+                )
+
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(SETTINGS_SHEET)
+                        .background(desktopCanvasGradient)
                         .then(
                             if (!isShopTab && !isExtensionsTab) Modifier.verticalScroll(scrollState) else Modifier,
                         ),
@@ -844,10 +853,10 @@ fun SettingsScreen(
                 ) {
                     Column(
                         modifier = Modifier
-                            .widthIn(max = if (isDashboard || isShopTab || isExtensionsTab) 1120.dp else 840.dp)
+                            .widthIn(max = if (isDashboard || isShopTab || isExtensionsTab) 1440.dp else 1180.dp)
                             .fillMaxWidth()
                             .then(if (isShopTab || isExtensionsTab) Modifier.fillMaxSize() else Modifier)
-                            .padding(horizontal = 32.dp, vertical = 24.dp),
+                            .padding(horizontal = if (isUltraWide) 44.dp else 28.dp, vertical = 24.dp),
                         horizontalAlignment = Alignment.Start,
                     ) {
                         // Desktop Header Bar
@@ -5819,8 +5828,8 @@ private fun SettingCard(
 
 /** Inset dual-tone groove divider between rows inside a [SettingCard] group. */
 @Composable
-internal fun SettingsRowDivider() {
-    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+internal fun SettingsRowDivider(modifier: Modifier = Modifier) {
+    Column(modifier = modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         HorizontalDivider(color = Color(0xFF090A0F), thickness = 0.75.dp)
         HorizontalDivider(color = Color(0x18FFFFFF), thickness = 0.75.dp)
     }
@@ -6583,25 +6592,14 @@ private fun AboutTab() {
             }
         }
 
-        Text(
-            "App Stats",
-            color = TEXT,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = (-0.1).sp,
-            modifier = Modifier.padding(bottom = 10.dp),
-        )
-
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(10.dp))
-                .background(BG_CARD)
-                .padding(16.dp)
+        SettingCard(
+            title = "App Stats",
+            description = "Current build and host telemetry",
+            modifier = Modifier.fillMaxWidth(),
         ) {
             Column {
                 DesktopAboutStatRow("Hostname", "Project.R")
-                HorizontalDivider(thickness = 1.dp, color = BORDER, modifier = Modifier.padding(vertical = 12.dp))
+                SettingsRowDivider(modifier = Modifier.padding(vertical = 10.dp))
                 DesktopAboutStatRow("Version", AppVersion)
             }
         }
@@ -9104,6 +9102,38 @@ private fun MobileProfileAccountDetail(
 
 // ── Bento Nav Card Component (Skeuomorphism x Neumorphism) ───────────────────
 @Composable
+private fun BentoSectionHeader(title: String, modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp, bottom = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(
+            text = title.uppercase(),
+            color = Color.White.copy(alpha = 0.5f),
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.3.sp,
+        )
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .height(0.75.dp)
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(
+                            Color.White.copy(alpha = 0.12f),
+                            Color.Transparent,
+                        )
+                    )
+                )
+        )
+    }
+}
+
+@Composable
 private fun BentoNavCard(
     title: String,
     subtitle: String,
@@ -9129,13 +9159,13 @@ private fun BentoNavCard(
                 Brush.verticalGradient(
                     if (hovered) {
                         listOf(
-                            Color(0xFF222434),
-                            Color(0xFF161724),
+                            Color(0xFF242638),
+                            Color(0xFF161726),
                         )
                     } else {
                         listOf(
-                            Color(0xFF1B1C29),
-                            Color(0xFF12131C),
+                            Color(0xFF1E202E),
+                            Color(0xFF13141F),
                         )
                     }
                 )
@@ -9146,15 +9176,15 @@ private fun BentoNavCard(
                     if (hovered) {
                         Brush.linearGradient(
                             listOf(
-                                iconColor.copy(alpha = 0.75f),
+                                iconColor.copy(alpha = 0.85f),
                                 Color(0x35FFFFFF),
                                 Color(0x0AFFFFFF),
                             )
                         )
                     } else {
-                        Brush.linearGradient(
+                        Brush.verticalGradient(
                             listOf(
-                                Color(0x35FFFFFF),
+                                Color(0x38FFFFFF),
                                 Color(0x0AFFFFFF),
                             )
                         )
@@ -9480,20 +9510,12 @@ private fun DesktopBentoDashboard(
                 }
             }
 
-            // Right Block: 2x2 Bento Action Tiles (Profile, Store, Berries, Level)
+            // Right Block: 2x2 Bento Action Tiles (Store, Berries, Level, Sessions)
             Column(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    BentoNavCard(
-                        title = "Profile",
-                        subtitle = "Account & Photo",
-                        icon = Icons.Default.Person,
-                        iconColor = Color(0xFF8B5CF6),
-                        onClick = onOpenAccount,
-                        modifier = Modifier.weight(1f),
-                    )
                     BentoNavCard(
                         title = "Store",
                         subtitle = "Frames & Stickers",
@@ -9502,8 +9524,6 @@ private fun DesktopBentoDashboard(
                         onClick = { onTabSelect(SettingsTab.Shop) },
                         modifier = Modifier.weight(1f),
                     )
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     BentoNavCard(
                         title = "Berries",
                         subtitle = "Balance & Claim",
@@ -9512,6 +9532,8 @@ private fun DesktopBentoDashboard(
                         onClick = { onTabSelect(SettingsTab.Berries) },
                         modifier = Modifier.weight(1f),
                     )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     BentoNavCard(
                         title = "Level",
                         subtitle = "Rank & Leaderboard",
@@ -9520,9 +9542,20 @@ private fun DesktopBentoDashboard(
                         onClick = { onTabSelect(SettingsTab.Level) },
                         modifier = Modifier.weight(1f),
                     )
+                    BentoNavCard(
+                        title = "Sessions",
+                        subtitle = "Active Devices",
+                        icon = Icons.Default.Devices,
+                        iconColor = Color(0xFF8B5CF6),
+                        onClick = { onTabSelect(SettingsTab.Sessions) },
+                        modifier = Modifier.weight(1f),
+                    )
                 }
             }
         }
+
+        // Section: Streaming & Interface
+        BentoSectionHeader("Streaming & Interface")
 
         // ROW 2: App Settings Bento Row (4 Columns)
         Row(
@@ -9563,6 +9596,9 @@ private fun DesktopBentoDashboard(
             )
         }
 
+        // Section: Data & Integrations
+        BentoSectionHeader("Data & Integrations")
+
         // ROW 3: Integration & System Bento Row (4 Columns)
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -9579,7 +9615,7 @@ private fun DesktopBentoDashboard(
             BentoNavCard(
                 title = "Backup",
                 subtitle = "Restore & Export",
-                icon = Icons.Default.Sync,
+                icon = Icons.Default.Storage,
                 iconColor = Color(0xFF0EA5E9),
                 onClick = { onTabSelect(SettingsTab.Backup) },
                 modifier = Modifier.weight(1f),
@@ -9602,7 +9638,10 @@ private fun DesktopBentoDashboard(
             )
         }
 
-        // ROW 4: Security & Utility Bento Row (4 Columns)
+        // Section: System & Diagnostics
+        BentoSectionHeader("System & Diagnostics")
+
+        // ROW 4: Security & Diagnostics Bento Row (4 Columns)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -9616,11 +9655,11 @@ private fun DesktopBentoDashboard(
                 modifier = Modifier.weight(1f),
             )
             BentoNavCard(
-                title = "Sessions",
-                subtitle = "Active Devices",
-                icon = Icons.Default.Devices,
-                iconColor = Color(0xFF8B5CF6),
-                onClick = { onTabSelect(SettingsTab.Sessions) },
+                title = "Notifications",
+                subtitle = "Episode Alerts",
+                icon = Icons.Default.Notifications,
+                iconColor = Color(0xFFF43F5E),
+                onClick = { onTabSelect(SettingsTab.Notifications) },
                 modifier = Modifier.weight(1f),
             )
             BentoNavCard(
@@ -9632,21 +9671,6 @@ private fun DesktopBentoDashboard(
                 modifier = Modifier.weight(1f),
             )
             BentoNavCard(
-                title = "Notifications",
-                subtitle = "Episode Alerts",
-                icon = Icons.Default.Notifications,
-                iconColor = Color(0xFFF43F5E),
-                onClick = { onTabSelect(SettingsTab.Notifications) },
-                modifier = Modifier.weight(1f),
-            )
-        }
-
-        // ROW 5: Developer & Debug Tools (4 Columns)
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            BentoNavCard(
                 title = "Developer",
                 subtitle = "Debug Tools & Logs",
                 icon = Icons.Default.BugReport,
@@ -9654,7 +9678,6 @@ private fun DesktopBentoDashboard(
                 onClick = { onTabSelect(SettingsTab.Developer) },
                 modifier = Modifier.weight(1f),
             )
-            Spacer(modifier = Modifier.weight(3f))
         }
 
         // ROW 5b: Premium Card — Clean Minimal Dark
@@ -10192,17 +10215,53 @@ private fun TrackingServiceRow(
     onConnect: () -> Unit,
     onDisconnect: () -> Unit,
 ) {
+    val shape = RoundedCornerShape(18.dp)
+    val brandColor = if (icon.contains("MAL", ignoreCase = true)) Color(0xFF2E51A2) else Color(0xFF02A9FF)
+
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(BG_CARD)
-            .border(1.dp, BORDER, RoundedCornerShape(14.dp))
+            .shadow(
+                elevation = 4.dp,
+                shape = shape,
+                ambientColor = Color.Black.copy(alpha = 0.5f),
+                spotColor = Color.Black.copy(alpha = 0.7f),
+            )
+            .clip(shape)
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        if (connected) brandColor.copy(alpha = 0.12f) else Color(0xFF1E202E),
+                        Color(0xFF13141F),
+                    )
+                )
+            )
+            .border(
+                BorderStroke(
+                    0.85.dp,
+                    if (connected) {
+                        Brush.verticalGradient(
+                            listOf(
+                                brandColor.copy(alpha = 0.75f),
+                                Color(0x18FFFFFF),
+                            )
+                        )
+                    } else {
+                        Brush.verticalGradient(
+                            listOf(
+                                Color(0x35FFFFFF),
+                                Color(0x0AFFFFFF),
+                            )
+                        )
+                    }
+                ),
+                shape,
+            )
             .combinedClickable(
                 onClick = { if (!connected && !isLoading) onConnect() },
                 onLongClick = { if (connected) onDisconnect() }
             )
-            .padding(16.dp)
+            .padding(18.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -10210,67 +10269,114 @@ private fun TrackingServiceRow(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                // Icon circle
+                // Inset Well for Icon
                 Box(
                     modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .background(if (connected) Color(0xFF1DB954) else BG_HOVER),
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    Color(0xFF090A10),
+                                    Color(0xFF141520),
+                                )
+                            )
+                        )
+                        .border(
+                            0.75.dp,
+                            if (connected) brandColor.copy(alpha = 0.5f) else Color(0x22FFFFFF),
+                            RoundedCornerShape(12.dp),
+                        ),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = icon.take(2),
-                        color = Color.White,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold
+                        color = if (connected) brandColor else Color.White,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.ExtraBold
                     )
                 }
-                Spacer(modifier = Modifier.width(12.dp))
+                Spacer(modifier = Modifier.width(14.dp))
                 Column {
-                    Text(
-                        text = icon,
-                        color = TEXT,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = icon,
+                            color = TEXT,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        if (connected) {
+                            Spacer(Modifier.width(8.dp))
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(Color(0xFF10B981).copy(alpha = 0.15f))
+                                    .border(0.5.dp, Color(0xFF10B981).copy(alpha = 0.4f), RoundedCornerShape(6.dp))
+                                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                            ) {
+                                Text("CONNECTED", color = Color(0xFF10B981), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
                     Text(
                         text = when {
                             isLoading -> "Connecting..."
-                            connected -> if (username != null) "Connected as @$username" else "Connected"
+                            connected -> if (username != null) "@$username" else "Linked"
                             else -> "Tap to connect"
                         },
                         color = MUTED,
-                        fontSize = 12.sp
+                        fontSize = 12.5.sp,
+                        modifier = Modifier.padding(top = 2.dp),
                     )
                     if (connected) {
                         Text(
                             text = "Long press to disconnect",
-                            color = Color(0xFFE50914).copy(alpha = 0.6f),
-                            fontSize = 10.sp
+                            color = Color(0xFFEF4444).copy(alpha = 0.75f),
+                            fontSize = 10.sp,
+                            modifier = Modifier.padding(top = 2.dp),
                         )
                     }
                 }
             }
             if (isLoading) {
                 CircularProgressIndicator(
-                    modifier = Modifier.size(24.dp),
+                    modifier = Modifier.size(20.dp),
                     strokeWidth = 2.dp,
                     color = Color.White
                 )
             } else if (!connected) {
-                Icon(
-                    imageVector = Icons.Default.Add,
-                    contentDescription = "Connect",
-                    tint = MUTED,
-                    modifier = Modifier.size(24.dp)
-                )
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    Color(0xFF262838),
+                                    Color(0xFF181926),
+                                )
+                            )
+                        )
+                        .border(0.75.dp, Color(0x35FFFFFF), RoundedCornerShape(999.dp))
+                        .padding(horizontal = 14.dp, vertical = 7.dp)
+                ) {
+                    Text("Connect", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                }
             } else {
-                Icon(
-                    imageVector = Icons.Default.Check,
-                    contentDescription = "Connected",
-                    tint = Color(0xFF1DB954),
-                    modifier = Modifier.size(24.dp)
-                )
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFF10B981).copy(alpha = 0.15f))
+                        .border(0.5.dp, Color(0xFF10B981).copy(alpha = 0.4f), CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Check,
+                        contentDescription = "Connected",
+                        tint = Color(0xFF10B981),
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
             }
         }
     }
@@ -10395,11 +10501,32 @@ private fun MobileProfileContent(
 
             Spacer(modifier = Modifier.height(24.dp))
 
+            val sectionCardShape = RoundedCornerShape(18.dp)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(BG_CARD)
+                    .shadow(4.dp, sectionCardShape, ambientColor = Color.Black.copy(alpha = 0.5f))
+                    .clip(sectionCardShape)
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                Color(0xFF1E202E),
+                                Color(0xFF13141F),
+                            )
+                        )
+                    )
+                    .border(
+                        BorderStroke(
+                            0.85.dp,
+                            Brush.verticalGradient(
+                                listOf(
+                                    Color(0x35FFFFFF),
+                                    Color(0x0AFFFFFF),
+                                )
+                            )
+                        ),
+                        sectionCardShape
+                    )
                     .padding(16.dp),
             ) {
                 ProfilePfpAndFramesSection(
@@ -10417,9 +10544,29 @@ private fun MobileProfileContent(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(BG_CARD)
-                        .padding(16.dp)
+                        .shadow(4.dp, sectionCardShape, ambientColor = Color.Black.copy(alpha = 0.5f))
+                        .clip(sectionCardShape)
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    Color(0xFF1E202E),
+                                    Color(0xFF13141F),
+                                )
+                            )
+                        )
+                        .border(
+                            BorderStroke(
+                                0.85.dp,
+                                Brush.verticalGradient(
+                                    listOf(
+                                        Color(0x35FFFFFF),
+                                        Color(0x0AFFFFFF),
+                                    )
+                                )
+                            ),
+                            sectionCardShape
+                        )
+                        .padding(18.dp)
                 ) {
                     Column {
                         Text("About", color = TEXT, fontSize = 14.sp, fontWeight = FontWeight.Bold)
@@ -10441,18 +10588,38 @@ private fun MobileProfileContent(
                 Spacer(modifier = Modifier.height(16.dp))
             }
 
-            // Mobile Details List
+            // Details List
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(BG_CARD)
+                    .shadow(4.dp, sectionCardShape, ambientColor = Color.Black.copy(alpha = 0.5f))
+                    .clip(sectionCardShape)
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                Color(0xFF1E202E),
+                                Color(0xFF13141F),
+                            )
+                        )
+                    )
+                    .border(
+                        BorderStroke(
+                            0.85.dp,
+                            Brush.verticalGradient(
+                                listOf(
+                                    Color(0x35FFFFFF),
+                                    Color(0x0AFFFFFF),
+                                )
+                            )
+                        ),
+                        sectionCardShape
+                    )
             ) {
                 Column {
                     MobileProfileInfoItem("Email", user.email ?: "Not provided")
-                    HorizontalDivider(color = BORDER, modifier = Modifier.padding(horizontal = 16.dp))
+                    SettingsRowDivider(modifier = Modifier.padding(horizontal = 16.dp))
                     MobileProfileInfoItem("Berries", user.coins.toString())
-                    HorizontalDivider(color = BORDER, modifier = Modifier.padding(horizontal = 16.dp))
+                    SettingsRowDivider(modifier = Modifier.padding(horizontal = 16.dp))
                     MobileProfileInfoItem(
                         "Joined",
                         user.joinDate?.let { it.split("T").first() } ?: user.ago ?: "Unknown")
@@ -10680,12 +10847,32 @@ private fun ConnectTab(
                 }
             }
         ) {
+            val dialogShape = RoundedCornerShape(22.dp)
             Box(
                 modifier = Modifier
-                    .width(320.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(BG_CARD)
-                    .border(1.dp, BORDER, RoundedCornerShape(16.dp))
+                    .width(360.dp)
+                    .shadow(16.dp, dialogShape, ambientColor = Color.Black.copy(alpha = 0.7f), spotColor = Color.Black.copy(alpha = 0.85f))
+                    .clip(dialogShape)
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                Color(0xFF1E202E),
+                                Color(0xFF12131F),
+                            )
+                        )
+                    )
+                    .border(
+                        BorderStroke(
+                            1.dp,
+                            Brush.verticalGradient(
+                                listOf(
+                                    Color(0x45FFFFFF),
+                                    Color(0x0EFFFFFF),
+                                )
+                            )
+                        ),
+                        dialogShape
+                    )
                     .padding(24.dp)
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -10770,6 +10957,8 @@ private fun ConnectTab(
         }
     }
 
+    val connCardShape = RoundedCornerShape(18.dp)
+
     Column(modifier = Modifier.fillMaxWidth()) {
         // ReAnime Section
         Text(
@@ -10784,10 +10973,29 @@ private fun ConnectTab(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(BG_CARD)
-                    .border(1.dp, BORDER, RoundedCornerShape(14.dp))
-                    .padding(16.dp)
+                    .shadow(4.dp, connCardShape, ambientColor = Color.Black.copy(alpha = 0.5f))
+                    .clip(connCardShape)
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                Color(0xFF1E202E),
+                                Color(0xFF13141F),
+                            )
+                        )
+                    )
+                    .border(
+                        BorderStroke(
+                            0.85.dp,
+                            Brush.verticalGradient(
+                                listOf(
+                                    Color(0x35FFFFFF),
+                                    Color(0x0AFFFFFF),
+                                )
+                            )
+                        ),
+                        connCardShape
+                    )
+                    .padding(18.dp)
             ) {
                 Column {
                     Row(
@@ -10941,11 +11149,30 @@ private fun ConnectTab(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(BG_CARD)
-                    .border(1.dp, BORDER, RoundedCornerShape(14.dp))
+                    .shadow(4.dp, connCardShape, ambientColor = Color.Black.copy(alpha = 0.5f))
+                    .clip(connCardShape)
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                Color(0xFF1E202E),
+                                Color(0xFF13141F),
+                            )
+                        )
+                    )
+                    .border(
+                        BorderStroke(
+                            0.85.dp,
+                            Brush.verticalGradient(
+                                listOf(
+                                    Color(0x35FFFFFF),
+                                    Color(0x0AFFFFFF),
+                                )
+                            )
+                        ),
+                        connCardShape
+                    )
                     .clickable { showConnectReanimeDialog = true }
-                    .padding(16.dp)
+                    .padding(18.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -10988,10 +11215,29 @@ private fun ConnectTab(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(BG_CARD)
-                    .border(1.dp, BORDER, RoundedCornerShape(14.dp))
-                    .padding(16.dp)
+                    .shadow(4.dp, connCardShape, ambientColor = Color.Black.copy(alpha = 0.5f))
+                    .clip(connCardShape)
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                Color(0xFF1E202E),
+                                Color(0xFF13141F),
+                            )
+                        )
+                    )
+                    .border(
+                        BorderStroke(
+                            0.85.dp,
+                            Brush.verticalGradient(
+                                listOf(
+                                    Color(0x35FFFFFF),
+                                    Color(0x0AFFFFFF),
+                                )
+                            )
+                        ),
+                        connCardShape
+                    )
+                    .padding(18.dp)
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Row(
@@ -11065,11 +11311,30 @@ private fun ConnectTab(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(BG_CARD)
-                    .border(1.dp, BORDER, RoundedCornerShape(14.dp))
+                    .shadow(4.dp, connCardShape, ambientColor = Color.Black.copy(alpha = 0.5f))
+                    .clip(connCardShape)
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                Color(0xFF1E202E),
+                                Color(0xFF13141F),
+                            )
+                        )
+                    )
+                    .border(
+                        BorderStroke(
+                            0.85.dp,
+                            Brush.verticalGradient(
+                                listOf(
+                                    Color(0x35FFFFFF),
+                                    Color(0x0AFFFFFF),
+                                )
+                            )
+                        ),
+                        connCardShape
+                    )
                     .clickable { if (!uiState.isConnectingDiscordAccount) onConnectDiscord() }
-                    .padding(16.dp)
+                    .padding(18.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -11138,10 +11403,29 @@ private fun ConnectTab(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(BG_CARD)
-                    .border(1.dp, BORDER, RoundedCornerShape(14.dp))
-                    .padding(16.dp)
+                    .shadow(4.dp, connCardShape, ambientColor = Color.Black.copy(alpha = 0.5f))
+                    .clip(connCardShape)
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                Color(0xFF1E202E),
+                                Color(0xFF13141F),
+                            )
+                        )
+                    )
+                    .border(
+                        BorderStroke(
+                            0.85.dp,
+                            Brush.verticalGradient(
+                                listOf(
+                                    Color(0x35FFFFFF),
+                                    Color(0x0AFFFFFF),
+                                )
+                            )
+                        ),
+                        connCardShape
+                    )
+                    .padding(18.dp)
             ) {
                 Column {
                     Row(
@@ -11256,11 +11540,30 @@ private fun ConnectTab(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(BG_CARD)
-                    .border(1.dp, BORDER, RoundedCornerShape(14.dp))
+                    .shadow(4.dp, connCardShape, ambientColor = Color.Black.copy(alpha = 0.5f))
+                    .clip(connCardShape)
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                Color(0xFF1E202E),
+                                Color(0xFF13141F),
+                            )
+                        )
+                    )
+                    .border(
+                        BorderStroke(
+                            0.85.dp,
+                            Brush.verticalGradient(
+                                listOf(
+                                    Color(0x35FFFFFF),
+                                    Color(0x0AFFFFFF),
+                                )
+                            )
+                        ),
+                        connCardShape
+                    )
                     .clickable { if (!uiState.isConnectingLunar) onConnectLunar() }
-                    .padding(16.dp)
+                    .padding(18.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),

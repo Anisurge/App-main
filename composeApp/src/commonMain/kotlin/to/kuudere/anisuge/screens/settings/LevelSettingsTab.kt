@@ -1,6 +1,8 @@
 package com.r3ap3redit.anisurgex.screens.settings
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -271,14 +273,52 @@ private fun LevelProgressCard(user: com.r3ap3redit.anisurgex.data.models.UserPro
 }
 
 @Composable
+private fun LevelSkeuoCard(
+    modifier: Modifier = Modifier,
+    shape: RoundedCornerShape = RoundedCornerShape(22.dp),
+    content: @Composable () -> Unit,
+) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .shadow(
+                elevation = 5.dp,
+                shape = shape,
+                ambientColor = Color.Black.copy(alpha = 0.5f),
+                spotColor = Color.Black.copy(alpha = 0.7f),
+            )
+            .clip(shape)
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        Color(0xFF1B1D2B),
+                        Color(0xFF12131D),
+                    )
+                )
+            )
+            .border(
+                BorderStroke(
+                    0.85.dp,
+                    Brush.verticalGradient(
+                        listOf(
+                            Color(0x35FFFFFF),
+                            Color(0x0AFFFFFF),
+                        )
+                    )
+                ),
+                shape,
+            )
+            .padding(20.dp)
+    ) {
+        content()
+    }
+}
+
+@Composable
 private fun RankRoadmapCard(currentLevel: Int) {
     val accent = AppColors.accent
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = BG_CARD),
-        shape = RoundedCornerShape(24.dp),
-    ) {
-        Column(modifier = Modifier.padding(18.dp)) {
+    LevelSkeuoCard {
+        Column {
             Text("Rank Roadmap", color = TEXT, fontSize = 17.sp, fontWeight = FontWeight.Bold)
             Text(
                 "Bronze 1–19 · Silver 20–39 · Gold 40–49 · Diamond 50+",
@@ -343,12 +383,8 @@ private fun RankRoadmapCard(currentLevel: Int) {
 
 @Composable
 private fun HowToGainXpCard() {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = BG_CARD),
-        shape = RoundedCornerShape(24.dp),
-    ) {
-        Column(modifier = Modifier.padding(18.dp)) {
+    LevelSkeuoCard {
+        Column {
             Text("How to earn XP", color = TEXT, fontSize = 17.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(14.dp))
             XP_SOURCES.forEach { (icon, title, sub) -> XpSourceRow(icon, title, sub) }
@@ -388,12 +424,8 @@ private fun XpSourceRow(icon: String, title: String, subtitle: String) {
 @Composable
 private fun PerksCard(currentLevel: Int) {
     val accent = AppColors.accent
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = BG_CARD),
-        shape = RoundedCornerShape(24.dp),
-    ) {
-        Column(modifier = Modifier.padding(18.dp)) {
+    LevelSkeuoCard {
+        Column {
             Text("Unlocks & Perks", color = TEXT, fontSize = 17.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(14.dp))
             PERKS.forEach { perk ->
@@ -451,12 +483,8 @@ private fun LeaderboardCard(
     var selectedFilter by remember { mutableStateOf("Top Members") }
     val filters = remember { listOf("Top Members", "Gem Elite") }
 
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = BG_CARD),
-        shape = RoundedCornerShape(24.dp),
-    ) {
-        Column(modifier = Modifier.padding(18.dp)) {
+    LevelSkeuoCard {
+        Column {
             // Header Bar with Title + Info
             Row(
                 modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp),
@@ -753,12 +781,8 @@ private fun NameColorCard(
     isSaving: Boolean,
     pickerOpen: Boolean,
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = BG_CARD),
-        shape = RoundedCornerShape(16.dp),
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+    LevelSkeuoCard(shape = RoundedCornerShape(20.dp)) {
+        Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     Icons.Default.Palette,
