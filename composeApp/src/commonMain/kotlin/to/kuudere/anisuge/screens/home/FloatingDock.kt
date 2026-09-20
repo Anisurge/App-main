@@ -1,6 +1,7 @@
 package com.r3ap3redit.anisurgex.screens.home
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -19,6 +20,7 @@ import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -28,6 +30,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -48,40 +51,40 @@ data class FloatingDockItem(
     val onClick: () -> Unit,
     val selected: Boolean = false,
     val badgeCount: Int = 0,
-    val badgeColor: Color = Color(0xFFEF4444),
-    val tint: Color? = null,
+    val badgeColor: Color = Color(0xFFE50914),
+    val icon: ImageVector? = null,
     val isDividerBefore: Boolean = false,
-    val content: @Composable (iconSize: Dp) -> Unit,
+    val content: (@Composable (iconSize: Dp, tint: Color) -> Unit)? = null,
 )
 
 /**
  * Apple TV & macOS Minimalist Liquid Glass Floating Dock.
  *
- * Clean, bespoke design:
- * - Ultra-slim frosted obsidian glass capsule with real-time Haze background blur.
- * - Consistent monochrome icon hierarchy (no noisy rainbow colors).
- * - Refined Apple-style active state: soft translucent accent lens with centered glowing active pip.
- * - Perfectly unclipped notification badges with high-contrast borders.
- * - Subtle tactile hover elevation (-2.5dp) with silky spring physics.
- * - Hairline glass dividers between functional groups.
+ * Implements the Mizuki home design specification (styles.css):
+ * - Frosted obsidian liquid glass capsule with real-time Haze background blur.
+ * - Circular 44dp tactile buttons.
+ * - Active state: Vibrant amber glow pill with high-contrast pitch-black icon (.dock-btn.active).
+ * - Unselected: Translucent frosted white (alpha 0.65f), lifting -3dp and scaling to 1.1x on hover.
+ * - Unclipped, high-contrast notification badges for download counts.
+ * - Frosted glass label tooltips on hover.
  */
 @Composable
 fun FloatingDock(
     items: List<FloatingDockItem>,
     modifier: Modifier = Modifier,
     hazeState: HazeState? = null,
-    baseSize: Dp = 38.dp,
-    spacing: Dp = 2.dp,
+    baseSize: Dp = 44.dp,
+    spacing: Dp = 6.dp,
 ) {
-    val dockShape = RoundedCornerShape(999.dp)
+    val dockShape = CircleShape
 
     Box(
         modifier = modifier
             .shadow(
-                elevation = 24.dp,
+                elevation = 28.dp,
                 shape = dockShape,
-                spotColor = Color.Black.copy(alpha = 0.75f),
-                ambientColor = Color.Black.copy(alpha = 0.45f),
+                spotColor = Color.Black.copy(alpha = 0.85f),
+                ambientColor = Color.Black.copy(alpha = 0.50f),
             )
             .clip(dockShape)
             .then(
@@ -90,10 +93,10 @@ fun FloatingDock(
                         state = hazeState,
                         style = HazeStyle(
                             tints = listOf(
-                                HazeTint(Color(0xFF0C0E17).copy(alpha = 0.60f)),
+                                HazeTint(Color(0xFF090B12).copy(alpha = 0.65f)),
                                 HazeTint(Color.White.copy(alpha = 0.04f)),
                             ),
-                            blurRadius = 30.dp,
+                            blurRadius = 32.dp,
                             noiseFactor = 0.01f,
                         )
                     )
@@ -102,21 +105,21 @@ fun FloatingDock(
             .background(
                 Brush.verticalGradient(
                     listOf(
-                        Color(0xE6141724),
-                        Color(0xF00B0D15),
+                        Color(0xEB121522),
+                        Color(0xF20B0D15),
                         Color(0xF807080E),
                     )
                 )
             )
             .border(
                 BorderStroke(
-                    0.8.dp,
+                    1.dp,
                     Brush.verticalGradient(
                         listOf(
-                            Color.White.copy(alpha = 0.35f),
-                            Color.White.copy(alpha = 0.12f),
+                            Color.White.copy(alpha = 0.28f),
+                            Color.White.copy(alpha = 0.10f),
                             Color.White.copy(alpha = 0.04f),
-                            Color.White.copy(alpha = 0.16f),
+                            Color.White.copy(alpha = 0.18f),
                         )
                     )
                 ),
@@ -133,7 +136,7 @@ fun FloatingDock(
                 if (item.isDividerBefore) {
                     Box(
                         modifier = Modifier
-                            .padding(horizontal = 3.dp)
+                            .padding(horizontal = 2.dp)
                             .width(0.75.dp)
                             .height(18.dp)
                             .background(
@@ -166,29 +169,34 @@ private fun DockSlot(
     val hovered by inter.collectIsHoveredAsState()
 
     val iconLift by animateDpAsState(
-        targetValue = if (hovered) (-2.5).dp else 0.dp,
+        targetValue = if (hovered && !item.selected) (-3).dp else 0.dp,
         animationSpec = spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
         label = "dock_lift",
     )
     val iconScale by animateFloatAsState(
-        targetValue = if (hovered) 1.06f else 1.00f,
+        targetValue = when {
+            hovered && !item.selected -> 1.10f
+            item.selected -> 1.00f
+            else -> 1.00f
+        },
         animationSpec = spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
         label = "dock_scale",
     )
 
-    val slotShape = RoundedCornerShape(10.dp)
+    val slotShape = CircleShape
 
+    // Active amber glow vs unselected hover glass
     val slotBg = when {
         item.selected -> Brush.verticalGradient(
             listOf(
-                AppColors.accent.copy(alpha = 0.26f),
-                AppColors.accent.copy(alpha = 0.10f),
+                Color(0xFFFBBF24), // amber-400
+                Color(0xFFF59E0B), // amber-500
             )
         )
         hovered -> Brush.verticalGradient(
             listOf(
-                Color.White.copy(alpha = 0.10f),
-                Color.White.copy(alpha = 0.03f),
+                Color.White.copy(alpha = 0.14f),
+                Color.White.copy(alpha = 0.05f),
             )
         )
         else -> Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
@@ -196,18 +204,28 @@ private fun DockSlot(
 
     val slotBorder = when {
         item.selected -> BorderStroke(
-            0.75.dp,
+            1.dp,
             Brush.verticalGradient(
                 listOf(
-                    AppColors.accent.copy(alpha = 0.70f),
-                    Color.White.copy(alpha = 0.30f),
-                    AppColors.accent.copy(alpha = 0.35f),
+                    Color.White.copy(alpha = 0.50f),
+                    Color(0xFFFBBF24).copy(alpha = 0.80f),
+                    Color(0xFFF59E0B),
                 )
             )
         )
-        hovered -> BorderStroke(0.75.dp, Color.White.copy(alpha = 0.18f))
+        hovered -> BorderStroke(0.75.dp, Color.White.copy(alpha = 0.20f))
         else -> null
     }
+
+    val iconTint by animateColorAsState(
+        targetValue = when {
+            item.selected -> Color.Black // Ultra crisp contrast per .dock-btn.active { color: #000; }
+            hovered -> Color.White
+            else -> Color.White.copy(alpha = 0.65f)
+        },
+        animationSpec = tween(150),
+        label = "dock_icon_tint"
+    )
 
     Box(
         modifier = Modifier
@@ -215,7 +233,7 @@ private fun DockSlot(
             .offset(y = iconLift),
         contentAlignment = Alignment.Center,
     ) {
-        // Inner button container (clipped for background/border, NOT clipping badge)
+        // Inner circular button container
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -223,10 +241,10 @@ private fun DockSlot(
                 .then(
                     if (item.selected) {
                         Modifier.shadow(
-                            elevation = 6.dp,
+                            elevation = 16.dp,
                             shape = slotShape,
-                            spotColor = AppColors.accent.copy(alpha = 0.40f),
-                            ambientColor = AppColors.accent.copy(alpha = 0.20f),
+                            spotColor = Color(0xFFF59E0B).copy(alpha = 0.85f),
+                            ambientColor = Color(0xFFF59E0B).copy(alpha = 0.45f),
                         )
                     } else Modifier
                 )
@@ -246,27 +264,36 @@ private fun DockSlot(
                 },
                 contentAlignment = Alignment.Center,
             ) {
-                item.content(baseSize * 0.48f)
+                if (item.icon != null) {
+                    Icon(
+                        imageVector = item.icon,
+                        contentDescription = item.label,
+                        tint = iconTint,
+                        modifier = Modifier.size(baseSize * 0.48f),
+                    )
+                } else {
+                    item.content?.invoke(baseSize * 0.48f, iconTint)
+                }
             }
         }
 
-        // Notification / Unread Badge (UNCLIPPED, sits cleanly on top-right)
+        // Notification / Unread Badge (e.g. Downloads count) sits cleanly at top-right
         if (item.badgeCount > 0) {
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .offset(x = 2.dp, y = (-1).dp)
-                    .defaultMinSize(minWidth = 14.dp, minHeight = 14.dp)
-                    .clip(RoundedCornerShape(999.dp))
+                    .offset(x = 2.dp, y = (-2).dp)
+                    .defaultMinSize(minWidth = 16.dp, minHeight = 16.dp)
+                    .clip(CircleShape)
                     .background(item.badgeColor)
-                    .border(1.2.dp, Color(0xFF090A12), RoundedCornerShape(999.dp))
-                    .padding(horizontal = 3.dp),
+                    .border(1.2.dp, Color(0xFF090A12), CircleShape)
+                    .padding(horizontal = 4.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = if (item.badgeCount > 99) "99+" else item.badgeCount.toString(),
                     color = Color.White,
-                    fontSize = 8.sp,
+                    fontSize = 8.5.sp,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = (-0.2).sp,
                     maxLines = 1,
@@ -276,26 +303,26 @@ private fun DockSlot(
 
         // Minimalist Frosted Tooltip on Hover
         AnimatedVisibility(
-            visible = hovered,
-            enter = fadeIn(tween(70)) + slideInVertically(tween(70)) { it / 3 },
-            exit = fadeOut(tween(50)) + slideOutVertically(tween(50)) { it / 3 },
+            visible = hovered && !item.selected,
+            enter = fadeIn(tween(80)) + slideInVertically(tween(80)) { it / 2 },
+            exit = fadeOut(tween(60)) + slideOutVertically(tween(60)) { it / 2 },
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .offset(y = -(baseSize + 6.dp)),
+                .offset(y = -(baseSize + 8.dp)),
         ) {
             Box(
                 modifier = Modifier
-                    .shadow(10.dp, RoundedCornerShape(999.dp), spotColor = Color.Black.copy(0.70f))
-                    .clip(RoundedCornerShape(999.dp))
+                    .shadow(12.dp, CircleShape, spotColor = Color.Black.copy(0.80f))
+                    .clip(CircleShape)
                     .background(Color(0xF212141F))
-                    .border(0.6.dp, Color.White.copy(0.18f), RoundedCornerShape(999.dp))
-                    .padding(horizontal = 9.dp, vertical = 3.dp),
+                    .border(0.6.dp, Color.White.copy(0.22f), CircleShape)
+                    .padding(horizontal = 10.dp, vertical = 3.5.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = item.label,
                     color = Color.White,
-                    fontSize = 10.5.sp,
+                    fontSize = 11.sp,
                     fontWeight = FontWeight.Medium,
                     letterSpacing = (-0.1).sp,
                     maxLines = 1,

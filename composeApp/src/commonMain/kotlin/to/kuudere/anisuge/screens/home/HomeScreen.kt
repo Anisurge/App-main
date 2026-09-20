@@ -393,11 +393,34 @@ fun HomeScreen(
 
         Column(Modifier.fillMaxSize()) {
             if (isDesktop) {
+                val density = LocalDensity.current
+                var topBarHeightPx by remember { mutableIntStateOf(with(density) { 68.dp.roundToPx() }) }
+                val topBarHeight = with(density) { topBarHeightPx.toDp() }
+                var homeScrollPx by remember { mutableIntStateOf(0) }
+                val isHomeTab = currentTab == AnisugTab.Home
+                LaunchedEffect(currentTab) {
+                    if (!isHomeTab) homeScrollPx = 0
+                }
+                val targetScrim = if (isHomeTab) {
+                    (homeScrollPx / 96f).coerceIn(0f, 1f)
+                } else {
+                    1f
+                }
+                val topScrimProgress by animateFloatAsState(
+                    targetValue = targetScrim,
+                    animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+                    label = "desktop_top_scrim",
+                )
+
                 Box(Modifier.fillMaxSize()) {
                     Box(
                         Modifier
                             .fillMaxSize()
                             .hazeSource(state = hazeState)
+                            .padding(
+                                top = if (isHomeTab || currentTab == AnisugTab.Settings) 0.dp else topBarHeight,
+                                bottom = 0.dp,
+                            )
                     ) {
                         if (showDesktopLiveChat) {
                             LiveChatScreen(
@@ -443,52 +466,67 @@ fun HomeScreen(
                                     onExit = onExit,
                                     onOpenLayoutEditor = onOpenLayoutEditor,
                                     initialSettingsTab = initialSettingsTab,
+                                    onHomeScrollOffsetChange = { homeScrollPx = it },
                                 )
                             }
                         }
                     }
 
-                    if (!showDesktopLiveChat) {
-                        // Subtle Bottom Gradient Scrim so content glides smoothly behind dock while preserving liquid glass refraction
-                        Box(
-                            Modifier
-                                .align(Alignment.BottomCenter)
-                                .fillMaxWidth()
-                                .height(100.dp)
-                                .background(
-                                    Brush.verticalGradient(
-                                        0f to Color.Transparent,
-                                        1f to AppColors.background.copy(alpha = 0.40f),
-                                    )
-                                )
+                    // Desktop Top Bar: Brand, Notifications, Live Chat, Quick Menu, Profile Avatar
+                    if (!showDesktopLiveChat && currentTab != AnisugTab.Settings) {
+                        MobileTopBar(
+                            avatarUrl = homeState.userProfile?.effectiveAvatar,
+                            avatarFrameUrl = homeState.userProfile?.equippedFrameUrl,
+                            avatarOuterFrameUrl = homeState.userProfile?.equippedOuterFrameUrl,
+                            onDownloadClick = {
+                                prevTabIndex = AnisugTab.entries.indexOf(currentTab)
+                                currentTab = AnisugTab.Downloads
+                            },
+                            onProfileClick = {
+                                settingsViewModel.openMobileSettingsDetail(SettingsTab.Profile)
+                                settingsViewModel.onTabSelected(SettingsTab.Profile)
+                                switchTab(AnisugTab.Settings, SettingsTab.Profile)
+                            },
+                            onLiveChatClick = { showDesktopLiveChat = true },
+                            onAnnouncementsClick = onAnnouncementsClick,
+                            onGamesClick = onGamesClick,
+                            onAiChatClick = onAiChatClick,
+                            onW2gClick = onW2gClick,
+                            chatUnreadCount = chatUnreadCount,
+                            announcementUnreadCount = announcementUnreadCount,
+                            notificationItems = notificationItems,
+                            useQuickActionMenu = true,
+                            hazeState = hazeState,
+                            scrimProgress = topScrimProgress,
+                            onExit = onExit,
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .onGloballyPositioned { topBarHeightPx = it.size.height }
                         )
+                    }
 
-                        // Floating Glass Dock
-                        Box(
-                            Modifier
-                                .align(Alignment.BottomCenter)
-                                .padding(bottom = 14.dp)
-                        ) {
-                            AnisugSidebar(
-                                avatarUrl = homeState.userProfile?.effectiveAvatar,
-                                avatarFrameUrl = homeState.userProfile?.equippedFrameUrl,
-                                avatarOuterFrameUrl = homeState.userProfile?.equippedOuterFrameUrl,
+                    if (!showDesktopLiveChat) {
+                        val useFloatingBottomBar = settingsState.floatingBottomNav
+                        if (useFloatingBottomBar) {
+                            AnisugBottomBar(
                                 selectedTab = currentTab,
-                                isLiveChatSelected = showDesktopLiveChat,
-                                isLoggingOut = homeState.isLoggingOut,
-                                onTabSelect = { tab, nested ->
+                                onTabSelect = { newTab ->
                                     showDesktopLiveChat = false
-                                    switchTab(tab, nested)
+                                    switchTab(newTab, null)
                                 },
-                                onLiveChatClick = { showDesktopLiveChat = true },
-                                onAnnouncementsClick = onAnnouncementsClick,
-                                onGamesClick = onGamesClick,
-                                onAiChatClick = onAiChatClick,
-                                onW2gClick = onW2gClick,
-                                chatUnreadCount = chatUnreadCount,
-                                announcementUnreadCount = announcementUnreadCount,
                                 hazeState = hazeState,
-                                onLogout = { showLogoutConfirm = true },
+                                liquidGlass = settingsState.liquidGlassBottomNav,
+                                modifier = Modifier.align(Alignment.BottomCenter),
+                            )
+                        } else {
+                            NormalAnisugBottomBar(
+                                selectedTab = currentTab,
+                                onTabSelect = { newTab ->
+                                    showDesktopLiveChat = false
+                                    switchTab(newTab, null)
+                                },
+                                hazeState = hazeState,
+                                modifier = Modifier.align(Alignment.BottomCenter),
                             )
                         }
                     }
@@ -3869,208 +3907,6 @@ private fun DockWaveIcon(
     }
 }
 
-@Composable
-private fun AnisugSidebar(
-    avatarUrl: String?,
-    avatarFrameUrl: String? = null,
-    avatarOuterFrameUrl: String? = null,
-    selectedTab: AnisugTab,
-    isLiveChatSelected: Boolean = false,
-    isLoggingOut: Boolean,
-    onTabSelect: (AnisugTab, SettingsTab?) -> Unit,
-    onLiveChatClick: () -> Unit,
-    onAnnouncementsClick: () -> Unit = {},
-    onGamesClick: () -> Unit = {},
-    onAiChatClick: () -> Unit = {},
-    onW2gClick: () -> Unit = {},
-    chatUnreadCount: Int = 0,
-    announcementUnreadCount: Int = 0,
-    hazeState: HazeState? = null,
-    onLogout: () -> Unit,
-) {
-    val strings = LocalAppStrings.current
-    // When Community Chat overlays the main pane, highlight chat — not the last AnisugTab.
-    fun tabSelected(tab: AnisugTab) = !isLiveChatSelected && selectedTab == tab
-
-    val downloadTasks by DownloadManager.tasks.collectAsState()
-    val finishedDownloadCount = remember(downloadTasks) {
-        DownloadManager.countFinishedDownloads(downloadTasks)
-    }
-
-    data class SidebarEntry(
-        val selected: Boolean,
-        val icon: androidx.compose.ui.graphics.vector.ImageVector,
-        val label: String,
-        val selectedTint: Color = Color.White,
-        val badgeCount: Int = 0,
-        val badgeColor: Color = AppColors.accent,
-        val isDividerBefore: Boolean = false,
-        val onClick: () -> Unit,
-    )
-
-    val primaryEntries = listOf(
-        SidebarEntry(tabSelected(AnisugTab.Home), Icons.Outlined.Home, "Home", isDividerBefore = true) {
-            onTabSelect(AnisugTab.Home, null)
-        },
-        SidebarEntry(tabSelected(AnisugTab.Search), Icons.Default.Search, "Search") {
-            onTabSelect(AnisugTab.Search, null)
-        },
-        SidebarEntry(tabSelected(AnisugTab.Bookmarks), Icons.Outlined.Bookmarks, "Watchlist") {
-            onTabSelect(AnisugTab.Bookmarks, null)
-        },
-        SidebarEntry(tabSelected(AnisugTab.Calendar), Icons.Outlined.CalendarToday, "Schedule") {
-            onTabSelect(AnisugTab.Calendar, null)
-        },
-        SidebarEntry(
-            tabSelected(AnisugTab.Downloads),
-            Icons.Outlined.Download,
-            "Downloads",
-            badgeCount = finishedDownloadCount,
-            badgeColor = Color(0xFF8B5CF6),
-        ) { onTabSelect(AnisugTab.Downloads, null) },
-    )
-    val socialEntries = listOf(
-        SidebarEntry(
-            isLiveChatSelected,
-            Icons.Default.ChatBubbleOutline,
-            "Chat",
-            badgeCount = chatUnreadCount,
-            badgeColor = Color(0xFFEF4444),
-            isDividerBefore = true,
-        ) { onLiveChatClick() },
-        SidebarEntry(
-            false,
-            Icons.Default.Notifications,
-            "News",
-            badgeCount = announcementUnreadCount,
-            badgeColor = Color(0xFFF59E0B),
-        ) { onAnnouncementsClick() },
-        SidebarEntry(false, Icons.Outlined.Group, "W2G") { onW2gClick() },
-    )
-    val moreEntries = listOf(
-        SidebarEntry(false, Icons.Default.AutoAwesome, "Surge AI", isDividerBefore = true) { onAiChatClick() },
-        SidebarEntry(false, Icons.Filled.Star, "Games") { onGamesClick() },
-        SidebarEntry(tabSelected(AnisugTab.Settings), Icons.Outlined.Settings, "Settings", isDividerBefore = true) {
-            onTabSelect(AnisugTab.Settings, null)
-        },
-    )
-    val allEntries = primaryEntries + socialEntries + moreEntries
-    val uriHandler = LocalUriHandler.current
-
-    // Minimalist Apple TV & macOS Floating Liquid Glass Dock
-    val dockItems = buildList {
-        add(
-            FloatingDockItem(
-                key = "profile",
-                label = strings.profile,
-                onClick = { onTabSelect(AnisugTab.Settings, SettingsTab.Profile) },
-            ) { iconSize ->
-                Box(
-                    modifier = Modifier
-                        .size(30.dp)
-                        .clip(CircleShape)
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(
-                                    Color(0x28FFFFFF),
-                                    Color(0x10FFFFFF),
-                                )
-                            )
-                        )
-                        .border(
-                            0.75.dp,
-                            Brush.verticalGradient(
-                                listOf(
-                                    Color(0x55FFFFFF),
-                                    Color(0x15FFFFFF),
-                                )
-                            ),
-                            CircleShape,
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    ProfileAvatar(
-                        url = avatarUrl,
-                        frameUrl = avatarFrameUrl,
-                        outerFrameUrl = avatarOuterFrameUrl,
-                        avatarSize = 26.dp,
-                        showBundledTestFrame = false,
-                        contentDescription = strings.userAvatar,
-                    )
-                }
-            }
-        )
-        allEntries.forEach { entry ->
-            add(
-                FloatingDockItem(
-                    key = entry.label,
-                    label = entry.label,
-                    onClick = entry.onClick,
-                    selected = entry.selected,
-                    badgeCount = entry.badgeCount,
-                    badgeColor = entry.badgeColor,
-                    isDividerBefore = entry.isDividerBefore,
-                ) { iconSize ->
-                    Icon(
-                        entry.icon,
-                        contentDescription = entry.label,
-                        tint = if (entry.selected) Color.White else Color.White.copy(alpha = 0.65f),
-                        modifier = Modifier.size(iconSize),
-                    )
-                }
-            )
-        }
-        add(
-            FloatingDockItem(
-                key = "donate",
-                label = "Donate",
-                onClick = { uriHandler.openUri("https://anisurge.lol/donate") },
-                isDividerBefore = true,
-            ) { iconSize ->
-                Icon(
-                    Icons.Default.Favorite,
-                    contentDescription = "Donate",
-                    tint = Color.White.copy(alpha = 0.65f),
-                    modifier = Modifier.size(iconSize),
-                )
-            }
-        )
-        add(
-            FloatingDockItem(
-                key = "logout",
-                label = strings.logout,
-                onClick = { if (!isLoggingOut) onLogout() },
-            ) { iconSize ->
-                if (isLoggingOut) {
-                    CircularProgressIndicator(
-                        color = Color.White.copy(alpha = 0.85f),
-                        strokeWidth = 2.dp,
-                        modifier = Modifier.size(iconSize),
-                    )
-                } else {
-                    Icon(
-                        Icons.AutoMirrored.Filled.ExitToApp,
-                        contentDescription = strings.logout,
-                        tint = Color.White.copy(alpha = 0.65f),
-                        modifier = Modifier.size(iconSize),
-                    )
-                }
-            }
-        )
-    }
-
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(bottom = 6.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        FloatingDock(
-            items = dockItems,
-            hazeState = hazeState,
-        )
-    }
-}
 
 @Composable
 private fun LogoutButton(isLoggingOut: Boolean, onLogout: () -> Unit) {
@@ -4719,7 +4555,7 @@ private fun AnisugBottomBar(
     liquidGlass: Boolean,
     modifier: Modifier = Modifier
 ) {
-    if (liquidGlass && !isDesktopPlatform && !isAndroidTvPlatform) {
+    if (liquidGlass && !isAndroidTvPlatform) {
         LiquidGlassBottomBar(
             selectedTab = selectedTab,
             onTabSelect = onTabSelect,
