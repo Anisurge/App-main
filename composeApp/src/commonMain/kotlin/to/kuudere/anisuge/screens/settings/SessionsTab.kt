@@ -93,18 +93,19 @@ fun SessionsTab(
 
         // Phone / desktop: link a TV via cloud code (no same Wi‑Fi).
         if (!isAndroidTvPlatform) {
+            val tvCardShape = RoundedCornerShape(18.dp)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .shadow(
                         elevation = 12.dp,
-                        shape = RoundedCornerShape(20.dp),
+                        shape = tvCardShape,
                         ambientColor = Color.Black.copy(alpha = 0.50f),
                         spotColor = Color.Black.copy(alpha = 0.75f),
                     )
-                    .clip(RoundedCornerShape(20.dp))
+                    .clip(tvCardShape)
                     .background(DockFrostCardBrush)
-                    .border(1.dp, DockFrostBorderBrush, RoundedCornerShape(20.dp))
+                    .border(1.dp, DockFrostBorderBrush, tvCardShape)
                     .padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -114,27 +115,17 @@ fun SessionsTab(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(42.dp)
-                            .shadow(2.dp, RoundedCornerShape(12.dp), ambientColor = Color.Black.copy(alpha = 0.45f))
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(Color.White.copy(alpha = 0.12f))
-                            .border(
-                                1.dp,
-                                Brush.verticalGradient(
-                                    listOf(
-                                        Color(0xFF38BDF8).copy(alpha = 0.65f),
-                                        Color.White.copy(alpha = 0.18f),
-                                    ),
-                                ),
-                                RoundedCornerShape(12.dp),
-                            ),
+                            .size(36.dp)
+                            .clip(RoundedCornerShape(9.dp))
+                            .background(Color(0xFF0EA5E9).copy(alpha = 0.15f))
+                            .border(0.8.dp, Color(0xFF0EA5E9).copy(alpha = 0.30f), RoundedCornerShape(9.dp)),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
                             Icons.Default.Devices,
                             contentDescription = null,
-                            tint = Color(0xFF38BDF8),
-                            modifier = Modifier.size(22.dp),
+                            tint = Color(0xFF0EA5E9),
+                            modifier = Modifier.size(18.dp),
                         )
                     }
                     Column(Modifier.weight(1f)) {
@@ -142,7 +133,7 @@ fun SessionsTab(
                             "Link a TV",
                             color = Color.White,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 16.sp,
+                            fontSize = 15.sp,
                         )
                         Text(
                             "Works on any network · no same Wi‑Fi needed",
@@ -165,34 +156,35 @@ fun SessionsTab(
         }
 
         if (!isLoading && sessions.isEmpty()) {
+            val emptyCardShape = RoundedCornerShape(18.dp)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .shadow(
                         elevation = 12.dp,
-                        shape = RoundedCornerShape(20.dp),
+                        shape = emptyCardShape,
                         ambientColor = Color.Black.copy(alpha = 0.50f),
                         spotColor = Color.Black.copy(alpha = 0.75f),
                     )
-                    .clip(RoundedCornerShape(20.dp))
+                    .clip(emptyCardShape)
                     .background(DockFrostCardBrush)
-                    .border(1.dp, DockFrostBorderBrush, RoundedCornerShape(20.dp))
+                    .border(1.dp, DockFrostBorderBrush, emptyCardShape)
                     .padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Box(
                     modifier = Modifier
-                        .size(52.dp)
+                        .size(48.dp)
                         .clip(androidx.compose.foundation.shape.CircleShape)
-                        .background(Color.White.copy(alpha = 0.12f))
-                        .border(1.dp, Color.White.copy(alpha = 0.18f), androidx.compose.foundation.shape.CircleShape),
+                        .background(Color.White.copy(alpha = 0.08f))
+                        .border(0.8.dp, Color.White.copy(alpha = 0.14f), androidx.compose.foundation.shape.CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         Icons.Default.Devices,
                         contentDescription = null,
                         tint = Color.White.copy(alpha = 0.75f),
-                        modifier = Modifier.size(28.dp),
+                        modifier = Modifier.size(24.dp),
                     )
                 }
                 Spacer(Modifier.height(12.dp))
@@ -222,8 +214,10 @@ fun SessionsTab(
             OutlinedButton(
                 onClick = onRevokeOthers,
                 enabled = !isRevokingOthers && revokingId == null,
-                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.fillMaxWidth().height(44.dp),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = AppColors.error),
+                border = androidx.compose.foundation.BorderStroke(0.8.dp, AppColors.error.copy(alpha = 0.45f)),
             ) {
                 if (isRevokingOthers) {
                     CircularProgressIndicator(
@@ -233,7 +227,7 @@ fun SessionsTab(
                     )
                     Spacer(Modifier.size(8.dp))
                 }
-                Text("Sign out other devices")
+                Text("Sign out other devices", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
         }
 
@@ -307,9 +301,14 @@ private fun SessionDeviceCard(
                 if (session.current) {
                     Text(
                         "This device",
-                        color = AppColors.accent,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF34C759),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(Color(0xFF34C759).copy(alpha = 0.15f))
+                            .border(0.8.dp, Color(0xFF34C759).copy(alpha = 0.30f), RoundedCornerShape(6.dp))
+                            .padding(horizontal = 8.dp, vertical = 3.dp),
                     )
                 }
             }

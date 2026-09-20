@@ -2,6 +2,7 @@ package com.r3ap3redit.anisurgex.screens.settings
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -14,7 +15,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
@@ -26,13 +26,8 @@ import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Tag
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -46,6 +41,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.r3ap3redit.anisurgex.i18n.LocalAppStrings
 import com.r3ap3redit.anisurgex.platform.isDesktopPlatform
 import com.r3ap3redit.anisurgex.screens.watch.MizukiPlayerTokens
@@ -53,8 +49,8 @@ import com.r3ap3redit.anisurgex.screens.watch.mizukiGlass
 import com.r3ap3redit.anisurgex.utils.RequestNotificationPermission
 import com.r3ap3redit.anisurgex.utils.hasNotificationPermission
 
-private val NotificationPanelShape = RoundedCornerShape(22.dp)
-private val NotificationRowShape = RoundedCornerShape(16.dp)
+private val NotificationPanelShape = RoundedCornerShape(18.dp)
+private val NotificationRowShape = RoundedCornerShape(12.dp)
 
 @Composable
 fun NotificationsTab(
@@ -156,8 +152,8 @@ fun NotificationsTab(
         if (hasChanges) {
             Button(
                 onClick = onSave,
-                modifier = Modifier.fillMaxWidth().height(52.dp),
-                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+                shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = Color.White,
                     contentColor = Color.Black,
@@ -216,24 +212,21 @@ private fun NotificationOverviewPanel(
             NotificationSwitch(enabled, true, onEnabledChange)
         }
 
-        HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+        Box(Modifier.fillMaxWidth().height(0.6.dp).background(Color.White.copy(alpha = 0.07f)))
         NotificationFeatureRow(
             Icons.Default.Tag,
             "Mentions and replies",
             "Alerts addressed to you open and highlight that exact message.",
-            enabled,
         )
         NotificationFeatureRow(
             Icons.Default.PushPin,
             "Pinned messages",
             "Important pinned posts open directly in their chat context.",
-            enabled,
         )
         NotificationFeatureRow(
             Icons.Default.Campaign,
             "Staff announcements",
             "Community announcements stay distinct from ordinary chat alerts.",
-            enabled,
         )
     }
 }
@@ -265,7 +258,7 @@ private fun EpisodeAlertsPanel(
             NotificationSwitch(newEpisodes, enabled, onNewEpisodesChange)
         }
 
-        HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+        Box(Modifier.fillMaxWidth().height(0.6.dp).background(Color.White.copy(alpha = 0.07f)))
         Text(
             "Notify me",
             color = Color.White,
@@ -304,22 +297,33 @@ private fun ReminderChip(
     modifier: Modifier,
 ) {
     val (minutes, label) = option
-    FilterChip(
-        selected = reminderMinutes == minutes,
-        onClick = { onReminderMinutesChange(minutes) },
-        enabled = enabled,
-        label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        modifier = modifier.heightIn(min = 42.dp),
-        shape = RoundedCornerShape(13.dp),
-        colors = FilterChipDefaults.filterChipColors(
-            selectedContainerColor = Color.White,
-            selectedLabelColor = Color.Black,
-            containerColor = Color.White.copy(alpha = 0.055f),
-            labelColor = MizukiPlayerTokens.TextSecondary,
-            disabledContainerColor = Color.White.copy(alpha = 0.025f),
-            disabledLabelColor = MizukiPlayerTokens.TextTertiary,
-        ),
-    )
+    val selected = reminderMinutes == minutes
+    Box(
+        modifier = modifier
+            .height(36.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(
+                if (selected) Color.White.copy(alpha = 0.14f)
+                else Color.White.copy(alpha = 0.05f)
+            )
+            .border(
+                0.8.dp,
+                if (selected) Color.White.copy(alpha = 0.28f)
+                else Color.White.copy(alpha = 0.08f),
+                RoundedCornerShape(8.dp)
+            )
+            .clickable(enabled = enabled) { onReminderMinutesChange(minutes) },
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            label,
+            color = if (selected) Color.White else Color.White.copy(alpha = 0.65f),
+            fontSize = 12.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
 }
 
 @Composable
@@ -374,7 +378,6 @@ private fun NotificationFeatureRow(
     icon: ImageVector,
     title: String,
     subtitle: String,
-    active: Boolean,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -383,16 +386,7 @@ private fun NotificationFeatureRow(
     ) {
         NotificationIconTile(icon, selected = false)
         Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(title, color = Color.White, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.width(8.dp))
-                Box(
-                    Modifier
-                        .size(7.dp)
-                        .clip(CircleShape)
-                        .background(if (active) Color(0xFFFFD54F) else Color.White.copy(alpha = 0.20f))
-                )
-            }
+            Text(title, color = Color.White, fontWeight = FontWeight.SemiBold)
             Text(
                 subtitle,
                 color = Color.White.copy(alpha = 0.65f),
@@ -406,21 +400,21 @@ private fun NotificationFeatureRow(
 private fun NotificationIconTile(icon: ImageVector, selected: Boolean) {
     Box(
         modifier = Modifier
-            .size(40.dp)
-            .clip(RoundedCornerShape(13.dp))
-            .background(Color.White.copy(alpha = 0.12f))
+            .size(36.dp)
+            .clip(RoundedCornerShape(9.dp))
+            .background(if (selected) Color(0xFF34C759).copy(alpha = 0.15f) else Color.White.copy(alpha = 0.08f))
             .border(
-                1.dp,
-                if (selected) Color(0xFFFFD54F).copy(alpha = 0.65f) else Color.White.copy(alpha = 0.18f),
-                RoundedCornerShape(13.dp)
+                0.8.dp,
+                if (selected) Color(0xFF34C759).copy(alpha = 0.30f) else Color.White.copy(alpha = 0.12f),
+                RoundedCornerShape(9.dp)
             ),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             icon,
             contentDescription = null,
-            tint = if (selected) Color(0xFFFFD54F) else Color.White,
-            modifier = Modifier.size(19.dp),
+            tint = if (selected) Color(0xFF34C759) else Color.White.copy(alpha = 0.85f),
+            modifier = Modifier.size(18.dp),
         )
     }
 }
@@ -429,16 +423,16 @@ private fun NotificationIconTile(icon: ImageVector, selected: Boolean) {
 private fun NotificationStatusPill(active: Boolean) {
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .background(if (active) Color.White else Color.White.copy(alpha = 0.12f))
-            .border(1.dp, if (active) Color.White else Color.White.copy(alpha = 0.18f), RoundedCornerShape(50))
-            .padding(horizontal = 11.dp, vertical = 6.dp),
+            .clip(RoundedCornerShape(6.dp))
+            .background(if (active) Color(0xFF34C759).copy(alpha = 0.18f) else Color.White.copy(alpha = 0.08f))
+            .border(0.8.dp, if (active) Color(0xFF34C759).copy(alpha = 0.35f) else Color.White.copy(alpha = 0.12f), RoundedCornerShape(6.dp))
+            .padding(horizontal = 9.dp, vertical = 4.dp),
     ) {
         Text(
-            if (active) "ON" else "OFF",
-            color = if (active) Color(0xFF0F1017) else Color.White.copy(alpha = 0.65f),
+            if (active) "Active" else "Disabled",
+            color = if (active) Color(0xFF34C759) else Color.White.copy(alpha = 0.60f),
             style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.SemiBold,
         )
     }
 }
@@ -453,6 +447,6 @@ private fun NotificationSwitch(
         checked = checked,
         enabled = enabled,
         onCheckedChange = onCheckedChange,
-        activeColor = MizukiPlayerTokens.Amber,
+        activeColor = Color(0xFF34C759),
     )
 }

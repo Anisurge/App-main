@@ -60,10 +60,10 @@ import androidx.compose.ui.unit.sp
 import com.r3ap3redit.anisurgex.platform.QrCodeImage
 import com.r3ap3redit.anisurgex.theme.AppColors
 
-private val CardShape = RoundedCornerShape(20.dp)
-private val ButtonShape = RoundedCornerShape(12.dp)
-private val FieldShape = RoundedCornerShape(12.dp)
-private val IconBadgeShape = RoundedCornerShape(12.dp)
+private val CardShape = RoundedCornerShape(18.dp)
+private val ButtonShape = RoundedCornerShape(10.dp)
+private val FieldShape = RoundedCornerShape(10.dp)
+private val IconBadgeShape = RoundedCornerShape(8.dp)
 
 @Composable
 fun SecurityTab(
@@ -488,20 +488,19 @@ private fun BackupCodesPanel(
     )
 }
 
-// ── Shared pieces ─────────────────────────────────────────────────────────────
-
 @Composable
 private fun SectionHeader(icon: ImageVector, title: String) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Icon(icon, contentDescription = null, tint = AppColors.accent, modifier = Modifier.size(18.dp))
+        Icon(icon, contentDescription = null, tint = AppColors.accent, modifier = Modifier.size(16.dp))
         Text(
             title,
             color = AppColors.text,
-            fontSize = 15.sp,
+            fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold,
+            letterSpacing = (-0.1).sp,
         )
     }
 }
@@ -520,7 +519,7 @@ private fun SurfaceCard(content: @Composable () -> Unit) {
             .clip(CardShape)
             .background(DockFrostCardBrush)
             .border(1.dp, DockFrostBorderBrush, CardShape)
-            .padding(18.dp),
+            .padding(horizontal = 16.dp, vertical = 14.dp),
     ) {
         content()
     }
@@ -540,34 +539,21 @@ private fun ToggleRow(
     ) {
         Box(
             modifier = Modifier
-                .size(38.dp)
-                .shadow(2.dp, IconBadgeShape, ambientColor = Color.Black.copy(alpha = 0.45f))
+                .size(32.dp)
                 .clip(IconBadgeShape)
-                .background(
-                    Brush.verticalGradient(
-                        listOf(
-                            AppColors.accent.copy(alpha = 0.25f),
-                            Color(0xFF0F1017),
-                        ),
-                    ),
-                )
+                .background(AppColors.accent.copy(alpha = 0.14f))
                 .border(
-                    1.dp,
-                    Brush.verticalGradient(
-                        listOf(
-                            AppColors.accent.copy(alpha = 0.45f),
-                            AppColors.accent.copy(alpha = 0.12f),
-                        ),
-                    ),
+                    0.8.dp,
+                    AppColors.accent.copy(alpha = 0.28f),
                     IconBadgeShape,
                 ),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(icon, contentDescription = null, tint = AppColors.accent, modifier = Modifier.size(18.dp))
+            Icon(icon, contentDescription = null, tint = AppColors.accent, modifier = Modifier.size(17.dp))
         }
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
-            Text(title, color = AppColors.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text(title, color = AppColors.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(2.dp))
             Text(subtitle, color = AppColors.textMuted, fontSize = 12.sp, lineHeight = 16.sp)
         }

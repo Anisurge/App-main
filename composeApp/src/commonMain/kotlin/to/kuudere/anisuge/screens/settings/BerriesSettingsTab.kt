@@ -49,6 +49,8 @@ fun BerriesSettingsTab(
     val cardBg = if (AppColors.isDark) Color(0xFF14141F) else AppColors.surface
     val cardBorder = if (AppColors.isDark) Color.White.copy(alpha = 0.08f) else AppColors.border
 
+    val cardShape = RoundedCornerShape(18.dp)
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -69,26 +71,26 @@ fun BerriesSettingsTab(
             modifier = Modifier
                 .fillMaxWidth()
                 .shadow(
-                    elevation = 14.dp,
-                    shape = RoundedCornerShape(26.dp),
+                    elevation = 12.dp,
+                    shape = cardShape,
                     ambientColor = Color.Black.copy(alpha = 0.50f),
                     spotColor = Color.Black.copy(alpha = 0.75f),
                 )
-                .clip(RoundedCornerShape(26.dp))
+                .clip(cardShape)
                 .background(DockFrostCardBrush)
                 .border(
                     1.dp,
                     Brush.verticalGradient(
                         listOf(
-                            Color(0xFFFFD54F).copy(alpha = 0.65f),
-                            Color.White.copy(alpha = 0.22f),
-                            Color.White.copy(alpha = 0.06f),
-                            Color(0xFFFFD54F).copy(alpha = 0.25f),
+                            Color(0xFFFFD54F).copy(alpha = 0.55f),
+                            Color.White.copy(alpha = 0.18f),
+                            Color.White.copy(alpha = 0.05f),
+                            Color(0xFFFFD54F).copy(alpha = 0.20f),
                         ),
                     ),
-                    RoundedCornerShape(26.dp),
+                    cardShape,
                 )
-                .padding(22.dp),
+                .padding(20.dp),
         ) {
             Column {
                 Row(
@@ -107,24 +109,24 @@ fun BerriesSettingsTab(
                         Text(
                             formatBerries(uiState.shopCoins),
                             color = Color.White,
-                            fontSize = 36.sp,
-                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 34.sp,
+                            fontWeight = FontWeight.Bold,
                             letterSpacing = (-0.5).sp,
                         )
                     }
                     if (uiState.rewardsLoginStreak > 0) {
                         Box(
                             modifier = Modifier
-                                .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.12f))
-                                .border(1.dp, Color.White.copy(alpha = 0.18f), CircleShape)
-                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(Color(0xFFFFD54F).copy(alpha = 0.15f))
+                                .border(0.8.dp, Color(0xFFFFD54F).copy(alpha = 0.30f), RoundedCornerShape(8.dp))
+                                .padding(horizontal = 10.dp, vertical = 5.dp),
                         ) {
                             Text(
-                                "🔥 ${uiState.rewardsLoginStreak} Day Streak",
+                                "${uiState.rewardsLoginStreak} Day Streak",
                                 color = Color(0xFFFFD54F),
                                 fontSize = 12.sp,
-                                fontWeight = FontWeight.ExtraBold,
+                                fontWeight = FontWeight.SemiBold,
                             )
                         }
                     }
@@ -135,14 +137,14 @@ fun BerriesSettingsTab(
                 Button(
                     onClick = onClaimDaily,
                     enabled = uiState.rewardsCanClaimDaily && !uiState.isClaimingDailyReward,
-                    shape = CircleShape,
+                    shape = RoundedCornerShape(10.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = Color.White,
                         contentColor = Color(0xFF0F1017),
                         disabledContainerColor = Color.White.copy(alpha = 0.15f),
                         disabledContentColor = Color.White.copy(alpha = 0.5f),
                     ),
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    modifier = Modifier.fillMaxWidth().height(46.dp),
                 ) {
                     if (uiState.isClaimingDailyReward) {
                         CircularProgressIndicator(
@@ -153,8 +155,8 @@ fun BerriesSettingsTab(
                     } else {
                         Text(
                             if (uiState.rewardsCanClaimDaily) "Claim Daily Berries (+${uiState.rewardsNextDaily})" else "Daily Claimed ✓",
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp,
                         )
                     }
                 }
@@ -172,23 +174,23 @@ fun BerriesSettingsTab(
                     .weight(1f)
                     .shadow(
                         elevation = 10.dp,
-                        shape = RoundedCornerShape(24.dp),
+                        shape = cardShape,
                         ambientColor = Color.Black.copy(alpha = 0.45f),
                         spotColor = Color.Black.copy(alpha = 0.70f),
                     )
-                    .clip(RoundedCornerShape(24.dp))
+                    .clip(cardShape)
                     .background(DockFrostCardBrush)
                     .border(
                         1.dp,
                         Brush.verticalGradient(
                             listOf(
-                                Color(0xFF38BDF8).copy(alpha = 0.65f),
-                                Color.White.copy(alpha = 0.20f),
-                                Color.White.copy(alpha = 0.06f),
-                                Color(0xFF38BDF8).copy(alpha = 0.20f),
+                                Color(0xFF38BDF8).copy(alpha = 0.55f),
+                                Color.White.copy(alpha = 0.18f),
+                                Color.White.copy(alpha = 0.05f),
+                                Color(0xFF38BDF8).copy(alpha = 0.18f),
                             ),
                         ),
-                        RoundedCornerShape(24.dp),
+                        cardShape,
                     )
                     .padding(18.dp),
             ) {
@@ -200,18 +202,17 @@ fun BerriesSettingsTab(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(36.dp)
-                                .shadow(2.dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.45f))
-                                .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.12f))
-                                .border(1.dp, Color.White.copy(alpha = 0.18f), CircleShape),
+                                .size(34.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(Color(0xFF38BDF8).copy(alpha = 0.15f))
+                                .border(0.8.dp, Color(0xFF38BDF8).copy(alpha = 0.30f), RoundedCornerShape(8.dp)),
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
                                 Icons.Default.Star,
                                 contentDescription = null,
                                 tint = Color(0xFF38BDF8),
-                                modifier = Modifier.size(18.dp),
+                                modifier = Modifier.size(17.dp),
                             )
                         }
                         Box(
@@ -219,29 +220,29 @@ fun BerriesSettingsTab(
                                 .size(24.dp)
                                 .clip(CircleShape)
                                 .background(Color.White.copy(alpha = 0.08f))
-                                .border(1.dp, Color.White.copy(alpha = 0.12f), CircleShape),
+                                .border(0.8.dp, Color.White.copy(alpha = 0.12f), CircleShape),
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
                                 Icons.Default.NorthEast,
                                 contentDescription = null,
                                 tint = Color.White.copy(alpha = 0.85f),
-                                modifier = Modifier.size(14.dp),
+                                modifier = Modifier.size(13.dp),
                             )
                         }
                     }
-                    Spacer(Modifier.height(16.dp))
+                    Spacer(Modifier.height(14.dp))
                     Text(
                         "Earn Bonus",
                         color = Color.White,
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
                     )
                     Text(
                         "Watch episodes & chat daily to earn up to +150 ฿",
                         color = Color.White.copy(alpha = 0.65f),
                         fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
+                        fontWeight = FontWeight.Normal,
                         modifier = Modifier.padding(top = 4.dp),
                     )
                 }
@@ -253,23 +254,23 @@ fun BerriesSettingsTab(
                     .weight(1f)
                     .shadow(
                         elevation = 10.dp,
-                        shape = RoundedCornerShape(24.dp),
+                        shape = cardShape,
                         ambientColor = Color.Black.copy(alpha = 0.45f),
                         spotColor = Color.Black.copy(alpha = 0.70f),
                     )
-                    .clip(RoundedCornerShape(24.dp))
+                    .clip(cardShape)
                     .background(DockFrostCardBrush)
                     .border(
                         1.dp,
                         Brush.verticalGradient(
                             listOf(
-                                Color(0xFFFFD54F).copy(alpha = 0.65f),
-                                Color.White.copy(alpha = 0.20f),
-                                Color.White.copy(alpha = 0.06f),
-                                Color(0xFFFFD54F).copy(alpha = 0.20f),
+                                Color(0xFFFFD54F).copy(alpha = 0.55f),
+                                Color.White.copy(alpha = 0.18f),
+                                Color.White.copy(alpha = 0.05f),
+                                Color(0xFFFFD54F).copy(alpha = 0.18f),
                             ),
                         ),
-                        RoundedCornerShape(24.dp),
+                        cardShape,
                     )
                     .clickable(onClick = onBuyPremium)
                     .padding(18.dp),
@@ -282,18 +283,17 @@ fun BerriesSettingsTab(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(36.dp)
-                                .shadow(2.dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.45f))
-                                .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.12f))
-                                .border(1.dp, Color.White.copy(alpha = 0.18f), CircleShape),
+                                .size(34.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(Color(0xFFFFD54F).copy(alpha = 0.15f))
+                                .border(0.8.dp, Color(0xFFFFD54F).copy(alpha = 0.30f), RoundedCornerShape(8.dp)),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
                                 "฿",
                                 color = Color(0xFFFFD54F),
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold,
                             )
                         }
                         Box(
@@ -301,29 +301,29 @@ fun BerriesSettingsTab(
                                 .size(24.dp)
                                 .clip(CircleShape)
                                 .background(Color.White.copy(alpha = 0.08f))
-                                .border(1.dp, Color.White.copy(alpha = 0.12f), CircleShape),
+                                .border(0.8.dp, Color.White.copy(alpha = 0.12f), CircleShape),
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
                                 Icons.Default.NorthEast,
                                 contentDescription = null,
                                 tint = Color.White.copy(alpha = 0.85f),
-                                modifier = Modifier.size(14.dp),
+                                modifier = Modifier.size(13.dp),
                             )
                         }
                     }
-                    Spacer(Modifier.height(16.dp))
+                    Spacer(Modifier.height(14.dp))
                     Text(
                         "Top Up",
                         color = Color.White,
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
                     )
                     Text(
                         "Top up for APNG frames & exclusive cosmetics",
                         color = Color.White.copy(alpha = 0.65f),
                         fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
+                        fontWeight = FontWeight.Normal,
                         modifier = Modifier.padding(top = 4.dp),
                     )
                 }
@@ -336,21 +336,21 @@ fun BerriesSettingsTab(
                 .fillMaxWidth()
                 .shadow(
                     elevation = 12.dp,
-                    shape = RoundedCornerShape(24.dp),
+                    shape = cardShape,
                     ambientColor = Color.Black.copy(alpha = 0.50f),
                     spotColor = Color.Black.copy(alpha = 0.75f),
                 )
-                .clip(RoundedCornerShape(24.dp))
+                .clip(cardShape)
                 .background(DockFrostCardBrush)
-                .border(1.dp, DockFrostBorderBrush, RoundedCornerShape(24.dp))
-                .padding(22.dp),
+                .border(1.dp, DockFrostBorderBrush, cardShape)
+                .padding(20.dp),
         ) {
             Column {
                 Text(
                     "Redeem Promo Code",
                     color = Color.White,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
                 )
                 Text(
                     "Enter a code to add Berries instantly to your account.",
@@ -370,7 +370,7 @@ fun BerriesSettingsTab(
                         placeholder = { Text("LAUNCH-2026", color = Color.White.copy(alpha = 0.40f), fontSize = 13.sp) },
                         singleLine = true,
                         enabled = !uiState.isRedeemingCode,
-                        shape = CircleShape,
+                        shape = RoundedCornerShape(10.dp),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedTextColor = Color.White,
                             unfocusedTextColor = Color.White,
@@ -384,7 +384,7 @@ fun BerriesSettingsTab(
                     Button(
                         onClick = onRedeem,
                         enabled = uiState.redeemCodeDraft.isNotBlank() && !uiState.isRedeemingCode,
-                        shape = CircleShape,
+                        shape = RoundedCornerShape(10.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = AppColors.accent,
                             contentColor = AppColors.onAccent,
@@ -400,7 +400,7 @@ fun BerriesSettingsTab(
                                 strokeWidth = 2.dp,
                             )
                         } else {
-                            Text("Redeem", fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
+                            Text("Redeem", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                         }
                     }
                 }

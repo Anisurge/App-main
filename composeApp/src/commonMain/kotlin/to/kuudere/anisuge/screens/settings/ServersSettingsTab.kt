@@ -535,7 +535,7 @@ private fun ServerRenameDialog(
             focusManager.safeClearFocus(force = true)
             onDismiss()
         },
-        containerColor = Color(0xFF141724),
+        containerColor = Color(0xFF101116),
         modifier = Modifier
             .widthIn(max = 400.dp)
             .shadow(20.dp, RoundedCornerShape(18.dp))
