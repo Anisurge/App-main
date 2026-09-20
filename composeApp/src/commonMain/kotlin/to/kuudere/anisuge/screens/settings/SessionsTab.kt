@@ -27,6 +27,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -213,18 +215,46 @@ private fun SessionDeviceCard(
     isRevoking: Boolean,
     onRevoke: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(12.dp)
+    val shape = RoundedCornerShape(16.dp)
     val isTv = sessionLooksLikeTv(session)
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(AppColors.surface, shape)
+            .shadow(
+                elevation = 5.dp,
+                shape = shape,
+                ambientColor = Color.Black.copy(alpha = 0.5f),
+                spotColor = Color.Black.copy(alpha = 0.7f),
+            )
+            .clip(shape)
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        if (session.current) AppColors.accent.copy(alpha = 0.14f) else Color(0xFF161722),
+                        Color(0xFF101119),
+                    ),
+                ),
+            )
             .border(
-                0.5.dp,
-                if (session.current) AppColors.accent.copy(alpha = 0.55f) else AppColors.border,
+                1.dp,
+                if (session.current) {
+                    Brush.verticalGradient(
+                        listOf(
+                            AppColors.accent.copy(alpha = 0.65f),
+                            AppColors.accent.copy(alpha = 0.2f),
+                        ),
+                    )
+                } else {
+                    Brush.verticalGradient(
+                        listOf(
+                            Color.White.copy(alpha = 0.14f),
+                            Color.White.copy(alpha = 0.03f),
+                        ),
+                    )
+                },
                 shape,
             )
-            .padding(14.dp),
+            .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Row(

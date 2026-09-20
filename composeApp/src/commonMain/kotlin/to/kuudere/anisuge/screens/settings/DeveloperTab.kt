@@ -21,8 +21,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -103,15 +101,10 @@ fun DeveloperTab(
                         fontSize = 14.sp,
                         modifier = Modifier.weight(1f),
                     )
-                    Switch(
+                    SkeuoSwitch(
                         checked = debugCaptureEnabled,
                         onCheckedChange = onCaptureToggle,
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = AppColors.onAccent,
-                            checkedTrackColor = AppColors.accent,
-                            uncheckedThumbColor = MUTED,
-                            uncheckedTrackColor = BORDER,
-                        ),
+                        activeColor = AppColors.accent,
                     )
                 }
 

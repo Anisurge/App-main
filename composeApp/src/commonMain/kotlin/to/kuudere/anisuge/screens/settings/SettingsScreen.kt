@@ -35,6 +35,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.input.pointer.pointerInput
@@ -386,7 +389,9 @@ internal fun SettingsPageHeader(
 }
 
 /**
- * Equal-width pill segment control (Store Frames/Stickers, Preferences Sub/Dub, etc.).
+ * Skeuomorphic x Neumorphic Segment Control:
+ * - Recessed dark trough (#0A0B11) with inset border
+ * - Extruded tactile 3D active pill with drop shadow and specular rim
  */
 @Composable
 internal fun SettingsSegmentControl(
@@ -394,44 +399,86 @@ internal fun SettingsSegmentControl(
     selectedKey: String,
     onSelect: (String) -> Unit,
     modifier: Modifier = Modifier,
+    activeColor: Color = AppColors.accent,
 ) {
-    val shape = RoundedCornerShape(12.dp)
+    val troughShape = RoundedCornerShape(12.dp)
     val segmentShape = RoundedCornerShape(10.dp)
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 40.dp)
-            .height(40.dp)
-            .clip(shape)
-            .background(BG_HOVER)
-            .border(0.5.dp, BORDER, shape)
-            .padding(3.dp),
+            .heightIn(min = 42.dp)
+            .height(42.dp)
+            .clip(troughShape)
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        Color(0xFF090A10),
+                        Color(0xFF141520),
+                    )
+                )
+            )
+            .border(
+                BorderStroke(
+                    0.75.dp,
+                    Brush.verticalGradient(
+                        listOf(
+                            Color(0xFF050508),
+                            Color(0x22FFFFFF),
+                        )
+                    )
+                ),
+                troughShape,
+            )
+            .padding(3.5.dp),
     ) {
         options.forEach { (key, label) ->
             val selected = key == selectedKey
-            val bg = when {
-                selected && AppColors.isDark -> AppColors.accent.copy(alpha = 0.28f)
-                selected -> AppColors.accent.copy(alpha = 0.18f)
-                else -> Color.Transparent
-            }
             Box(
                 Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .clip(segmentShape)
-                    .background(bg)
                     .then(
-                        if (selected) Modifier.border(0.5.dp, AppColors.accent.copy(alpha = 0.45f), segmentShape)
-                        else Modifier,
+                        if (selected) {
+                            Modifier
+                                .shadow(
+                                    elevation = 3.dp,
+                                    shape = segmentShape,
+                                    ambientColor = Color.Black.copy(alpha = 0.6f),
+                                    spotColor = Color.Black.copy(alpha = 0.7f)
+                                )
+                                .clip(segmentShape)
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(
+                                            Color(0xFF2A2C3C),
+                                            Color(0xFF1B1C28),
+                                        )
+                                    )
+                                )
+                                .border(
+                                    BorderStroke(
+                                        0.75.dp,
+                                        Brush.verticalGradient(
+                                            listOf(
+                                                Color(0x55FFFFFF),
+                                                Color(0x10FFFFFF),
+                                            )
+                                        )
+                                    ),
+                                    segmentShape,
+                                )
+                        } else {
+                            Modifier.clip(segmentShape).background(Color.Transparent)
+                        }
                     )
                     .clickable { onSelect(key) },
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     label,
-                    color = if (selected) TEXT else MUTED,
+                    color = if (selected) Color.White else MUTED,
                     fontSize = 13.sp,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                     textAlign = TextAlign.Center,
                     maxLines = 1,
                 )
@@ -440,7 +487,7 @@ internal fun SettingsSegmentControl(
     }
 }
 
-/** Colored rounded icon badge used across settings nav + rows. */
+/** Colored rounded icon badge used across settings nav + rows with tactile depth. */
 @Composable
 internal fun SettingsIconBadge(
     icon: ImageVector,
@@ -450,11 +497,32 @@ internal fun SettingsIconBadge(
     iconSize: androidx.compose.ui.unit.Dp = 18.dp,
     useBeli: Boolean = false,
 ) {
+    val shape = RoundedCornerShape(SETTINGS_ICON_R)
     Box(
         modifier = modifier
             .size(size)
-            .clip(RoundedCornerShape(SETTINGS_ICON_R))
-            .background(color.copy(alpha = if (AppColors.isDark) 0.22f else 0.14f)),
+            .shadow(2.dp, shape, ambientColor = Color.Black.copy(alpha = 0.4f), spotColor = Color.Black.copy(alpha = 0.5f))
+            .clip(shape)
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        Color(0xFF1E202D),
+                        Color(0xFF13141E),
+                    )
+                )
+            )
+            .border(
+                BorderStroke(
+                    0.75.dp,
+                    Brush.verticalGradient(
+                        listOf(
+                            color.copy(alpha = 0.65f),
+                            color.copy(alpha = 0.15f),
+                        )
+                    )
+                ),
+                shape,
+            ),
         contentAlignment = Alignment.Center,
     ) {
         if (useBeli) {
@@ -802,22 +870,29 @@ fun SettingsScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(bottom = 22.dp)
+                                    .shadow(
+                                        elevation = 6.dp,
+                                        shape = RoundedCornerShape(20.dp),
+                                        ambientColor = Color.Black.copy(alpha = 0.5f),
+                                        spotColor = Color.Black.copy(alpha = 0.7f),
+                                    )
                                     .clip(RoundedCornerShape(20.dp))
                                     .background(
-                                        Brush.horizontalGradient(
+                                        Brush.verticalGradient(
                                             listOf(
-                                                Color(0xFF161622),
-                                                Color(0xFF101016),
+                                                Color(0xFF1E202E),
+                                                Color(0xFF13141E),
                                             )
                                         )
                                     )
                                     .border(
                                         BorderStroke(
-                                            0.75.dp,
-                                            Brush.horizontalGradient(
+                                            0.85.dp,
+                                            Brush.linearGradient(
                                                 listOf(
-                                                    (currentNavItem?.iconColor ?: AppColors.accent).copy(alpha = 0.45f),
-                                                    Color(0x22FFFFFF),
+                                                    (currentNavItem?.iconColor ?: AppColors.accent).copy(alpha = 0.5f),
+                                                    Color(0x35FFFFFF),
+                                                    Color(0x08FFFFFF),
                                                 )
                                             )
                                         ),
@@ -831,35 +906,58 @@ fun SettingsScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                                 ) {
-                                    Button(
-                                        onClick = {
-                                            selectedTab = SettingsTab.Profile
-                                            viewModel.onTabSelected(SettingsTab.Profile)
-                                            if (uiState.showProfileAccount) {
-                                                viewModel.closeProfileAccount()
+                                    // Tactile Back Button
+                                    Box(
+                                        modifier = Modifier
+                                            .shadow(3.dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.6f))
+                                            .clip(CircleShape)
+                                            .background(
+                                                Brush.verticalGradient(
+                                                    listOf(
+                                                        Color(0xFF282A3A),
+                                                        Color(0xFF181924),
+                                                    )
+                                                )
+                                            )
+                                            .border(
+                                                BorderStroke(
+                                                    0.75.dp,
+                                                    Brush.verticalGradient(
+                                                        listOf(
+                                                            Color(0x50FFFFFF),
+                                                            (currentNavItem?.iconColor ?: AppColors.accent).copy(alpha = 0.35f),
+                                                        )
+                                                    )
+                                                ),
+                                                CircleShape
+                                            )
+                                            .clickable {
+                                                selectedTab = SettingsTab.Profile
+                                                viewModel.onTabSelected(SettingsTab.Profile)
+                                                if (uiState.showProfileAccount) {
+                                                    viewModel.closeProfileAccount()
+                                                }
                                             }
-                                        },
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = (currentNavItem?.iconColor ?: AppColors.accent).copy(alpha = 0.16f),
-                                            contentColor = AppColors.text,
-                                        ),
-                                        shape = CircleShape,
-                                        border = BorderStroke(0.5.dp, (currentNavItem?.iconColor ?: AppColors.accent).copy(alpha = 0.35f)),
-                                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 9.dp),
+                                            .padding(horizontal = 16.dp, vertical = 9.dp),
+                                        contentAlignment = Alignment.Center,
                                     ) {
-                                        Icon(
-                                            Icons.AutoMirrored.Filled.ArrowBack,
-                                            contentDescription = "Back",
-                                            tint = currentNavItem?.iconColor ?: AppColors.accent,
-                                            modifier = Modifier.size(17.dp),
-                                        )
-                                        Spacer(Modifier.width(8.dp))
-                                        Text(
-                                            "Back to Settings",
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = AppColors.text,
-                                        )
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            Icon(
+                                                Icons.AutoMirrored.Filled.ArrowBack,
+                                                contentDescription = "Back",
+                                                tint = currentNavItem?.iconColor ?: AppColors.accent,
+                                                modifier = Modifier.size(17.dp),
+                                            )
+                                            Text(
+                                                "Back to Settings",
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = AppColors.text,
+                                            )
+                                        }
                                     }
 
                                     if (currentNavItem != null) {
@@ -869,10 +967,29 @@ fun SettingsScreen(
                                         ) {
                                             Box(
                                                 modifier = Modifier
-                                                    .size(38.dp)
-                                                    .clip(RoundedCornerShape(10.dp))
-                                                    .background(currentNavItem.iconColor.copy(alpha = 0.18f))
-                                                    .border(0.5.dp, currentNavItem.iconColor.copy(alpha = 0.35f), RoundedCornerShape(10.dp)),
+                                                    .size(40.dp)
+                                                    .shadow(2.dp, RoundedCornerShape(12.dp), ambientColor = Color.Black.copy(alpha = 0.5f))
+                                                    .clip(RoundedCornerShape(12.dp))
+                                                    .background(
+                                                        Brush.verticalGradient(
+                                                            listOf(
+                                                                Color(0xFF0A0B11),
+                                                                Color(0xFF141520),
+                                                            )
+                                                        )
+                                                    )
+                                                    .border(
+                                                        BorderStroke(
+                                                            0.75.dp,
+                                                            Brush.verticalGradient(
+                                                                listOf(
+                                                                    Color(0xFF040508),
+                                                                    currentNavItem.iconColor.copy(alpha = 0.45f),
+                                                                )
+                                                            )
+                                                        ),
+                                                        RoundedCornerShape(12.dp)
+                                                    ),
                                                 contentAlignment = Alignment.Center,
                                             ) {
                                                 if (currentNavItem.useBeliIcon) {
@@ -909,13 +1026,21 @@ fun SettingsScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 ) {
-                                    // Berries pill
+                                    // Berries pill (Tactile Inset Well)
                                     Row(
                                         modifier = Modifier
+                                            .shadow(2.dp, RoundedCornerShape(999.dp), ambientColor = Color.Black.copy(alpha = 0.5f))
                                             .clip(RoundedCornerShape(999.dp))
-                                            .background(AppColors.surfaceVariant)
-                                            .border(0.5.dp, Color(0xFFFFD54F).copy(alpha = 0.35f), RoundedCornerShape(999.dp))
-                                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                                            .background(
+                                                Brush.verticalGradient(
+                                                    listOf(
+                                                        Color(0xFF1B1C27),
+                                                        Color(0xFF111218),
+                                                    )
+                                                )
+                                            )
+                                            .border(0.75.dp, Color(0xFFFFD54F).copy(alpha = 0.45f), RoundedCornerShape(999.dp))
+                                            .padding(horizontal = 13.dp, vertical = 6.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(5.dp),
                                     ) {
@@ -932,22 +1057,39 @@ fun SettingsScreen(
                                     if (user?.isPremium == true) {
                                         Box(
                                             modifier = Modifier
+                                                .shadow(2.dp, RoundedCornerShape(999.dp))
                                                 .clip(RoundedCornerShape(999.dp))
-                                                .background(Color(0xFFEAB308))
-                                                .padding(horizontal = 9.dp, vertical = 5.dp),
+                                                .background(
+                                                    Brush.verticalGradient(
+                                                        listOf(
+                                                            Color(0xFFFBBF24),
+                                                            Color(0xFFD97706),
+                                                        )
+                                                    )
+                                                )
+                                                .border(0.75.dp, Color(0x60FFFFFF), RoundedCornerShape(999.dp))
+                                                .padding(horizontal = 10.dp, vertical = 5.dp),
                                         ) {
                                             Text("PRO", color = Color.Black, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
                                         }
                                     }
 
-                                    // Search Button
+                                    // Search Button (Tactile 3D Circular Button)
                                     IconButton(
                                         onClick = { showSettingsSearch = true },
                                         modifier = Modifier
                                             .size(38.dp)
+                                            .shadow(2.dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.5f))
                                             .clip(CircleShape)
-                                            .background(AppColors.surfaceVariant)
-                                            .border(0.5.dp, AppColors.border, CircleShape),
+                                            .background(
+                                                Brush.verticalGradient(
+                                                    listOf(
+                                                        Color(0xFF222432),
+                                                        Color(0xFF14151E),
+                                                    )
+                                                )
+                                            )
+                                            .border(0.75.dp, Color(0x30FFFFFF), CircleShape),
                                     ) {
                                         Icon(
                                             Icons.Default.Search,
@@ -987,14 +1129,33 @@ fun SettingsScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 ) {
-                                    // Quick Search Pill (Clean Minimal Dark Capsule)
+                                    // Quick Search Pill (Tactile Inset Groove Trench)
                                     Row(
                                         modifier = Modifier
+                                            .shadow(2.dp, RoundedCornerShape(999.dp), ambientColor = Color.Black.copy(alpha = 0.6f))
                                             .clip(RoundedCornerShape(999.dp))
-                                            .background(Color(0xFF141416))
-                                            .border(0.5.dp, Color(0x18FFFFFF), RoundedCornerShape(999.dp))
+                                            .background(
+                                                Brush.verticalGradient(
+                                                    listOf(
+                                                        Color(0xFF0B0C12),
+                                                        Color(0xFF151622),
+                                                    )
+                                                )
+                                            )
+                                            .border(
+                                                BorderStroke(
+                                                    0.75.dp,
+                                                    Brush.verticalGradient(
+                                                        listOf(
+                                                            Color(0xFF040508),
+                                                            Color(0x28FFFFFF),
+                                                        )
+                                                    )
+                                                ),
+                                                RoundedCornerShape(999.dp)
+                                            )
                                             .clickable { showSettingsSearch = true }
-                                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                                            .padding(horizontal = 16.dp, vertical = 9.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     ) {
@@ -2066,9 +2227,31 @@ private fun MobileSettingsCardGroup(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(SETTINGS_GROUP)
-            .border(0.75.dp, SETTINGS_GROUP_BORDER, RoundedCornerShape(18.dp)),
+            .shadow(
+                elevation = 6.dp,
+                shape = RoundedCornerShape(20.dp),
+                ambientColor = Color.Black.copy(alpha = 0.55f),
+                spotColor = Color.Black.copy(alpha = 0.75f),
+            )
+            .clip(RoundedCornerShape(20.dp))
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        Color(0xFF161722),
+                        Color(0xFF11121A),
+                    ),
+                ),
+            )
+            .border(
+                1.dp,
+                Brush.verticalGradient(
+                    listOf(
+                        Color.White.copy(alpha = 0.16f),
+                        Color.White.copy(alpha = 0.03f),
+                    ),
+                ),
+                RoundedCornerShape(20.dp),
+            ),
     ) {
         items.forEachIndexed { index, item ->
             Row(
@@ -2080,9 +2263,27 @@ private fun MobileSettingsCardGroup(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(34.dp)
-                        .clip(RoundedCornerShape(9.dp))
-                        .background(item.iconColor.copy(alpha = 0.18f)),
+                        .size(36.dp)
+                        .shadow(2.dp, RoundedCornerShape(10.dp), ambientColor = Color.Black.copy(alpha = 0.45f))
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    item.iconColor.copy(alpha = 0.22f),
+                                    Color(0xFF0F1017),
+                                ),
+                            ),
+                        )
+                        .border(
+                            1.dp,
+                            Brush.verticalGradient(
+                                listOf(
+                                    item.iconColor.copy(alpha = 0.45f),
+                                    item.iconColor.copy(alpha = 0.12f),
+                                ),
+                            ),
+                            RoundedCornerShape(10.dp),
+                        ),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (item.useBeliIcon) {
@@ -2132,10 +2333,8 @@ private fun MobileSettingsCardGroup(
             }
 
             if (index < items.lastIndex) {
-                HorizontalDivider(
-                    thickness = 0.5.dp,
-                    color = Color.White.copy(alpha = 0.06f),
-                    modifier = Modifier.padding(start = 60.dp, end = 12.dp),
+                SettingsRowDivider(
+                    modifier = Modifier.padding(start = 58.dp, end = 12.dp),
                 )
             }
         }
@@ -2164,16 +2363,31 @@ private fun IosSettingsBentoGrid(
             modifier = Modifier
                 .weight(1f)
                 .height(216.dp)
+                .shadow(
+                    elevation = 7.dp,
+                    shape = RoundedCornerShape(24.dp),
+                    ambientColor = Color.Black.copy(alpha = 0.55f),
+                    spotColor = Color.Black.copy(alpha = 0.75f),
+                )
                 .clip(RoundedCornerShape(24.dp))
                 .background(
                     Brush.verticalGradient(
                         listOf(
                             shopAccent.copy(alpha = if (isDark) 0.22f else 0.12f),
-                            SETTINGS_GROUP,
+                            Color(0xFF13141D),
                         ),
                     ),
                 )
-                .border(0.75.dp, shopAccent.copy(alpha = 0.35f), RoundedCornerShape(24.dp))
+                .border(
+                    1.dp,
+                    Brush.verticalGradient(
+                        listOf(
+                            shopAccent.copy(alpha = 0.55f),
+                            Color.White.copy(alpha = 0.05f),
+                        ),
+                    ),
+                    RoundedCornerShape(24.dp),
+                )
                 .clickable { onItemClick(SettingsTab.Shop) }
                 .padding(16.dp),
         ) {
@@ -2189,9 +2403,26 @@ private fun IosSettingsBentoGrid(
                     Box(
                         modifier = Modifier
                             .size(38.dp)
+                            .shadow(2.dp, RoundedCornerShape(12.dp), ambientColor = Color.Black.copy(alpha = 0.45f))
                             .clip(RoundedCornerShape(12.dp))
-                            .background(shopAccent.copy(alpha = 0.22f))
-                            .border(0.5.dp, shopAccent.copy(alpha = 0.45f), RoundedCornerShape(12.dp)),
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(
+                                        shopAccent.copy(alpha = 0.35f),
+                                        Color(0xFF0F1017),
+                                    ),
+                                ),
+                            )
+                            .border(
+                                1.dp,
+                                Brush.verticalGradient(
+                                    listOf(
+                                        shopAccent.copy(alpha = 0.6f),
+                                        shopAccent.copy(alpha = 0.15f),
+                                    ),
+                                ),
+                                RoundedCornerShape(12.dp),
+                            ),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
@@ -2205,9 +2436,26 @@ private fun IosSettingsBentoGrid(
                     Box(
                         modifier = Modifier
                             .size(28.dp)
+                            .shadow(2.dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.45f))
                             .clip(CircleShape)
-                            .background(AppColors.surfaceVariant)
-                            .border(0.5.dp, AppColors.border, CircleShape),
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(
+                                        Color(0xFF222432),
+                                        Color(0xFF13141E),
+                                    ),
+                                ),
+                            )
+                            .border(
+                                1.dp,
+                                Brush.verticalGradient(
+                                    listOf(
+                                        Color.White.copy(alpha = 0.2f),
+                                        Color.White.copy(alpha = 0.04f),
+                                    ),
+                                ),
+                                CircleShape,
+                            ),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
@@ -2251,16 +2499,31 @@ private fun IosSettingsBentoGrid(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
+                    .shadow(
+                        elevation = 6.dp,
+                        shape = RoundedCornerShape(20.dp),
+                        ambientColor = Color.Black.copy(alpha = 0.5f),
+                        spotColor = Color.Black.copy(alpha = 0.7f),
+                    )
                     .clip(RoundedCornerShape(20.dp))
                     .background(
                         Brush.horizontalGradient(
                             listOf(
-                                berriesAccent.copy(alpha = if (isDark) 0.18f else 0.10f),
-                                SETTINGS_GROUP,
+                                berriesAccent.copy(alpha = if (isDark) 0.20f else 0.10f),
+                                Color(0xFF13141D),
                             ),
                         ),
                     )
-                    .border(0.75.dp, berriesAccent.copy(alpha = 0.32f), RoundedCornerShape(20.dp))
+                    .border(
+                        1.dp,
+                        Brush.verticalGradient(
+                            listOf(
+                                berriesAccent.copy(alpha = 0.5f),
+                                Color.White.copy(alpha = 0.05f),
+                            ),
+                        ),
+                        RoundedCornerShape(20.dp),
+                    )
                     .clickable { onItemClick(SettingsTab.Berries) }
                     .padding(horizontal = 14.dp, vertical = 12.dp),
             ) {
@@ -2276,9 +2539,26 @@ private fun IosSettingsBentoGrid(
                         Box(
                             modifier = Modifier
                                 .size(28.dp)
+                                .shadow(2.dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.45f))
                                 .clip(CircleShape)
-                                .background(berriesAccent.copy(alpha = 0.22f))
-                                .border(0.5.dp, berriesAccent.copy(alpha = 0.45f), CircleShape),
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(
+                                            berriesAccent.copy(alpha = 0.35f),
+                                            Color(0xFF0F1017),
+                                        ),
+                                    ),
+                                )
+                                .border(
+                                    1.dp,
+                                    Brush.verticalGradient(
+                                        listOf(
+                                            berriesAccent.copy(alpha = 0.6f),
+                                            berriesAccent.copy(alpha = 0.15f),
+                                        ),
+                                    ),
+                                    CircleShape,
+                                ),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
@@ -2324,16 +2604,31 @@ private fun IosSettingsBentoGrid(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
+                    .shadow(
+                        elevation = 6.dp,
+                        shape = RoundedCornerShape(20.dp),
+                        ambientColor = Color.Black.copy(alpha = 0.5f),
+                        spotColor = Color.Black.copy(alpha = 0.7f),
+                    )
                     .clip(RoundedCornerShape(20.dp))
                     .background(
                         Brush.horizontalGradient(
                             listOf(
-                                playbackAccent.copy(alpha = if (isDark) 0.18f else 0.10f),
-                                SETTINGS_GROUP,
+                                playbackAccent.copy(alpha = if (isDark) 0.20f else 0.10f),
+                                Color(0xFF13141D),
                             ),
                         ),
                     )
-                    .border(0.75.dp, playbackAccent.copy(alpha = 0.32f), RoundedCornerShape(20.dp))
+                    .border(
+                        1.dp,
+                        Brush.verticalGradient(
+                            listOf(
+                                playbackAccent.copy(alpha = 0.5f),
+                                Color.White.copy(alpha = 0.05f),
+                            ),
+                        ),
+                        RoundedCornerShape(20.dp),
+                    )
                     .clickable { onItemClick(SettingsTab.Preferences) }
                     .padding(horizontal = 14.dp, vertical = 12.dp),
             ) {
@@ -2349,9 +2644,26 @@ private fun IosSettingsBentoGrid(
                         Box(
                             modifier = Modifier
                                 .size(28.dp)
+                                .shadow(2.dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.45f))
                                 .clip(CircleShape)
-                                .background(playbackAccent.copy(alpha = 0.22f))
-                                .border(0.5.dp, playbackAccent.copy(alpha = 0.45f), CircleShape),
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(
+                                            playbackAccent.copy(alpha = 0.35f),
+                                            Color(0xFF0F1017),
+                                        ),
+                                    ),
+                                )
+                                .border(
+                                    1.dp,
+                                    Brush.verticalGradient(
+                                        listOf(
+                                            playbackAccent.copy(alpha = 0.6f),
+                                            playbackAccent.copy(alpha = 0.15f),
+                                        ),
+                                    ),
+                                    CircleShape,
+                                ),
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
@@ -2437,18 +2749,48 @@ private fun IosQuickControlsRow(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(48.dp)
+                            .size(50.dp)
+                            .shadow(
+                                elevation = 4.dp,
+                                shape = CircleShape,
+                                ambientColor = Color.Black.copy(alpha = 0.55f),
+                                spotColor = Color.Black.copy(alpha = 0.75f),
+                            )
                             .clip(CircleShape)
-                            .background(bgTint.copy(alpha = if (AppColors.isDark) 0.16f else 0.12f))
-                            .border(0.75.dp, bgTint.copy(alpha = 0.38f), CircleShape),
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(
+                                        Color(0xFF222433),
+                                        Color(0xFF13141D),
+                                    ),
+                                ),
+                            )
+                            .border(
+                                1.dp,
+                                Brush.verticalGradient(
+                                    listOf(
+                                        bgTint.copy(alpha = 0.6f),
+                                        Color.White.copy(alpha = 0.08f),
+                                    ),
+                                ),
+                                CircleShape,
+                            ),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(
-                            icon,
-                            contentDescription = label,
-                            tint = bgTint,
-                            modifier = Modifier.size(22.dp),
-                        )
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .background(bgTint.copy(alpha = 0.14f)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                icon,
+                                contentDescription = label,
+                                tint = bgTint,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
                     }
                     Text(
                         label,
@@ -2477,9 +2819,31 @@ private fun MobileSettingsItem(
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 4.dp)
+            .shadow(
+                elevation = 5.dp,
+                shape = RoundedCornerShape(20.dp),
+                ambientColor = Color.Black.copy(alpha = 0.5f),
+                spotColor = Color.Black.copy(alpha = 0.7f),
+            )
             .clip(RoundedCornerShape(20.dp))
-            .background(SETTINGS_GROUP)
-            .border(1.dp, SETTINGS_GROUP_BORDER, RoundedCornerShape(20.dp))
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        Color(0xFF161722),
+                        Color(0xFF11121A),
+                    ),
+                ),
+            )
+            .border(
+                1.dp,
+                Brush.verticalGradient(
+                    listOf(
+                        Color.White.copy(alpha = 0.16f),
+                        Color.White.copy(alpha = 0.03f),
+                    ),
+                ),
+                RoundedCornerShape(20.dp),
+            )
             .clickable(
                 onClick = if (isLoading) ({}) else onClick,
             )
@@ -4214,8 +4578,11 @@ private fun CommunityTab(
                         singleLine = true,
                     )
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Switch(
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    SkeuoSwitch(
                         checked = uiState.communityDraftSpoiler,
                         onCheckedChange = onDraftSpoilerChange,
                     )
@@ -4528,8 +4895,11 @@ private fun CommunityPostDetailDialog(
                             modifier = Modifier.fillMaxWidth().heightIn(min = 80.dp, max = 140.dp),
                             maxLines = 5,
                         )
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Switch(
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            SkeuoSwitch(
                                 checked = uiState.communityDetailCommentSpoiler,
                                 onCheckedChange = onCommentSpoilerChange,
                             )
@@ -4768,7 +5138,7 @@ private fun PreferencesTab(
             description = strings.watchProgressSyncDescription,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 SettingsInlineRow(
                     title = "Completion Threshold",
                     caption = "Episode is marked as watched when video reaches this threshold",
@@ -4777,9 +5147,17 @@ private fun PreferencesTab(
                 ) {
                     Box(
                         modifier = Modifier
+                            .shadow(2.dp, RoundedCornerShape(8.dp))
                             .clip(RoundedCornerShape(8.dp))
-                            .background(Color(0xFF06B6D4).copy(alpha = 0.16f))
-                            .border(0.5.dp, Color(0xFF06B6D4).copy(alpha = 0.45f), RoundedCornerShape(8.dp))
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(
+                                        Color(0xFF06B6D4).copy(alpha = 0.25f),
+                                        Color(0xFF06B6D4).copy(alpha = 0.10f),
+                                    )
+                                )
+                            )
+                            .border(0.75.dp, Color(0xFF06B6D4).copy(alpha = 0.5f), RoundedCornerShape(8.dp))
                             .padding(horizontal = 12.dp, vertical = 5.dp),
                     ) {
                         Text(
@@ -4791,20 +5169,16 @@ private fun PreferencesTab(
                     }
                 }
 
-                Slider(
+                SkeuoSlider(
                     value = uiState.settings.syncPercentage.toFloat(),
                     onValueChange = { onSyncPercentageChange(kotlin.math.round(it).toInt()) },
                     valueRange = 50f..100f,
-                    colors = SliderDefaults.colors(
-                        thumbColor = Color(0xFF06B6D4),
-                        activeTrackColor = Color(0xFF06B6D4),
-                        inactiveTrackColor = Color(0xFF22222E),
-                    ),
+                    activeColor = Color(0xFF06B6D4),
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
                 )
 
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -4812,26 +5186,12 @@ private fun PreferencesTab(
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf(70, 80, 85, 90, 95).forEach { preset ->
                             val active = uiState.settings.syncPercentage.toInt() == preset
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(if (active) Color(0xFF06B6D4).copy(alpha = 0.22f) else Color(0xFF161622))
-                                    .border(
-                                        0.5.dp,
-                                        if (active) Color(0xFF06B6D4).copy(alpha = 0.5f) else Color(0x22FFFFFF),
-                                        RoundedCornerShape(6.dp),
-                                    )
-                                    .clickable { onSyncPercentageChange(preset) }
-                                    .padding(horizontal = 9.dp, vertical = 3.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    "$preset%",
-                                    color = if (active) Color(0xFF06B6D4) else MUTED,
-                                    fontSize = 11.sp,
-                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                                )
-                            }
+                            SkeuoPresetChip(
+                                label = "$preset%",
+                                active = active,
+                                activeColor = Color(0xFF06B6D4),
+                                onClick = { onSyncPercentageChange(preset) },
+                            )
                         }
                     }
                 }
@@ -4843,7 +5203,7 @@ private fun PreferencesTab(
             description = strings.subtitleSizeDescription,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 SettingsInlineRow(
                     title = "Caption Text Scale",
                     caption = "Adjust caption font scale for embedded and external subtitles",
@@ -4852,9 +5212,17 @@ private fun PreferencesTab(
                 ) {
                     Box(
                         modifier = Modifier
+                            .shadow(2.dp, RoundedCornerShape(8.dp))
                             .clip(RoundedCornerShape(8.dp))
-                            .background(Color(0xFFA855F7).copy(alpha = 0.16f))
-                            .border(0.5.dp, Color(0xFFA855F7).copy(alpha = 0.45f), RoundedCornerShape(8.dp))
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(
+                                        Color(0xFFA855F7).copy(alpha = 0.25f),
+                                        Color(0xFFA855F7).copy(alpha = 0.10f),
+                                    )
+                                )
+                            )
+                            .border(0.75.dp, Color(0xFFA855F7).copy(alpha = 0.5f), RoundedCornerShape(8.dp))
                             .padding(horizontal = 12.dp, vertical = 5.dp),
                     ) {
                         Text(
@@ -4866,20 +5234,16 @@ private fun PreferencesTab(
                     }
                 }
 
-                Slider(
+                SkeuoSlider(
                     value = uiState.subtitleSize.toFloat(),
                     onValueChange = { onSubtitleSizeChange(kotlin.math.round(it).toInt()) },
                     valueRange = 60f..200f,
-                    colors = SliderDefaults.colors(
-                        thumbColor = Color(0xFFA855F7),
-                        activeTrackColor = Color(0xFFA855F7),
-                        inactiveTrackColor = Color(0xFF22222E),
-                    ),
+                    activeColor = Color(0xFFA855F7),
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
                 )
 
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -4892,26 +5256,12 @@ private fun PreferencesTab(
                             140 to "140%",
                         ).forEach { (size, label) ->
                             val active = uiState.subtitleSize == size
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(if (active) Color(0xFFA855F7).copy(alpha = 0.22f) else Color(0xFF161622))
-                                    .border(
-                                        0.5.dp,
-                                        if (active) Color(0xFFA855F7).copy(alpha = 0.5f) else Color(0x22FFFFFF),
-                                        RoundedCornerShape(6.dp),
-                                    )
-                                    .clickable { onSubtitleSizeChange(size) }
-                                    .padding(horizontal = 9.dp, vertical = 3.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    label,
-                                    color = if (active) Color(0xFFA855F7) else MUTED,
-                                    fontSize = 11.sp,
-                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                                )
-                            }
+                            SkeuoPresetChip(
+                                label = label,
+                                active = active,
+                                activeColor = Color(0xFFA855F7),
+                                onClick = { onSubtitleSizeChange(size) },
+                            )
                         }
                     }
                 }
@@ -5028,7 +5378,359 @@ private fun PreferencesTab(
     }
 }
 
-// ── Setting Card Component ──────────────────────────────────────────────────────
+// ── Skeuomorphism x Neumorphism Tactile Components ──────────────────────────
+
+/**
+ * Skeuomorphic x Neumorphic tactile switch:
+ * - Recessed capsule well (dark cavity when OFF, illuminated neon track when ON)
+ * - Beveled inner shadow rim
+ * - Raised 3D tactile circular knob with specular rim and ambient drop shadow
+ * - Glowing center indicator LED
+ */
+@Composable
+internal fun SkeuoSwitch(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    activeColor: Color = AppColors.accent,
+) {
+    val trackWidth = 50.dp
+    val trackHeight = 28.dp
+    val thumbSize = 22.dp
+    val padding = 3.dp
+    val maxOffset = trackWidth - thumbSize - (padding * 2)
+
+    val thumbOffset by animateDpAsState(
+        targetValue = if (checked) maxOffset else 0.dp,
+        animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+    )
+
+    val shape = RoundedCornerShape(14.dp)
+
+    Box(
+        modifier = modifier
+            .width(trackWidth)
+            .height(trackHeight)
+            .clip(shape)
+            // Inset well background
+            .background(
+                if (checked) {
+                    Brush.horizontalGradient(
+                        listOf(
+                            activeColor.copy(alpha = 0.8f),
+                            activeColor,
+                        )
+                    )
+                } else {
+                    Brush.verticalGradient(
+                        listOf(
+                            Color(0xFF090A0F),
+                            Color(0xFF14151E),
+                        )
+                    )
+                }
+            )
+            // Inset bevel: dark at top, light at bottom when OFF
+            .border(
+                BorderStroke(
+                    0.85.dp,
+                    if (checked) {
+                        Brush.linearGradient(
+                            listOf(
+                                Color(0x88FFFFFF),
+                                activeColor,
+                            )
+                        )
+                    } else {
+                        Brush.verticalGradient(
+                            listOf(
+                                Color(0xFF040508),
+                                Color(0x28FFFFFF),
+                            )
+                        )
+                    }
+                ),
+                shape,
+            )
+            .clickable(enabled = enabled) { onCheckedChange(!checked) }
+            .padding(padding),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        // Physical 3D Extruded Thumb
+        Box(
+            modifier = Modifier
+                .offset(x = thumbOffset)
+                .size(thumbSize)
+                .shadow(
+                    elevation = 3.dp,
+                    shape = CircleShape,
+                    ambientColor = Color.Black.copy(alpha = 0.6f),
+                    spotColor = Color.Black.copy(alpha = 0.7f),
+                )
+                .clip(CircleShape)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            Color(0xFFFFFFFF),
+                            Color(0xFFD4D8E2),
+                        )
+                    )
+                )
+                .border(
+                    BorderStroke(
+                        0.75.dp,
+                        Brush.verticalGradient(
+                            listOf(
+                                Color(0xFFFFFFFF),
+                                Color(0x60000000),
+                            )
+                        )
+                    ),
+                    CircleShape,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            // Glowing center LED pip
+            Box(
+                modifier = Modifier
+                    .size(5.dp)
+                    .clip(CircleShape)
+                    .background(if (checked) activeColor else Color(0xFF94A3B8))
+            )
+        }
+    }
+}
+
+/**
+ * Skeuomorphic x Neumorphic tactile slider:
+ * - Recessed dark groove trench track with inner depth
+ * - Glowing vibrant neon liquid fill
+ * - Raised 3D physical disc thumb with ambient drop shadow, top specular bevel, and glowing center core
+ */
+@Composable
+internal fun SkeuoSlider(
+    value: Float,
+    onValueChange: (Float) -> Unit,
+    valueRange: ClosedFloatingPointRange<Float>,
+    modifier: Modifier = Modifier,
+    activeColor: Color = AppColors.accent,
+    enabled: Boolean = true,
+) {
+    val rangeSpan = (valueRange.endInclusive - valueRange.start).coerceAtLeast(0.001f)
+    val fraction = ((value - valueRange.start) / rangeSpan).coerceIn(0f, 1f)
+
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(36.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        val totalWidth = maxWidth
+        val thumbSize = 22.dp
+        val trackHeight = 8.dp
+        val density = LocalDensity.current
+        val maxPx = with(density) { (totalWidth - thumbSize).toPx() }
+        val thumbOffsetDp = (totalWidth - thumbSize) * fraction
+
+        val trackShape = RoundedCornerShape(4.dp)
+
+        // Inset Groove Track (Recessed Trench)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(trackHeight)
+                .clip(trackShape)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            Color(0xFF08090E),
+                            Color(0xFF14151F),
+                        )
+                    )
+                )
+                .border(
+                    BorderStroke(
+                        0.75.dp,
+                        Brush.verticalGradient(
+                            listOf(
+                                Color(0xFF040407),
+                                Color(0x25FFFFFF),
+                            )
+                        )
+                    ),
+                    trackShape,
+                )
+                .pointerInput(enabled, rangeSpan) {
+                    if (!enabled) return@pointerInput
+                    detectTapGestures { offset ->
+                        val tapFraction = (offset.x / size.width).coerceIn(0f, 1f)
+                        val newValue = valueRange.start + (tapFraction * rangeSpan)
+                        onValueChange(newValue)
+                    }
+                },
+        ) {
+            // Radiant neon progress bar
+            if (fraction > 0f) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(fraction)
+                        .fillMaxHeight()
+                        .clip(trackShape)
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(
+                                    activeColor.copy(alpha = 0.8f),
+                                    activeColor,
+                                )
+                            )
+                        )
+                )
+            }
+        }
+
+        // 3D Physical Extruded Thumb
+        Box(
+            modifier = Modifier
+                .offset(x = thumbOffsetDp)
+                .size(thumbSize)
+                .shadow(
+                    elevation = 4.dp,
+                    shape = CircleShape,
+                    ambientColor = Color.Black.copy(alpha = 0.7f),
+                    spotColor = Color.Black.copy(alpha = 0.8f),
+                )
+                .clip(CircleShape)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            Color(0xFFFFFFFF),
+                            Color(0xFFCBD5E1),
+                        )
+                    )
+                )
+                .border(
+                    BorderStroke(
+                        0.75.dp,
+                        Brush.verticalGradient(
+                            listOf(
+                                Color(0xFFFFFFFF),
+                                Color(0x66000000),
+                            )
+                        )
+                    ),
+                    CircleShape,
+                )
+                .pointerInput(enabled, rangeSpan, maxPx) {
+                    if (!enabled) return@pointerInput
+                    detectDragGestures { change, dragAmount ->
+                        change.consume()
+                        val currentPx = maxPx * fraction
+                        val newPx = (currentPx + dragAmount.x).coerceIn(0f, maxPx)
+                        val newFraction = if (maxPx > 0f) newPx / maxPx else 0f
+                        val newValue = valueRange.start + (newFraction * rangeSpan)
+                        onValueChange(newValue)
+                    }
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            // Center indicator dot
+            Box(
+                modifier = Modifier
+                    .size(6.dp)
+                    .clip(CircleShape)
+                    .background(activeColor)
+            )
+        }
+    }
+}
+
+/**
+ * Tactile extruded preset pill button:
+ * - Inactive: extruded dark slate pill (#1B1C27) with subtle top highlight
+ * - Active: illuminated neon pill with glowing border and accent text
+ */
+@Composable
+internal fun SkeuoPresetChip(
+    label: String,
+    active: Boolean,
+    onClick: () -> Unit,
+    activeColor: Color = AppColors.accent,
+    modifier: Modifier = Modifier,
+) {
+    val chipShape = RoundedCornerShape(8.dp)
+    val inter = remember { MutableInteractionSource() }
+    val isHovered by inter.collectIsHoveredAsState()
+
+    Box(
+        modifier = modifier
+            .shadow(
+                elevation = if (active) 4.dp else 1.5.dp,
+                shape = chipShape,
+                ambientColor = Color.Black.copy(alpha = 0.5f),
+                spotColor = Color.Black.copy(alpha = 0.6f),
+            )
+            .clip(chipShape)
+            .background(
+                if (active) {
+                    Brush.verticalGradient(
+                        listOf(
+                            activeColor.copy(alpha = 0.28f),
+                            activeColor.copy(alpha = 0.12f),
+                        )
+                    )
+                } else if (isHovered) {
+                    Brush.verticalGradient(
+                        listOf(
+                            Color(0xFF222432),
+                            Color(0xFF161720),
+                        )
+                    )
+                } else {
+                    Brush.verticalGradient(
+                        listOf(
+                            Color(0xFF1B1C27),
+                            Color(0xFF12131A),
+                        )
+                    )
+                }
+            )
+            .border(
+                BorderStroke(
+                    0.75.dp,
+                    if (active) {
+                        Brush.linearGradient(
+                            listOf(
+                                activeColor.copy(alpha = 0.85f),
+                                activeColor.copy(alpha = 0.40f),
+                            )
+                        )
+                    } else {
+                        Brush.verticalGradient(
+                            listOf(
+                                Color(0x35FFFFFF),
+                                Color(0x0AFFFFFF),
+                            )
+                        )
+                    }
+                ),
+                chipShape,
+            )
+            .hoverable(inter)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 11.dp, vertical = 5.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            color = if (active) activeColor else Color(0xFF94A3B8),
+            fontSize = 11.5.sp,
+            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+        )
+    }
+}
+
+// ── Setting Card Component (Skeuomorphism x Neumorphism) ─────────────────────
 @Composable
 private fun SettingCard(
     title: String,
@@ -5036,24 +5738,28 @@ private fun SettingCard(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    Column(modifier = modifier.padding(bottom = 20.dp)) {
+    val cardShape = RoundedCornerShape(20.dp)
+
+    Column(modifier = modifier.padding(bottom = 22.dp)) {
+        // Physical Header with LED status pip and uppercase title
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.padding(start = 6.dp, bottom = 7.dp),
+            modifier = Modifier.padding(start = 6.dp, bottom = 8.dp),
         ) {
             Box(
                 modifier = Modifier
-                    .size(6.dp)
+                    .size(7.dp)
+                    .shadow(2.dp, CircleShape)
                     .clip(CircleShape)
                     .background(AppColors.accent),
             )
             Text(
                 title.uppercase(),
-                color = Color(0xFF94A3B8),
+                color = Color(0xFFA1A1AA),
                 fontSize = 11.5.sp,
                 fontWeight = FontWeight.Bold,
-                letterSpacing = 1.sp,
+                letterSpacing = 1.1.sp,
             )
         }
         if (description.isNotBlank()) {
@@ -5067,35 +5773,43 @@ private fun SettingCard(
                 modifier = Modifier.padding(start = 6.dp, bottom = 10.dp),
             )
         }
+        // Extruded Tactile Slab
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(18.dp))
+                .shadow(
+                    elevation = 7.dp,
+                    shape = cardShape,
+                    ambientColor = Color.Black.copy(alpha = 0.55f),
+                    spotColor = Color.Black.copy(alpha = 0.75f),
+                )
+                .clip(cardShape)
                 .background(
                     Brush.verticalGradient(
                         listOf(
-                            Color(0xFF14141A),
-                            Color(0xFF0E0E14),
+                            Color(0xFF1D1F2C),
+                            Color(0xFF13141D),
                         )
                     )
                 )
                 .border(
                     BorderStroke(
-                        0.75.dp,
-                        Brush.verticalGradient(
+                        0.85.dp,
+                        Brush.linearGradient(
                             listOf(
-                                Color(0x35FFFFFF),
-                                Color(0x0CFFFFFF),
+                                Color(0x38FFFFFF),
+                                Color(0x0AFFFFFF),
+                                Color(0x06000000),
                             )
                         )
                     ),
-                    RoundedCornerShape(18.dp),
+                    cardShape,
                 )
-                .padding(horizontal = 16.dp, vertical = 10.dp),
+                .padding(horizontal = 18.dp, vertical = 14.dp),
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 content()
             }
@@ -5103,14 +5817,13 @@ private fun SettingCard(
     }
 }
 
-/** Divider between rows inside a [SettingCard] group. */
+/** Inset dual-tone groove divider between rows inside a [SettingCard] group. */
 @Composable
 internal fun SettingsRowDivider() {
-    HorizontalDivider(
-        color = Color(0x18FFFFFF),
-        thickness = 0.75.dp,
-        modifier = Modifier.padding(vertical = 4.dp),
-    )
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        HorizontalDivider(color = Color(0xFF090A0F), thickness = 0.75.dp)
+        HorizontalDivider(color = Color(0x18FFFFFF), thickness = 0.75.dp)
+    }
 }
 
 @Composable
@@ -5119,12 +5832,33 @@ private fun SubDubDefaultSelector(
     onSelect: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(10.dp)
+    val troughShape = RoundedCornerShape(12.dp)
+    val pillShape = RoundedCornerShape(10.dp)
+
+    // Inset Recessed Well
     Row(
         modifier = modifier
-            .clip(shape)
-            .background(Color(0xFF181824))
-            .border(0.5.dp, Color(0x33FFFFFF), shape)
+            .clip(troughShape)
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        Color(0xFF0A0B11),
+                        Color(0xFF141520),
+                    )
+                )
+            )
+            .border(
+                BorderStroke(
+                    0.75.dp,
+                    Brush.verticalGradient(
+                        listOf(
+                            Color(0xFF050508),
+                            Color(0x22FFFFFF),
+                        )
+                    )
+                ),
+                troughShape,
+            )
             .padding(3.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -5132,10 +5866,44 @@ private fun SubDubDefaultSelector(
             val isSelected = if (key == "dub") dubSelected else !dubSelected
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(if (isSelected) AppColors.accent else Color.Transparent)
+                    .then(
+                        if (isSelected) {
+                            Modifier
+                                .shadow(
+                                    elevation = 3.dp,
+                                    shape = pillShape,
+                                    ambientColor = Color.Black.copy(alpha = 0.6f),
+                                    spotColor = Color.Black.copy(alpha = 0.7f),
+                                )
+                                .clip(pillShape)
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(
+                                            Color(0xFFA855F7),
+                                            Color(0xFF7C3AED),
+                                        )
+                                    )
+                                )
+                                .border(
+                                    BorderStroke(
+                                        0.75.dp,
+                                        Brush.verticalGradient(
+                                            listOf(
+                                                Color(0x60FFFFFF),
+                                                Color(0x10FFFFFF),
+                                            )
+                                        )
+                                    ),
+                                    pillShape,
+                                )
+                        } else {
+                            Modifier
+                                .clip(pillShape)
+                                .background(Color.Transparent)
+                        }
+                    )
                     .clickable { onSelect(key == "dub") }
-                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                    .padding(horizontal = 18.dp, vertical = 7.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
@@ -5150,7 +5918,7 @@ private fun SubDubDefaultSelector(
 }
 
 /**
- * Settings list row: title (+ optional caption) on the left, switch on the right.
+ * Settings list row: title (+ optional caption) on the left, tactile [SkeuoSwitch] on the right.
  * Optional colored icon badge for modern visual hierarchy.
  */
 @Composable
@@ -5170,8 +5938,8 @@ internal fun SettingsToggleRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(if (isHovered) Color(0x0AFFFFFF) else Color.Transparent)
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (isHovered) Color(0x0CFFFFFF) else Color.Transparent)
             .hoverable(inter)
             .clickable(enabled = enabled) { onCheckedChange(!checked) }
             .padding(horizontal = 8.dp, vertical = 8.dp),
@@ -5179,12 +5947,31 @@ internal fun SettingsToggleRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
+            // Inset Tactile Well for the Icon
             Box(
                 modifier = Modifier
-                    .size(36.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(iconColor.copy(alpha = 0.14f))
-                    .border(0.5.dp, iconColor.copy(alpha = 0.35f), RoundedCornerShape(10.dp)),
+                    .size(38.dp)
+                    .clip(RoundedCornerShape(11.dp))
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                Color(0xFF0B0C12),
+                                Color(0xFF161722),
+                            )
+                        )
+                    )
+                    .border(
+                        BorderStroke(
+                            0.75.dp,
+                            Brush.verticalGradient(
+                                listOf(
+                                    Color(0xFF06070B),
+                                    iconColor.copy(alpha = 0.35f),
+                                )
+                            )
+                        ),
+                        RoundedCornerShape(11.dp),
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -5215,17 +6002,12 @@ internal fun SettingsToggleRow(
                 )
             }
         }
-        Switch(
+        // Tactile 3D SkeuoSwitch
+        SkeuoSwitch(
             checked = checked,
             onCheckedChange = onCheckedChange,
             enabled = enabled,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = Color.White,
-                checkedTrackColor = AppColors.accent,
-                uncheckedThumbColor = Color(0xFF94A3B8),
-                uncheckedTrackColor = Color(0xFF23232C),
-                uncheckedBorderColor = Color(0x22FFFFFF),
-            ),
+            activeColor = iconColor,
         )
     }
 }
@@ -5253,10 +6035,28 @@ internal fun SettingsInlineRow(
         if (icon != null) {
             Box(
                 modifier = Modifier
-                    .size(36.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(iconColor.copy(alpha = 0.14f))
-                    .border(0.5.dp, iconColor.copy(alpha = 0.35f), RoundedCornerShape(10.dp)),
+                    .size(38.dp)
+                    .clip(RoundedCornerShape(11.dp))
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                Color(0xFF0B0C12),
+                                Color(0xFF161722),
+                            )
+                        )
+                    )
+                    .border(
+                        BorderStroke(
+                            0.75.dp,
+                            Brush.verticalGradient(
+                                listOf(
+                                    Color(0xFF06070B),
+                                    iconColor.copy(alpha = 0.35f),
+                                )
+                            )
+                        ),
+                        RoundedCornerShape(11.dp),
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -5366,7 +6166,7 @@ private fun GlobalEnhancementSettings(
                     Text(label, color = TEXT, fontSize = 13.sp)
                     Text(current.toString(), color = MUTED, fontSize = 12.sp)
                 }
-                Slider(
+                SkeuoSlider(
                     value = current.toFloat(),
                     onValueChange = { raw ->
                         val value = raw.toInt()
@@ -5380,11 +6180,8 @@ private fun GlobalEnhancementSettings(
                         onChange(updated.copy(colorPreset = ColorPreset.CUSTOM.id))
                     },
                     valueRange = -100f..100f,
-                    colors = SliderDefaults.colors(
-                        thumbColor = AppColors.accent,
-                        activeTrackColor = AppColors.accent,
-                        inactiveTrackColor = BORDER,
-                    ),
+                    activeColor = AppColors.accent,
+                    modifier = Modifier.padding(vertical = 4.dp),
                 )
             }
         }
@@ -5575,24 +6372,30 @@ private fun SettingsUtilityDelaySlider(
     value: Double,
     onValueChange: (Double) -> Unit,
 ) {
-    Column {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(label, color = TEXT, fontSize = 13.sp)
-            Text(
-                "${if (value > 0) "+" else ""}${((value * 10).toInt() / 10.0)}s",
-                color = MUTED,
-                fontSize = 12.sp,
-            )
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text(label, color = TEXT, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(Color(0xFF090A10))
+                    .border(0.5.dp, Color(0x25FFFFFF), RoundedCornerShape(6.dp))
+                    .padding(horizontal = 8.dp, vertical = 3.dp),
+            ) {
+                Text(
+                    "${if (value > 0) "+" else ""}${((value * 10).toInt() / 10.0)}s",
+                    color = AppColors.accent,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
         }
-        Slider(
+        SkeuoSlider(
             value = value.toFloat(),
             onValueChange = { onValueChange((it * 10).toInt() / 10.0) },
             valueRange = -10f..10f,
-            colors = SliderDefaults.colors(
-                thumbColor = AppColors.accent,
-                activeTrackColor = AppColors.accent,
-                inactiveTrackColor = BORDER,
-            ),
+            activeColor = AppColors.accent,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
         )
     }
 }
@@ -5604,20 +6407,30 @@ private fun SettingsUtilityIntSlider(
     range: IntRange,
     onValueChange: (Int) -> Unit,
 ) {
-    Column {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(label, color = TEXT, fontSize = 13.sp)
-            Text(value.toString(), color = MUTED, fontSize = 12.sp)
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text(label, color = TEXT, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(Color(0xFF090A10))
+                    .border(0.5.dp, Color(0x25FFFFFF), RoundedCornerShape(6.dp))
+                    .padding(horizontal = 8.dp, vertical = 3.dp),
+            ) {
+                Text(
+                    value.toString(),
+                    color = AppColors.accent,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
         }
-        Slider(
+        SkeuoSlider(
             value = value.toFloat(),
             onValueChange = { onValueChange(it.toInt()) },
             valueRange = range.first.toFloat()..range.last.toFloat(),
-            colors = SliderDefaults.colors(
-                thumbColor = AppColors.accent,
-                activeTrackColor = AppColors.accent,
-                inactiveTrackColor = BORDER,
-            ),
+            activeColor = AppColors.accent,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
         )
     }
 }
@@ -5960,15 +6773,11 @@ private fun MobilePreferencesContent(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Slider(
+            SkeuoSlider(
                 value = uiState.settings.syncPercentage.toFloat(),
                 onValueChange = { onSyncPercentageChange(kotlin.math.round(it).toInt()) },
                 valueRange = 50f..100f,
-                colors = SliderDefaults.colors(
-                    thumbColor = AppColors.accent,
-                    activeTrackColor = AppColors.accent,
-                    inactiveTrackColor = BORDER
-                ),
+                activeColor = AppColors.accent,
                 modifier = Modifier.weight(1f)
             )
             Spacer(modifier = Modifier.width(16.dp))
@@ -5999,15 +6808,11 @@ private fun MobilePreferencesContent(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Slider(
+            SkeuoSlider(
                 value = uiState.subtitleSize.toFloat(),
                 onValueChange = { onSubtitleSizeChange(kotlin.math.round(it).toInt()) },
                 valueRange = 60f..200f,
-                colors = SliderDefaults.colors(
-                    thumbColor = AppColors.accent,
-                    activeTrackColor = AppColors.accent,
-                    inactiveTrackColor = BORDER
-                ),
+                activeColor = AppColors.accent,
                 modifier = Modifier.weight(1f)
             )
             Spacer(modifier = Modifier.width(16.dp))
@@ -6134,23 +6939,19 @@ private fun MobileSettingRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 12.dp),
+            .padding(vertical = 10.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(title, color = TEXT, fontSize = 16.sp)
-            Text(description, color = MUTED, fontSize = 13.sp)
+        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(title, color = TEXT, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            if (description.isNotBlank()) {
+                Text(description, color = MUTED, fontSize = 12.5.sp, modifier = Modifier.padding(top = 2.dp))
+            }
         }
-        Switch(
+        SkeuoSwitch(
             checked = checked,
             onCheckedChange = onCheckedChange,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = AppColors.onAccent,
-                checkedTrackColor = AppColors.accent,
-                uncheckedThumbColor = AppColors.textMuted,
-                uncheckedTrackColor = BORDER
-            )
         )
     }
 }
@@ -7175,16 +7976,31 @@ private fun ProfileSummaryCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .shadow(
+                elevation = 8.dp,
+                shape = RoundedCornerShape(26.dp),
+                ambientColor = Color.Black.copy(alpha = 0.55f),
+                spotColor = Color.Black.copy(alpha = 0.75f),
+            )
             .clip(RoundedCornerShape(26.dp))
             .background(
                 Brush.verticalGradient(
                     listOf(
                         if (isDark) accent.copy(alpha = 0.22f) else accent.copy(alpha = 0.12f),
-                        SETTINGS_GROUP,
+                        Color(0xFF13141D),
                     ),
                 ),
             )
-            .border(1.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(26.dp))
+            .border(
+                1.dp,
+                Brush.verticalGradient(
+                    listOf(
+                        accent.copy(alpha = 0.6f),
+                        Color.White.copy(alpha = 0.05f),
+                    ),
+                ),
+                RoundedCornerShape(26.dp),
+            )
             .padding(20.dp),
     ) {
         // Hero Avatar & Display Info
@@ -8286,7 +9102,7 @@ private fun MobileProfileAccountDetail(
     }
 }
 
-// ── Bento Nav Card Component (Clean Minimal Dark) ───────────────────────────
+// ── Bento Nav Card Component (Skeuomorphism x Neumorphism) ───────────────────
 @Composable
 private fun BentoNavCard(
     title: String,
@@ -8298,19 +9114,57 @@ private fun BentoNavCard(
 ) {
     val inter = remember { MutableInteractionSource() }
     val hovered by inter.collectIsHoveredAsState()
-    val cardShape = RoundedCornerShape(16.dp)
-
-    val cardBg = if (hovered) Color(0xFF141418) else Color(0xFF0C0C0E)
-    val borderColor = if (hovered) Color(0x33FFFFFF) else Color(0x18FFFFFF)
+    val cardShape = RoundedCornerShape(18.dp)
 
     Box(
         modifier = modifier
+            .shadow(
+                elevation = if (hovered) 8.dp else 4.dp,
+                shape = cardShape,
+                ambientColor = Color.Black.copy(alpha = 0.55f),
+                spotColor = Color.Black.copy(alpha = 0.7f),
+            )
             .clip(cardShape)
-            .background(cardBg)
-            .border(0.5.dp, borderColor, cardShape)
+            .background(
+                Brush.verticalGradient(
+                    if (hovered) {
+                        listOf(
+                            Color(0xFF222434),
+                            Color(0xFF161724),
+                        )
+                    } else {
+                        listOf(
+                            Color(0xFF1B1C29),
+                            Color(0xFF12131C),
+                        )
+                    }
+                )
+            )
+            .border(
+                BorderStroke(
+                    0.85.dp,
+                    if (hovered) {
+                        Brush.linearGradient(
+                            listOf(
+                                iconColor.copy(alpha = 0.75f),
+                                Color(0x35FFFFFF),
+                                Color(0x0AFFFFFF),
+                            )
+                        )
+                    } else {
+                        Brush.linearGradient(
+                            listOf(
+                                Color(0x35FFFFFF),
+                                Color(0x0AFFFFFF),
+                            )
+                        )
+                    }
+                ),
+                cardShape,
+            )
             .hoverable(inter)
             .clickable(interactionSource = inter, indication = null, onClick = onClick)
-            .padding(16.dp),
+            .padding(18.dp),
     ) {
         Column {
             Row(
@@ -8318,21 +9172,41 @@ private fun BentoNavCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.Top,
             ) {
+                // Inset Well for icon
                 Box(
                     modifier = Modifier
-                        .size(36.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(iconColor.copy(alpha = 0.12f)),
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    Color(0xFF090A10),
+                                    Color(0xFF141520),
+                                )
+                            )
+                        )
+                        .border(
+                            BorderStroke(
+                                0.75.dp,
+                                Brush.verticalGradient(
+                                    listOf(
+                                        Color(0xFF050508),
+                                        iconColor.copy(alpha = 0.45f),
+                                    )
+                                )
+                            ),
+                            RoundedCornerShape(12.dp),
+                        ),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(icon, contentDescription = null, tint = iconColor, modifier = Modifier.size(18.dp))
+                    Icon(icon, contentDescription = null, tint = iconColor, modifier = Modifier.size(20.dp))
                 }
 
                 Icon(
                     Icons.AutoMirrored.Filled.KeyboardArrowRight,
                     contentDescription = null,
-                    tint = if (hovered) AppColors.text else AppColors.textMuted,
-                    modifier = Modifier.size(17.dp),
+                    tint = if (hovered) iconColor else AppColors.textMuted,
+                    modifier = Modifier.size(18.dp),
                 )
             }
             Spacer(Modifier.height(14.dp))
@@ -8356,7 +9230,7 @@ private fun BentoNavCard(
     }
 }
 
-// ── Desktop Bento Dashboard Component (Clean Minimal Dark) ───────────────────
+// ── Desktop Bento Dashboard Component (Skeuomorphism x Neumorphism) ─────────
 @Composable
 private fun DesktopBentoDashboard(
     uiState: SettingsUiState,
@@ -8380,15 +9254,39 @@ private fun DesktopBentoDashboard(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            // Profile Hero Card (Clean Minimal Dark)
-            val heroShape = RoundedCornerShape(18.dp)
+            // Profile Hero Card (Skeuo-Neumorphic Master Slab)
+            val heroShape = RoundedCornerShape(20.dp)
             Box(
                 modifier = Modifier
                     .weight(1.3f)
+                    .shadow(
+                        elevation = 8.dp,
+                        shape = heroShape,
+                        ambientColor = Color.Black.copy(alpha = 0.6f),
+                        spotColor = Color.Black.copy(alpha = 0.75f),
+                    )
                     .clip(heroShape)
-                    .background(Color(0xFF0C0C0E))
-                    .border(0.5.dp, Color(0x18FFFFFF), heroShape)
-                    .padding(20.dp),
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                Color(0xFF1E202E),
+                                Color(0xFF13141E),
+                            )
+                        )
+                    )
+                    .border(
+                        BorderStroke(
+                            0.85.dp,
+                            Brush.linearGradient(
+                                listOf(
+                                    Color(0x38FFFFFF),
+                                    Color(0x0AFFFFFF),
+                                )
+                            )
+                        ),
+                        heroShape,
+                    )
+                    .padding(22.dp),
             ) {
                 Column {
                     Row(
@@ -8418,12 +9316,20 @@ private fun DesktopBentoDashboard(
                                     Spacer(Modifier.width(8.dp))
                                     Box(
                                         modifier = Modifier
+                                            .shadow(2.dp, RoundedCornerShape(6.dp))
                                             .clip(RoundedCornerShape(6.dp))
-                                            .background(Color(0xFFF59E0B).copy(alpha = 0.15f))
-                                            .border(0.5.dp, Color(0xFFF59E0B).copy(alpha = 0.40f), RoundedCornerShape(6.dp))
-                                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                                            .background(
+                                                Brush.verticalGradient(
+                                                    listOf(
+                                                        Color(0xFFFBBF24),
+                                                        Color(0xFFD97706),
+                                                    )
+                                                )
+                                            )
+                                            .border(0.5.dp, Color(0x60FFFFFF), RoundedCornerShape(6.dp))
+                                            .padding(horizontal = 7.dp, vertical = 2.dp),
                                     ) {
-                                        Text("PRO ✨", color = Color(0xFFF59E0B), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                        Text("PRO ✨", color = Color.Black, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
                                     }
                                 }
                             }
@@ -8440,9 +9346,17 @@ private fun DesktopBentoDashboard(
                             onClick = onOpenAccount,
                             modifier = Modifier
                                 .size(36.dp)
+                                .shadow(2.dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.5f))
                                 .clip(CircleShape)
-                                .background(Color(0xFF141418))
-                                .border(0.5.dp, Color(0x18FFFFFF), CircleShape),
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(
+                                            Color(0xFF242636),
+                                            Color(0xFF161722),
+                                        )
+                                    )
+                                )
+                                .border(0.75.dp, Color(0x28FFFFFF), CircleShape),
                         ) {
                             Icon(Icons.Default.Settings, contentDescription = "Edit Profile", tint = muted, modifier = Modifier.size(18.dp))
                         }
@@ -8450,14 +9364,32 @@ private fun DesktopBentoDashboard(
 
                     Spacer(Modifier.height(16.dp))
 
-                    // Stats Banner (Clean Dark Pill)
+                    // Stats Banner (Recessed Inset Well)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(Color(0xFF141418))
-                            .border(0.5.dp, Color(0x14FFFFFF), RoundedCornerShape(12.dp))
-                            .padding(vertical = 10.dp),
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(
+                                        Color(0xFF090A10),
+                                        Color(0xFF141520),
+                                    )
+                                )
+                            )
+                            .border(
+                                BorderStroke(
+                                    0.75.dp,
+                                    Brush.verticalGradient(
+                                        listOf(
+                                            Color(0xFF050508),
+                                            Color(0x22FFFFFF),
+                                        )
+                                    )
+                                ),
+                                RoundedCornerShape(14.dp),
+                            )
+                            .padding(vertical = 12.dp),
                         horizontalArrangement = Arrangement.SpaceEvenly,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -8479,7 +9411,7 @@ private fun DesktopBentoDashboard(
 
                     Spacer(Modifier.height(14.dp))
 
-                    // Action Buttons Row (Clean Dark Pills)
+                    // Action Buttons Row (Tactile Extruded Pills)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -8487,10 +9419,18 @@ private fun DesktopBentoDashboard(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .height(36.dp)
+                                .height(38.dp)
+                                .shadow(2.dp, RoundedCornerShape(999.dp), ambientColor = Color.Black.copy(alpha = 0.5f))
                                 .clip(RoundedCornerShape(999.dp))
-                                .background(Color(0xFF1E1E24))
-                                .border(0.5.dp, Color(0x2EFFFFFF), RoundedCornerShape(999.dp))
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(
+                                            Color(0xFF262838),
+                                            Color(0xFF191A25),
+                                        )
+                                    )
+                                )
+                                .border(0.75.dp, Color(0x38FFFFFF), RoundedCornerShape(999.dp))
                                 .clickable { onOpenAccount() },
                             contentAlignment = Alignment.Center,
                         ) {
@@ -8499,10 +9439,18 @@ private fun DesktopBentoDashboard(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .height(36.dp)
+                                .height(38.dp)
+                                .shadow(2.dp, RoundedCornerShape(999.dp), ambientColor = Color.Black.copy(alpha = 0.5f))
                                 .clip(RoundedCornerShape(999.dp))
-                                .background(Color(0xFF141418))
-                                .border(0.5.dp, Color(0x18FFFFFF), RoundedCornerShape(999.dp))
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(
+                                            Color(0xFF202230),
+                                            Color(0xFF14151E),
+                                        )
+                                    )
+                                )
+                                .border(0.75.dp, Color(0x22FFFFFF), RoundedCornerShape(999.dp))
                                 .clickable { onTabSelect(SettingsTab.Shop) },
                             contentAlignment = Alignment.Center,
                         ) {
@@ -8511,10 +9459,18 @@ private fun DesktopBentoDashboard(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .height(36.dp)
+                                .height(38.dp)
+                                .shadow(2.dp, RoundedCornerShape(999.dp), ambientColor = Color.Black.copy(alpha = 0.5f))
                                 .clip(RoundedCornerShape(999.dp))
-                                .background(Color(0xFF141418))
-                                .border(0.5.dp, Color(0x18FFFFFF), RoundedCornerShape(999.dp))
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(
+                                            Color(0xFF202230),
+                                            Color(0xFF14151E),
+                                        )
+                                    )
+                                )
+                                .border(0.75.dp, Color(0x22FFFFFF), RoundedCornerShape(999.dp))
                                 .clickable { onTabSelect(SettingsTab.Level) },
                             contentAlignment = Alignment.Center,
                         ) {

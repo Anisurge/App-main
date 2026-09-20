@@ -16,7 +16,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.Switch
+import androidx.compose.foundation.border
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -25,6 +25,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
@@ -38,6 +42,7 @@ import com.r3ap3redit.anisurgex.data.models.RowId
 import com.r3ap3redit.anisurgex.i18n.AppStrings
 import com.r3ap3redit.anisurgex.i18n.LocalAppStrings
 import com.r3ap3redit.anisurgex.theme.AppColors
+import com.r3ap3redit.anisurgex.screens.settings.SkeuoSwitch
 
 @Composable
 fun LayoutEditorRow(
@@ -58,7 +63,31 @@ fun LayoutEditorRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .background(AppColors.surfaceVariant, RoundedCornerShape(12.dp))
+            .shadow(
+                elevation = 4.dp,
+                shape = RoundedCornerShape(14.dp),
+                ambientColor = Color.Black.copy(alpha = 0.5f),
+                spotColor = Color.Black.copy(alpha = 0.65f),
+            )
+            .clip(RoundedCornerShape(14.dp))
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        Color(0xFF1B1C28),
+                        Color(0xFF13141D),
+                    ),
+                ),
+            )
+            .border(
+                1.dp,
+                Brush.verticalGradient(
+                    listOf(
+                        Color.White.copy(alpha = 0.14f),
+                        Color.White.copy(alpha = 0.03f),
+                    ),
+                ),
+                RoundedCornerShape(14.dp),
+            )
             .semantics {
                 stateDescription = "$title, ${index + 1} of $total, ${if (row.visible) strings.shownLabel else strings.hiddenLabel}"
             }
@@ -94,7 +123,11 @@ fun LayoutEditorRow(
             )
             Text(visibility, color = AppColors.textMuted, fontSize = 12.sp)
         }
-        Switch(checked = row.visible, onCheckedChange = onToggle)
+        SkeuoSwitch(
+            checked = row.visible,
+            onCheckedChange = onToggle,
+            activeColor = AppColors.accent,
+        )
         IconButton(
             onClick = onMoveUp,
             enabled = index > 0,

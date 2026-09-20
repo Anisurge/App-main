@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -67,6 +68,12 @@ fun BerriesSettingsTab(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
+                .shadow(
+                    elevation = 8.dp,
+                    shape = RoundedCornerShape(26.dp),
+                    ambientColor = Color.Black.copy(alpha = 0.4f),
+                    spotColor = Color.Black.copy(alpha = 0.6f),
+                )
                 .clip(RoundedCornerShape(26.dp))
                 .background(
                     Brush.horizontalGradient(
@@ -75,6 +82,16 @@ fun BerriesSettingsTab(
                             Color(0xFF84CC16),
                         )
                     )
+                )
+                .border(
+                    1.dp,
+                    Brush.verticalGradient(
+                        listOf(
+                            Color.White.copy(alpha = 0.45f),
+                            Color.White.copy(alpha = 0.05f),
+                        ),
+                    ),
+                    RoundedCornerShape(26.dp),
                 )
                 .padding(20.dp),
         ) {
@@ -156,8 +173,24 @@ fun BerriesSettingsTab(
             Box(
                 modifier = Modifier
                     .weight(1f)
+                    .shadow(
+                        elevation = 6.dp,
+                        shape = RoundedCornerShape(26.dp),
+                        ambientColor = Color.Black.copy(alpha = 0.35f),
+                        spotColor = Color.Black.copy(alpha = 0.5f),
+                    )
                     .clip(RoundedCornerShape(26.dp))
                     .background(Color(0xFF38BDF8))
+                    .border(
+                        1.dp,
+                        Brush.verticalGradient(
+                            listOf(
+                                Color.White.copy(alpha = 0.45f),
+                                Color.White.copy(alpha = 0.05f),
+                            ),
+                        ),
+                        RoundedCornerShape(26.dp),
+                    )
                     .padding(18.dp),
             ) {
                 Column {
@@ -208,8 +241,24 @@ fun BerriesSettingsTab(
             Box(
                 modifier = Modifier
                     .weight(1f)
+                    .shadow(
+                        elevation = 6.dp,
+                        shape = RoundedCornerShape(26.dp),
+                        ambientColor = Color.Black.copy(alpha = 0.35f),
+                        spotColor = Color.Black.copy(alpha = 0.5f),
+                    )
                     .clip(RoundedCornerShape(26.dp))
                     .background(Color(0xFFFACC15))
+                    .border(
+                        1.dp,
+                        Brush.verticalGradient(
+                            listOf(
+                                Color.White.copy(alpha = 0.45f),
+                                Color.White.copy(alpha = 0.05f),
+                            ),
+                        ),
+                        RoundedCornerShape(26.dp),
+                    )
                     .clickable(onClick = onBuyPremium)
                     .padding(18.dp),
             ) {
@@ -262,9 +311,31 @@ fun BerriesSettingsTab(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
+                .shadow(
+                    elevation = 6.dp,
+                    shape = RoundedCornerShape(26.dp),
+                    ambientColor = Color.Black.copy(alpha = 0.55f),
+                    spotColor = Color.Black.copy(alpha = 0.75f),
+                )
                 .clip(RoundedCornerShape(26.dp))
-                .background(cardBg)
-                .border(1.dp, cardBorder, RoundedCornerShape(26.dp))
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            Color(0xFF181926),
+                            Color(0xFF11121A),
+                        ),
+                    ),
+                )
+                .border(
+                    1.dp,
+                    Brush.verticalGradient(
+                        listOf(
+                            Color.White.copy(alpha = 0.16f),
+                            Color.White.copy(alpha = 0.03f),
+                        ),
+                    ),
+                    RoundedCornerShape(26.dp),
+                )
                 .padding(20.dp),
         ) {
             Column {

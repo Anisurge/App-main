@@ -32,8 +32,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.runtime.Composable
@@ -44,6 +42,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -511,9 +511,31 @@ private fun SurfaceCard(content: @Composable () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .shadow(
+                elevation = 6.dp,
+                shape = CardShape,
+                ambientColor = Color.Black.copy(alpha = 0.55f),
+                spotColor = Color.Black.copy(alpha = 0.75f),
+            )
             .clip(CardShape)
-            .background(AppColors.surface)
-            .border(1.dp, AppColors.border, CardShape)
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        Color(0xFF161722),
+                        Color(0xFF11121A),
+                    ),
+                ),
+            )
+            .border(
+                1.dp,
+                Brush.verticalGradient(
+                    listOf(
+                        Color.White.copy(alpha = 0.16f),
+                        Color.White.copy(alpha = 0.03f),
+                    ),
+                ),
+                CardShape,
+            )
             .padding(16.dp),
     ) {
         content()
@@ -534,9 +556,27 @@ private fun ToggleRow(
     ) {
         Box(
             modifier = Modifier
-                .size(36.dp)
+                .size(38.dp)
+                .shadow(2.dp, IconBadgeShape, ambientColor = Color.Black.copy(alpha = 0.45f))
                 .clip(IconBadgeShape)
-                .background(AppColors.accent.copy(alpha = if (AppColors.isDark) 0.22f else 0.14f)),
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            AppColors.accent.copy(alpha = 0.25f),
+                            Color(0xFF0F1017),
+                        ),
+                    ),
+                )
+                .border(
+                    1.dp,
+                    Brush.verticalGradient(
+                        listOf(
+                            AppColors.accent.copy(alpha = 0.45f),
+                            AppColors.accent.copy(alpha = 0.12f),
+                        ),
+                    ),
+                    IconBadgeShape,
+                ),
             contentAlignment = Alignment.Center,
         ) {
             Icon(icon, contentDescription = null, tint = AppColors.accent, modifier = Modifier.size(18.dp))
@@ -548,16 +588,10 @@ private fun ToggleRow(
             Text(subtitle, color = AppColors.textMuted, fontSize = 12.sp, lineHeight = 16.sp)
         }
         Spacer(Modifier.width(8.dp))
-        Switch(
+        SkeuoSwitch(
             checked = checked,
             onCheckedChange = onCheckedChange,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = AppColors.onAccent,
-                checkedTrackColor = AppColors.accent,
-                uncheckedThumbColor = AppColors.textMuted,
-                uncheckedTrackColor = AppColors.surfaceVariant,
-                uncheckedBorderColor = AppColors.border,
-            ),
+            activeColor = AppColors.accent,
         )
     }
 }

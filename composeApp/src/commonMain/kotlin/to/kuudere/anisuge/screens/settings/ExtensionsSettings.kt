@@ -70,8 +70,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -1642,10 +1640,10 @@ private fun SortFilterDialog(
                 }
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Switch(
+                    SkeuoSwitch(
                         checked = selectedNsfw,
                         onCheckedChange = { selectedNsfw = it },
-                        colors = SwitchDefaults.colors(checkedTrackColor = AppColors.accent),
+                        activeColor = AppColors.accent,
                     )
                     Spacer(Modifier.width(8.dp))
                     Text("Show 18+ only", fontSize = 13.sp)

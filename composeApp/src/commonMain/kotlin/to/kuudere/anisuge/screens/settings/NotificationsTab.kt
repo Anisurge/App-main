@@ -422,17 +422,10 @@ private fun NotificationSwitch(
     enabled: Boolean,
     onCheckedChange: (Boolean) -> Unit,
 ) {
-    Switch(
+    SkeuoSwitch(
         checked = checked,
         enabled = enabled,
         onCheckedChange = onCheckedChange,
-        colors = SwitchDefaults.colors(
-            checkedTrackColor = MizukiPlayerTokens.Amber,
-            checkedThumbColor = Color.Black,
-            uncheckedTrackColor = Color.White.copy(alpha = 0.16f),
-            uncheckedThumbColor = Color.White,
-            disabledCheckedTrackColor = MizukiPlayerTokens.Amber.copy(alpha = 0.28f),
-            disabledUncheckedTrackColor = Color.White.copy(alpha = 0.06f),
-        ),
+        activeColor = MizukiPlayerTokens.Amber,
     )
 }
