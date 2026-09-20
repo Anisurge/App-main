@@ -1,5 +1,7 @@
 package com.r3ap3redit.anisurgex.screens.settings
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -14,6 +16,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.CheckCircle
@@ -349,7 +353,15 @@ private fun NotificationGlassPanel(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .mizukiGlass(NotificationPanelShape)
+            .shadow(
+                elevation = 12.dp,
+                shape = NotificationPanelShape,
+                ambientColor = Color.Black.copy(alpha = 0.50f),
+                spotColor = Color.Black.copy(alpha = 0.75f),
+            )
+            .clip(NotificationPanelShape)
+            .background(DockFrostCardBrush)
+            .border(1.dp, DockFrostBorderBrush, NotificationPanelShape)
             .padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
@@ -374,11 +386,16 @@ private fun NotificationFeatureRow(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(title, color = Color.White, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.width(8.dp))
-                Box(Modifier.size(7.dp).mizukiGlass(CircleShape, selected = active))
+                Box(
+                    Modifier
+                        .size(7.dp)
+                        .clip(CircleShape)
+                        .background(if (active) Color(0xFFFFD54F) else Color.White.copy(alpha = 0.20f))
+                )
             }
             Text(
                 subtitle,
-                color = MizukiPlayerTokens.TextSecondary,
+                color = Color.White.copy(alpha = 0.65f),
                 style = MaterialTheme.typography.bodySmall,
             )
         }
@@ -388,13 +405,21 @@ private fun NotificationFeatureRow(
 @Composable
 private fun NotificationIconTile(icon: ImageVector, selected: Boolean) {
     Box(
-        modifier = Modifier.size(40.dp).mizukiGlass(RoundedCornerShape(13.dp), selected),
+        modifier = Modifier
+            .size(40.dp)
+            .clip(RoundedCornerShape(13.dp))
+            .background(Color.White.copy(alpha = 0.12f))
+            .border(
+                1.dp,
+                if (selected) Color(0xFFFFD54F).copy(alpha = 0.65f) else Color.White.copy(alpha = 0.18f),
+                RoundedCornerShape(13.dp)
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             icon,
             contentDescription = null,
-            tint = if (selected) MizukiPlayerTokens.Amber else Color.White,
+            tint = if (selected) Color(0xFFFFD54F) else Color.White,
             modifier = Modifier.size(19.dp),
         )
     }
@@ -404,12 +429,14 @@ private fun NotificationIconTile(icon: ImageVector, selected: Boolean) {
 private fun NotificationStatusPill(active: Boolean) {
     Box(
         modifier = Modifier
-            .mizukiGlass(RoundedCornerShape(50), selected = active)
+            .clip(RoundedCornerShape(50))
+            .background(if (active) Color.White else Color.White.copy(alpha = 0.12f))
+            .border(1.dp, if (active) Color.White else Color.White.copy(alpha = 0.18f), RoundedCornerShape(50))
             .padding(horizontal = 11.dp, vertical = 6.dp),
     ) {
         Text(
             if (active) "ON" else "OFF",
-            color = if (active) MizukiPlayerTokens.AmberSoft else MizukiPlayerTokens.TextSecondary,
+            color = if (active) Color(0xFF0F1017) else Color.White.copy(alpha = 0.65f),
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Bold,
         )

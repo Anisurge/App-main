@@ -309,6 +309,44 @@ private fun settingsNavSubtitle(tab: SettingsTab): String = when (tab) {
     is SettingsTab.Connect -> "Linked accounts"
 }
 
+// ── Dock Frost Design System Tokens (iOS Liquid Glass) ────────────────────────
+internal val DockFrostCardBrush = Brush.verticalGradient(
+    listOf(
+        Color(0xD9222636), // Luminous frosted liquid obsidian top (matches dock capsule)
+        Color(0xEB1A1D2A), // Translucent mid frost
+        Color(0xF212141F), // Deep rich glass base
+    )
+)
+
+internal val DockFrostCardHoverBrush = Brush.verticalGradient(
+    listOf(
+        Color(0xE62C3044),
+        Color(0xF0222636),
+        Color(0xF8181A28),
+    )
+)
+
+internal val DockFrostBorderBrush = Brush.verticalGradient(
+    listOf(
+        Color.White.copy(alpha = 0.32f), // Crisp top specular light rim (iOS glass highlight)
+        Color.White.copy(alpha = 0.12f),
+        Color.White.copy(alpha = 0.05f),
+        Color.White.copy(alpha = 0.22f), // Bottom bounce light rim
+    )
+)
+
+internal val DockFrostHoverBorderBrush = Brush.verticalGradient(
+    listOf(
+        Color.White.copy(alpha = 0.45f),
+        Color.White.copy(alpha = 0.20f),
+        Color.White.copy(alpha = 0.08f),
+        Color.White.copy(alpha = 0.30f),
+    )
+)
+
+internal val DockFrostWellBg = Color.White.copy(alpha = 0.12f)
+internal val DockFrostWellBorder = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f))
+
 /**
  * Redesigned page header: large colored icon tile + title stack.
  * Visually distinct from the old plain text titles.
@@ -341,14 +379,14 @@ internal fun SettingsPageHeader(
                     onClick = onBack,
                     modifier = Modifier
                         .size(40.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(SETTINGS_GROUP)
-                        .border(0.5.dp, SETTINGS_GROUP_BORDER, RoundedCornerShape(12.dp)),
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.12f))
+                        .border(1.dp, Color.White.copy(alpha = 0.20f), CircleShape),
                 ) {
                     Icon(
                         Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = "Back",
-                        tint = TEXT,
+                        tint = Color.White,
                         modifier = Modifier.size(18.dp),
                     )
                 }
@@ -359,11 +397,26 @@ internal fun SettingsPageHeader(
                         .size(44.dp)
                         .clip(RoundedCornerShape(14.dp))
                         .background(
-                            Brush.linearGradient(
-                                listOf(tint.copy(alpha = 0.35f), tint.copy(alpha = 0.12f)),
+                            Brush.verticalGradient(
+                                listOf(
+                                    Color.White.copy(alpha = 0.14f),
+                                    Color.White.copy(alpha = 0.08f),
+                                ),
                             ),
                         )
-                        .border(0.5.dp, tint.copy(alpha = 0.35f), RoundedCornerShape(14.dp)),
+                        .border(
+                            BorderStroke(
+                                1.dp,
+                                Brush.verticalGradient(
+                                    listOf(
+                                        tint.copy(alpha = 0.60f),
+                                        Color.White.copy(alpha = 0.25f),
+                                        tint.copy(alpha = 0.35f),
+                                    )
+                                )
+                            ),
+                            RoundedCornerShape(14.dp),
+                        ),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(icon, null, tint = tint, modifier = Modifier.size(22.dp))
@@ -393,9 +446,9 @@ internal fun SettingsPageHeader(
 }
 
 /**
- * Skeuomorphic x Neumorphic Segment Control:
- * - Recessed dark trough (#0A0B11) with inset border
- * - Extruded tactile 3D active pill with drop shadow and specular rim
+ * Dock Frost Liquid Glass Segment Control:
+ * - Frosted obsidian capsule trough with specular rim
+ * - High-contrast tactile active segment with specular white reflection
  */
 @Composable
 internal fun SettingsSegmentControl(
@@ -405,35 +458,26 @@ internal fun SettingsSegmentControl(
     modifier: Modifier = Modifier,
     activeColor: Color = AppColors.accent,
 ) {
-    val troughShape = RoundedCornerShape(12.dp)
-    val segmentShape = RoundedCornerShape(10.dp)
+    val troughShape = RoundedCornerShape(14.dp)
+    val segmentShape = RoundedCornerShape(11.dp)
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 42.dp)
-            .height(42.dp)
-            .clip(troughShape)
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        Color(0xFF090A10),
-                        Color(0xFF141520),
-                    )
-                )
+            .heightIn(min = 44.dp)
+            .height(44.dp)
+            .shadow(
+                elevation = 12.dp,
+                shape = troughShape,
+                ambientColor = Color.Black.copy(alpha = 0.40f),
+                spotColor = Color.Black.copy(alpha = 0.60f),
             )
+            .clip(troughShape)
+            .background(DockFrostCardBrush)
             .border(
-                BorderStroke(
-                    0.75.dp,
-                    Brush.verticalGradient(
-                        listOf(
-                            Color(0xFF050508),
-                            Color(0x22FFFFFF),
-                        )
-                    )
-                ),
+                BorderStroke(1.dp, DockFrostBorderBrush),
                 troughShape,
             )
-            .padding(3.5.dp),
+            .padding(4.dp),
     ) {
         options.forEach { (key, label) ->
             val selected = key == selectedKey
@@ -445,34 +489,32 @@ internal fun SettingsSegmentControl(
                         if (selected) {
                             Modifier
                                 .shadow(
-                                    elevation = 3.dp,
+                                    elevation = 6.dp,
                                     shape = segmentShape,
-                                    ambientColor = Color.Black.copy(alpha = 0.6f),
-                                    spotColor = Color.Black.copy(alpha = 0.7f)
+                                    ambientColor = Color.Black.copy(alpha = 0.4f),
+                                    spotColor = Color.White.copy(alpha = 0.35f)
                                 )
                                 .clip(segmentShape)
                                 .background(
                                     Brush.verticalGradient(
                                         listOf(
-                                            Color(0xFF2A2C3C),
-                                            Color(0xFF1B1C28),
+                                            Color(0xFFFFFFFF),
+                                            Color(0xFFE8EAEE),
                                         )
                                     )
                                 )
                                 .border(
-                                    BorderStroke(
-                                        0.75.dp,
-                                        Brush.verticalGradient(
-                                            listOf(
-                                                Color(0x55FFFFFF),
-                                                Color(0x10FFFFFF),
-                                            )
-                                        )
-                                    ),
+                                    BorderStroke(1.dp, Color.White),
                                     segmentShape,
                                 )
                         } else {
-                            Modifier.clip(segmentShape).background(Color.Transparent)
+                            Modifier
+                                .clip(segmentShape)
+                                .background(Color.White.copy(alpha = 0.08f))
+                                .border(
+                                    BorderStroke(0.5.dp, Color.White.copy(alpha = 0.12f)),
+                                    segmentShape,
+                                )
                         }
                     )
                     .clickable { onSelect(key) },
@@ -480,9 +522,9 @@ internal fun SettingsSegmentControl(
             ) {
                 Text(
                     label,
-                    color = if (selected) Color.White else MUTED,
+                    color = if (selected) Color(0xFF0F1017) else Color.White.copy(alpha = 0.85f),
                     fontSize = 13.sp,
-                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                    fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
                     textAlign = TextAlign.Center,
                     maxLines = 1,
                 )
@@ -505,13 +547,13 @@ internal fun SettingsIconBadge(
     Box(
         modifier = modifier
             .size(size)
-            .shadow(2.dp, shape, ambientColor = Color.Black.copy(alpha = 0.4f), spotColor = Color.Black.copy(alpha = 0.5f))
+            .shadow(4.dp, shape, ambientColor = Color.Black.copy(alpha = 0.35f), spotColor = Color.Black.copy(alpha = 0.5f))
             .clip(shape)
             .background(
                 Brush.verticalGradient(
                     listOf(
-                        Color(0xEB141726),
-                        Color(0xF8080910),
+                        Color.White.copy(alpha = 0.14f),
+                        Color.White.copy(alpha = 0.07f),
                     )
                 )
             )
@@ -520,8 +562,9 @@ internal fun SettingsIconBadge(
                     1.dp,
                     Brush.verticalGradient(
                         listOf(
-                            color.copy(alpha = 0.70f),
-                            Color.White.copy(alpha = 0.10f),
+                            color.copy(alpha = 0.75f),
+                            Color.White.copy(alpha = 0.25f),
+                            color.copy(alpha = 0.35f),
                         )
                     )
                 ),
@@ -935,23 +978,17 @@ fun SettingsScreen(
                                 val userCoins = uiState.userProfile?.coins ?: 0
                                 Row(
                                     modifier = Modifier
-                                        .shadow(6.dp, CircleShape, spotColor = Color.Black.copy(alpha = 0.5f))
+                                        .shadow(8.dp, CircleShape, spotColor = Color.Black.copy(alpha = 0.5f))
                                         .clip(CircleShape)
-                                        .background(
-                                            Brush.verticalGradient(
-                                                listOf(
-                                                    Color(0xEB141726),
-                                                    Color(0xF8080910),
-                                                )
-                                            )
-                                        )
+                                        .background(DockFrostCardBrush)
                                         .border(
                                             BorderStroke(
                                                 1.dp,
                                                 Brush.verticalGradient(
                                                     listOf(
-                                                        Color(0xFFFBBF24).copy(alpha = 0.70f),
-                                                        Color(0xFFF59E0B).copy(alpha = 0.25f),
+                                                        Color(0xFFFBBF24).copy(alpha = 0.75f),
+                                                        Color.White.copy(alpha = 0.20f),
+                                                        Color(0xFFF59E0B).copy(alpha = 0.35f),
                                                     )
                                                 )
                                             ),
@@ -962,7 +999,7 @@ fun SettingsScreen(
                                             viewModel.onTabSelected(SettingsTab.Berries)
                                             viewModel.closeProfileAccount()
                                         }
-                                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                                        .padding(horizontal = 13.dp, vertical = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                                 ) {
@@ -979,14 +1016,14 @@ fun SettingsScreen(
                                 if (uiState.userProfile?.isPremium == true) {
                                     Box(
                                         modifier = Modifier
-                                            .shadow(4.dp, CircleShape)
+                                            .shadow(6.dp, CircleShape)
                                             .clip(CircleShape)
                                             .background(
                                                 Brush.verticalGradient(
                                                     listOf(Color(0xFFFBBF24), Color(0xFFD97706))
                                                 )
                                             )
-                                            .border(0.75.dp, Color.White.copy(alpha = 0.60f), CircleShape)
+                                            .border(1.dp, Color.White.copy(alpha = 0.70f), CircleShape)
                                             .padding(horizontal = 10.dp, vertical = 6.dp),
                                         contentAlignment = Alignment.Center,
                                     ) {
@@ -997,27 +1034,13 @@ fun SettingsScreen(
                                 // Search Pill
                                 Row(
                                     modifier = Modifier
-                                        .shadow(6.dp, CircleShape, spotColor = Color.Black.copy(alpha = 0.5f))
+                                        .shadow(8.dp, CircleShape, spotColor = Color.Black.copy(alpha = 0.5f))
                                         .clip(CircleShape)
-                                        .background(
-                                            Brush.verticalGradient(
-                                                listOf(
-                                                    Color(0xEB141726),
-                                                    Color(0xF8080910),
-                                                )
-                                            )
-                                        )
+                                        .background(DockFrostCardBrush)
                                         .border(
                                             BorderStroke(
                                                 1.dp,
-                                                Brush.verticalGradient(
-                                                    listOf(
-                                                        Color.White.copy(alpha = 0.24f),
-                                                        Color.White.copy(alpha = 0.08f),
-                                                        Color.White.copy(alpha = 0.03f),
-                                                        Color.White.copy(alpha = 0.14f),
-                                                    )
-                                                )
+                                                DockFrostBorderBrush,
                                             ),
                                             CircleShape
                                         )
@@ -1029,12 +1052,12 @@ fun SettingsScreen(
                                     Icon(
                                         Icons.Default.Search,
                                         contentDescription = "Search",
-                                        tint = Color.White.copy(alpha = 0.65f),
+                                        tint = Color.White.copy(alpha = 0.75f),
                                         modifier = Modifier.size(15.dp),
                                     )
                                     Text(
                                         "Search…",
-                                        color = Color.White.copy(alpha = 0.65f),
+                                        color = Color.White.copy(alpha = 0.75f),
                                         fontSize = 12.5.sp,
                                         fontWeight = FontWeight.Medium,
                                     )
@@ -2259,28 +2282,16 @@ private fun MobileSettingsCardGroup(
         modifier = modifier
             .fillMaxWidth()
             .shadow(
-                elevation = 6.dp,
+                elevation = 8.dp,
                 shape = RoundedCornerShape(20.dp),
                 ambientColor = Color.Black.copy(alpha = 0.55f),
                 spotColor = Color.Black.copy(alpha = 0.75f),
             )
             .clip(RoundedCornerShape(20.dp))
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        Color(0xFF161722),
-                        Color(0xFF11121A),
-                    ),
-                ),
-            )
+            .background(DockFrostCardBrush)
             .border(
                 1.dp,
-                Brush.verticalGradient(
-                    listOf(
-                        Color.White.copy(alpha = 0.16f),
-                        Color.White.copy(alpha = 0.03f),
-                    ),
-                ),
+                DockFrostBorderBrush,
                 RoundedCornerShape(20.dp),
             ),
     ) {
@@ -2294,26 +2305,19 @@ private fun MobileSettingsCardGroup(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(36.dp)
-                        .shadow(2.dp, RoundedCornerShape(10.dp), ambientColor = Color.Black.copy(alpha = 0.45f))
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(
-                                    item.iconColor.copy(alpha = 0.22f),
-                                    Color(0xFF0F1017),
-                                ),
-                            ),
-                        )
+                        .size(38.dp)
+                        .shadow(2.dp, RoundedCornerShape(12.dp), ambientColor = Color.Black.copy(alpha = 0.45f))
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color.White.copy(alpha = 0.12f))
                         .border(
                             1.dp,
                             Brush.verticalGradient(
                                 listOf(
-                                    item.iconColor.copy(alpha = 0.45f),
-                                    item.iconColor.copy(alpha = 0.12f),
+                                    item.iconColor.copy(alpha = 0.55f),
+                                    Color.White.copy(alpha = 0.16f),
                                 ),
                             ),
-                            RoundedCornerShape(10.dp),
+                            RoundedCornerShape(12.dp),
                         ),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -2355,12 +2359,21 @@ private fun MobileSettingsCardGroup(
                     }
                 }
 
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                    contentDescription = null,
-                    tint = MUTED.copy(alpha = 0.7f),
-                    modifier = Modifier.size(18.dp),
-                )
+                Box(
+                    modifier = Modifier
+                        .size(24.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.08f))
+                        .border(1.dp, Color.White.copy(alpha = 0.12f), CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = Color.White.copy(alpha = 0.7f),
+                        modifier = Modifier.size(15.dp),
+                    )
+                }
             }
 
             if (index < items.lastIndex) {
@@ -2372,7 +2385,7 @@ private fun MobileSettingsCardGroup(
     }
 }
 
-// ── iOS Bento Grid Widgets (Inspired by iOS Widget Grid UI) ────────────────
+// ── iOS Bento Grid Widgets (Inspired by iOS Widget Grid UI with Dock Frost Styling) ──
 @Composable
 private fun IosSettingsBentoGrid(
     uiState: SettingsUiState,
@@ -2380,7 +2393,6 @@ private fun IosSettingsBentoGrid(
     modifier: Modifier = Modifier,
 ) {
     val user = uiState.userProfile
-    val isDark = AppColors.isDark
     val shopAccent = Color(0xFF8B5CF6)
     val berriesAccent = Color(0xFFF59E0B)
     val playbackAccent = Color(0xFF3B82F6)
@@ -2395,26 +2407,21 @@ private fun IosSettingsBentoGrid(
                 .weight(1f)
                 .height(216.dp)
                 .shadow(
-                    elevation = 7.dp,
+                    elevation = 10.dp,
                     shape = RoundedCornerShape(24.dp),
                     ambientColor = Color.Black.copy(alpha = 0.55f),
                     spotColor = Color.Black.copy(alpha = 0.75f),
                 )
                 .clip(RoundedCornerShape(24.dp))
-                .background(
-                    Brush.verticalGradient(
-                        listOf(
-                            shopAccent.copy(alpha = if (isDark) 0.22f else 0.12f),
-                            Color(0xFF13141D),
-                        ),
-                    ),
-                )
+                .background(DockFrostCardBrush)
                 .border(
                     1.dp,
                     Brush.verticalGradient(
                         listOf(
-                            shopAccent.copy(alpha = 0.55f),
-                            Color.White.copy(alpha = 0.05f),
+                            shopAccent.copy(alpha = 0.65f),
+                            Color.White.copy(alpha = 0.22f),
+                            Color.White.copy(alpha = 0.06f),
+                            Color.White.copy(alpha = 0.20f),
                         ),
                     ),
                     RoundedCornerShape(24.dp),
@@ -2436,20 +2443,13 @@ private fun IosSettingsBentoGrid(
                             .size(38.dp)
                             .shadow(2.dp, RoundedCornerShape(12.dp), ambientColor = Color.Black.copy(alpha = 0.45f))
                             .clip(RoundedCornerShape(12.dp))
-                            .background(
-                                Brush.verticalGradient(
-                                    listOf(
-                                        shopAccent.copy(alpha = 0.35f),
-                                        Color(0xFF0F1017),
-                                    ),
-                                ),
-                            )
+                            .background(Color.White.copy(alpha = 0.12f))
                             .border(
                                 1.dp,
                                 Brush.verticalGradient(
                                     listOf(
-                                        shopAccent.copy(alpha = 0.6f),
-                                        shopAccent.copy(alpha = 0.15f),
+                                        shopAccent.copy(alpha = 0.65f),
+                                        Color.White.copy(alpha = 0.18f),
                                     ),
                                 ),
                                 RoundedCornerShape(12.dp),
@@ -2469,22 +2469,10 @@ private fun IosSettingsBentoGrid(
                             .size(28.dp)
                             .shadow(2.dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.45f))
                             .clip(CircleShape)
-                            .background(
-                                Brush.verticalGradient(
-                                    listOf(
-                                        Color(0xEB141726),
-                                        Color(0xF8080910),
-                                    ),
-                                ),
-                            )
+                            .background(Color.White.copy(alpha = 0.12f))
                             .border(
                                 1.dp,
-                                Brush.verticalGradient(
-                                    listOf(
-                                        Color.White.copy(alpha = 0.24f),
-                                        Color.White.copy(alpha = 0.06f),
-                                    ),
-                                ),
+                                Color.White.copy(alpha = 0.18f),
                                 CircleShape,
                             ),
                         contentAlignment = Alignment.Center,
@@ -2492,7 +2480,7 @@ private fun IosSettingsBentoGrid(
                         Icon(
                             Icons.AutoMirrored.Filled.KeyboardArrowRight,
                             contentDescription = null,
-                            tint = AppColors.textMuted,
+                            tint = Color.White.copy(alpha = 0.85f),
                             modifier = Modifier.size(16.dp),
                         )
                     }
@@ -2501,7 +2489,7 @@ private fun IosSettingsBentoGrid(
                 Column {
                     Text(
                         "Store &\nCosmetics",
-                        color = AppColors.text,
+                        color = Color.White,
                         fontSize = 17.sp,
                         fontWeight = FontWeight.ExtraBold,
                         lineHeight = 21.sp,
@@ -2509,7 +2497,7 @@ private fun IosSettingsBentoGrid(
                     )
                     Text(
                         "Frames & Stickers",
-                        color = AppColors.textMuted,
+                        color = Color.White.copy(alpha = 0.65f),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Medium,
                         modifier = Modifier.padding(top = 3.dp),
@@ -2531,26 +2519,21 @@ private fun IosSettingsBentoGrid(
                     .fillMaxWidth()
                     .weight(1f)
                     .shadow(
-                        elevation = 6.dp,
+                        elevation = 8.dp,
                         shape = RoundedCornerShape(20.dp),
                         ambientColor = Color.Black.copy(alpha = 0.5f),
                         spotColor = Color.Black.copy(alpha = 0.7f),
                     )
                     .clip(RoundedCornerShape(20.dp))
-                    .background(
-                        Brush.horizontalGradient(
-                            listOf(
-                                berriesAccent.copy(alpha = if (isDark) 0.20f else 0.10f),
-                                Color(0xFF13141D),
-                            ),
-                        ),
-                    )
+                    .background(DockFrostCardBrush)
                     .border(
                         1.dp,
                         Brush.verticalGradient(
                             listOf(
-                                berriesAccent.copy(alpha = 0.5f),
-                                Color.White.copy(alpha = 0.05f),
+                                berriesAccent.copy(alpha = 0.65f),
+                                Color.White.copy(alpha = 0.22f),
+                                Color.White.copy(alpha = 0.06f),
+                                Color.White.copy(alpha = 0.20f),
                             ),
                         ),
                         RoundedCornerShape(20.dp),
@@ -2572,20 +2555,13 @@ private fun IosSettingsBentoGrid(
                                 .size(28.dp)
                                 .shadow(2.dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.45f))
                                 .clip(CircleShape)
-                                .background(
-                                    Brush.verticalGradient(
-                                        listOf(
-                                            berriesAccent.copy(alpha = 0.35f),
-                                            Color(0xFF0F1017),
-                                        ),
-                                    ),
-                                )
+                                .background(Color.White.copy(alpha = 0.12f))
                                 .border(
                                     1.dp,
                                     Brush.verticalGradient(
                                         listOf(
-                                            berriesAccent.copy(alpha = 0.6f),
-                                            berriesAccent.copy(alpha = 0.15f),
+                                            berriesAccent.copy(alpha = 0.65f),
+                                            Color.White.copy(alpha = 0.18f),
                                         ),
                                     ),
                                     CircleShape,
@@ -2600,18 +2576,27 @@ private fun IosSettingsBentoGrid(
                             )
                         }
 
-                        Icon(
-                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            contentDescription = null,
-                            tint = AppColors.textMuted,
-                            modifier = Modifier.size(16.dp),
-                        )
+                        Box(
+                            modifier = Modifier
+                                .size(24.dp)
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.12f))
+                                .border(1.dp, Color.White.copy(alpha = 0.18f), CircleShape),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                contentDescription = null,
+                                tint = Color.White.copy(alpha = 0.85f),
+                                modifier = Modifier.size(15.dp),
+                            )
+                        }
                     }
 
                     Column {
                         Text(
                             "Berries & Rewards",
-                            color = AppColors.text,
+                            color = Color.White,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
@@ -2636,26 +2621,21 @@ private fun IosSettingsBentoGrid(
                     .fillMaxWidth()
                     .weight(1f)
                     .shadow(
-                        elevation = 6.dp,
+                        elevation = 8.dp,
                         shape = RoundedCornerShape(20.dp),
                         ambientColor = Color.Black.copy(alpha = 0.5f),
                         spotColor = Color.Black.copy(alpha = 0.7f),
                     )
                     .clip(RoundedCornerShape(20.dp))
-                    .background(
-                        Brush.horizontalGradient(
-                            listOf(
-                                playbackAccent.copy(alpha = if (isDark) 0.20f else 0.10f),
-                                Color(0xFF13141D),
-                            ),
-                        ),
-                    )
+                    .background(DockFrostCardBrush)
                     .border(
                         1.dp,
                         Brush.verticalGradient(
                             listOf(
-                                playbackAccent.copy(alpha = 0.5f),
-                                Color.White.copy(alpha = 0.05f),
+                                playbackAccent.copy(alpha = 0.65f),
+                                Color.White.copy(alpha = 0.22f),
+                                Color.White.copy(alpha = 0.06f),
+                                Color.White.copy(alpha = 0.20f),
                             ),
                         ),
                         RoundedCornerShape(20.dp),
@@ -2677,20 +2657,13 @@ private fun IosSettingsBentoGrid(
                                 .size(28.dp)
                                 .shadow(2.dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.45f))
                                 .clip(CircleShape)
-                                .background(
-                                    Brush.verticalGradient(
-                                        listOf(
-                                            playbackAccent.copy(alpha = 0.35f),
-                                            Color(0xFF0F1017),
-                                        ),
-                                    ),
-                                )
+                                .background(Color.White.copy(alpha = 0.12f))
                                 .border(
                                     1.dp,
                                     Brush.verticalGradient(
                                         listOf(
-                                            playbackAccent.copy(alpha = 0.6f),
-                                            playbackAccent.copy(alpha = 0.15f),
+                                            playbackAccent.copy(alpha = 0.65f),
+                                            Color.White.copy(alpha = 0.18f),
                                         ),
                                     ),
                                     CircleShape,
@@ -2705,18 +2678,27 @@ private fun IosSettingsBentoGrid(
                             )
                         }
 
-                        Icon(
-                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            contentDescription = null,
-                            tint = AppColors.textMuted,
-                            modifier = Modifier.size(16.dp),
-                        )
+                        Box(
+                            modifier = Modifier
+                                .size(24.dp)
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.12f))
+                                .border(1.dp, Color.White.copy(alpha = 0.18f), CircleShape),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                contentDescription = null,
+                                tint = Color.White.copy(alpha = 0.85f),
+                                modifier = Modifier.size(15.dp),
+                            )
+                        }
                     }
 
                     Column {
                         Text(
                             "Playback & Audio",
-                            color = AppColors.text,
+                            color = Color.White,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
@@ -5617,9 +5599,9 @@ internal fun SkeuoSwitch(
 
 /**
  * Liquid Glass Tactile Slider (Desktop Dock UI/UX):
- * - Obsidian liquid glass trench with specular hairline border
- * - Glowing vibrant neon amber liquid fill
- * - Smooth liquid glass circular disc thumb with amber core
+ * - Built on Compose's standard Slider for 100% reliable mouse drag, track-tap, and keyboard control on Desktop & Mobile
+ * - Pure white circular thumb (matches the dock active slot) with drop shadow
+ * - Vibrant active track with translucent frosted obsidian inactive track
  */
 @Composable
 internal fun SkeuoSlider(
@@ -5630,123 +5612,23 @@ internal fun SkeuoSlider(
     activeColor: Color = Color(0xFFF59E0B),
     enabled: Boolean = true,
 ) {
-    val rangeSpan = (valueRange.endInclusive - valueRange.start).coerceAtLeast(0.001f)
-    val fraction = ((value - valueRange.start) / rangeSpan).coerceIn(0f, 1f)
-
-    BoxWithConstraints(
+    Slider(
+        value = value.coerceIn(valueRange.start, valueRange.endInclusive),
+        onValueChange = onValueChange,
+        valueRange = valueRange,
+        enabled = enabled,
         modifier = modifier
             .fillMaxWidth()
             .height(36.dp),
-        contentAlignment = Alignment.CenterStart,
-    ) {
-        val totalWidth = maxWidth
-        val thumbSize = 22.dp
-        val trackHeight = 8.dp
-        val density = LocalDensity.current
-        val maxPx = with(density) { (totalWidth - thumbSize).toPx() }
-        val thumbOffsetDp = (totalWidth - thumbSize) * fraction
-
-        val trackShape = CircleShape
-
-        // Liquid Glass Trench Track
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(trackHeight)
-                .clip(trackShape)
-                .background(
-                    Brush.verticalGradient(
-                        listOf(
-                            Color(0xEB141726),
-                            Color(0xF8080910),
-                        )
-                    )
-                )
-                .border(
-                    BorderStroke(
-                        1.dp,
-                        Brush.verticalGradient(
-                            listOf(
-                                Color.White.copy(alpha = 0.22f),
-                                Color.White.copy(alpha = 0.06f),
-                            )
-                        )
-                    ),
-                    trackShape,
-                )
-                .pointerInput(enabled, rangeSpan) {
-                    if (!enabled) return@pointerInput
-                    detectTapGestures { offset ->
-                        val tapFraction = (offset.x / size.width).coerceIn(0f, 1f)
-                        val newValue = valueRange.start + (tapFraction * rangeSpan)
-                        onValueChange(newValue)
-                    }
-                },
-        ) {
-            // Radiant amber liquid fill
-            if (fraction > 0f) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(fraction)
-                        .fillMaxHeight()
-                        .clip(trackShape)
-                        .background(
-                            Brush.horizontalGradient(
-                                listOf(
-                                    Color(0xFFFBBF24),
-                                    Color(0xFFF59E0B),
-                                )
-                            )
-                        )
-                )
-            }
-        }
-
-        // Liquid Glass Thumb
-        Box(
-            modifier = Modifier
-                .offset(x = thumbOffsetDp)
-                .size(thumbSize)
-                .shadow(
-                    elevation = 6.dp,
-                    shape = CircleShape,
-                    ambientColor = Color.Black.copy(alpha = 0.5f),
-                    spotColor = Color(0xFFF59E0B).copy(alpha = 0.6f),
-                )
-                .clip(CircleShape)
-                .background(
-                    Brush.verticalGradient(
-                        listOf(
-                            Color(0xFFFFFFFF),
-                            Color(0xFFE2E8F0),
-                        )
-                    )
-                )
-                .border(
-                    BorderStroke(1.dp, Color.White),
-                    CircleShape,
-                )
-                .pointerInput(enabled, rangeSpan, maxPx) {
-                    if (!enabled) return@pointerInput
-                    detectDragGestures { change, dragAmount ->
-                        change.consume()
-                        val currentPx = maxPx * fraction
-                        val newPx = (currentPx + dragAmount.x).coerceIn(0f, maxPx)
-                        val newFraction = if (maxPx > 0f) newPx / maxPx else 0f
-                        val newValue = valueRange.start + (newFraction * rangeSpan)
-                        onValueChange(newValue)
-                    }
-                },
-            contentAlignment = Alignment.Center,
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(6.dp)
-                    .clip(CircleShape)
-                    .background(Color(0xFFF59E0B))
-            )
-        }
-    }
+        colors = SliderDefaults.colors(
+            thumbColor = Color.White,
+            activeTrackColor = activeColor,
+            inactiveTrackColor = Color.White.copy(alpha = 0.16f),
+            disabledThumbColor = Color.White.copy(alpha = 0.35f),
+            disabledActiveTrackColor = activeColor.copy(alpha = 0.35f),
+            disabledInactiveTrackColor = Color.White.copy(alpha = 0.08f),
+        ),
+    )
 }
 
 /**
@@ -5800,8 +5682,8 @@ internal fun SkeuoPresetChip(
                 } else {
                     Brush.verticalGradient(
                         listOf(
-                            Color(0xEB141726),
-                            Color(0xF8080910),
+                            Color.White.copy(alpha = 0.12f),
+                            Color.White.copy(alpha = 0.06f),
                         )
                     )
                 }
@@ -5818,14 +5700,9 @@ internal fun SkeuoPresetChip(
                             )
                         )
                     } else if (isHovered) {
-                        BorderStroke(1.dp, Color.White.copy(alpha = 0.30f)).brush
+                        BorderStroke(1.dp, Color.White.copy(alpha = 0.35f)).brush
                     } else {
-                        Brush.verticalGradient(
-                            listOf(
-                                Color.White.copy(alpha = 0.22f),
-                                Color.White.copy(alpha = 0.06f),
-                            )
-                        )
+                        BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)).brush
                     }
                 ),
                 chipShape,
@@ -5837,7 +5714,7 @@ internal fun SkeuoPresetChip(
     ) {
         Text(
             text = label,
-            color = if (active) Color.Black else if (isHovered) Color.White else AppColors.textMuted,
+            color = if (active) Color.Black else if (isHovered) Color.White else Color.White.copy(alpha = 0.80f),
             fontSize = 12.sp,
             fontWeight = if (active) FontWeight.ExtraBold else FontWeight.Medium,
             letterSpacing = (-0.1).sp,
@@ -5845,7 +5722,7 @@ internal fun SkeuoPresetChip(
     }
 }
 
-// ── Setting Card Component (Skeuomorphism x Neumorphism) ─────────────────────
+// ── Setting Card Component (Dock Frost Liquid Glass UI/UX) ───────────────────
 @Composable
 private fun SettingCard(
     title: String,
@@ -5856,7 +5733,7 @@ private fun SettingCard(
     val cardShape = RoundedCornerShape(20.dp)
 
     Column(modifier = modifier.padding(bottom = 22.dp)) {
-        // Modern Header with glowing amber accent pill and clean typography
+        // Modern Header with glowing accent dot and clean typography
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -5865,14 +5742,14 @@ private fun SettingCard(
             Box(
                 modifier = Modifier
                     .size(7.dp)
-                    .shadow(4.dp, CircleShape, spotColor = AppColors.accent)
+                    .shadow(4.dp, CircleShape, spotColor = Color.White.copy(alpha = 0.8f))
                     .clip(CircleShape)
-                    .background(AppColors.accent),
+                    .background(Color.White.copy(alpha = 0.85f)),
             )
             Text(
                 title,
                 color = Color.White,
-                fontSize = 13.5.sp,
+                fontSize = 14.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = (-0.2).sp,
             )
@@ -5880,7 +5757,7 @@ private fun SettingCard(
         if (description.isNotBlank()) {
             Text(
                 description,
-                color = Color.White.copy(alpha = 0.55f),
+                color = Color.White.copy(alpha = 0.60f),
                 fontSize = 12.sp,
                 lineHeight = 16.sp,
                 maxLines = 2,
@@ -5893,33 +5770,15 @@ private fun SettingCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .shadow(
-                    elevation = 16.dp,
+                    elevation = 18.dp,
                     shape = cardShape,
-                    ambientColor = Color.Black.copy(alpha = 0.45f),
-                    spotColor = Color.Black.copy(alpha = 0.70f),
+                    ambientColor = Color.Black.copy(alpha = 0.50f),
+                    spotColor = Color.Black.copy(alpha = 0.75f),
                 )
                 .clip(cardShape)
-                .background(
-                    Brush.verticalGradient(
-                        listOf(
-                            Color(0xEB141726),
-                            Color(0xF20D0F18),
-                            Color(0xF8080910),
-                        )
-                    )
-                )
+                .background(DockFrostCardBrush)
                 .border(
-                    BorderStroke(
-                        1.dp,
-                        Brush.verticalGradient(
-                            listOf(
-                                Color.White.copy(alpha = 0.22f),
-                                Color.White.copy(alpha = 0.08f),
-                                Color.White.copy(alpha = 0.03f),
-                                Color.White.copy(alpha = 0.12f),
-                            )
-                        )
-                    ),
+                    BorderStroke(1.dp, DockFrostBorderBrush),
                     cardShape,
                 )
                 .padding(horizontal = 20.dp, vertical = 16.dp),
@@ -5939,7 +5798,7 @@ private fun SettingCard(
 internal fun SettingsRowDivider(modifier: Modifier = Modifier) {
     HorizontalDivider(
         modifier = modifier.fillMaxWidth().padding(vertical = 4.dp),
-        color = Color.White.copy(alpha = 0.07f),
+        color = Color.White.copy(alpha = 0.10f),
         thickness = 0.75.dp
     )
 }
@@ -5950,31 +5809,17 @@ private fun SubDubDefaultSelector(
     onSelect: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val troughShape = RoundedCornerShape(12.dp)
+    val troughShape = RoundedCornerShape(14.dp)
     val pillShape = RoundedCornerShape(10.dp)
 
-    // Inset Recessed Well
+    // Inset Frosted Well
     Row(
         modifier = modifier
             .clip(troughShape)
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        Color(0xFF0A0B11),
-                        Color(0xFF141520),
-                    )
-                )
-            )
+            .background(Color.White.copy(alpha = 0.08f))
             .border(
-                BorderStroke(
-                    0.75.dp,
-                    Brush.verticalGradient(
-                        listOf(
-                            Color(0xFF050508),
-                            Color(0x22FFFFFF),
-                        )
-                    )
-                ),
+                1.dp,
+                Color.White.copy(alpha = 0.14f),
                 troughShape,
             )
             .padding(3.dp),
@@ -5990,30 +5835,11 @@ private fun SubDubDefaultSelector(
                                 .shadow(
                                     elevation = 3.dp,
                                     shape = pillShape,
-                                    ambientColor = Color.Black.copy(alpha = 0.6f),
-                                    spotColor = Color.Black.copy(alpha = 0.7f),
+                                    ambientColor = Color.Black.copy(alpha = 0.4f),
+                                    spotColor = Color.Black.copy(alpha = 0.6f),
                                 )
                                 .clip(pillShape)
-                                .background(
-                                    Brush.verticalGradient(
-                                        listOf(
-                                            Color(0xFFA855F7),
-                                            Color(0xFF7C3AED),
-                                        )
-                                    )
-                                )
-                                .border(
-                                    BorderStroke(
-                                        0.75.dp,
-                                        Brush.verticalGradient(
-                                            listOf(
-                                                Color(0x60FFFFFF),
-                                                Color(0x10FFFFFF),
-                                            )
-                                        )
-                                    ),
-                                    pillShape,
-                                )
+                                .background(Color.White)
                         } else {
                             Modifier
                                 .clip(pillShape)
@@ -6026,7 +5852,7 @@ private fun SubDubDefaultSelector(
             ) {
                 Text(
                     text = label,
-                    color = if (isSelected) Color.White else MUTED,
+                    color = if (isSelected) Color(0xFF0F1017) else Color.White.copy(alpha = 0.65f),
                     fontSize = 12.5.sp,
                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                 )
@@ -6295,7 +6121,7 @@ private fun GlobalEnhancementSettings(
                 SkeuoSlider(
                     value = current.toFloat(),
                     onValueChange = { raw ->
-                        val value = raw.toInt()
+                        val value = kotlin.math.round(raw).toInt()
                         val updated = when (label) {
                             "Brightness" -> settings.copy(brightness = value)
                             "Contrast" -> settings.copy(contrast = value)
@@ -9389,32 +9215,17 @@ private fun SettingsTopDock(
     Box(
         modifier = modifier
             .shadow(
-                elevation = 20.dp,
+                elevation = 28.dp,
                 shape = dockShape,
                 spotColor = Color.Black.copy(alpha = 0.85f),
                 ambientColor = Color.Black.copy(alpha = 0.50f),
             )
             .clip(dockShape)
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        Color(0xEB121522),
-                        Color(0xF20B0D15),
-                        Color(0xF807080E),
-                    )
-                )
-            )
+            .background(DockFrostCardBrush)
             .border(
                 BorderStroke(
                     1.dp,
-                    Brush.verticalGradient(
-                        listOf(
-                            Color.White.copy(alpha = 0.28f),
-                            Color.White.copy(alpha = 0.10f),
-                            Color.White.copy(alpha = 0.04f),
-                            Color.White.copy(alpha = 0.18f),
-                        )
-                    )
+                    DockFrostBorderBrush,
                 ),
                 dockShape,
             )
@@ -9478,39 +9289,35 @@ private fun SettingsDockSlot(
     val slotBg = when {
         item.isSelected -> Brush.verticalGradient(
             listOf(
-                Color(0xFFFBBF24), // amber-400
-                Color(0xFFF59E0B), // amber-500
+                Color(0xFFFFFFFF),
+                Color(0xFFE8EAEE),
             )
         )
         hovered -> Brush.verticalGradient(
             listOf(
-                Color.White.copy(alpha = 0.14f),
-                Color.White.copy(alpha = 0.05f),
+                Color.White.copy(alpha = 0.22f),
+                Color.White.copy(alpha = 0.12f),
             )
         )
-        else -> Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
+        else -> Brush.verticalGradient(
+            listOf(
+                Color.White.copy(alpha = 0.12f),
+                Color.White.copy(alpha = 0.06f),
+            )
+        )
     }
 
     val slotBorder = when {
-        item.isSelected -> BorderStroke(
-            1.dp,
-            Brush.verticalGradient(
-                listOf(
-                    Color.White.copy(alpha = 0.50f),
-                    Color(0xFFFBBF24).copy(alpha = 0.80f),
-                    Color(0xFFF59E0B),
-                )
-            )
-        )
-        hovered -> BorderStroke(0.75.dp, Color.White.copy(alpha = 0.20f))
-        else -> null
+        item.isSelected -> BorderStroke(1.dp, Color.White)
+        hovered -> BorderStroke(1.dp, Color.White.copy(alpha = 0.32f))
+        else -> BorderStroke(0.75.dp, Color.White.copy(alpha = 0.18f))
     }
 
     val iconTint by animateColorAsState(
         targetValue = when {
-            item.isSelected -> Color.Black
+            item.isSelected -> Color(0xFF0F1017)
             hovered -> Color.White
-            else -> Color.White.copy(alpha = 0.65f)
+            else -> Color.White
         },
         animationSpec = tween(150),
         label = "settings_dock_tint"
@@ -9531,8 +9338,8 @@ private fun SettingsDockSlot(
                         Modifier.shadow(
                             elevation = 14.dp,
                             shape = slotShape,
-                            spotColor = Color(0xFFF59E0B).copy(alpha = 0.85f),
-                            ambientColor = Color(0xFFF59E0B).copy(alpha = 0.45f),
+                            spotColor = Color.White.copy(alpha = 0.45f),
+                            ambientColor = Color.White.copy(alpha = 0.25f),
                         )
                     } else Modifier
                 )
@@ -9559,7 +9366,7 @@ private fun SettingsDockSlot(
                 if (item.useBeli) {
                     Text(
                         "฿",
-                        color = iconTint,
+                        color = if (item.isSelected) Color(0xFF0F1017) else Color(0xFFFBBF24),
                         fontSize = 15.sp,
                         fontWeight = FontWeight.ExtraBold,
                     )
@@ -9606,7 +9413,7 @@ private fun SettingsDockSlot(
     }
 }
 
-// ── Bento Nav Card Component (Liquid Glass UI/UX) ────────────────────────────
+// ── Bento Nav Card Component (Dock Frost Liquid Glass UI/UX) ────────────────
 @Composable
 private fun BentoSectionHeader(title: String, modifier: Modifier = Modifier) {
     Row(
@@ -9614,12 +9421,18 @@ private fun BentoSectionHeader(title: String, modifier: Modifier = Modifier) {
             .fillMaxWidth()
             .padding(top = 8.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        Box(
+            modifier = Modifier
+                .size(6.dp)
+                .clip(CircleShape)
+                .background(Color.White.copy(alpha = 0.65f))
+        )
         Text(
             text = title.uppercase(),
-            color = Color.White.copy(alpha = 0.5f),
-            fontSize = 11.sp,
+            color = Color.White.copy(alpha = 0.65f),
+            fontSize = 11.5.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 1.3.sp,
         )
@@ -9630,7 +9443,7 @@ private fun BentoSectionHeader(title: String, modifier: Modifier = Modifier) {
                 .background(
                     Brush.horizontalGradient(
                         listOf(
-                            Color.White.copy(alpha = 0.12f),
+                            Color.White.copy(alpha = 0.16f),
                             Color.Transparent,
                         )
                     )
@@ -9650,10 +9463,10 @@ private fun BentoNavCard(
 ) {
     val inter = remember { MutableInteractionSource() }
     val hovered by inter.collectIsHoveredAsState()
-    val cardShape = RoundedCornerShape(18.dp)
+    val cardShape = RoundedCornerShape(20.dp)
 
     val lift by animateDpAsState(
-        targetValue = if (hovered) (-2).dp else 0.dp,
+        targetValue = if (hovered) (-3).dp else 0.dp,
         animationSpec = spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
         label = "bento_lift",
     )
@@ -9662,50 +9475,27 @@ private fun BentoNavCard(
         modifier = modifier
             .offset(y = lift)
             .shadow(
-                elevation = if (hovered) 14.dp else 4.dp,
+                elevation = if (hovered) 18.dp else 6.dp,
                 shape = cardShape,
-                ambientColor = Color.Black.copy(alpha = 0.45f),
-                spotColor = Color.Black.copy(alpha = 0.70f),
+                ambientColor = Color.Black.copy(alpha = 0.50f),
+                spotColor = Color.Black.copy(alpha = 0.75f),
             )
             .clip(cardShape)
-            .background(
-                Brush.verticalGradient(
-                    if (hovered) {
-                        listOf(
-                            Color(0xF0181B2B),
-                            Color(0xF510121F),
-                            Color(0xF80A0B14),
-                        )
-                    } else {
-                        listOf(
-                            Color(0xEB141726),
-                            Color(0xF20D0F18),
-                            Color(0xF8080910),
-                        )
-                    }
-                )
-            )
+            .background(if (hovered) DockFrostCardHoverBrush else DockFrostCardBrush)
             .border(
                 BorderStroke(
                     1.dp,
                     if (hovered) {
                         Brush.verticalGradient(
                             listOf(
-                                iconColor.copy(alpha = 0.80f),
-                                Color.White.copy(alpha = 0.20f),
-                                Color.White.copy(alpha = 0.05f),
-                                iconColor.copy(alpha = 0.35f),
+                                iconColor.copy(alpha = 0.85f),
+                                Color.White.copy(alpha = 0.25f),
+                                Color.White.copy(alpha = 0.08f),
+                                iconColor.copy(alpha = 0.40f),
                             )
                         )
                     } else {
-                        Brush.verticalGradient(
-                            listOf(
-                                Color.White.copy(alpha = 0.24f),
-                                Color.White.copy(alpha = 0.08f),
-                                Color.White.copy(alpha = 0.03f),
-                                Color.White.copy(alpha = 0.14f),
-                            )
-                        )
+                        DockFrostBorderBrush
                     }
                 ),
                 cardShape,
@@ -9720,16 +9510,16 @@ private fun BentoNavCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.Top,
             ) {
-                // Inset Well for icon
+                // Inset Frosted Well for icon (matching dock slot style)
                 Box(
                     modifier = Modifier
-                        .size(40.dp)
-                        .clip(RoundedCornerShape(12.dp))
+                        .size(42.dp)
+                        .clip(RoundedCornerShape(13.dp))
                         .background(
                             Brush.verticalGradient(
                                 listOf(
-                                    Color(0xEB121522),
-                                    Color(0xF8080910),
+                                    Color.White.copy(alpha = 0.14f),
+                                    Color.White.copy(alpha = 0.08f),
                                 )
                             )
                         )
@@ -9738,37 +9528,47 @@ private fun BentoNavCard(
                                 1.dp,
                                 Brush.verticalGradient(
                                     listOf(
-                                        iconColor.copy(alpha = 0.50f),
-                                        Color.White.copy(alpha = 0.08f),
+                                        Color.White.copy(alpha = 0.35f),
+                                        iconColor.copy(alpha = 0.45f),
                                     )
                                 )
                             ),
-                            RoundedCornerShape(12.dp),
+                            RoundedCornerShape(13.dp),
                         ),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(icon, contentDescription = null, tint = iconColor, modifier = Modifier.size(20.dp))
+                    Icon(icon, contentDescription = null, tint = iconColor, modifier = Modifier.size(21.dp))
                 }
 
-                Icon(
-                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                    contentDescription = null,
-                    tint = if (hovered) iconColor else AppColors.textMuted.copy(alpha = 0.5f),
-                    modifier = Modifier.size(18.dp),
-                )
+                // Frosted glass chevron indicator
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = if (hovered) 0.18f else 0.08f))
+                        .border(0.75.dp, Color.White.copy(alpha = if (hovered) 0.30f else 0.14f), CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = if (hovered) Color.White else AppColors.textMuted.copy(alpha = 0.7f),
+                        modifier = Modifier.size(15.dp),
+                    )
+                }
             }
             Spacer(Modifier.height(14.dp))
             Text(
                 title,
-                color = AppColors.text,
-                fontSize = 14.5.sp,
+                color = Color.White,
+                fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
                 subtitle,
-                color = AppColors.textMuted,
+                color = Color.White.copy(alpha = 0.60f),
                 fontSize = 11.5.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -9803,38 +9603,20 @@ private fun DesktopBentoDashboard(
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             // Profile Hero Card (Liquid Glass Master Slab)
-            val heroShape = RoundedCornerShape(20.dp)
+            val heroShape = RoundedCornerShape(22.dp)
             Box(
                 modifier = Modifier
                     .weight(1.3f)
                     .shadow(
-                        elevation = 16.dp,
+                        elevation = 20.dp,
                         shape = heroShape,
-                        ambientColor = Color.Black.copy(alpha = 0.45f),
-                        spotColor = Color.Black.copy(alpha = 0.70f),
+                        ambientColor = Color.Black.copy(alpha = 0.50f),
+                        spotColor = Color.Black.copy(alpha = 0.75f),
                     )
                     .clip(heroShape)
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                Color(0xEB141726),
-                                Color(0xF20D0F18),
-                                Color(0xF8080910),
-                            )
-                        )
-                    )
+                    .background(DockFrostCardBrush)
                     .border(
-                        BorderStroke(
-                            1.dp,
-                            Brush.verticalGradient(
-                                listOf(
-                                    Color.White.copy(alpha = 0.28f),
-                                    Color.White.copy(alpha = 0.10f),
-                                    Color.White.copy(alpha = 0.04f),
-                                    Color.White.copy(alpha = 0.18f),
-                                )
-                            )
-                        ),
+                        BorderStroke(1.dp, DockFrostBorderBrush),
                         heroShape,
                     )
                     .padding(22.dp),
@@ -9867,7 +9649,7 @@ private fun DesktopBentoDashboard(
                                     Spacer(Modifier.width(8.dp))
                                     Box(
                                         modifier = Modifier
-                                            .shadow(2.dp, RoundedCornerShape(6.dp))
+                                            .shadow(4.dp, RoundedCornerShape(6.dp))
                                             .clip(RoundedCornerShape(6.dp))
                                             .background(
                                                 Brush.verticalGradient(
@@ -9877,7 +9659,7 @@ private fun DesktopBentoDashboard(
                                                     )
                                                 )
                                             )
-                                            .border(0.5.dp, Color(0x60FFFFFF), RoundedCornerShape(6.dp))
+                                            .border(1.dp, Color.White.copy(alpha = 0.65f), RoundedCornerShape(6.dp))
                                             .padding(horizontal = 7.dp, vertical = 2.dp),
                                     ) {
                                         Text("PRO ✨", color = Color.Black, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
@@ -9886,7 +9668,7 @@ private fun DesktopBentoDashboard(
                             }
                             Text(
                                 "UID: ${user?.id ?: "guest_user"}",
-                                color = muted,
+                                color = Color.White.copy(alpha = 0.55f),
                                 fontSize = 12.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -9896,12 +9678,12 @@ private fun DesktopBentoDashboard(
                         IconButton(
                             onClick = onOpenAccount,
                             modifier = Modifier
-                                .size(36.dp)
+                                .size(38.dp)
                                 .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.08f))
-                                .border(0.75.dp, Color.White.copy(alpha = 0.18f), CircleShape),
+                                .background(Color.White.copy(alpha = 0.12f))
+                                .border(1.dp, Color.White.copy(alpha = 0.20f), CircleShape),
                         ) {
-                            Icon(Icons.Default.Settings, contentDescription = "Edit Profile", tint = muted, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Default.Settings, contentDescription = "Edit Profile", tint = Color.White, modifier = Modifier.size(18.dp))
                         }
                     }
 
@@ -9911,21 +9693,14 @@ private fun DesktopBentoDashboard(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(
-                                Brush.verticalGradient(
-                                    listOf(
-                                        Color(0xEB10121E),
-                                        Color(0xF8080910),
-                                    )
-                                )
-                            )
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(Color.White.copy(alpha = 0.08f))
                             .border(
                                 BorderStroke(
-                                    0.85.dp,
-                                    Color.White.copy(alpha = 0.08f)
+                                    1.dp,
+                                    Color.White.copy(alpha = 0.15f)
                                 ),
-                                RoundedCornerShape(14.dp),
+                                RoundedCornerShape(16.dp),
                             )
                             .padding(vertical = 12.dp),
                         horizontalArrangement = Arrangement.SpaceEvenly,
@@ -9933,17 +9708,17 @@ private fun DesktopBentoDashboard(
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text("Lvl ${user?.level ?: 1}", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                            Text("Rank Tier", color = muted, fontSize = 10.5.sp)
+                            Text("Rank Tier", color = Color.White.copy(alpha = 0.55f), fontSize = 10.5.sp)
                         }
-                        Box(Modifier.width(1.dp).height(20.dp).background(Color.White.copy(alpha = 0.08f)))
+                        Box(Modifier.width(1.dp).height(20.dp).background(Color.White.copy(alpha = 0.12f)))
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text("${user?.xp ?: 0}", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                            Text("Total XP", color = muted, fontSize = 10.5.sp)
+                            Text("Total XP", color = Color.White.copy(alpha = 0.55f), fontSize = 10.5.sp)
                         }
-                        Box(Modifier.width(1.dp).height(20.dp).background(Color.White.copy(alpha = 0.08f)))
+                        Box(Modifier.width(1.dp).height(20.dp).background(Color.White.copy(alpha = 0.12f)))
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text("${uiState.shopCoins} ฿", color = Color(0xFFF59E0B), fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                            Text("Berries", color = muted, fontSize = 10.5.sp)
+                            Text("Berries", color = Color.White.copy(alpha = 0.55f), fontSize = 10.5.sp)
                         }
                     }
 
@@ -9959,15 +9734,8 @@ private fun DesktopBentoDashboard(
                                 .weight(1f)
                                 .height(38.dp)
                                 .clip(RoundedCornerShape(999.dp))
-                                .background(
-                                    Brush.verticalGradient(
-                                        listOf(
-                                            Color.White.copy(alpha = 0.16f),
-                                            Color.White.copy(alpha = 0.06f),
-                                        )
-                                    )
-                                )
-                                .border(0.75.dp, Color.White.copy(alpha = 0.24f), RoundedCornerShape(999.dp))
+                                .background(Color.White.copy(alpha = 0.14f))
+                                .border(1.dp, Color.White.copy(alpha = 0.24f), RoundedCornerShape(999.dp))
                                 .clickable { onOpenAccount() },
                             contentAlignment = Alignment.Center,
                         ) {
@@ -9978,38 +9746,24 @@ private fun DesktopBentoDashboard(
                                 .weight(1f)
                                 .height(38.dp)
                                 .clip(RoundedCornerShape(999.dp))
-                                .background(
-                                    Brush.verticalGradient(
-                                        listOf(
-                                            Color.White.copy(alpha = 0.10f),
-                                            Color.White.copy(alpha = 0.04f),
-                                        )
-                                    )
-                                )
-                                .border(0.75.dp, Color.White.copy(alpha = 0.15f), RoundedCornerShape(999.dp))
+                                .background(Color.White.copy(alpha = 0.10f))
+                                .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(999.dp))
                                 .clickable { onTabSelect(SettingsTab.Shop) },
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text("🛍 Frames", color = muted, fontWeight = FontWeight.Medium, fontSize = 12.5.sp)
+                            Text("🛍 Frames", color = Color.White.copy(alpha = 0.85f), fontWeight = FontWeight.Medium, fontSize = 12.5.sp)
                         }
                         Box(
                             modifier = Modifier
                                 .weight(1f)
                                 .height(38.dp)
                                 .clip(RoundedCornerShape(999.dp))
-                                .background(
-                                    Brush.verticalGradient(
-                                        listOf(
-                                            Color.White.copy(alpha = 0.10f),
-                                            Color.White.copy(alpha = 0.04f),
-                                        )
-                                    )
-                                )
-                                .border(0.75.dp, Color.White.copy(alpha = 0.15f), RoundedCornerShape(999.dp))
+                                .background(Color.White.copy(alpha = 0.10f))
+                                .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(999.dp))
                                 .clickable { onTabSelect(SettingsTab.Level) },
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text("★ Perks", color = muted, fontWeight = FontWeight.Medium, fontSize = 12.5.sp)
+                            Text("★ Perks", color = Color.White.copy(alpha = 0.85f), fontWeight = FontWeight.Medium, fontSize = 12.5.sp)
                         }
                     }
                 }
@@ -10185,21 +9939,39 @@ private fun DesktopBentoDashboard(
             )
         }
 
-        // ROW 5b: Premium Card — Clean Minimal Dark
+        // ROW 5b: Premium Card — Dock Frost Amber Glass
         val isPremium = uiState.userProfile?.isPremium == true
         val premiumExpiry = uiState.userProfile?.premiumExpiresAt?.substringBefore("T")?.takeIf { it.isNotBlank() }
-        val premiumShape = RoundedCornerShape(16.dp)
+        val premiumShape = RoundedCornerShape(20.dp)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
+                .shadow(
+                    elevation = 14.dp,
+                    shape = premiumShape,
+                    ambientColor = Color.Black.copy(alpha = 0.45f),
+                    spotColor = Color(0xFFF59E0B).copy(alpha = 0.25f),
+                )
                 .clip(premiumShape)
-                .background(Color(0xFF0F0E09))
-                .border(0.5.dp, Color(0xFFF59E0B).copy(alpha = 0.35f), premiumShape)
+                .background(DockFrostCardBrush)
+                .border(
+                    BorderStroke(
+                        1.dp,
+                        Brush.verticalGradient(
+                            listOf(
+                                Color(0xFFFBBF24).copy(alpha = 0.70f),
+                                Color.White.copy(alpha = 0.25f),
+                                Color(0xFFF59E0B).copy(alpha = 0.35f),
+                            )
+                        )
+                    ),
+                    premiumShape,
+                )
                 .then(
                     if (!isPremium) Modifier.clickable(enabled = !uiState.isStartingPremiumCheckout) { onBuyPremium() }
                     else Modifier
                 )
-                .padding(18.dp),
+                .padding(20.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -10208,23 +9980,35 @@ private fun DesktopBentoDashboard(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(42.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Color(0xFFF59E0B).copy(alpha = 0.14f)),
+                        .size(46.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Color(0xFFF59E0B).copy(alpha = 0.18f))
+                        .border(
+                            BorderStroke(
+                                1.dp,
+                                Brush.verticalGradient(
+                                    listOf(
+                                        Color(0xFFFBBF24).copy(alpha = 0.60f),
+                                        Color(0xFFF59E0B).copy(alpha = 0.25f),
+                                    )
+                                )
+                            ),
+                            RoundedCornerShape(14.dp)
+                        ),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (uiState.isStartingPremiumCheckout) {
                         CircularProgressIndicator(
                             color = Color(0xFFF59E0B),
-                            modifier = Modifier.size(20.dp),
+                            modifier = Modifier.size(22.dp),
                             strokeWidth = 2.dp,
                         )
                     } else {
                         Icon(
                             Icons.Default.WorkspacePremium,
                             contentDescription = null,
-                            tint = Color(0xFFF59E0B),
-                            modifier = Modifier.size(24.dp),
+                            tint = Color(0xFFFBBF24),
+                            modifier = Modifier.size(26.dp),
                         )
                     }
                 }
@@ -10234,18 +10018,18 @@ private fun DesktopBentoDashboard(
                         Text(
                             if (isPremium) "Premium Active" else "Upgrade to Premium",
                             color = Color.White,
-                            fontSize = 15.sp,
+                            fontSize = 15.5.sp,
                             fontWeight = FontWeight.Bold,
                         )
                         if (isPremium) {
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(6.dp))
-                                    .background(Color(0xFFF59E0B).copy(alpha = 0.15f))
-                                    .border(0.5.dp, Color(0xFFF59E0B).copy(alpha = 0.40f), RoundedCornerShape(6.dp))
+                                    .background(Color(0xFFF59E0B).copy(alpha = 0.18f))
+                                    .border(1.dp, Color(0xFFFBBF24).copy(alpha = 0.50f), RoundedCornerShape(6.dp))
                                     .padding(horizontal = 6.dp, vertical = 2.dp),
                             ) {
-                                Text("PRO ✨", color = Color(0xFFF59E0B), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                Text("PRO ✨", color = Color(0xFFFBBF24), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -10255,7 +10039,7 @@ private fun DesktopBentoDashboard(
                             isPremium -> "Downloads, animated profiles, chat perks & shop discounts enabled"
                             else -> "Unlock downloads, animated profiles, chat perks, shop discount & more"
                         },
-                        color = muted,
+                        color = Color.White.copy(alpha = 0.60f),
                         fontSize = 12.sp,
                         modifier = Modifier.padding(top = 2.dp),
                     )
@@ -10266,11 +10050,11 @@ private fun DesktopBentoDashboard(
                                 Box(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(6.dp))
-                                        .background(Color(0xFFF59E0B).copy(alpha = 0.10f))
-                                        .border(0.5.dp, Color(0xFFF59E0B).copy(alpha = 0.25f), RoundedCornerShape(6.dp))
+                                        .background(Color.White.copy(alpha = 0.10f))
+                                        .border(0.75.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(6.dp))
                                         .padding(horizontal = 7.dp, vertical = 2.5.dp),
                                 ) {
-                                    Text(benefit, color = Color(0xFFF59E0B), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(benefit, color = Color(0xFFFBBF24), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
                                 }
                             }
                         }
@@ -10280,43 +10064,58 @@ private fun DesktopBentoDashboard(
                 if (!isPremium) {
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(Color(0xFFF59E0B))
+                            .shadow(6.dp, RoundedCornerShape(12.dp), spotColor = Color(0xFFF59E0B).copy(alpha = 0.5f))
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(
+                                        Color(0xFFFBBF24),
+                                        Color(0xFFF59E0B),
+                                    )
+                                )
+                            )
+                            .border(1.dp, Color.White.copy(alpha = 0.40f), RoundedCornerShape(12.dp))
                             .padding(horizontal = 16.dp, vertical = 9.dp),
                     ) {
-                        Text("Get Pro", color = Color.Black, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                        Text("Get Pro", color = Color.Black, fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold)
                     }
                 }
             }
         }
 
-        // ROW 6: Community & Support + Version Info + Logout / Donate (Clean Minimal Dark)
+        // ROW 6: Community & Support + Version Info + Logout / Donate (Dock Frost Liquid Glass)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             // Community & Support wide card (2.5 weight)
-            val supportShape = RoundedCornerShape(16.dp)
+            val supportShape = RoundedCornerShape(20.dp)
             Box(
                 modifier = Modifier
                     .weight(2.5f)
+                    .shadow(
+                        elevation = 14.dp,
+                        shape = supportShape,
+                        ambientColor = Color.Black.copy(alpha = 0.45f),
+                        spotColor = Color.Black.copy(alpha = 0.70f),
+                    )
                     .clip(supportShape)
-                    .background(Color(0xFF0C0C0E))
-                    .border(0.5.dp, Color(0x18FFFFFF), supportShape)
-                    .padding(16.dp),
+                    .background(DockFrostCardBrush)
+                    .border(BorderStroke(1.dp, DockFrostBorderBrush), supportShape)
+                    .padding(18.dp),
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Column {
                         Text(
                             "Community & Support",
                             color = Color.White,
-                            fontSize = 14.5.sp,
+                            fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
                         )
                         Text(
                             "Official updates, feature requests & giveaways",
-                            color = muted,
-                            fontSize = 11.sp,
+                            color = Color.White.copy(alpha = 0.60f),
+                            fontSize = 11.5.sp,
                             modifier = Modifier.padding(top = 2.dp),
                         )
                     }
@@ -10329,8 +10128,8 @@ private fun DesktopBentoDashboard(
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(Color(0xFF141418))
-                                .border(0.5.dp, Color(0xFF5865F2).copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                                .background(Color.White.copy(alpha = 0.10f))
+                                .border(1.dp, Color(0xFF5865F2).copy(alpha = 0.45f), RoundedCornerShape(12.dp))
                                 .clickable { uriHandler.openUri(ANISURGE_DISCORD_URL) }
                                 .padding(horizontal = 12.dp, vertical = 10.dp),
                         ) {
@@ -10361,8 +10160,8 @@ private fun DesktopBentoDashboard(
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(Color(0xFF141418))
-                                .border(0.5.dp, Color(0xFF24A1DE).copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                                .background(Color.White.copy(alpha = 0.10f))
+                                .border(1.dp, Color(0xFF24A1DE).copy(alpha = 0.45f), RoundedCornerShape(12.dp))
                                 .clickable { uriHandler.openUri(ANISURGE_TELEGRAM_URL) }
                                 .padding(horizontal = 12.dp, vertical = 10.dp),
                         ) {
@@ -10393,52 +10192,65 @@ private fun DesktopBentoDashboard(
             }
 
             // Version / App info card
-            val versionShape = RoundedCornerShape(16.dp)
+            val versionShape = RoundedCornerShape(20.dp)
             Box(
                 modifier = Modifier
                     .weight(1f)
+                    .shadow(
+                        elevation = 14.dp,
+                        shape = versionShape,
+                        ambientColor = Color.Black.copy(alpha = 0.45f),
+                        spotColor = Color.Black.copy(alpha = 0.70f),
+                    )
                     .clip(versionShape)
-                    .background(Color(0xFF0C0C0E))
-                    .border(0.5.dp, Color(0x18FFFFFF), versionShape)
+                    .background(DockFrostCardBrush)
+                    .border(BorderStroke(1.dp, DockFrostBorderBrush), versionShape)
                     .padding(16.dp),
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Box(
                         modifier = Modifier
-                            .size(32.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(Color(0xFFF59E0B).copy(alpha = 0.12f)),
+                            .size(34.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Color.White.copy(alpha = 0.12f))
+                            .border(1.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(10.dp)),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
                             Icons.Default.Info,
                             contentDescription = null,
                             tint = Color(0xFFF59E0B),
-                            modifier = Modifier.size(16.dp),
+                            modifier = Modifier.size(17.dp),
                         )
                     }
                     Text(
                         "Anisurge v$AppVersion",
                         color = Color.White,
-                        fontSize = 12.5.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
                         "Build #$AppBuildNumber · ${PlatformName.replaceFirstChar { it.uppercase() }}",
-                        color = muted,
+                        color = Color.White.copy(alpha = 0.55f),
                         fontSize = 10.5.sp,
                     )
                 }
             }
 
             // Donate card
-            val donateShape = RoundedCornerShape(16.dp)
+            val donateShape = RoundedCornerShape(20.dp)
             Box(
                 modifier = Modifier
                     .weight(1f)
+                    .shadow(
+                        elevation = 14.dp,
+                        shape = donateShape,
+                        ambientColor = Color.Black.copy(alpha = 0.45f),
+                        spotColor = Color.Black.copy(alpha = 0.70f),
+                    )
                     .clip(donateShape)
-                    .background(Color(0xFF0C0C0E))
-                    .border(0.5.dp, Color(0x18FFFFFF), donateShape)
+                    .background(DockFrostCardBrush)
+                    .border(BorderStroke(1.dp, DockFrostBorderBrush), donateShape)
                     .clickable { uriHandler.openUri("https://anisurge.lol/donate") }
                     .padding(16.dp),
             ) {
@@ -10447,34 +10259,61 @@ private fun DesktopBentoDashboard(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(32.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(Color(0xFFFF4081).copy(alpha = 0.12f)),
+                            .size(34.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Color(0xFFFF4081).copy(alpha = 0.18f))
+                            .border(1.dp, Color(0xFFFF4081).copy(alpha = 0.40f), RoundedCornerShape(10.dp)),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
                             Icons.Default.Favorite,
                             contentDescription = null,
                             tint = Color(0xFFFF4081),
-                            modifier = Modifier.size(16.dp),
+                            modifier = Modifier.size(17.dp),
                         )
                     }
-                    Text("Donate", color = Color.White, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
-                    Text("Support Mizuki", color = muted, fontSize = 10.5.sp)
+                    Text("Donate", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text("Support Mizuki", color = Color.White.copy(alpha = 0.55f), fontSize = 10.5.sp)
                 }
             }
         }
 
-        // Logout row
-        val logoutShape = RoundedCornerShape(14.dp)
+        // Logout row (Frosted Crimson Liquid Glass)
+        val logoutShape = RoundedCornerShape(18.dp)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
+                .shadow(
+                    elevation = 12.dp,
+                    shape = logoutShape,
+                    ambientColor = Color.Black.copy(alpha = 0.45f),
+                    spotColor = Color(0xFFFF3B30).copy(alpha = 0.25f),
+                )
                 .clip(logoutShape)
-                .background(Color(0xFF140809))
-                .border(0.5.dp, Color(0xFFFF3B30).copy(alpha = 0.25f), logoutShape)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            Color(0xD9251518),
+                            Color(0xEB1C0F12),
+                            Color(0xF2140A0C),
+                        )
+                    )
+                )
+                .border(
+                    BorderStroke(
+                        1.dp,
+                        Brush.verticalGradient(
+                            listOf(
+                                Color(0xFFFF3B30).copy(alpha = 0.50f),
+                                Color.White.copy(alpha = 0.20f),
+                                Color(0xFFFF3B30).copy(alpha = 0.30f),
+                            )
+                        )
+                    ),
+                    logoutShape,
+                )
                 .clickable(enabled = !isLoggingOut) { onLogout() }
-                .padding(14.dp),
+                .padding(16.dp),
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -10482,15 +10321,16 @@ private fun DesktopBentoDashboard(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(30.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(Color(0xFFFF3B30).copy(alpha = 0.12f)),
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Color(0xFFFF3B30).copy(alpha = 0.18f))
+                        .border(1.dp, Color(0xFFFF3B30).copy(alpha = 0.40f), RoundedCornerShape(10.dp)),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (isLoggingOut) {
                         CircularProgressIndicator(
                             color = Color(0xFFFF3B30),
-                            modifier = Modifier.size(14.dp),
+                            modifier = Modifier.size(16.dp),
                             strokeWidth = 2.dp,
                         )
                     } else {
@@ -10498,13 +10338,13 @@ private fun DesktopBentoDashboard(
                             Icons.AutoMirrored.Filled.ExitToApp,
                             contentDescription = null,
                             tint = Color(0xFFFF3B30),
-                            modifier = Modifier.size(16.dp),
+                            modifier = Modifier.size(18.dp),
                         )
                     }
                 }
                 Column {
-                    Text("Logout", color = Color(0xFFFF3B30), fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
-                    Text("Sign out of your account", color = muted, fontSize = 11.sp)
+                    Text("Logout", color = Color(0xFFFF3B30), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text("Sign out of your account", color = Color.White.copy(alpha = 0.55f), fontSize = 11.5.sp)
                 }
             }
         }

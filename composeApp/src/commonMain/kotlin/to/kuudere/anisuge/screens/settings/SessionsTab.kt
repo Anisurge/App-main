@@ -96,21 +96,38 @@ fun SessionsTab(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(AppColors.surface)
-                    .border(0.5.dp, AppColors.border, RoundedCornerShape(18.dp))
-                    .padding(16.dp),
+                    .shadow(
+                        elevation = 12.dp,
+                        shape = RoundedCornerShape(20.dp),
+                        ambientColor = Color.Black.copy(alpha = 0.50f),
+                        spotColor = Color.Black.copy(alpha = 0.75f),
+                    )
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(DockFrostCardBrush)
+                    .border(1.dp, DockFrostBorderBrush, RoundedCornerShape(20.dp))
+                    .padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(40.dp)
+                            .size(42.dp)
+                            .shadow(2.dp, RoundedCornerShape(12.dp), ambientColor = Color.Black.copy(alpha = 0.45f))
                             .clip(RoundedCornerShape(12.dp))
-                            .background(Color(0xFF38BDF8).copy(alpha = 0.15f)),
+                            .background(Color.White.copy(alpha = 0.12f))
+                            .border(
+                                1.dp,
+                                Brush.verticalGradient(
+                                    listOf(
+                                        Color(0xFF38BDF8).copy(alpha = 0.65f),
+                                        Color.White.copy(alpha = 0.18f),
+                                    ),
+                                ),
+                                RoundedCornerShape(12.dp),
+                            ),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
@@ -123,20 +140,20 @@ fun SessionsTab(
                     Column(Modifier.weight(1f)) {
                         Text(
                             "Link a TV",
-                            color = AppColors.text,
+                            color = Color.White,
                             fontWeight = FontWeight.Bold,
                             fontSize = 16.sp,
                         )
                         Text(
                             "Works on any network · no same Wi‑Fi needed",
-                            color = AppColors.text.copy(alpha = 0.55f),
+                            color = Color.White.copy(alpha = 0.60f),
                             fontSize = 12.sp,
                         )
                     }
                 }
                 Text(
                     "On your TV open Anisurge and stay on the sign-in screen. Scan the QR, or type the code.",
-                    color = AppColors.text.copy(alpha = 0.65f),
+                    color = Color.White.copy(alpha = 0.75f),
                     fontSize = 13.sp,
                     lineHeight = 18.sp,
                 )
@@ -151,27 +168,42 @@ fun SessionsTab(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(AppColors.surface)
-                    .border(0.5.dp, AppColors.border, RoundedCornerShape(16.dp))
-                    .padding(20.dp),
+                    .shadow(
+                        elevation = 12.dp,
+                        shape = RoundedCornerShape(20.dp),
+                        ambientColor = Color.Black.copy(alpha = 0.50f),
+                        spotColor = Color.Black.copy(alpha = 0.75f),
+                    )
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(DockFrostCardBrush)
+                    .border(1.dp, DockFrostBorderBrush, RoundedCornerShape(20.dp))
+                    .padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Icon(
-                    Icons.Default.Devices,
-                    contentDescription = null,
-                    tint = AppColors.text.copy(alpha = 0.45f),
-                    modifier = Modifier.size(36.dp),
-                )
-                Spacer(Modifier.height(8.dp))
+                Box(
+                    modifier = Modifier
+                        .size(52.dp)
+                        .clip(androidx.compose.foundation.shape.CircleShape)
+                        .background(Color.White.copy(alpha = 0.12f))
+                        .border(1.dp, Color.White.copy(alpha = 0.18f), androidx.compose.foundation.shape.CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        Icons.Default.Devices,
+                        contentDescription = null,
+                        tint = Color.White.copy(alpha = 0.75f),
+                        modifier = Modifier.size(28.dp),
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
                 Text(
                     "No session list yet",
-                    color = AppColors.text,
+                    color = Color.White,
                     fontWeight = FontWeight.SemiBold,
                 )
                 Text(
                     "Sign out and sign in again on this device so it appears here. Older logins before this feature won’t show up.",
-                    color = AppColors.text.copy(alpha = 0.6f),
+                    color = Color.White.copy(alpha = 0.60f),
                     fontSize = 13.sp,
                     modifier = Modifier.padding(top = 6.dp),
                 )
@@ -215,47 +247,37 @@ private fun SessionDeviceCard(
     isRevoking: Boolean,
     onRevoke: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(18.dp)
     val isTv = sessionLooksLikeTv(session)
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .shadow(
-                elevation = 5.dp,
+                elevation = 12.dp,
                 shape = shape,
-                ambientColor = Color.Black.copy(alpha = 0.5f),
-                spotColor = Color.Black.copy(alpha = 0.7f),
+                ambientColor = Color.Black.copy(alpha = 0.50f),
+                spotColor = Color.Black.copy(alpha = 0.75f),
             )
             .clip(shape)
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        if (session.current) AppColors.accent.copy(alpha = 0.14f) else Color(0xFF161722),
-                        Color(0xFF101119),
-                    ),
-                ),
-            )
+            .background(DockFrostCardBrush)
             .border(
                 1.dp,
                 if (session.current) {
                     Brush.verticalGradient(
                         listOf(
-                            AppColors.accent.copy(alpha = 0.65f),
-                            AppColors.accent.copy(alpha = 0.2f),
+                            Color(0xFF0EA5E9).copy(alpha = 0.75f),
+                            Color.White.copy(alpha = 0.25f),
+                            Color.White.copy(alpha = 0.08f),
+                            Color(0xFF0EA5E9).copy(alpha = 0.35f),
                         ),
                     )
                 } else {
-                    Brush.verticalGradient(
-                        listOf(
-                            Color.White.copy(alpha = 0.14f),
-                            Color.White.copy(alpha = 0.03f),
-                        ),
-                    )
+                    DockFrostBorderBrush
                 },
                 shape,
             )
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+            .padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),

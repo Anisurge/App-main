@@ -60,7 +60,7 @@ import androidx.compose.ui.unit.sp
 import com.r3ap3redit.anisurgex.platform.QrCodeImage
 import com.r3ap3redit.anisurgex.theme.AppColors
 
-private val CardShape = RoundedCornerShape(16.dp)
+private val CardShape = RoundedCornerShape(20.dp)
 private val ButtonShape = RoundedCornerShape(12.dp)
 private val FieldShape = RoundedCornerShape(12.dp)
 private val IconBadgeShape = RoundedCornerShape(12.dp)
@@ -512,31 +512,15 @@ private fun SurfaceCard(content: @Composable () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .shadow(
-                elevation = 6.dp,
+                elevation = 12.dp,
                 shape = CardShape,
-                ambientColor = Color.Black.copy(alpha = 0.55f),
+                ambientColor = Color.Black.copy(alpha = 0.50f),
                 spotColor = Color.Black.copy(alpha = 0.75f),
             )
             .clip(CardShape)
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        Color(0xFF161722),
-                        Color(0xFF11121A),
-                    ),
-                ),
-            )
-            .border(
-                1.dp,
-                Brush.verticalGradient(
-                    listOf(
-                        Color.White.copy(alpha = 0.16f),
-                        Color.White.copy(alpha = 0.03f),
-                    ),
-                ),
-                CardShape,
-            )
-            .padding(16.dp),
+            .background(DockFrostCardBrush)
+            .border(1.dp, DockFrostBorderBrush, CardShape)
+            .padding(18.dp),
     ) {
         content()
     }
