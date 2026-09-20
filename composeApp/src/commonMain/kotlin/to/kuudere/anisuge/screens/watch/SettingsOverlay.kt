@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -138,6 +139,7 @@ fun SettingsOverlay(
     onDownloadSubtitle: ((String?) -> Unit)? = null,
 ) {
     var currentPage by remember { mutableStateOf(uiState.initialSettingsPage ?: SettingsMenuPage.MAIN) }
+    var subtitleToolsParent by remember { mutableStateOf(SettingsMenuPage.SUBTITLES) }
     var isSubtitleSizeDragging by remember { mutableStateOf(false) }
     var pendingHeavyShader by remember { mutableStateOf<ShaderPreset?>(null) }
     val enhancementsSupported = isAndroidPlatform || isDesktopPlatform
@@ -634,6 +636,18 @@ fun SettingsOverlay(
                                         )
                                     }
                                 }
+                                item {
+                                    CompactCaptionSettingsRow(
+                                        onAppearance = {
+                                            subtitleToolsParent = SettingsMenuPage.SUBTITLES
+                                            currentPage = SettingsMenuPage.SUBTITLE_STYLE
+                                        },
+                                        onTiming = {
+                                            subtitleToolsParent = SettingsMenuPage.SUBTITLES
+                                            currentPage = SettingsMenuPage.AV_SYNC
+                                        },
+                                    )
+                                }
                             }
                         }
                     }
@@ -809,7 +823,7 @@ fun SettingsOverlay(
                                 ) {
                                     Icon(Icons.Default.RestartAlt, null, modifier = Modifier.size(16.dp))
                                     Spacer(Modifier.width(6.dp))
-                                    Text("Reset session", fontSize = 13.sp)
+                                    Text("Reset enhancements", fontSize = 13.sp)
                                 }
                             }
                         }
@@ -1059,13 +1073,19 @@ fun SettingsOverlay(
                                     title = "Audio & subtitle sync",
                                     subtitle = "${signedDelay(uiState.playerUtilities.subtitleDelaySeconds)}s",
                                     focusRequester = pageFirstFocus,
-                                    onClick = { currentPage = SettingsMenuPage.AV_SYNC },
+                                    onClick = {
+                                        subtitleToolsParent = SettingsMenuPage.UTILITIES
+                                        currentPage = SettingsMenuPage.AV_SYNC
+                                    },
                                 )
                                 SettingsMenuItem(
                                     icon = { Icon(Icons.Default.Subtitles, null, tint = Color.White) },
                                     title = "Subtitle style",
                                     subtitle = uiState.playerUtilities.subtitleFont,
-                                    onClick = { currentPage = SettingsMenuPage.SUBTITLE_STYLE },
+                                    onClick = {
+                                        subtitleToolsParent = SettingsMenuPage.UTILITIES
+                                        currentPage = SettingsMenuPage.SUBTITLE_STYLE
+                                    },
                                 )
                                 SettingsMenuItem(
                                     icon = { Icon(Icons.Default.TouchApp, null, tint = Color.White) },
@@ -1114,7 +1134,7 @@ fun SettingsOverlay(
                                 ) {
                                     Icon(Icons.Default.RestartAlt, null)
                                     Spacer(Modifier.width(8.dp))
-                                    Text("Reset session utilities")
+                                    Text("Reset player utilities")
                                 }
                             }
                         }
@@ -1125,7 +1145,7 @@ fun SettingsOverlay(
                         Column(modifier = Modifier.fillMaxSize()) {
                             SubMenuHeader(
                                 "Audio & subtitle sync",
-                                { currentPage = SettingsMenuPage.UTILITIES },
+                                { currentPage = subtitleToolsParent },
                                 onDismiss,
                                 backFocusRequester = headerBackFocus,
                             )
@@ -1154,8 +1174,8 @@ fun SettingsOverlay(
                         val value = uiState.playerUtilities
                         Column(modifier = Modifier.fillMaxSize()) {
                             SubMenuHeader(
-                                "Subtitle style",
-                                { currentPage = SettingsMenuPage.UTILITIES },
+                                "Subtitle appearance",
+                                { currentPage = subtitleToolsParent },
                                 onDismiss,
                                 backFocusRequester = headerBackFocus,
                             )
@@ -1163,6 +1183,7 @@ fun SettingsOverlay(
                                 modifier = settingsPageBody()
                                     .verticalScroll(rememberScrollState()),
                             ) {
+                                SubtitleStylePreview(value)
                                 EnhancementChoice(
                                     "Font",
                                     value.subtitleFont,
@@ -1172,34 +1193,63 @@ fun SettingsOverlay(
                                     onPlayerUtilitiesChanged(value.copy(subtitleFont = it))
                                 }
                                 EnhancementChoice(
+                                    "Horizontal alignment",
+                                    value.subtitleHorizontalAlignment,
+                                    mapOf("left" to "Left", "center" to "Center", "right" to "Right"),
+                                ) { onPlayerUtilitiesChanged(value.copy(subtitleHorizontalAlignment = it)) }
+                                EnhancementToggle("Bold text", value.subtitleBold) {
+                                    onPlayerUtilitiesChanged(value.copy(subtitleBold = it))
+                                }
+                                UtilityIntSlider("Line spacing", value.subtitleLineSpacing, 0..20, suffix = " px") {
+                                    onPlayerUtilitiesChanged(value.copy(subtitleLineSpacing = it))
+                                }
+                                UtilityIntSlider("Maximum text width", value.subtitleMaxWidthPercent, 50..100, 5, "%") {
+                                    onPlayerUtilitiesChanged(value.copy(subtitleMaxWidthPercent = it))
+                                }
+                                EnhancementChoice(
+                                    "Background mode",
+                                    value.subtitleBackgroundMode,
+                                    mapOf("none" to "None", "outline" to "Outline", "box" to "Box"),
+                                ) { onPlayerUtilitiesChanged(value.copy(subtitleBackgroundMode = it)) }
+                                EnhancementChoice(
+                                    "Shadow",
+                                    value.subtitleShadow,
+                                    mapOf("off" to "Off", "soft" to "Soft", "strong" to "Strong"),
+                                ) { onPlayerUtilitiesChanged(value.copy(subtitleShadow = it)) }
+                                EnhancementChoice(
                                     "Text color",
-                                    PlayerUtilitySettings.colors.firstOrNull { it.first == value.subtitleColor }?.second
-                                        ?: value.subtitleColor,
-                                    PlayerUtilitySettings.colors.map { it.first },
+                                    value.subtitleColor,
+                                    PlayerUtilitySettings.colors.toMap(),
                                 ) { onPlayerUtilitiesChanged(value.copy(subtitleColor = it)) }
                                 EnhancementChoice(
                                     "Outline color",
-                                    PlayerUtilitySettings.colors.firstOrNull { it.first == value.subtitleOutlineColor }?.second
-                                        ?: value.subtitleOutlineColor,
-                                    PlayerUtilitySettings.colors.map { it.first },
+                                    value.subtitleOutlineColor,
+                                    PlayerUtilitySettings.colors.toMap(),
                                 ) { onPlayerUtilitiesChanged(value.copy(subtitleOutlineColor = it)) }
                                 EnhancementChoice(
                                     "Background color",
-                                    PlayerUtilitySettings.colors.firstOrNull { it.first == value.subtitleBackgroundColor }?.second
-                                        ?: value.subtitleBackgroundColor,
-                                    PlayerUtilitySettings.colors.map { it.first },
+                                    value.subtitleBackgroundColor,
+                                    PlayerUtilitySettings.colors.toMap(),
                                 ) { onPlayerUtilitiesChanged(value.copy(subtitleBackgroundColor = it)) }
                                 UtilityIntSlider("Outline width", value.subtitleOutlineWidth, 0..10) {
                                     onPlayerUtilitiesChanged(value.copy(subtitleOutlineWidth = it))
                                 }
-                                UtilityIntSlider("Subtitle opacity", value.subtitleOpacity, 10..100) {
+                                UtilityIntSlider("Text opacity", value.subtitleOpacity, 10..100, suffix = "%") {
                                     onPlayerUtilitiesChanged(value.copy(subtitleOpacity = it))
                                 }
-                                UtilityIntSlider("Background opacity", value.subtitleBackgroundOpacity, 0..100) {
+                                UtilityIntSlider("Background opacity", value.subtitleBackgroundOpacity, 0..100, suffix = "%") {
                                     onPlayerUtilitiesChanged(value.copy(subtitleBackgroundOpacity = it))
                                 }
-                                UtilityIntSlider("Bottom margin", value.subtitleBottomMargin, 0..25) {
+                                UtilityIntSlider("Vertical position from bottom", value.subtitleBottomMargin, 0..25, suffix = "%") {
                                     onPlayerUtilitiesChanged(value.copy(subtitleBottomMargin = it))
+                                }
+                                TextButton(
+                                    onClick = { onPlayerUtilitiesChanged(value.resetSubtitleAppearance()) },
+                                    modifier = Modifier.align(Alignment.CenterHorizontally).heightIn(min = 44.dp),
+                                ) {
+                                    Icon(Icons.Default.RestartAlt, null, modifier = Modifier.size(17.dp))
+                                    Spacer(Modifier.width(7.dp))
+                                    Text("Reset subtitle appearance")
                                 }
                             }
                         }
@@ -1798,6 +1848,74 @@ private fun MizukiSettingsMainPage(
     }
 }
 
+@Composable
+private fun CompactCaptionSettingsRow(
+    onAppearance: () -> Unit,
+    onTiming: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        SettingsMenuItem(
+            icon = { Icon(Icons.Default.FormatPaint, null, tint = SettingsIcon, modifier = Modifier.size(18.dp)) },
+            title = "Appearance",
+            subtitle = "Style",
+            onClick = onAppearance,
+            modifier = Modifier.weight(1f),
+        )
+        SettingsMenuItem(
+            icon = { Icon(Icons.Default.Sync, null, tint = SettingsIcon, modifier = Modifier.size(18.dp)) },
+            title = "Timing",
+            subtitle = "Sync",
+            onClick = onTiming,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+@Composable
+private fun SubtitleStylePreview(value: PlayerUtilitySettings) {
+    val horizontalAlignment = when (value.subtitleHorizontalAlignment) {
+        "left" -> Alignment.CenterStart
+        "right" -> Alignment.CenterEnd
+        else -> Alignment.Center
+    }
+    val textAlign = when (value.subtitleHorizontalAlignment) {
+        "left" -> TextAlign.Left
+        "right" -> TextAlign.Right
+        else -> TextAlign.Center
+    }
+    val previewBackground = when (value.subtitleBackgroundMode) {
+        "box" -> Color.Black.copy(alpha = (value.subtitleBackgroundOpacity.coerceIn(20, 100) / 100f))
+        else -> Color.Transparent
+    }
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 18.dp, vertical = 6.dp)
+            .height(74.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color(0xFF20242B))
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        contentAlignment = Alignment.BottomCenter,
+    ) {
+        Box(Modifier.fillMaxWidth(value.subtitleMaxWidthPercent.coerceIn(50, 100) / 100f), contentAlignment = horizontalAlignment) {
+            Text(
+                text = "Subtitle appearance preview",
+                color = Color.White.copy(alpha = value.subtitleOpacity.coerceIn(10, 100) / 100f),
+                fontSize = 14.sp,
+                fontWeight = if (value.subtitleBold) FontWeight.Bold else FontWeight.Normal,
+                lineHeight = (18f + value.subtitleLineSpacing).coerceAtLeast(10f).sp,
+                textAlign = textAlign,
+                modifier = Modifier
+                    .background(previewBackground, RoundedCornerShape(4.dp))
+                    .padding(horizontal = 5.dp, vertical = 2.dp),
+            )
+        }
+    }
+}
+
 private fun signedDelay(value: Double): String =
     if (value > 0) "+${value.formatOneDecimal()}" else value.formatOneDecimal()
 
@@ -1830,24 +1948,101 @@ private fun UtilityIntSlider(
     label: String,
     value: Int,
     range: IntRange,
+    step: Int = 1,
+    suffix: String = "",
     onValueChange: (Int) -> Unit,
 ) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp)) {
+    val isTv = isAndroidTvPlatform
+    val shape = RoundedCornerShape(SettingsRowRadius)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 18.dp, vertical = 4.dp)
+            .then(
+                if (isTv) Modifier
+                    .onPreviewKeyEvent { event ->
+                        if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                        when (event.key) {
+                            Key.DirectionLeft -> { onValueChange((value - step).coerceIn(range)); true }
+                            Key.DirectionRight -> { onValueChange((value + step).coerceIn(range)); true }
+                            else -> false
+                        }
+                    }
+                    .tvFocusableClick(shape = shape, scaleOnFocus = 1.02f, onClick = {})
+                    .padding(horizontal = 8.dp, vertical = 5.dp)
+                else Modifier
+            ),
+    ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(label, color = SettingsLabel, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-            Text(value.toString(), color = SettingsSecondary, fontSize = 13.sp)
+            Text("$value$suffix${if (isTv) "  ·  ← →" else ""}", color = SettingsSecondary, fontSize = 13.sp)
         }
-        Slider(
-            value = value.toFloat(),
-            onValueChange = { onValueChange(it.toInt()) },
-            valueRange = range.first.toFloat()..range.last.toFloat(),
-            steps = (range.last - range.first - 1).coerceAtLeast(0),
-            colors = SliderDefaults.colors(
-                thumbColor = Color.White,
-                activeTrackColor = Color.White,
-                inactiveTrackColor = Color.White.copy(alpha = 0.16f),
+        if (!isTv) {
+            Slider(
+                value = value.toFloat(),
+                onValueChange = { raw ->
+                    val stepped = ((raw / step).roundToInt() * step).coerceIn(range)
+                    onValueChange(stepped)
+                },
+                valueRange = range.first.toFloat()..range.last.toFloat(),
+                steps = (((range.last - range.first) / step) - 1).coerceAtLeast(0),
+                colors = SliderDefaults.colors(
+                    thumbColor = Color.White,
+                    activeTrackColor = Color.White,
+                    inactiveTrackColor = Color.White.copy(alpha = 0.16f),
+                ),
+            )
+        }
+    }
+}
+
+@Composable
+private fun UtilityFloatSlider(
+    label: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    step: Float,
+    suffix: String = "",
+    onValueChange: (Float) -> Unit,
+) {
+    val isTv = isAndroidTvPlatform
+    val display = if (value % 1f == 0f) value.toInt().toString() else value.toString()
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 18.dp, vertical = 4.dp)
+            .then(
+                if (isTv) Modifier
+                    .onPreviewKeyEvent { event ->
+                        if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                        when (event.key) {
+                            Key.DirectionLeft -> { onValueChange((value - step).coerceIn(range)); true }
+                            Key.DirectionRight -> { onValueChange((value + step).coerceIn(range)); true }
+                            else -> false
+                        }
+                    }
+                    .tvFocusableClick(shape = RoundedCornerShape(SettingsRowRadius), scaleOnFocus = 1.02f, onClick = {})
+                    .padding(horizontal = 8.dp, vertical = 5.dp)
+                else Modifier
             ),
-        )
+    ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(label, color = SettingsLabel, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            Text("$display$suffix${if (isTv) "  ·  ← →" else ""}", color = SettingsSecondary, fontSize = 13.sp)
+        }
+        if (!isTv) {
+            Slider(
+                value = value,
+                onValueChange = { onValueChange(((it / step).roundToInt() * step).coerceIn(range)) },
+                valueRange = range,
+                steps = (((range.endInclusive - range.start) / step).roundToInt() - 1).coerceAtLeast(0),
+                colors = SliderDefaults.colors(
+                    thumbColor = Color.White,
+                    activeTrackColor = Color.White,
+                    inactiveTrackColor = Color.White.copy(alpha = 0.16f),
+                ),
+            )
+        }
     }
 }
 
@@ -2009,6 +2204,7 @@ private fun SettingsMenuItem(
     onClick: () -> Unit,
     focusRequester: androidx.compose.ui.focus.FocusRequester? = null,
     subtitleColor: Color = SettingsSecondary,
+    modifier: Modifier = Modifier,
 ) {
     val interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
@@ -2025,7 +2221,7 @@ private fun SettingsMenuItem(
     val isTv = com.r3ap3redit.anisurgex.platform.isAndroidTvPlatform
 
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = if (isDesktop) 8.dp else 10.dp, vertical = if (isDesktop) 1.5.dp else 2.dp)
             .clip(shape)

@@ -199,6 +199,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -3249,7 +3250,6 @@ private fun MobileSettingsDetail(
                         onPlayerEnhancementsChange = viewModel::setPlayerEnhancements,
                         onResetPlayerEnhancements = viewModel::resetPlayerEnhancements,
                         onPlayerUtilitiesChange = viewModel::setPlayerUtilities,
-                        onResetPlayerUtilities = viewModel::resetPlayerUtilities,
                         onSave = viewModel::saveSettings
                     )
 
@@ -3552,7 +3552,6 @@ private fun SettingsContent(
                 onPlayerEnhancementsChange = viewModel::setPlayerEnhancements,
                 onResetPlayerEnhancements = viewModel::resetPlayerEnhancements,
                 onPlayerUtilitiesChange = viewModel::setPlayerUtilities,
-                onResetPlayerUtilities = viewModel::resetPlayerUtilities,
                 onSave = viewModel::saveSettings
             )
 
@@ -5122,7 +5121,6 @@ private fun PreferencesTab(
     onPlayerEnhancementsChange: (PlayerEnhancementSettings) -> Unit,
     onResetPlayerEnhancements: () -> Unit,
     onPlayerUtilitiesChange: (PlayerUtilitySettings) -> Unit,
-    onResetPlayerUtilities: () -> Unit,
     onSave: () -> Unit,
 ) {
     val strings = LocalAppStrings.current
@@ -5390,7 +5388,6 @@ private fun PreferencesTab(
                 GlobalPlayerUtilitySettings(
                     settings = uiState.playerUtilities,
                     onChange = onPlayerUtilitiesChange,
-                    onReset = onResetPlayerUtilities,
                 )
             }
         }
@@ -6261,7 +6258,6 @@ private fun GlobalEnhancementSettings(
 private fun GlobalPlayerUtilitySettings(
     settings: PlayerUtilitySettings,
     onChange: (PlayerUtilitySettings) -> Unit,
-    onReset: () -> Unit,
 ) {
     var showSubtitleStyle by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -6290,16 +6286,21 @@ private fun GlobalPlayerUtilitySettings(
             lineHeight = 17.sp,
         )
 
-        TextButton(onClick = { showSubtitleStyle = !showSubtitleStyle }) {
+        TextButton(
+            onClick = { showSubtitleStyle = !showSubtitleStyle },
+            modifier = Modifier.fillMaxWidth(),
+        ) {
             Icon(
                 if (showSubtitleStyle) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
                 contentDescription = null,
             )
             Spacer(Modifier.width(6.dp))
-            Text("Subtitle style")
+            Text("Subtitle style", modifier = Modifier.weight(1f), textAlign = TextAlign.Start)
+            Text(if (showSubtitleStyle) "Hide" else "Show", color = MUTED, fontSize = 12.sp)
         }
 
         if (showSubtitleStyle) {
+            SubtitleStylePreview(settings)
             SettingsChoice(
                 "Font",
                 settings.subtitleFont,
@@ -6323,25 +6324,175 @@ private fun GlobalPlayerUtilitySettings(
                     ?: settings.subtitleBackgroundColor,
                 PlayerUtilitySettings.colors,
             ) { onChange(settings.copy(subtitleBackgroundColor = it)) }
+            SettingsChoice(
+                "Alignment",
+                subtitleChoiceLabel(
+                    settings.subtitleHorizontalAlignment,
+                    subtitleHorizontalAlignmentChoices,
+                ),
+                subtitleHorizontalAlignmentChoices,
+            ) { onChange(settings.copy(subtitleHorizontalAlignment = it)) }
+            SettingsToggleRow(
+                title = "Bold subtitles",
+                checked = settings.subtitleBold,
+                onCheckedChange = { onChange(settings.copy(subtitleBold = it)) },
+                caption = "Use a heavier subtitle weight",
+            )
             SettingsUtilityIntSlider("Outline width", settings.subtitleOutlineWidth, 0..10) {
                 onChange(settings.copy(subtitleOutlineWidth = it))
             }
-            SettingsUtilityIntSlider("Subtitle opacity", settings.subtitleOpacity, 10..100) {
+            SettingsUtilityIntSlider("Subtitle opacity", settings.subtitleOpacity, 10..100, "%") {
                 onChange(settings.copy(subtitleOpacity = it))
             }
-            SettingsUtilityIntSlider("Background opacity", settings.subtitleBackgroundOpacity, 0..100) {
+            SettingsUtilityIntSlider("Background opacity", settings.subtitleBackgroundOpacity, 0..100, "%") {
                 onChange(settings.copy(subtitleBackgroundOpacity = it))
             }
-            SettingsUtilityIntSlider("Bottom margin", settings.subtitleBottomMargin, 0..25) {
+            SettingsUtilityIntSlider("Line spacing", settings.subtitleLineSpacing, 0..20, " px") {
+                onChange(settings.copy(subtitleLineSpacing = it))
+            }
+            SettingsUtilityIntSlider("Maximum subtitle width", settings.subtitleMaxWidthPercent, 50..100, "%") {
+                onChange(settings.copy(subtitleMaxWidthPercent = it))
+            }
+            SettingsChoice(
+                "Background mode",
+                subtitleChoiceLabel(settings.subtitleBackgroundMode, subtitleBackgroundModeChoices),
+                subtitleBackgroundModeChoices,
+            ) { onChange(settings.copy(subtitleBackgroundMode = it)) }
+            SettingsChoice(
+                "Shadow",
+                subtitleChoiceLabel(settings.subtitleShadow, subtitleShadowChoices),
+                subtitleShadowChoices,
+            ) { onChange(settings.copy(subtitleShadow = it)) }
+            SettingsUtilityIntSlider("Vertical position from bottom", settings.subtitleBottomMargin, 0..25, "%") {
                 onChange(settings.copy(subtitleBottomMargin = it))
             }
+            OutlinedButton(
+                onClick = {
+                    onChange(settings.resetSubtitleAppearance())
+                },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Icon(Icons.Default.RestartAlt, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text("Reset subtitle style")
+            }
         }
+    }
+}
 
-        OutlinedButton(onClick = onReset, modifier = Modifier.fillMaxWidth()) {
-            Icon(Icons.Default.RestartAlt, contentDescription = null)
-            Spacer(Modifier.width(8.dp))
-            Text("Reset player utilities")
+private val subtitleHorizontalAlignmentChoices = listOf(
+    PlayerUtilitySettings.SUBTITLE_ALIGNMENT_LEFT to "Left",
+    PlayerUtilitySettings.SUBTITLE_ALIGNMENT_CENTER to "Center",
+    PlayerUtilitySettings.SUBTITLE_ALIGNMENT_RIGHT to "Right",
+)
+private val subtitleBackgroundModeChoices = listOf(
+    PlayerUtilitySettings.SUBTITLE_BACKGROUND_NONE to "None",
+    PlayerUtilitySettings.SUBTITLE_BACKGROUND_OUTLINE to "Outline",
+    PlayerUtilitySettings.SUBTITLE_BACKGROUND_BOX to "Box",
+)
+private val subtitleShadowChoices = listOf(
+    PlayerUtilitySettings.SUBTITLE_SHADOW_OFF to "Off",
+    PlayerUtilitySettings.SUBTITLE_SHADOW_SOFT to "Soft",
+    PlayerUtilitySettings.SUBTITLE_SHADOW_STRONG to "Strong",
+)
+
+private fun subtitleChoiceLabel(value: String, choices: List<Pair<String, String>>): String =
+    choices.firstOrNull { it.first == value }?.second ?: value
+
+private fun subtitlePreviewColor(value: String, fallback: Color): Color {
+    val hex = value.removePrefix("#")
+    return if (hex.length == 6) {
+        hex.toLongOrNull(16)?.let {
+            Color(
+                red = ((it shr 16) and 0xFF).toInt(),
+                green = ((it shr 8) and 0xFF).toInt(),
+                blue = (it and 0xFF).toInt(),
+            )
+        } ?: fallback
+    } else {
+        fallback
+    }
+}
+
+@Composable
+private fun SubtitleStylePreview(settings: PlayerUtilitySettings) {
+    val alignment = when (settings.subtitleHorizontalAlignment) {
+        PlayerUtilitySettings.SUBTITLE_ALIGNMENT_LEFT -> Alignment.BottomStart
+        PlayerUtilitySettings.SUBTITLE_ALIGNMENT_RIGHT -> Alignment.BottomEnd
+        else -> Alignment.BottomCenter
+    }
+    val textAlign = when (settings.subtitleHorizontalAlignment) {
+        PlayerUtilitySettings.SUBTITLE_ALIGNMENT_LEFT -> TextAlign.Start
+        PlayerUtilitySettings.SUBTITLE_ALIGNMENT_RIGHT -> TextAlign.End
+        else -> TextAlign.Center
+    }
+    val textColor = subtitlePreviewColor(settings.subtitleColor, Color.White)
+        .copy(alpha = settings.subtitleOpacity.coerceIn(10, 100) / 100f)
+    val backgroundColor = subtitlePreviewColor(settings.subtitleBackgroundColor, Color.Black)
+        .copy(alpha = settings.subtitleBackgroundOpacity.coerceIn(0, 100) / 100f)
+    val outlineColor = subtitlePreviewColor(settings.subtitleOutlineColor, Color.Black)
+    val shadow = when (settings.subtitleShadow) {
+        PlayerUtilitySettings.SUBTITLE_SHADOW_STRONG ->
+            Shadow(Color.Black.copy(alpha = 0.9f), Offset(2f, 3f), 5f)
+        PlayerUtilitySettings.SUBTITLE_SHADOW_SOFT ->
+            Shadow(Color.Black.copy(alpha = 0.65f), Offset(1f, 2f), 3f)
+        else -> if (
+            settings.subtitleBackgroundMode == PlayerUtilitySettings.SUBTITLE_BACKGROUND_OUTLINE &&
+            settings.subtitleOutlineWidth > 0
+        ) {
+            Shadow(
+                outlineColor.copy(alpha = 0.95f),
+                Offset.Zero,
+                settings.subtitleOutlineWidth.coerceIn(1, 10).toFloat(),
+            )
+        } else {
+            null
         }
+    }
+    val previewWidth = settings.subtitleMaxWidthPercent.coerceIn(50, 100) / 100f
+    val textModifier = Modifier.fillMaxWidth(previewWidth).let { base ->
+        when (settings.subtitleBackgroundMode) {
+            PlayerUtilitySettings.SUBTITLE_BACKGROUND_BOX -> base
+                .clip(RoundedCornerShape(5.dp))
+                .background(backgroundColor)
+                .padding(horizontal = 8.dp, vertical = 4.dp)
+            else -> base.padding(horizontal = 8.dp, vertical = 4.dp)
+        }
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Preview", color = TEXT, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(148.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .border(1.dp, BORDER, RoundedCornerShape(10.dp))
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(Color(0xFFDDD8CF), Color(0xFF777B82), Color(0xFF17191D)),
+                    ),
+                ),
+        ) {
+            Text(
+                text = "This is how subtitles will look.\nA second line shows spacing and width.",
+                color = textColor,
+                fontSize = 16.sp,
+                lineHeight = (19 + settings.subtitleLineSpacing.coerceIn(0, 20)).sp,
+                fontWeight = if (settings.subtitleBold) FontWeight.Bold else FontWeight.Normal,
+                textAlign = textAlign,
+                style = TextStyle(shadow = shadow),
+                modifier = textModifier
+                    .align(alignment)
+                    .offset(y = -(settings.subtitleBottomMargin.coerceIn(0, 25) * 2).dp),
+            )
+        }
+        Text(
+            "Visual sample only; player rendering can vary by platform and subtitle track.",
+            color = MUTED,
+            fontSize = 11.sp,
+            lineHeight = 15.sp,
+        )
     }
 }
 
@@ -6384,6 +6535,7 @@ private fun SettingsUtilityIntSlider(
     label: String,
     value: Int,
     range: IntRange,
+    valueSuffix: String = "",
     onValueChange: (Int) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -6397,7 +6549,7 @@ private fun SettingsUtilityIntSlider(
                     .padding(horizontal = 8.dp, vertical = 3.dp),
             ) {
                 Text(
-                    value.toString(),
+                    "$value$valueSuffix",
                     color = AppColors.accent,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
@@ -6694,7 +6846,6 @@ private fun MobilePreferencesContent(
     onPlayerEnhancementsChange: (PlayerEnhancementSettings) -> Unit,
     onResetPlayerEnhancements: () -> Unit,
     onPlayerUtilitiesChange: (PlayerUtilitySettings) -> Unit,
-    onResetPlayerUtilities: () -> Unit,
     onSave: () -> Unit,
 ) {
     val strings = LocalAppStrings.current
@@ -6805,7 +6956,6 @@ private fun MobilePreferencesContent(
             GlobalPlayerUtilitySettings(
                 settings = uiState.playerUtilities,
                 onChange = onPlayerUtilitiesChange,
-                onReset = onResetPlayerUtilities,
             )
             HorizontalDivider(thickness = 1.dp, color = BORDER, modifier = Modifier.padding(vertical = 16.dp))
         }
