@@ -44,6 +44,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -116,6 +117,16 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Headphones
+import androidx.compose.material.icons.filled.Translate
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.PlayCircle
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.FastForward
+import androidx.compose.material.icons.filled.LastPage
+import androidx.compose.material.icons.filled.Explicit
+import androidx.compose.material.icons.filled.TextFields
+import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -765,9 +776,9 @@ fun SettingsScreen(
                 ) {
                     Column(
                         modifier = Modifier
+                            .widthIn(max = if (isDashboard || isShopTab || isExtensionsTab) 1120.dp else 840.dp)
                             .fillMaxWidth()
                             .then(if (isShopTab || isExtensionsTab) Modifier.fillMaxSize() else Modifier)
-                            .widthIn(max = 1120.dp)
                             .padding(horizontal = 32.dp, vertical = 24.dp),
                         horizontalAlignment = Alignment.Start,
                     ) {
@@ -795,12 +806,23 @@ fun SettingsScreen(
                                     .background(
                                         Brush.horizontalGradient(
                                             listOf(
-                                                AppColors.surface,
-                                                AppColors.surfaceVariant,
+                                                Color(0xFF161622),
+                                                Color(0xFF101016),
                                             )
                                         )
                                     )
-                                    .border(0.75.dp, AppColors.border, RoundedCornerShape(20.dp))
+                                    .border(
+                                        BorderStroke(
+                                            0.75.dp,
+                                            Brush.horizontalGradient(
+                                                listOf(
+                                                    (currentNavItem?.iconColor ?: AppColors.accent).copy(alpha = 0.45f),
+                                                    Color(0x22FFFFFF),
+                                                )
+                                            )
+                                        ),
+                                        RoundedCornerShape(20.dp)
+                                    )
                                     .padding(horizontal = 18.dp, vertical = 14.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -1027,7 +1049,7 @@ fun SettingsScreen(
                                 )
                                 .padding(
                                     top = 0.dp,
-                                    bottom = if (isShopTab || isExtensionsTab) 16.dp else 48.dp,
+                                    bottom = if (isShopTab || isExtensionsTab) 24.dp else 160.dp,
                                 ),
                         )
                     }
@@ -4648,16 +4670,25 @@ private fun PreferencesTab(
             description = strings.defaultAudioLanguageDescription,
             modifier = Modifier.fillMaxWidth()
         ) {
-            SubDubDefaultSelector(
-                dubSelected = uiState.settings.defaultLang,
-                onSelect = onDefaultLangChange,
-            )
-            Spacer(Modifier.height(8.dp))
+            SettingsInlineRow(
+                title = "Preferred Audio Track",
+                caption = "Default audio language shown first when opening episodes",
+                icon = Icons.Default.Headphones,
+                iconColor = Color(0xFFA855F7),
+            ) {
+                SubDubDefaultSelector(
+                    dubSelected = uiState.settings.defaultLang,
+                    onSelect = onDefaultLangChange,
+                )
+            }
+            SettingsRowDivider()
             SettingsToggleRow(
                 title = "Remember Sub/Dub choice",
+                caption = "Skip the audio format prompt and play your preferred track directly",
                 checked = uiState.rememberAudioLang,
                 onCheckedChange = onRememberAudioLangChange,
-                caption = "Skip the Sub/Dub prompt when starting an episode",
+                icon = Icons.Default.History,
+                iconColor = Color(0xFF8B5CF6),
             )
         }
 
@@ -4666,51 +4697,68 @@ private fun PreferencesTab(
             description = strings.appLanguageDescription,
             modifier = Modifier.fillMaxWidth()
         ) {
-            AppLanguageSelector(
-                selectedLocale = uiState.appLocale,
-                onLocaleSelected = onAppLocaleChange
-            )
+            SettingsInlineRow(
+                title = "Interface Language",
+                caption = "Select the display language for menus, buttons, and app text",
+                icon = Icons.Default.Translate,
+                iconColor = Color(0xFF10B981),
+            ) {
+                AppLanguageSelector(
+                    selectedLocale = uiState.appLocale,
+                    onLocaleSelected = onAppLocaleChange
+                )
+            }
         }
 
         SettingCard(
-            title = "Playback",
+            title = "Playback & Automation",
             description = "Auto-play, next episode, and skip ranges",
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 SettingsToggleRow(
                     title = strings.autoPlay,
+                    caption = strings.autoPlayDescription,
                     checked = uiState.settings.autoPlay,
                     onCheckedChange = onAutoPlayChange,
-                    caption = strings.autoPlayDescription,
+                    icon = Icons.Default.PlayCircle,
+                    iconColor = Color(0xFF3B82F6),
                 )
-                HorizontalDivider(color = BORDER, thickness = 0.5.dp)
+                SettingsRowDivider()
                 SettingsToggleRow(
                     title = strings.autoNext,
+                    caption = strings.autoNextDescription,
                     checked = uiState.settings.autoNext,
                     onCheckedChange = onAutoNextChange,
-                    caption = strings.autoNextDescription,
+                    icon = Icons.Default.SkipNext,
+                    iconColor = Color(0xFF6366F1),
                 )
-                HorizontalDivider(color = BORDER, thickness = 0.5.dp)
+                SettingsRowDivider()
                 SettingsToggleRow(
                     title = strings.skipIntro,
+                    caption = strings.skipIntroDescription,
                     checked = uiState.settings.skipIntro,
                     onCheckedChange = onSkipIntroChange,
-                    caption = strings.skipIntroDescription,
+                    icon = Icons.Default.FastForward,
+                    iconColor = Color(0xFFF59E0B),
                 )
-                HorizontalDivider(color = BORDER, thickness = 0.5.dp)
+                SettingsRowDivider()
                 SettingsToggleRow(
                     title = strings.skipOutro,
+                    caption = strings.skipOutroDescription,
                     checked = uiState.settings.skipOutro,
                     onCheckedChange = onSkipOutroChange,
-                    caption = strings.skipOutroDescription,
+                    icon = Icons.Default.LastPage,
+                    iconColor = Color(0xFFF97316),
                 )
-                HorizontalDivider(color = BORDER, thickness = 0.5.dp)
+                SettingsRowDivider()
                 SettingsToggleRow(
                     title = strings.includeHentai,
+                    caption = strings.includeHentaiDescription,
                     checked = uiState.includeHentai,
                     onCheckedChange = onIncludeHentaiChange,
-                    caption = strings.includeHentaiDescription,
+                    icon = Icons.Default.Explicit,
+                    iconColor = Color(0xFFEC4899),
                 )
             }
         }
@@ -4720,32 +4768,73 @@ private fun PreferencesTab(
             description = strings.watchProgressSyncDescription,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Column {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SettingsInlineRow(
+                    title = "Completion Threshold",
+                    caption = "Episode is marked as watched when video reaches this threshold",
+                    icon = Icons.Default.CheckCircle,
+                    iconColor = Color(0xFF06B6D4),
                 ) {
-                    Text(
-                        "${uiState.settings.syncPercentage}%",
-                        color = TEXT,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium
-                    )
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(Color(0xFF06B6D4).copy(alpha = 0.16f))
+                            .border(0.5.dp, Color(0xFF06B6D4).copy(alpha = 0.45f), RoundedCornerShape(8.dp))
+                            .padding(horizontal = 12.dp, vertical = 5.dp),
+                    ) {
+                        Text(
+                            "${uiState.settings.syncPercentage.toInt()}%",
+                            color = Color(0xFF06B6D4),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
                 }
-                Spacer(modifier = Modifier.height(8.dp))
+
                 Slider(
                     value = uiState.settings.syncPercentage.toFloat(),
-                    onValueChange = { onSyncPercentageChange(it.toInt()) },
+                    onValueChange = { onSyncPercentageChange(kotlin.math.round(it).toInt()) },
                     valueRange = 50f..100f,
-                    steps = 49,
                     colors = SliderDefaults.colors(
-                        thumbColor = AppColors.accent,
-                        activeTrackColor = AppColors.accent,
-                        inactiveTrackColor = BORDER
+                        thumbColor = Color(0xFF06B6D4),
+                        activeTrackColor = Color(0xFF06B6D4),
+                        inactiveTrackColor = Color(0xFF22222E),
                     ),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
                 )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Presets:", color = MUTED, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(70, 80, 85, 90, 95).forEach { preset ->
+                            val active = uiState.settings.syncPercentage.toInt() == preset
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(if (active) Color(0xFF06B6D4).copy(alpha = 0.22f) else Color(0xFF161622))
+                                    .border(
+                                        0.5.dp,
+                                        if (active) Color(0xFF06B6D4).copy(alpha = 0.5f) else Color(0x22FFFFFF),
+                                        RoundedCornerShape(6.dp),
+                                    )
+                                    .clickable { onSyncPercentageChange(preset) }
+                                    .padding(horizontal = 9.dp, vertical = 3.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    "$preset%",
+                                    color = if (active) Color(0xFF06B6D4) else MUTED,
+                                    fontSize = 11.sp,
+                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
 
@@ -4754,21 +4843,78 @@ private fun PreferencesTab(
             description = strings.subtitleSizeDescription,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Column {
-                Text("${uiState.subtitleSize}%", color = TEXT, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                Spacer(modifier = Modifier.height(8.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SettingsInlineRow(
+                    title = "Caption Text Scale",
+                    caption = "Adjust caption font scale for embedded and external subtitles",
+                    icon = Icons.Default.TextFields,
+                    iconColor = Color(0xFFA855F7),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(Color(0xFFA855F7).copy(alpha = 0.16f))
+                            .border(0.5.dp, Color(0xFFA855F7).copy(alpha = 0.45f), RoundedCornerShape(8.dp))
+                            .padding(horizontal = 12.dp, vertical = 5.dp),
+                    ) {
+                        Text(
+                            "${uiState.subtitleSize}%",
+                            color = Color(0xFFA855F7),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
+
                 Slider(
                     value = uiState.subtitleSize.toFloat(),
-                    onValueChange = { onSubtitleSizeChange(it.toInt()) },
+                    onValueChange = { onSubtitleSizeChange(kotlin.math.round(it).toInt()) },
                     valueRange = 60f..200f,
-                    steps = 13,
                     colors = SliderDefaults.colors(
-                        thumbColor = AppColors.accent,
-                        activeTrackColor = AppColors.accent,
-                        inactiveTrackColor = BORDER
+                        thumbColor = Color(0xFFA855F7),
+                        activeTrackColor = Color(0xFFA855F7),
+                        inactiveTrackColor = Color(0xFF22222E),
                     ),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
                 )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Presets:", color = MUTED, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(
+                            80 to "80%",
+                            100 to "100%",
+                            120 to "120%",
+                            140 to "140%",
+                        ).forEach { (size, label) ->
+                            val active = uiState.subtitleSize == size
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(if (active) Color(0xFFA855F7).copy(alpha = 0.22f) else Color(0xFF161622))
+                                    .border(
+                                        0.5.dp,
+                                        if (active) Color(0xFFA855F7).copy(alpha = 0.5f) else Color(0x22FFFFFF),
+                                        RoundedCornerShape(6.dp),
+                                    )
+                                    .clickable { onSubtitleSizeChange(size) }
+                                    .padding(horizontal = 9.dp, vertical = 3.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    label,
+                                    color = if (active) Color(0xFFA855F7) else MUTED,
+                                    fontSize = 11.sp,
+                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
 
@@ -4804,59 +4950,39 @@ private fun PreferencesTab(
             description = strings.downloadPathDescription,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(BG)
-                    .border(1.dp, BORDER, RoundedCornerShape(12.dp))
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically
+            val fixedAndroidDownloadPath = PlatformName == "Android"
+            val isPathValid = remember(uiState.downloadPath) {
+                if (fixedAndroidDownloadPath || uiState.downloadPath.isBlank()) true
+                else com.r3ap3redit.anisurgex.platform.isFolderWritable(uiState.downloadPath)
+            }
+
+            SettingsInlineRow(
+                title = "Download Location",
+                caption = if (fixedAndroidDownloadPath) {
+                    "Downloads/Mizuki"
+                } else if (isPathValid) {
+                    com.r3ap3redit.anisurgex.platform.formatDisplayPath(uiState.downloadPath)
+                } else {
+                    strings.locationUnavailable
+                },
+                icon = Icons.Default.Folder,
+                iconColor = Color(0xFF10B981),
             ) {
-                val fixedAndroidDownloadPath = PlatformName == "Android"
-                val isPathValid = remember(uiState.downloadPath) {
-                    if (fixedAndroidDownloadPath || uiState.downloadPath.isBlank()) true
-                    else com.r3ap3redit.anisurgex.platform.isFolderWritable(uiState.downloadPath)
-                }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = if (fixedAndroidDownloadPath) {
-                            "Downloads/Mizuki"
-                        } else if (isPathValid) {
-                            com.r3ap3redit.anisurgex.platform.formatDisplayPath(uiState.downloadPath)
-                        } else {
-                            strings.locationUnavailable
-                        },
-                        color = if (fixedAndroidDownloadPath || uiState.downloadPath.isBlank() || !isPathValid) MUTED else TEXT,
-                        fontSize = 14.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    if (!fixedAndroidDownloadPath && !isPathValid) {
-                        Text(
-                            strings.chooseWritableFolder,
-                            color = Color.Red.copy(alpha = 0.8f),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier.padding(top = 4.dp)
-                        )
-                    }
-                }
-
                 if (!fixedAndroidDownloadPath) {
-                    Spacer(modifier = Modifier.width(16.dp))
-
-                    Text(
-                        text = strings.change,
-                        color = AppColors.onAccent,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(AppColors.accent)
-                            .clickable { launchDirectoryPicker() }
-                            .padding(horizontal = 14.dp, vertical = 8.dp)
-                    )
+                    Button(
+                        onClick = { launchDirectoryPicker() },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFF10B981).copy(alpha = 0.16f),
+                            contentColor = Color(0xFF10B981),
+                        ),
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(0.5.dp, Color(0xFF10B981).copy(alpha = 0.4f)),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                    ) {
+                        Icon(Icons.Default.Folder, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Change folder", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                    }
                 }
             }
         }
@@ -4908,38 +5034,69 @@ private fun SettingCard(
     title: String,
     description: String,
     modifier: Modifier = Modifier,
-    content: @Composable () -> Unit
+    content: @Composable ColumnScope.() -> Unit
 ) {
-    // iOS / modern grouped settings: SMALL CAPS header outside, single elevated group.
-    Column(modifier = modifier.padding(bottom = 18.dp)) {
-        Text(
-            title.uppercase(),
-            color = MUTED,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = 0.8.sp,
-            modifier = Modifier.padding(start = 4.dp, bottom = 6.dp),
-        )
+    Column(modifier = modifier.padding(bottom = 20.dp)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(start = 6.dp, bottom = 7.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(6.dp)
+                    .clip(CircleShape)
+                    .background(AppColors.accent),
+            )
+            Text(
+                title.uppercase(),
+                color = Color(0xFF94A3B8),
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.sp,
+            )
+        }
         if (description.isNotBlank()) {
             Text(
                 description,
-                color = MUTED.copy(alpha = 0.85f),
+                color = MUTED.copy(alpha = 0.75f),
                 fontSize = 12.sp,
                 lineHeight = 16.sp,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
+                modifier = Modifier.padding(start = 6.dp, bottom = 10.dp),
             )
         }
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(SETTINGS_CARD_R))
-                .background(SETTINGS_GROUP)
-                .border(0.5.dp, SETTINGS_GROUP_BORDER, RoundedCornerShape(SETTINGS_CARD_R))
-                .padding(horizontal = 4.dp, vertical = 4.dp),
+                .clip(RoundedCornerShape(18.dp))
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            Color(0xFF14141A),
+                            Color(0xFF0E0E14),
+                        )
+                    )
+                )
+                .border(
+                    BorderStroke(
+                        0.75.dp,
+                        Brush.verticalGradient(
+                            listOf(
+                                Color(0x35FFFFFF),
+                                Color(0x0CFFFFFF),
+                            )
+                        )
+                    ),
+                    RoundedCornerShape(18.dp),
+                )
+                .padding(horizontal = 16.dp, vertical = 10.dp),
         ) {
-            Box(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
                 content()
             }
         }
@@ -4950,9 +5107,9 @@ private fun SettingCard(
 @Composable
 internal fun SettingsRowDivider() {
     HorizontalDivider(
-        color = SETTINGS_GROUP_BORDER,
-        thickness = 0.5.dp,
-        modifier = Modifier.padding(start = 0.dp),
+        color = Color(0x18FFFFFF),
+        thickness = 0.75.dp,
+        modifier = Modifier.padding(vertical = 4.dp),
     )
 }
 
@@ -4962,17 +5119,39 @@ private fun SubDubDefaultSelector(
     onSelect: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    SettingsSegmentControl(
-        options = listOf("sub" to "Sub", "dub" to "Dub"),
-        selectedKey = if (dubSelected) "dub" else "sub",
-        onSelect = { onSelect(it == "dub") },
-        modifier = modifier.fillMaxWidth(),
-    )
+    val shape = RoundedCornerShape(10.dp)
+    Row(
+        modifier = modifier
+            .clip(shape)
+            .background(Color(0xFF181824))
+            .border(0.5.dp, Color(0x33FFFFFF), shape)
+            .padding(3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        listOf("sub" to "Sub", "dub" to "Dub").forEach { (key, label) ->
+            val isSelected = if (key == "dub") dubSelected else !dubSelected
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(if (isSelected) AppColors.accent else Color.Transparent)
+                    .clickable { onSelect(key == "dub") }
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = label,
+                    color = if (isSelected) Color.White else MUTED,
+                    fontSize = 12.5.sp,
+                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                )
+            }
+        }
+    }
 }
 
 /**
  * Settings list row: title (+ optional caption) on the left, switch on the right.
- * Use inside [SettingCard] for a unified look across all tabs.
+ * Optional colored icon badge for modern visual hierarchy.
  */
 @Composable
 internal fun SettingsToggleRow(
@@ -4981,32 +5160,58 @@ internal fun SettingsToggleRow(
     onCheckedChange: (Boolean) -> Unit,
     caption: String? = null,
     enabled: Boolean = true,
+    icon: ImageVector? = null,
+    iconColor: Color = AppColors.accent,
     modifier: Modifier = Modifier,
 ) {
+    val inter = remember { MutableInteractionSource() }
+    val isHovered by inter.collectIsHoveredAsState()
+
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = if (caption != null) 44.dp else 36.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (isHovered) Color(0x0AFFFFFF) else Color.Transparent)
+            .hoverable(inter)
+            .clickable(enabled = enabled) { onCheckedChange(!checked) }
+            .padding(horizontal = 8.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (icon != null) {
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(iconColor.copy(alpha = 0.14f))
+                    .border(0.5.dp, iconColor.copy(alpha = 0.35f), RoundedCornerShape(10.dp)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = iconColor,
+                    modifier = Modifier.size(19.dp),
+                )
+            }
+        }
         Column(Modifier.weight(1f)) {
             Text(
                 title,
                 color = if (enabled) TEXT else MUTED.copy(alpha = 0.55f),
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Medium,
+                fontSize = 13.5.sp,
+                fontWeight = FontWeight.SemiBold,
                 lineHeight = 17.sp,
             )
             if (!caption.isNullOrBlank()) {
                 Text(
                     caption,
-                    color = MUTED,
-                    fontSize = 11.sp,
-                    lineHeight = 14.sp,
+                    color = MUTED.copy(alpha = 0.8f),
+                    fontSize = 11.5.sp,
+                    lineHeight = 15.sp,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 1.dp),
+                    modifier = Modifier.padding(top = 2.dp),
                 )
             }
         }
@@ -5015,12 +5220,74 @@ internal fun SettingsToggleRow(
             onCheckedChange = onCheckedChange,
             enabled = enabled,
             colors = SwitchDefaults.colors(
-                checkedThumbColor = AppColors.onAccent,
+                checkedThumbColor = Color.White,
                 checkedTrackColor = AppColors.accent,
-                uncheckedThumbColor = MUTED,
-                uncheckedTrackColor = BORDER,
+                uncheckedThumbColor = Color(0xFF94A3B8),
+                uncheckedTrackColor = Color(0xFF23232C),
+                uncheckedBorderColor = Color(0x22FFFFFF),
             ),
         )
+    }
+}
+
+/**
+ * Modern settings inline row: colored icon tile on the left, title (+ optional caption),
+ * and custom trailing control (e.g. segmented pill, dropdown, badge, or button) on the right.
+ */
+@Composable
+internal fun SettingsInlineRow(
+    title: String,
+    caption: String? = null,
+    icon: ImageVector? = null,
+    iconColor: Color = AppColors.accent,
+    modifier: Modifier = Modifier,
+    trailingContent: @Composable () -> Unit,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (icon != null) {
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(iconColor.copy(alpha = 0.14f))
+                    .border(0.5.dp, iconColor.copy(alpha = 0.35f), RoundedCornerShape(10.dp)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = iconColor,
+                    modifier = Modifier.size(19.dp),
+                )
+            }
+        }
+        Column(Modifier.weight(1f)) {
+            Text(
+                title,
+                color = TEXT,
+                fontSize = 13.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                lineHeight = 17.sp,
+            )
+            if (!caption.isNullOrBlank()) {
+                Text(
+                    caption,
+                    color = MUTED.copy(alpha = 0.8f),
+                    fontSize = 11.5.sp,
+                    lineHeight = 15.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
+        }
+        trailingContent()
     }
 }
 
@@ -5321,7 +5588,6 @@ private fun SettingsUtilityDelaySlider(
             value = value.toFloat(),
             onValueChange = { onValueChange((it * 10).toInt() / 10.0) },
             valueRange = -10f..10f,
-            steps = 199,
             colors = SliderDefaults.colors(
                 thumbColor = AppColors.accent,
                 activeTrackColor = AppColors.accent,
@@ -5347,7 +5613,6 @@ private fun SettingsUtilityIntSlider(
             value = value.toFloat(),
             onValueChange = { onValueChange(it.toInt()) },
             valueRange = range.first.toFloat()..range.last.toFloat(),
-            steps = (range.last - range.first - 1).coerceAtLeast(0),
             colors = SliderDefaults.colors(
                 thumbColor = AppColors.accent,
                 activeTrackColor = AppColors.accent,
@@ -5590,7 +5855,7 @@ private fun MobilePreferencesContent(
             dubSelected = uiState.settings.defaultLang,
             onSelect = onDefaultLangChange,
         )
-        Spacer(Modifier.height(8.dp))
+        HorizontalDivider(thickness = 0.5.dp, color = BORDER, modifier = Modifier.padding(vertical = 8.dp))
         SettingsToggleRow(
             title = "Remember Sub/Dub choice",
             checked = uiState.rememberAudioLang,
@@ -5697,9 +5962,8 @@ private fun MobilePreferencesContent(
         ) {
             Slider(
                 value = uiState.settings.syncPercentage.toFloat(),
-                onValueChange = { onSyncPercentageChange(it.toInt()) },
+                onValueChange = { onSyncPercentageChange(kotlin.math.round(it).toInt()) },
                 valueRange = 50f..100f,
-                steps = 49,
                 colors = SliderDefaults.colors(
                     thumbColor = AppColors.accent,
                     activeTrackColor = AppColors.accent,
@@ -5709,7 +5973,7 @@ private fun MobilePreferencesContent(
             )
             Spacer(modifier = Modifier.width(16.dp))
             Text(
-                "${uiState.settings.syncPercentage}%",
+                "${uiState.settings.syncPercentage.toInt()}%",
                 color = TEXT,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Medium
@@ -5737,9 +6001,8 @@ private fun MobilePreferencesContent(
         ) {
             Slider(
                 value = uiState.subtitleSize.toFloat(),
-                onValueChange = { onSubtitleSizeChange(it.toInt()) },
+                onValueChange = { onSubtitleSizeChange(kotlin.math.round(it).toInt()) },
                 valueRange = 60f..200f,
-                steps = 13,
                 colors = SliderDefaults.colors(
                     thumbColor = AppColors.accent,
                     activeTrackColor = AppColors.accent,
