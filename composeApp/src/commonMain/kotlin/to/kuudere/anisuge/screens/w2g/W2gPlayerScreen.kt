@@ -230,24 +230,25 @@ fun W2gPlayerScreen(
                                     Row(
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(999.dp))
-                                            .background(DockFrostWellBg)
-                                            .border(DockFrostWellBorder, RoundedCornerShape(999.dp))
+                                            .background(AppColors.accent.copy(alpha = 0.14f))
+                                            .border(BorderStroke(1.dp, AppColors.accent.copy(alpha = 0.40f)), RoundedCornerShape(999.dp))
                                             .clickable { copyToClipboard(inviteCode) }
-                                            .padding(horizontal = 8.dp, vertical = 3.dp),
+                                            .padding(horizontal = 9.dp, vertical = 3.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
                                         Icon(
                                             Icons.Outlined.ContentCopy,
                                             "Copy invite code",
-                                            tint = AppColors.textDim,
+                                            tint = AppColors.accent,
                                             modifier = Modifier.size(12.dp),
                                         )
                                         Spacer(Modifier.width(4.dp))
                                         Text(
                                             inviteCode,
-                                            color = AppColors.textMuted,
+                                            color = AppColors.accent,
                                             fontSize = 11.sp,
-                                            fontWeight = FontWeight.SemiBold,
+                                            fontWeight = FontWeight.Bold,
+                                            letterSpacing = 0.8.sp,
                                         )
                                     }
                                 }
@@ -1993,6 +1994,30 @@ private fun RoomChatPanel(
                     )
                 ),
         )
+
+        // Quick reaction emoji row matching HTML prototype
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.SpaceAround,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            listOf("🔥", "❤️", "😂", "🎉", "😱", "🍿").forEach { emoji ->
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .clickable {
+                            onChatInputChange(emoji)
+                            onSend()
+                        }
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(emoji, fontSize = 18.sp)
+                }
+            }
+        }
         Row(
             modifier = Modifier
                 .fillMaxWidth()

@@ -22,6 +22,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.BorderStroke
+import com.r3ap3redit.anisurgex.screens.settings.DockFrostCardBrush
+import com.r3ap3redit.anisurgex.screens.settings.DockFrostBorderBrush
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -469,9 +472,9 @@ fun W2gPlayerControls(
                     }
                 }
 
-                // Center Loading Indicator (High-Performance Dual-Circle)
+                // Center Loading Indicator (Mizuki Amber Dual-Circle)
                 if (isLoading) {
-                    Box(contentAlignment = Alignment.Center, modifier = Modifier.align(Alignment.Center).size(60.dp)) {
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.align(Alignment.Center).size(64.dp)) {
                         val infiniteTransition = rememberInfiniteTransition()
 
                         val rotateCW by infiniteTransition.animateFloat(
@@ -491,23 +494,23 @@ fun W2gPlayerControls(
                             label = "InnerRotate"
                         )
 
-                        // Outer Circle
+                        // Outer Circle (Mizuki Amber)
                         CircularProgressIndicator(
                             progress = { 0.75f },
-                            modifier = Modifier.size(48.dp).graphicsLayer { rotationZ = rotateCW },
-                            color = Color.White,
-                            strokeWidth = 2.dp,
-                            trackColor = Color.White.copy(alpha = 0.1f),
+                            modifier = Modifier.size(52.dp).graphicsLayer { rotationZ = rotateCW },
+                            color = Color(0xFFF59E0B),
+                            strokeWidth = 2.5.dp,
+                            trackColor = Color(0xFFF59E0B).copy(alpha = 0.15f),
                             strokeCap = StrokeCap.Round
                         )
 
-                        // Inner Circle
+                        // Inner Circle (Amber Light)
                         CircularProgressIndicator(
                             progress = { 0.6f },
-                            modifier = Modifier.size(28.dp).graphicsLayer { rotationZ = rotateCCW },
-                            color = Color.White.copy(alpha = 0.6f),
+                            modifier = Modifier.size(30.dp).graphicsLayer { rotationZ = rotateCCW },
+                            color = Color(0xFFFBBF24),
                             strokeWidth = 2.dp,
-                            trackColor = Color.White.copy(alpha = 0.05f),
+                            trackColor = Color(0xFFFBBF24).copy(alpha = 0.10f),
                             strokeCap = StrokeCap.Round
                         )
                     }
@@ -604,19 +607,21 @@ fun W2gPlayerControls(
                                 val bufferedProgress =
                                     if (duration > 0) (playerState.bufferedPosition / duration).toFloat()
                                         .coerceIn(0f, 1f) else 0f
-                                Canvas(Modifier.fillMaxWidth().height(3.dp)) {
+                                Canvas(Modifier.fillMaxWidth().height(4.dp)) {
                                     val w = size.width
                                     val h = size.height
                                     val corner = CornerRadius(4.dp.toPx())
 
+                                    // Background Track
                                     drawRoundRect(
-                                        Color.White.copy(alpha = 0.25f),
+                                        Color.White.copy(alpha = 0.20f),
                                         size = size,
                                         cornerRadius = corner
                                     )
+                                    // Buffered Track
                                     if (bufferedProgress > progress) {
                                         drawRoundRect(
-                                            Color.White.copy(alpha = 0.5f),
+                                            Color.White.copy(alpha = 0.40f),
                                             size = Size(w * bufferedProgress, h),
                                             cornerRadius = corner
                                         )
@@ -631,7 +636,14 @@ fun W2gPlayerControls(
                                         if (x1 > x0) drawRect(color, Offset(x0, 0f), Size(x1 - x0, h))
                                     }
 
-                                    drawRoundRect(Color.White, size = Size(w * progress, h), cornerRadius = corner)
+                                    // Mizuki Amber Played Progress
+                                    drawRoundRect(
+                                        brush = Brush.horizontalGradient(
+                                            listOf(Color(0xFFF59E0B), Color(0xFFFBBF24))
+                                        ),
+                                        size = Size(w * progress, h),
+                                        cornerRadius = corner
+                                    )
 
                                     // Draw skip regions on top so outro at end of timeline stays visible
                                     if (introRange?.start != null && introRange.end != null) {
@@ -662,8 +674,16 @@ fun W2gPlayerControls(
                                         }
                                     }
                                 }
+                                // Scrubber Thumb with Mizuki Amber Border
                                 Box(Modifier.fillMaxWidth(progress).wrapContentWidth(Alignment.End)) {
-                                    Box(Modifier.size(10.dp).background(Color.White, CircleShape))
+                                    val thumbSize = if (isSeeking) 16.dp else 12.dp
+                                    Box(
+                                        Modifier
+                                            .size(thumbSize)
+                                            .clip(CircleShape)
+                                            .background(Color.White)
+                                            .border(BorderStroke(2.dp, Color(0xFFF59E0B)), CircleShape)
+                                    )
                                 }
                             }
 
@@ -671,7 +691,7 @@ fun W2gPlayerControls(
 
                             Text(
                                 text = formatDuration(duration),
-                                color = Color.White.copy(alpha = 0.8f),
+                                color = Color.White.copy(alpha = 0.65f),
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -716,40 +736,72 @@ fun W2gPlayerControls(
                             Spacer(Modifier.weight(1f))
 
                             if (showMediaControls) {
-                                // Main Playback controls
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    IconButton(onClick = {
-                                        val nPos = (playerState.position - 10).coerceAtLeast(0.0)
-                                        playerState.seekTarget = nPos
-                                        onSeek?.invoke(nPos)
-                                        expectedPosition = nPos
-                                        recordInteraction(forceShow = false)
-                                    }, modifier = Modifier.size(40.dp)) {
+                                // Main Playback controls (Mizuki Liquid Glass Style)
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    // Rewind 10s Frosted Glass Button
+                                    Box(
+                                        Modifier
+                                            .size(42.dp)
+                                            .clip(CircleShape)
+                                            .background(DockFrostCardBrush)
+                                            .border(BorderStroke(1.dp, DockFrostBorderBrush), CircleShape)
+                                            .clickable {
+                                                val nPos = (playerState.position - 10).coerceAtLeast(0.0)
+                                                playerState.seekTarget = nPos
+                                                onSeek?.invoke(nPos)
+                                                expectedPosition = nPos
+                                                recordInteraction(forceShow = false)
+                                            },
+                                        contentAlignment = Alignment.Center
+                                    ) {
                                         Icon(
                                             Icons.Default.Replay10,
-                                            null,
+                                            contentDescription = "Rewind 10s",
                                             tint = Color.White,
-                                            modifier = Modifier.size(24.dp)
+                                            modifier = Modifier.size(22.dp)
                                         )
                                     }
+
                                     if (!compactControls) {
-                                        IconButton(
-                                            onClick = { onPrevEpisode(); recordInteraction(forceShow = false) },
-                                            enabled = playerState.hasPrevEpisode,
-                                            modifier = Modifier.size(40.dp)
+                                        // Previous Episode Frosted Glass Button
+                                        Box(
+                                            Modifier
+                                                .size(42.dp)
+                                                .clip(CircleShape)
+                                                .background(if (playerState.hasPrevEpisode) DockFrostCardBrush else SolidColor(Color.Transparent))
+                                                .border(
+                                                    if (playerState.hasPrevEpisode) BorderStroke(1.dp, DockFrostBorderBrush) else BorderStroke(0.dp, Color.Transparent),
+                                                    CircleShape
+                                                )
+                                                .clickable(enabled = playerState.hasPrevEpisode) {
+                                                    onPrevEpisode()
+                                                    recordInteraction(forceShow = false)
+                                                },
+                                            contentAlignment = Alignment.Center
                                         ) {
                                             Icon(
                                                 Icons.Default.SkipPrevious,
-                                                null,
-                                                tint = if (playerState.hasPrevEpisode) Color.White else Color.Gray,
-                                                modifier = Modifier.size(26.dp)
+                                                contentDescription = "Previous Episode",
+                                                tint = if (playerState.hasPrevEpisode) Color.White else Color.Gray.copy(alpha = 0.4f),
+                                                modifier = Modifier.size(24.dp)
                                             )
                                         }
                                     }
 
-                                    // BIG PLAY BUTTON
+                                    // MIZUKI SIGNATURE AMBER PLAY/PAUSE BUTTON
                                     Box(
-                                        Modifier.size(54.dp).padding(4.dp).clip(CircleShape).background(Color.White)
+                                        Modifier
+                                            .size(56.dp)
+                                            .clip(CircleShape)
+                                            .background(
+                                                Brush.linearGradient(
+                                                    listOf(Color(0xFFF59E0B), Color(0xFFD97706))
+                                                )
+                                            )
+                                            .border(BorderStroke(1.5.dp, Color.White.copy(alpha = 0.35f)), CircleShape)
                                             .clickable {
                                                 val wasPaused = playerState.isPaused
                                                 playerState.pauseRequested = !wasPaused
@@ -761,38 +813,59 @@ fun W2gPlayerControls(
                                     ) {
                                         Icon(
                                             if (playerState.pauseRequested || !playerState.isPlaying) Icons.Default.PlayArrow else Icons.Default.Pause,
-                                            null,
+                                            contentDescription = if (playerState.pauseRequested || !playerState.isPlaying) "Play" else "Pause",
                                             tint = Color.Black,
-                                            modifier = Modifier.size(32.dp)
+                                            modifier = Modifier.size(30.dp)
                                         )
                                     }
 
                                     if (!compactControls) {
-                                        IconButton(
-                                            onClick = { onNextEpisode(); recordInteraction(forceShow = false) },
-                                            enabled = playerState.hasNextEpisode,
-                                            modifier = Modifier.size(40.dp)
+                                        // Next Episode Frosted Glass Button
+                                        Box(
+                                            Modifier
+                                                .size(42.dp)
+                                                .clip(CircleShape)
+                                                .background(if (playerState.hasNextEpisode) DockFrostCardBrush else SolidColor(Color.Transparent))
+                                                .border(
+                                                    if (playerState.hasNextEpisode) BorderStroke(1.dp, DockFrostBorderBrush) else BorderStroke(0.dp, Color.Transparent),
+                                                    CircleShape
+                                                )
+                                                .clickable(enabled = playerState.hasNextEpisode) {
+                                                    onNextEpisode()
+                                                    recordInteraction(forceShow = false)
+                                                },
+                                            contentAlignment = Alignment.Center
                                         ) {
                                             Icon(
                                                 Icons.Default.SkipNext,
-                                                null,
-                                                tint = if (playerState.hasNextEpisode) Color.White else Color.Gray,
-                                                modifier = Modifier.size(26.dp)
+                                                contentDescription = "Next Episode",
+                                                tint = if (playerState.hasNextEpisode) Color.White else Color.Gray.copy(alpha = 0.4f),
+                                                modifier = Modifier.size(24.dp)
                                             )
                                         }
                                     }
-                                    IconButton(onClick = {
-                                        val nPos = (playerState.position + 10).coerceAtMost(duration)
-                                        playerState.seekTarget = nPos
-                                        onSeek?.invoke(nPos)
-                                        expectedPosition = nPos
-                                        recordInteraction(forceShow = false)
-                                    }, modifier = Modifier.size(40.dp)) {
+
+                                    // Forward 10s Frosted Glass Button
+                                    Box(
+                                        Modifier
+                                            .size(42.dp)
+                                            .clip(CircleShape)
+                                            .background(DockFrostCardBrush)
+                                            .border(BorderStroke(1.dp, DockFrostBorderBrush), CircleShape)
+                                            .clickable {
+                                                val nPos = (playerState.position + 10).coerceAtMost(duration)
+                                                playerState.seekTarget = nPos
+                                                onSeek?.invoke(nPos)
+                                                expectedPosition = nPos
+                                                recordInteraction(forceShow = false)
+                                            },
+                                        contentAlignment = Alignment.Center
+                                    ) {
                                         Icon(
                                             Icons.Default.Forward10,
-                                            null,
+                                            contentDescription = "Forward 10s",
                                             tint = Color.White,
-                                            modifier = Modifier.size(24.dp)
+                                            modifier = Modifier.size(22.dp)
                                         )
                                     }
                                 }
@@ -972,14 +1045,14 @@ private fun DoubleTapSeekOverlay(
         ) {
             Row(horizontalArrangement = Arrangement.Center) {
                 val icon = if (isLeft) Icons.Default.FastRewind else Icons.Default.FastForward
-                Icon(icon, null, tint = Color.White.copy(alpha = arrow1Alpha.value), modifier = Modifier.size(24.dp))
-                Icon(icon, null, tint = Color.White.copy(alpha = arrow2Alpha.value), modifier = Modifier.size(24.dp))
-                Icon(icon, null, tint = Color.White.copy(alpha = arrow3Alpha.value), modifier = Modifier.size(24.dp))
+                Icon(icon, null, tint = Color(0xFFF59E0B).copy(alpha = arrow1Alpha.value), modifier = Modifier.size(24.dp))
+                Icon(icon, null, tint = Color(0xFFF59E0B).copy(alpha = arrow2Alpha.value), modifier = Modifier.size(24.dp))
+                Icon(icon, null, tint = Color(0xFFF59E0B).copy(alpha = arrow3Alpha.value), modifier = Modifier.size(24.dp))
             }
             Spacer(Modifier.height(4.dp))
             Text(
                 text = "${if (isLeft) "-" else "+"}$amount s",
-                color = Color.White,
+                color = Color(0xFFFBBF24),
                 fontWeight = FontWeight.Bold,
                 fontSize = 14.sp
             )
