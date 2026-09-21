@@ -41,9 +41,24 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Group
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.automirrored.outlined.Send
-import androidx.compose.material.icons.outlined.Verified
 import androidx.compose.foundation.border
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
+import com.r3ap3redit.anisurgex.screens.settings.DockFrostCardBrush
+import com.r3ap3redit.anisurgex.screens.settings.DockFrostCardHoverBrush
+import com.r3ap3redit.anisurgex.screens.settings.DockFrostBorderBrush
+import com.r3ap3redit.anisurgex.screens.settings.DockFrostHoverBorderBrush
+import com.r3ap3redit.anisurgex.screens.settings.DockFrostWellBg
+import com.r3ap3redit.anisurgex.screens.settings.DockFrostWellBorder
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -205,21 +220,34 @@ fun W2gPlayerScreen(
                                         state.roomDetail?.roomName ?: "Room",
                                         color = AppColors.text,
                                         fontSize = 16.sp,
-                                        fontWeight = FontWeight.SemiBold,
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = (-0.2).sp,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.widthIn(max = 220.dp),
+                                        modifier = Modifier.widthIn(max = 240.dp),
                                     )
-                                    Spacer(Modifier.width(2.dp))
-                                    IconButton(
-                                        onClick = { copyToClipboard(inviteCode) },
-                                        modifier = Modifier.size(28.dp),
+                                    Spacer(Modifier.width(6.dp))
+                                    Row(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(999.dp))
+                                            .background(DockFrostWellBg)
+                                            .border(DockFrostWellBorder, RoundedCornerShape(999.dp))
+                                            .clickable { copyToClipboard(inviteCode) }
+                                            .padding(horizontal = 8.dp, vertical = 3.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
                                     ) {
                                         Icon(
                                             Icons.Outlined.ContentCopy,
                                             "Copy invite code",
-                                            tint = AppColors.textMuted,
-                                            modifier = Modifier.size(15.dp),
+                                            tint = AppColors.textDim,
+                                            modifier = Modifier.size(12.dp),
+                                        )
+                                        Spacer(Modifier.width(4.dp))
+                                        Text(
+                                            inviteCode,
+                                            color = AppColors.textMuted,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.SemiBold,
                                         )
                                     }
                                 }
@@ -235,62 +263,85 @@ fun W2gPlayerScreen(
                             }
                         },
                         navigationIcon = {
-                            IconButton(onClick = { requestLeaveRoom() }) {
+                            IconButton(
+                                onClick = { requestLeaveRoom() },
+                                modifier = Modifier
+                                    .padding(start = 8.dp)
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(DockFrostCardBrush)
+                                    .border(BorderStroke(1.dp, DockFrostBorderBrush), CircleShape),
+                            ) {
                                 Icon(
                                     Icons.AutoMirrored.Filled.ArrowBack,
                                     "Back",
                                     tint = AppColors.text,
+                                    modifier = Modifier.size(18.dp),
                                 )
                             }
                         },
                         actions = {
                             Row(
-                                modifier = Modifier.padding(end = if (com.r3ap3redit.anisurgex.platform.isDesktopPlatform) 110.dp else 0.dp),
+                                modifier = Modifier.padding(end = if (com.r3ap3redit.anisurgex.platform.isDesktopPlatform) 110.dp else 12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 if (state.isConnected) {
                                     Row(
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(999.dp))
-                                            .background(Color(0xFF4CAF50).copy(alpha = 0.12f))
-                                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                                            .background(Color(0xFF10B981).copy(alpha = 0.12f))
+                                            .border(BorderStroke(1.dp, Color(0xFF10B981).copy(alpha = 0.35f)), RoundedCornerShape(999.dp))
+                                            .padding(horizontal = 10.dp, vertical = 5.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
                                         Box(
                                             Modifier
                                                 .size(7.dp)
                                                 .clip(CircleShape)
-                                                .background(Color(0xFF4CAF50)),
+                                                .background(Color(0xFF10B981)),
                                         )
-                                        Spacer(Modifier.width(5.dp))
-                                        Text("Live", color = Color(0xFF75D37A), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                        Spacer(Modifier.width(6.dp))
+                                        Text("Live", color = Color(0xFF34D399), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                     }
                                 }
                                 Row(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(999.dp))
-                                        .background(AppColors.surfaceVariant)
-                                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                                        .background(DockFrostWellBg)
+                                        .border(DockFrostWellBorder, RoundedCornerShape(999.dp))
+                                        .padding(horizontal = 9.dp, vertical = 5.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Icon(Icons.Outlined.Group, null, tint = AppColors.textMuted, modifier = Modifier.size(15.dp))
-                                    Spacer(Modifier.width(4.dp))
-                                    Text("${state.members.size}", color = AppColors.textMuted, fontSize = 12.sp)
+                                    Icon(Icons.Outlined.Group, null, tint = AppColors.textDim, modifier = Modifier.size(14.dp))
+                                    Spacer(Modifier.width(5.dp))
+                                    Text("${state.members.size}", color = AppColors.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                 }
                                 IconButton(
                                     onClick = { viewModel.setChatSheetOpen(!state.chatSheetOpen) },
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clip(CircleShape)
+                                        .background(if (state.chatSheetOpen) SolidColor(AppColors.accent) else DockFrostCardBrush)
+                                        .border(
+                                            BorderStroke(
+                                                1.dp,
+                                                if (state.chatSheetOpen) SolidColor(Color.White.copy(alpha = 0.6f)) else DockFrostBorderBrush,
+                                            ),
+                                            CircleShape,
+                                        ),
                                 ) {
                                     Icon(
                                         Icons.Outlined.ChatBubbleOutline,
                                         contentDescription = "Room chat",
-                                        tint = if (state.chatSheetOpen) AppColors.accent else AppColors.text,
+                                        tint = if (state.chatSheetOpen) AppColors.onAccent else AppColors.text,
+                                        modifier = Modifier.size(18.dp),
                                     )
                                 }
                             }
                         },
                         colors = TopAppBarDefaults.topAppBarColors(
-                            containerColor = AppColors.surface,
+                            containerColor = Color.Transparent,
                             titleContentColor = AppColors.text,
                         ),
                     )
@@ -636,42 +687,58 @@ fun W2gPlayerScreen(
                         }
                     }
 
-                    // Compact members row under player (host controls are above player)
+                    // Compact frosted members row under player
                     if (!isFullscreen && state.members.isNotEmpty()) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .background(AppColors.surface)
+                                .background(DockFrostCardBrush)
+                                .border(BorderStroke(1.dp, DockFrostBorderBrush))
                                 .padding(horizontal = 14.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Text(
-                                "In room",
+                                "In Room",
                                 color = AppColors.textDim,
                                 fontSize = 11.sp,
-                                fontWeight = FontWeight.Medium,
+                                fontWeight = FontWeight.Bold,
                             )
                             state.members.take(8).forEach { member ->
-                                ProfileAvatar(
-                                    url = member.avatarUrl,
-                                    avatarSize = 28.dp,
-                                    contentDescription = member.username ?: "Member",
-                                    backgroundColor = Color.White.copy(alpha = 0.08f),
-                                    playVideo = false,
-                                )
+                                Box(
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .border(BorderStroke(1.dp, Color.White.copy(alpha = 0.15f)), CircleShape),
+                                ) {
+                                    ProfileAvatar(
+                                        url = member.avatarUrl,
+                                        avatarSize = 28.dp,
+                                        contentDescription = member.username ?: "Member",
+                                        backgroundColor = Color.White.copy(alpha = 0.08f),
+                                        playVideo = false,
+                                    )
+                                }
                             }
                             if (state.members.size > 8) {
-                                Text(
-                                    "+${state.members.size - 8}",
-                                    color = AppColors.textMuted,
-                                    fontSize = 11.sp,
-                                )
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(DockFrostWellBg)
+                                        .border(DockFrostWellBorder, RoundedCornerShape(999.dp))
+                                        .padding(horizontal = 7.dp, vertical = 2.dp),
+                                ) {
+                                    Text(
+                                        "+${state.members.size - 8}",
+                                        color = AppColors.textMuted,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                }
                             }
                             Spacer(Modifier.weight(1f))
                             if (state.isHost) {
                                 TextButton(onClick = { viewModel.openHostPicker() }) {
-                                    Text("Change anime", color = AppColors.accent, fontSize = 12.sp)
+                                    Text("Change anime", color = AppColors.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
@@ -685,8 +752,8 @@ fun W2gPlayerScreen(
                             .fillMaxHeight()
                             .padding(top = 12.dp, bottom = 12.dp, end = 12.dp)
                             .clip(RoundedCornerShape(20.dp))
-                            .background(AppColors.surface)
-                            .border(1.dp, AppColors.border, RoundedCornerShape(20.dp)),
+                            .background(DockFrostCardBrush)
+                            .border(BorderStroke(1.dp, DockFrostBorderBrush), RoundedCornerShape(20.dp)),
                     ) {
                         RoomChatPanel(
                             chatMessages = state.chatMessages,
@@ -792,17 +859,17 @@ private fun HostLeaveRoomDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF161622),
-        shape = RoundedCornerShape(20.dp),
+        containerColor = Color(0xF212131A),
+        shape = RoundedCornerShape(22.dp),
         title = {
-            Text("Leave room?", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text("Leave Watch Party?", color = AppColors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
         },
         text = {
             Text(
                 if (hasOtherMembers) {
-                    "You are the host. Would you like to pass host privileges to another member or close the room?"
+                    "You are the host. Would you like to pass host privileges to another member or close the room for everyone?"
                 } else {
-                    "No other members are in this room. Leaving will close it."
+                    "No other members are in this room. Leaving will close the watch party."
                 },
                 color = AppColors.textMuted,
                 fontSize = 14.sp,
@@ -818,21 +885,23 @@ private fun HostLeaveRoomDialog(
                     Button(
                         onClick = onTransferHost,
                         enabled = !isLeaving,
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color.White.copy(alpha = 0.1f)),
+                        shape = RoundedCornerShape(999.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color.White.copy(alpha = 0.12f),
+                            contentColor = Color.White,
+                        ),
                     ) {
-                        Text("Pass Host", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Pass Host", fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     }
                 }
                 Button(
                     onClick = onCloseRoom,
                     enabled = !isLeaving,
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE50914)),
+                    shape = RoundedCornerShape(999.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF4444), contentColor = Color.White),
                 ) {
                     Text(
-                        if (isLeaving) "Closing..." else "Close room",
-                        color = Color.White,
+                        if (isLeaving) "Closing…" else "Close Room",
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                     )
@@ -869,9 +938,10 @@ private fun NowPlayingCard(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(AppColors.surfaceVariant.copy(alpha = 0.86f))
-            .padding(14.dp),
+            .clip(RoundedCornerShape(18.dp))
+            .background(DockFrostCardBrush)
+            .border(BorderStroke(1.dp, DockFrostBorderBrush), RoundedCornerShape(18.dp))
+            .padding(16.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -880,23 +950,26 @@ private fun NowPlayingCard(
             Text(
                 "Now Playing",
                 color = AppColors.text,
-                fontSize = 24.sp,
+                fontSize = 22.sp,
                 fontWeight = FontWeight.Bold,
+                letterSpacing = (-0.3).sp,
                 modifier = Modifier.weight(1f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Button(
                 onClick = onChatClick,
-                shape = RoundedCornerShape(22.dp),
+                shape = RoundedCornerShape(999.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = Color.White,
                     contentColor = Color.Black,
                 ),
                 contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
-                modifier = Modifier.height(44.dp),
+                modifier = Modifier.height(36.dp),
             ) {
-                Text("chat", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Icon(Icons.Outlined.ChatBubbleOutline, null, modifier = Modifier.size(15.dp), tint = Color.Black)
+                Spacer(Modifier.width(6.dp))
+                Text("Chat", fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             }
         }
 
@@ -916,11 +989,12 @@ private fun NowPlayingCard(
                     title ?: if (isHost) "Pick something to watch" else "Waiting for host",
                     color = AppColors.text,
                     fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-0.2).sp,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(6.dp))
                 if (meta.isNotBlank()) {
                     Text(
                         meta,
@@ -929,12 +1003,12 @@ private fun NowPlayingCard(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(4.dp))
                 }
                 room?.hostUsername?.takeIf { it.isNotBlank() }?.let { host ->
                     Text(
                         "Host: $host",
-                        color = AppColors.textMuted,
+                        color = AppColors.textDim,
                         fontSize = 12.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -950,17 +1024,18 @@ private fun NowPlayingCard(
                         overflow = TextOverflow.Ellipsis,
                     )
 
-                    isLoadingPlayback -> Text("Loading stream...", color = AppColors.accent, fontSize = 12.sp)
-                    hasAnime -> Text("Synced with the room", color = Color(0xFF4CAF50), fontSize = 12.sp)
+                    isLoadingPlayback -> Text("Loading stream…", color = AppColors.accent, fontSize = 12.sp)
+                    hasAnime -> Text("Synced with the room", color = Color(0xFF34D399), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     isHost -> Button(
                         onClick = onPickAnime,
-                        colors = ButtonDefaults.buttonColors(containerColor = AppColors.accent),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                        modifier = Modifier.height(38.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = AppColors.accent, contentColor = AppColors.onAccent),
+                        shape = RoundedCornerShape(999.dp),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                        modifier = Modifier.height(36.dp),
                     ) {
                         Icon(Icons.Default.PlayArrow, null, Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Pick anime", fontSize = 12.sp, maxLines = 1)
+                        Text("Pick anime", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                     }
 
                     else -> Text(
@@ -982,8 +1057,9 @@ private fun W2gNowPlayingPoster(
     Box(
         modifier = Modifier
             .size(width = 96.dp, height = 126.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .background(Color(0xFF31435F)),
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color(0xFF161822))
+            .border(DockFrostWellBorder, RoundedCornerShape(12.dp)),
         contentAlignment = Alignment.Center,
     ) {
         if (posterUrl != null) {
@@ -996,8 +1072,8 @@ private fun W2gNowPlayingPoster(
         } else {
             Text(
                 "pic",
-                color = Color.White.copy(alpha = 0.9f),
-                fontSize = 30.sp,
+                color = Color.White.copy(alpha = 0.5f),
+                fontSize = 24.sp,
                 fontWeight = FontWeight.Light,
             )
         }
@@ -1049,8 +1125,8 @@ private fun HostControlBar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(AppColors.surfaceVariant.copy(alpha = 0.95f))
-            .border(width = 1.dp, color = AppColors.border)
+            .background(DockFrostCardBrush)
+            .border(BorderStroke(1.dp, DockFrostBorderBrush))
             .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -1080,11 +1156,11 @@ private fun HostControlBar(
             Button(
                 onClick = onPickAnime,
                 colors = ButtonDefaults.buttonColors(containerColor = AppColors.accent, contentColor = AppColors.onAccent),
-                shape = RoundedCornerShape(10.dp),
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                shape = RoundedCornerShape(999.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
                 modifier = Modifier.height(34.dp),
             ) {
-                Text("Choose anime", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text("Choose anime", fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
             return@Row
         }
@@ -1093,9 +1169,9 @@ private fun HostControlBar(
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
-                .clip(RoundedCornerShape(8.dp))
-                .background(AppColors.surface.copy(alpha = 0.8f))
-                .border(1.dp, AppColors.border, RoundedCornerShape(8.dp))
+                .clip(RoundedCornerShape(999.dp))
+                .background(DockFrostWellBg)
+                .border(DockFrostWellBorder, RoundedCornerShape(999.dp))
                 .padding(horizontal = 4.dp, vertical = 2.dp),
         ) {
             IconButton(
@@ -1108,7 +1184,7 @@ private fun HostControlBar(
                 "Ep $episodeNumber",
                 color = AppColors.text,
                 fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(horizontal = 6.dp),
             )
             IconButton(
@@ -1123,18 +1199,24 @@ private fun HostControlBar(
         Box {
             Row(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(AppColors.surface.copy(alpha = 0.8f))
-                    .border(1.dp, AppColors.border, RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(DockFrostWellBg)
+                    .border(DockFrostWellBorder, RoundedCornerShape(999.dp))
                     .clickable { langMenuExpanded = true }
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text((language ?: "sub").uppercase(), color = AppColors.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text((language ?: "sub").uppercase(), color = AppColors.text, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.width(4.dp))
                 Icon(Icons.Default.KeyboardArrowDown, null, tint = AppColors.textMuted, modifier = Modifier.size(14.dp))
             }
-            DropdownMenu(expanded = langMenuExpanded, onDismissRequest = { langMenuExpanded = false }) {
+            DropdownMenu(
+                expanded = langMenuExpanded,
+                onDismissRequest = { langMenuExpanded = false },
+                modifier = Modifier
+                    .background(Color(0xF012131A))
+                    .border(BorderStroke(1.dp, DockFrostBorderBrush), RoundedCornerShape(12.dp)),
+            ) {
                 listOf("sub", "dub").forEach { lang ->
                     DropdownMenuItem(
                         text = {
@@ -1158,18 +1240,24 @@ private fun HostControlBar(
             Box {
                 Row(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(AppColors.surface.copy(alpha = 0.8f))
-                        .border(1.dp, AppColors.border, RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(DockFrostWellBg)
+                        .border(DockFrostWellBorder, RoundedCornerShape(999.dp))
                         .clickable { serverMenuExpanded = true }
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(currentServerLabel, color = AppColors.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    Text(currentServerLabel, color = AppColors.text, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                     Spacer(Modifier.width(4.dp))
                     Icon(Icons.Default.KeyboardArrowDown, null, tint = AppColors.textMuted, modifier = Modifier.size(14.dp))
                 }
-                DropdownMenu(expanded = serverMenuExpanded, onDismissRequest = { serverMenuExpanded = false }) {
+                DropdownMenu(
+                    expanded = serverMenuExpanded,
+                    onDismissRequest = { serverMenuExpanded = false },
+                    modifier = Modifier
+                        .background(Color(0xF012131A))
+                        .border(BorderStroke(1.dp, DockFrostBorderBrush), RoundedCornerShape(12.dp)),
+                ) {
                     baseServers.forEach { srv ->
                         DropdownMenuItem(
                             text = {
@@ -1194,7 +1282,7 @@ private fun HostControlBar(
             onClick = onPickAnime,
             shape = RoundedCornerShape(8.dp),
         ) {
-            Text("Change anime", color = AppColors.accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text("Change anime", color = AppColors.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -1415,6 +1503,8 @@ private fun HostEpisodeSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val focusManager = LocalFocusManager.current
+    var isSearchFocused by remember { mutableStateOf(false) }
+    var isEpisodeFocused by remember { mutableStateOf(false) }
 
     ModalBottomSheet(
         onDismissRequest = {
@@ -1422,15 +1512,16 @@ private fun HostEpisodeSheet(
             onDismiss()
         },
         sheetState = sheetState,
-        containerColor = AppColors.surface,
+        containerColor = Color(0xF80B0C10),
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         dragHandle = {
             Box(
                 Modifier
-                    .padding(vertical = 10.dp)
-                    .width(36.dp)
-                    .height(4.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(AppColors.border),
+                    .padding(vertical = 12.dp)
+                    .width(44.dp)
+                    .height(5.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(Color.White.copy(alpha = 0.22f)),
             )
         },
     ) {
@@ -1438,23 +1529,80 @@ private fun HostEpisodeSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 24.dp)
-                .padding(bottom = 28.dp),
+                .padding(bottom = 32.dp),
         ) {
-            Text("Search Anime to Watch", color = AppColors.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(AppColors.accent),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    "Choose Anime to Stream",
+                    color = AppColors.text,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-0.3).sp,
+                )
+            }
             Spacer(Modifier.height(14.dp))
 
-            OutlinedTextField(
-                value = picker.query,
-                onValueChange = onQueryChange,
-                placeholder = { Text("Search anime", color = AppColors.textDim) },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                shape = RoundedCornerShape(12.dp),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                colors = w2gFieldColors(),
-            )
+            // Liquid frosted anime search field
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(DockFrostWellBg)
+                    .border(
+                        if (isSearchFocused) BorderStroke(
+                            1.dp,
+                            Brush.verticalGradient(
+                                listOf(
+                                    AppColors.accent.copy(alpha = 0.7f),
+                                    AppColors.accent.copy(alpha = 0.25f),
+                                )
+                            )
+                        ) else DockFrostWellBorder,
+                        RoundedCornerShape(14.dp),
+                    )
+                    .padding(horizontal = 14.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        Icons.Default.Search,
+                        null,
+                        tint = if (isSearchFocused) AppColors.accent else AppColors.textDim,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    BasicTextField(
+                        value = picker.query,
+                        onValueChange = onQueryChange,
+                        singleLine = true,
+                        textStyle = TextStyle(color = AppColors.text, fontSize = 14.sp, fontWeight = FontWeight.Medium),
+                        cursorBrush = SolidColor(AppColors.accent),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                        modifier = Modifier
+                            .weight(1f)
+                            .onFocusChanged { isSearchFocused = it.isFocused },
+                        decorationBox = { inner ->
+                            if (picker.query.isEmpty()) {
+                                Text("Search anime to stream…", color = AppColors.textDim, fontSize = 14.sp)
+                            }
+                            inner()
+                        },
+                    )
+                }
+            }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(14.dp))
 
             if (picker.selectedAnime == null) {
                 LazyColumn(
@@ -1464,7 +1612,7 @@ private fun HostEpisodeSheet(
                     if (picker.isSearching) {
                         item {
                             Text(
-                                "Searching...",
+                                "Searching…",
                                 color = AppColors.textMuted,
                                 fontSize = 14.sp,
                                 modifier = Modifier.padding(vertical = 12.dp),
@@ -1475,16 +1623,16 @@ private fun HostEpisodeSheet(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(AppColors.surfaceVariant.copy(alpha = 0.5f))
-                                    .border(1.dp, AppColors.border, RoundedCornerShape(12.dp))
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(DockFrostCardBrush)
+                                    .border(BorderStroke(1.dp, DockFrostBorderBrush), RoundedCornerShape(14.dp))
                                     .padding(16.dp),
                             ) {
                                 Text(
                                     "No anime found",
                                     color = AppColors.text,
                                     fontSize = 14.sp,
-                                    fontWeight = FontWeight.SemiBold,
+                                    fontWeight = FontWeight.Bold,
                                 )
                                 Spacer(Modifier.height(4.dp))
                                 Text(
@@ -1501,20 +1649,57 @@ private fun HostEpisodeSheet(
                 }
             } else {
                 W2gSelectedAnimeSummary(anime = picker.selectedAnime, onChangeAnime = onChangeAnime)
-                Spacer(Modifier.height(12.dp))
-                OutlinedTextField(
-                    value = picker.episode,
-                    onValueChange = onEpisodeChange,
-                    placeholder = { Text("Episode number", color = AppColors.textDim) },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
-                    colors = w2gFieldColors(),
-                )
-
                 Spacer(Modifier.height(14.dp))
-                Text("Audio", color = AppColors.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+
+                Text(
+                    "Episode Number",
+                    color = AppColors.text,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Spacer(Modifier.height(6.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(DockFrostWellBg)
+                        .border(
+                            if (isEpisodeFocused) BorderStroke(
+                                1.dp,
+                                Brush.verticalGradient(
+                                    listOf(
+                                        AppColors.accent.copy(alpha = 0.7f),
+                                        AppColors.accent.copy(alpha = 0.25f),
+                                    )
+                                )
+                            ) else DockFrostWellBorder,
+                            RoundedCornerShape(12.dp),
+                        )
+                        .padding(horizontal = 14.dp),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    BasicTextField(
+                        value = picker.episode,
+                        onValueChange = onEpisodeChange,
+                        singleLine = true,
+                        textStyle = TextStyle(color = AppColors.text, fontSize = 14.sp, fontWeight = FontWeight.Medium),
+                        cursorBrush = SolidColor(AppColors.accent),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .onFocusChanged { isEpisodeFocused = it.isFocused },
+                        decorationBox = { inner ->
+                            if (picker.episode.isEmpty()) {
+                                Text("Episode number", color = AppColors.textDim, fontSize = 14.sp)
+                            }
+                            inner()
+                        },
+                    )
+                }
+
+                Spacer(Modifier.height(16.dp))
+                Text("Audio", color = AppColors.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     W2gChoiceButton("Sub", picker.language == "sub", Modifier.weight(1f)) { onLanguageSelected("sub") }
@@ -1522,8 +1707,8 @@ private fun HostEpisodeSheet(
                 }
 
                 if (picker.language != null) {
-                    Spacer(Modifier.height(14.dp))
-                    Text("Server", color = AppColors.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.height(16.dp))
+                    Text("Server", color = AppColors.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(8.dp))
                     LazyColumn(
                         modifier = Modifier.fillMaxWidth().height(180.dp),
@@ -1549,11 +1734,11 @@ private fun HostEpisodeSheet(
                     }
                 }
 
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(22.dp))
                 Button(
                     onClick = onStart,
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
-                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth().height(50.dp),
+                    shape = RoundedCornerShape(999.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = AppColors.accent,
                         contentColor = AppColors.onAccent,
@@ -1565,13 +1750,13 @@ private fun HostEpisodeSheet(
                     Text(
                         if (picker.isApplying) "Starting…" else "Start Streaming",
                         fontSize = 15.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight.Bold,
                     )
                 }
             }
 
             if (picker.error != null) {
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(10.dp))
                 Text(picker.error, color = AppColors.error, fontSize = 13.sp)
             }
         }
@@ -1580,13 +1765,20 @@ private fun HostEpisodeSheet(
 
 @Composable
 private fun W2gAnimeSearchRow(anime: AnimeItem, onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val isHovered by interaction.collectIsHoveredAsState()
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (isHovered) DockFrostCardHoverBrush else DockFrostCardBrush)
+            .border(
+                BorderStroke(1.dp, if (isHovered) DockFrostHoverBorderBrush else DockFrostBorderBrush),
+                RoundedCornerShape(14.dp),
+            )
+            .hoverable(interaction)
             .clickable(onClick = onClick)
-            .background(AppColors.surfaceVariant.copy(alpha = 0.5f))
-            .border(width = 1.dp, color = AppColors.border, shape = RoundedCornerShape(12.dp))
             .padding(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1595,10 +1787,10 @@ private fun W2gAnimeSearchRow(anime: AnimeItem, onClick: () -> Unit) {
             contentDescription = anime.displayTitle,
             contentScale = ContentScale.Crop,
             modifier = Modifier
-                .size(width = 46.dp, height = 62.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(AppColors.surface)
-                .border(width = 1.dp, color = AppColors.border, shape = RoundedCornerShape(8.dp)),
+                .size(width = 48.dp, height = 64.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(Color(0xFF161822))
+                .border(DockFrostWellBorder, RoundedCornerShape(10.dp)),
         )
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
@@ -1606,7 +1798,7 @@ private fun W2gAnimeSearchRow(anime: AnimeItem, onClick: () -> Unit) {
                 anime.displayTitle,
                 color = AppColors.text,
                 fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Bold,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -1688,7 +1880,7 @@ private fun RoomChatPanel(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier.background(AppColors.surface)) {
+    Column(modifier = modifier.background(DockFrostCardBrush)) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1701,7 +1893,8 @@ private fun RoomChatPanel(
                     "Room Chat",
                     color = AppColors.text,
                     fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-0.2).sp,
                 )
                 Text(
                     if (chatMessages.isEmpty()) "Say hi to the room"
@@ -1715,7 +1908,8 @@ private fun RoomChatPanel(
                 modifier = Modifier
                     .size(32.dp)
                     .clip(CircleShape)
-                    .background(AppColors.surfaceVariant.copy(alpha = 0.5f)),
+                    .background(DockFrostWellBg)
+                    .border(DockFrostWellBorder, CircleShape),
             ) {
                 Icon(Icons.Default.Close, "Close chat", tint = AppColors.textMuted, modifier = Modifier.size(16.dp))
             }
@@ -1724,7 +1918,11 @@ private fun RoomChatPanel(
             Modifier
                 .fillMaxWidth()
                 .height(1.dp)
-                .background(AppColors.border),
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(Color.Transparent, Color.White.copy(alpha = 0.12f), Color.Transparent)
+                    )
+                ),
         )
 
         if (chatMessages.isEmpty()) {
@@ -1740,7 +1938,8 @@ private fun RoomChatPanel(
                         Modifier
                             .size(60.dp)
                             .clip(CircleShape)
-                            .background(AppColors.accent.copy(alpha = 0.14f)),
+                            .background(DockFrostCardBrush)
+                            .border(BorderStroke(1.dp, DockFrostBorderBrush), CircleShape),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
@@ -1754,12 +1953,12 @@ private fun RoomChatPanel(
                     Text(
                         "No messages yet",
                         color = AppColors.text,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight.Bold,
                         fontSize = 15.sp,
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "Reactions and spoilers welcome — keep it fun.",
+                        "Reactions and live chat welcome — keep it fun.",
                         color = AppColors.textMuted,
                         fontSize = 12.sp,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -1788,7 +1987,11 @@ private fun RoomChatPanel(
             Modifier
                 .fillMaxWidth()
                 .height(1.dp)
-                .background(AppColors.border),
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(Color.Transparent, Color.White.copy(alpha = 0.12f), Color.Transparent)
+                    )
+                ),
         )
         Row(
             modifier = Modifier
@@ -1797,52 +2000,73 @@ private fun RoomChatPanel(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            OutlinedTextField(
-                value = chatInput,
-                onValueChange = onChatInputChange,
-                placeholder = {
-                    Text("Message the room…", color = AppColors.textDim, fontSize = 13.sp)
-                },
-                modifier = Modifier.weight(1f),
-                singleLine = true,
-                shape = RoundedCornerShape(999.dp),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                keyboardActions = KeyboardActions(onSend = { onSend() }),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = AppColors.text,
-                    unfocusedTextColor = AppColors.text,
-                    focusedBorderColor = AppColors.accent,
-                    unfocusedBorderColor = AppColors.border,
-                    cursorColor = AppColors.accent,
-                    focusedContainerColor = AppColors.surfaceVariant.copy(alpha = 0.5f),
-                    unfocusedContainerColor = AppColors.surfaceVariant.copy(alpha = 0.35f),
-                ),
-            )
+            var isInputFocused by remember { mutableStateOf(false) }
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(42.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(DockFrostWellBg)
+                    .border(
+                        if (isInputFocused) BorderStroke(
+                            1.dp,
+                            Brush.verticalGradient(
+                                listOf(
+                                    AppColors.accent.copy(alpha = 0.7f),
+                                    AppColors.accent.copy(alpha = 0.25f),
+                                )
+                            )
+                        ) else DockFrostWellBorder,
+                        RoundedCornerShape(999.dp),
+                    )
+                    .padding(horizontal = 14.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                BasicTextField(
+                    value = chatInput,
+                    onValueChange = onChatInputChange,
+                    singleLine = true,
+                    textStyle = TextStyle(color = AppColors.text, fontSize = 13.sp),
+                    cursorBrush = SolidColor(AppColors.accent),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                    keyboardActions = KeyboardActions(onSend = { onSend() }),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onFocusChanged { isInputFocused = it.isFocused },
+                    decorationBox = { inner ->
+                        if (chatInput.isEmpty()) {
+                            Text("Message the room…", color = AppColors.textDim, fontSize = 13.sp)
+                        }
+                        inner()
+                    },
+                )
+            }
             IconButton(
                 onClick = onOpenStickers,
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(38.dp)
                     .clip(CircleShape)
-                    .background(AppColors.surfaceVariant.copy(alpha = 0.6f)),
+                    .background(DockFrostWellBg)
+                    .border(DockFrostWellBorder, CircleShape),
             ) {
-                Icon(Icons.Default.EmojiEmotions, "Stickers", tint = AppColors.accent, modifier = Modifier.size(20.dp))
+                Icon(Icons.Default.EmojiEmotions, "Stickers", tint = AppColors.accent, modifier = Modifier.size(19.dp))
             }
             IconButton(
                 onClick = onSend,
                 enabled = chatInput.isNotBlank(),
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(38.dp)
                     .clip(CircleShape)
                     .background(
                         if (chatInput.isNotBlank()) AppColors.accent
-                        else AppColors.surfaceVariant.copy(alpha = 0.3f),
+                        else Color.White.copy(alpha = 0.08f),
                     ),
             ) {
                 Icon(
                     Icons.AutoMirrored.Outlined.Send,
                     "Send",
                     tint = if (chatInput.isNotBlank()) AppColors.onAccent else AppColors.textDim,
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier.size(17.dp),
                 )
             }
         }
@@ -1864,7 +2088,8 @@ private fun W2gChatMessageBubble(
             modifier = Modifier
                 .size(30.dp)
                 .clip(CircleShape)
-                .background(AppColors.accent.copy(alpha = 0.16f)),
+                .background(AppColors.accent.copy(alpha = 0.16f))
+                .border(BorderStroke(1.dp, AppColors.accent.copy(alpha = 0.3f)), CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             Text(
@@ -1878,8 +2103,8 @@ private fun W2gChatMessageBubble(
             modifier = Modifier
                 .weight(1f)
                 .clip(RoundedCornerShape(14.dp))
-                .background(AppColors.surfaceVariant.copy(alpha = 0.6f))
-                .border(1.dp, AppColors.border, RoundedCornerShape(14.dp))
+                .background(DockFrostCardBrush)
+                .border(BorderStroke(1.dp, DockFrostBorderBrush), RoundedCornerShape(14.dp))
                 .padding(horizontal = 12.dp, vertical = 9.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1887,7 +2112,7 @@ private fun W2gChatMessageBubble(
                     name,
                     color = AppColors.text,
                     fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Bold,
                 )
                 if (isHost) {
                     Spacer(Modifier.width(6.dp))
@@ -1969,15 +2194,16 @@ private fun ChatSheet(
             onDismiss()
         },
         sheetState = sheetState,
-        containerColor = AppColors.surface,
+        containerColor = Color(0xF80B0C10),
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         dragHandle = {
             Box(
                 Modifier
-                    .padding(vertical = 10.dp)
-                    .width(40.dp)
-                    .height(4.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(Color.White.copy(alpha = 0.2f)),
+                    .padding(vertical = 12.dp)
+                    .width(44.dp)
+                    .height(5.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(Color.White.copy(alpha = 0.22f)),
             )
         },
     ) {
@@ -2008,25 +2234,24 @@ private fun ChatSheet(
 private fun W2gChoiceButton(label: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Box(
         modifier = modifier
-            .height(42.dp)
+            .height(44.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(
-                if (selected) AppColors.accent.copy(alpha = 0.16f)
-                else AppColors.surfaceVariant.copy(alpha = 0.4f)
+                if (selected) AppColors.accent.copy(alpha = 0.24f)
+                else DockFrostWellBg
             )
             .border(
-                width = 1.dp,
-                color = if (selected) AppColors.accent.copy(alpha = 0.6f) else AppColors.border,
-                shape = RoundedCornerShape(12.dp)
+                if (selected) BorderStroke(1.dp, AppColors.accent.copy(alpha = 0.7f)) else DockFrostWellBorder,
+                RoundedCornerShape(12.dp)
             )
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             label,
-            color = if (selected) AppColors.accent else AppColors.textMuted,
+            color = if (selected) Color.White else AppColors.textMuted,
             fontSize = 14.sp,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
         )
     }
 }
@@ -2038,11 +2263,10 @@ private fun W2gServerRow(server: ServerInfo, selected: Boolean, onClick: () -> U
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
             .clickable(onClick = onClick)
-            .background(if (selected) AppColors.accent.copy(alpha = 0.16f) else AppColors.surfaceVariant.copy(alpha = 0.4f))
+            .background(if (selected) SolidColor(AppColors.accent.copy(alpha = 0.16f)) else DockFrostCardBrush)
             .border(
-                width = 1.dp,
-                color = if (selected) AppColors.accent.copy(alpha = 0.5f) else AppColors.border,
-                shape = RoundedCornerShape(12.dp)
+                if (selected) BorderStroke(1.dp, AppColors.accent.copy(alpha = 0.5f)) else BorderStroke(1.dp, DockFrostBorderBrush),
+                RoundedCornerShape(12.dp)
             )
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -2058,13 +2282,13 @@ private fun W2gServerRow(server: ServerInfo, selected: Boolean, onClick: () -> U
             server.displayName,
             color = AppColors.text,
             fontSize = 14.sp,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
             modifier = Modifier.weight(1f),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
         if (selected) {
-            Text("Active", color = AppColors.accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text("Active", color = AppColors.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         }
     }
 }

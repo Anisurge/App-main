@@ -66,6 +66,21 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
+import com.r3ap3redit.anisurgex.screens.settings.DockFrostCardBrush
+import com.r3ap3redit.anisurgex.screens.settings.DockFrostCardHoverBrush
+import com.r3ap3redit.anisurgex.screens.settings.DockFrostBorderBrush
+import com.r3ap3redit.anisurgex.screens.settings.DockFrostHoverBorderBrush
+import com.r3ap3redit.anisurgex.screens.settings.DockFrostWellBg
+import com.r3ap3redit.anisurgex.screens.settings.DockFrostWellBorder
 import com.r3ap3redit.anisurgex.data.models.W2gRoomSummary
 import com.r3ap3redit.anisurgex.theme.AppColors
 
@@ -147,25 +162,54 @@ fun W2gRoomListScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    Text(
-                        "Surge2Gether",
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 18.sp,
-                        color = AppColors.text,
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(AppColors.accent),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            "Surge2Gether",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 18.sp,
+                            letterSpacing = (-0.3).sp,
+                            color = AppColors.text,
+                        )
+                    }
                 },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = AppColors.text)
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier
+                            .padding(start = 8.dp)
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(DockFrostCardBrush)
+                            .border(BorderStroke(1.dp, DockFrostBorderBrush), CircleShape),
+                    ) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = AppColors.text, modifier = Modifier.size(18.dp))
                     }
                 },
                 actions = {
                     Row(
-                        modifier = Modifier.padding(end = if (com.r3ap3redit.anisurgex.platform.isDesktopPlatform) 110.dp else 0.dp),
+                        modifier = Modifier.padding(end = if (com.r3ap3redit.anisurgex.platform.isDesktopPlatform) 110.dp else 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        TextButton(onClick = { showCreateSheet = true }) {
-                            Text("Create", color = AppColors.accent, fontWeight = FontWeight.SemiBold)
+                        Button(
+                            onClick = { showCreateSheet = true },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = AppColors.accent,
+                                contentColor = AppColors.onAccent,
+                            ),
+                            shape = RoundedCornerShape(999.dp),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+                            modifier = Modifier.height(34.dp),
+                        ) {
+                            Icon(Icons.Outlined.PlayArrow, null, modifier = Modifier.size(15.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Create", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         }
                     }
                 },
@@ -184,37 +228,83 @@ fun W2gRoomListScreen(
                 .padding(horizontal = if (com.r3ap3redit.anisurgex.platform.isDesktopPlatform) 40.dp else 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            // Search bar matching HomeScreen / Watchlist
-            OutlinedTextField(
-                value = state.searchQuery,
-                onValueChange = viewModel::updateSearchQuery,
-                placeholder = { Text("Search rooms", color = AppColors.textDim) },
-                leadingIcon = {
-                    Icon(Icons.Outlined.Search, null, tint = AppColors.textDim, modifier = Modifier.size(18.dp))
-                },
-                trailingIcon = {
-                    if (state.searchQuery.isNotEmpty()) {
-                        IconButton(onClick = { viewModel.updateSearchQuery("") }) {
-                            Icon(Icons.Outlined.Clear, "Clear", tint = AppColors.textDim)
-                        }
-                    }
-                },
+            // Liquid Frosted Search Bar
+            var isSearchFocused by remember { mutableStateOf(false) }
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = 720.dp)
-                    .padding(top = 4.dp, bottom = 10.dp),
-                singleLine = true,
-                shape = RoundedCornerShape(999.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = AppColors.text,
-                    unfocusedTextColor = AppColors.text,
-                    focusedBorderColor = AppColors.accent.copy(alpha = 0.5f),
-                    unfocusedBorderColor = Color.Transparent,
-                    cursorColor = AppColors.accent,
-                    focusedContainerColor = AppColors.surfaceVariant.copy(alpha = 0.6f),
-                    unfocusedContainerColor = AppColors.surfaceVariant.copy(alpha = 0.4f),
-                ),
-            )
+                    .height(50.dp)
+                    .padding(top = 2.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(DockFrostCardBrush)
+                    .border(
+                        BorderStroke(
+                            1.dp,
+                            if (isSearchFocused) Brush.verticalGradient(
+                                listOf(
+                                    AppColors.accent.copy(alpha = 0.7f),
+                                    AppColors.accent.copy(alpha = 0.25f),
+                                )
+                            ) else DockFrostBorderBrush,
+                        ),
+                        RoundedCornerShape(999.dp),
+                    )
+                    .padding(horizontal = 16.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        Icons.Outlined.Search,
+                        contentDescription = null,
+                        tint = if (isSearchFocused) AppColors.accent else AppColors.textDim,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    BasicTextField(
+                        value = state.searchQuery,
+                        onValueChange = viewModel::updateSearchQuery,
+                        singleLine = true,
+                        textStyle = TextStyle(
+                            color = AppColors.text,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium,
+                        ),
+                        cursorBrush = SolidColor(AppColors.accent),
+                        modifier = Modifier
+                            .weight(1f)
+                            .onFocusChanged { isSearchFocused = it.isFocused },
+                        decorationBox = { innerTextField ->
+                            if (state.searchQuery.isEmpty()) {
+                                Text(
+                                    "Search rooms or shows…",
+                                    color = AppColors.textDim,
+                                    fontSize = 14.sp,
+                                )
+                            }
+                            innerTextField()
+                        },
+                    )
+                    if (state.searchQuery.isNotEmpty()) {
+                        IconButton(
+                            onClick = { viewModel.updateSearchQuery("") },
+                            modifier = Modifier.size(28.dp),
+                        ) {
+                            Icon(
+                                Icons.Outlined.Clear,
+                                contentDescription = "Clear",
+                                tint = AppColors.textDim,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(10.dp))
 
             JoinByCodeRow(
                 value = inviteCodeInput,
@@ -235,7 +325,7 @@ fun W2gRoomListScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .widthIn(max = 720.dp)
-                        .padding(bottom = 10.dp),
+                        .padding(bottom = 12.dp),
                 )
             }
 
@@ -257,7 +347,7 @@ fun W2gRoomListScreen(
                         modifier = Modifier
                             .fillMaxSize()
                             .widthIn(max = 720.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         items(state.filteredRooms, key = { it.inviteCode }) { room ->
                             Box(Modifier.animateItem()) {
@@ -275,7 +365,7 @@ fun W2gRoomListScreen(
                                 )
                             }
                         }
-                        item { Spacer(Modifier.height(16.dp)) }
+                        item { Spacer(Modifier.height(24.dp)) }
                     }
                 }
             }
@@ -291,7 +381,14 @@ fun W2gRoomListScreen(
                     joinError = null
                 }
             },
-            title = { Text("Enter room password", color = AppColors.text, fontWeight = FontWeight.SemiBold) },
+            title = {
+                Text(
+                    "Enter Room Password",
+                    color = AppColors.text,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 17.sp,
+                )
+            },
             text = {
                 Column {
                     Text(
@@ -301,29 +398,37 @@ fun W2gRoomListScreen(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    Spacer(Modifier.height(12.dp))
-                    OutlinedTextField(
-                        value = joinPassword,
-                        onValueChange = {
-                            joinPassword = it
-                            joinError = null
-                        },
-                        placeholder = { Text("Password", color = AppColors.textDim) },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
-                        visualTransformation = PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = AppColors.text,
-                            unfocusedTextColor = AppColors.text,
-                            focusedBorderColor = AppColors.accent,
-                            unfocusedBorderColor = AppColors.border,
-                            cursorColor = AppColors.accent,
-                            focusedContainerColor = AppColors.surfaceVariant.copy(alpha = 0.5f),
-                            unfocusedContainerColor = AppColors.surfaceVariant.copy(alpha = 0.3f),
-                        ),
-                    )
+                    Spacer(Modifier.height(14.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(DockFrostWellBg)
+                            .border(DockFrostWellBorder, RoundedCornerShape(12.dp))
+                            .padding(horizontal = 14.dp),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        BasicTextField(
+                            value = joinPassword,
+                            onValueChange = {
+                                joinPassword = it
+                                joinError = null
+                            },
+                            singleLine = true,
+                            textStyle = TextStyle(color = AppColors.text, fontSize = 14.sp),
+                            cursorBrush = SolidColor(AppColors.accent),
+                            visualTransformation = PasswordVisualTransformation(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                            modifier = Modifier.fillMaxWidth(),
+                            decorationBox = { inner ->
+                                if (joinPassword.isEmpty()) {
+                                    Text("Password", color = AppColors.textDim, fontSize = 14.sp)
+                                }
+                                inner()
+                            },
+                        )
+                    }
                     joinError?.let {
                         Spacer(Modifier.height(8.dp))
                         Text(it, color = AppColors.error, fontSize = 13.sp)
@@ -343,7 +448,7 @@ fun W2gRoomListScreen(
                     shape = RoundedCornerShape(999.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = AppColors.accent, contentColor = AppColors.onAccent),
                 ) {
-                    Text(if (isJoiningRoom) "Joining…" else "Join", fontWeight = FontWeight.Medium)
+                    Text(if (isJoiningRoom) "Joining…" else "Join", fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
@@ -358,8 +463,8 @@ fun W2gRoomListScreen(
                     Text("Cancel", color = AppColors.textMuted)
                 }
             },
-            containerColor = AppColors.surface,
-            shape = RoundedCornerShape(20.dp),
+            containerColor = Color(0xF212131A),
+            shape = RoundedCornerShape(22.dp),
         )
     }
 }
@@ -373,29 +478,52 @@ private fun JoinByCodeRow(
     error: String?,
     modifier: Modifier = Modifier,
 ) {
+    var isCodeFocused by remember { mutableStateOf(false) }
     Column(modifier = modifier) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .height(48.dp)
+                .height(50.dp)
                 .clip(RoundedCornerShape(999.dp))
-                .background(AppColors.surfaceVariant.copy(alpha = 0.4f))
-                .border(width = 1.dp, color = AppColors.border, shape = RoundedCornerShape(999.dp))
+                .background(DockFrostCardBrush)
+                .border(
+                    BorderStroke(
+                        1.dp,
+                        if (isCodeFocused) Brush.verticalGradient(
+                            listOf(
+                                AppColors.accent.copy(alpha = 0.7f),
+                                AppColors.accent.copy(alpha = 0.25f),
+                            )
+                        ) else DockFrostBorderBrush,
+                    ),
+                    RoundedCornerShape(999.dp),
+                )
                 .padding(start = 16.dp, end = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Icon(Icons.Outlined.Link, null, tint = AppColors.textDim, modifier = Modifier.size(18.dp))
-            androidx.compose.foundation.text.BasicTextField(
+            Icon(
+                Icons.Outlined.Link,
+                null,
+                tint = if (isCodeFocused) AppColors.accent else AppColors.textDim,
+                modifier = Modifier.size(18.dp),
+            )
+            BasicTextField(
                 value = value,
                 onValueChange = onValueChange,
                 singleLine = true,
-                textStyle = androidx.compose.ui.text.TextStyle(color = AppColors.text, fontSize = 14.sp),
-                cursorBrush = androidx.compose.ui.graphics.SolidColor(AppColors.accent),
-                modifier = Modifier.weight(1f),
+                textStyle = TextStyle(
+                    color = AppColors.text,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                ),
+                cursorBrush = SolidColor(AppColors.accent),
+                modifier = Modifier
+                    .weight(1f)
+                    .onFocusChanged { isCodeFocused = it.isFocused },
                 decorationBox = { inner ->
                     if (value.isEmpty()) {
-                        Text("Invite code", color = AppColors.textDim, fontSize = 14.sp)
+                        Text("Enter invite code to join…", color = AppColors.textDim, fontSize = 14.sp)
                     }
                     inner()
                 },
@@ -404,20 +532,21 @@ private fun JoinByCodeRow(
                 onClick = onJoin,
                 enabled = value.isNotBlank() && !isJoining,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = if (value.isNotBlank()) AppColors.accent else AppColors.surfaceVariant.copy(alpha = 0.5f),
+                    containerColor = if (value.isNotBlank()) AppColors.accent else Color.White.copy(alpha = 0.08f),
                     contentColor = if (value.isNotBlank()) AppColors.onAccent else AppColors.textDim,
-                    disabledContainerColor = AppColors.surfaceVariant.copy(alpha = 0.3f),
+                    disabledContainerColor = Color.White.copy(alpha = 0.04f),
+                    disabledContentColor = AppColors.textDim.copy(alpha = 0.4f),
                 ),
                 shape = RoundedCornerShape(999.dp),
-                contentPadding = PaddingValues(horizontal = 18.dp),
-                modifier = Modifier.height(36.dp),
+                contentPadding = PaddingValues(horizontal = 20.dp),
+                modifier = Modifier.height(38.dp),
             ) {
-                Text(if (isJoining) "…" else "Join", fontWeight = FontWeight.Medium, fontSize = 13.sp)
+                Text(if (isJoining) "…" else "Join", fontWeight = FontWeight.Bold, fontSize = 13.sp)
             }
         }
         error?.let {
             Spacer(Modifier.height(6.dp))
-            Text(it, color = AppColors.error, fontSize = 12.sp)
+            Text(it, color = AppColors.error, fontSize = 12.sp, modifier = Modifier.padding(start = 16.dp))
         }
     }
 }
@@ -432,35 +561,49 @@ private fun RoomListSummary(
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.weight(1f),
+        ) {
             Text(
-                text = if (isFiltered) "Search results" else "Active rooms",
+                text = if (isFiltered) "Search Results" else "Active Watch Parties",
                 color = AppColors.text,
                 fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = (-0.2).sp,
             )
-            Text(
-                text = "$roomCount ${if (roomCount == 1) "room" else "rooms"} available",
-                color = AppColors.textDim,
-                fontSize = 12.sp,
-            )
+            Spacer(Modifier.width(8.dp))
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(DockFrostWellBg)
+                    .border(DockFrostWellBorder, RoundedCornerShape(999.dp))
+                    .padding(horizontal = 8.dp, vertical = 2.dp),
+            ) {
+                Text(
+                    text = "$roomCount",
+                    color = AppColors.textDim,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
         }
         Row(
             modifier = Modifier
                 .clip(RoundedCornerShape(999.dp))
-                .background(Color(0xFF4CAF50).copy(alpha = 0.12f))
-                .border(1.dp, Color(0xFF4CAF50).copy(alpha = 0.24f), RoundedCornerShape(999.dp))
-                .padding(horizontal = 10.dp, vertical = 6.dp),
+                .background(Color(0xFF10B981).copy(alpha = 0.12f))
+                .border(BorderStroke(1.dp, Color(0xFF10B981).copy(alpha = 0.35f)), RoundedCornerShape(999.dp))
+                .padding(horizontal = 10.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
                 Modifier
                     .size(7.dp)
                     .clip(CircleShape)
-                    .background(Color(0xFF4CAF50)),
+                    .background(Color(0xFF10B981)),
             )
             Spacer(Modifier.width(6.dp))
-            Text("Live", color = Color(0xFF75D37A), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text("Live", color = Color(0xFF34D399), fontSize = 12.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -486,24 +629,26 @@ private fun EmptyRoomsState(
         ) {
             Box(
                 modifier = Modifier
-                    .size(64.dp)
+                    .size(72.dp)
                     .clip(CircleShape)
-                    .background(AppColors.accent.copy(alpha = 0.14f)),
+                    .background(DockFrostCardBrush)
+                    .border(BorderStroke(1.dp, DockFrostBorderBrush), CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Outlined.Tv, null, tint = AppColors.accent, modifier = Modifier.size(28.dp))
+                Icon(Icons.Outlined.Tv, null, tint = AppColors.accent, modifier = Modifier.size(32.dp))
             }
             Spacer(Modifier.height(20.dp))
             Text(
-                if (isSearching) "No matches" else "No rooms yet",
+                if (isSearching) "No matches found" else "No active rooms yet",
                 color = AppColors.text,
                 fontSize = 20.sp,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = (-0.3).sp,
             )
             Spacer(Modifier.height(8.dp))
             Text(
-                if (isSearching) "Nothing for \"$query\". Try another code or create one."
-                else "Start a private watch party and invite friends with a code.",
+                if (isSearching) "Nothing matching \"$query\". Try another code or start a new watch party."
+                else "Host a private watch party and invite friends with a code to watch in real-time sync.",
                 color = AppColors.textMuted,
                 fontSize = 14.sp,
                 lineHeight = 20.sp,
@@ -522,8 +667,8 @@ private fun EmptyRoomsState(
                 Icon(Icons.Outlined.PlayArrow, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(
-                    "Create room",
-                    fontWeight = FontWeight.SemiBold,
+                    "Create Room",
+                    fontWeight = FontWeight.Bold,
                     fontSize = 14.sp,
                 )
             }
@@ -536,21 +681,32 @@ private fun RoomCard(
     room: W2gRoomSummary,
     onClick: () -> Unit,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isHovered by interactionSource.collectIsHoveredAsState()
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(AppColors.surfaceVariant.copy(alpha = 0.74f))
-            .border(1.dp, AppColors.border, RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(18.dp))
+            .background(if (isHovered) DockFrostCardHoverBrush else DockFrostCardBrush)
+            .border(
+                BorderStroke(
+                    1.dp,
+                    if (isHovered) DockFrostHoverBorderBrush else DockFrostBorderBrush,
+                ),
+                RoundedCornerShape(18.dp),
+            )
+            .hoverable(interactionSource)
             .clickable(onClick = onClick)
             .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             modifier = Modifier
-                .size(64.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(AppColors.surface.copy(alpha = 0.8f)),
+                .size(width = 68.dp, height = 72.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(Color(0xFF161822))
+                .border(DockFrostWellBorder, RoundedCornerShape(12.dp)),
             contentAlignment = Alignment.Center,
         ) {
             val poster = room.animePoster
@@ -562,33 +718,35 @@ private fun RoomCard(
                     contentScale = ContentScale.Crop,
                 )
             } else {
-                Icon(Icons.Outlined.Group, null, tint = AppColors.textMuted, modifier = Modifier.size(28.dp))
+                Icon(Icons.Outlined.Group, null, tint = AppColors.textDim, modifier = Modifier.size(28.dp))
             }
             if (room.hasPassword) {
                 Box(
                     Modifier
                         .align(Alignment.BottomEnd)
                         .padding(4.dp)
-                        .size(20.dp)
+                        .size(22.dp)
                         .clip(CircleShape)
-                        .background(Color.Black.copy(alpha = 0.7f)),
+                        .background(Color(0xCC000000))
+                        .border(BorderStroke(1.dp, Color.White.copy(alpha = 0.2f)), CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(Icons.Outlined.Lock, null, tint = Color.White, modifier = Modifier.size(12.dp))
+                    Icon(Icons.Outlined.Lock, null, tint = Color(0xFFFBBF24), modifier = Modifier.size(12.dp))
                 }
             }
         }
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(
                 room.roomName.ifBlank { "Watch room" },
                 color = AppColors.text,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Bold,
                 fontSize = 15.sp,
+                letterSpacing = (-0.2).sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(3.dp))
             Text(
                 listOfNotNull(
                     room.hostUsername?.takeIf { it.isNotBlank() }?.let { "Host · $it" },
@@ -599,17 +757,32 @@ private fun RoomCard(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 MetaPill("${room.memberCount} watching")
             }
         }
-        Icon(
-            Icons.Outlined.PlayArrow,
-            null,
-            tint = AppColors.accent,
-            modifier = Modifier.size(28.dp),
-        )
+        Box(
+            modifier = Modifier
+                .size(38.dp)
+                .clip(CircleShape)
+                .background(if (isHovered) AppColors.accent else Color.White.copy(alpha = 0.08f))
+                .border(
+                    BorderStroke(
+                        1.dp,
+                        if (isHovered) Color.White.copy(alpha = 0.6f) else Color.White.copy(alpha = 0.12f),
+                    ),
+                    CircleShape,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                Icons.Outlined.PlayArrow,
+                contentDescription = "Join room",
+                tint = if (isHovered) AppColors.onAccent else AppColors.accent,
+                modifier = Modifier.size(20.dp),
+            )
+        }
     }
 }
 
@@ -619,9 +792,12 @@ private fun MetaPill(text: String) {
         text,
         color = AppColors.textDim,
         fontSize = 11.sp,
+        fontWeight = FontWeight.Medium,
         modifier = Modifier
-            .clip(RoundedCornerShape(6.dp))
-            .background(AppColors.surfaceVariant)
+            .clip(RoundedCornerShape(8.dp))
+            .background(DockFrostWellBg)
+            .border(DockFrostWellBorder, RoundedCornerShape(8.dp))
             .padding(horizontal = 8.dp, vertical = 3.dp),
     )
 }
+
