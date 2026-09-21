@@ -5483,7 +5483,7 @@ private fun isLocalPlaybackUrl(url: String): Boolean {
         (lower.startsWith("/") && !lower.startsWith("//") && !lower.startsWith("/proxy/"))
 }
 
-private fun shouldUseLocalStreamProxy(
+internal fun shouldUseLocalStreamProxy(
     url: String,
     apiServer: String = "",
     headers: Map<String, String>? = null,

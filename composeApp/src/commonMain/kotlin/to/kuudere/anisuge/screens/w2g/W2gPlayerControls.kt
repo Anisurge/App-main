@@ -873,8 +873,62 @@ fun W2gPlayerControls(
 
                             Spacer(Modifier.weight(1f))
 
-                            // Right actions: Chat, Fullscreen/PiP.
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                            // Right actions: Quality Badge, Chat, Fullscreen/PiP.
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                val currentQuality = streamingData?.sources?.firstOrNull { it.url == playerState.config.url }?.quality
+                                    ?: streamingData?.sources?.firstOrNull()?.quality
+                                    ?: "Auto"
+                                var showQualityMenu by remember { mutableStateOf(false) }
+                                Box {
+                                    Row(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .background(Color.White.copy(alpha = 0.10f))
+                                            .border(BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)), RoundedCornerShape(6.dp))
+                                            .clickable {
+                                                if (!streamingData?.sources.isNullOrEmpty()) {
+                                                    showQualityMenu = !showQualityMenu
+                                                }
+                                            }
+                                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(
+                                            currentQuality,
+                                            color = Color.White,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            letterSpacing = 0.3.sp,
+                                        )
+                                    }
+                                    DropdownMenu(
+                                        expanded = showQualityMenu,
+                                        onDismissRequest = { showQualityMenu = false },
+                                        modifier = Modifier.background(Color(0xFF12141A)),
+                                    ) {
+                                        streamingData?.sources.orEmpty().forEach { src ->
+                                            DropdownMenuItem(
+                                                text = {
+                                                    Text(
+                                                        src.quality ?: "Auto",
+                                                        color = if (src.url == playerState.config.url) Color(0xFFF59E0B) else Color.White,
+                                                        fontWeight = if (src.url == playerState.config.url) FontWeight.Bold else FontWeight.Normal,
+                                                    )
+                                                },
+                                                onClick = {
+                                                    showQualityMenu = false
+                                                    src.url?.let { newUrl ->
+                                                        playerState.config = playerState.config.copy(url = newUrl)
+                                                    }
+                                                },
+                                            )
+                                        }
+                                    }
+                                }
+
                                 IconButton(onClick = {
                                     onChatClick(); recordInteraction(forceShow = false)
                                 }, modifier = Modifier.size(40.dp)) {

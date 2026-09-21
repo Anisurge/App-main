@@ -39,6 +39,10 @@ import com.r3ap3redit.anisurgex.data.services.W2gRoomService
 import com.r3ap3redit.anisurgex.data.services.W2gWsClient
 import com.r3ap3redit.anisurgex.data.services.toSticker
 
+import com.r3ap3redit.anisurgex.data.models.StreamingData
+import com.r3ap3redit.anisurgex.data.models.SourceData
+import com.r3ap3redit.anisurgex.data.models.StreamInfo
+
 data class W2gChatMessage(
     val id: String,
     val userId: String,
@@ -53,6 +57,7 @@ data class W2gPlaybackSource(
     val url: String,
     val headers: Map<String, String> = emptyMap(),
     val subtitles: List<SubtitleData> = emptyList(),
+    val streamingData: StreamingData? = null,
 )
 
 data class W2gHostPickerState(
@@ -237,7 +242,7 @@ class W2gViewModel(
         val language = room?.language
         val roomStreamUrl = room?.streamUrl?.takeIf { it.isNotBlank() }
         // Fresh rooms have no anime yet — do not attempt stream resolve or set a fake error.
-        if (animeId == null || episode == null || server == null) {
+        if (animeId == null || episode == null) {
             _state.value = _state.value.copy(
                 playbackSource = null,
                 isLoadingPlayback = false,
@@ -250,7 +255,7 @@ class W2gViewModel(
         if (!isCurrentUserHost(room.hostUserId) && roomStreamUrl != null) {
             val nonHostIds = resolveStreamingIds(animeId, initialAnilistId, initialMalId)
             val nonHostSubtitles = if (nonHostIds.anilistId != null) {
-                val apiSource = if (server.endsWith("-dub", ignoreCase = true)) server.dropLast(4) else server
+                val apiSource = if (server?.endsWith("-dub", ignoreCase = true) == true) server.dropLast(4) else (server ?: "anikage")
                 val subResponse =
                     runCatching {
                         infoService.getVideoStream(
@@ -260,15 +265,20 @@ class W2gViewModel(
                             nonHostIds.malId,
                         )
                     }.getOrNull()
-                val wantsDub = server.endsWith("-dub", ignoreCase = true) || language == "dub"
+                val wantsDub = server?.endsWith("-dub", ignoreCase = true) == true || language == "dub"
                 val subSection = (if (wantsDub) subResponse?.dub else subResponse?.sub)
                     ?.takeIf { it.streams.isNotEmpty() }
                     ?: (if (wantsDub) subResponse?.sub else subResponse?.dub)?.takeIf { it.streams.isNotEmpty() }
                 if (subSection != null) BatchSubtitleExtract.forPlayback(subSection, room?.quality) else emptyList()
             } else emptyList()
+            val nonHostStreamingData = StreamingData(
+                sources = listOf(SourceData(url = roomStreamUrl, headers = room.streamHeaders ?: emptyMap())),
+                subtitles = nonHostSubtitles,
+                headers = room.streamHeaders ?: emptyMap(),
+            )
             _state.value = _state.value.copy(
                 isLoadingPlayback = false,
-                playbackSource = W2gPlaybackSource(roomStreamUrl, room.streamHeaders ?: emptyMap(), nonHostSubtitles),
+                playbackSource = W2gPlaybackSource(roomStreamUrl, room.streamHeaders ?: emptyMap(), nonHostSubtitles, nonHostStreamingData),
                 error = null,
             )
             return
@@ -297,72 +307,143 @@ class W2gViewModel(
             }
         }
 
-        val apiSource = if (server.endsWith("-dub", ignoreCase = true)) server.dropLast(4) else server
         val malForStream = resolvedIds.malId
-        val response = runCatching {
-            var result = infoService.getVideoStream(anilistId, episode, apiSource, malForStream)
-            if (
-                result == null ||
-                (result.sub?.streams.isNullOrEmpty() && result.dub?.streams.isNullOrEmpty())
-            ) {
-                val fallback = when {
-                    apiSource.equals("anitaku-1", ignoreCase = true) -> "anitaku"
-                    apiSource.equals("anitaku-2", ignoreCase = true) -> "anitaku"
-                    else -> null
-                }
-                if (fallback != null) {
-                    result = infoService.getVideoStream(anilistId, episode, fallback, malForStream)
+        val requestedServer = server?.takeIf { it.isNotBlank() } ?: "anikage"
+
+        // Candidate server list for failover:
+        // Priority: requestedServer, requestedServer base, common reliable batch_scrape servers, then available servers
+        val activeServerIds = _state.value.availableServers.map { it.id }.filter { it.isNotBlank() }
+        val candidateServers = buildList {
+            add(requestedServer)
+            if (requestedServer.endsWith("-dub", ignoreCase = true)) {
+                add(requestedServer.dropLast(4))
+            }
+            if (requestedServer.startsWith("anitaku", ignoreCase = true) && requestedServer != "anitaku") {
+                add("anitaku")
+            }
+            val priorityFallbacks = listOf("anikage", "hd1", "hd2", "anikoto-m3", "suzu", "anitaku", "miruro", "2dhive", "allmanga")
+            for (id in priorityFallbacks) {
+                if (!contains(id)) add(id)
+            }
+            for (id in activeServerIds) {
+                val base = if (id.endsWith("-dub", ignoreCase = true)) id.dropLast(4) else id
+                if (!contains(base)) add(base)
+            }
+        }
+
+        val wantsDub = requestedServer.endsWith("-dub", ignoreCase = true) || language == "dub"
+        var foundStream: StreamInfo? = null
+        var foundSection: com.r3ap3redit.anisurgex.data.models.BatchScrapeStreamData? = null
+        var workingServer = requestedServer
+        var foundStreamingData: StreamingData? = null
+
+        for (candidate in candidateServers) {
+            val apiSource = if (candidate.endsWith("-dub", ignoreCase = true)) candidate.dropLast(4) else candidate
+            var resp = runCatching {
+                infoService.getVideoStream(anilistId, episode, apiSource, malForStream)
+            }.getOrNull()
+
+            if (resp == null || (resp.sub?.streams.isNullOrEmpty() && resp.dub?.streams.isNullOrEmpty())) {
+                if (apiSource.equals("anitaku-1", ignoreCase = true) || apiSource.equals("anitaku-2", ignoreCase = true)) {
+                    resp = runCatching { infoService.getVideoStream(anilistId, episode, "anitaku", malForStream) }.getOrNull()
                 }
             }
-            result
-        }.getOrNull()
 
-        var subStreams = response?.sub
-        var dubStreams = response?.dub
-        if (apiSource.equals("suzu", ignoreCase = true)) {
-            val embedUrl = subStreams?.episodeId ?: dubStreams?.episodeId
-            if (!embedUrl.isNullOrBlank()) {
-                val fresh = infoService.fetchSuzuEmbedStreams(embedUrl).orEmpty()
-                if (fresh.isNotEmpty()) {
-                    val referer = embedUrl.substringBeforeLast("/", "https://senshi.live")
-                    val mapped = fresh.map {
-                        com.r3ap3redit.anisurgex.data.models.StreamInfo(
-                            url = it.url,
-                            quality = it.status ?: "Auto",
-                            headers = StreamHeaders(Referer = referer),
+            var subStreams = resp?.sub
+            var dubStreams = resp?.dub
+
+            if (apiSource.equals("suzu", ignoreCase = true)) {
+                val embedUrl = subStreams?.episodeId ?: dubStreams?.episodeId
+                if (!embedUrl.isNullOrBlank() && embedUrl.startsWith("http", ignoreCase = true)) {
+                    val fresh = runCatching { infoService.fetchSuzuEmbedStreams(embedUrl) }.getOrNull().orEmpty()
+                    if (fresh.isNotEmpty()) {
+                        val referer = embedUrl.substringBeforeLast("/", "https://senshi.live")
+                        val mapped = fresh.map {
+                            StreamInfo(
+                                url = it.url,
+                                quality = it.status ?: "Auto",
+                                headers = StreamHeaders(Referer = referer),
+                            )
+                        }
+                        val dubFresh = mapped.filter { it.quality.equals("Dub", ignoreCase = true) }
+                        val subFresh = mapped.filter { !it.quality.equals("Dub", ignoreCase = true) }
+                        if (subFresh.isNotEmpty()) subStreams = (subStreams ?: com.r3ap3redit.anisurgex.data.models.BatchScrapeStreamData()).copy(streams = subFresh)
+                        if (dubFresh.isNotEmpty()) dubStreams = (dubStreams ?: com.r3ap3redit.anisurgex.data.models.BatchScrapeStreamData()).copy(streams = dubFresh)
+                    }
+                }
+            }
+
+            var section = (if (wantsDub) dubStreams else subStreams)?.takeIf { it.streams.isNotEmpty() }
+                ?: (if (wantsDub) subStreams else dubStreams)?.takeIf { it.streams.isNotEmpty() }
+
+            if (section != null && section.streams.any { it.url.isNotBlank() }) {
+                // Expand single auto master HLS playlist
+                if (section.streams.size == 1 &&
+                    section.streams.first().quality.equals("auto", ignoreCase = true) &&
+                    section.streams.first().url.endsWith(".m3u8", ignoreCase = true)
+                ) {
+                    val masterUrl = section.streams.first().url
+                    val masterHeaders = section.streams.first().headers?.asHttpHeaderMap()
+                    val variants = runCatching { infoService.fetchHlsVariantQualities(masterUrl, masterHeaders) }.getOrNull().orEmpty()
+                    if (variants.isNotEmpty()) {
+                        val masterStream = section.streams.first()
+                        section = section.copy(
+                            streams = listOf(masterStream.copy(quality = "Auto")) + variants.filter { !it.first.equals("Auto", ignoreCase = true) }.map { (label, url) ->
+                                StreamInfo(
+                                    url = url,
+                                    quality = label,
+                                    headers = masterStream.headers,
+                                    subtitles = masterStream.subtitles,
+                                )
+                            }
                         )
                     }
-                    val dubFresh = mapped.filter { it.quality.equals("Dub", ignoreCase = true) }
-                    val subFresh = mapped.filter { !it.quality.equals("Dub", ignoreCase = true) }
-                    if (subFresh.isNotEmpty()) subStreams =
-                        (subStreams ?: com.r3ap3redit.anisurgex.data.models.BatchScrapeStreamData()).copy(streams = subFresh)
-                    if (dubFresh.isNotEmpty()) dubStreams =
-                        (dubStreams ?: com.r3ap3redit.anisurgex.data.models.BatchScrapeStreamData()).copy(streams = dubFresh)
+                }
+
+                val st = section.streams.firstOrNull { it.url.isNotBlank() }
+                if (st != null) {
+                    val subtitles = BatchSubtitleExtract.forPlayback(section, room?.quality)
+                    val sData = StreamingData(
+                        sources = section.streams.map {
+                            SourceData(
+                                quality = it.quality,
+                                url = it.url,
+                                headers = it.headers.asHttpHeaderMap(),
+                            )
+                        },
+                        subtitles = subtitles,
+                        intro = section.intro,
+                        outro = section.outro,
+                        headers = st.headers.asHttpHeaderMap(),
+                    )
+                    foundStream = st
+                    foundSection = section
+                    workingServer = candidate
+                    foundStreamingData = sData
+                    break
                 }
             }
         }
 
-        val wantsDub = server.endsWith("-dub", ignoreCase = true) || language == "dub"
-        val section = (if (wantsDub) dubStreams else subStreams)
-            ?.takeIf { it.streams.isNotEmpty() }
-            ?: (if (wantsDub) subStreams else dubStreams)?.takeIf { it.streams.isNotEmpty() }
-        val stream = section?.streams?.firstOrNull { it.url.isNotBlank() }
-        val resolvedUrl = stream?.url
-        val resolvedHeaders = stream?.headers.asHttpHeaderMap()
-        val resolvedSubtitles =
-            if (section != null) BatchSubtitleExtract.forPlayback(section, room?.quality) else emptyList()
+        val resolvedUrl = foundStream?.url
+        val resolvedHeaders = foundStream?.headers.asHttpHeaderMap()
+        val resolvedSubtitles = foundStreamingData?.subtitles.orEmpty()
         _state.value = _state.value.copy(
             isLoadingPlayback = false,
-            playbackSource = resolvedUrl?.let { W2gPlaybackSource(it, resolvedHeaders, resolvedSubtitles) },
-            error = if (stream == null) "No stream found for this episode/server" else null,
+            playbackSource = resolvedUrl?.let { W2gPlaybackSource(it, resolvedHeaders, resolvedSubtitles, foundStreamingData) },
+            error = if (foundStream == null) "No active streams found for episode $episode. Try another anime or episode." else null,
         )
 
-        // Host: store resolved stream URL on the room so late joiners can use it
+        // Host: store resolved stream URL & working server on the room so late joiners can use it
         if (resolvedUrl != null && isCurrentUserHost(room.hostUserId)) {
             val detail = _state.value.roomDetail
             if (detail != null) {
                 _state.value = _state.value.copy(
-                    roomDetail = detail.copy(streamUrl = resolvedUrl, streamHeaders = resolvedHeaders),
+                    roomDetail = detail.copy(
+                        streamUrl = resolvedUrl,
+                        streamHeaders = resolvedHeaders,
+                        server = workingServer,
+                    ),
                 )
             }
         }
@@ -976,6 +1057,25 @@ class W2gViewModel(
                 streamHeaders = detail?.streamHeaders,
             )
         }
+    }
+
+    fun stepEpisode(delta: Int) {
+        val detail = _state.value.roomDetail ?: return
+        val animeId = detail.animeId?.takeIf { it.isNotBlank() } ?: return
+        val currentEp = detail.episodeNumber ?: 1
+        val newEp = (currentEp + delta).coerceAtLeast(1)
+        if (newEp == currentEp) return
+        changeEpisode(
+            animeId = animeId,
+            episodeNumber = newEp,
+            server = detail.server ?: "anikage",
+            language = detail.language,
+            quality = detail.quality,
+            animeTitle = detail.animeTitle,
+            animePoster = detail.animePoster,
+            anilistId = detail.anilistId,
+            malId = detail.malId,
+        )
     }
 
     fun changeServer(newServerId: String) {

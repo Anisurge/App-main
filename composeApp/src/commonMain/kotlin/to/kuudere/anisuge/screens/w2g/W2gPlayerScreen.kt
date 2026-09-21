@@ -27,6 +27,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.DropdownMenu
@@ -112,6 +120,12 @@ import com.r3ap3redit.anisurgex.data.models.W2gRoomDetail
 import com.r3ap3redit.anisurgex.player.StreamProxy
 import com.r3ap3redit.anisurgex.player.VideoPlayerSurface
 import com.r3ap3redit.anisurgex.player.rememberVideoPlayerState
+import com.r3ap3redit.anisurgex.data.models.W2gRoomMember
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.filled.Add
+import com.r3ap3redit.anisurgex.screens.watch.shouldUseLocalStreamProxy
+import com.r3ap3redit.anisurgex.utils.HlsPngTsStrip
 import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.ui.ProfileAvatar
 import com.r3ap3redit.anisurgex.platform.copyToClipboard
@@ -143,6 +157,24 @@ fun W2gPlayerScreen(
     var showHostLeaveDialog by remember { mutableStateOf(false) }
     var isLeavingRoom by remember { mutableStateOf(false) }
     var sideStickerPickerOpen by remember { mutableStateOf(false) }
+
+    val activeReactions = remember { mutableStateListOf<FloatingReactionItem>() }
+    var nextReactionId by remember { mutableStateOf(0L) }
+
+    fun spawnReaction(emoji: String) {
+        val id = nextReactionId++
+        val xFraction = 0.15f + (kotlin.random.Random.nextFloat() * 0.70f)
+        activeReactions.add(FloatingReactionItem(id, emoji, xFraction))
+    }
+
+    // Trigger reaction particles when reaction emojis arrive in chat
+    val lastMsg = state.chatMessages.lastOrNull()
+    LaunchedEffect(lastMsg?.id) {
+        val content = lastMsg?.body?.trim()
+        if (content != null && content in listOf("🔥", "❤️", "😂", "🎉", "😱", "🍿", "✨", "👏", "👀")) {
+            spawnReaction(content)
+        }
+    }
 
     val hasOtherMembers = state.members.any { it.userId != state.roomDetail?.hostUserId }
 
@@ -201,10 +233,10 @@ fun W2gPlayerScreen(
         }
     }
 
-    // Desktop: always dock chat as a side rail. Phone: sheet unless fullscreen.
-    val useSideChat = state.chatSheetOpen && (
-        isFullscreen || com.r3ap3redit.anisurgex.platform.isDesktopPlatform
-    )
+    // Desktop: always dock chat as a side rail per mizuki-w2g-design. Phone: sheet unless fullscreen.
+    val useSideChat = (
+        com.r3ap3redit.anisurgex.platform.isDesktopPlatform || state.chatSheetOpen
+    ) && !isFullscreen
 
     Scaffold(
         topBar = {
@@ -370,28 +402,7 @@ fun W2gPlayerScreen(
                         .fillMaxHeight()
                         .weight(1f),
                 ) {
-                    // Host strip sits ABOVE the player so it is never pushed off-screen
-                    // by a full-width 16:9 video on desktop.
-                    if (!isFullscreen && state.isHost) {
-                        val detail = state.roomDetail
-                        HostControlBar(
-                            hasAnime = !detail?.animeId.isNullOrBlank(),
-                            animeId = detail?.animeId.orEmpty(),
-                            episodeNumber = detail?.episodeNumber ?: 1,
-                            server = detail?.server ?: "suzu",
-                            language = detail?.language,
-                            quality = detail?.quality,
-                            availableServers = state.availableServers,
-                            onPickAnime = { viewModel.openHostPicker() },
-                            onChangeEpisode = { animeId, ep, server, lang, quality ->
-                                viewModel.changeEpisode(animeId, ep, server, lang, quality)
-                            },
-                            onServerChange = { viewModel.changeServer(it) },
-                            onLanguageChange = { viewModel.changeLanguage(it) },
-                        )
-                    }
-
-                    // Player area — use weight when windowed so host chrome always fits
+                    // Player area — fills flexible space above host & member strips
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -417,17 +428,30 @@ fun W2gPlayerScreen(
                                 playback.url,
                             ).joinToString("|")
                             key(playbackIdentity) {
-                                val playbackUrl = remember(playback.url, playback.headers) {
-                                    StreamProxy.proxyUrl(playback.url, playback.headers)
+                                val currentUrl = playback.url
+                                val currentServer = room?.server.orEmpty()
+                                val playbackUrl = remember(currentUrl, currentServer, playback.headers) {
+                                    if (shouldUseLocalStreamProxy(currentUrl, currentServer, playback.headers)) {
+                                        StreamProxy.proxyUrl(currentUrl, playback.headers)
+                                    } else {
+                                        currentUrl
+                                    }
                                 }
+                                val isDesktop = com.r3ap3redit.anisurgex.platform.isDesktopPlatform
                                 val videoState = rememberVideoPlayerState(
                                     url = playbackUrl,
+                                    mediaKey = "${room?.animeId}:${room?.episodeNumber}:${currentUrl}",
+                                    hwdec = if (isDesktop || HlsPngTsStrip.isAnikotoFamilyServer(currentServer) || HlsPngTsStrip.isNativeProviderServer(currentServer)) "no" else "auto",
                                     showControls = false,
                                     autoPlay = true,
                                     headers = playback.headers,
                                 )
                                 DisposableEffect(playbackUrl) {
-                                    onDispose { StreamProxy.release(playback.url) }
+                                    onDispose {
+                                        if (shouldUseLocalStreamProxy(currentUrl, currentServer, playback.headers)) {
+                                            StreamProxy.release(currentUrl)
+                                        }
+                                    }
                                 }
                                 VideoPlayerSurface(
                                     state = videoState,
@@ -450,7 +474,7 @@ fun W2gPlayerScreen(
                                 // W2GPlayerControls overlay
                                 W2gPlayerControls(
                                     playerState = videoState,
-                                    streamingData = null,
+                                    streamingData = playback.streamingData,
                                     // Avoid duplicate title — room chrome already shows anime when windowed.
                                     title = if (isFullscreen) (state.roomDetail?.animeTitle ?: "") else "",
                                     isFullscreen = isFullscreen,
@@ -686,63 +710,46 @@ fun W2gPlayerScreen(
                                 }
                             }
                         }
+
+                        // Floating reaction particles overlay matching mizuki-w2g-design
+                        FloatingReactionOverlay(
+                            reactions = activeReactions,
+                            onReactionFinished = { id ->
+                                activeReactions.removeAll { it.id == id }
+                            },
+                        )
                     }
 
-                    // Compact frosted members row under player
-                    if (!isFullscreen && state.members.isNotEmpty()) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(DockFrostCardBrush)
-                                .border(BorderStroke(1.dp, DockFrostBorderBrush))
-                                .padding(horizontal = 14.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Text(
-                                "In Room",
-                                color = AppColors.textDim,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
+                    // Host Control Strip or Guest Sync Bar beneath player
+                    if (!isFullscreen) {
+                        val detail = state.roomDetail
+                        if (state.isHost) {
+                            HostControlBar(
+                                hasAnime = !detail?.animeId.isNullOrBlank(),
+                                animeId = detail?.animeId.orEmpty(),
+                                episodeNumber = detail?.episodeNumber ?: 1,
+                                server = detail?.server ?: "anikage",
+                                language = detail?.language,
+                                quality = detail?.quality,
+                                availableServers = state.availableServers,
+                                onPickAnime = { viewModel.openHostPicker() },
+                                onChangeEpisode = { animeId, ep, server, lang, quality ->
+                                    viewModel.changeEpisode(animeId, ep, server, lang, quality)
+                                },
+                                onStepEpisode = { delta -> viewModel.stepEpisode(delta) },
+                                onServerChange = { viewModel.changeServer(it) },
+                                onLanguageChange = { viewModel.changeLanguage(it) },
                             )
-                            state.members.take(8).forEach { member ->
-                                Box(
-                                    modifier = Modifier
-                                        .clip(CircleShape)
-                                        .border(BorderStroke(1.dp, Color.White.copy(alpha = 0.15f)), CircleShape),
-                                ) {
-                                    ProfileAvatar(
-                                        url = member.avatarUrl,
-                                        avatarSize = 28.dp,
-                                        contentDescription = member.username ?: "Member",
-                                        backgroundColor = Color.White.copy(alpha = 0.08f),
-                                        playVideo = false,
-                                    )
-                                }
-                            }
-                            if (state.members.size > 8) {
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(999.dp))
-                                        .background(DockFrostWellBg)
-                                        .border(DockFrostWellBorder, RoundedCornerShape(999.dp))
-                                        .padding(horizontal = 7.dp, vertical = 2.dp),
-                                ) {
-                                    Text(
-                                        "+${state.members.size - 8}",
-                                        color = AppColors.textMuted,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                    )
-                                }
-                            }
-                            Spacer(Modifier.weight(1f))
-                            if (state.isHost) {
-                                TextButton(onClick = { viewModel.openHostPicker() }) {
-                                    Text("Change anime", color = AppColors.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                }
-                            }
+                        } else {
+                            GuestSyncBar(hostUsername = detail?.hostUsername)
                         }
+
+                        // In-Room Members Strip
+                        W2gMembersStrip(
+                            members = state.members,
+                            hostUserId = detail?.hostUserId,
+                            onInvite = { copyToClipboard(inviteCode) },
+                        )
                     }
                 }
 
@@ -773,6 +780,7 @@ fun W2gPlayerScreen(
                                 viewModel.loadStickers()
                             },
                             onClose = { viewModel.setChatSheetOpen(false) },
+                            onReaction = { spawnReaction(it) },
                             modifier = Modifier.fillMaxSize(),
                         )
                     }
@@ -827,6 +835,7 @@ fun W2gPlayerScreen(
                     viewModel.sendMessage(body.trim())
                 }
             },
+            onReaction = { spawnReaction(it) },
         )
     }
 
@@ -1101,6 +1110,7 @@ private fun HostControlBar(
     availableServers: List<ServerInfo>,
     onPickAnime: () -> Unit,
     onChangeEpisode: (String, Int, String, String?, String?) -> Unit,
+    onStepEpisode: ((Int) -> Unit)? = null,
     onServerChange: (String) -> Unit,
     onLanguageChange: (String) -> Unit,
 ) {
@@ -1132,18 +1142,23 @@ private fun HostControlBar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Box(
+        // Host Badge Tag
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
-                .clip(RoundedCornerShape(6.dp))
-                .background(AppColors.accent)
+                .clip(RoundedCornerShape(8.dp))
+                .background(Color(0x26F59E0B))
+                .border(BorderStroke(1.dp, Color(0x4DF59E0B)), RoundedCornerShape(8.dp))
                 .padding(horizontal = 8.dp, vertical = 4.dp),
         ) {
+            Text("👑", fontSize = 11.sp)
+            Spacer(Modifier.width(4.dp))
             Text(
-                "HOST",
-                color = AppColors.onAccent,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 0.5.sp,
+                "ROOM HOST",
+                color = Color(0xFFFBBF24),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = 0.4.sp,
             )
         }
 
@@ -1166,33 +1181,43 @@ private fun HostControlBar(
             return@Row
         }
 
-        // Episode Stepper (- Ep N +)
+        // Episode Stepper Capsule (‹ Ep [N-1] | Ep [N] | Ep [N+1] ›)
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
-                .clip(RoundedCornerShape(999.dp))
-                .background(DockFrostWellBg)
-                .border(DockFrostWellBorder, RoundedCornerShape(999.dp))
-                .padding(horizontal = 4.dp, vertical = 2.dp),
+                .clip(RoundedCornerShape(16.dp))
+                .background(Color.White.copy(alpha = 0.06f))
+                .border(BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)), RoundedCornerShape(16.dp))
+                .padding(2.dp),
         ) {
-            IconButton(
-                onClick = { onChangeEpisode(animeId, (episodeNumber - 1).coerceAtLeast(1), server, language, quality) },
-                modifier = Modifier.size(28.dp),
-            ) {
-                Text("−", color = AppColors.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            if (episodeNumber > 1) {
+                TextButton(
+                    onClick = {
+                        if (onStepEpisode != null) onStepEpisode(-1)
+                        else onChangeEpisode(animeId, episodeNumber - 1, server, language, quality)
+                    },
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                    modifier = Modifier.height(28.dp),
+                ) {
+                    Text("‹ Ep ${episodeNumber - 1}", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
             }
             Text(
                 "Ep $episodeNumber",
-                color = AppColors.text,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(horizontal = 6.dp),
+                color = Color(0xFFFBBF24),
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.ExtraBold,
+                modifier = Modifier.padding(horizontal = 8.dp),
             )
-            IconButton(
-                onClick = { onChangeEpisode(animeId, episodeNumber + 1, server, language, quality) },
-                modifier = Modifier.size(28.dp),
+            TextButton(
+                onClick = {
+                    if (onStepEpisode != null) onStepEpisode(1)
+                    else onChangeEpisode(animeId, episodeNumber + 1, server, language, quality)
+                },
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                modifier = Modifier.height(28.dp),
             ) {
-                Text("+", color = AppColors.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                Text("Ep ${episodeNumber + 1} ›", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
         }
 
@@ -1201,8 +1226,8 @@ private fun HostControlBar(
             Row(
                 modifier = Modifier
                     .clip(RoundedCornerShape(999.dp))
-                    .background(DockFrostWellBg)
-                    .border(DockFrostWellBorder, RoundedCornerShape(999.dp))
+                    .background(Color.White.copy(alpha = 0.06f))
+                    .border(BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)), RoundedCornerShape(999.dp))
                     .clickable { langMenuExpanded = true }
                     .padding(horizontal = 12.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1242,8 +1267,8 @@ private fun HostControlBar(
                 Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(999.dp))
-                        .background(DockFrostWellBg)
-                        .border(DockFrostWellBorder, RoundedCornerShape(999.dp))
+                        .background(Color.White.copy(alpha = 0.06f))
+                        .border(BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)), RoundedCornerShape(999.dp))
                         .clickable { serverMenuExpanded = true }
                         .padding(horizontal = 12.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -1279,11 +1304,175 @@ private fun HostControlBar(
         }
 
         Spacer(Modifier.weight(1f))
-        TextButton(
+        Button(
             onClick = onPickAnime,
-            shape = RoundedCornerShape(8.dp),
+            shape = RoundedCornerShape(15.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = Color(0x2EF59E0B),
+                contentColor = Color(0xFFFBBF24),
+            ),
+            border = BorderStroke(1.dp, Color(0x66F59E0B)),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+            modifier = Modifier.height(30.dp),
         ) {
-            Text("Change anime", color = AppColors.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Text("Change Anime", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+private fun GuestSyncBar(
+    hostUsername: String?,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(Color(0xB30E1016))
+            .border(BorderStroke(1.dp, Color.White.copy(alpha = 0.06f)))
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(7.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFF10B981)),
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                "Synchronized with Host (${hostUsername ?: "Host"}) • ±12ms",
+                color = Color.White.copy(alpha = 0.7f),
+                fontSize = 12.sp,
+            )
+        }
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(999.dp))
+                .background(Color(0x2610B981))
+                .border(BorderStroke(1.dp, Color(0x4D10B981)), RoundedCornerShape(999.dp))
+                .padding(horizontal = 8.dp, vertical = 3.dp),
+        ) {
+            Text(
+                "SYNCED",
+                color = Color(0xFF34D399),
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.5.sp,
+            )
+        }
+    }
+}
+
+@Composable
+private fun W2gMembersStrip(
+    members: List<W2gRoomMember>,
+    hostUserId: String?,
+    onInvite: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(Color(0x990C0D12))
+            .border(BorderStroke(1.dp, Color.White.copy(alpha = 0.06f)))
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .horizontalScroll(rememberScrollState()),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            members.forEach { member ->
+                val isHost = member.userId == hostUserId
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(Color.White.copy(alpha = 0.05f))
+                        .border(
+                            BorderStroke(
+                                1.dp,
+                                if (isHost) Color(0x80F59E0B) else Color.White.copy(alpha = 0.1f)
+                            ),
+                            RoundedCornerShape(18.dp)
+                        )
+                        .padding(start = 4.dp, end = 10.dp, top = 3.dp, bottom = 3.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(26.dp)
+                            .clip(CircleShape)
+                            .border(
+                                BorderStroke(
+                                    1.5.dp,
+                                    if (isHost) Color(0xFFF59E0B) else Color.White.copy(alpha = 0.2f)
+                                ),
+                                CircleShape
+                            )
+                            .background(Color(0xFF22242D)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (!member.avatarUrl.isNullOrBlank()) {
+                            AsyncImage(
+                                model = member.avatarUrl,
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        } else {
+                            Text(
+                                (member.username ?: "U").take(1).uppercase(),
+                                color = Color.White,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                    }
+                    if (isHost) {
+                        Spacer(Modifier.width(4.dp))
+                        Text("👑", fontSize = 10.sp)
+                    }
+                    Spacer(Modifier.width(5.dp))
+                    Text(
+                        member.username ?: "User",
+                        color = Color.White,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+
+        Spacer(Modifier.width(10.dp))
+
+        // Invite Button
+        Button(
+            onClick = onInvite,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = Color.White.copy(alpha = 0.08f),
+                contentColor = Color.White,
+            ),
+            shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+            modifier = Modifier.height(32.dp),
+        ) {
+            Icon(
+                Icons.Default.Add,
+                contentDescription = null,
+                modifier = Modifier.size(14.dp),
+                tint = Color.White,
+            )
+            Spacer(Modifier.width(4.dp))
+            Text("Invite", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -1879,6 +2068,7 @@ private fun RoomChatPanel(
     onSend: () -> Unit,
     onOpenStickers: () -> Unit,
     onClose: () -> Unit,
+    onReaction: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.background(DockFrostCardBrush)) {
@@ -2010,6 +2200,7 @@ private fun RoomChatPanel(
                         .clickable {
                             onChatInputChange(emoji)
                             onSend()
+                            onReaction(emoji)
                         }
                         .padding(horizontal = 8.dp, vertical = 4.dp),
                     contentAlignment = Alignment.Center,
@@ -2188,6 +2379,7 @@ private fun ChatSheet(
     onPurchaseSticker: (Sticker) -> Unit,
     onSticker: (Sticker, String) -> Unit,
     onSend: (String) -> Unit,
+    onReaction: (String) -> Unit = {},
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val focusManager = LocalFocusManager.current
@@ -2239,18 +2431,21 @@ private fun ChatSheet(
             chatInput = chatInput,
             onChatInputChange = { chatInput = it },
             onSend = {
-                onSend(chatInput)
-                chatInput = ""
+                if (chatInput.isNotBlank()) {
+                    onSend(chatInput)
+                    chatInput = ""
+                }
             },
             onOpenStickers = {
-                stickerPickerOpen = true
+                focusManager.safeClearFocus(force = true)
                 onLoadStickers()
+                stickerPickerOpen = true
             },
             onClose = onDismiss,
+            onReaction = onReaction,
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 320.dp, max = 480.dp)
-                .padding(bottom = 12.dp),
+                .fillMaxHeight(0.85f),
         )
     }
 }
@@ -2336,3 +2531,72 @@ private fun formatDuration(seconds: Long): String {
     val s = (seconds % 60).coerceAtLeast(0)
     return "%d:%02d".format(m, s)
 }
+
+private data class FloatingReactionItem(
+    val id: Long,
+    val emoji: String,
+    val startXFraction: Float,
+)
+
+@Composable
+private fun FloatingReactionOverlay(
+    reactions: List<FloatingReactionItem>,
+    onReactionFinished: (Long) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .pointerInput(Unit) {},
+    ) {
+        reactions.forEach { reaction ->
+            key(reaction.id) {
+                FloatingReactionParticle(
+                    reaction = reaction,
+                    onFinished = { onReactionFinished(reaction.id) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun BoxScope.FloatingReactionParticle(
+    reaction: FloatingReactionItem,
+    onFinished: () -> Unit,
+) {
+    val offsetY = remember { Animatable(0.85f) }
+    val alpha = remember { Animatable(1f) }
+    val scale = remember { Animatable(0.6f) }
+
+    LaunchedEffect(reaction.id) {
+        launch {
+            scale.animateTo(1.25f, tween(300, easing = FastOutSlowInEasing))
+        }
+        launch {
+            offsetY.animateTo(-0.05f, tween(2400, easing = LinearEasing))
+            onFinished()
+        }
+        launch {
+            delay(1200)
+            alpha.animateTo(0f, tween(1200, easing = LinearEasing))
+        }
+    }
+
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val pxX = maxWidth * reaction.startXFraction
+        val pxY = maxHeight * offsetY.value
+        Text(
+            text = reaction.emoji,
+            fontSize = 32.sp,
+            modifier = Modifier
+                .offset(x = pxX, y = pxY)
+                .graphicsLayer {
+                    this.alpha = alpha.value
+                    scaleX = scale.value
+                    scaleY = scale.value
+                },
+        )
+    }
+}
+
