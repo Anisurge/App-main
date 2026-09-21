@@ -90,6 +90,14 @@ import com.r3ap3redit.anisurgex.screens.settings.DockFrostWellBorder
 import com.r3ap3redit.anisurgex.data.models.W2gRoomSummary
 import com.r3ap3redit.anisurgex.theme.AppColors
 
+private val W2gAmberGoldBrush = Brush.linearGradient(
+    listOf(
+        Color(0xFFF59E0B),
+        Color(0xFFD97706),
+    ),
+)
+private val W2gAmberGlowBorder = BorderStroke(1.dp, Color(0xFFF59E0B).copy(alpha = 0.55f))
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun W2gRoomListScreen(
@@ -170,20 +178,37 @@ fun W2gRoomListScreen(
             TopAppBar(
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(8.dp)
-                                .clip(CircleShape)
-                                .background(AppColors.accent),
-                        )
-                        Spacer(Modifier.width(8.dp))
                         Text(
                             "Surge2Gether",
                             fontWeight = FontWeight.Bold,
                             fontSize = 18.sp,
                             letterSpacing = (-0.3).sp,
-                            color = AppColors.text,
+                            color = Color.White,
                         )
+                        Spacer(Modifier.width(8.dp))
+                        val liveCount = state.rooms.size
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(Color(0xFF10B981).copy(alpha = 0.14f))
+                                .border(BorderStroke(1.dp, Color(0xFF10B981).copy(alpha = 0.40f)), RoundedCornerShape(999.dp))
+                                .padding(horizontal = 8.dp, vertical = 3.dp),
+                        ) {
+                            Box(
+                                Modifier
+                                    .size(6.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFF10B981)),
+                            )
+                            Spacer(Modifier.width(5.dp))
+                            Text(
+                                if (liveCount > 0) "$liveCount Live" else "Live",
+                                color = Color(0xFF34D399),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
                     }
                 },
                 navigationIcon = {
@@ -204,19 +229,28 @@ fun W2gRoomListScreen(
                         modifier = Modifier.padding(end = if (com.r3ap3redit.anisurgex.platform.isDesktopPlatform) 110.dp else 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Button(
-                            onClick = { showCreateSheet = true },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = AppColors.accent,
-                                contentColor = AppColors.onAccent,
-                            ),
-                            shape = RoundedCornerShape(999.dp),
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
-                            modifier = Modifier.height(34.dp),
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(W2gAmberGoldBrush)
+                                .border(W2gAmberGlowBorder, RoundedCornerShape(999.dp))
+                                .clickable { showCreateSheet = true }
+                                .padding(horizontal = 16.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Icon(Icons.Outlined.PlayArrow, null, modifier = Modifier.size(15.dp))
+                            Icon(
+                                Icons.Outlined.PlayArrow,
+                                contentDescription = null,
+                                tint = Color(0xFF0F1115),
+                                modifier = Modifier.size(15.dp),
+                            )
                             Spacer(Modifier.width(4.dp))
-                            Text("Create", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            Text(
+                                "Create",
+                                color = Color(0xFF0F1115),
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp,
+                            )
                         }
                     }
                 },
@@ -250,8 +284,8 @@ fun W2gRoomListScreen(
                             1.dp,
                             if (isSearchFocused) Brush.verticalGradient(
                                 listOf(
-                                    AppColors.accent.copy(alpha = 0.7f),
-                                    AppColors.accent.copy(alpha = 0.25f),
+                                    Color(0xFFF59E0B).copy(alpha = 0.8f),
+                                    Color(0xFFD97706).copy(alpha = 0.35f),
                                 )
                             ) else DockFrostBorderBrush,
                         ),
@@ -547,8 +581,8 @@ private fun JoinByCodeRow(
                         1.dp,
                         if (isCodeFocused) Brush.verticalGradient(
                             listOf(
-                                AppColors.accent.copy(alpha = 0.7f),
-                                AppColors.accent.copy(alpha = 0.25f),
+                                Color(0xFFF59E0B).copy(alpha = 0.8f),
+                                Color(0xFFD97706).copy(alpha = 0.35f),
                             )
                         ) else DockFrostBorderBrush,
                     ),
@@ -561,7 +595,7 @@ private fun JoinByCodeRow(
             Icon(
                 Icons.Outlined.Link,
                 null,
-                tint = if (isCodeFocused) AppColors.accent else AppColors.textDim,
+                tint = if (isCodeFocused) Color(0xFFF59E0B) else AppColors.textDim,
                 modifier = Modifier.size(18.dp),
             )
             BasicTextField(
@@ -573,7 +607,7 @@ private fun JoinByCodeRow(
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Medium,
                 ),
-                cursorBrush = SolidColor(AppColors.accent),
+                cursorBrush = SolidColor(Color(0xFFF59E0B)),
                 modifier = Modifier
                     .weight(1f)
                     .onFocusChanged { isCodeFocused = it.isFocused },
@@ -584,20 +618,24 @@ private fun JoinByCodeRow(
                     inner()
                 },
             )
-            Button(
-                onClick = onJoin,
-                enabled = value.isNotBlank() && !isJoining,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = if (value.isNotBlank()) AppColors.accent else Color.White.copy(alpha = 0.08f),
-                    contentColor = if (value.isNotBlank()) AppColors.onAccent else AppColors.textDim,
-                    disabledContainerColor = Color.White.copy(alpha = 0.04f),
-                    disabledContentColor = AppColors.textDim.copy(alpha = 0.4f),
-                ),
-                shape = RoundedCornerShape(999.dp),
-                contentPadding = PaddingValues(horizontal = 20.dp),
-                modifier = Modifier.height(38.dp),
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(if (value.isNotBlank()) W2gAmberGoldBrush else SolidColor(Color.White.copy(alpha = 0.08f)))
+                    .border(
+                        if (value.isNotBlank()) W2gAmberGlowBorder else BorderStroke(1.dp, Color.White.copy(alpha = 0.06f)),
+                        RoundedCornerShape(999.dp),
+                    )
+                    .clickable(enabled = value.isNotBlank() && !isJoining) { onJoin() }
+                    .padding(horizontal = 18.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(if (isJoining) "…" else "Join", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Text(
+                    if (isJoining) "…" else "Join",
+                    color = if (value.isNotBlank()) Color(0xFF0F1115) else AppColors.textDim,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp,
+                )
             }
         }
         error?.let {
@@ -685,18 +723,31 @@ private fun EmptyRoomsState(
         ) {
             Box(
                 modifier = Modifier
-                    .size(72.dp)
+                    .size(76.dp)
                     .clip(CircleShape)
+                    .background(
+                        Brush.radialGradient(
+                            listOf(
+                                Color(0xFFF59E0B).copy(alpha = 0.22f),
+                                Color(0x00F59E0B),
+                            )
+                        )
+                    )
                     .background(DockFrostCardBrush)
-                    .border(BorderStroke(1.dp, DockFrostBorderBrush), CircleShape),
+                    .border(BorderStroke(1.dp, Color(0xFFF59E0B).copy(alpha = 0.35f)), CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Outlined.Tv, null, tint = AppColors.accent, modifier = Modifier.size(32.dp))
+                Icon(
+                    Icons.Outlined.Tv,
+                    contentDescription = null,
+                    tint = Color(0xFFF59E0B),
+                    modifier = Modifier.size(34.dp),
+                )
             }
             Spacer(Modifier.height(20.dp))
             Text(
                 if (isSearching) "No matches found" else "No active rooms yet",
-                color = AppColors.text,
+                color = Color.White,
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = (-0.3).sp,
@@ -711,19 +762,25 @@ private fun EmptyRoomsState(
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             )
             Spacer(Modifier.height(24.dp))
-            Button(
-                onClick = onCreateRoom,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = AppColors.accent,
-                    contentColor = AppColors.onAccent,
-                ),
-                shape = RoundedCornerShape(999.dp),
-                contentPadding = PaddingValues(horizontal = 28.dp, vertical = 12.dp),
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(W2gAmberGoldBrush)
+                    .border(W2gAmberGlowBorder, RoundedCornerShape(999.dp))
+                    .clickable { onCreateRoom() }
+                    .padding(horizontal = 26.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.Outlined.PlayArrow, null, Modifier.size(18.dp))
+                Icon(
+                    Icons.Outlined.PlayArrow,
+                    contentDescription = null,
+                    tint = Color(0xFF0F1115),
+                    modifier = Modifier.size(17.dp),
+                )
                 Spacer(Modifier.width(6.dp))
                 Text(
-                    "Create Room",
+                    "Create Watch Party",
+                    color = Color(0xFF0F1115),
                     fontWeight = FontWeight.Bold,
                     fontSize = 14.sp,
                 )

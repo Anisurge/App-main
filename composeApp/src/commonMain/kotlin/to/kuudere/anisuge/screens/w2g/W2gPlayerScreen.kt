@@ -121,6 +121,15 @@ import com.r3ap3redit.anisurgex.player.StreamProxy
 import com.r3ap3redit.anisurgex.player.VideoPlayerSurface
 import com.r3ap3redit.anisurgex.player.rememberVideoPlayerState
 import com.r3ap3redit.anisurgex.data.models.W2gRoomMember
+import com.r3ap3redit.anisurgex.player.PlayerControls
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.filled.Add
@@ -152,7 +161,6 @@ fun W2gPlayerScreen(
     var chatInput by remember { mutableStateOf("") }
     val chatListState = rememberLazyListState()
     var isFullscreen by remember { mutableStateOf(false) }
-    var hostShouldPlay by remember { mutableStateOf(true) }
     var lastRemoteSeekAtMs by remember { mutableStateOf(0L) }
     var showHostLeaveDialog by remember { mutableStateOf(false) }
     var isLeavingRoom by remember { mutableStateOf(false) }
@@ -209,11 +217,6 @@ fun W2gPlayerScreen(
         }
     }
 
-    LaunchedEffect(state.playerState.timestamp, state.playerState.playing) {
-        if (state.isHost && state.playerState.timestamp > 0) {
-            hostShouldPlay = state.playerState.playing
-        }
-    }
 
     DisposableEffect(Unit) {
         onDispose {
@@ -233,10 +236,9 @@ fun W2gPlayerScreen(
         }
     }
 
-    // Desktop: always dock chat as a side rail per mizuki-w2g-design. Phone: sheet unless fullscreen.
-    val useSideChat = (
-        com.r3ap3redit.anisurgex.platform.isDesktopPlatform || state.chatSheetOpen
-    ) && !isFullscreen
+    // Desktop: dock chat as a side rail when open. Phone: modal sheet when open.
+    val isDesktop = com.r3ap3redit.anisurgex.platform.isDesktopPlatform
+    val showSideChat = isDesktop && state.chatSheetOpen && !isFullscreen
 
     Scaffold(
         topBar = {
@@ -383,7 +385,6 @@ fun W2gPlayerScreen(
         },
         containerColor = AppColors.background,
     ) { padding ->
-        val showSideChat = useSideChat
 
         BoxWithConstraints(
             modifier = Modifier
@@ -453,54 +454,104 @@ fun W2gPlayerScreen(
                                         }
                                     }
                                 }
-                                VideoPlayerSurface(
-                                    state = videoState,
-                                    modifier = Modifier.fillMaxSize(),
-                                )
-                                videoState.error?.let { err ->
-                                    Text(
-                                        err,
-                                        color = Color(0xFFFFB74D),
-                                        fontSize = 12.sp,
-                                        modifier = Modifier
-                                            .align(Alignment.TopCenter)
-                                            .padding(8.dp)
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .background(Color.Black.copy(alpha = 0.75f))
-                                            .padding(horizontal = 10.dp, vertical = 6.dp),
-                                    )
+                                val playerFocusRequester = remember { FocusRequester() }
+                                LaunchedEffect(playbackIdentity) {
+                                    playerFocusRequester.requestFocus()
                                 }
 
-                                // W2GPlayerControls overlay
-                                W2gPlayerControls(
-                                    playerState = videoState,
-                                    streamingData = playback.streamingData,
-                                    // Avoid duplicate title — room chrome already shows anime when windowed.
-                                    title = if (isFullscreen) (state.roomDetail?.animeTitle ?: "") else "",
-                                    isFullscreen = isFullscreen,
-                                    showMediaControls = state.isHost,
-                                    showFullscreenButton = true,
-                                    showLibraryActions = false,
-                                    compactControls = !isFullscreen,
-                                    // Keep host transport visible while room chat is open (side panel reflow).
-                                    keepChromeVisible = state.chatSheetOpen,
-                                    onFullscreenToggle = { isFullscreen = !isFullscreen },
-                                    onBack = {},
-                                    onChatClick = {
-                                        viewModel.setChatSheetOpen(!state.chatSheetOpen)
-                                    },
-                                    onSettingsClick = {},
-                                    onExit = onExit,
-                                    onPlayPause = if (state.isHost) { shouldPlay ->
-                                        hostShouldPlay = shouldPlay
-                                        if (shouldPlay) viewModel.play(videoState.position)
-                                        else viewModel.pause(videoState.position)
-                                    } else null,
-                                    onSeek = if (state.isHost) { pos ->
-                                        viewModel.seek(pos, playing = hostShouldPlay)
-                                    } else null,
-                                    modifier = Modifier.fillMaxSize(),
-                                )
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .focusRequester(playerFocusRequester)
+                                        .focusable()
+                                        .onPreviewKeyEvent { event ->
+                                            if (event.type == KeyEventType.KeyDown) {
+                                                when (event.key) {
+                                                    Key.DirectionCenter, Key.Spacebar, Key.K -> {
+                                                        if (state.isHost) {
+                                                            videoState.pauseRequested = !videoState.isPaused
+                                                        }
+                                                        true
+                                                    }
+                                                    Key.DirectionLeft, Key.J -> {
+                                                        if (state.isHost) {
+                                                            val nPos = (videoState.position - 10).coerceAtLeast(0.0)
+                                                            videoState.seekTarget = nPos
+                                                        }
+                                                        true
+                                                    }
+                                                    Key.DirectionRight, Key.L -> {
+                                                        if (state.isHost) {
+                                                            val nPos = (videoState.position + 10).coerceAtMost(videoState.duration)
+                                                            videoState.seekTarget = nPos
+                                                        }
+                                                        true
+                                                    }
+                                                    Key.F -> {
+                                                        isFullscreen = !isFullscreen
+                                                        true
+                                                    }
+                                                    Key.M -> {
+                                                        videoState.isMuted = !videoState.isMuted
+                                                        true
+                                                    }
+                                                    Key.Escape -> {
+                                                        if (isFullscreen) {
+                                                            isFullscreen = false
+                                                            true
+                                                        } else false
+                                                    }
+                                                    else -> false
+                                                }
+                                            } else false
+                                        },
+                                ) {
+                                    VideoPlayerSurface(
+                                        state = videoState,
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                    videoState.error?.let { err ->
+                                        Text(
+                                            err,
+                                            color = Color(0xFFFFB74D),
+                                            fontSize = 12.sp,
+                                            modifier = Modifier
+                                                .align(Alignment.TopCenter)
+                                                .padding(8.dp)
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .background(Color.Black.copy(alpha = 0.75f))
+                                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                                        )
+                                    }
+
+                                    // Real PlayerControls overlay (identical UI/UX to WatchScreen)
+                                    videoState.hasPrevEpisode = (state.roomDetail?.episodeNumber ?: 1) > 1
+                                    videoState.hasNextEpisode = true
+
+                                    PlayerControls(
+                                        playerState = videoState,
+                                        streamingData = playback.streamingData,
+                                        title = if (isFullscreen) (state.roomDetail?.animeTitle ?: "") else "",
+                                        metaLine = if (isFullscreen) "Episode ${state.roomDetail?.episodeNumber ?: 1}" else "",
+                                        isFullscreen = isFullscreen,
+                                        allowPlaybackControl = state.isHost,
+                                        showFullscreenButton = true,
+                                        showLibraryActions = false,
+                                        compactControls = !isFullscreen && !isDesktop,
+                                        keepChromeVisible = state.chatSheetOpen,
+                                        onFullscreenToggle = { isFullscreen = !isFullscreen },
+                                        onBack = { requestLeaveRoom() },
+                                        onNextEpisode = { if (state.isHost) viewModel.stepEpisode(1) },
+                                        onPrevEpisode = { if (state.isHost) viewModel.stepEpisode(-1) },
+                                        onChatClick = {
+                                            viewModel.setChatSheetOpen(!state.chatSheetOpen)
+                                        },
+                                        chatActive = state.chatSheetOpen,
+                                        streamServerLabel = state.roomDetail?.server,
+                                        onExit = onExit,
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                }
 
                                 // Load external/soft subtitles from the streaming response
                                 val currentPlayback = playback
@@ -522,24 +573,40 @@ fun W2gPlayerScreen(
                                     }
                                 }
 
-                                // Host: periodic position broadcast so non-hosts can correct drift
+                                // Host: sync play/pause, seek, and periodic drift correction
                                 if (state.isHost) {
+                                    LaunchedEffect(videoState.pauseRequested) {
+                                        if (videoState.pauseRequested) {
+                                            viewModel.pause(videoState.position)
+                                        } else {
+                                            viewModel.play(videoState.position)
+                                        }
+                                    }
+
+                                    LaunchedEffect(videoState.seekTarget) {
+                                        val target = videoState.seekTarget
+                                        if (target != null) {
+                                            val isPlaying = !videoState.isPaused && !videoState.pauseRequested
+                                            viewModel.seek(target, playing = isPlaying)
+                                        }
+                                    }
+
                                     LaunchedEffect(playbackIdentity) {
-                                        hostShouldPlay = true
                                         while (true) {
                                             delay(3_000)
-                                            val syncPosition = if (hostShouldPlay) {
+                                            val isPlaying = !videoState.isPaused && !videoState.pauseRequested
+                                            val syncPosition = if (isPlaying) {
                                                 val ledPosition = videoState.position + 2.0
                                                 if (videoState.duration > 0) ledPosition.coerceAtMost(videoState.duration) else ledPosition
                                             } else {
                                                 videoState.position
                                             }
-                                            viewModel.syncPosition(syncPosition, playing = hostShouldPlay)
+                                            viewModel.syncPosition(syncPosition, playing = isPlaying)
                                         }
                                     }
                                 }
 
-                                // Non-host remote sync
+                                // Non-host remote sync with host
                                 if (!state.isHost) {
                                     LaunchedEffect(state.playerState, playbackIdentity) {
                                         val ps = state.playerState
@@ -556,9 +623,9 @@ fun W2gPlayerScreen(
                                                     lastRemoteSeekAtMs = now
                                                 }
                                             }
-                                            if (ps.playing && videoState.isPaused) {
+                                            if (ps.playing && (videoState.isPaused || videoState.pauseRequested)) {
                                                 videoState.pauseRequested = false
-                                            } else if (!ps.playing && videoState.isPlaying) {
+                                            } else if (!ps.playing && (!videoState.isPaused || !videoState.pauseRequested)) {
                                                 videoState.pauseRequested = true
                                             }
                                         } else if (videoState.isPaused) {
@@ -814,7 +881,7 @@ fun W2gPlayerScreen(
     }
 
     // Phone/tablet: modal sheet. Desktop uses side panel above.
-    if (state.chatSheetOpen && !useSideChat) {
+    if (state.chatSheetOpen && !isDesktop && !isFullscreen) {
         ChatSheet(
             chatMessages = state.chatMessages,
             chatListState = chatListState,
