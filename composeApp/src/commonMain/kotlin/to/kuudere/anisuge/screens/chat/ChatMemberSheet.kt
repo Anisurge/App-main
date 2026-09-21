@@ -65,6 +65,8 @@ fun ChatMemberSheet(
     member: ChatMemberProfile,
     onDismiss: () -> Unit,
     onAnimeClick: (String) -> Unit = {},
+    isBlocked: Boolean = false,
+    onToggleBlock: (() -> Unit)? = null,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
     val focusManager = LocalFocusManager.current
@@ -84,6 +86,7 @@ fun ChatMemberSheet(
         member.isBot -> 390.dp
         else -> (
             270 +
+                (if (onToggleBlock != null) 50 else 0) +
                 // Stats row is always shown; the about block only when bio/website are set.
                 80 +
                 (if (!member.bio.isNullOrBlank() || !member.website.isNullOrBlank()) 90 else 0) +
@@ -128,6 +131,32 @@ fun ChatMemberSheet(
         ) {
             item {
                 ProfileHeader(member, compact = true)
+            }
+
+            if (onToggleBlock != null && !member.isBot) {
+                item {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(if (isBlocked) Color(0x1AFF453A) else Color.White.copy(alpha = 0.05f))
+                            .border(
+                                0.5.dp,
+                                if (isBlocked) Color(0xFFFF453A).copy(alpha = 0.4f) else Color.White.copy(alpha = 0.10f),
+                                RoundedCornerShape(12.dp),
+                            )
+                            .clickable(onClick = onToggleBlock)
+                            .padding(vertical = 10.dp),
+                        horizontalArrangement = Arrangement.Center,
+                    ) {
+                        Text(
+                            if (isBlocked) "Unblock this user" else "Block this user",
+                            color = if (isBlocked) Color(0xFFFF453A) else Color.White.copy(alpha = 0.75f),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
             }
 
             item { Spacer(Modifier.height(if (isDesktopPlatform) 10.dp else 4.dp)) }
