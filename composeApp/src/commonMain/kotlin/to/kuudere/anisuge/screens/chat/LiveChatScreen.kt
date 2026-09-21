@@ -668,6 +668,7 @@ fun LiveChatScreen(
                     roomName = state.roomName.ifBlank { "Community" },
                     connectionState = state.connectionState,
                     onlineCount = state.onlineCount,
+                    slowmodeSeconds = state.slowmodeSeconds,
                     announcementUnreadCount = announcementUnreadCount,
                     isStaff = state.isCurrentUserStaff,
                     isPremium = state.isPremium,
@@ -781,6 +782,18 @@ fun LiveChatScreen(
                             Modifier
                                 .fillMaxSize(),
                         ) {
+                            androidx.compose.animation.AnimatedVisibility(
+                                visible = state.isReconnecting,
+                                enter = fadeIn(tween(160)),
+                                exit = fadeOut(tween(160)),
+                            ) {
+                                ChatConnectionBanner(
+                                    connectionState = state.connectionState,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                                )
+                            }
                             if (state.error != null) {
                                 Row(
                                     modifier = Modifier
@@ -931,6 +944,13 @@ fun LiveChatScreen(
                                                     val showNewDivider =
                                                         state.firstUnreadMessageId != null &&
                                                             message.id == state.firstUnreadMessageId
+                                                    // Collapse consecutive same-sender messages within a
+                                                    // short window into one grouped block (avatar/header
+                                                    // shown once), like Discord/iMessage — instead of every
+                                                    // row always repainting its own avatar+header+timestamp.
+                                                    val isGrouped = !showNewDivider &&
+                                                        isGroupedWithPrevious(displayMessages, index)
+                                                    val showHeaderAndAvatar = !isGrouped
 
                                                     Column(Modifier.fillMaxWidth()) {
                                                         if (showNewDivider) {
@@ -943,8 +963,8 @@ fun LiveChatScreen(
                                                         ChatMessageRow(
                                                             message = message,
                                                             isMine = message.userId == state.currentUserId,
-                                                            showHeader = true,
-                                                            showAvatar = true,
+                                                            showHeader = showHeaderAndAvatar,
+                                                            showAvatar = showHeaderAndAvatar,
                                                             showTimestamp = true,
                                                             isHighlighted = message.id == highlightMessageId,
                                                             knownStaff = state.knownStaffUsernames,
@@ -1282,6 +1302,7 @@ private fun LiveChatTopBar(
     roomName: String,
     connectionState: LiveChatConnectionState,
     onlineCount: Int,
+    slowmodeSeconds: Int,
     announcementUnreadCount: Int,
     isStaff: Boolean = false,
     isPremium: Boolean = false,
@@ -1363,7 +1384,15 @@ private fun LiveChatTopBar(
                         maxLines = 1,
                         softWrap = false,
                     )
-                    Text("• ⏱️ 5s", color = Color(0xFF64748B), fontSize = if (isCompact) 9.5.sp else 10.5.sp, fontWeight = FontWeight.SemiBold, softWrap = false)
+                    if (slowmodeSeconds > 0) {
+                        Text(
+                            "• ⏱️ ${slowmodeSeconds}s",
+                            color = Color(0xFF64748B),
+                            fontSize = if (isCompact) 9.5.sp else 10.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            softWrap = false,
+                        )
+                    }
                 }
             }
             ChatCircleIconButton(
@@ -1394,6 +1423,38 @@ private fun LiveChatTopBar(
                 }
             }
         }
+    }
+}
+
+/** Persistent, unobtrusive Connecting/Reconnecting/Offline indicator — the live WS has no visible state today beyond a 5s-clearing error pill. */
+@Composable
+private fun ChatConnectionBanner(
+    connectionState: LiveChatConnectionState,
+    modifier: Modifier = Modifier,
+) {
+    val (dotColor, label) = when (connectionState) {
+        LiveChatConnectionState.Error -> ChatError to "Connection lost — reconnecting…"
+        LiveChatConnectionState.Disconnected -> ChatOffline to "Offline — reconnecting…"
+        else -> ChatConnecting to "Connecting…"
+    }
+    Row(
+        modifier = modifier
+            .mizukiGlass(RoundedCornerShape(999.dp))
+            .padding(horizontal = 12.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        CircularProgressIndicator(
+            modifier = Modifier.size(11.dp),
+            color = dotColor,
+            strokeWidth = 1.5.dp,
+        )
+        Text(
+            label,
+            color = Color.White.copy(alpha = 0.82f),
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
     }
 }
 
@@ -2012,72 +2073,6 @@ private fun PinnedMessageBanner(
     }
 }
 
-/** Watch Party live room banner matching mizuki-chat.html */
-@Composable
-private fun WatchPartyLiveBar(
-    title: String,
-    viewerCount: Int,
-    host: String,
-    onJoin: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier = modifier
-            .mizukiGlass(RoundedCornerShape(16.dp), selected = true)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Box(
-            modifier = Modifier
-                .clip(RoundedCornerShape(999.dp))
-                .background(Color(0xFFF59E0B).copy(alpha = 0.22f))
-                .border(0.8.dp, Color(0xFFF59E0B).copy(alpha = 0.60f), RoundedCornerShape(999.dp))
-                .padding(horizontal = 8.dp, vertical = 3.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                "📺 LIVE W2G",
-                color = Color(0xFFFEF3C7),
-                fontSize = 9.5.sp,
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = 0.4.sp,
-            )
-        }
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = title,
-                color = Color.White,
-                fontSize = 12.5.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = "$viewerCount Watching • Synced • Host: $host",
-                color = Color(0xFF94A3B8),
-                fontSize = 10.5.sp,
-                maxLines = 1,
-            )
-        }
-        Box(
-            modifier = Modifier
-                .clip(RoundedCornerShape(999.dp))
-                .background(Brush.linearGradient(listOf(Color(0xFFF59E0B), Color(0xFFD97706))))
-                .clickable(onClick = onJoin)
-                .padding(horizontal = 11.dp, vertical = 5.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                "Join Stream ▶",
-                color = Color.Black,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.ExtraBold,
-            )
-        }
-    }
-}
-
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ChatMessageRow(
@@ -2183,22 +2178,37 @@ private fun ChatMessageRow(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.Top,
         ) {
-            // Avatar with equipped APNG frame
+            // Avatar with equipped APNG frame — collapsed to a fixed-width gutter for grouped
+            // consecutive messages from the same sender, matching the header row's collapse.
             Box(
                 modifier = Modifier
                     .padding(top = 2.dp)
-                    .clickable(onClick = onProfileClick)
+                    .width(38.dp)
+                    .then(if (showAvatar) Modifier.clickable(onClick = onProfileClick) else Modifier),
+                contentAlignment = Alignment.Center,
             ) {
-                ChatDecoratedAvatar(
-                    avatarUrl = message.effectiveAvatarUrl,
-                    frameUrl = message.avatarFrameUrl,
-                    outerFrameUrl = message.avatarOuterUrl,
-                    avatarSize = 38.dp,
-                    contentDescription = message.username,
-                    userId = message.userId,
-                    playVideo = false,
-                    animateFrames = true,
-                )
+                if (showAvatar) {
+                    ChatDecoratedAvatar(
+                        avatarUrl = message.effectiveAvatarUrl,
+                        frameUrl = message.avatarFrameUrl,
+                        outerFrameUrl = message.avatarOuterUrl,
+                        avatarSize = 38.dp,
+                        contentDescription = message.username,
+                        userId = message.userId,
+                        playVideo = false,
+                        animateFrames = true,
+                    )
+                } else if (isRowHovered && showTimestamp) {
+                    // Grouped row: reveal the timestamp in the avatar gutter on hover (Discord-style).
+                    Text(
+                        text = timestamp,
+                        color = Color(0xFF64748B),
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
             }
 
             // Message content column
@@ -2206,54 +2216,58 @@ private fun ChatMessageRow(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                // Header row: Username + Badges + Timestamp
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                ) {
-                    ChatUsernameLabel(
-                        message = message,
-                        isMine = isMine,
-                        fontSize = 13.5.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-
-                    // Liquid Badges
-                    if (message.effectiveIsBot) {
-                        com.r3ap3redit.anisurgex.ui.BotBadge(compact = true)
-                    }
-                    if (message.isDev && !message.effectiveIsBot) {
-                        com.r3ap3redit.anisurgex.ui.DevBadge(compact = true)
-                    } else if (message.isStaff && !message.effectiveIsBot) {
-                        com.r3ap3redit.anisurgex.ui.StaffBadge(compact = true)
-                    }
-                    if (message.effectivePremium && !message.effectiveIsBot) {
-                        com.r3ap3redit.anisurgex.ui.ProBadge(compact = true)
-                    }
-                    if (!message.effectiveIsBot && message.level >= 1) {
-                        com.r3ap3redit.anisurgex.ui.LevelRankTag(
-                            level = message.level,
-                            rankTitle = message.rankTitle,
-                            rankTier = com.r3ap3redit.anisurgex.ui.RankTier.fromApi(
-                                message.rankTier,
-                                message.level,
-                            ),
-                            showTitle = false,
-                            compact = true,
+                // Header row: Username + Badges + Timestamp — skipped for grouped consecutive messages.
+                if (showHeader) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        ChatUsernameLabel(
+                            message = message,
+                            isMine = isMine,
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Bold,
                         )
+
+                        // Liquid Badges
+                        if (message.effectiveIsBot) {
+                            com.r3ap3redit.anisurgex.ui.BotBadge(compact = true)
+                        }
+                        if (message.isDev && !message.effectiveIsBot) {
+                            com.r3ap3redit.anisurgex.ui.DevBadge(compact = true)
+                        } else if (message.isStaff && !message.effectiveIsBot) {
+                            com.r3ap3redit.anisurgex.ui.StaffBadge(compact = true)
+                        }
+                        if (message.effectivePremium && !message.effectiveIsBot) {
+                            com.r3ap3redit.anisurgex.ui.ProBadge(compact = true)
+                        }
+                        if (!message.effectiveIsBot && message.level >= 1) {
+                            com.r3ap3redit.anisurgex.ui.LevelRankTag(
+                                level = message.level,
+                                rankTitle = message.rankTitle,
+                                rankTier = com.r3ap3redit.anisurgex.ui.RankTier.fromApi(
+                                    message.rankTier,
+                                    message.level,
+                                ),
+                                showTitle = false,
+                                compact = true,
+                            )
+                        }
+
+                        Spacer(Modifier.weight(1f))
+
+                        if (showTimestamp) {
+                            Text(
+                                text = timestamp,
+                                color = Color(0xFF64748B),
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                softWrap = false,
+                                maxLines = 1,
+                            )
+                        }
                     }
-
-                    Spacer(Modifier.weight(1f))
-
-                    Text(
-                        text = timestamp,
-                        color = Color(0xFF64748B),
-                        fontSize = 10.5.sp,
-                        fontWeight = FontWeight.Medium,
-                        softWrap = false,
-                        maxLines = 1,
-                    )
                 }
 
                 // Reply Quote Banner
@@ -3582,6 +3596,24 @@ private fun formatChatImageBytes(bytes: Long): String =
 
 
 
+
+/** Consecutive-message grouping window — same sender within this gap collapses into one block. */
+private const val CHAT_GROUPING_WINDOW_MS = 5 * 60 * 1000L
+
+/**
+ * True when the message at [index] should collapse its avatar/header because it's a direct
+ * continuation of the previous row: same sender, no reply quote of its own (a reply always
+ * gets its own header for context), and sent within [CHAT_GROUPING_WINDOW_MS] of the prior message.
+ */
+private fun isGroupedWithPrevious(messages: List<ChatMessage>, index: Int): Boolean {
+    val current = messages.getOrNull(index) ?: return false
+    val previous = messages.getOrNull(index - 1) ?: return false
+    if (current.userId.isBlank() || current.userId != previous.userId) return false
+    if (current.replyTo != null) return false
+    val currentAt = runCatching { Instant.parse(current.createdAt) }.getOrNull() ?: return false
+    val previousAt = runCatching { Instant.parse(previous.createdAt) }.getOrNull() ?: return false
+    return (currentAt - previousAt).inWholeMilliseconds in 0..CHAT_GROUPING_WINDOW_MS
+}
 
 /**
  * Formats a chat message timestamp (ISO-8601) into the device's local time.

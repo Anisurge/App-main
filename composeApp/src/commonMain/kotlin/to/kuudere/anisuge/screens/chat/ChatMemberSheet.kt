@@ -84,9 +84,12 @@ fun ChatMemberSheet(
         member.isBot -> 390.dp
         else -> (
             270 +
+                // Stats row is always shown; the about block only when bio/website are set.
+                80 +
+                (if (!member.bio.isNullOrBlank() || !member.website.isNullOrBlank()) 90 else 0) +
                 if (member.watchHistory.isEmpty()) 62 else 190 +
                 (watchlistRowCount.coerceAtMost(4) * 78)
-            ).dp.coerceIn(410.dp, 700.dp)
+            ).dp.coerceIn(410.dp, 760.dp)
     }
     ModalBottomSheet(
         onDismissRequest = {
@@ -163,6 +166,10 @@ fun ChatMemberSheet(
                 }
 
                 !member.isBot -> {
+                    item { ProfileAboutBlock(member) }
+
+                    item { ProfileStatsRow(member) }
+
                     item {
                         ProfileSectionTitle("RECENT WATCH HISTORY", "${member.watchHistory.size} recent")
                         if (member.watchHistory.isEmpty()) {
