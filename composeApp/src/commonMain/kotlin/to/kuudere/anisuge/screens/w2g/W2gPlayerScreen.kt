@@ -67,6 +67,7 @@ import com.r3ap3redit.anisurgex.screens.watch.MizukiPlayerTokens
 import com.r3ap3redit.anisurgex.screens.watch.mizukiGlass
 import com.r3ap3redit.anisurgex.screens.watch.MizukiSheetHeader
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -98,6 +99,7 @@ import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.layout.ContentScale
@@ -1004,7 +1006,7 @@ private fun HostLeaveRoomDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xF212131A),
+        containerColor = MizukiPlayerTokens.Glass,
         shape = RoundedCornerShape(22.dp),
         title = {
             Text("Leave Watch Party?", color = AppColors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
@@ -1268,16 +1270,9 @@ private fun HostControlBar(
         }
         .distinctBy { it.id.lowercase() }
 
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(MizukiPlayerTokens.Glass)
-            .border(BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)))
-            .padding(horizontal = 14.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        // Host Badge Tag
+    // Host badge chip, reused by both the "no anime" and "playing" layouts.
+    @Composable
+    fun HostBadgeTag() {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
@@ -1296,8 +1291,19 @@ private fun HostControlBar(
                 letterSpacing = 0.4.sp,
             )
         }
+    }
 
-        if (!hasAnime) {
+    if (!hasAnime) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(MizukiPlayerTokens.Glass)
+                .border(BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)))
+                .padding(horizontal = 14.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            HostBadgeTag()
             Text(
                 "Pick a show to start streaming together",
                 color = AppColors.textMuted,
@@ -1316,158 +1322,186 @@ private fun HostControlBar(
             ) {
                 Text("Choose anime", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Color.Black)
             }
-            return@Row
         }
+        return
+    }
 
-        // Episode Stepper Capsule (‹ Ep [N-1] | Ep [N] | Ep [N+1] ›)
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .clip(RoundedCornerShape(16.dp))
-                .background(Color.White.copy(alpha = 0.06f))
-                .border(BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)), RoundedCornerShape(16.dp))
-                .padding(horizontal = 4.dp, vertical = 2.dp),
-        ) {
-            if (episodeNumber > 1) {
-                TextButton(
-                    onClick = {
-                        if (onStepEpisode != null) onStepEpisode(-1)
-                        else onChangeEpisode(animeId, episodeNumber - 1, server, language, quality)
-                    },
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                    modifier = Modifier.height(28.dp),
-                ) {
-                    Text("‹ Ep ${episodeNumber - 1}", color = Color.White.copy(alpha = 0.85f), fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+    // Two clusters — [badge + episode stepper] on the left, [audio/server chips + change anime]
+    // grouped together on the right — inside a wrap-capable FlowRow so narrow widths drop to a
+    // second line instead of clipping, matching mizuki-w2g-design's `.host-control-strip`.
+    FlowRow(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MizukiPlayerTokens.Glass)
+            .border(BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)))
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        // Left cluster: host badge + episode stepper capsule.
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            HostBadgeTag()
+
+            // Episode Stepper Capsule (‹ Ep [N-1] | Ep [N] | Ep [N+1] ›)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Color.White.copy(alpha = 0.06f))
+                    .border(BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)), RoundedCornerShape(16.dp))
+                    .padding(horizontal = 4.dp, vertical = 2.dp),
+            ) {
+                if (episodeNumber > 1) {
+                    TextButton(
+                        onClick = {
+                            if (onStepEpisode != null) onStepEpisode(-1)
+                            else onChangeEpisode(animeId, episodeNumber - 1, server, language, quality)
+                        },
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                        modifier = Modifier.height(28.dp),
+                    ) {
+                        Text("‹ Ep ${episodeNumber - 1}", color = Color.White.copy(alpha = 0.85f), fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Box(
+                        Modifier
+                            .width(1.dp)
+                            .height(14.dp)
+                            .background(Color.White.copy(alpha = 0.12f))
+                    )
                 }
+                Text(
+                    "Ep $episodeNumber",
+                    color = Color(0xFFFBBF24),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    modifier = Modifier.padding(horizontal = 8.dp),
+                )
                 Box(
                     Modifier
                         .width(1.dp)
                         .height(14.dp)
                         .background(Color.White.copy(alpha = 0.12f))
                 )
-            }
-            Text(
-                "Ep $episodeNumber",
-                color = Color(0xFFFBBF24),
-                fontSize = 12.sp,
-                fontWeight = FontWeight.ExtraBold,
-                modifier = Modifier.padding(horizontal = 8.dp),
-            )
-            Box(
-                Modifier
-                    .width(1.dp)
-                    .height(14.dp)
-                    .background(Color.White.copy(alpha = 0.12f))
-            )
-            TextButton(
-                onClick = {
-                    if (onStepEpisode != null) onStepEpisode(1)
-                    else onChangeEpisode(animeId, episodeNumber + 1, server, language, quality)
-                },
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                modifier = Modifier.height(28.dp),
-            ) {
-                Text("Ep ${episodeNumber + 1} ›", color = Color.White.copy(alpha = 0.85f), fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
-            }
-        }
-
-        // Audio Dropdown
-        Box {
-            Row(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(Color.White.copy(alpha = 0.06f))
-                    .border(BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)), RoundedCornerShape(999.dp))
-                    .clickable { langMenuExpanded = true }
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text((language ?: "sub").uppercase(), color = AppColors.text, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.width(4.dp))
-                Icon(Icons.Default.KeyboardArrowDown, null, tint = AppColors.textMuted, modifier = Modifier.size(14.dp))
-            }
-            DropdownMenu(
-                expanded = langMenuExpanded,
-                onDismissRequest = { langMenuExpanded = false },
-                modifier = Modifier
-                    .background(Color(0xF50E1017))
-                    .border(BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)), RoundedCornerShape(14.dp)),
-            ) {
-                listOf("sub", "dub").forEach { lang ->
-                    DropdownMenuItem(
-                        text = {
-                            Text(
-                                lang.uppercase(),
-                                color = if (lang == (language ?: "sub")) Color(0xFFFBBF24) else AppColors.text,
-                                fontWeight = if (lang == (language ?: "sub")) FontWeight.ExtraBold else FontWeight.Normal,
-                            )
-                        },
-                        onClick = {
-                            langMenuExpanded = false
-                            if (lang != (language ?: "sub")) onLanguageChange(lang)
-                        },
-                    )
+                TextButton(
+                    onClick = {
+                        if (onStepEpisode != null) onStepEpisode(1)
+                        else onChangeEpisode(animeId, episodeNumber + 1, server, language, quality)
+                    },
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                    modifier = Modifier.height(28.dp),
+                ) {
+                    Text("Ep ${episodeNumber + 1} ›", color = Color.White.copy(alpha = 0.85f), fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
 
-        // Server Dropdown
-        if (baseServers.isNotEmpty()) {
+        // Right cluster: audio + server dropdown chips grouped with Change Anime as one unit.
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Audio Dropdown
             Box {
                 Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(999.dp))
                         .background(Color.White.copy(alpha = 0.06f))
                         .border(BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)), RoundedCornerShape(999.dp))
-                        .clickable { serverMenuExpanded = true }
+                        .clickable { langMenuExpanded = true }
                         .padding(horizontal = 12.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(currentServerLabel, color = AppColors.text, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text((language ?: "sub").uppercase(), color = AppColors.text, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.width(4.dp))
                     Icon(Icons.Default.KeyboardArrowDown, null, tint = AppColors.textMuted, modifier = Modifier.size(14.dp))
                 }
                 DropdownMenu(
-                    expanded = serverMenuExpanded,
-                    onDismissRequest = { serverMenuExpanded = false },
+                    expanded = langMenuExpanded,
+                    onDismissRequest = { langMenuExpanded = false },
                     modifier = Modifier
                         .background(Color(0xF50E1017))
                         .border(BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)), RoundedCornerShape(14.dp)),
                 ) {
-                    baseServers.forEach { srv ->
+                    listOf("sub", "dub").forEach { lang ->
                         DropdownMenuItem(
                             text = {
                                 Text(
-                                    srv.label,
-                                    color = if (srv.id == currentServerId) Color(0xFFFBBF24) else AppColors.text,
-                                    fontWeight = if (srv.id == currentServerId) FontWeight.ExtraBold else FontWeight.Normal,
+                                    lang.uppercase(),
+                                    color = if (lang == (language ?: "sub")) Color(0xFFFBBF24) else AppColors.text,
+                                    fontWeight = if (lang == (language ?: "sub")) FontWeight.ExtraBold else FontWeight.Normal,
                                 )
                             },
                             onClick = {
-                                serverMenuExpanded = false
-                                if (srv.id != currentServerId) onServerChange(srv.id)
+                                langMenuExpanded = false
+                                if (lang != (language ?: "sub")) onLanguageChange(lang)
                             },
                         )
                     }
                 }
             }
-        }
 
-        Spacer(Modifier.weight(1f))
-        Button(
-            onClick = onPickAnime,
-            shape = RoundedCornerShape(15.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = Color(0x2EF59E0B),
-                contentColor = Color(0xFFFBBF24),
-            ),
-            border = BorderStroke(1.dp, Color(0x73F59E0B)),
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-            modifier = Modifier.height(30.dp),
-        ) {
-            Icon(Icons.Default.Search, null, Modifier.size(13.dp), tint = Color(0xFFFBBF24))
-            Spacer(Modifier.width(5.dp))
-            Text("Change Anime", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+            // Server Dropdown
+            if (baseServers.isNotEmpty()) {
+                Box {
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(Color.White.copy(alpha = 0.06f))
+                            .border(BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)), RoundedCornerShape(999.dp))
+                            .clickable { serverMenuExpanded = true }
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            currentServerLabel,
+                            color = AppColors.text,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.widthIn(max = 120.dp),
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Icon(Icons.Default.KeyboardArrowDown, null, tint = AppColors.textMuted, modifier = Modifier.size(14.dp))
+                    }
+                    DropdownMenu(
+                        expanded = serverMenuExpanded,
+                        onDismissRequest = { serverMenuExpanded = false },
+                        modifier = Modifier
+                            .background(Color(0xF50E1017))
+                            .border(BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)), RoundedCornerShape(14.dp)),
+                    ) {
+                        baseServers.forEach { srv ->
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        srv.label,
+                                        color = if (srv.id == currentServerId) Color(0xFFFBBF24) else AppColors.text,
+                                        fontWeight = if (srv.id == currentServerId) FontWeight.ExtraBold else FontWeight.Normal,
+                                    )
+                                },
+                                onClick = {
+                                    serverMenuExpanded = false
+                                    if (srv.id != currentServerId) onServerChange(srv.id)
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+
+            Button(
+                onClick = onPickAnime,
+                shape = RoundedCornerShape(15.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color(0x2EF59E0B),
+                    contentColor = Color(0xFFFBBF24),
+                ),
+                border = BorderStroke(1.dp, Color(0x73F59E0B)),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                modifier = Modifier.height(30.dp),
+            ) {
+                Icon(Icons.Default.Search, null, Modifier.size(13.dp), tint = Color(0xFFFBBF24))
+                Spacer(Modifier.width(5.dp))
+                Text("Change Anime", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+            }
         }
     }
 }
@@ -1585,6 +1619,10 @@ private fun W2gMembersStrip(
                     Box(
                         modifier = Modifier
                             .size(26.dp)
+                            .then(
+                                if (isHost) Modifier.shadow(6.dp, CircleShape, spotColor = Color(0xFFF59E0B).copy(alpha = 0.9f))
+                                else Modifier
+                            )
                             .clip(CircleShape)
                             .border(
                                 BorderStroke(
@@ -1894,7 +1932,7 @@ private fun HostEpisodeSheet(
             onDismiss()
         },
         sheetState = sheetState,
-        containerColor = Color(0xF80B0C10),
+        containerColor = MizukiPlayerTokens.Glass,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         dragHandle = {
             Box(
@@ -2585,7 +2623,7 @@ private fun ChatSheet(
             onDismiss()
         },
         sheetState = sheetState,
-        containerColor = Color(0xF80B0C10),
+        containerColor = MizukiPlayerTokens.Glass,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         dragHandle = {
             Box(

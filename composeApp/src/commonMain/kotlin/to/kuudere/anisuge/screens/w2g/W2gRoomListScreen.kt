@@ -81,12 +81,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
-import com.r3ap3redit.anisurgex.screens.settings.DockFrostCardBrush
-import com.r3ap3redit.anisurgex.screens.settings.DockFrostCardHoverBrush
-import com.r3ap3redit.anisurgex.screens.settings.DockFrostBorderBrush
-import com.r3ap3redit.anisurgex.screens.settings.DockFrostHoverBorderBrush
-import com.r3ap3redit.anisurgex.screens.settings.DockFrostWellBg
-import com.r3ap3redit.anisurgex.screens.settings.DockFrostWellBorder
+import com.r3ap3redit.anisurgex.screens.watch.MizukiPlayerTokens
 import com.r3ap3redit.anisurgex.data.models.W2gRoomSummary
 import com.r3ap3redit.anisurgex.theme.AppColors
 
@@ -218,8 +213,8 @@ fun W2gRoomListScreen(
                             .padding(start = 8.dp)
                             .size(36.dp)
                             .clip(CircleShape)
-                            .background(DockFrostCardBrush)
-                            .border(BorderStroke(1.dp, DockFrostBorderBrush), CircleShape),
+                            .background(MizukiPlayerTokens.Glass)
+                            .border(BorderStroke(1.dp, MizukiPlayerTokens.Border), CircleShape),
                     ) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = AppColors.text, modifier = Modifier.size(18.dp))
                     }
@@ -278,7 +273,7 @@ fun W2gRoomListScreen(
                     .height(50.dp)
                     .padding(top = 2.dp)
                     .clip(RoundedCornerShape(999.dp))
-                    .background(DockFrostCardBrush)
+                    .background(MizukiPlayerTokens.Glass)
                     .border(
                         BorderStroke(
                             1.dp,
@@ -287,7 +282,7 @@ fun W2gRoomListScreen(
                                     Color(0xFFF59E0B).copy(alpha = 0.8f),
                                     Color(0xFFD97706).copy(alpha = 0.35f),
                                 )
-                            ) else DockFrostBorderBrush,
+                            ) else SolidColor(MizukiPlayerTokens.Border),
                         ),
                         RoundedCornerShape(999.dp),
                     )
@@ -376,12 +371,12 @@ fun W2gRoomListScreen(
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(999.dp))
-                            .background(if (isSelected) AppColors.accent.copy(alpha = 0.16f) else DockFrostWellBg)
+                            .background(if (isSelected) AppColors.accent.copy(alpha = 0.16f) else MizukiPlayerTokens.Glass)
                             .border(
                                 if (isSelected) BorderStroke(
                                     1.dp,
                                     AppColors.accent.copy(alpha = 0.55f),
-                                ) else DockFrostWellBorder,
+                                ) else BorderStroke(1.dp, MizukiPlayerTokens.Border),
                                 RoundedCornerShape(999.dp),
                             )
                             .clickable { filterTab = key }
@@ -494,8 +489,8 @@ fun W2gRoomListScreen(
                             .fillMaxWidth()
                             .height(48.dp)
                             .clip(RoundedCornerShape(12.dp))
-                            .background(DockFrostWellBg)
-                            .border(DockFrostWellBorder, RoundedCornerShape(12.dp))
+                            .background(MizukiPlayerTokens.Glass)
+                            .border(BorderStroke(1.dp, MizukiPlayerTokens.Border), RoundedCornerShape(12.dp))
                             .padding(horizontal = 14.dp),
                         contentAlignment = Alignment.CenterStart,
                     ) {
@@ -575,7 +570,7 @@ private fun JoinByCodeRow(
                 .fillMaxWidth()
                 .height(50.dp)
                 .clip(RoundedCornerShape(999.dp))
-                .background(DockFrostCardBrush)
+                .background(MizukiPlayerTokens.Glass)
                 .border(
                     BorderStroke(
                         1.dp,
@@ -584,7 +579,7 @@ private fun JoinByCodeRow(
                                 Color(0xFFF59E0B).copy(alpha = 0.8f),
                                 Color(0xFFD97706).copy(alpha = 0.35f),
                             )
-                        ) else DockFrostBorderBrush,
+                        ) else SolidColor(MizukiPlayerTokens.Border),
                     ),
                     RoundedCornerShape(999.dp),
                 )
@@ -670,8 +665,8 @@ private fun RoomListSummary(
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(999.dp))
-                    .background(DockFrostWellBg)
-                    .border(DockFrostWellBorder, RoundedCornerShape(999.dp))
+                    .background(MizukiPlayerTokens.Glass)
+                    .border(BorderStroke(1.dp, MizukiPlayerTokens.Border), RoundedCornerShape(999.dp))
                     .padding(horizontal = 8.dp, vertical = 2.dp),
             ) {
                 Text(
@@ -733,7 +728,7 @@ private fun EmptyRoomsState(
                             )
                         )
                     )
-                    .background(DockFrostCardBrush)
+                    .background(MizukiPlayerTokens.Glass)
                     .border(BorderStroke(1.dp, Color(0xFFF59E0B).copy(alpha = 0.35f)), CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
@@ -811,7 +806,7 @@ private fun RoomCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
-            .background(if (isHovered) DockFrostCardHoverBrush else DockFrostCardBrush)
+            .background(if (isHovered) MizukiPlayerTokens.GlassLight else MizukiPlayerTokens.Glass)
             .border(
                 BorderStroke(
                     1.dp,
@@ -820,7 +815,7 @@ private fun RoomCard(
                             Color(0xFFF59E0B).copy(alpha = 0.50f),
                             Color(0xFFF59E0B).copy(alpha = 0.15f),
                         )
-                    ) else DockFrostBorderBrush,
+                    ) else SolidColor(MizukiPlayerTokens.Border),
                 ),
                 RoundedCornerShape(20.dp),
             )
@@ -987,8 +982,8 @@ private fun RoomCard(
                 Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(999.dp))
-                        .background(DockFrostWellBg)
-                        .border(DockFrostWellBorder, RoundedCornerShape(999.dp))
+                        .background(MizukiPlayerTokens.Glass)
+                        .border(BorderStroke(1.dp, MizukiPlayerTokens.Border), RoundedCornerShape(999.dp))
                         .padding(horizontal = 8.dp, vertical = 3.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -1062,21 +1057,6 @@ private fun MetaMicroPill(text: String) {
             .background(Color.White.copy(alpha = 0.05f))
             .border(BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)), RoundedCornerShape(6.dp))
             .padding(horizontal = 7.dp, vertical = 2.5.dp),
-    )
-}
-
-@Composable
-private fun MetaPill(text: String) {
-    Text(
-        text,
-        color = AppColors.textDim,
-        fontSize = 11.sp,
-        fontWeight = FontWeight.Medium,
-        modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
-            .background(DockFrostWellBg)
-            .border(DockFrostWellBorder, RoundedCornerShape(8.dp))
-            .padding(horizontal = 8.dp, vertical = 3.dp),
     )
 }
 

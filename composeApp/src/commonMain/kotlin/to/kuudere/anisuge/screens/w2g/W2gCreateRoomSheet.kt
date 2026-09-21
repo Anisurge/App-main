@@ -14,13 +14,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.PlayArrow
@@ -61,8 +59,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import com.r3ap3redit.anisurgex.data.models.W2gRoomCreateRequest
-import com.r3ap3redit.anisurgex.screens.settings.DockFrostWellBg
-import com.r3ap3redit.anisurgex.screens.settings.DockFrostWellBorder
+import com.r3ap3redit.anisurgex.screens.watch.MizukiPlayerTokens
+import com.r3ap3redit.anisurgex.screens.watch.MizukiSheetHeader
 import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.ui.safeClearFocus
 
@@ -93,7 +91,7 @@ fun W2gCreateRoomSheet(
             onDismiss()
         },
         sheetState = sheetState,
-        containerColor = Color(0xF80B0C10),
+        containerColor = MizukiPlayerTokens.Glass,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         dragHandle = {
             Box(
@@ -113,42 +111,13 @@ fun W2gCreateRoomSheet(
                 .padding(bottom = 32.dp),
         ) {
             // Header row with title and close button
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(8.dp)
-                            .clip(CircleShape)
-                            .background(Color(0xFFF59E0B)),
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        "Create Watch Room",
-                        color = Color.White,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = (-0.3).sp,
-                    )
-                }
-                IconButton(
-                    onClick = {
-                        focusManager.safeClearFocus(force = true)
-                        onDismiss()
-                    },
-                    modifier = Modifier.size(32.dp),
-                ) {
-                    Icon(
-                        Icons.Default.Close,
-                        contentDescription = "Close",
-                        tint = AppColors.textMuted,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-            }
+            MizukiSheetHeader(
+                title = "Create Watch Room",
+                onClose = {
+                    focusManager.safeClearFocus(force = true)
+                    onDismiss()
+                },
+            )
             Spacer(Modifier.height(4.dp))
             Text(
                 "You'll be the room host. Pick your favorite anime and stream together in synchronized sync.",
@@ -172,7 +141,7 @@ fun W2gCreateRoomSheet(
                     .fillMaxWidth()
                     .height(50.dp)
                     .clip(RoundedCornerShape(14.dp))
-                    .background(DockFrostWellBg)
+                    .background(MizukiPlayerTokens.Glass)
                     .border(
                         if (isNameFocused) BorderStroke(
                             1.dp,
@@ -182,7 +151,7 @@ fun W2gCreateRoomSheet(
                                     Color(0xFFF59E0B).copy(alpha = 0.25f),
                                 )
                             )
-                        ) else DockFrostWellBorder,
+                        ) else BorderStroke(1.dp, MizukiPlayerTokens.Border),
                         RoundedCornerShape(14.dp),
                     )
                     .padding(horizontal = 14.dp),
@@ -278,7 +247,7 @@ fun W2gCreateRoomSheet(
                             .fillMaxWidth()
                             .height(50.dp)
                             .clip(RoundedCornerShape(14.dp))
-                            .background(DockFrostWellBg)
+                            .background(MizukiPlayerTokens.Glass)
                             .border(
                                 if (isPasswordFocused) BorderStroke(
                                     1.dp,
@@ -288,7 +257,7 @@ fun W2gCreateRoomSheet(
                                             Color(0xFFF59E0B).copy(alpha = 0.25f),
                                         )
                                     )
-                                ) else DockFrostWellBorder,
+                                ) else BorderStroke(1.dp, MizukiPlayerTokens.Border),
                                 RoundedCornerShape(14.dp),
                             )
                             .padding(horizontal = 14.dp),
