@@ -243,6 +243,18 @@ fun LiveChatScreen(
         }
     }
     val displayMessages = state.messages
+    // How many messages have landed below the user's last-seen watermark during this live
+    // session — `state.unreadCount` can't drive the scroll-to-latest pill here: it's the
+    // cross-screen badge (shown on Home) and gets zeroed the instant this screen opens, and
+    // the live-event reducer only bumps it while the screen is backgrounded. `lastSeenMessageId`
+    // is kept accurate in real time by the read-receipt scroll listener regardless of whether
+    // the user is at the bottom, so deriving the count from it works while actively scrolled up.
+    val unseenBelowCount = remember(displayMessages, state.lastSeenMessageId, state.hasMoreNewer) {
+        if (state.hasMoreNewer) return@remember 0 // mid-history window — count beyond it is unknown
+        val seenId = state.lastSeenMessageId ?: return@remember 0
+        val seenIdx = displayMessages.indexOfFirst { it.id == seenId }
+        if (seenIdx < 0) 0 else (displayMessages.size - 1 - seenIdx).coerceIn(0, 99)
+    }
     val listState = rememberLazyListState()
     var didInitialScroll by remember { mutableStateOf(false) }
     var messageCountBeforeOlder by remember { mutableIntStateOf(0) }
@@ -875,7 +887,11 @@ fun LiveChatScreen(
                                                 top = 8.dp,
                                                 bottom = 12.dp,
                                             ),
-                                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                                            // Tight base gap — grouped rows sit close together; each row
+                                            // adds its own extra top margin when it starts a new sender
+                                            // block, so blocks read as visually distinct without a
+                                            // uniform 10dp gap flattening the grouping.
+                                            verticalArrangement = Arrangement.spacedBy(2.dp),
                                         ) {
                                             if (state.isLoadingOlder || state.hasMoreOlder) {
                                                 item(key = "load-older-header") {
@@ -952,7 +968,11 @@ fun LiveChatScreen(
                                                         isGroupedWithPrevious(displayMessages, index)
                                                     val showHeaderAndAvatar = !isGrouped
 
-                                                    Column(Modifier.fillMaxWidth()) {
+                                                    Column(
+                                                        Modifier
+                                                            .fillMaxWidth()
+                                                            .padding(top = if (isGrouped || showNewDivider) 0.dp else 8.dp),
+                                                    ) {
                                                         if (showNewDivider) {
                                                             NewMessagesDivider(
                                                                 modifier = Modifier
@@ -1052,7 +1072,7 @@ fun LiveChatScreen(
 
                                         // Round control to jump back to newest messages
                                         androidx.compose.animation.AnimatedVisibility(
-                                            visible = didInitialScroll && (!isNearLatest || state.hasMoreNewer || state.unreadCount > 0),
+                                            visible = didInitialScroll && (!isNearLatest || state.hasMoreNewer || unseenBelowCount > 0),
                                             modifier = Modifier
                                                 .align(Alignment.BottomEnd)
                                                 .padding(
@@ -1069,7 +1089,7 @@ fun LiveChatScreen(
                                             ),
                                         ) {
                                             ScrollToLatestButton(
-                                                unreadCount = state.unreadCount,
+                                                unreadCount = unseenBelowCount,
                                                 onClick = { onScrollToLatestClick() },
                                             )
                                         }
@@ -1156,8 +1176,8 @@ fun LiveChatScreen(
                                                 contentAlignment = Alignment.Center,
                                             ) {
                                                 Icon(
-                                                    Icons.Default.Add,
-                                                    contentDescription = "Attach",
+                                                    Icons.Outlined.AttachFile,
+                                                    contentDescription = "Attach image",
                                                     tint = Color.White,
                                                     modifier = Modifier.size(19.dp),
                                                 )
@@ -2116,12 +2136,26 @@ private fun ChatMessageRow(
     val isRowHovered by hoverInteraction.collectIsHoveredAsState()
 
     val rowInteraction = remember { MutableInteractionSource() }
-    val rowModifier = Modifier.combinedClickable(
-        interactionSource = rowInteraction,
-        indication = null,
-        onClick = {},
-        onLongClick = { if (canOpenOptions) showMessageMenu = true },
-    )
+    val rowModifier = Modifier
+        .combinedClickable(
+            interactionSource = rowInteraction,
+            indication = null,
+            onClick = {},
+            onLongClick = { if (canOpenOptions) showMessageMenu = true },
+        )
+        // Desktop convention: right-click opens the same message menu long-press does on touch.
+        .pointerInput(canOpenOptions) {
+            if (!canOpenOptions) return@pointerInput
+            awaitPointerEventScope {
+                while (true) {
+                    val event = awaitPointerEvent()
+                    if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) {
+                        showMessageMenu = true
+                        event.changes.forEach { it.consume() }
+                    }
+                }
+            }
+        }
 
     if (showMessageMenu) {
         ModernMessageActionSheet(
@@ -2170,7 +2204,7 @@ private fun ChatMessageRow(
             )
             .hoverable(hoverInteraction)
             .then(rowModifier)
-            .padding(horizontal = 0.dp, vertical = 4.dp)
+            .padding(horizontal = 0.dp, vertical = if (showHeader) 4.dp else 1.dp)
             .graphicsLayer { alpha = if (isPendingSend) 0.72f else 1f }
     ) {
         Row(
@@ -3310,55 +3344,6 @@ private fun MentionJumpPill(
                 color = Color.White,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
-            )
-        }
-    }
-}
-
-@Composable
-private fun ChatReplyQuote(
-    username: String,
-    body: String,
-    accent: Color,
-    onClick: () -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(Color.White.copy(alpha = 0.08f))
-            .clickable(onClick = onClick)
-            .padding(start = 0.dp, end = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        // Thin frosted accent bar
-        Box(
-            Modifier
-                .width(3.dp)
-                .height(30.dp)
-                .clip(RoundedCornerShape(2.dp))
-                .background(accent.copy(alpha = 0.7f)),
-        )
-        Column(
-            Modifier
-                .weight(1f)
-                .padding(horizontal = 8.dp, vertical = 4.dp),
-        ) {
-            Text(
-                username.ifBlank { "User" },
-                color = accent.copy(alpha = 0.85f),
-                fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                body.ifBlank { "Original message" },
-                color = Color.White.copy(alpha = 0.45f),
-                fontSize = 11.5.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                lineHeight = 14.sp,
             )
         }
     }
@@ -5017,87 +5002,6 @@ private fun StaffChatAdminSheet(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun AdminSectionCard(
-    title: String,
-    subtitle: String? = null,
-    content: @Composable () -> Unit,
-) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(Color.White.copy(alpha = 0.04f))
-            .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(16.dp))
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                title,
-                color = Color.White.copy(alpha = 0.9f),
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-            )
-            if (!subtitle.isNullOrBlank()) {
-                Text(
-                    subtitle,
-                    color = Color.White.copy(alpha = 0.4f),
-                    fontSize = 11.5.sp,
-                )
-            }
-        }
-        content()
-    }
-}
-
-@Composable
-private fun AdminTextField(
-    value: String,
-    onValueChange: (String) -> Unit,
-    placeholder: String,
-    modifier: Modifier = Modifier,
-    fieldBg: Color = Color(0xFF1A2438),
-) {
-    BasicTextField(
-        value = value,
-        onValueChange = onValueChange,
-        singleLine = true,
-        textStyle = TextStyle(color = Color.White, fontSize = 14.sp),
-        cursorBrush = SolidColor(ChatBrand),
-        modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(fieldBg)
-            .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(12.dp))
-            .padding(horizontal = 12.dp, vertical = 12.dp),
-        decorationBox = { inner ->
-            if (value.isEmpty()) {
-                Text(placeholder, color = Color.White.copy(alpha = 0.35f), fontSize = 14.sp)
-            }
-            inner()
-        },
-    )
-}
-
-@Composable
-private fun AdminActionButton(
-    label: String,
-    color: Color,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Box(
-        modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(color)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(label, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 

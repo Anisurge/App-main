@@ -930,12 +930,23 @@ class LiveChatViewModel(
         }
     }
 
-    /** Non-premium users wait out [cooldownRemainingMs]; premium bypasses entirely. Returns true if allowed to send now. */
+    /**
+     * The BFF enforces a hard 2s floor between messages for every non-premium user
+     * (`checkRateLimit`/`MIN_INTERVAL_MS` in services/anisurge-api), on top of whatever
+     * staff-configured slowmode is active — the two are independent server-side checks.
+     * Mirror both here so the client cooldown never undershoots what the server will 429 on.
+     */
+    private val NON_PREMIUM_FLOOR_COOLDOWN_MS = 2_000L
+
+    private fun effectiveCooldownMs(state: LiveChatUiState): Long =
+        maxOf(NON_PREMIUM_FLOOR_COOLDOWN_MS, state.slowmodeSeconds.coerceAtLeast(0).toLong() * 1000L)
+
+    /** Non-premium users wait out the cooldown; premium bypasses entirely. Returns true if allowed to send now. */
     private fun consumeSendCooldownOrBlock(onBlocked: (remainingSec: Int) -> Unit = {}): Boolean {
         if (isCurrentUserPremium) return true
         val now = Clock.System.now().toEpochMilliseconds()
         val elapsed = now - lastSentAtMs
-        val cooldownMs = _uiState.value.slowmodeSeconds.coerceAtLeast(0).toLong() * 1000L
+        val cooldownMs = effectiveCooldownMs(_uiState.value)
         if (elapsed < cooldownMs) {
             val remainingSec = ((cooldownMs - elapsed) / 1000).toInt() + 1
             onBlocked(remainingSec)
@@ -948,8 +959,7 @@ class LiveChatViewModel(
     private fun markSentAndStartCooldown() {
         lastSentAtMs = Clock.System.now().toEpochMilliseconds()
         if (!isCurrentUserPremium) {
-            val cooldownMs = _uiState.value.slowmodeSeconds.coerceAtLeast(0).toLong() * 1000L
-            startCooldownTimer(cooldownMs)
+            startCooldownTimer(effectiveCooldownMs(_uiState.value))
         }
     }
 
@@ -1490,6 +1500,13 @@ class LiveChatViewModel(
         // Always advance last-seen from what's on screen — no need to tap the down-arrow.
         val latestVisible = state.messages.asReversed().firstOrNull { it.id in visibleIds }?.id
         if (!latestVisible.isNullOrBlank()) markMessagesSeenThrough(latestVisible)
+
+        // A mention/staff-tag the user scrolls past and actually sees should drop off the
+        // MentionJumpPill too — previously only an explicit jumpToNextMention() tap cleared it,
+        // so a mention you noticed naturally while reading could stay "unread" indefinitely.
+        if (state.unreadMentionIds.any { it in visibleIds }) {
+            _uiState.update { it.copy(unreadMentionIds = it.unreadMentionIds.filterNot { id -> id in visibleIds }) }
+        }
 
         if (selfId.isNullOrBlank()) return
         val newIds = visibleIds.filter { id -> id.isNotBlank() && id !in sentReadReceipts }
