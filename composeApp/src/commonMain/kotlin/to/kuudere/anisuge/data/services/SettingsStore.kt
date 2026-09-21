@@ -99,6 +99,8 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         val CHAT_CUSTOM_REACTIONS_KEY = stringPreferencesKey("chat_custom_reactions_v1")
         val CHAT_FAVORITE_EMOJIS_KEY = stringPreferencesKey("chat_favorite_emojis_v1")
         val CHAT_RECENT_EMOJIS_KEY = stringPreferencesKey("chat_recent_emojis_v1")
+        /** Community chat: external user ids the local user has blocked (client-local only, no backend). */
+        val CHAT_BLOCKED_USER_IDS_KEY = stringPreferencesKey("chat_blocked_user_ids_v1")
         val SKIP_EXTERNAL_PLAYER_HINT_KEY = booleanPreferencesKey("skip_external_player_hint")
         val LAST_EXTERNAL_PLAYER_ID_KEY = stringPreferencesKey("last_external_player_id")
 
@@ -167,6 +169,14 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
             emptyList()
         } else {
             runCatching { json.decodeFromString<List<String>>(raw) }.getOrDefault(emptyList())
+        }
+    }.distinctUntilChanged()
+    val chatBlockedUserIdsFlow: Flow<Set<String>> = prefsData.map { prefs ->
+        val raw = prefs[CHAT_BLOCKED_USER_IDS_KEY]
+        if (raw.isNullOrBlank()) {
+            emptySet()
+        } else {
+            runCatching { json.decodeFromString<List<String>>(raw) }.getOrDefault(emptyList()).toSet()
         }
     }.distinctUntilChanged()
     val notificationsEnabledFlow: Flow<Boolean> = prefsData.map { it[NOTIFICATIONS_ENABLED_KEY] ?: true }
@@ -387,6 +397,20 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
             } else {
                 prefs[CHAT_LAST_SEEN_MESSAGE_ID_KEY] = messageId
             }
+        }
+    }
+
+    suspend fun setChatUserBlocked(userId: String, blocked: Boolean) {
+        if (userId.isBlank()) return
+        dataStore.edit { prefs ->
+            val raw = prefs[CHAT_BLOCKED_USER_IDS_KEY]
+            val current = if (raw.isNullOrBlank()) {
+                emptySet()
+            } else {
+                runCatching { json.decodeFromString<List<String>>(raw) }.getOrDefault(emptyList()).toSet()
+            }
+            val next = if (blocked) current + userId else current - userId
+            prefs[CHAT_BLOCKED_USER_IDS_KEY] = json.encodeToString(next.toList())
         }
     }
 

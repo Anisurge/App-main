@@ -1972,17 +1972,36 @@ private fun TypingIndicatorOverlay(
 
 @Composable
 private fun TypingDots() {
-    // Static dots — infinite bounce animations jank the chat list on desktop under load.
+    // A single shared clock driving all three dots (one `rememberInfiniteTransition`, one
+    // float) instead of the naive one-transition-per-dot version that used to jank the chat
+    // under load — this composable is an isolated overlay leaf (not a LazyColumn item), so
+    // its own recomposition never touches the message list.
+    val transition = rememberInfiniteTransition(label = "typing-dots")
+    val phase by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(900, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "typing-dots-phase",
+    )
     Row(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        repeat(3) {
+        repeat(3) { index ->
+            // Stagger each dot's bounce by a third of the cycle.
+            val local = ((phase - index * 0.2f).mod(1f))
+            val bounce = if (local < 0.5f) local * 2f else (1f - local) * 2f
             Box(
                 Modifier
                     .size(6.dp)
+                    .graphicsLayer {
+                        translationY = -bounce * 3.dp.toPx()
+                    }
                     .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.7f)),
+                    .background(Color.White.copy(alpha = 0.55f + bounce * 0.45f)),
             )
         }
     }
@@ -2402,6 +2421,19 @@ private fun ChatMessageRow(
                             { showMessageMenu = true }
                         } else null,
                         messageId = message.id,
+                    )
+                }
+
+                // Read receipt — "Seen by X" under your own latest message once someone else has read it.
+                if (isMine && !readByUsername.isNullOrBlank()) {
+                    Text(
+                        text = "Seen by $readByUsername",
+                        color = Color(0xFF64748B),
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 1.dp),
                     )
                 }
             }

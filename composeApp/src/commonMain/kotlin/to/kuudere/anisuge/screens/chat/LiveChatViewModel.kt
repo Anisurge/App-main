@@ -24,6 +24,8 @@ import com.r3ap3redit.anisurgex.data.models.ChatReactionCount
 import com.r3ap3redit.anisurgex.data.models.ChatReplyTo
 import com.r3ap3redit.anisurgex.data.models.ChatTypingUser
 import com.r3ap3redit.anisurgex.data.models.ChatPinnedMessage
+import com.r3ap3redit.anisurgex.data.models.ChatOnlineMember
+import com.r3ap3redit.anisurgex.data.models.ChatReportEntry
 import com.r3ap3redit.anisurgex.data.models.AnimeItem
 import com.r3ap3redit.anisurgex.data.models.SessionCheckResult
 import com.r3ap3redit.anisurgex.data.models.Sticker
@@ -131,6 +133,17 @@ data class LiveChatUiState(
     /** Active bans / timeouts for the staff moderation list. */
     val moderationEntries: List<ChatModerationEntry> = emptyList(),
     val moderationListLoading: Boolean = false,
+    /** Currently-connected room members, for the online-members roster sheet. */
+    val onlineMembers: List<ChatOnlineMember> = emptyList(),
+    val onlineMembersOpen: Boolean = false,
+    val isLoadingOnlineMembers: Boolean = false,
+    /** External user ids the local user has blocked — client-local only, no backend concept of blocking. */
+    val blockedUserIds: Set<String> = emptySet(),
+    /** Transient confirmation/error after filing a report. */
+    val reportNotice: String? = null,
+    /** Staff: open member reports shown in the admin sheet's Reports tab. */
+    val staffReports: List<ChatReportEntry> = emptyList(),
+    val staffReportsLoading: Boolean = false,
 ) {
     /** True while the live WebSocket is down and we're actively retrying — drives the connection banner. */
     val isReconnecting: Boolean
@@ -202,6 +215,11 @@ class LiveChatViewModel(
         viewModelScope.launch {
             AppComponent.settingsStore.chatWallpaperUrlFlow.collect { url ->
                 _uiState.update { it.copy(wallpaperUrl = url.takeIf { u -> u.isNotBlank() }) }
+            }
+        }
+        viewModelScope.launch {
+            AppComponent.settingsStore.chatBlockedUserIdsFlow.collect { ids ->
+                _uiState.update { it.copy(blockedUserIds = ids) }
             }
         }
     }
@@ -1659,7 +1677,28 @@ class LiveChatViewModel(
     }
 
     fun showMemberProfile(message: ChatMessage) {
-        val snapshot = message.toMemberProfile().copy(isLoadingDetails = true, detailError = null)
+        showMemberProfile(message.toMemberProfile())
+    }
+
+    /** Opens the profile sheet for a roster entry from [openOnlineMembers]. */
+    fun showMemberProfile(member: ChatOnlineMember) {
+        showMemberProfile(
+            ChatMemberProfile(
+                userId = member.userId,
+                username = member.username.ifBlank { "User" },
+                avatarUrl = member.avatarUrl,
+                joinedAt = null,
+                isPremium = false,
+                nameStyle = null,
+                isStaff = member.isStaff,
+                isDev = member.isDev,
+                isBot = member.isBot,
+            ),
+        )
+    }
+
+    private fun showMemberProfile(snapshotBase: ChatMemberProfile) {
+        val snapshot = snapshotBase.copy(isLoadingDetails = true, detailError = null)
         memberProfileJob?.cancel()
         _uiState.update { it.copy(selectedMember = snapshot) }
         memberProfileJob = viewModelScope.launch {
@@ -1679,6 +1718,74 @@ class LiveChatViewModel(
         memberProfileJob?.cancel()
         memberProfileJob = null
         _uiState.update { it.copy(selectedMember = null) }
+    }
+
+    // ══════════════════════════════════════════════ Online members / block / report ══════════════════════════════════════════════
+
+    fun openOnlineMembers() {
+        _uiState.update { it.copy(onlineMembersOpen = true) }
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingOnlineMembers = true) }
+            val response = chatService.fetchOnlineMembers()
+            _uiState.update {
+                it.copy(
+                    isLoadingOnlineMembers = false,
+                    onlineMembers = response?.members ?: it.onlineMembers,
+                )
+            }
+        }
+    }
+
+    fun dismissOnlineMembers() {
+        _uiState.update { it.copy(onlineMembersOpen = false) }
+    }
+
+    /** Client-local only — hides a user's messages in this chat on this device, no server-side concept of blocking. */
+    fun toggleBlockUser(userId: String) {
+        if (userId.isBlank()) return
+        val blocked = userId !in _uiState.value.blockedUserIds
+        viewModelScope.launch { AppComponent.settingsStore.setChatUserBlocked(userId, blocked) }
+    }
+
+    fun reportMessage(messageId: String, reason: String) {
+        if (messageId.isBlank()) return
+        viewModelScope.launch {
+            chatService.reportMessage(messageId, reason).fold(
+                onSuccess = { _uiState.update { it.copy(reportNotice = "Reported — staff will review it.") } },
+                onFailure = { e -> _uiState.update { it.copy(reportNotice = e.message ?: "Failed to send report") } },
+            )
+            delay(3_500)
+            _uiState.update { s -> if (s.reportNotice != null) s.copy(reportNotice = null) else s }
+        }
+    }
+
+    fun clearReportNotice() {
+        _uiState.update { it.copy(reportNotice = null) }
+    }
+
+    /** Staff: load open member reports for the admin sheet's Reports tab. */
+    fun loadStaffReports() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(staffReportsLoading = true) }
+            chatService.getOpenReports().fold(
+                onSuccess = { reports -> _uiState.update { it.copy(staffReports = reports, staffReportsLoading = false) } },
+                onFailure = { e -> _uiState.update { it.copy(staffReportsLoading = false, moderationNotice = e.message ?: "Failed to load reports") } },
+            )
+        }
+    }
+
+    fun resolveReport(reportId: String) = closeStaffReport(reportId, resolve = true)
+    fun dismissReport(reportId: String) = closeStaffReport(reportId, resolve = false)
+
+    private fun closeStaffReport(reportId: String, resolve: Boolean) {
+        viewModelScope.launch {
+            chatService.closeReport(reportId, resolve).fold(
+                onSuccess = {
+                    _uiState.update { it.copy(staffReports = it.staffReports.filter { r -> r.id != reportId }) }
+                },
+                onFailure = { e -> _uiState.update { it.copy(moderationNotice = e.message ?: "Failed to update report") } },
+            )
+        }
     }
 
     // ══════════════════════════════════════════════ Wallpaper ══════════════════════════════════════════════

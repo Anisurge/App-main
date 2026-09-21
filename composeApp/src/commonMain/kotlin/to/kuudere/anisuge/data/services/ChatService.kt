@@ -58,6 +58,11 @@ import com.r3ap3redit.anisurgex.data.models.ChatModerationListResponse
 import com.r3ap3redit.anisurgex.data.models.ChatRoomResponse
 import com.r3ap3redit.anisurgex.data.models.ChatWsEnvelope
 import com.r3ap3redit.anisurgex.data.models.ChatPinnedWs
+import com.r3ap3redit.anisurgex.data.models.ChatOnlineMembersResponse
+import com.r3ap3redit.anisurgex.data.models.ChatReportEntry
+import com.r3ap3redit.anisurgex.data.models.ChatReportRequest
+import com.r3ap3redit.anisurgex.data.models.ChatFileReportResponse
+import com.r3ap3redit.anisurgex.data.models.ChatReportsListResponse
 import com.r3ap3redit.anisurgex.data.models.BffXpSummary
 import com.r3ap3redit.anisurgex.data.services.AnisurgeApi.applyAnisurgeAuth
 import com.r3ap3redit.anisurgex.platform.CHAT_IMAGE_MAX_BYTES
@@ -538,6 +543,73 @@ class ChatService(
             }
         } catch (e: Exception) {
             println("[ChatService] toggleReaction error: ${e.message}")
+            Result.failure(e)
+        }
+    }
+
+    /** Currently-connected members of the room, for the member roster sheet. */
+    suspend fun fetchOnlineMembers(roomSlug: String = GLOBAL_ROOM_SLUG): ChatOnlineMembersResponse? {
+        val stored = sessionStore.get() ?: return null
+        return try {
+            val response = httpClient.get("${AnisurgeApi.v1Base}/chat/rooms/$roomSlug/online") {
+                applyAnisurgeAuth(stored)
+            }
+            if (response.status.isSuccess()) response.body() else null
+        } catch (e: Exception) {
+            println("[ChatService] fetchOnlineMembers error: ${e.message}")
+            null
+        }
+    }
+
+    /** Report a message to staff (any signed-in user, once per message). */
+    suspend fun reportMessage(messageId: String, reason: String): Result<ChatReportEntry?> {
+        val stored = sessionStore.get() ?: return Result.failure(IllegalStateException("Not signed in"))
+        return try {
+            val response = httpClient.post("${AnisurgeApi.v1Base}/chat/rooms/$GLOBAL_ROOM_SLUG/messages/$messageId/report") {
+                applyAnisurgeAuth(stored)
+                contentType(ContentType.Application.Json)
+                setBody(ChatReportRequest(reason = reason))
+            }
+            if (response.status.isSuccess()) {
+                Result.success(response.body<ChatFileReportResponse>().report)
+            } else {
+                Result.failure(Exception(parseError(response)))
+            }
+        } catch (e: Exception) {
+            println("[ChatService] reportMessage error: ${e.message}")
+            Result.failure(e)
+        }
+    }
+
+    /** Staff: list open member reports. */
+    suspend fun getOpenReports(): Result<List<ChatReportEntry>> {
+        val stored = sessionStore.get() ?: return Result.failure(IllegalStateException("Not signed in"))
+        return try {
+            val response = httpClient.get("${AnisurgeApi.v1Base}/chat/reports") {
+                applyAnisurgeAuth(stored)
+            }
+            if (response.status.isSuccess()) {
+                Result.success(response.body<ChatReportsListResponse>().reports)
+            } else {
+                Result.failure(Exception(parseError(response)))
+            }
+        } catch (e: Exception) {
+            println("[ChatService] getOpenReports error: ${e.message}")
+            Result.failure(e)
+        }
+    }
+
+    /** Staff: resolve or dismiss a report. */
+    suspend fun closeReport(reportId: String, resolve: Boolean): Result<Unit> {
+        val stored = sessionStore.get() ?: return Result.failure(IllegalStateException("Not signed in"))
+        val action = if (resolve) "resolve" else "dismiss"
+        return try {
+            val response = httpClient.post("${AnisurgeApi.v1Base}/chat/reports/$reportId/$action") {
+                applyAnisurgeAuth(stored)
+            }
+            if (response.status.isSuccess()) Result.success(Unit) else Result.failure(Exception(parseError(response)))
+        } catch (e: Exception) {
+            println("[ChatService] closeReport error: ${e.message}")
             Result.failure(e)
         }
     }
