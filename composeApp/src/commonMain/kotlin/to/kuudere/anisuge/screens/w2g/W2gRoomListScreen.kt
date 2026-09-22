@@ -19,10 +19,14 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -76,6 +80,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
@@ -224,12 +229,35 @@ fun W2gRoomListScreen(
                         modifier = Modifier.padding(end = if (com.r3ap3redit.anisurgex.platform.isDesktopPlatform) 110.dp else 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        val createInteraction = remember { MutableInteractionSource() }
+                        val isCreatePressed by createInteraction.collectIsPressedAsState()
+                        val isCreateHovered by createInteraction.collectIsHoveredAsState()
+                        val createScale by animateFloatAsState(
+                            targetValue = when {
+                                isCreatePressed -> 0.92f
+                                isCreateHovered -> 1.05f
+                                else -> 1.0f
+                            },
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioMediumBouncy,
+                                stiffness = Spring.StiffnessMediumLow,
+                            ),
+                            label = "w2gCreateBtnScale",
+                        )
+
                         Row(
                             modifier = Modifier
+                                .graphicsLayer {
+                                    scaleX = createScale
+                                    scaleY = createScale
+                                }
                                 .clip(RoundedCornerShape(999.dp))
                                 .background(W2gAmberGoldBrush)
                                 .border(W2gAmberGlowBorder, RoundedCornerShape(999.dp))
-                                .clickable { showCreateSheet = true }
+                                .clickable(
+                                    interactionSource = createInteraction,
+                                    indication = null,
+                                ) { showCreateSheet = true }
                                 .padding(horizontal = 16.dp, vertical = 7.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -369,8 +397,29 @@ fun W2gRoomListScreen(
                     "protected" to "Passcode",
                 ).forEach { (key, label) ->
                     val isSelected = filterTab == key
+                    val pillInteraction = remember { MutableInteractionSource() }
+                    val isPillPressed by pillInteraction.collectIsPressedAsState()
+                    val isPillHovered by pillInteraction.collectIsHoveredAsState()
+                    val pillScale by animateFloatAsState(
+                        targetValue = when {
+                            isPillPressed -> 0.92f
+                            isSelected -> 1.05f
+                            isPillHovered -> 1.02f
+                            else -> 1.0f
+                        },
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioMediumBouncy,
+                            stiffness = Spring.StiffnessMediumLow,
+                        ),
+                        label = "w2gFilterPillScale",
+                    )
+
                     Box(
                         modifier = Modifier
+                            .graphicsLayer {
+                                scaleX = pillScale
+                                scaleY = pillScale
+                            }
                             .clip(RoundedCornerShape(999.dp))
                             .background(if (isSelected) AppColors.accent.copy(alpha = 0.16f) else MizukiPlayerTokens.Glass)
                             .border(
@@ -380,7 +429,10 @@ fun W2gRoomListScreen(
                                 ) else BorderStroke(1.dp, MizukiPlayerTokens.Border),
                                 RoundedCornerShape(999.dp),
                             )
-                            .clickable { filterTab = key }
+                            .clickable(
+                                interactionSource = pillInteraction,
+                                indication = null,
+                            ) { filterTab = key }
                             .padding(horizontal = 14.dp, vertical = 6.dp),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -758,12 +810,35 @@ private fun EmptyRoomsState(
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             )
             Spacer(Modifier.height(24.dp))
+            val emptyCreateInteraction = remember { MutableInteractionSource() }
+            val isEmptyPressed by emptyCreateInteraction.collectIsPressedAsState()
+            val isEmptyHovered by emptyCreateInteraction.collectIsHoveredAsState()
+            val emptyBtnScale by animateFloatAsState(
+                targetValue = when {
+                    isEmptyPressed -> 0.93f
+                    isEmptyHovered -> 1.04f
+                    else -> 1.0f
+                },
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                    stiffness = Spring.StiffnessMediumLow,
+                ),
+                label = "emptyCreateScale",
+            )
+
             Row(
                 modifier = Modifier
+                    .graphicsLayer {
+                        scaleX = emptyBtnScale
+                        scaleY = emptyBtnScale
+                    }
                     .clip(RoundedCornerShape(999.dp))
                     .background(W2gAmberGoldBrush)
                     .border(W2gAmberGlowBorder, RoundedCornerShape(999.dp))
-                    .clickable { onCreateRoom() }
+                    .clickable(
+                        interactionSource = emptyCreateInteraction,
+                        indication = null,
+                    ) { onCreateRoom() }
                     .padding(horizontal = 26.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -792,6 +867,19 @@ private fun RoomCard(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val cardScale by animateFloatAsState(
+        targetValue = when {
+            isPressed -> 0.96f
+            isHovered -> 1.025f
+            else -> 1.0f
+        },
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "w2gRoomCardScale",
+    )
 
     val infiniteTransition = rememberInfiniteTransition()
     val pulseAlpha by infiniteTransition.animateFloat(
@@ -806,6 +894,10 @@ private fun RoomCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .graphicsLayer {
+                scaleX = cardScale
+                scaleY = cardScale
+            }
             .clip(RoundedCornerShape(20.dp))
             .background(if (isHovered) MizukiPlayerTokens.GlassLight else MizukiPlayerTokens.Glass)
             .border(
@@ -821,7 +913,11 @@ private fun RoomCard(
                 RoundedCornerShape(20.dp),
             )
             .hoverable(interactionSource)
-            .clickable(onClick = onClick),
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick,
+            ),
     ) {
         // 16:9 Anime Banner with bottom vignette fade
         Box(

@@ -7,8 +7,13 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.hoverable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.foundation.rememberScrollState
@@ -368,6 +373,19 @@ private fun IosSearchBar(
     val clearHovered by interClear.collectIsHoveredAsState()
     val interFilter = remember { MutableInteractionSource() }
     val filterHovered by interFilter.collectIsHoveredAsState()
+    val filterPressed by interFilter.collectIsPressedAsState()
+    val filterScale by animateFloatAsState(
+        targetValue = when {
+            filterPressed -> 0.92f
+            filterHovered -> 1.04f
+            else -> 1.0f
+        },
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "searchFilterScale",
+    )
 
     val searchBarBorder = if (isFocused) {
         BorderStroke(
@@ -495,12 +513,20 @@ private fun IosSearchBar(
 
             Box(
                 modifier = Modifier
+                    .graphicsLayer {
+                        scaleX = filterScale
+                        scaleY = filterScale
+                    }
                     .height(52.dp)
                     .clip(RoundedCornerShape(26.dp))
                     .background(filterBg)
                     .border(filterBorder, RoundedCornerShape(26.dp))
                     .hoverable(interFilter)
-                    .clickable(onClick = onOpenFilters)
+                    .clickable(
+                        interactionSource = interFilter,
+                        indication = null,
+                        onClick = onOpenFilters,
+                    )
                     .padding(horizontal = 16.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -564,6 +590,20 @@ private fun IosCategoryPills(
             val resolvedColor = if (cat.activeColor != Color.Unspecified) cat.activeColor else AppColors.accent
             val inter = remember { MutableInteractionSource() }
             val hovered by inter.collectIsHoveredAsState()
+            val isPressed by inter.collectIsPressedAsState()
+            val pillScale by animateFloatAsState(
+                targetValue = when {
+                    isPressed -> 0.92f
+                    isSelected -> 1.05f
+                    hovered -> 1.02f
+                    else -> 1.0f
+                },
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                    stiffness = Spring.StiffnessMediumLow,
+                ),
+                label = "searchCategoryPillScale",
+            )
 
             val bgBrush = if (isSelected) {
                 Brush.verticalGradient(
@@ -599,11 +639,18 @@ private fun IosCategoryPills(
 
             Box(
                 modifier = Modifier
+                    .graphicsLayer {
+                        scaleX = pillScale
+                        scaleY = pillScale
+                    }
                     .clip(RoundedCornerShape(22.dp))
                     .background(bgBrush)
                     .border(border, RoundedCornerShape(22.dp))
                     .hoverable(inter)
-                    .clickable { applyCategoryFilter(cat, viewModel) }
+                    .clickable(
+                        interactionSource = inter,
+                        indication = null,
+                    ) { applyCategoryFilter(cat, viewModel) }
                     .padding(horizontal = 14.dp, vertical = 9.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -687,8 +734,35 @@ private fun IosPresetCardsSection(
 ) {
     val interPopular = remember { MutableInteractionSource() }
     val popHovered by interPopular.collectIsHoveredAsState()
+    val popPressed by interPopular.collectIsPressedAsState()
+    val popScale by animateFloatAsState(
+        targetValue = when {
+            popPressed -> 0.94f
+            popHovered -> 1.03f
+            else -> 1.0f
+        },
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "popCardScale",
+    )
+
     val interMovies = remember { MutableInteractionSource() }
     val movHovered by interMovies.collectIsHoveredAsState()
+    val movPressed by interMovies.collectIsPressedAsState()
+    val movScale by animateFloatAsState(
+        targetValue = when {
+            movPressed -> 0.94f
+            movHovered -> 1.03f
+            else -> 1.0f
+        },
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "movCardScale",
+    )
 
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -699,6 +773,10 @@ private fun IosPresetCardsSection(
             modifier = Modifier
                 .weight(1f)
                 .height(124.dp)
+                .graphicsLayer {
+                    scaleX = popScale
+                    scaleY = popScale
+                }
                 .clip(RoundedCornerShape(22.dp))
                 .background(
                     Brush.linearGradient(
@@ -717,7 +795,10 @@ private fun IosPresetCardsSection(
                     RoundedCornerShape(22.dp)
                 )
                 .hoverable(interPopular)
-                .clickable {
+                .clickable(
+                    interactionSource = interPopular,
+                    indication = null,
+                ) {
                     val current = viewModel.uiState.value
                     viewModel.applyPreset(
                         keyword = current.keyword,
@@ -792,6 +873,10 @@ private fun IosPresetCardsSection(
             modifier = Modifier
                 .weight(1f)
                 .height(124.dp)
+                .graphicsLayer {
+                    scaleX = movScale
+                    scaleY = movScale
+                }
                 .clip(RoundedCornerShape(22.dp))
                 .background(
                     Brush.linearGradient(
@@ -810,7 +895,10 @@ private fun IosPresetCardsSection(
                     RoundedCornerShape(22.dp)
                 )
                 .hoverable(interMovies)
-                .clickable {
+                .clickable(
+                    interactionSource = interMovies,
+                    indication = null,
+                ) {
                     val current = viewModel.uiState.value
                     val newFormat = if (current.selectedType == "Movie") null else "Movie"
                     viewModel.applyPreset(
@@ -895,9 +983,26 @@ private fun PresetCard(
 ) {
     val inter = remember { MutableInteractionSource() }
     val hovered by inter.collectIsHoveredAsState()
+    val isPressed by inter.collectIsPressedAsState()
+    val cardScale by animateFloatAsState(
+        targetValue = when {
+            isPressed -> 0.94f
+            hovered -> 1.03f
+            else -> 1.0f
+        },
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "presetCardScale",
+    )
 
     Box(
         modifier = modifier
+            .graphicsLayer {
+                scaleX = cardScale
+                scaleY = cardScale
+            }
             .clip(RoundedCornerShape(20.dp))
             .background(if (hovered) DockFrostCardHoverBrush else DockFrostCardBrush)
             .border(
@@ -908,7 +1013,11 @@ private fun PresetCard(
                 RoundedCornerShape(20.dp)
             )
             .hoverable(inter)
-            .clickable(onClick = onClick)
+            .clickable(
+                interactionSource = inter,
+                indication = null,
+                onClick = onClick,
+            )
             .padding(16.dp)
     ) {
         Column(
@@ -992,6 +1101,19 @@ private fun IosDiscoverHeroBanner(
 ) {
     val inter = remember { MutableInteractionSource() }
     val hovered by inter.collectIsHoveredAsState()
+    val isPressed by inter.collectIsPressedAsState()
+    val bannerScale by animateFloatAsState(
+        targetValue = when {
+            isPressed -> 0.96f
+            hovered -> 1.02f
+            else -> 1.0f
+        },
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "heroBannerScale",
+    )
 
     Column(
         modifier = Modifier
@@ -1011,6 +1133,10 @@ private fun IosDiscoverHeroBanner(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(230.dp)
+                .graphicsLayer {
+                    scaleX = bannerScale
+                    scaleY = bannerScale
+                }
                 .clip(RoundedCornerShape(22.dp))
                 .background(DockFrostCardBrush)
                 .border(
@@ -1021,7 +1147,11 @@ private fun IosDiscoverHeroBanner(
                     RoundedCornerShape(22.dp)
                 )
                 .hoverable(inter)
-                .clickable(onClick = onClick)
+                .clickable(
+                    interactionSource = inter,
+                    indication = null,
+                    onClick = onClick,
+                )
         ) {
             val url = when {
                 item.imageUrl.startsWith("http") -> item.imageUrl
