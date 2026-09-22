@@ -120,8 +120,8 @@ fun ConfirmDialog(
                         .widthIn(max = 400.dp)
                         .padding(horizontal = 24.dp)
                         .clip(RoundedCornerShape(24.dp))
-                        .background(Color(0xFF121216))
-                        .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(24.dp))
+                        .background(AppColors.surface)
+                        .border(1.dp, AppColors.border, RoundedCornerShape(24.dp))
                         .padding(22.dp)
                         .clickable(
                             onClick = {},
@@ -132,7 +132,7 @@ fun ConfirmDialog(
                 ) {
                     Text(
                         text = title,
-                        color = Color.White,
+                        color = AppColors.text,
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center,
@@ -142,7 +142,7 @@ fun ConfirmDialog(
 
                     Text(
                         text = message,
-                        color = Color.White.copy(alpha = 0.70f),
+                        color = AppColors.textMuted,
                         fontSize = 14.sp,
                         lineHeight = 20.sp,
                         textAlign = TextAlign.Center,
@@ -184,8 +184,8 @@ fun ConfirmDialog(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
-                                Icon(Icons.Default.Close, null, tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(16.dp))
-                                Text(resolvedDismissLabel, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                                Icon(Icons.Default.Close, null, tint = AppColors.textMuted, modifier = Modifier.size(16.dp))
+                                Text(resolvedDismissLabel, color = AppColors.text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                             }
                         }
 
@@ -193,8 +193,8 @@ fun ConfirmDialog(
                         val confirmShape = RoundedCornerShape(14.dp)
                         var isConfirmFocused by remember { mutableStateOf(false) }
                         val btnBg = when {
-                            isConfirmFocused -> if (isExitDialog || isDanger) Color(0xFFFF453A) else AppColors.accent
-                            isExitDialog || isDanger -> Color(0xFFFF453A).copy(alpha = 0.85f)
+                            isConfirmFocused -> if (isExitDialog || isDanger) AppColors.error else AppColors.accent
+                            isExitDialog || isDanger -> AppColors.error.copy(alpha = 0.85f)
                             else -> AppColors.accent
                         }
 
@@ -206,7 +206,7 @@ fun ConfirmDialog(
                                 .background(btnBg, confirmShape)
                                 .border(
                                     width = if (isConfirmFocused) 2.dp else 0.dp,
-                                    color = if (isConfirmFocused) Color.White else Color.Transparent,
+                                    color = if (isConfirmFocused) AppColors.text else Color.Transparent,
                                     shape = confirmShape,
                                 )
                                 .onFocusChanged { isConfirmFocused = it.isFocused }
@@ -224,9 +224,9 @@ fun ConfirmDialog(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
                                 resolvedIcon?.let {
-                                    Icon(it, null, tint = Color.White, modifier = Modifier.size(17.dp))
+                                    Icon(it, null, tint = if (isExitDialog || isDanger) Color.White else AppColors.onAccent, modifier = Modifier.size(17.dp))
                                 }
-                                Text(confirmLabel, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                Text(confirmLabel, color = if (isExitDialog || isDanger) Color.White else AppColors.onAccent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }

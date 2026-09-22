@@ -1102,7 +1102,7 @@ private fun HeroSkeleton() {
         modifier = Modifier
             .fillMaxWidth()
             .height(heroHeight)
-            .background(Color(0xFF0A0C12))
+            .background(AppColors.surfaceVariant)
     ) {
         Box(
             modifier = Modifier
@@ -1130,7 +1130,7 @@ private fun HeroSkeleton() {
             }
             Spacer(Modifier.height(8.dp))
             // Subtitle shimmer
-            Box(Modifier.width(130.dp).height(12.dp).clip(RoundedCornerShape(4.dp)).background(Color(0xFFF59E0B).copy(alpha = 0.30f)))
+            Box(Modifier.width(130.dp).height(12.dp).clip(RoundedCornerShape(4.dp)).background(AppColors.accent.copy(alpha = 0.30f)))
             Spacer(Modifier.height(6.dp))
             // Main title shimmer
             Box(Modifier.width(240.dp).height(28.dp).clip(RoundedCornerShape(6.dp)).background(Color.White.copy(alpha = 0.16f)))
@@ -1373,8 +1373,8 @@ private fun HeroCarousel(
                                         Box(
                                             modifier = Modifier
                                                 .clip(RoundedCornerShape(5.dp))
-                                                .background(Color(0xFFF59E0B).copy(alpha = 0.20f))
-                                                .border(0.5.dp, Color(0xFFF59E0B).copy(alpha = 0.45f), RoundedCornerShape(5.dp))
+                                                .background(AppColors.accent.copy(alpha = 0.20f))
+                                                .border(0.5.dp, AppColors.accent.copy(alpha = 0.45f), RoundedCornerShape(5.dp))
                                                 .padding(horizontal = 7.dp, vertical = 3.dp),
                                         ) {
                                             Row(
@@ -1384,7 +1384,7 @@ private fun HeroCarousel(
                                                 Text("⭐", fontSize = 10.sp)
                                                 Text(
                                                     "${((scoreDouble * 10).toInt() / 10.0)}",
-                                                    color = Color(0xFFFBBF24),
+                                                    color = AppColors.accent,
                                                     fontSize = 10.sp,
                                                     fontWeight = FontWeight.Bold,
                                                 )
@@ -1401,7 +1401,7 @@ private fun HeroCarousel(
                                 }
                                 Text(
                                     text = arcSubtitle,
-                                    color = Color(0xFFF59E0B),
+                                    color = AppColors.accent,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     letterSpacing = 2.sp,
@@ -2146,8 +2146,8 @@ private fun FanCarousel(
                                 Box(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(5.dp))
-                                        .background(Color(0xFFF59E0B).copy(alpha = 0.20f))
-                                        .border(0.5.dp, Color(0xFFF59E0B).copy(alpha = 0.45f), RoundedCornerShape(5.dp))
+                                        .background(AppColors.accent.copy(alpha = 0.20f))
+                                        .border(0.5.dp, AppColors.accent.copy(alpha = 0.45f), RoundedCornerShape(5.dp))
                                         .padding(horizontal = 6.dp, vertical = 2.5.dp),
                                 ) {
                                     Row(
@@ -2157,7 +2157,7 @@ private fun FanCarousel(
                                         Text("⭐", fontSize = 9.sp)
                                         Text(
                                             "${((scoreDouble * 10).toInt() / 10.0)}",
-                                            color = Color(0xFFFBBF24),
+                                            color = AppColors.accent,
                                             fontSize = 9.5.sp,
                                             fontWeight = FontWeight.Bold,
                                         )
@@ -2174,7 +2174,7 @@ private fun FanCarousel(
                         }
                         Text(
                             text = arcSubtitle,
-                            color = Color(0xFFF59E0B),
+                            color = AppColors.accent,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.ExtraBold,
                             letterSpacing = 1.5.sp,
@@ -2411,7 +2411,7 @@ private fun ContinueWatchingRow(
                         .fillMaxWidth()
                         .aspectRatio(16f / 9f)
                         .clip(RoundedCornerShape(corner))
-                        .background(Color(0xFF12141C))
+                        .background(AppColors.surfaceVariant)
                         .border(
                             BorderStroke(
                                 1.dp,
@@ -2642,7 +2642,7 @@ private fun NetflixTop10Card(
                 text = rankNumber,
                 fontSize = numFontSize,
                 fontWeight = FontWeight.Black,
-                color = if (hovered) Color(0xFFF59E0B) else Color.White.copy(alpha = 0.45f),
+                color = if (hovered) AppColors.accent else AppColors.textMuted,
                 style = TextStyle(
                     drawStyle = Stroke(
                         width = if (cardWidth > 150.dp) 4.5f else 3.5f,
@@ -2661,10 +2661,10 @@ private fun NetflixTop10Card(
                     .width(cardWidth)
                     .fillMaxHeight()
                     .clip(RoundedCornerShape(14.dp))
-                    .background(Color(0xFF121218))
+                    .background(AppColors.surfaceVariant)
                     .border(
                         width = if (hovered) 2.dp else 0.5.dp,
-                        color = if (hovered) Color(0xFFF59E0B).copy(alpha = 0.85f) else Color.White.copy(alpha = 0.12f),
+                        color = if (hovered) AppColors.accent.copy(alpha = 0.85f) else AppColors.border,
                         shape = RoundedCornerShape(14.dp)
                     )
             ) {
@@ -3469,11 +3469,11 @@ private fun MinimalisticSectionHeader(title: String, onMore: (() -> Unit)? = nul
                     .width(3.dp)
                     .height(16.dp)
                     .clip(RoundedCornerShape(2.dp))
-                    .background(Color(0xFFF59E0B))
+                    .background(AppColors.accent)
             )
             Text(
                 title,
-                color = Color.White,
+                color = AppColors.text,
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = (-0.2).sp,
@@ -3686,7 +3686,7 @@ private fun DownloadCountBadge(
             .defaultMinSize(minWidth = if (wide) 16.dp else 14.dp)
             .clip(CircleShape)
             .background(badgeColor)
-            .border(1.5.dp, Color(0xFF0D0D12), CircleShape)
+            .border(1.5.dp, AppColors.background, CircleShape)
             .padding(horizontal = if (wide) 4.dp else 2.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -4396,7 +4396,7 @@ private fun NormalAnisugBottomBar(
             .hazeEffect(
                 state = hazeState,
                 style = HazeStyle(
-                    tints = listOf(HazeTint(Color(0xFF090B12).copy(alpha = 0.75f))),
+                    tints = listOf(HazeTint(AppColors.surface.copy(alpha = 0.75f))),
                     blurRadius = 40.dp,
                     noiseFactor = 0.02f,
                 )
@@ -4969,7 +4969,7 @@ private fun DownloadsFilterPills(
                 label = "Failed · $failedCount",
                 selected = filter == DownloadsFilter.Failed,
                 onClick = { onFilterChange(DownloadsFilter.Failed) },
-                accent = Color(0xFFFF6B6B),
+                accent = AppColors.error,
             )
         }
     }
@@ -5650,7 +5650,7 @@ private fun DownloadFailedCard(task: DownloadTask) {
             .clip(RoundedCornerShape(18.dp))
             .background(MizukiPlayerTokens.Glass)
             .border(
-                BorderStroke(1.dp, Color(0xFFFF6B6B).copy(alpha = 0.35f)),
+                BorderStroke(1.dp, AppColors.error.copy(alpha = 0.35f)),
                 RoundedCornerShape(18.dp),
             )
             .padding(14.dp),
@@ -5691,7 +5691,7 @@ private fun DownloadFailedCard(task: DownloadTask) {
             Text(
                 task.status.removePrefix("Failed").trim().trimStart(':', '-', ' ')
                     .ifBlank { "Download failed" },
-                color = Color(0xFFFF6B6B),
+                color = AppColors.error,
                 fontSize = 11.sp,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -5700,7 +5700,7 @@ private fun DownloadFailedCard(task: DownloadTask) {
         DownloadIconBtn(
             icon = Icons.Default.Close,
             label = "Remove",
-            tint = Color(0xFFFF6B6B),
+            tint = AppColors.error,
             onClick = { showConfirm = true },
         )
     }
@@ -5893,7 +5893,7 @@ private fun DownloadSeriesEpisodeRow(
                 },
                 color = when {
                     finished -> DownloadsReadyGreen
-                    failed -> Color(0xFFFF6B6B)
+                    failed -> AppColors.error
                     else -> AppColors.textDim
                 },
                 fontSize = 12.sp,

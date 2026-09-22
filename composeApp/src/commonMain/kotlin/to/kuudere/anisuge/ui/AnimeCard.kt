@@ -119,10 +119,10 @@ fun AnimeCard(
                 .fillMaxWidth()
                 .aspectRatio(3f / 4.4f)
                 .clip(RoundedCornerShape(14.dp))
-                .background(Color(0xFF121218))
+                .background(AppColors.surfaceVariant)
                 .border(
                     width = if (hovered) 1.5.dp else 0.75.dp,
-                    color = if (hovered) Color(0xFFF59E0B).copy(alpha = 0.85f) else Color.White.copy(alpha = 0.12f),
+                    color = if (hovered) AppColors.accent.copy(alpha = 0.85f) else AppColors.border,
                     shape = RoundedCornerShape(14.dp),
                 )
         ) {
