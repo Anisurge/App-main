@@ -99,7 +99,7 @@ fun WatchlistScreen(
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
-            .background(AppColors.background)
+            .background(AppColors.backgroundGradient)
             .statusBarsPadding()
     ) {
         val isSmall = maxWidth < 800.dp

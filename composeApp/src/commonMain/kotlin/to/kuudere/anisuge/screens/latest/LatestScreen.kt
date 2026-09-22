@@ -61,15 +61,16 @@ fun LatestEpisodesScreen(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = AppColors.background
+                    containerColor = Color.Transparent
                 )
             )
         },
-        containerColor = AppColors.background
+        containerColor = Color.Transparent
     ) { paddingValues ->
         Column(
             Modifier
                 .fillMaxSize()
+                .background(AppColors.backgroundGradient)
                 .padding(paddingValues)
         ) {
             // Filter row

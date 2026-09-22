@@ -102,12 +102,12 @@ fun SearchScreen(
     }
 
     Scaffold(
-        containerColor = AppColors.background
+        containerColor = Color.Transparent
     ) { paddingValues ->
         BoxWithConstraints(
             Modifier
                 .fillMaxSize()
-                .background(AppColors.background)
+                .background(AppColors.backgroundGradient)
                 // Respect status bar / scaffold insets (Search previously ignored paddingValues).
                 .padding(paddingValues)
         ) {

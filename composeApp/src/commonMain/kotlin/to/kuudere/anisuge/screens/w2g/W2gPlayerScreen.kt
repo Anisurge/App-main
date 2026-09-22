@@ -440,12 +440,13 @@ fun W2gPlayerScreen(
                 }
             }
         },
-        containerColor = AppColors.background,
+        containerColor = Color.Transparent,
     ) { padding ->
 
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
+                .background(AppColors.backgroundGradient)
                 .padding(if (isFullscreen) PaddingValues(0.dp) else padding),
         ) {
             val sideChatWidth = when {

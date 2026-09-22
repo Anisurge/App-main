@@ -3429,7 +3429,7 @@ private fun MobileLayout(
 ) {
     val scrollState = rememberScrollState()
 
-    Box(Modifier.fillMaxSize().background(AppColors.background)) {
+    Box(Modifier.fillMaxSize().background(AppColors.backgroundGradient)) {
         Box(Modifier.fillMaxSize().verticalScroll(scrollState)) {
             // Header Background (Image + Gradient) — stays under but is not in the flow
             Box(Modifier.fillMaxWidth().height(250.dp)) {
@@ -3787,7 +3787,7 @@ private fun DesktopLayout(
         androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides scaledDensity) {
             val scrollState = rememberScrollState()
 
-            Column(Modifier.fillMaxSize().background(AppColors.background).verticalScroll(scrollState)) {
+            Column(Modifier.fillMaxSize().background(AppColors.backgroundGradient).verticalScroll(scrollState)) {
                 // Hero — Apple TV style (shorter, softer materials)
                 Box(Modifier.fillMaxWidth().height(420.dp)) {
                     val bannerUrl = anime.banner?.takeIf {

@@ -231,7 +231,7 @@ fun GamesScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(AppColors.background),
+            .background(AppColors.backgroundGradient),
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             // ─── Clean iOS Header ──────────────────────────────────────────

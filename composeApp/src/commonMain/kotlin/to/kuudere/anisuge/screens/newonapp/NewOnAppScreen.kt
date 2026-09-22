@@ -1,5 +1,6 @@
 package com.r3ap3redit.anisurgex.screens.newonapp
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -65,14 +66,15 @@ fun NewOnAppScreen(
                         )
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = AppColors.background),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
             )
         },
-        containerColor = AppColors.background,
+        containerColor = Color.Transparent,
     ) { paddingValues ->
         BoxWithConstraints(
             Modifier
                 .fillMaxSize()
+                .background(AppColors.backgroundGradient)
                 .padding(paddingValues),
         ) {
             val isSmall = maxWidth < 800.dp

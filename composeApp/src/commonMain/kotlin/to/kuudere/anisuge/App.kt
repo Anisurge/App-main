@@ -590,7 +590,7 @@ fun App(
             LocalPreferRomajiAnimeTitles provides preferRomajiAnimeTitles,
             LocalDesktopFixedChromeActive provides showDesktopWindowChrome,
         ) {
-            Column(modifier = Modifier.fillMaxSize().background(AppColors.background)) {
+            Column(modifier = Modifier.fillMaxSize().background(AppColors.backgroundGradient)) {
                 if (isDesktopPlatform && showDesktopWindowChrome) {
                     DesktopTitleBar(
                         onClose = onAppExit,

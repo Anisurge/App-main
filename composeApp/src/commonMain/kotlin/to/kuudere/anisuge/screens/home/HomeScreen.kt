@@ -392,7 +392,7 @@ fun HomeScreen(
         )
     }
 
-    BoxWithConstraints(Modifier.fillMaxSize().background(AppColors.background)) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(AppColors.backgroundGradient)) {
         val isDesktop = maxWidth >= 800.dp
 
         Column(Modifier.fillMaxSize()) {
@@ -1213,7 +1213,7 @@ private fun HeroCarousel(
                 Modifier
                     .fillMaxWidth()
                     .height(carouselHeight)
-                    .background(bgColor)
+                    .background(Color.Transparent)
             ) {
                 AnimatedContent(
                     targetState = currentIndex,
@@ -1998,7 +1998,7 @@ private fun FanCarousel(
             Modifier
                 .fillMaxWidth()
                 .height(heroHeight)
-                .background(bg),
+                .background(Color.Transparent),
         ) {
             HorizontalPager(
                 state = pagerState,

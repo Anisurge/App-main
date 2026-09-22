@@ -255,11 +255,12 @@ fun W2gRoomListScreen(
                 ),
             )
         },
-        containerColor = AppColors.background,
+        containerColor = Color.Transparent,
     ) { padding ->
         Column(
             Modifier
                 .fillMaxSize()
+                .background(AppColors.backgroundGradient)
                 .padding(padding)
                 .padding(horizontal = if (com.r3ap3redit.anisurgex.platform.isDesktopPlatform) 40.dp else 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,

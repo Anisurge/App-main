@@ -869,12 +869,13 @@ fun SettingsScreen(
                     .padding(bottom = if (uiState.floatingBottomNav) 88.dp else 16.dp),
             )
         },
-        containerColor = BG,
+        containerColor = Color.Transparent,
         contentWindowInsets = WindowInsets(0)
     ) { padding ->
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
+                .background(AppColors.backgroundGradient)
                 .padding(padding)
         ) {
             val isLargeScreen = maxWidth >= 900.dp
