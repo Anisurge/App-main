@@ -6,12 +6,9 @@ import com.r3ap3redit.anisurgex.data.models.UserProfile
 import com.r3ap3redit.anisurgex.data.models.Announcement
 import com.r3ap3redit.anisurgex.screens.announcements.AnnouncementsUiState
 import androidx.compose.material.icons.outlined.Person
-import com.r3ap3redit.anisurgex.screens.settings.DockFrostCardBrush
-import com.r3ap3redit.anisurgex.screens.settings.DockFrostCardHoverBrush
-import com.r3ap3redit.anisurgex.screens.settings.DockFrostBorderBrush
-import com.r3ap3redit.anisurgex.screens.settings.DockFrostHoverBorderBrush
-import com.r3ap3redit.anisurgex.screens.settings.DockFrostWellBg
-import com.r3ap3redit.anisurgex.screens.settings.DockFrostWellBorder
+import com.r3ap3redit.anisurgex.screens.watch.MizukiPlayerTokens
+import com.r3ap3redit.anisurgex.screens.watch.mizukiGlass
+import com.r3ap3redit.anisurgex.screens.watch.LocalMizukiHazeState
 
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -178,6 +175,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -488,6 +486,10 @@ fun HomeScreen(
                                 prevTabIndex = AnisugTab.entries.indexOf(currentTab)
                                 currentTab = AnisugTab.Downloads
                             },
+                            onSearchClick = {
+                                prevTabIndex = AnisugTab.entries.indexOf(currentTab)
+                                currentTab = AnisugTab.Search
+                            },
                             onProfileClick = {
                                 settingsViewModel.openMobileSettingsDetail(SettingsTab.Profile)
                                 settingsViewModel.onTabSelected(SettingsTab.Profile)
@@ -628,6 +630,10 @@ fun HomeScreen(
                             onDownloadClick = {
                                 prevTabIndex = AnisugTab.entries.indexOf(currentTab)
                                 currentTab = AnisugTab.Downloads
+                            },
+                            onSearchClick = {
+                                prevTabIndex = AnisugTab.entries.indexOf(currentTab)
+                                currentTab = AnisugTab.Search
                             },
                             onProfileClick = {
                                 settingsViewModel.openMobileSettingsDetail(SettingsTab.Profile)
@@ -3567,353 +3573,6 @@ private fun SmallBadge(text: String, color: Color = Color.White) {
 
 // ── Sidebar (desktop Windows / Linux rail) ────────────────────────────────
 
-// ─── macOS-style horizontal floating dock (desktop) ─────────────────────────
-
-@Composable
-private fun AnisugBottomDock(
-    avatarUrl: String?,
-    avatarFrameUrl: String? = null,
-    avatarOuterFrameUrl: String? = null,
-    selectedTab: AnisugTab,
-    isLiveChatSelected: Boolean = false,
-    isLoggingOut: Boolean,
-    onTabSelect: (AnisugTab, SettingsTab?) -> Unit,
-    onLiveChatClick: () -> Unit,
-    onAnnouncementsClick: () -> Unit = {},
-    onGamesClick: () -> Unit = {},
-    onAiChatClick: () -> Unit = {},
-    onW2gClick: () -> Unit = {},
-    chatUnreadCount: Int = 0,
-    announcementUnreadCount: Int = 0,
-    onLogout: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    fun tabSelected(tab: AnisugTab) = !isLiveChatSelected && selectedTab == tab
-
-    val downloadTasks by DownloadManager.tasks.collectAsState()
-    val finishedDownloadCount = remember(downloadTasks) {
-        DownloadManager.countFinishedDownloads(downloadTasks)
-    }
-
-    data class DockEntry(
-        val selected: Boolean,
-        val icon: androidx.compose.ui.graphics.vector.ImageVector,
-        val label: String,
-        val badgeCount: Int = 0,
-        val badgeColor: Color = AppColors.accent,
-        val onClick: () -> Unit,
-    )
-
-    val entries = listOf(
-        DockEntry(tabSelected(AnisugTab.Home), Icons.Outlined.Home, "Home") {
-            onTabSelect(AnisugTab.Home, null)
-        },
-        DockEntry(tabSelected(AnisugTab.Search), Icons.Default.Search, "Search") {
-            onTabSelect(AnisugTab.Search, null)
-        },
-        DockEntry(tabSelected(AnisugTab.Bookmarks), Icons.Outlined.Bookmarks, "Watchlist") {
-            onTabSelect(AnisugTab.Bookmarks, null)
-        },
-        DockEntry(tabSelected(AnisugTab.Calendar), Icons.Outlined.CalendarToday, "Schedule") {
-            onTabSelect(AnisugTab.Calendar, null)
-        },
-        DockEntry(
-            tabSelected(AnisugTab.Downloads),
-            Icons.Outlined.Download,
-            "Downloads",
-            badgeCount = finishedDownloadCount,
-        ) { onTabSelect(AnisugTab.Downloads, null) },
-        DockEntry(
-            isLiveChatSelected,
-            Icons.Default.ChatBubbleOutline,
-            "Chat",
-            badgeCount = chatUnreadCount,
-            badgeColor = Color(0xFFE50914),
-        ) { onLiveChatClick() },
-        DockEntry(false, Icons.Default.Notifications, "Notifications", badgeCount = announcementUnreadCount, badgeColor = Color(0xFFE50914)) {
-            onAnnouncementsClick()
-        },
-        DockEntry(false, Icons.Default.AutoAwesome, "AI") { onAiChatClick() },
-        DockEntry(false, Icons.Filled.Star, "Games") { onGamesClick() },
-        DockEntry(tabSelected(AnisugTab.Settings), Icons.Outlined.Settings, "Settings") {
-            onTabSelect(AnisugTab.Settings, null)
-        },
-    )
-
-    var hoveredIndex by remember { mutableStateOf<Int?>(null) }
-    var avatarHovered by remember { mutableStateOf(false) }
-
-    val dockShape = CircleShape
-    // Floating horizontal Liquid OS frosted glass dock bar with magnification wave
-    Box(
-        modifier = modifier
-            .padding(bottom = 12.dp),
-        contentAlignment = Alignment.BottomCenter
-    ) {
-        Row(
-            modifier = Modifier
-                .shadow(
-                    elevation = 28.dp,
-                    shape = dockShape,
-                    ambientColor = Color.Black.copy(alpha = 0.75f),
-                    spotColor = Color.Black.copy(alpha = 0.60f),
-                    clip = false,
-                )
-                .clip(dockShape)
-                .background(Color(0xEB0B0E17))
-                .border(
-                    1.dp,
-                    Brush.verticalGradient(
-                        listOf(
-                            Color.White.copy(alpha = 0.38f),
-                            Color.White.copy(alpha = 0.08f),
-                        )
-                    ),
-                    dockShape
-                )
-                .padding(horizontal = 12.dp, vertical = 7.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            // Profile avatar with hover scale
-            val avatarScale by animateFloatAsState(
-                targetValue = if (avatarHovered) 1.20f else 1f,
-                animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMediumLow),
-                label = "avatar_scale"
-            )
-            val avatarLift by animateFloatAsState(
-                targetValue = if (avatarHovered) -4f else 0f,
-                animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMediumLow),
-                label = "avatar_lift"
-            )
-            val avatarInter = remember { MutableInteractionSource() }
-            val isAvHovered by avatarInter.collectIsHoveredAsState()
-            LaunchedEffect(isAvHovered) { avatarHovered = isAvHovered }
-
-            Box(
-                modifier = Modifier
-                    .graphicsLayer {
-                        scaleX = avatarScale
-                        scaleY = avatarScale
-                        translationY = avatarLift
-                    }
-                    .hoverable(avatarInter)
-                    .clickable { onTabSelect(AnisugTab.Settings, SettingsTab.Profile) }
-                    .padding(end = 4.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                ProfileAvatar(
-                    url = avatarUrl,
-                    frameUrl = avatarFrameUrl,
-                    outerFrameUrl = avatarOuterFrameUrl,
-                    avatarSize = 28.dp,
-                    showBundledTestFrame = false,
-                    contentDescription = "Profile",
-                )
-            }
-
-            // Hairline optical glass separator
-            Box(
-                Modifier
-                    .width(1.dp)
-                    .height(20.dp)
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                Color.White.copy(alpha = 0.35f),
-                                Color.White.copy(alpha = 0.08f),
-                            )
-                        )
-                    ),
-            )
-
-            Spacer(Modifier.width(2.dp))
-
-            // Dock icons with magnification wave
-            entries.forEachIndexed { index, entry ->
-                val dist = if (hoveredIndex == null) 999 else kotlin.math.abs(index - hoveredIndex!!)
-                val targetScale = when (dist) {
-                    0 -> 1.36f
-                    1 -> 1.16f
-                    2 -> 1.05f
-                    else -> 1.0f
-                }
-                val targetLift = when (dist) {
-                    0 -> -7f
-                    1 -> -3.5f
-                    2 -> -1f
-                    else -> 0f
-                }
-
-                DockWaveIcon(
-                    icon = entry.icon,
-                    label = entry.label,
-                    isSelected = entry.selected,
-                    badgeCount = entry.badgeCount,
-                    badgeColor = entry.badgeColor,
-                    scale = targetScale,
-                    liftY = targetLift,
-                    isDirectlyHovered = dist == 0,
-                    onHoverChange = { isHovered ->
-                        hoveredIndex = if (isHovered) index else if (hoveredIndex == index) null else hoveredIndex
-                    },
-                    onClick = entry.onClick,
-                )
-            }
-
-            Spacer(Modifier.width(2.dp))
-
-            // Hairline optical glass separator
-            Box(
-                Modifier
-                    .width(1.dp)
-                    .height(20.dp)
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                Color.White.copy(alpha = 0.35f),
-                                Color.White.copy(alpha = 0.08f),
-                            )
-                        )
-                    ),
-            )
-
-            // Logout
-            Spacer(Modifier.width(2.dp))
-            LogoutButton(isLoggingOut = isLoggingOut, onLogout = onLogout)
-        }
-    }
-}
-
-@Composable
-private fun DockWaveIcon(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
-    isSelected: Boolean,
-    badgeCount: Int = 0,
-    badgeColor: Color = AppColors.accent,
-    scale: Float = 1f,
-    liftY: Float = 0f,
-    isDirectlyHovered: Boolean = false,
-    onHoverChange: (Boolean) -> Unit = {},
-    onClick: () -> Unit = {},
-) {
-    val inter = remember { MutableInteractionSource() }
-    val hovered by inter.collectIsHoveredAsState()
-    LaunchedEffect(hovered) { onHoverChange(hovered) }
-
-    val pillShape = CircleShape
-
-    val animScale by animateFloatAsState(
-        targetValue = scale,
-        animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMediumLow),
-        label = "dock_wave_scale",
-    )
-    val animLiftY by animateFloatAsState(
-        targetValue = liftY,
-        animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMediumLow),
-        label = "dock_wave_lift",
-    )
-    val animatedBg by animateColorAsState(
-        targetValue = when {
-            isSelected -> Color.White
-            isDirectlyHovered -> Color.White.copy(alpha = 0.16f)
-            else -> Color.Transparent
-        },
-        animationSpec = tween(durationMillis = 160),
-        label = "dock_bg",
-    )
-    val animatedIconTint by animateColorAsState(
-        targetValue = when {
-            isSelected -> Color.Black
-            isDirectlyHovered -> Color.White
-            else -> Color.White.copy(alpha = 0.60f)
-        },
-        animationSpec = tween(durationMillis = 160),
-        label = "dock_tint",
-    )
-
-    Box(
-        modifier = Modifier
-            .size(38.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        // Floating Tooltip above hovered icon
-        if (isDirectlyHovered) {
-            Box(
-                modifier = Modifier
-                    .offset(y = (-38).dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(Color(0xF0121520))
-                    .border(0.5.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(8.dp))
-                    .padding(horizontal = 8.dp, vertical = 3.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    label,
-                    color = Color.White,
-                    fontSize = 10.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                )
-            }
-        }
-
-        Box(
-            modifier = Modifier
-                .size(38.dp)
-                .graphicsLayer {
-                    scaleX = animScale
-                    scaleY = animScale
-                    translationY = animLiftY
-                }
-                .hoverable(inter)
-                .clip(pillShape)
-                .background(animatedBg)
-                .border(
-                    width = 0.5.dp,
-                    brush = Brush.verticalGradient(
-                        listOf(
-                            if (isSelected) Color.White else if (isDirectlyHovered) Color.White.copy(alpha = 0.35f) else Color.Transparent,
-                            if (isSelected) Color.White.copy(alpha = 0.8f) else if (isDirectlyHovered) Color.White.copy(alpha = 0.10f) else Color.Transparent,
-                        )
-                    ),
-                    shape = pillShape
-                )
-                .clickable(interactionSource = inter, indication = null, onClick = onClick),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                icon,
-                contentDescription = label,
-                tint = animatedIconTint,
-                modifier = Modifier.size(18.5.dp),
-            )
-
-            // Badge
-            if (badgeCount > 0) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .offset(x = 2.dp, y = (-2).dp)
-                        .size(14.dp)
-                        .clip(CircleShape)
-                        .background(badgeColor),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        if (badgeCount > 9) "9+" else badgeCount.toString(),
-                        color = Color.White,
-                        fontSize = 8.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
-            }
-        }
-    }
-}
-
-
 @Composable
 private fun LogoutButton(isLoggingOut: Boolean, onLogout: () -> Unit) {
     val strings = LocalAppStrings.current
@@ -4071,6 +3730,7 @@ private fun MobileTopBar(
     onDownloadClick: () -> Unit,
     onProfileClick: () -> Unit,
     onLiveChatClick: () -> Unit,
+    onSearchClick: () -> Unit = {},
     onAnnouncementsClick: () -> Unit = {},
     onGamesClick: () -> Unit = {},
     onAiChatClick: () -> Unit = {},
@@ -4149,21 +3809,40 @@ private fun MobileTopBar(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
+                // Search — top bar had no entry point at all before; bottom-nav-only search is a
+                // real gap versus convention.
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(MizukiPlayerTokens.Glass)
+                        .border(BorderStroke(1.dp, MizukiPlayerTokens.Border), CircleShape)
+                        .clickable(onClick = onSearchClick),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        Icons.Default.Search,
+                        contentDescription = "Search",
+                        tint = Color.White.copy(alpha = 0.92f),
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+
                 // Notifications button — kept directly before chat so the inbox is easy to reach.
                 Box(contentAlignment = Alignment.TopEnd) {
                     Box(
                         modifier = Modifier
                             .size(36.dp)
                             .clip(CircleShape)
-                            .background(if (notificationsExpanded) AppColors.accent.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.08f))
-                            .border(0.5.dp, Color.White.copy(alpha = 0.14f), CircleShape)
+                            .background(if (notificationsExpanded) MizukiPlayerTokens.Amber.copy(alpha = 0.22f) else MizukiPlayerTokens.Glass)
+                            .border(BorderStroke(1.dp, MizukiPlayerTokens.Border), CircleShape)
                             .clickable { notificationsExpanded = !notificationsExpanded },
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
                             Icons.Default.Notifications,
                             contentDescription = "Notifications",
-                            tint = if (notificationsExpanded) AppColors.accent else Color.White.copy(alpha = 0.92f),
+                            tint = if (notificationsExpanded) MizukiPlayerTokens.Amber else Color.White.copy(alpha = 0.92f),
                             modifier = Modifier.size(18.dp),
                         )
                     }
@@ -4227,8 +3906,8 @@ private fun MobileTopBar(
                         modifier = Modifier
                             .size(36.dp)
                             .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.08f))
-                            .border(0.5.dp, Color.White.copy(alpha = 0.14f), CircleShape)
+                            .background(MizukiPlayerTokens.Glass)
+                            .border(BorderStroke(1.dp, MizukiPlayerTokens.Border), CircleShape)
                             .clickable(onClick = onLiveChatClick),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -4258,15 +3937,15 @@ private fun MobileTopBar(
                             modifier = Modifier
                                 .size(36.dp)
                                 .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.08f))
-                                .border(0.5.dp, Color.White.copy(alpha = 0.14f), CircleShape)
+                                .background(MizukiPlayerTokens.Glass)
+                                .border(BorderStroke(1.dp, MizukiPlayerTokens.Border), CircleShape)
                                 .clickable { quickMenuExpanded = !quickMenuExpanded },
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
                                 if (quickMenuExpanded) Icons.Default.Close else Icons.Default.Menu,
                                 contentDescription = if (quickMenuExpanded) "Close" else "Quick menu",
-                                tint = if (quickMenuExpanded) AppColors.accent else Color.White.copy(alpha = 0.90f),
+                                tint = if (quickMenuExpanded) MizukiPlayerTokens.Amber else Color.White.copy(alpha = 0.90f),
                                 modifier = Modifier.size(18.dp),
                             )
                         }
@@ -4392,10 +4071,10 @@ private fun MobileTopBar(
                     modifier = Modifier
                         .size(36.dp)
                         .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.10f))
+                        .background(MizukiPlayerTokens.Glass)
                         .border(
                             1.dp,
-                            Color.White.copy(alpha = 0.25f),
+                            MizukiPlayerTokens.Amber.copy(alpha = 0.55f),
                             CircleShape,
                         )
                         .clickable(onClick = onProfileClick),
@@ -4571,18 +4250,58 @@ private fun AnisugBottomBar(
         return
     }
 
-    val barTabs = remember {
+    // Mizuki-spec floating dock (previously built but never wired in — see FloatingDock.kt).
+    val downloadTasks by DownloadManager.tasks.collectAsState()
+    val activeDownloadCount = remember(downloadTasks) {
+        downloadTasks.count { it.status != "Finished" && it.status != "Failed" }
+    }
+    val dockItems = remember(selectedTab, activeDownloadCount) {
         listOf(
-            AnisugTab.Home,
-            AnisugTab.Calendar,
-            AnisugTab.Search,
-            AnisugTab.Bookmarks,
-            AnisugTab.Settings,
+            FloatingDockItem(
+                key = "home",
+                label = "Home",
+                icon = Icons.Outlined.Home,
+                selected = selectedTab == AnisugTab.Home,
+                onClick = { onTabSelect(AnisugTab.Home) },
+            ),
+            FloatingDockItem(
+                key = "search",
+                label = "Search",
+                icon = Icons.Default.Search,
+                selected = selectedTab == AnisugTab.Search,
+                onClick = { onTabSelect(AnisugTab.Search) },
+            ),
+            FloatingDockItem(
+                key = "watchlist",
+                label = "Watchlist",
+                icon = Icons.Outlined.Bookmarks,
+                selected = selectedTab == AnisugTab.Bookmarks,
+                onClick = { onTabSelect(AnisugTab.Bookmarks) },
+            ),
+            FloatingDockItem(
+                key = "schedule",
+                label = "Schedule",
+                icon = Icons.Outlined.CalendarToday,
+                selected = selectedTab == AnisugTab.Calendar,
+                onClick = { onTabSelect(AnisugTab.Calendar) },
+            ),
+            FloatingDockItem(
+                key = "downloads",
+                label = "Downloads",
+                icon = Icons.Outlined.Download,
+                selected = selectedTab == AnisugTab.Downloads,
+                badgeCount = activeDownloadCount,
+                onClick = { onTabSelect(AnisugTab.Downloads) },
+            ),
+            FloatingDockItem(
+                key = "settings",
+                label = "Settings",
+                icon = Icons.Outlined.Settings,
+                selected = selectedTab == AnisugTab.Settings,
+                onClick = { onTabSelect(AnisugTab.Settings) },
+            ),
         )
     }
-    val selectedIndex = barTabs.indexOf(selectedTab).coerceAtLeast(0)
-    val focusRequesters = remember { List(barTabs.size) { FocusRequester() } }
-    val navShape = CircleShape
 
     Box(
         modifier = modifier
@@ -4592,59 +4311,10 @@ private fun AnisugBottomBar(
             .padding(horizontal = 16.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center
     ) {
-        Box(
-            modifier = Modifier
-                .widthIn(max = 310.dp)
-                .height(56.dp)
-                .shadow(
-                    elevation = 20.dp,
-                    shape = navShape,
-                    ambientColor = Color.Black.copy(alpha = 0.50f),
-                    spotColor = Color.Black.copy(alpha = 0.40f),
-                    clip = false,
-                )
-                .clip(navShape)
-                .hazeEffect(
-                    state = hazeState,
-                    style = HazeStyle(
-                        tints = listOf(
-                            HazeTint(Color(0xFF3A3A3C).copy(alpha = 0.45f)),
-                            HazeTint(Color.White.copy(alpha = 0.12f)),
-                        ),
-                        blurRadius = 40.dp,
-                        noiseFactor = 0.02f,
-                    )
-                )
-                .background(Color(0xFF2C2C2E).copy(alpha = 0.55f))
-                .border(
-                    width = 1.dp,
-                    brush = Brush.verticalGradient(
-                        listOf(
-                            Color.White.copy(alpha = 0.35f),
-                            Color.White.copy(alpha = 0.10f),
-                        )
-                    ),
-                    shape = navShape,
-                )
-                .focusGroup()
-                .padding(horizontal = 5.dp, vertical = 4.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                barTabs.forEachIndexed { index, tab ->
-                    BottomBarIcon(
-                        tabIndex = index,
-                        isSelected = index == selectedIndex,
-                        liquidGlass = liquidGlass,
-                        modifier = Modifier.navFocusChain(index, focusRequesters, horizontal = true),
-                        onClick = { onTabSelect(tab) },
-                    )
-                }
-            }
-        }
+        FloatingDock(
+            items = dockItems,
+            hazeState = hazeState,
+        )
     }
 }
 
@@ -4655,16 +4325,21 @@ private fun NormalAnisugBottomBar(
     hazeState: HazeState,
     modifier: Modifier = Modifier
 ) {
+    val downloadTasks by DownloadManager.tasks.collectAsState()
+    val activeDownloadCount = remember(downloadTasks) {
+        downloadTasks.count { it.status != "Finished" && it.status != "Failed" }
+    }
+
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(AppColors.surface)
+            .background(MizukiPlayerTokens.OledBlack)
             .hazeEffect(
                 state = hazeState,
                 style = HazeStyle(
-                    tints = listOf(HazeTint(Color.Black.copy(alpha = 0.62f))),
+                    tints = listOf(HazeTint(Color(0xFF090B12).copy(alpha = 0.75f))),
                     blurRadius = 40.dp,
-                    noiseFactor = 0.08f
+                    noiseFactor = 0.02f,
                 )
             )
             .pointerInput(Unit) { /* Consume clicks to prevent pass-through */ }
@@ -4684,9 +4359,10 @@ private fun NormalAnisugBottomBar(
         val barTabs = remember {
             listOf(
                 Triple(AnisugTab.Home, Icons.Outlined.Home, "Home"),
-                Triple(AnisugTab.Calendar, Icons.Outlined.CalendarToday, "Schedule"),
-                Triple(AnisugTab.Search, Icons.Default.Add, "Search"),
+                Triple(AnisugTab.Search, Icons.Default.Search, "Search"),
                 Triple(AnisugTab.Bookmarks, Icons.Outlined.Bookmarks, "Watchlist"),
+                Triple(AnisugTab.Calendar, Icons.Outlined.CalendarToday, "Schedule"),
+                Triple(AnisugTab.Downloads, Icons.Outlined.Download, "Downloads"),
                 Triple(AnisugTab.Settings, Icons.Outlined.Settings, "Settings"),
             )
         }
@@ -4695,7 +4371,7 @@ private fun NormalAnisugBottomBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 4.dp)
+                .padding(horizontal = 4.dp, vertical = 4.dp)
                 .height(60.dp)
                 .focusGroup(),
             horizontalArrangement = Arrangement.SpaceEvenly,
@@ -4706,6 +4382,7 @@ private fun NormalAnisugBottomBar(
                     icon = icon,
                     label = label,
                     isSelected = selectedTab == tab,
+                    badgeCount = if (tab == AnisugTab.Downloads) activeDownloadCount else 0,
                     modifier = Modifier.navFocusChain(index, focusRequesters, horizontal = true),
                     onClick = { onTabSelect(tab) },
                 )
@@ -4719,15 +4396,16 @@ private fun RowScope.BottomNavItem(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     label: String,
     isSelected: Boolean,
+    badgeCount: Int = 0,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     val tint by animateColorAsState(
-        targetValue = if (isSelected) AppColors.accent else AppColors.textMuted,
+        targetValue = if (isSelected) MizukiPlayerTokens.Amber else AppColors.textMuted,
         animationSpec = tween(220)
     )
     val bgColor by animateColorAsState(
-        targetValue = if (isSelected) AppColors.accent.copy(alpha = 0.13f) else Color.Transparent,
+        targetValue = if (isSelected) MizukiPlayerTokens.Amber.copy(alpha = 0.14f) else Color.Transparent,
         animationSpec = tween(220)
     )
 
@@ -4742,7 +4420,16 @@ private fun RowScope.BottomNavItem(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(22.dp))
+        Box {
+            Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(22.dp))
+            if (badgeCount > 0) {
+                DownloadCountBadge(
+                    count = badgeCount,
+                    badgeColor = Color(0xFFE50914),
+                    modifier = Modifier.align(Alignment.TopEnd).offset(x = 6.dp, y = (-4).dp),
+                )
+            }
+        }
         Spacer(Modifier.height(3.dp))
         Text(
             text = label,
@@ -4753,185 +4440,6 @@ private fun RowScope.BottomNavItem(
             textAlign = TextAlign.Center,
             letterSpacing = 0.sp
         )
-    }
-}
-
-@Composable
-private fun BottomBarIcon(
-    tabIndex: Int,
-    isSelected: Boolean,
-    liquidGlass: Boolean = false,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit = {}
-) {
-    val animatedBg by animateColorAsState(
-        targetValue = if (isSelected) Color.White else Color.White.copy(alpha = 0.18f),
-        animationSpec = spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
-        label = "dockBg"
-    )
-
-    val animatedTint by animateColorAsState(
-        targetValue = if (isSelected) Color.Black else Color.White.copy(alpha = 0.92f),
-        animationSpec = tween(durationMillis = 180),
-        label = "dockTint"
-    )
-
-    val animatedScale by animateFloatAsState(
-        targetValue = if (isSelected) 1.08f else 1f,
-        animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMediumLow),
-        label = "dockScale"
-    )
-
-    Box(
-        modifier = modifier
-            .size(46.dp)
-            .graphicsLayer {
-                scaleX = animatedScale
-                scaleY = animatedScale
-            }
-            .clip(CircleShape)
-            .background(animatedBg)
-            .tvFocusableClick(shape = CircleShape, onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        when (tabIndex) {
-            0 -> DockHomeIcon(tint = animatedTint, modifier = Modifier.size(24.dp))
-            1 -> DockCalendarIcon(tint = animatedTint, modifier = Modifier.size(24.dp))
-            2 -> DockSearchIcon(tint = animatedTint, modifier = Modifier.size(24.dp))
-            3 -> DockBookmarkIcon(tint = animatedTint, modifier = Modifier.size(24.dp))
-            else -> DockGearIcon(tint = animatedTint, modifier = Modifier.size(24.dp))
-        }
-    }
-}
-
-// ── Custom iOS Line Vector Icons ─────────────────────────────────────────────
-
-@Composable
-private fun DockHomeIcon(tint: Color, modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier) {
-        val w = size.width
-        val h = size.height
-        val path = Path().apply {
-            moveTo(w * 0.50f, h * 0.18f)
-            lineTo(w * 0.82f, h * 0.44f)
-            lineTo(w * 0.76f, h * 0.44f)
-            lineTo(w * 0.76f, h * 0.80f)
-            cubicTo(w * 0.76f, h * 0.82f, w * 0.74f, h * 0.82f, w * 0.70f, h * 0.82f)
-            lineTo(w * 0.30f, h * 0.82f)
-            cubicTo(w * 0.26f, h * 0.82f, w * 0.24f, h * 0.82f, w * 0.24f, h * 0.80f)
-            lineTo(w * 0.24f, h * 0.44f)
-            lineTo(w * 0.18f, h * 0.44f)
-            close()
-        }
-        drawPath(path, color = tint, style = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-        val door = Path().apply {
-            moveTo(w * 0.42f, h * 0.82f)
-            lineTo(w * 0.42f, h * 0.58f)
-            lineTo(w * 0.58f, h * 0.58f)
-            lineTo(w * 0.58f, h * 0.82f)
-        }
-        drawPath(door, color = tint, style = Stroke(width = 1.6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-    }
-}
-
-@Composable
-private fun DockCalendarIcon(tint: Color, modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier) {
-        val w = size.width
-        val h = size.height
-        val rectPath = Path().apply {
-            moveTo(w * 0.22f, h * 0.30f)
-            lineTo(w * 0.78f, h * 0.30f)
-            cubicTo(w * 0.84f, h * 0.30f, w * 0.84f, h * 0.34f, w * 0.84f, h * 0.40f)
-            lineTo(w * 0.84f, h * 0.76f)
-            cubicTo(w * 0.84f, h * 0.82f, w * 0.78f, h * 0.82f, w * 0.72f, h * 0.82f)
-            lineTo(w * 0.28f, h * 0.82f)
-            cubicTo(w * 0.22f, h * 0.82f, w * 0.16f, h * 0.82f, w * 0.16f, h * 0.76f)
-            lineTo(w * 0.16f, h * 0.40f)
-            cubicTo(w * 0.16f, h * 0.34f, w * 0.22f, h * 0.30f, w * 0.22f, h * 0.30f)
-            close()
-        }
-        drawPath(rectPath, color = tint, style = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-        drawLine(color = tint, start = Offset(w * 0.36f, h * 0.20f), end = Offset(w * 0.36f, h * 0.30f), strokeWidth = 1.8.dp.toPx(), cap = StrokeCap.Round)
-        drawLine(color = tint, start = Offset(w * 0.64f, h * 0.20f), end = Offset(w * 0.64f, h * 0.30f), strokeWidth = 1.8.dp.toPx(), cap = StrokeCap.Round)
-        drawLine(color = tint, start = Offset(w * 0.16f, h * 0.44f), end = Offset(w * 0.84f, h * 0.44f), strokeWidth = 1.2.dp.toPx())
-    }
-}
-
-@Composable
-private fun DockSearchIcon(tint: Color, modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier) {
-        val w = size.width
-        val h = size.height
-        drawCircle(
-            color = tint,
-            radius = w * 0.24f,
-            center = Offset(w * 0.44f, h * 0.44f),
-            style = Stroke(width = 1.8.dp.toPx())
-        )
-        drawLine(
-            color = tint,
-            start = Offset(w * 0.60f, h * 0.60f),
-            end = Offset(w * 0.78f, h * 0.78f),
-            strokeWidth = 2.0.dp.toPx(),
-            cap = StrokeCap.Round
-        )
-    }
-}
-
-@Composable
-private fun DockBookmarkIcon(tint: Color, modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier) {
-        val w = size.width
-        val h = size.height
-        val backPath = Path().apply {
-            moveTo(w * 0.36f, h * 0.20f)
-            lineTo(w * 0.74f, h * 0.20f)
-            cubicTo(w * 0.78f, h * 0.20f, w * 0.78f, h * 0.24f, w * 0.78f, h * 0.74f)
-        }
-        drawPath(backPath, color = tint, style = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-        val frontPath = Path().apply {
-            moveTo(w * 0.24f, h * 0.30f)
-            lineTo(w * 0.64f, h * 0.30f)
-            cubicTo(w * 0.68f, h * 0.30f, w * 0.68f, h * 0.34f, w * 0.68f, h * 0.38f)
-            lineTo(w * 0.68f, h * 0.84f)
-            lineTo(w * 0.46f, h * 0.70f)
-            lineTo(w * 0.24f, h * 0.84f)
-            close()
-        }
-        drawPath(frontPath, color = tint, style = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-    }
-}
-
-@Composable
-private fun DockGearIcon(tint: Color, modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier) {
-        val w = size.width
-        val h = size.height
-        drawCircle(
-            color = tint,
-            radius = w * 0.30f,
-            center = Offset(w * 0.5f, h * 0.5f),
-            style = Stroke(width = 1.8.dp.toPx())
-        )
-        drawCircle(
-            color = tint,
-            radius = w * 0.12f,
-            center = Offset(w * 0.5f, h * 0.5f),
-            style = Stroke(width = 1.5.dp.toPx())
-        )
-        for (i in 0 until 6) {
-            val angle = (i * 60.0) * (Math.PI / 180.0)
-            val dx = Math.cos(angle).toFloat()
-            val dy = Math.sin(angle).toFloat()
-            drawLine(
-                color = tint,
-                start = Offset(w * 0.5f + dx * w * 0.30f, h * 0.5f + dy * h * 0.30f),
-                end = Offset(w * 0.5f + dx * w * 0.38f, h * 0.5f + dy * h * 0.38f),
-                strokeWidth = 2.0.dp.toPx(),
-                cap = StrokeCap.Round
-            )
-        }
     }
 }
 
@@ -5087,7 +4595,7 @@ fun DownloadsTab(
                             Row(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(999.dp))
-                                    .background(DockFrostCardBrush)
+                                    .background(MizukiPlayerTokens.Glass)
                                     .border(
                                         BorderStroke(1.dp, DownloadsReadyGreen.copy(alpha = 0.40f)),
                                         RoundedCornerShape(999.dp),
@@ -5341,8 +4849,8 @@ private fun DownloadsShelfHeader(
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(12.dp))
-                    .background(DockFrostCardBrush)
-                    .border(BorderStroke(1.dp, DockFrostBorderBrush), RoundedCornerShape(12.dp))
+                    .background(MizukiPlayerTokens.Glass)
+                    .border(BorderStroke(1.dp, MizukiPlayerTokens.Border), RoundedCornerShape(12.dp))
                     .padding(horizontal = 10.dp, vertical = 4.dp),
             ) {
                 Row(
@@ -5426,9 +4934,9 @@ private fun DownloadsPill(
             ),
         )
     } else if (hovered) {
-        DockFrostCardHoverBrush
+        SolidColor(MizukiPlayerTokens.GlassLight)
     } else {
-        DockFrostCardBrush
+        SolidColor(MizukiPlayerTokens.Glass)
     }
 
     val border = if (selected) {
@@ -5442,9 +4950,9 @@ private fun DownloadsPill(
             ),
         )
     } else if (hovered) {
-        BorderStroke(1.dp, DockFrostHoverBorderBrush)
+        BorderStroke(1.dp, MizukiPlayerTokens.BorderBright)
     } else {
-        BorderStroke(1.dp, DockFrostBorderBrush)
+        BorderStroke(1.dp, MizukiPlayerTokens.Border)
     }
 
     val textColor = if (selected) Color.White else AppColors.text.copy(alpha = 0.85f)
@@ -5479,8 +4987,8 @@ private fun DownloadsEmptyState(modifier: Modifier = Modifier) {
             modifier = Modifier
                 .size(88.dp)
                 .clip(CircleShape)
-                .background(DockFrostCardBrush)
-                .border(BorderStroke(1.dp, DockFrostBorderBrush), CircleShape),
+                .background(MizukiPlayerTokens.Glass)
+                .border(BorderStroke(1.dp, MizukiPlayerTokens.Border), CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -5533,11 +5041,11 @@ private fun DownloadsFeaturedCard(
                 .fillMaxWidth()
                 .aspectRatio(if (mobile) 16f / 10f else 21f / 9f)
                 .clip(RoundedCornerShape(corner))
-                .background(DockFrostCardBrush)
+                .background(MizukiPlayerTokens.Glass)
                 .border(
                     BorderStroke(
                         1.dp,
-                        if (hovered) DockFrostHoverBorderBrush else DockFrostBorderBrush,
+                        if (hovered) MizukiPlayerTokens.BorderBright else MizukiPlayerTokens.Border,
                     ),
                     RoundedCornerShape(corner),
                 )
@@ -5552,7 +5060,7 @@ private fun DownloadsFeaturedCard(
                     modifier = Modifier.fillMaxSize(),
                 )
             } else {
-                Box(Modifier.fillMaxSize().background(DockFrostWellBg))
+                Box(Modifier.fillMaxSize().background(MizukiPlayerTokens.Glass))
             }
             // Cinematic scrims
             Box(
@@ -5620,8 +5128,8 @@ private fun DownloadsFeaturedCard(
                     Modifier
                         .size(34.dp)
                         .clip(CircleShape)
-                        .background(DockFrostCardBrush)
-                        .border(BorderStroke(1.dp, DockFrostBorderBrush), CircleShape)
+                        .background(MizukiPlayerTokens.Glass)
+                        .border(BorderStroke(1.dp, MizukiPlayerTokens.Border), CircleShape)
                         .clickable {
                             task.localPath?.let {
                                 com.r3ap3redit.anisurgex.utils.openDirectory(it)
@@ -5635,8 +5143,8 @@ private fun DownloadsFeaturedCard(
                     Modifier
                         .size(34.dp)
                         .clip(CircleShape)
-                        .background(DockFrostCardBrush)
-                        .border(BorderStroke(1.dp, DockFrostBorderBrush), CircleShape)
+                        .background(MizukiPlayerTokens.Glass)
+                        .border(BorderStroke(1.dp, MizukiPlayerTokens.Border), CircleShape)
                         .clickable { showConfirm = true },
                     contentAlignment = Alignment.Center,
                 ) {
@@ -5651,8 +5159,8 @@ private fun DownloadsFeaturedCard(
                     .align(Alignment.BottomCenter)
                     .padding(12.dp)
                     .clip(RoundedCornerShape(18.dp))
-                    .background(DockFrostCardBrush)
-                    .border(BorderStroke(1.dp, DockFrostBorderBrush), RoundedCornerShape(18.dp))
+                    .background(MizukiPlayerTokens.Glass)
+                    .border(BorderStroke(1.dp, MizukiPlayerTokens.Border), RoundedCornerShape(18.dp))
                     .padding(horizontal = 14.dp, vertical = 12.dp),
             ) {
                 Row(
@@ -5794,11 +5302,11 @@ private fun DownloadsReadyCard(
                 .fillMaxWidth()
                 .aspectRatio(16f / 9f)
                 .clip(RoundedCornerShape(corner))
-                .background(DockFrostCardBrush)
+                .background(MizukiPlayerTokens.Glass)
                 .border(
                     BorderStroke(
                         1.dp,
-                        if (hovered) DockFrostHoverBorderBrush else DockFrostBorderBrush,
+                        if (hovered) MizukiPlayerTokens.BorderBright else MizukiPlayerTokens.Border,
                     ),
                     RoundedCornerShape(corner),
                 ),
@@ -5811,7 +5319,7 @@ private fun DownloadsReadyCard(
                     modifier = Modifier.fillMaxSize(),
                 )
             } else {
-                Box(Modifier.fillMaxSize().background(DockFrostWellBg))
+                Box(Modifier.fillMaxSize().background(MizukiPlayerTokens.Glass))
             }
             // Gradient foot
             Box(
@@ -5881,8 +5389,8 @@ private fun DownloadsReadyCard(
                         Modifier
                             .size(28.dp)
                             .clip(CircleShape)
-                            .background(DockFrostCardBrush)
-                            .border(BorderStroke(1.dp, DockFrostBorderBrush), CircleShape)
+                            .background(MizukiPlayerTokens.Glass)
+                            .border(BorderStroke(1.dp, MizukiPlayerTokens.Border), CircleShape)
                             .clickable(onClick = onFolder),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -5892,8 +5400,8 @@ private fun DownloadsReadyCard(
                         Modifier
                             .size(28.dp)
                             .clip(CircleShape)
-                            .background(DockFrostCardBrush)
-                            .border(BorderStroke(1.dp, DockFrostBorderBrush), CircleShape)
+                            .background(MizukiPlayerTokens.Glass)
+                            .border(BorderStroke(1.dp, MizukiPlayerTokens.Border), CircleShape)
                             .clickable { showConfirm = true },
                         contentAlignment = Alignment.Center,
                     ) {
@@ -5958,11 +5466,11 @@ private fun DownloadActiveCard(task: DownloadTask) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
-            .background(if (hovered) DockFrostCardHoverBrush else DockFrostCardBrush)
+            .background(if (hovered) MizukiPlayerTokens.GlassLight else MizukiPlayerTokens.Glass)
             .border(
                 BorderStroke(
                     1.dp,
-                    if (hovered) DockFrostHoverBorderBrush else DockFrostBorderBrush,
+                    if (hovered) MizukiPlayerTokens.BorderBright else MizukiPlayerTokens.Border,
                 ),
                 RoundedCornerShape(18.dp),
             )
@@ -5975,8 +5483,8 @@ private fun DownloadActiveCard(task: DownloadTask) {
             Modifier
                 .size(width = 68.dp, height = 92.dp)
                 .clip(RoundedCornerShape(12.dp))
-                .background(DockFrostWellBg)
-                .border(DockFrostWellBorder, RoundedCornerShape(12.dp)),
+                .background(MizukiPlayerTokens.Glass)
+                .border(BorderStroke(1.dp, MizukiPlayerTokens.Border), RoundedCornerShape(12.dp)),
         ) {
             task.coverImage?.let {
                 AsyncImage(
@@ -6081,7 +5589,7 @@ private fun DownloadFailedCard(task: DownloadTask) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
-            .background(DockFrostCardBrush)
+            .background(MizukiPlayerTokens.Glass)
             .border(
                 BorderStroke(1.dp, Color(0xFFFF6B6B).copy(alpha = 0.35f)),
                 RoundedCornerShape(18.dp),
@@ -6094,8 +5602,8 @@ private fun DownloadFailedCard(task: DownloadTask) {
             Modifier
                 .size(width = 56.dp, height = 74.dp)
                 .clip(RoundedCornerShape(10.dp))
-                .background(DockFrostWellBg)
-                .border(DockFrostWellBorder, RoundedCornerShape(10.dp)),
+                .background(MizukiPlayerTokens.Glass)
+                .border(BorderStroke(1.dp, MizukiPlayerTokens.Border), RoundedCornerShape(10.dp)),
         ) {
             task.coverImage?.let {
                 AsyncImage(
@@ -6164,8 +5672,8 @@ private fun DownloadSeriesCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
-            .background(DockFrostCardBrush)
-            .border(BorderStroke(1.dp, DockFrostBorderBrush), RoundedCornerShape(20.dp)),
+            .background(MizukiPlayerTokens.Glass)
+            .border(BorderStroke(1.dp, MizukiPlayerTokens.Border), RoundedCornerShape(20.dp)),
     ) {
         Row(
             modifier = Modifier
@@ -6178,8 +5686,8 @@ private fun DownloadSeriesCard(
                 Modifier
                     .size(56.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(DockFrostWellBg)
-                    .border(DockFrostWellBorder, RoundedCornerShape(12.dp)),
+                    .background(MizukiPlayerTokens.Glass)
+                    .border(BorderStroke(1.dp, MizukiPlayerTokens.Border), RoundedCornerShape(12.dp)),
             ) {
                 group.coverImage?.let {
                     AsyncImage(
@@ -6278,8 +5786,8 @@ private fun DownloadSeriesEpisodeRow(
             Modifier
                 .size(width = 48.dp, height = 64.dp)
                 .clip(RoundedCornerShape(10.dp))
-                .background(DockFrostWellBg)
-                .border(DockFrostWellBorder, RoundedCornerShape(10.dp)),
+                .background(MizukiPlayerTokens.Glass)
+                .border(BorderStroke(1.dp, MizukiPlayerTokens.Border), RoundedCornerShape(10.dp)),
         ) {
             task.coverImage?.let {
                 AsyncImage(
