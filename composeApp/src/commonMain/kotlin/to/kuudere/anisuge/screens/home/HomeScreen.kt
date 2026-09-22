@@ -52,6 +52,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -919,6 +920,7 @@ private fun HomeContent(
                             onWatchlistClick = onWatchlistClick,
                             expandedCarousel = useExpandedCarousel,
                             height = viewportHeight,
+                            scrollOffset = scrollState.value,
                         )
                     } else if (state.isLoading) {
                         HeroSkeleton(height = viewportHeight)
@@ -1217,6 +1219,7 @@ private fun HeroCarousel(
     onWatchlistClick: (AnimeItem) -> Unit,
     expandedCarousel: Boolean = false,
     height: Dp? = null,
+    scrollOffset: Int = 0,
 ) {
     val displayItems = remember(items) {
         items.filter { it.activeSlug.isNotBlank() }.take(8)
@@ -1293,6 +1296,13 @@ private fun HeroCarousel(
         val mobileContentBottom = if (displayItems.size > 1) 112.dp + navBarBottom else 88.dp + navBarBottom
         val paddingBottom = if (isDesktop) 76.dp else mobileContentBottom
 
+        val scrollOffsetPx = scrollOffset.toFloat()
+        val heroHeightPx = with(density) { heroHeight.toPx() }
+        val scrollFadeRatio = (scrollOffsetPx / (heroHeightPx * 0.42f).coerceAtLeast(1f)).coerceIn(0f, 1f)
+        val contentAlpha = 1f - scrollFadeRatio
+        val contentTranslateY = -scrollOffsetPx * 0.22f
+        val parallaxY = (scrollOffsetPx * 0.38f).coerceAtMost(heroHeightPx * 0.35f)
+
         val isLightTheme = !AppColors.isDark
         val bgColor = AppColors.background
 
@@ -1303,6 +1313,7 @@ private fun HeroCarousel(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(heroHeight)
+                .clipToBounds()
                 .background(Color.Black)
                 .draggable(
                     orientation = Orientation.Horizontal,
@@ -1342,9 +1353,10 @@ private fun HeroCarousel(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
+                        .clipToBounds()
                         .clickable { onAnimeClick(item) }
                 ) {
-                    // Artwork with ambient Ken Burns breathing zoom
+                    // Artwork with ambient Ken Burns breathing zoom and scroll parallax
                     AsyncImage(
                         model = bannerUrl,
                         contentDescription = item.resolveDisplayTitle(),
@@ -1352,6 +1364,7 @@ private fun HeroCarousel(
                         modifier = Modifier
                             .fillMaxSize()
                             .graphicsLayer {
+                                translationY = parallaxY
                                 scaleX = ambientZoom
                                 scaleY = ambientZoom
                             },
@@ -1368,10 +1381,10 @@ private fun HeroCarousel(
                                 )
                                 val bottomGradient = Brush.verticalGradient(
                                     0.0f to Color.Transparent,
-                                    0.35f to Color.Transparent,
-                                    0.60f to (if (isLightTheme) Color.Black.copy(alpha = 0.40f) else bgColor.copy(alpha = 0.50f)),
-                                    0.80f to (if (isLightTheme) Color.Black.copy(alpha = 0.78f) else bgColor.copy(alpha = 0.88f)),
-                                    0.92f to bgColor,
+                                    0.28f to Color.Transparent,
+                                    0.55f to (if (isLightTheme) Color.Black.copy(alpha = 0.40f) else bgColor.copy(alpha = 0.50f)),
+                                    0.75f to (if (isLightTheme) Color.Black.copy(alpha = 0.78f) else bgColor.copy(alpha = 0.88f)),
+                                    0.88f to bgColor,
                                     1.0f to bgColor,
                                 )
                                 val leftGradient = Brush.horizontalGradient(
@@ -1404,6 +1417,10 @@ private fun HeroCarousel(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .fillMaxWidth(if (isDesktop) (if (isLargeDevice) 0.54f else 0.50f) else 1f)
+                    .graphicsLayer {
+                        alpha = contentAlpha
+                        translationY = contentTranslateY
+                    }
                     .padding(
                         start = paddingStart,
                         end = paddingEnd,
@@ -1666,6 +1683,10 @@ private fun HeroCarousel(
                     Column(
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
+                            .graphicsLayer {
+                                alpha = contentAlpha
+                                translationY = contentTranslateY
+                            }
                             .padding(end = paddingEnd, bottom = paddingBottom)
                             .widthIn(max = if (isLargeDevice) 560.dp else 440.dp),
                         horizontalAlignment = Alignment.End,
@@ -1733,6 +1754,9 @@ private fun HeroCarousel(
                     Row(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
+                            .graphicsLayer {
+                                alpha = contentAlpha
+                            }
                             .padding(bottom = mobileIndicatorBottom),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
