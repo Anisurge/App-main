@@ -920,7 +920,7 @@ private fun HomeContent(
                             onWatchlistClick = onWatchlistClick,
                             expandedCarousel = useExpandedCarousel,
                             height = viewportHeight,
-                            scrollOffset = scrollState.value,
+                            scrollOffsetProvider = { scrollState.value },
                         )
                     } else if (state.isLoading) {
                         HeroSkeleton(height = viewportHeight)
@@ -1219,7 +1219,7 @@ private fun HeroCarousel(
     onWatchlistClick: (AnimeItem) -> Unit,
     expandedCarousel: Boolean = false,
     height: Dp? = null,
-    scrollOffset: Int = 0,
+    scrollOffsetProvider: () -> Int = { 0 },
 ) {
     val displayItems = remember(items) {
         items.filter { it.activeSlug.isNotBlank() }.take(8)
@@ -1296,13 +1296,7 @@ private fun HeroCarousel(
         val mobileContentBottom = if (displayItems.size > 1) 112.dp + navBarBottom else 88.dp + navBarBottom
         val paddingBottom = if (isDesktop) 76.dp else mobileContentBottom
 
-        val scrollOffsetPx = scrollOffset.toFloat()
         val heroHeightPx = with(density) { heroHeight.toPx() }
-        val scrollFadeRatio = (scrollOffsetPx / (heroHeightPx * 0.42f).coerceAtLeast(1f)).coerceIn(0f, 1f)
-        val contentAlpha = 1f - scrollFadeRatio
-        val contentTranslateY = -scrollOffsetPx * 0.22f
-        val parallaxY = (scrollOffsetPx * 0.38f).coerceAtMost(heroHeightPx * 0.35f)
-
         val isLightTheme = !AppColors.isDark
         val bgColor = AppColors.background
 
@@ -1314,7 +1308,7 @@ private fun HeroCarousel(
                 .fillMaxWidth()
                 .height(heroHeight)
                 .clipToBounds()
-                .background(Color.Black)
+                .background(bgColor)
                 .draggable(
                     orientation = Orientation.Horizontal,
                     state = rememberDraggableState { delta ->
@@ -1343,7 +1337,9 @@ private fun HeroCarousel(
                             scaleOut(targetScale = 0.98f, animationSpec = tween(500, easing = FastOutLinearInEasing))
                         )
                 },
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { clip = true },
                 label = "hero_bg_crossfade"
             ) { page ->
                 val item = displayItems[page]
@@ -1353,7 +1349,6 @@ private fun HeroCarousel(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .clipToBounds()
                         .clickable { onAnimeClick(item) }
                 ) {
                     // Artwork with ambient Ken Burns breathing zoom and scroll parallax
@@ -1364,62 +1359,81 @@ private fun HeroCarousel(
                         modifier = Modifier
                             .fillMaxSize()
                             .graphicsLayer {
-                                translationY = parallaxY
+                                val scroll = scrollOffsetProvider().toFloat()
+                                translationY = (scroll * 0.28f).coerceIn(0f, heroHeightPx * 0.08f)
                                 scaleX = ambientZoom
                                 scaleY = ambientZoom
                             },
                     )
-
-                    // Theme-Adaptive Vignette & Readability Scrims
-                    Box(
-                        Modifier
-                            .fillMaxSize()
-                            .drawWithCache {
-                                val topGradient = Brush.verticalGradient(
-                                    0.0f to Color.Black.copy(alpha = 0.50f),
-                                    0.25f to Color.Transparent,
-                                )
-                                val bottomGradient = Brush.verticalGradient(
-                                    0.0f to Color.Transparent,
-                                    0.28f to Color.Transparent,
-                                    0.55f to (if (isLightTheme) Color.Black.copy(alpha = 0.40f) else bgColor.copy(alpha = 0.50f)),
-                                    0.75f to (if (isLightTheme) Color.Black.copy(alpha = 0.78f) else bgColor.copy(alpha = 0.88f)),
-                                    0.88f to bgColor,
-                                    1.0f to bgColor,
-                                )
-                                val leftGradient = Brush.horizontalGradient(
-                                    0.0f to (if (isLightTheme) Color.Black.copy(alpha = 0.88f) else bgColor.copy(alpha = 0.92f)),
-                                    0.38f to (if (isLightTheme) Color.Black.copy(alpha = 0.55f) else bgColor.copy(alpha = 0.65f)),
-                                    0.70f to Color.Transparent,
-                                    1.0f to Color.Transparent,
-                                )
-                                val radialSpotlight = Brush.radialGradient(
-                                    center = Offset(size.width * 0.75f, size.height * 0.40f),
-                                    radius = size.width * 0.60f,
-                                    colors = listOf(
-                                        AppColors.accent.copy(alpha = 0.16f),
-                                        Color.Transparent,
-                                    ),
-                                )
-                                onDrawBehind {
-                                    drawRect(brush = topGradient, size = size)
-                                    if (isDesktop) drawRect(brush = radialSpotlight, size = size)
-                                    if (isDesktop) drawRect(brush = leftGradient, size = size)
-                                    drawRect(brush = bottomGradient, size = size)
-                                }
-                            }
-                    )
                 }
             }
 
-            // ── 2. Cinematic Typography & Content Stack ─────────────────────
+            // ── 2. Theme-Adaptive Vignette & Readability Scrims (Permanent Overlay) ──
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .drawWithCache {
+                        val topGradient = Brush.verticalGradient(
+                            0.0f to Color.Black.copy(alpha = 0.50f),
+                            0.25f to Color.Transparent,
+                        )
+                        val bottomGradient = Brush.verticalGradient(
+                            0.0f to Color.Transparent,
+                            0.22f to Color.Transparent,
+                            0.48f to (if (isLightTheme) Color.Black.copy(alpha = 0.40f) else bgColor.copy(alpha = 0.50f)),
+                            0.68f to (if (isLightTheme) Color.Black.copy(alpha = 0.80f) else bgColor.copy(alpha = 0.88f)),
+                            0.82f to bgColor,
+                            1.0f to bgColor,
+                        )
+                        val leftGradient = Brush.horizontalGradient(
+                            0.0f to (if (isLightTheme) Color.Black.copy(alpha = 0.88f) else bgColor.copy(alpha = 0.92f)),
+                            0.38f to (if (isLightTheme) Color.Black.copy(alpha = 0.55f) else bgColor.copy(alpha = 0.65f)),
+                            0.70f to Color.Transparent,
+                            1.0f to Color.Transparent,
+                        )
+                        val radialSpotlight = Brush.radialGradient(
+                            center = Offset(size.width * 0.75f, size.height * 0.40f),
+                            radius = size.width * 0.60f,
+                            colors = listOf(
+                                AppColors.accent.copy(alpha = 0.16f),
+                                Color.Transparent,
+                            ),
+                        )
+                        onDrawBehind {
+                            drawRect(brush = topGradient, size = size)
+                            if (isDesktop) drawRect(brush = radialSpotlight, size = size)
+                            if (isDesktop) drawRect(brush = leftGradient, size = size)
+                            drawRect(brush = bottomGradient, size = size)
+                            val scroll = scrollOffsetProvider().toFloat()
+                            val scrollDarken = (scroll / (heroHeightPx * 0.45f).coerceAtLeast(1f)).coerceIn(0f, 0.70f)
+                            if (scrollDarken > 0f) {
+                                drawRect(color = bgColor.copy(alpha = scrollDarken), size = size)
+                            }
+                        }
+                    }
+            )
+
+            // Dedicated solid bottom transition bar to 100% guarantee no subpixel leak
+            Box(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(24.dp)
+                    .background(bgColor)
+            )
+
+            // ── 3. Cinematic Typography & Content Stack ─────────────────────
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .fillMaxWidth(if (isDesktop) (if (isLargeDevice) 0.54f else 0.50f) else 1f)
                     .graphicsLayer {
-                        alpha = contentAlpha
-                        translationY = contentTranslateY
+                        val scroll = scrollOffsetProvider().toFloat()
+                        val scrollFraction = (scroll / (heroHeightPx * 0.42f).coerceAtLeast(1f)).coerceIn(0f, 1f)
+                        alpha = (1f - scrollFraction * 1.15f).coerceIn(0f, 1f)
+                        translationY = -scroll * 0.26f
+                        scaleX = 1f - (scrollFraction * 0.04f)
+                        scaleY = 1f - (scrollFraction * 0.04f)
                     }
                     .padding(
                         start = paddingStart,
@@ -1684,8 +1698,10 @@ private fun HeroCarousel(
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
                             .graphicsLayer {
-                                alpha = contentAlpha
-                                translationY = contentTranslateY
+                                val scroll = scrollOffsetProvider().toFloat()
+                                val scrollFraction = (scroll / (heroHeightPx * 0.42f).coerceAtLeast(1f)).coerceIn(0f, 1f)
+                                alpha = (1f - scrollFraction * 1.15f).coerceIn(0f, 1f)
+                                translationY = -scroll * 0.22f
                             }
                             .padding(end = paddingEnd, bottom = paddingBottom)
                             .widthIn(max = if (isLargeDevice) 560.dp else 440.dp),
@@ -1755,7 +1771,10 @@ private fun HeroCarousel(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .graphicsLayer {
-                                alpha = contentAlpha
+                                val scroll = scrollOffsetProvider().toFloat()
+                                val scrollFraction = (scroll / (heroHeightPx * 0.42f).coerceAtLeast(1f)).coerceIn(0f, 1f)
+                                alpha = (1f - scrollFraction * 1.15f).coerceIn(0f, 1f)
+                                translationY = -scroll * 0.12f
                             }
                             .padding(bottom = mobileIndicatorBottom),
                         verticalAlignment = Alignment.CenterVertically,
