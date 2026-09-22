@@ -2265,8 +2265,8 @@ private fun FanCarousel(
                                 Modifier
                                     .size(44.dp)
                                     .clip(RoundedCornerShape(14.dp))
-                                    .background(Color.White.copy(alpha = 0.16f))
-                                    .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(14.dp))
+                                    .background(MizukiPlayerTokens.Glass)
+                                    .border(BorderStroke(1.dp, MizukiPlayerTokens.BorderBright), RoundedCornerShape(14.dp))
                                     .clickable { onAnimeClick(item) },
                                 contentAlignment = Alignment.Center,
                             ) {
@@ -2281,8 +2281,8 @@ private fun FanCarousel(
                                 Modifier
                                     .size(44.dp)
                                     .clip(RoundedCornerShape(14.dp))
-                                    .background(Color.White.copy(alpha = 0.16f))
-                                    .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(14.dp))
+                                    .background(MizukiPlayerTokens.Glass)
+                                    .border(BorderStroke(1.dp, MizukiPlayerTokens.BorderBright), RoundedCornerShape(14.dp))
                                     .clickable { onWatchlistClick(item) },
                                 contentAlignment = Alignment.Center,
                             ) {
@@ -2316,7 +2316,7 @@ private fun FanCarousel(
                             label = "hero_dot_w",
                         )
                         val dotColor by animateColorAsState(
-                            if (isActive) Color.White else Color.White.copy(alpha = 0.28f),
+                            if (isActive) MizukiPlayerTokens.Amber else Color.White.copy(alpha = 0.28f),
                             tween(200),
                             label = "hero_dot_c",
                         )
@@ -3307,14 +3307,15 @@ private fun MinimalisticHero(
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier
-                                    .background(Color.White.copy(alpha = 0.12f), RoundedCornerShape(6.dp))
+                                    .background(MizukiPlayerTokens.Amber.copy(alpha = 0.20f), RoundedCornerShape(6.dp))
+                                    .border(0.5.dp, MizukiPlayerTokens.Amber.copy(alpha = 0.45f), RoundedCornerShape(6.dp))
                                     .padding(horizontal = 8.dp, vertical = 3.dp)
                             ) {
-                                Icon(Icons.Filled.Star, null, tint = Color(0xFFFFC107), modifier = Modifier.size(13.dp))
+                                Icon(Icons.Filled.Star, null, tint = MizukiPlayerTokens.AmberSoft, modifier = Modifier.size(13.dp))
                                 Spacer(Modifier.width(4.dp))
                                 Text(
                                     String.format("%.1f", item.malScore),
-                                    color = Color.White,
+                                    color = MizukiPlayerTokens.AmberSoft,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold
                                 )
@@ -3342,27 +3343,29 @@ private fun MinimalisticHero(
                         Button(
                             onClick = { onWatchClick(item) },
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = AppColors.accent,
-                                contentColor = Color.White
+                                containerColor = Color.White,
+                                contentColor = Color.Black
                             ),
                             shape = RoundedCornerShape(999.dp),
                             contentPadding = PaddingValues(horizontal = 22.dp, vertical = 10.dp)
                         ) {
                             Icon(Icons.Filled.PlayArrow, null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Watch", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                            Text("Watch", fontWeight = FontWeight.Black, fontSize = 14.sp)
                         }
 
-                        OutlinedButton(
-                            onClick = { onAnimeClick(item) },
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
-                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.6f)),
-                            shape = RoundedCornerShape(999.dp),
-                            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(MizukiPlayerTokens.Glass)
+                                .border(BorderStroke(1.dp, MizukiPlayerTokens.BorderBright), RoundedCornerShape(999.dp))
+                                .clickable { onAnimeClick(item) }
+                                .padding(horizontal = 18.dp, vertical = 10.dp),
                         ) {
-                            Icon(Icons.Filled.Info, null, modifier = Modifier.size(16.dp))
+                            Icon(Icons.Filled.Info, null, tint = Color.White, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Details", fontWeight = FontWeight.Medium, fontSize = 14.sp)
+                            Text("Details", color = Color.White, fontWeight = FontWeight.Medium, fontSize = 14.sp)
                         }
                     }
                 }
@@ -3383,7 +3386,7 @@ private fun MinimalisticHero(
                         Modifier
                             .size(if (active) 7.dp else 5.dp)
                             .clip(CircleShape)
-                            .background(if (active) AppColors.accent else Color.White.copy(alpha = 0.4f))
+                            .background(if (active) MizukiPlayerTokens.Amber else Color.White.copy(alpha = 0.4f))
                     )
                 }
             }
@@ -6175,12 +6178,13 @@ private fun NeoHero(
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
-                            .background(Color.White.copy(0.15f), RoundedCornerShape(8.dp))
+                            .background(MizukiPlayerTokens.Amber.copy(alpha = 0.20f), RoundedCornerShape(8.dp))
+                            .border(0.5.dp, MizukiPlayerTokens.Amber.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
                             .padding(horizontal = 10.dp, vertical = 4.dp)
                     ) {
-                        Icon(Icons.Filled.Star, null, tint = Color(0xFFFFD700), modifier = Modifier.size(14.dp))
+                        Icon(Icons.Filled.Star, null, tint = MizukiPlayerTokens.AmberSoft, modifier = Modifier.size(14.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text(formatFloat(it.toDouble(), 1), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        Text(formatFloat(it.toDouble(), 1), color = MizukiPlayerTokens.AmberSoft, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
                 Text(
@@ -6195,20 +6199,23 @@ private fun NeoHero(
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Button(
                     onClick = onWatch,
-                    colors = ButtonDefaults.buttonColors(containerColor = AppColors.accent),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
                     shape = RoundedCornerShape(12.dp)
                 ) {
                     Icon(Icons.Filled.PlayArrow, null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Watch Now", fontWeight = FontWeight.SemiBold)
+                    Text("Watch Now", fontWeight = FontWeight.Black)
                 }
-                OutlinedButton(
-                    onClick = onInfo,
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, Color.White.copy(0.5f)),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(MizukiPlayerTokens.Glass)
+                        .border(BorderStroke(1.dp, MizukiPlayerTokens.BorderBright), RoundedCornerShape(12.dp))
+                        .clickable(onClick = onInfo)
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
                 ) {
-                    Text("More Info")
+                    Text("More Info", color = Color.White)
                 }
             }
         }
@@ -6230,4 +6237,3 @@ private fun NeoSectionHeader(title: String, onMore: (() -> Unit)? = null) {
         }
     }
 }
-// Cache invalidation comment to verify compilation status.

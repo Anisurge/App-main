@@ -87,6 +87,8 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         val BFF_API_URL_KEY = stringPreferencesKey("bff_api_url")
         val APP_LOCK_ENABLED_KEY = booleanPreferencesKey("app_lock_enabled")
         val DEBUG_CAPTURE_ENABLED_KEY = booleanPreferencesKey("debug_capture_enabled")
+        /** Build number the "What's New" reveal was last shown/acknowledged for (0 = never recorded, i.e. fresh install). */
+        val LAST_SEEN_APP_BUILD_KEY = intPreferencesKey("last_seen_app_build")
         /** Last community chat message id the user has scrolled past (unread resume). */
         val CHAT_LAST_SEEN_MESSAGE_ID_KEY = stringPreferencesKey("chat_last_seen_message_id")
         val READ_ANIME_NOTIFICATION_IDS_KEY = stringPreferencesKey("read_anime_notification_ids_v1")
@@ -141,6 +143,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
     val chatLastSeenMessageIdFlow: Flow<String> = prefsData.map {
         it[CHAT_LAST_SEEN_MESSAGE_ID_KEY].orEmpty()
     }
+    val lastSeenAppBuildFlow: Flow<Int> = prefsData.map { it[LAST_SEEN_APP_BUILD_KEY] ?: 0 }
     val chatWallpaperPresetFlow: Flow<String> = prefsData.map {
         it[CHAT_WALLPAPER_PRESET_KEY]?.trim()?.takeIf { id -> id.isNotEmpty() } ?: "default"
     }
@@ -398,6 +401,10 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
                 prefs[CHAT_LAST_SEEN_MESSAGE_ID_KEY] = messageId
             }
         }
+    }
+
+    suspend fun setLastSeenAppBuild(build: Int) {
+        dataStore.edit { prefs -> prefs[LAST_SEEN_APP_BUILD_KEY] = build }
     }
 
     suspend fun setChatUserBlocked(userId: String, blocked: Boolean) {

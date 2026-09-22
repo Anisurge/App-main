@@ -102,6 +102,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.rememberCoroutineScope
 import com.r3ap3redit.anisurgex.screens.update.UpdateScreen
+import com.r3ap3redit.anisurgex.screens.whatsnew.WhatsNewScreen
+import com.r3ap3redit.anisurgex.platform.AppBuildNumber
 import com.r3ap3redit.anisurgex.screens.update.UpdateViewModel
 import com.r3ap3redit.anisurgex.platform.AppLockController
 import com.r3ap3redit.anisurgex.platform.BiometricLock
@@ -383,6 +385,16 @@ fun App(
         // Player surfaces draw their own flat −□×; hide the global fixed chrome there.
         val showDesktopWindowChrome = !isWatchScreen && !currentNavRoute.startsWith("w2g-room/")
         val updateState by updateVm.state.collectAsState()
+        // "What's New" reveal: -1 = not loaded yet (never trigger), 0 = fresh install (never
+        // recorded — silently adopt the current build, no reveal), 1..<current = a real prior
+        // build, i.e. this app was just updated.
+        val lastSeenAppBuild by AppComponent.settingsStore.lastSeenAppBuildFlow.collectAsState(initial = -1)
+        LaunchedEffect(lastSeenAppBuild) {
+            if (lastSeenAppBuild == 0) {
+                AppComponent.settingsStore.setLastSeenAppBuild(AppBuildNumber)
+            }
+        }
+        val shouldShowWhatsNew = lastSeenAppBuild in 1 until AppBuildNumber
         val authState by AppComponent.authService.authState.collectAsState()
         val notificationsEnabled by AppComponent.settingsStore.notificationsEnabledFlow.collectAsState(initial = true)
         val notificationsNewEpisodes by AppComponent.settingsStore.notificationsNewEpisodeFlow.collectAsState(initial = true)
@@ -658,10 +670,13 @@ fun App(
                             onNavigateToAuth = {
                                 // Never park on Update spinner while check is still null —
                                 // that made every launch feel stuck. Only force Update when known.
-                                val targetRoute = if (updateState.isUpdateAvailable == true) {
-                                    Screen.Update(Screen.Auth.route).route
-                                } else {
-                                    Screen.Auth.route
+                                // Update (forced) takes priority over the What's New reveal if both
+                                // apply this launch — WhatsNew's "seen" flag isn't set until its own
+                                // Continue tap, so it simply shows on the next launch instead.
+                                val targetRoute = when {
+                                    updateState.isUpdateAvailable == true -> Screen.Update(Screen.Auth.route).route
+                                    shouldShowWhatsNew -> Screen.WhatsNew(Screen.Auth.route).route
+                                    else -> Screen.Auth.route
                                 }
 
                                 navController.navigate(targetRoute) {
@@ -670,10 +685,10 @@ fun App(
                             },
                             onNavigateToHome = {
                                 val nextRoute = Screen.Home().route
-                                val targetRoute = if (updateState.isUpdateAvailable == true) {
-                                    Screen.Update(nextRoute).route
-                                } else {
-                                    nextRoute
+                                val targetRoute = when {
+                                    updateState.isUpdateAvailable == true -> Screen.Update(nextRoute).route
+                                    shouldShowWhatsNew -> Screen.WhatsNew(nextRoute).route
+                                    else -> nextRoute
                                 }
 
                                 navController.navigate(targetRoute) {
@@ -1078,6 +1093,25 @@ fun App(
                                 // Link is opened in UpdateScreen.kt,
                                 // we stay here so user can finish download/install
                             }
+                        )
+                    }
+
+                    composable(
+                        route = Screen.WhatsNew.route,
+                        arguments = listOf(
+                            navArgument("next") { type = androidx.navigation.NavType.StringType }
+                        )
+                    ) { backStackEntry ->
+                        val next = backStackEntry.arguments.str("next")?.replace("_", "/") ?: Screen.Home().route
+                        WhatsNewScreen(
+                            onContinue = {
+                                scope.launch {
+                                    AppComponent.settingsStore.setLastSeenAppBuild(AppBuildNumber)
+                                }
+                                navController.navigate(next) {
+                                    popUpTo(Screen.WhatsNew.route) { inclusive = true }
+                                }
+                            },
                         )
                     }
                 }
