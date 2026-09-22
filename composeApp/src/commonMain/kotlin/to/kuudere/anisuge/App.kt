@@ -38,6 +38,8 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import com.r3ap3redit.anisurgex.navigation.Screen
 import com.r3ap3redit.anisurgex.navigation.NotificationLaunch
 import com.r3ap3redit.anisurgex.navigation.PendingDeepLinkHolder
@@ -648,20 +650,24 @@ fun App(
                     navController = navController,
                     startDestination = navStartDestination,
                     enterTransition = {
-                        fadeIn(tween(240, easing = FastOutSlowInEasing)) +
-                            slideInHorizontally(tween(260, easing = FastOutSlowInEasing)) { it / 6 }
+                        fadeIn(tween(260, easing = FastOutSlowInEasing)) +
+                            slideInHorizontally(tween(280, easing = FastOutSlowInEasing)) { it / 4 } +
+                            scaleIn(initialScale = 0.98f, animationSpec = tween(280, easing = FastOutSlowInEasing))
                     },
                     exitTransition = {
                         fadeOut(tween(180, easing = FastOutLinearInEasing)) +
-                            slideOutHorizontally(tween(200, easing = FastOutLinearInEasing)) { -it / 8 }
+                            slideOutHorizontally(tween(200, easing = FastOutLinearInEasing)) { -it / 6 } +
+                            scaleOut(targetScale = 0.98f, animationSpec = tween(200, easing = FastOutLinearInEasing))
                     },
                     popEnterTransition = {
-                        fadeIn(tween(200, easing = FastOutSlowInEasing)) +
-                            slideInHorizontally(tween(220, easing = FastOutSlowInEasing)) { -it / 8 }
+                        fadeIn(tween(240, easing = FastOutSlowInEasing)) +
+                            slideInHorizontally(tween(260, easing = FastOutSlowInEasing)) { -it / 6 } +
+                            scaleIn(initialScale = 0.98f, animationSpec = tween(260, easing = FastOutSlowInEasing))
                     },
                     popExitTransition = {
                         fadeOut(tween(180, easing = FastOutLinearInEasing)) +
-                            slideOutHorizontally(tween(220, easing = FastOutLinearInEasing)) { it / 6 }
+                            slideOutHorizontally(tween(220, easing = FastOutLinearInEasing)) { it / 4 } +
+                            scaleOut(targetScale = 0.98f, animationSpec = tween(220, easing = FastOutLinearInEasing))
                     },
                 ) {
                     composable(Screen.Splash.route) {
@@ -853,7 +859,27 @@ fun App(
                         )
                     }
 
-                    composable(Screen.Info.route) { backStackEntry ->
+                    composable(
+                        route = Screen.Info.route,
+                        enterTransition = {
+                            fadeIn(tween(280, easing = FastOutSlowInEasing)) +
+                                slideInHorizontally(tween(300, easing = FastOutSlowInEasing)) { it / 3 } +
+                                scaleIn(initialScale = 0.95f, animationSpec = tween(300, easing = FastOutSlowInEasing))
+                        },
+                        exitTransition = {
+                            fadeOut(tween(180, easing = FastOutLinearInEasing)) +
+                                scaleOut(targetScale = 0.96f, animationSpec = tween(180, easing = FastOutLinearInEasing))
+                        },
+                        popEnterTransition = {
+                            fadeIn(tween(240, easing = FastOutSlowInEasing)) +
+                                scaleIn(initialScale = 0.96f, animationSpec = tween(240, easing = FastOutSlowInEasing))
+                        },
+                        popExitTransition = {
+                            fadeOut(tween(200, easing = FastOutLinearInEasing)) +
+                                slideOutHorizontally(tween(220, easing = FastOutLinearInEasing)) { it / 3 } +
+                                scaleOut(targetScale = 0.95f, animationSpec = tween(220, easing = FastOutLinearInEasing))
+                        },
+                    ) { backStackEntry ->
                         val animeId = backStackEntry.arguments.str("animeId") ?: ""
                         AnimeInfoScreen(
                             animeId = animeId,
@@ -890,10 +916,24 @@ fun App(
 
                     composable(
                         route = Screen.Watch.route,
-                        enterTransition = { slideInVertically(initialOffsetY = { it }, animationSpec = tween(220)) },
-                        exitTransition = { fadeOut(animationSpec = tween(160)) },
-                        popEnterTransition = { fadeIn(animationSpec = tween(180)) },
-                        popExitTransition = { fadeOut(animationSpec = tween(120)) },
+                        enterTransition = {
+                            fadeIn(animationSpec = tween(280, easing = FastOutSlowInEasing)) +
+                                slideInVertically(initialOffsetY = { it / 3 }, animationSpec = tween(280, easing = FastOutSlowInEasing)) +
+                                scaleIn(initialScale = 0.92f, animationSpec = tween(280, easing = FastOutSlowInEasing))
+                        },
+                        exitTransition = {
+                            fadeOut(animationSpec = tween(180, easing = FastOutLinearInEasing)) +
+                                scaleOut(targetScale = 0.94f, animationSpec = tween(180, easing = FastOutLinearInEasing))
+                        },
+                        popEnterTransition = {
+                            fadeIn(animationSpec = tween(220, easing = FastOutSlowInEasing)) +
+                                scaleIn(initialScale = 0.96f, animationSpec = tween(220, easing = FastOutSlowInEasing))
+                        },
+                        popExitTransition = {
+                            fadeOut(animationSpec = tween(200, easing = FastOutLinearInEasing)) +
+                                slideOutVertically(targetOffsetY = { it / 3 }, animationSpec = tween(200, easing = FastOutLinearInEasing)) +
+                                scaleOut(targetScale = 0.92f, animationSpec = tween(200, easing = FastOutLinearInEasing))
+                        },
                         arguments = listOf(
                             navArgument("animeId") { type = androidx.navigation.NavType.StringType },
                             navArgument("episodeNumber") { type = androidx.navigation.NavType.StringType },

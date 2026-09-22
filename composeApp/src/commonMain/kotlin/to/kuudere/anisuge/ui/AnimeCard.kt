@@ -10,6 +10,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -64,16 +65,22 @@ fun AnimeCard(
 ) {
     val inter = remember { MutableInteractionSource() }
     val hovered by inter.collectIsHoveredAsState()
+    val pressed by inter.collectIsPressedAsState()
 
-    // Smooth hover elevation lift & scale
+    // Smooth hover elevation lift & tactile press physics
     val lift by animateDpAsState(
-        targetValue = if (hovered) 4.dp else 0.dp,
+        targetValue = if (hovered && !pressed) 4.dp else 0.dp,
         animationSpec = spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
         label = "card_lift",
     )
+    val targetScale = when {
+        pressed -> 0.96f
+        hovered -> 1.035f
+        else -> 1f
+    }
     val cardScale by animateFloatAsState(
-        targetValue = if (hovered) 1.03f else 1f,
-        animationSpec = spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
+        targetValue = targetScale,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow),
         label = "card_scale",
     )
 
@@ -104,6 +111,7 @@ fun AnimeCard(
             .tvFocusableClick(
                 focusRequester = focusRequester,
                 focusProps = focusProps,
+                interactionSource = inter,
                 onDpad = onDpad,
                 onClick = onClick,
             )
@@ -218,8 +226,8 @@ fun AnimeCard(
                 label = "overlay_alpha",
             )
             val playScale by animateFloatAsState(
-                targetValue = if (hovered) 1f else 0.8f,
-                animationSpec = spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
+                targetValue = if (hovered) 1f else 0.72f,
+                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
                 label = "play_scale",
             )
             if (overlayAlpha > 0f) {

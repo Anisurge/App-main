@@ -17,6 +17,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -167,30 +168,32 @@ private fun DockSlot(
 ) {
     val inter = remember { MutableInteractionSource() }
     val hovered by inter.collectIsHoveredAsState()
+    val pressed by inter.collectIsPressedAsState()
 
     val iconLift by animateDpAsState(
-        targetValue = if (hovered && !item.selected) (-3).dp else 0.dp,
+        targetValue = if (hovered && !item.selected && !pressed) (-3).dp else 0.dp,
         animationSpec = spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
         label = "dock_lift",
     )
     val iconScale by animateFloatAsState(
         targetValue = when {
-            hovered && !item.selected -> 1.10f
-            item.selected -> 1.00f
+            pressed -> 0.90f
+            item.selected -> 1.05f
+            hovered -> 1.12f
             else -> 1.00f
         },
-        animationSpec = spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
         label = "dock_scale",
     )
 
     val slotShape = CircleShape
 
-    // Active amber glow vs unselected hover glass
+    // Active accent glow vs unselected hover glass
     val slotBg = when {
         item.selected -> Brush.verticalGradient(
             listOf(
-                Color(0xFFFBBF24), // amber-400
-                Color(0xFFF59E0B), // amber-500
+                AppColors.accent.copy(alpha = 0.95f),
+                AppColors.accent,
             )
         )
         hovered -> Brush.verticalGradient(
@@ -208,8 +211,8 @@ private fun DockSlot(
             Brush.verticalGradient(
                 listOf(
                     Color.White.copy(alpha = 0.50f),
-                    Color(0xFFFBBF24).copy(alpha = 0.80f),
-                    Color(0xFFF59E0B),
+                    AppColors.accent.copy(alpha = 0.80f),
+                    AppColors.accent,
                 )
             )
         )
@@ -219,9 +222,9 @@ private fun DockSlot(
 
     val iconTint by animateColorAsState(
         targetValue = when {
-            item.selected -> Color.Black // Ultra crisp contrast per .dock-btn.active { color: #000; }
-            hovered -> Color.White
-            else -> Color.White.copy(alpha = 0.65f)
+            item.selected -> AppColors.onAccent // Ultra crisp contrast per active theme
+            hovered -> AppColors.text
+            else -> AppColors.text.copy(alpha = 0.65f)
         },
         animationSpec = tween(150),
         label = "dock_icon_tint"
@@ -243,8 +246,8 @@ private fun DockSlot(
                         Modifier.shadow(
                             elevation = 16.dp,
                             shape = slotShape,
-                            spotColor = Color(0xFFF59E0B).copy(alpha = 0.85f),
-                            ambientColor = Color(0xFFF59E0B).copy(alpha = 0.45f),
+                            spotColor = AppColors.accent.copy(alpha = 0.85f),
+                            ambientColor = AppColors.accent.copy(alpha = 0.45f),
                         )
                     } else Modifier
                 )
@@ -254,7 +257,7 @@ private fun DockSlot(
                     if (slotBorder != null) Modifier.border(slotBorder, slotShape)
                     else Modifier
                 )
-                .tvFocusableClick(shape = slotShape, onClick = item.onClick),
+                .tvFocusableClick(shape = slotShape, interactionSource = inter, onClick = item.onClick),
             contentAlignment = Alignment.Center,
         ) {
             Box(

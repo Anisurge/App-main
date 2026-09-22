@@ -14,6 +14,7 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -21,6 +22,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.AnimatedContent
@@ -57,6 +59,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -437,11 +440,11 @@ fun HomeScreen(
                                 onExit = onExit,
                             )
                         } else {
-                            // Short fade only — scale + 220ms dual anims felt clanky under Haze.
                             AnimatedContent(
                                 targetState = currentTab,
                                 transitionSpec = {
-                                    fadeIn(tween(90)) togetherWith fadeOut(tween(70))
+                                    (fadeIn(tween(180, easing = FastOutSlowInEasing)) + scaleIn(initialScale = 0.99f, animationSpec = tween(180, easing = FastOutSlowInEasing)))
+                                        .togetherWith(fadeOut(tween(110)))
                                 },
                                 label = "desktop_tab",
                             ) { tab ->
@@ -1218,22 +1221,41 @@ private fun HeroCarousel(
                 AnimatedContent(
                     targetState = currentIndex,
                     transitionSpec = {
-                        (fadeIn(animationSpec = tween(320)) + slideInHorizontally(
-                            animationSpec = tween(320),
-                            initialOffsetX = { 80 })) togetherWith
-                                fadeOut(animationSpec = tween(240))
+                        val direction = if (targetState > initialState) 1 else -1
+                        (fadeIn(animationSpec = tween(380, easing = FastOutSlowInEasing)) +
+                            slideInHorizontally(animationSpec = tween(380, easing = FastOutSlowInEasing)) { direction * 80 } +
+                            scaleIn(initialScale = 0.96f, animationSpec = tween(380, easing = FastOutSlowInEasing)))
+                            .togetherWith(
+                                fadeOut(animationSpec = tween(260, easing = FastOutLinearInEasing)) +
+                                    slideOutHorizontally(animationSpec = tween(260, easing = FastOutLinearInEasing)) { -direction * 60 }
+                            )
                     },
                     modifier = Modifier.fillMaxSize()
                 ) { targetIndex ->
                     val animItem = items[targetIndex]
                     val imageUrl = animItem.bannerUrl ?: animItem.imageUrl
                     Box(Modifier.fillMaxSize()) {
+                        val infiniteTransition = rememberInfiniteTransition(label = "hero_zoom")
+                        val zoomScale by infiniteTransition.animateFloat(
+                            initialValue = 1.0f,
+                            targetValue = 1.045f,
+                            animationSpec = infiniteRepeatable(
+                                animation = tween(durationMillis = 7500, easing = LinearEasing),
+                                repeatMode = RepeatMode.Reverse,
+                            ),
+                            label = "hero_zoom_scale"
+                        )
 
                         AsyncImage(
                             model = imageUrl,
                             contentDescription = animItem.resolveDisplayTitle(),
                             contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .graphicsLayer {
+                                    scaleX = zoomScale
+                                    scaleY = zoomScale
+                                },
                         )
 
                         // Theme-aware scrims: light mode uses a dark left/bottom wash so
@@ -1507,9 +1529,14 @@ private fun HeroCarousel(
                                 ) {
                                     val playInter = remember { MutableInteractionSource() }
                                     val playHovered by playInter.collectIsHoveredAsState()
+                                    val playPressed by playInter.collectIsPressedAsState()
                                     val playScale by animateFloatAsState(
-                                        if (playHovered) 1.035f else 1f,
-                                        spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
+                                        targetValue = when {
+                                            playPressed -> 0.94f
+                                            playHovered -> 1.04f
+                                            else -> 1f
+                                        },
+                                        animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow),
                                         label = "play_btn_scale"
                                     )
                                     Button(
@@ -1538,9 +1565,14 @@ private fun HeroCarousel(
 
                                     val wlInter = remember { MutableInteractionSource() }
                                     val wlHovered by wlInter.collectIsHoveredAsState()
+                                    val wlPressed by wlInter.collectIsPressedAsState()
                                     val wlScale by animateFloatAsState(
-                                        if (wlHovered) 1.035f else 1f,
-                                        spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
+                                        targetValue = when {
+                                            wlPressed -> 0.94f
+                                            wlHovered -> 1.04f
+                                            else -> 1f
+                                        },
+                                        animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow),
                                         label = "wl_btn_scale"
                                     )
                                     Button(
@@ -1570,9 +1602,14 @@ private fun HeroCarousel(
 
                                     val infoInter = remember { MutableInteractionSource() }
                                     val infoHovered by infoInter.collectIsHoveredAsState()
+                                    val infoPressed by infoInter.collectIsPressedAsState()
                                     val infoScale by animateFloatAsState(
-                                        if (infoHovered) 1.035f else 1f,
-                                        spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
+                                        targetValue = when {
+                                            infoPressed -> 0.94f
+                                            infoHovered -> 1.04f
+                                            else -> 1f
+                                        },
+                                        animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow),
                                         label = "info_btn_scale"
                                     )
                                     Button(
@@ -2019,8 +2056,10 @@ private fun FanCarousel(
                     Modifier
                         .fillMaxSize()
                         .graphicsLayer {
-                            // Subtle parallax / dim for off-center pages
-                            alpha = 1f - (pageOffset.coerceIn(0f, 1f) * 0.25f)
+                            // Smooth 3D perspective scale & parallax
+                            alpha = 1f - (pageOffset.coerceIn(0f, 1f) * 0.35f)
+                            scaleX = 1f - (pageOffset.coerceIn(0f, 1f) * 0.06f)
+                            scaleY = 1f - (pageOffset.coerceIn(0f, 1f) * 0.06f)
                         }
                         .clickable {
                             if (fakePage == pagerState.currentPage) onAnimeClick(item)
@@ -2248,8 +2287,16 @@ private fun FanCarousel(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
+                            val mPlayInter = remember { MutableInteractionSource() }
+                            val mPlayPressed by mPlayInter.collectIsPressedAsState()
+                            val mPlayScale by animateFloatAsState(
+                                targetValue = if (mPlayPressed) 0.94f else 1f,
+                                animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow),
+                                label = "mobile_play_scale"
+                            )
                             Button(
                                 onClick = { onWatchClick(item, preferredWatchLang, 1) },
+                                interactionSource = mPlayInter,
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = Color.White,
                                     contentColor = Color.Black,
@@ -2257,7 +2304,11 @@ private fun FanCarousel(
                                 shape = RoundedCornerShape(14.dp),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(44.dp),
+                                    .height(44.dp)
+                                    .graphicsLayer {
+                                        scaleX = mPlayScale
+                                        scaleY = mPlayScale
+                                    },
                                 contentPadding = PaddingValues(horizontal = 14.dp),
                                 elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
                             ) {
@@ -2273,13 +2324,24 @@ private fun FanCarousel(
                                     fontSize = 14.5.sp,
                                 )
                             }
+                            val mInfoInter = remember { MutableInteractionSource() }
+                            val mInfoPressed by mInfoInter.collectIsPressedAsState()
+                            val mInfoScale by animateFloatAsState(
+                                targetValue = if (mInfoPressed) 0.92f else 1f,
+                                animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow),
+                                label = "mobile_info_scale"
+                            )
                             Box(
                                 Modifier
                                     .size(44.dp)
+                                    .graphicsLayer {
+                                        scaleX = mInfoScale
+                                        scaleY = mInfoScale
+                                    }
                                     .clip(RoundedCornerShape(14.dp))
                                     .background(MizukiPlayerTokens.Glass)
                                     .border(BorderStroke(1.dp, MizukiPlayerTokens.BorderBright), RoundedCornerShape(14.dp))
-                                    .clickable { onAnimeClick(item) },
+                                    .clickable(interactionSource = mInfoInter, indication = null) { onAnimeClick(item) },
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
@@ -2289,13 +2351,24 @@ private fun FanCarousel(
                                     modifier = Modifier.size(19.dp),
                                 )
                             }
+                            val mWlInter = remember { MutableInteractionSource() }
+                            val mWlPressed by mWlInter.collectIsPressedAsState()
+                            val mWlScale by animateFloatAsState(
+                                targetValue = if (mWlPressed) 0.92f else 1f,
+                                animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow),
+                                label = "mobile_wl_scale"
+                            )
                             Box(
                                 Modifier
                                     .size(44.dp)
+                                    .graphicsLayer {
+                                        scaleX = mWlScale
+                                        scaleY = mWlScale
+                                    }
                                     .clip(RoundedCornerShape(14.dp))
                                     .background(MizukiPlayerTokens.Glass)
                                     .border(BorderStroke(1.dp, MizukiPlayerTokens.BorderBright), RoundedCornerShape(14.dp))
-                                    .clickable { onWatchlistClick(item) },
+                                    .clickable(interactionSource = mWlInter, indication = null) { onWatchlistClick(item) },
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
@@ -2378,19 +2451,34 @@ private fun ContinueWatchingRow(
         itemsIndexed(items) { _, item ->
             val inter = remember { MutableInteractionSource() }
             val hovered by inter.collectIsHoveredAsState()
+            val pressed by inter.collectIsPressedAsState()
             val animeId = item.effectiveAnimeId.ifBlank { item.animeId }
             val lang = item.language?.takeIf { it.equals("sub", true) || it.equals("dub", true) }
                 ?: preferredWatchLang
             val server = item.server
             val episode = item.displayEpisode.coerceAtLeast(1)
             val cardScale by animateFloatAsState(
-                if (hovered) 1.025f else 1f,
-                spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
+                targetValue = when {
+                    pressed -> 0.96f
+                    hovered -> 1.035f
+                    else -> 1f
+                },
+                animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow),
                 label = "cw_scale",
+            )
+            val playBubbleScale by animateFloatAsState(
+                targetValue = if (hovered) 1.12f else 1.0f,
+                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
+                label = "cw_play_scale"
             )
             val cardW = if (mobile) 184.dp else 220.dp
             val corner = 14.dp
             val progress = if (item.duration > 0) (item.progress / item.duration).toFloat().coerceIn(0f, 1f) else 0f
+            val animatedProgress by animateFloatAsState(
+                targetValue = progress,
+                animationSpec = tween(durationMillis = 600, easing = FastOutSlowInEasing),
+                label = "cw_progress_anim"
+            )
 
             Column(
                 Modifier
@@ -2487,6 +2575,10 @@ private fun ContinueWatchingRow(
                         Modifier
                             .align(Alignment.Center)
                             .size(40.dp)
+                            .graphicsLayer {
+                                scaleX = playBubbleScale
+                                scaleY = playBubbleScale
+                            }
                             .clip(CircleShape)
                             .background(Color(0xCC10121A))
                             .border(
@@ -2535,7 +2627,7 @@ private fun ContinueWatchingRow(
                     ) {
                         Box(
                             Modifier
-                                .fillMaxWidth(progress)
+                                .fillMaxWidth(animatedProgress)
                                 .fillMaxSize()
                                 .background(
                                     Brush.horizontalGradient(
