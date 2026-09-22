@@ -70,7 +70,7 @@ fun LayoutEditorScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(AppColors.background)
+            .background(AppColors.backgroundGradient)
             .verticalScroll(rememberScrollState())
             .padding(20.dp),
     ) {

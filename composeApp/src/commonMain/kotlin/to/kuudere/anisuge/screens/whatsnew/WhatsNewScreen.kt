@@ -8,6 +8,13 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Spring
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.graphics.graphicsLayer
+import com.r3ap3redit.anisurgex.theme.AppColors
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -85,7 +92,7 @@ fun WhatsNewScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MizukiPlayerTokens.OledBlack),
+            .background(AppColors.backgroundGradient),
     ) {
         // Soft amber ambient glow, top-right — matches the rest of the Mizuki chrome.
         Box(
@@ -185,11 +192,31 @@ fun WhatsNewScreen(
 
             Spacer(Modifier.height(16.dp))
 
+            val btnInter = remember { MutableInteractionSource() }
+            val btnHovered by btnInter.collectIsHoveredAsState()
+            val btnPressed by btnInter.collectIsPressedAsState()
+            val btnScale by animateFloatAsState(
+                targetValue = when {
+                    btnPressed -> 0.94f
+                    btnHovered -> 1.025f
+                    else -> 1f
+                },
+                animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMediumLow),
+                label = "whats_new_btn_scale",
+            )
+
             Button(
                 onClick = onContinue,
+                interactionSource = btnInter,
                 colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
                 shape = RoundedCornerShape(999.dp),
-                modifier = Modifier.fillMaxWidth().height(52.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp)
+                    .graphicsLayer {
+                        scaleX = btnScale
+                        scaleY = btnScale
+                    },
             ) {
                 Text("Continue", fontWeight = FontWeight.Black, fontSize = 15.sp)
             }

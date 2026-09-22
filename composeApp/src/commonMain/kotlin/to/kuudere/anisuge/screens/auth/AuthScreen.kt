@@ -26,6 +26,7 @@ import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -150,7 +151,7 @@ fun AuthScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF06080E))
+            .background(AppColors.backgroundGradient)
     ) {
         if (isAndroidTvPlatform) {
             TvPasswordAuthLayout(state = state, viewModel = viewModel)
@@ -871,10 +872,15 @@ private fun LiquidAuthButton(
 ) {
     val inter = remember { MutableInteractionSource() }
     val hovered by inter.collectIsHoveredAsState()
+    val isPressed by inter.collectIsPressedAsState()
     val shape = RoundedCornerShape(14.dp)
 
     val scale by animateFloatAsState(
-        targetValue = if (hovered && !isLoading) 1.025f else 1f,
+        targetValue = when {
+            isPressed && !isLoading -> 0.94f
+            hovered && !isLoading -> 1.025f
+            else -> 1f
+        },
         animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMediumLow),
         label = "btn_scale"
     )
@@ -908,6 +914,7 @@ private fun LiquidAuthButton(
             .tvFocusableClick(
                 enabled = !isLoading,
                 shape = shape,
+                interactionSource = inter,
                 focusRequester = focusRequester,
                 focusProps = {
                     if (passwordFocus != null) up = passwordFocus

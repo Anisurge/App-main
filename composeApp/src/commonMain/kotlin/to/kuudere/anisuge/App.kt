@@ -259,6 +259,37 @@ private fun applyResolvedDeepLink(
     }
 }
 
+private val smoothModalEnter = fadeIn(tween(280, easing = FastOutSlowInEasing)) +
+    slideInVertically(tween(300, easing = FastOutSlowInEasing)) { it / 6 } +
+    scaleIn(initialScale = 0.96f, animationSpec = tween(300, easing = FastOutSlowInEasing))
+
+private val smoothModalExit = fadeOut(tween(180, easing = FastOutLinearInEasing)) +
+    slideOutVertically(tween(200, easing = FastOutLinearInEasing)) { it / 8 } +
+    scaleOut(targetScale = 0.96f, animationSpec = tween(200, easing = FastOutLinearInEasing))
+
+private val smoothModalPopEnter = fadeIn(tween(240, easing = FastOutSlowInEasing)) +
+    scaleIn(initialScale = 0.96f, animationSpec = tween(240, easing = FastOutSlowInEasing))
+
+private val smoothModalPopExit = fadeOut(tween(180, easing = FastOutLinearInEasing)) +
+    slideOutVertically(tween(220, easing = FastOutLinearInEasing)) { it / 6 } +
+    scaleOut(targetScale = 0.96f, animationSpec = tween(220, easing = FastOutLinearInEasing))
+
+private val smoothHorizontalEnter = fadeIn(tween(280, easing = FastOutSlowInEasing)) +
+    slideInHorizontally(tween(300, easing = FastOutSlowInEasing)) { it / 4 } +
+    scaleIn(initialScale = 0.97f, animationSpec = tween(300, easing = FastOutSlowInEasing))
+
+private val smoothHorizontalExit = fadeOut(tween(180, easing = FastOutLinearInEasing)) +
+    slideOutHorizontally(tween(200, easing = FastOutLinearInEasing)) { -it / 6 } +
+    scaleOut(targetScale = 0.97f, animationSpec = tween(200, easing = FastOutLinearInEasing))
+
+private val smoothHorizontalPopEnter = fadeIn(tween(240, easing = FastOutSlowInEasing)) +
+    slideInHorizontally(tween(260, easing = FastOutSlowInEasing)) { -it / 6 } +
+    scaleIn(initialScale = 0.97f, animationSpec = tween(260, easing = FastOutSlowInEasing))
+
+private val smoothHorizontalPopExit = fadeOut(tween(180, easing = FastOutLinearInEasing)) +
+    slideOutHorizontally(tween(220, easing = FastOutLinearInEasing)) { it / 4 } +
+    scaleOut(targetScale = 0.97f, animationSpec = tween(220, easing = FastOutLinearInEasing))
+
 @Composable
 fun App(
     /**
@@ -851,7 +882,13 @@ fun App(
                         }
                     }
 
-                    composable(Screen.Search.route) {
+                    composable(
+                        route = Screen.Search.route,
+                        enterTransition = { smoothModalEnter },
+                        exitTransition = { smoothModalExit },
+                        popEnterTransition = { smoothModalPopEnter },
+                        popExitTransition = { smoothModalPopExit },
+                    ) {
                         SearchScreen(
                             viewModel = searchVm,
                             onAnimeClick = { animeId -> navController.navigate(Screen.Info(animeId).route) },
@@ -985,7 +1022,13 @@ fun App(
                         )
                     }
 
-                    composable(Screen.Latest.route) {
+                    composable(
+                        route = Screen.Latest.route,
+                        enterTransition = { smoothHorizontalEnter },
+                        exitTransition = { smoothHorizontalExit },
+                        popEnterTransition = { smoothHorizontalPopEnter },
+                        popExitTransition = { smoothHorizontalPopExit },
+                    ) {
                         LatestEpisodesScreen(
                             viewModel = latestVm,
                             onAnimeClick = { animeId -> navController.navigate(Screen.Info(animeId).route) },
@@ -993,7 +1036,13 @@ fun App(
                         )
                     }
 
-                    composable(Screen.NewOnApp.route) {
+                    composable(
+                        route = Screen.NewOnApp.route,
+                        enterTransition = { smoothHorizontalEnter },
+                        exitTransition = { smoothHorizontalExit },
+                        popEnterTransition = { smoothHorizontalPopEnter },
+                        popExitTransition = { smoothHorizontalPopExit },
+                    ) {
                         NewOnAppScreen(
                             viewModel = newOnAppVm,
                             onAnimeClick = { animeId -> navController.navigate(Screen.Info(animeId).route) },
@@ -1001,7 +1050,13 @@ fun App(
                         )
                     }
 
-                    composable(Screen.ContinueWatching.route) {
+                    composable(
+                        route = Screen.ContinueWatching.route,
+                        enterTransition = { smoothHorizontalEnter },
+                        exitTransition = { smoothHorizontalExit },
+                        popEnterTransition = { smoothHorizontalPopEnter },
+                        popExitTransition = { smoothHorizontalPopExit },
+                    ) {
                         ContinueWatchingScreen(
                             viewModel = homeVm,
                             onWatchClick = { id, lang, ep, server, resumeAt ->
@@ -1019,7 +1074,13 @@ fun App(
                         )
                     }
 
-                    composable(Screen.HomeLayout.route) {
+                    composable(
+                        route = Screen.HomeLayout.route,
+                        enterTransition = { smoothHorizontalEnter },
+                        exitTransition = { smoothHorizontalExit },
+                        popEnterTransition = { smoothHorizontalPopEnter },
+                        popExitTransition = { smoothHorizontalPopExit },
+                    ) {
                         LayoutEditorScreen(
                             settingsViewModel = settingsVm,
                             onBack = { navController.popBackStack() },
@@ -1028,8 +1089,10 @@ fun App(
 
                     composable(
                         route = Screen.LiveChat.route,
-                        enterTransition = { slideInVertically(initialOffsetY = { it }, animationSpec = tween(300)) },
-                        popExitTransition = { slideOutVertically(targetOffsetY = { it }, animationSpec = tween(250)) },
+                        enterTransition = { smoothModalEnter },
+                        exitTransition = { smoothModalExit },
+                        popEnterTransition = { smoothModalPopEnter },
+                        popExitTransition = { smoothModalPopExit },
                     ) {
                         LiveChatScreen(
                             viewModel = liveChatVm,
@@ -1046,7 +1109,13 @@ fun App(
                         )
                     }
 
-                    composable(Screen.Announcements.route) {
+                    composable(
+                        route = Screen.Announcements.route,
+                        enterTransition = { smoothHorizontalEnter },
+                        exitTransition = { smoothHorizontalExit },
+                        popEnterTransition = { smoothHorizontalPopEnter },
+                        popExitTransition = { smoothHorizontalPopExit },
+                    ) {
                         AnnouncementsScreen(
                             viewModel = announcementsVm,
                             onBack = { navController.popBackStack() },
@@ -1062,7 +1131,13 @@ fun App(
                         )
                     }
 
-                    composable(Screen.Games.route) {
+                    composable(
+                        route = Screen.Games.route,
+                        enterTransition = { smoothModalEnter },
+                        exitTransition = { smoothModalExit },
+                        popEnterTransition = { smoothModalPopEnter },
+                        popExitTransition = { smoothModalPopExit },
+                    ) {
                         GamesScreen(
                             viewModel = gamesVm,
                             onBack = { navController.popBackStack() },
@@ -1073,7 +1148,13 @@ fun App(
                         )
                     }
 
-                    composable(Screen.AiChat.route) {
+                    composable(
+                        route = Screen.AiChat.route,
+                        enterTransition = { smoothModalEnter },
+                        exitTransition = { smoothModalExit },
+                        popEnterTransition = { smoothModalPopEnter },
+                        popExitTransition = { smoothModalPopExit },
+                    ) {
                         AiChatScreen(
                             viewModel = aiChatVm,
                             onBack = { navController.popBackStack() },
@@ -1087,7 +1168,13 @@ fun App(
                         )
                     }
 
-                    composable(Screen.W2gRoomList.route) {
+                    composable(
+                        route = Screen.W2gRoomList.route,
+                        enterTransition = { smoothModalEnter },
+                        exitTransition = { smoothModalExit },
+                        popEnterTransition = { smoothModalPopEnter },
+                        popExitTransition = { smoothModalPopExit },
+                    ) {
                         W2gRoomListScreen(
                             viewModel = w2gVm,
                             onRoomClick = { code, hasPassword ->

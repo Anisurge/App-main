@@ -2,6 +2,7 @@ package com.r3ap3redit.anisurgex.screens.watch
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import com.r3ap3redit.anisurgex.theme.AppColors
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -1768,7 +1769,10 @@ private fun AndroidWatchPageLayout(
                         Modifier.windowInsetsPadding(WindowInsets.safeDrawing)
                     } else Modifier
                 )
-                .background(Color.Black)
+                .then(
+                    if (uiState.isFullscreen) Modifier.background(Color.Black)
+                    else Modifier.background(AppColors.backgroundGradient)
+                )
         ) {
             Column(
                 modifier = Modifier
