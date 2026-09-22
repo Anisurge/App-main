@@ -15,11 +15,9 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
@@ -44,6 +42,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -51,17 +54,16 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -73,18 +75,20 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -98,8 +102,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
@@ -122,16 +128,16 @@ import kotlin.math.min
 import kotlin.math.sin
 
 // ── Theme-Adaptive Semantic Colors ───────────────────────────────────────────
-// These adapt harmoniously based on whether dark or light theme is active.
 private val GameColorEmerald: Color get() = if (AppColors.isDark) Color(0xFF34D399) else Color(0xFF059669)
 private val GameColorCoral: Color get() = if (AppColors.isDark) Color(0xFFFB7185) else Color(0xFFE11D48)
 private val GameColorGold: Color get() = if (AppColors.isDark) Color(0xFFFBBF24) else Color(0xFFD97706)
+private val GameColorGoldLight: Color get() = if (AppColors.isDark) Color(0xFFFDE68A) else Color(0xFFB45309)
 private val GameColorViolet: Color get() = if (AppColors.isDark) Color(0xFFC084FC) else Color(0xFF7C3AED)
 private val GameColorBlue: Color get() = if (AppColors.isDark) Color(0xFF60A5FA) else Color(0xFF2563EB)
 private val GameColorCyan: Color get() = if (AppColors.isDark) Color(0xFF38BDF8) else Color(0xFF0284C7)
 private val GameColorOrange: Color get() = if (AppColors.isDark) Color(0xFFFB923C) else Color(0xFFEA580C)
 
-// ── Tactile Interaction Modifiers ────────────────────────────────────────────
+// ── Tactile Interaction Modifiers & Helpers ──────────────────────────────────
 
 @Composable
 private fun Modifier.bouncyClick(
@@ -199,6 +205,148 @@ private fun rememberPulsingScale(minScale: Float = 0.96f, maxScale: Float = 1.04
     return scale
 }
 
+// ── Dedicated Tactile Buttons (Single Listener, No Dual-Click Conflict) ───────
+
+@Composable
+private fun ArcadeButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: @Composable (() -> Unit)? = null,
+    enabled: Boolean = true,
+    containerColor: Color = AppColors.accent,
+    contentColor: Color = AppColors.onAccent,
+    height: Dp = 52.dp,
+    shape: Shape = RoundedCornerShape(16.dp),
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val isHovered by interactionSource.collectIsHoveredAsState()
+    val scale by animateFloatAsState(
+        targetValue = when {
+            !enabled -> 1f
+            isPressed -> 0.94f
+            isHovered -> 1.025f
+            else -> 1f
+        },
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "arcadeBtnScale",
+    )
+
+    Surface(
+        modifier = modifier
+            .height(height)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clip(shape)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                enabled = enabled,
+                onClick = onClick,
+            ),
+        color = if (enabled) containerColor else AppColors.surfaceVariant,
+        contentColor = if (enabled) contentColor else AppColors.textDim,
+        shape = shape,
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 16.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                icon?.invoke()
+                Text(
+                    text = text,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ArcadeOutlinedButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: @Composable (() -> Unit)? = null,
+    enabled: Boolean = true,
+    height: Dp = 48.dp,
+    shape: Shape = RoundedCornerShape(16.dp),
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val isHovered by interactionSource.collectIsHoveredAsState()
+    val scale by animateFloatAsState(
+        targetValue = when {
+            !enabled -> 1f
+            isPressed -> 0.94f
+            isHovered -> 1.025f
+            else -> 1f
+        },
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "arcadeOutlinedScale",
+    )
+
+    Surface(
+        modifier = modifier
+            .height(height)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clip(shape)
+            .border(1.dp, if (isHovered) AppColors.accent else AppColors.border, shape)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                enabled = enabled,
+                onClick = onClick,
+            ),
+        color = if (isHovered) AppColors.surfaceVariant else AppColors.surface.copy(alpha = 0.85f),
+        contentColor = AppColors.text,
+        shape = shape,
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 16.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                icon?.invoke()
+                Text(
+                    text = text,
+                    color = AppColors.text,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 14.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
 // ── Game Metadata ────────────────────────────────────────────────────────────
 
 private enum class GameCategory(val label: String) {
@@ -258,7 +406,6 @@ private val fallbackWheelSegments: List<WheelSegmentUi>
         WheelSegmentUi("JACKPOT", 100, AppColors.accent),
     )
 
-/** Normalize angle into [0, 360). */
 private fun Float.norm360(): Float {
     var v = this % 360f
     if (v < 0f) v += 360f
@@ -297,7 +444,7 @@ private fun resolveWheelSegmentIndex(
     return byPrize.takeIf { it >= 0 } ?: 0
 }
 
-private fun advanceToLanding(current: Float, targetMod: Float, extraSpins: Int = 3): Float {
+private fun advanceToLanding(current: Float, targetMod: Float, extraSpins: Int = 4): Float {
     val curMod = current.norm360()
     var delta = (targetMod - curMod).norm360()
     if (delta < 40f) delta += 360f
@@ -315,12 +462,17 @@ fun GamesScreen(
 ) {
     val state = viewModel.state
     var selectedGame by remember { mutableStateOf<GameKind?>(null) }
+    var showSenseiModal by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         viewModel.ensureLoaded()
     }
-    PlatformBackHandler(enabled = selectedGame != null) {
-        selectedGame = null
+    PlatformBackHandler(enabled = selectedGame != null || showSenseiModal) {
+        if (showSenseiModal) {
+            showSenseiModal = false
+        } else {
+            selectedGame = null
+        }
     }
 
     Box(
@@ -338,6 +490,7 @@ fun GamesScreen(
                 },
                 onRefresh = { viewModel.loadStatus() },
                 onBuyBerries = onBuyBerries,
+                onOpenSensei = { showSenseiModal = true },
             )
 
             // ─── Toasts & Error Banners ─────────────────────────────────────
@@ -355,7 +508,7 @@ fun GamesScreen(
                 )
             }
 
-            // ─── Loading state (only while actively loading and without cached status) ──
+            // ─── Loading state ──────────────────────────────────────────────
             if (state.loading && state.status == null && state.isSignedIn) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(color = AppColors.accent, strokeWidth = 2.5.dp)
@@ -363,34 +516,58 @@ fun GamesScreen(
                 return@Column
             }
 
-            // ─── Main Content with Fluid Navigation ────────────────────────
-            AnimatedContent(
-                targetState = selectedGame,
-                label = "games-nav",
-                transitionSpec = {
-                    if (targetState != null) {
-                        (fadeIn(tween(240, easing = FastOutSlowInEasing)) + slideInHorizontally(tween(300, easing = FastOutSlowInEasing)) { it / 4 })
-                            .togetherWith(fadeOut(tween(180)))
-                    } else {
-                        (fadeIn(tween(240, easing = FastOutSlowInEasing)) + slideInHorizontally(tween(300, easing = FastOutSlowInEasing)) { -it / 4 })
-                            .togetherWith(fadeOut(tween(180)))
+            // ─── Main Content with Responsive Centered Width ────────────────
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .wrapContentWidth(Alignment.CenterHorizontally),
+                contentAlignment = Alignment.TopCenter,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .widthIn(max = 840.dp),
+                ) {
+                    AnimatedContent(
+                        targetState = selectedGame,
+                        label = "games-nav",
+                        transitionSpec = {
+                            if (targetState != null) {
+                                (fadeIn(tween(240, easing = FastOutSlowInEasing)) + slideInHorizontally(tween(300, easing = FastOutSlowInEasing)) { it / 4 })
+                                    .togetherWith(fadeOut(tween(180)))
+                            } else {
+                                (fadeIn(tween(240, easing = FastOutSlowInEasing)) + slideInHorizontally(tween(300, easing = FastOutSlowInEasing)) { -it / 4 })
+                                    .togetherWith(fadeOut(tween(180)))
+                            }
+                        },
+                    ) { game ->
+                        if (game == null) {
+                            IosGamesLobby(
+                                state = state,
+                                onSelect = { selectedGame = it },
+                                onBuyBerries = onBuyBerries,
+                                onOpenSensei = { showSenseiModal = true },
+                            )
+                        } else {
+                            IosGameDetailWrapper(
+                                game = game,
+                                viewModel = viewModel,
+                                state = state,
+                                onExitGame = { selectedGame = null },
+                            )
+                        }
                     }
-                },
-            ) { game ->
-                if (game == null) {
-                    IosGamesLobby(
-                        state = state,
-                        onSelect = { selectedGame = it },
-                        onBuyBerries = onBuyBerries,
-                    )
-                } else {
-                    IosGameDetailWrapper(
-                        game = game,
-                        viewModel = viewModel,
-                        state = state,
-                    )
                 }
             }
+        }
+
+        // Retro AI Sensei Companion Dialog
+        if (showSenseiModal) {
+            RetroAiSenseiModal(
+                viewModel = viewModel,
+                state = state,
+                onDismiss = { showSenseiModal = false },
+            )
         }
     }
 }
@@ -404,6 +581,7 @@ private fun IosGamesHeader(
     onBack: () -> Unit,
     onRefresh: () -> Unit,
     onBuyBerries: () -> Unit,
+    onOpenSensei: () -> Unit,
 ) {
     Row(
         modifier = Modifier
@@ -446,7 +624,7 @@ private fun IosGamesHeader(
                 Text(selectedGame.iconEmoji, fontSize = 18.sp, modifier = Modifier.padding(end = 6.dp))
             }
             Text(
-                text = selectedGame?.title ?: "Arcade",
+                text = selectedGame?.title ?: "Arcade Hub",
                 color = AppColors.text,
                 fontSize = 17.sp,
                 fontWeight = FontWeight.Bold,
@@ -455,7 +633,7 @@ private fun IosGamesHeader(
             )
         }
 
-        // Balance Pill + Refresh
+        // Balance Pill + AI Sensei + Refresh
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -480,8 +658,22 @@ private fun IosGamesHeader(
                 )
             }
 
+            // Retro AI Sensei Bot Trigger Button
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .clip(CircleShape)
+                    .background(GameColorViolet.copy(alpha = 0.15f))
+                    .border(1.dp, GameColorViolet.copy(alpha = 0.4f), CircleShape)
+                    .bouncyClick(onClick = onOpenSensei),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("👾", fontSize = 18.sp)
+            }
+
             if (selectedGame == null) {
                 val refreshRotation = remember { Animatable(0f) }
+                val scope = rememberCoroutineScope()
                 Box(
                     modifier = Modifier
                         .size(38.dp)
@@ -489,6 +681,12 @@ private fun IosGamesHeader(
                         .background(AppColors.surfaceVariant.copy(alpha = 0.85f))
                         .border(1.dp, AppColors.border, CircleShape)
                         .bouncyClick {
+                            scope.launch {
+                                refreshRotation.animateTo(
+                                    refreshRotation.value + 360f,
+                                    tween(550, easing = FastOutSlowInEasing),
+                                )
+                            }
                             onRefresh()
                         },
                     contentAlignment = Alignment.Center,
@@ -513,6 +711,7 @@ private fun IosGamesLobby(
     state: GamesUiState,
     onSelect: (GameKind) -> Unit,
     onBuyBerries: () -> Unit,
+    onOpenSensei: () -> Unit,
 ) {
     var searchQuery by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf<GameCategory?>(null) }
@@ -590,6 +789,9 @@ private fun IosGamesLobby(
         // Active rounds
         ActiveSessionsStrip(state, onSelect = onSelect)
 
+        // Retro AI Sensei Banner Card
+        RetroSenseiBanner(onClick = onOpenSensei)
+
         // All Games List
         Text(
             text = selectedCategory?.let { "${it.label} Games" } ?: "All Arcade Games",
@@ -604,6 +806,79 @@ private fun IosGamesLobby(
         )
 
         Spacer(Modifier.height(30.dp))
+    }
+}
+
+// ── Retro Sensei Banner ──────────────────────────────────────────────────────
+
+@Composable
+private fun RetroSenseiBanner(onClick: () -> Unit) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
+            .bouncyClick(pressedScale = 0.97f, onClick = onClick),
+        color = AppColors.surface,
+        shape = RoundedCornerShape(22.dp),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(
+                            GameColorViolet.copy(alpha = 0.16f),
+                            AppColors.surfaceVariant.copy(alpha = 0.8f),
+                        )
+                    )
+                )
+                .border(1.dp, GameColorViolet.copy(alpha = 0.35f), RoundedCornerShape(22.dp))
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(46.dp)
+                    .clip(CircleShape)
+                    .background(GameColorViolet.copy(alpha = 0.2f))
+                    .border(1.dp, GameColorViolet.copy(alpha = 0.45f), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("👾", fontSize = 24.sp)
+            }
+
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Arcade Sensei AI", color = AppColors.text, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(GameColorViolet)
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                    ) {
+                        Text("AI BOT", color = if (AppColors.isDark) Color(0xFF0F172A) else Color.White, fontSize = 9.sp, fontWeight = FontWeight.Black)
+                    }
+                }
+                Text(
+                    "Stuck on trivia? Need a hint for Guess or game advice? Chat with Sensei.",
+                    color = AppColors.textMuted,
+                    fontSize = 12.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .background(AppColors.surfaceVariant),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("↗", color = GameColorViolet, fontSize = 16.sp, fontWeight = FontWeight.Black)
+            }
+        }
     }
 }
 
@@ -1229,13 +1504,34 @@ private fun IosGameDetailWrapper(
     game: GameKind,
     viewModel: GamesViewModel,
     state: GamesUiState,
+    onExitGame: () -> Unit,
 ) {
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+        // Quick Return to Lobby Bar
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(AppColors.surface.copy(alpha = 0.6f))
+                .border(1.dp, AppColors.border, RoundedCornerShape(16.dp))
+                .bouncyClick(pressedScale = 0.98f, onClick = onExitGame)
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(game.iconEmoji, fontSize = 18.sp)
+                Text(game.title, color = AppColors.text, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            }
+            Text("Arcade Lobby ↗", color = AppColors.accent, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+        }
+
         when (game) {
             GameKind.Wheel -> WheelGame(viewModel, state)
             GameKind.Coin -> CoinFlipGame(viewModel, state)
@@ -1373,6 +1669,9 @@ private fun WheelGame(viewModel: GamesViewModel, state: GamesUiState) {
         ((pegPhase - 0.82f) / 0.18f) * -16f
     } else 0f
 
+    val goldRingColor = GameColorGold
+    val goldLightColor = GameColorGoldLight
+
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(20.dp),
@@ -1406,7 +1705,7 @@ private fun WheelGame(viewModel: GamesViewModel, state: GamesUiState) {
                     drawCircle(
                         brush = Brush.radialGradient(
                             colors = listOf(
-                                GameColorGold.copy(alpha = 0.12f),
+                                goldRingColor.copy(alpha = 0.14f),
                                 Color.Transparent,
                             ),
                             center = c,
@@ -1418,13 +1717,13 @@ private fun WheelGame(viewModel: GamesViewModel, state: GamesUiState) {
 
                     // Outer metallic rim
                     drawCircle(
-                        color = Color(0xFFD4A446),
+                        color = goldRingColor,
                         radius = r + 6f,
                         center = c,
                         style = Stroke(10f),
                     )
                     drawCircle(
-                        color = Color(0xFFF5D472).copy(alpha = 0.6f),
+                        color = goldLightColor.copy(alpha = 0.6f),
                         radius = r + 10f,
                         center = c,
                         style = Stroke(2f),
@@ -1484,8 +1783,8 @@ private fun WheelGame(viewModel: GamesViewModel, state: GamesUiState) {
                         center = c,
                     )
                     // Gold center hub
-                    drawCircle(Color(0xFFD4A446), r * 0.18f, c)
-                    drawCircle(Color(0xFFF5D472), r * 0.13f, c)
+                    drawCircle(goldRingColor, r * 0.18f, c)
+                    drawCircle(goldLightColor, r * 0.13f, c)
                     drawCircle(Color.White.copy(alpha = 0.4f), r * 0.13f, c, style = Stroke(1.5f))
 
                     // Pointer with flipper physics
@@ -1496,7 +1795,7 @@ private fun WheelGame(viewModel: GamesViewModel, state: GamesUiState) {
                             lineTo(c.x, c.y - r + 24f)
                             close()
                         }
-                        drawPath(pointer, Color(0xFFD4A446))
+                        drawPath(pointer, goldRingColor)
                         drawPath(pointer, Color.White.copy(alpha = 0.7f), style = Stroke(2f))
                     }
                 }
@@ -1520,52 +1819,25 @@ private fun WheelGame(viewModel: GamesViewModel, state: GamesUiState) {
             )
         }
 
-        // Action Buttons
+        // Action Buttons using ArcadeButton (no double-click conflict)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Button(
+            ArcadeButton(
+                text = if (status?.canFreeWheel == true) "🎰  Free Spin" else "Used Today",
                 onClick = { viewModel.spinWheel(true) },
                 enabled = !busy && status?.canFreeWheel == true,
-                modifier = Modifier
-                    .weight(1f)
-                    .height(54.dp)
-                    .bouncyClick(enabled = !busy && status?.canFreeWheel == true) { viewModel.spinWheel(true) },
-                shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = AppColors.accent,
-                    contentColor = AppColors.onAccent,
-                    disabledContainerColor = AppColors.surfaceVariant,
-                    disabledContentColor = AppColors.textDim,
-                ),
-            ) {
-                Text(
-                    if (status?.canFreeWheel == true) "🎰  Free Spin" else "Used Today",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp,
-                )
-            }
-            Button(
+                containerColor = AppColors.accent,
+                contentColor = AppColors.onAccent,
+                modifier = Modifier.weight(1f),
+            )
+            val spinCost = status?.config?.wheel?.paidSpinCost ?: 8
+            ArcadeButton(
+                text = "✨  Spin $BELI_SYMBOL$spinCost",
                 onClick = { viewModel.spinWheel(false) },
-                enabled = !busy && (status?.coins ?: 0) >= (status?.config?.wheel?.paidSpinCost ?: 8),
-                modifier = Modifier
-                    .weight(1f)
-                    .height(54.dp)
-                    .bouncyClick(enabled = !busy && (status?.coins ?: 0) >= (status?.config?.wheel?.paidSpinCost ?: 8)) {
-                        viewModel.spinWheel(false)
-                    },
-                shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = GameColorViolet,
-                    contentColor = Color.White,
-                    disabledContainerColor = AppColors.surfaceVariant,
-                    disabledContentColor = AppColors.textDim,
-                ),
-            ) {
-                Text(
-                    "✨  Spin ${BELI_SYMBOL}${status?.config?.wheel?.paidSpinCost ?: 8}",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp,
-                )
-            }
+                enabled = !busy && (status?.coins ?: 0) >= spinCost,
+                containerColor = GameColorViolet,
+                contentColor = Color.White,
+                modifier = Modifier.weight(1f),
+            )
         }
 
         // Prize Breakdown Card
@@ -1660,6 +1932,7 @@ private fun CoinFlipGame(viewModel: GamesViewModel, state: GamesUiState) {
         BetStepper(bet = bet, maxBet = maxBet, onChange = { bet = it })
 
         // Potential Win Surface
+        val payoutMultiplier = state.status?.config?.coinFlip?.payoutMultiplier ?: 1.72
         Surface(
             color = AppColors.surface,
             shape = RoundedCornerShape(16.dp),
@@ -1674,7 +1947,7 @@ private fun CoinFlipGame(viewModel: GamesViewModel, state: GamesUiState) {
             ) {
                 Text("Potential Win", color = AppColors.textMuted, fontSize = 13.sp)
                 Text(
-                    "${BELI_SYMBOL}${(bet * (state.status?.config?.coinFlip?.payoutMultiplier ?: 1.72)).toInt()}  (×${state.status?.config?.coinFlip?.payoutMultiplier ?: 1.72})",
+                    "$BELI_SYMBOL${(bet * payoutMultiplier).toInt()}  (×$payoutMultiplier)",
                     color = AppColors.accent,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
@@ -1682,33 +1955,21 @@ private fun CoinFlipGame(viewModel: GamesViewModel, state: GamesUiState) {
             }
         }
 
-        // Flip Button
-        Button(
+        // Flip Button using ArcadeButton
+        ArcadeButton(
+            text = if (busy) "Flipping..." else "🎲  Flip Coin ($BELI_SYMBOL$bet)",
             onClick = { viewModel.flipCoin(bet, choice) },
             enabled = !busy && coins >= bet,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(54.dp)
-                .bouncyClick(enabled = !busy && coins >= bet) { viewModel.flipCoin(bet, choice) },
-            shape = RoundedCornerShape(16.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = GameColorCoral,
-                contentColor = Color.White,
-                disabledContainerColor = AppColors.surfaceVariant,
-                disabledContentColor = AppColors.textDim,
-            ),
-        ) {
-            if (busy) {
-                CircularProgressIndicator(color = Color.White, modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-            } else {
-                Text("🎲  Flip Coin", fontWeight = FontWeight.Bold, fontSize = 15.sp)
-            }
-        }
+            containerColor = GameColorCoral,
+            contentColor = Color.White,
+            modifier = Modifier.fillMaxWidth(),
+            height = 54.dp,
+        )
 
         visibleCoinResult?.let {
             ResultPanel(
                 title = if (it.won) "You won!" else "You lost",
-                body = "Result: ${it.result.uppercase()}  ·  Payout: ${BELI_SYMBOL}${it.payout}",
+                body = "Result: ${it.result.uppercase()}  ·  Payout: $BELI_SYMBOL${it.payout}",
                 positive = it.won,
             )
         }
@@ -1777,9 +2038,9 @@ private fun CoinFace(
     val settled = revealedResult != null
 
     val colors = when {
-        settled && revealedResult.won -> listOf(GameColorEmerald, Color(0xFF16A34A))
-        settled && !revealedResult.won -> listOf(GameColorCoral, Color(0xFFBE123C))
-        else -> listOf(GameColorGold, Color(0xFFD97706))
+        settled && revealedResult.won -> listOf(GameColorEmerald, GameColorEmerald.copy(alpha = 0.75f))
+        settled && !revealedResult.won -> listOf(GameColorCoral, GameColorCoral.copy(alpha = 0.75f))
+        else -> listOf(GameColorGold, GameColorGoldLight)
     }
     val faceLetter = if (showingBack) "T" else "H"
     val faceName = if (showingBack) "TAILS" else "HEADS"
@@ -1871,12 +2132,12 @@ private fun MinesGame(viewModel: GamesViewModel, state: GamesUiState) {
                     game.state == "lost" -> "Bet lost. Mines briefly revealed."
                     cashout != null -> {
                         val mult = formatMultiplier(cashout.multiplier)
-                        if (profit > 0) "+${BELI_SYMBOL}$profit profit · ${BELI_SYMBOL}$totalReturned returned (x$mult)"
-                        else "${BELI_SYMBOL}$totalReturned returned at x$mult"
+                        if (profit > 0) "+$BELI_SYMBOL$profit profit · $BELI_SYMBOL$totalReturned returned (x$mult)"
+                        else "$BELI_SYMBOL$totalReturned returned at x$mult"
                     }
                     revealWin != null -> {
-                        if (profit > 0) "+${BELI_SYMBOL}$profit profit · ${BELI_SYMBOL}$totalReturned returned"
-                        else "Payout ${BELI_SYMBOL}$totalReturned"
+                        if (profit > 0) "+$BELI_SYMBOL$profit profit · $BELI_SYMBOL$totalReturned returned"
+                        else "Payout $BELI_SYMBOL$totalReturned"
                     }
                     else -> "Start a fresh board to play again."
                 },
@@ -1887,43 +2148,36 @@ private fun MinesGame(viewModel: GamesViewModel, state: GamesUiState) {
                 MinesBoard(game = game, busy = true, onReveal = {})
             }
 
-            OutlinedButton(
+            ArcadeOutlinedButton(
+                text = "New Mines Round",
                 onClick = viewModel::resetMines,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .bouncyClick(onClick = viewModel::resetMines),
-                shape = RoundedCornerShape(999.dp),
-            ) {
-                Text("New Mines Round", color = AppColors.text, fontWeight = FontWeight.Bold)
-            }
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
 
         if (game == null || !isPlaying) {
             BetStepper(bet = bet, maxBet = maxBet, onChange = { bet = it })
             RiskInfoRow("10 bombs", "40% of board", "Fixed house odds")
 
-            Button(
+            ArcadeButton(
+                text = "Start Mines Round ($BELI_SYMBOL$bet)",
                 onClick = { viewModel.createMines(bet) },
                 enabled = !busy && coins >= bet,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp)
-                    .bouncyClick(enabled = !busy && coins >= bet) { viewModel.createMines(bet) },
-                shape = RoundedCornerShape(999.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = GameColorViolet, contentColor = Color.White),
-            ) {
-                Text("Start Mines Round", fontWeight = FontWeight.Bold, fontSize = 15.sp)
-            }
+                containerColor = GameColorViolet,
+                contentColor = Color.White,
+                modifier = Modifier.fillMaxWidth(),
+                height = 54.dp,
+            )
         } else {
             val cashoutTotal = minesCashoutTotal(game.bet, game.currentMultiplier)
             val profit = minesProfit(game.bet, cashoutTotal)
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                IosInfoChip("Bet", "${BELI_SYMBOL}${game.bet}", AppColors.text, Modifier.weight(1f))
+                IosInfoChip("Bet", "$BELI_SYMBOL${game.bet}", AppColors.text, Modifier.weight(1f))
                 IosInfoChip("Multiplier", "x${formatMultiplier(game.currentMultiplier)}", AppColors.accent, Modifier.weight(1f))
                 IosInfoChip(
                     label = if (game.revealedTiles.isEmpty()) "Next" else "Profit",
-                    value = if (game.revealedTiles.isEmpty()) "x${formatMultiplier(game.nextMultiplier)}" else "+${BELI_SYMBOL}$profit",
+                    value = if (game.revealedTiles.isEmpty()) "x${formatMultiplier(game.nextMultiplier)}" else "+$BELI_SYMBOL$profit",
                     accentColor = GameColorEmerald,
                     modifier = Modifier.weight(1f),
                 )
@@ -1933,28 +2187,27 @@ private fun MinesGame(viewModel: GamesViewModel, state: GamesUiState) {
 
             val pulseBorder = rememberPulsingScale(0.85f, 1.0f, 800)
 
-            Button(
+            val label = if (profit > 0) {
+                "Cash Out +$BELI_SYMBOL$profit  ($BELI_SYMBOL$cashoutTotal total)"
+            } else {
+                "Cash Out $BELI_SYMBOL$cashoutTotal"
+            }
+
+            ArcadeButton(
+                text = label,
                 onClick = viewModel::cashoutMines,
                 enabled = !busy && game.revealedTiles.isNotEmpty(),
+                containerColor = GameColorGold,
+                contentColor = Color.Black,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(54.dp)
                     .border(
                         width = if (profit > 0) 2.dp else 0.dp,
                         color = if (profit > 0) GameColorGold.copy(alpha = pulseBorder) else Color.Transparent,
-                        shape = RoundedCornerShape(999.dp),
-                    )
-                    .bouncyClick(enabled = !busy && game.revealedTiles.isNotEmpty()) { viewModel.cashoutMines() },
-                shape = RoundedCornerShape(999.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = GameColorGold, contentColor = Color.Black),
-            ) {
-                val label = if (profit > 0) {
-                    "Cash Out +${BELI_SYMBOL}$profit  (${BELI_SYMBOL}$cashoutTotal total)"
-                } else {
-                    "Cash Out ${BELI_SYMBOL}$cashoutTotal"
-                }
-                Text(label, fontWeight = FontWeight.Black, fontSize = 15.sp)
-            }
+                        shape = RoundedCornerShape(16.dp),
+                    ),
+                height = 54.dp,
+            )
         }
     }
 }
@@ -2036,32 +2289,26 @@ private fun CrashGame(viewModel: GamesViewModel, state: GamesUiState) {
             state.crashResult?.let {
                 ResultPanel(
                     title = if (it.crashed) "Crashed!" else "Cashed Out!",
-                    body = if (it.crashed) "Rocket crashed at x${formatMultiplier(it.crashPoint)}" else "Won ${BELI_SYMBOL}${it.payout} at x${formatMultiplier(it.multiplier)}",
+                    body = if (it.crashed) "Rocket crashed at x${formatMultiplier(it.crashPoint)}" else "Won $BELI_SYMBOL${it.payout} at x${formatMultiplier(it.multiplier)}",
                     positive = !it.crashed,
                 )
-                OutlinedButton(
+                ArcadeOutlinedButton(
+                    text = "New Crash Round",
                     onClick = viewModel::resetCrash,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .bouncyClick(onClick = viewModel::resetCrash),
-                    shape = RoundedCornerShape(999.dp),
-                ) {
-                    Text("New Crash Round", color = AppColors.text, fontWeight = FontWeight.Bold)
-                }
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
             BetStepper(bet = bet, maxBet = maxBet, onChange = { bet = it })
-            Button(
+
+            ArcadeButton(
+                text = "Launch Rocket ($BELI_SYMBOL$bet)",
                 onClick = { viewModel.startCrash(bet) },
                 enabled = !busy && coins >= bet,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(54.dp)
-                    .bouncyClick(enabled = !busy && coins >= bet) { viewModel.startCrash(bet) },
-                shape = RoundedCornerShape(999.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = GameColorOrange, contentColor = Color.White),
-            ) {
-                Text("Launch Rocket", fontWeight = FontWeight.Black, fontSize = 15.sp)
-            }
+                containerColor = GameColorOrange,
+                contentColor = Color.White,
+                modifier = Modifier.fillMaxWidth(),
+                height = 54.dp,
+            )
         }
     } else {
         var now by remember(game.gameId) { mutableLongStateOf(Clock.System.now().toEpochMilliseconds()) }
@@ -2080,18 +2327,15 @@ private fun CrashGame(viewModel: GamesViewModel, state: GamesUiState) {
 
             // Dynamic Cashout Button with Live Value
             val liveCashout = (game.bet * multiplier).toInt()
-            Button(
+            ArcadeButton(
+                text = "Cash Out $BELI_SYMBOL$liveCashout  (x${formatMultiplier(multiplier)})",
                 onClick = viewModel::cashoutCrash,
                 enabled = !busy,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(56.dp)
-                    .bouncyClick(enabled = !busy) { viewModel.cashoutCrash() },
-                shape = RoundedCornerShape(999.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = GameColorGold, contentColor = Color.Black),
-            ) {
-                Text("Cash Out ${BELI_SYMBOL}$liveCashout  (x${formatMultiplier(multiplier)})", fontWeight = FontWeight.Black, fontSize = 16.sp)
-            }
+                containerColor = GameColorGold,
+                contentColor = Color.Black,
+                modifier = Modifier.fillMaxWidth(),
+                height = 56.dp,
+            )
         }
     }
 }
@@ -2150,7 +2394,7 @@ private fun CrashRocketCanvas(multiplier: Double, progress: Float) {
 
             // Thruster exhaust flame
             drawCircle(
-                color = Color(0xFFFFD54F).copy(alpha = 0.7f),
+                color = GameColorGoldLight.copy(alpha = 0.8f),
                 radius = 8.dp.toPx() * thrusterFlicker,
                 center = Offset(headX - 18.dp.toPx(), headY + 12.dp.toPx()),
             )
@@ -2175,48 +2419,63 @@ private fun CrashRocketCanvas(multiplier: Double, progress: Float) {
 private fun HigherLowerGame(viewModel: GamesViewModel, state: GamesUiState) {
     val game = state.higherLowerState
     val busy = state.busyAction?.startsWith("higher") == true
+    val entryCost = state.status?.config?.skillGames?.higherLowerEntryCost ?: 10
 
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         if (game == null || game.state != "playing") {
-            state.higherLowerResult?.let {
+            state.higherLowerResult?.let { result ->
                 ResultPanel(
-                    title = if (it.correct) "Correct!" else "Wrong!",
-                    body = "Streak: ${it.streak} · Reward: ${BELI_SYMBOL}${it.reward}",
-                    positive = it.correct,
+                    title = if (result.correct) "Correct!" else "Game Over!",
+                    body = "Streak: ${result.streak} 🔥 · Reward: $BELI_SYMBOL${result.reward}",
+                    positive = result.correct,
                 )
-                OutlinedButton(
-                    onClick = viewModel::resetHigherLower,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .bouncyClick(onClick = viewModel::resetHigherLower),
-                    shape = RoundedCornerShape(999.dp),
-                ) {
-                    Text("New Higher/Lower Round", color = AppColors.text, fontWeight = FontWeight.Bold)
+
+                // Show the final duel comparison if game finished
+                if (game != null) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        AnimeScoreCard(game.current, score = game.current.score, isRevealed = true, modifier = Modifier.weight(1f))
+                        AnimeScoreCard(game.next, score = game.next.score, isRevealed = true, modifier = Modifier.weight(1f))
+                    }
                 }
+
+                ArcadeOutlinedButton(
+                    text = "New Higher/Lower Round",
+                    onClick = viewModel::resetHigherLower,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
-            Button(
+            ArcadeButton(
+                text = "Start Duel ($BELI_SYMBOL$entryCost)",
                 onClick = viewModel::startHigherLower,
                 enabled = !busy,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(54.dp)
-                    .bouncyClick(enabled = !busy) { viewModel.startHigherLower() },
-                shape = RoundedCornerShape(999.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = AppColors.accent, contentColor = AppColors.onAccent),
-            ) {
-                Text(
-                    "Start Duel (${BELI_SYMBOL}${state.status?.config?.skillGames?.higherLowerEntryCost ?: 10})",
-                    fontWeight = FontWeight.Black,
-                    fontSize = 15.sp,
-                )
-            }
+                containerColor = AppColors.accent,
+                contentColor = AppColors.onAccent,
+                modifier = Modifier.fillMaxWidth(),
+                height = 54.dp,
+            )
         } else {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 AnimeScoreCard(game.current, score = game.current.score, isRevealed = true, modifier = Modifier.weight(1f))
+
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(AppColors.surfaceVariant)
+                        .border(1.dp, AppColors.border, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("VS", color = AppColors.accent, fontWeight = FontWeight.Black, fontSize = 12.sp)
+                }
+
                 AnimeScoreCard(
                     game.next,
                     score = game.next.score,
-                    isRevealed = state.higherLowerResult?.correct == false,
+                    isRevealed = false,
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -2232,35 +2491,29 @@ private fun HigherLowerGame(viewModel: GamesViewModel, state: GamesUiState) {
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 IosInfoChip("Streak", "${game.streak} 🔥", AppColors.accent, Modifier.weight(1f))
-                IosInfoChip("Entry", "${BELI_SYMBOL}${state.status?.config?.skillGames?.higherLowerEntryCost ?: 10}", AppColors.text, Modifier.weight(1f))
-                IosInfoChip("Reward", "Scales", GameColorEmerald, Modifier.weight(1f))
+                IosInfoChip("Entry", "$BELI_SYMBOL$entryCost", AppColors.text, Modifier.weight(1f))
+                IosInfoChip("Reward", "Progressive", GameColorEmerald, Modifier.weight(1f))
             }
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button(
+                ArcadeButton(
+                    text = "Higher ▲",
                     onClick = { viewModel.answerHigherLower("higher") },
                     enabled = !busy,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(52.dp)
-                        .bouncyClick(enabled = !busy) { viewModel.answerHigherLower("higher") },
-                    shape = RoundedCornerShape(999.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = GameColorEmerald, contentColor = Color.Black),
-                ) {
-                    Text("Higher ▲", fontWeight = FontWeight.Black, fontSize = 15.sp)
-                }
-                Button(
+                    containerColor = GameColorEmerald,
+                    contentColor = Color.Black,
+                    modifier = Modifier.weight(1f),
+                    height = 52.dp,
+                )
+                ArcadeButton(
+                    text = "Lower ▼",
                     onClick = { viewModel.answerHigherLower("lower") },
                     enabled = !busy,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(52.dp)
-                        .bouncyClick(enabled = !busy) { viewModel.answerHigherLower("lower") },
-                    shape = RoundedCornerShape(999.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = GameColorCoral, contentColor = Color.White),
-                ) {
-                    Text("Lower ▼", fontWeight = FontWeight.Black, fontSize = 15.sp)
-                }
+                    containerColor = GameColorCoral,
+                    contentColor = Color.White,
+                    modifier = Modifier.weight(1f),
+                    height = 52.dp,
+                )
             }
         }
     }
@@ -2317,12 +2570,13 @@ private fun AnimeGuessGame(viewModel: GamesViewModel, state: GamesUiState) {
     val busy = state.busyAction?.startsWith("guess") == true
     var typedAnswer by remember(game?.gameId) { mutableStateOf("") }
     var mode by remember { mutableStateOf("blur") }
-    var guessSecondsLeft by remember(game?.gameId) { mutableStateOf(6) }
+    var guessSecondsLeft by remember(game?.gameId) { mutableStateOf(10) }
+    val entryCost = state.status?.config?.skillGames?.animeGuessEntryCost ?: 12
 
     LaunchedEffect(game?.gameId, game?.state) {
         val activeGame = game ?: return@LaunchedEffect
         if (activeGame.state != "playing") return@LaunchedEffect
-        guessSecondsLeft = 6
+        guessSecondsLeft = 10
         while (guessSecondsLeft > 0 && activeGame.state == "playing") {
             delay(1000)
             guessSecondsLeft -= 1
@@ -2336,47 +2590,55 @@ private fun AnimeGuessGame(viewModel: GamesViewModel, state: GamesUiState) {
         if (game == null || game.state != "playing") {
             result?.let {
                 ResultPanel(
-                    title = if (it.correct) "Correct!" else "Revealed!",
-                    body = "${it.answer.title} · Reward: ${BELI_SYMBOL}${it.reward}",
+                    title = if (it.correct) "Correct!" else "Round Over!",
+                    body = "${it.answer.title} · Reward: $BELI_SYMBOL${it.reward}",
                     positive = it.correct,
                 )
-                OutlinedButton(
-                    onClick = viewModel::resetAnimeGuess,
+
+                // High-res reveal poster
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .bouncyClick(onClick = viewModel::resetAnimeGuess),
-                    shape = RoundedCornerShape(999.dp),
+                        .height(260.dp)
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(AppColors.surface)
+                        .border(1.dp, AppColors.border, RoundedCornerShape(22.dp)),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Text("New Guess Round", color = AppColors.text, fontWeight = FontWeight.Bold)
+                    AsyncImage(
+                        model = it.answer.imageUrl,
+                        contentDescription = it.answer.title,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
                 }
+
+                ArcadeOutlinedButton(
+                    text = "New Guess Round",
+                    onClick = viewModel::resetAnimeGuess,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("blur", "pixel").forEach { item ->
                     ChoiceButton(item.replaceFirstChar { it.uppercase() }, mode == item, Modifier.weight(1f)) { mode = item }
                 }
             }
-            Button(
+            ArcadeButton(
+                text = "Start Guess ($BELI_SYMBOL$entryCost)",
                 onClick = { viewModel.startAnimeGuess(mode) },
                 enabled = !busy,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp)
-                    .bouncyClick(enabled = !busy) { viewModel.startAnimeGuess(mode) },
-                shape = RoundedCornerShape(999.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = GameColorCyan, contentColor = Color.Black),
-            ) {
-                Text(
-                    "Start Guess (${BELI_SYMBOL}${state.status?.config?.skillGames?.animeGuessEntryCost ?: 12})",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 15.sp,
-                )
-            }
+                containerColor = GameColorCyan,
+                contentColor = Color.Black,
+                modifier = Modifier.fillMaxWidth(),
+                height = 54.dp,
+            )
         } else {
             // Live Countdown Bar
-            val timerProgress = (guessSecondsLeft / 6f).coerceIn(0f, 1f)
+            val timerProgress = (guessSecondsLeft / 10f).coerceIn(0f, 1f)
             val timerColor = when {
-                guessSecondsLeft > 3 -> AppColors.accent
-                guessSecondsLeft > 1 -> GameColorGold
+                guessSecondsLeft > 5 -> AppColors.accent
+                guessSecondsLeft > 2 -> GameColorGold
                 else -> GameColorCoral
             }
 
@@ -2413,7 +2675,7 @@ private fun AnimeGuessGame(viewModel: GamesViewModel, state: GamesUiState) {
                 }
             }
 
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(
                     value = typedAnswer,
                     onValueChange = { typedAnswer = it },
@@ -2430,44 +2692,59 @@ private fun AnimeGuessGame(viewModel: GamesViewModel, state: GamesUiState) {
                         unfocusedTextColor = AppColors.text,
                     ),
                 )
-                Button(
+                ArcadeButton(
+                    text = "Hint (${game.hints.size}/2)",
                     onClick = { viewModel.revealGuessHint() },
                     enabled = !busy && guessSecondsLeft > 0 && game.hints.size < 2,
-                    modifier = Modifier.bouncyClick(enabled = !busy && guessSecondsLeft > 0 && game.hints.size < 2) {
-                        viewModel.revealGuessHint()
-                    },
-                    shape = RoundedCornerShape(999.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = GameColorCyan, contentColor = Color.Black),
-                ) { Text("Hint") }
+                    containerColor = GameColorCyan,
+                    contentColor = Color.Black,
+                    height = 48.dp,
+                )
             }
 
-            Button(
-                onClick = { viewModel.answerAnimeGuess(typedAnswer) },
-                enabled = !busy && guessSecondsLeft > 0 && typedAnswer.isNotBlank(),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(50.dp)
-                    .bouncyClick(enabled = !busy && guessSecondsLeft > 0 && typedAnswer.isNotBlank()) {
-                        viewModel.answerAnimeGuess(typedAnswer)
-                    },
-                shape = RoundedCornerShape(999.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = AppColors.accent, contentColor = AppColors.onAccent),
-            ) { Text("Submit Guess", fontWeight = FontWeight.Bold) }
+            if (typedAnswer.isNotBlank()) {
+                ArcadeButton(
+                    text = "Submit Guess",
+                    onClick = { viewModel.answerAnimeGuess(typedAnswer) },
+                    enabled = !busy && guessSecondsLeft > 0,
+                    containerColor = AppColors.accent,
+                    contentColor = AppColors.onAccent,
+                    modifier = Modifier.fillMaxWidth(),
+                    height = 50.dp,
+                )
+            }
 
             Text("Or choose one below:", color = AppColors.textMuted, fontSize = 12.sp)
 
-            game.choices.forEach { choice ->
-                OutlinedButton(
-                    onClick = { viewModel.answerAnimeGuess(animeId = choice.animeId) },
-                    enabled = !busy && guessSecondsLeft > 0,
+            game.choices.forEachIndexed { index, choice ->
+                Surface(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
                         .bouncyClick(enabled = !busy && guessSecondsLeft > 0) {
                             viewModel.answerAnimeGuess(animeId = choice.animeId)
                         },
-                    shape = RoundedCornerShape(999.dp),
+                    color = AppColors.surface,
+                    shape = RoundedCornerShape(16.dp),
                 ) {
-                    Text(choice.title, color = AppColors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Row(
+                        modifier = Modifier
+                            .border(1.dp, AppColors.border, RoundedCornerShape(16.dp))
+                            .padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(26.dp)
+                                .clip(CircleShape)
+                                .background(AppColors.surfaceVariant),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(('A' + index).toString(), color = AppColors.accent, fontWeight = FontWeight.Black, fontSize = 12.sp)
+                        }
+                        Text(choice.title, color = AppColors.text, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 }
             }
         }
@@ -2549,6 +2826,7 @@ private fun TriviaGame(viewModel: GamesViewModel, state: GamesUiState) {
     val game = state.triviaState
     val result = state.triviaResult
     val busy = state.busyAction?.startsWith("trivia") == true
+    val entryCost = state.status?.config?.skillGames?.triviaEntryCost ?: 8
 
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         if (game == null || game.state != "playing") {
@@ -2558,32 +2836,21 @@ private fun TriviaGame(viewModel: GamesViewModel, state: GamesUiState) {
                     body = it.explanation,
                     positive = it.correct,
                 )
-                OutlinedButton(
+                ArcadeOutlinedButton(
+                    text = "New Trivia Round",
                     onClick = viewModel::resetTrivia,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .bouncyClick(onClick = viewModel::resetTrivia),
-                    shape = RoundedCornerShape(999.dp),
-                ) {
-                    Text("New Trivia Round", color = AppColors.text, fontWeight = FontWeight.Bold)
-                }
-            }
-            Button(
-                onClick = viewModel::startTrivia,
-                enabled = !busy,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp)
-                    .bouncyClick(enabled = !busy) { viewModel.startTrivia() },
-                shape = RoundedCornerShape(999.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = GameColorEmerald, contentColor = Color.Black),
-            ) {
-                Text(
-                    "Start Trivia (${BELI_SYMBOL}${state.status?.config?.skillGames?.triviaEntryCost ?: 8})",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 15.sp,
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
+            ArcadeButton(
+                text = "Start Trivia ($BELI_SYMBOL$entryCost)",
+                onClick = viewModel::startTrivia,
+                enabled = !busy,
+                containerColor = GameColorEmerald,
+                contentColor = Color.Black,
+                modifier = Modifier.fillMaxWidth(),
+                height = 54.dp,
+            )
         } else {
             Surface(
                 color = AppColors.surface.copy(alpha = 0.85f),
@@ -2668,6 +2935,211 @@ private fun TriviaGame(viewModel: GamesViewModel, state: GamesUiState) {
     }
 }
 
+// ── Retro AI Sensei Companion Modal ──────────────────────────────────────────
+
+@Composable
+private fun RetroAiSenseiModal(
+    viewModel: GamesViewModel,
+    state: GamesUiState,
+    onDismiss: () -> Unit,
+) {
+    var promptInput by remember { mutableStateOf("") }
+    val listState = rememberLazyListState()
+
+    LaunchedEffect(state.retroAiChat.size) {
+        if (state.retroAiChat.isNotEmpty()) {
+            listState.animateScrollToItem(state.retroAiChat.size - 1)
+        }
+    }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(520.dp)
+                .clip(RoundedCornerShape(28.dp)),
+            color = AppColors.surface,
+            shape = RoundedCornerShape(28.dp),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .border(1.5.dp, GameColorViolet.copy(alpha = 0.4f), RoundedCornerShape(28.dp))
+                    .padding(18.dp),
+            ) {
+                // Header
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("👾", fontSize = 24.sp)
+                        Column {
+                            Text("Arcade Sensei AI", color = AppColors.text, fontWeight = FontWeight.Black, fontSize = 16.sp)
+                            Text("Your retro gaming assistant", color = AppColors.textMuted, fontSize = 11.sp)
+                        }
+                    }
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Default.Close, "Close", tint = AppColors.textMuted)
+                    }
+                }
+
+                Spacer(Modifier.height(10.dp))
+
+                // Chat message stream
+                if (state.retroAiChat.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.padding(16.dp),
+                        ) {
+                            Text("🕹️", fontSize = 36.sp)
+                            Text(
+                                "Ask Sensei anything!",
+                                color = AppColors.text,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 15.sp,
+                            )
+                            Text(
+                                "Get tips on Anime Higher/Lower, trivia hints, or anime trivia lore.",
+                                color = AppColors.textMuted,
+                                fontSize = 12.sp,
+                                textAlign = TextAlign.Center,
+                            )
+
+                            Spacer(Modifier.height(8.dp))
+
+                            // Quick suggestion chips
+                            listOf(
+                                "Give me a tip for Crash Rocket",
+                                "How do I win Higher / Lower?",
+                                "Recommend me a retro anime",
+                            ).forEach { chip ->
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(AppColors.surfaceVariant)
+                                        .border(1.dp, AppColors.border, RoundedCornerShape(999.dp))
+                                        .bouncyClick {
+                                            viewModel.sendRetroAiMessage(chip)
+                                        }
+                                        .padding(horizontal = 14.dp, vertical = 7.dp),
+                                ) {
+                                    Text(chip, color = AppColors.text, fontSize = 12.sp)
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        items(state.retroAiChat) { msg ->
+                            val isUser = msg.isUser
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = if (isUser) Arrangement.End else Arrangement.Start,
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .widthIn(max = 280.dp)
+                                        .clip(
+                                            RoundedCornerShape(
+                                                topStart = 16.dp,
+                                                topEnd = 16.dp,
+                                                bottomStart = if (isUser) 16.dp else 4.dp,
+                                                bottomEnd = if (isUser) 4.dp else 16.dp,
+                                            )
+                                        )
+                                        .background(if (isUser) AppColors.accent else AppColors.surfaceVariant)
+                                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                                ) {
+                                    Text(
+                                        text = msg.body,
+                                        color = if (isUser) AppColors.onAccent else AppColors.text,
+                                        fontSize = 13.sp,
+                                    )
+                                }
+                            }
+                        }
+                        if (state.retroAiBusy) {
+                            item {
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(16.dp),
+                                        color = GameColorViolet,
+                                        strokeWidth = 2.dp,
+                                    )
+                                    Text("Sensei is thinking...", color = AppColors.textMuted, fontSize = 12.sp)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(10.dp))
+
+                // Input bar
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    OutlinedTextField(
+                        value = promptInput,
+                        onValueChange = { promptInput = it },
+                        placeholder = { Text("Ask Sensei...", color = AppColors.textDim, fontSize = 13.sp) },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true,
+                        shape = RoundedCornerShape(999.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = AppColors.surfaceVariant,
+                            unfocusedContainerColor = AppColors.surfaceVariant.copy(alpha = 0.7f),
+                            focusedBorderColor = GameColorViolet,
+                            unfocusedBorderColor = AppColors.border,
+                            focusedTextColor = AppColors.text,
+                            unfocusedTextColor = AppColors.text,
+                        ),
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(46.dp)
+                            .clip(CircleShape)
+                            .background(GameColorViolet)
+                            .bouncyClick(enabled = promptInput.isNotBlank() && !state.retroAiBusy) {
+                                val text = promptInput
+                                promptInput = ""
+                                viewModel.sendRetroAiMessage(text)
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.Send,
+                            contentDescription = "Send",
+                            tint = Color.White,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
 // ── Shared UI Widgets ────────────────────────────────────────────────────────
 
 @Composable
@@ -2702,15 +3174,17 @@ private fun BetStepper(bet: Int, maxBet: Int, onChange: (Int) -> Unit) {
         // Quick Bet Chips
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             listOf(10, 25, 50, 100).forEach { value ->
-                OutlinedButton(
-                    onClick = { onChange(value.coerceAtMost(maxBet).coerceAtLeast(1)) },
-                    enabled = maxBet >= value,
+                Box(
                     modifier = Modifier
                         .weight(1f)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(AppColors.surface)
+                        .border(1.dp, AppColors.border, RoundedCornerShape(999.dp))
                         .bouncyClick(enabled = maxBet >= value) {
                             onChange(value.coerceAtMost(maxBet).coerceAtLeast(1))
-                        },
-                    shape = RoundedCornerShape(999.dp),
+                        }
+                        .padding(vertical = 8.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
                     Text("$BELI_SYMBOL$value", color = AppColors.text, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }

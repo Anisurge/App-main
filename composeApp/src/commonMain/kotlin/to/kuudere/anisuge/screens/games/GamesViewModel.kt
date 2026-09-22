@@ -223,7 +223,6 @@ class GamesViewModel(
                     )
                     if (ended) {
                         loadStatus(quiet = true)
-                        hideMinesAfterFlash(mines.gameId)
                     }
                 },
                 onFailure = { e -> fail(e.message) },
@@ -260,28 +259,12 @@ class GamesViewModel(
                         },
                     )
                     loadStatus(quiet = true)
-                    hideMinesAfterFlash(mines.gameId)
                 },
                 onFailure = { e -> fail(e.message) },
             )
         }
     }
 
-    /** Briefly show mine locations (minesweeper-style), then hide. */
-    private fun hideMinesAfterFlash(gameId: String) {
-        viewModelScope.launch {
-            delay(900)
-            val current = state.minesState
-            if (current?.gameId == gameId && current.flashMines) {
-                state = state.copy(
-                    minesState = current.copy(
-                        flashMines = false,
-                        mineTiles = emptySet(),
-                    ),
-                )
-            }
-        }
-    }
 
     fun startCrash(bet: Int) {
         state = state.copy(busyAction = "crash-start", crashState = null, crashResult = null, error = null)
@@ -358,12 +341,16 @@ class GamesViewModel(
         viewModelScope.launch {
             bffGamesService.answerHigherLower(game.gameId, answer).fold(
                 onSuccess = { result ->
+                    val actualScore = result.actual.filter { it.isDigit() }.toIntOrNull()
+                    val resolvedNext = (result.next ?: game.next).let { item ->
+                        if (actualScore != null) item.copy(score = actualScore) else item
+                    }
                     state = state.copy(
                         busyAction = null,
                         higherLowerResult = result,
                         higherLowerState = game.copy(
                             current = result.current,
-                            next = result.next ?: result.next ?: game.next,
+                            next = resolvedNext,
                             streak = result.streak,
                             state = result.state,
                         ),
