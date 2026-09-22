@@ -122,6 +122,7 @@ class HomeViewModel(
                         latestAired = homeData?.latestAired ?: emptyList(),
                         newOnSite = homeData?.newOnSite ?: emptyList(),
                         upcoming = homeData?.upcoming ?: emptyList(),
+                        trendingWeek = (homeData?.trending ?: emptyList()).ifEmpty { it.trendingWeek },
                     )
                 }
             } catch (e: Exception) {
