@@ -2,12 +2,24 @@ package com.r3ap3redit.anisurgex.screens.games
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateIntAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
@@ -15,9 +27,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -25,6 +39,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -36,6 +51,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
@@ -50,7 +66,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -62,24 +77,27 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
@@ -94,20 +112,94 @@ import com.r3ap3redit.anisurgex.data.models.BffAnimeGameItem
 import com.r3ap3redit.anisurgex.data.models.BffCoinFlipResponse
 import com.r3ap3redit.anisurgex.data.models.BffWheelSpinResponse
 import com.r3ap3redit.anisurgex.platform.PlatformBackHandler
+import com.r3ap3redit.anisurgex.platform.isDesktopPlatform
 import com.r3ap3redit.anisurgex.screens.settings.BELI_SYMBOL
 import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.ui.AppToastBand
 import com.r3ap3redit.anisurgex.ui.AppToastKind
+import kotlin.math.cos
 import kotlin.math.min
+import kotlin.math.sin
 
-// ── Theme-aware accent palette ─────────────────────────────────────────────────
-// Games uses the app theme's accent as primary, with computed complementary colors.
-private val IosNeonLime: Color get() = AppColors.accent
-private val IosIceBlue = Color(0xFF93C5FD)
-private val IosElectricViolet = Color(0xFFC084FC)
-private val IosEmerald = Color(0xFF34D399)
-private val IosCoralRed = Color(0xFFFB7185)
-private val IosAmberGold = Color(0xFFFBBF24)
+// ── Theme-Adaptive Semantic Colors ───────────────────────────────────────────
+// These adapt harmoniously based on whether dark or light theme is active.
+private val GameColorEmerald: Color get() = if (AppColors.isDark) Color(0xFF34D399) else Color(0xFF059669)
+private val GameColorCoral: Color get() = if (AppColors.isDark) Color(0xFFFB7185) else Color(0xFFE11D48)
+private val GameColorGold: Color get() = if (AppColors.isDark) Color(0xFFFBBF24) else Color(0xFFD97706)
+private val GameColorViolet: Color get() = if (AppColors.isDark) Color(0xFFC084FC) else Color(0xFF7C3AED)
+private val GameColorBlue: Color get() = if (AppColors.isDark) Color(0xFF60A5FA) else Color(0xFF2563EB)
+private val GameColorCyan: Color get() = if (AppColors.isDark) Color(0xFF38BDF8) else Color(0xFF0284C7)
+private val GameColorOrange: Color get() = if (AppColors.isDark) Color(0xFFFB923C) else Color(0xFFEA580C)
+
+// ── Tactile Interaction Modifiers ────────────────────────────────────────────
+
+@Composable
+private fun Modifier.bouncyClick(
+    enabled: Boolean = true,
+    pressedScale: Float = 0.94f,
+    hoverScale: Float = 1.025f,
+    onClick: () -> Unit,
+): Modifier {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val isHovered by interactionSource.collectIsHoveredAsState()
+    val scale by animateFloatAsState(
+        targetValue = when {
+            !enabled -> 1.0f
+            isPressed -> pressedScale
+            isHovered -> hoverScale
+            else -> 1.0f
+        },
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "bouncyScale",
+    )
+    return this
+        .graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+        }
+        .clickable(
+            interactionSource = interactionSource,
+            indication = null,
+            enabled = enabled,
+            onClick = onClick,
+        )
+}
+
+@Composable
+private fun rememberFloatingOffset(amplitude: Float = 5f, durationMillis: Int = 2200): Float {
+    val transition = rememberInfiniteTransition(label = "floating")
+    val offset by transition.animateFloat(
+        initialValue = -amplitude,
+        targetValue = amplitude,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "floatingOffset",
+    )
+    return offset
+}
+
+@Composable
+private fun rememberPulsingScale(minScale: Float = 0.96f, maxScale: Float = 1.04f, durationMillis: Int = 1200): Float {
+    val transition = rememberInfiniteTransition(label = "pulse")
+    val scale by transition.animateFloat(
+        initialValue = minScale,
+        targetValue = maxScale,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "pulseScale",
+    )
+    return scale
+}
+
+// ── Game Metadata ────────────────────────────────────────────────────────────
 
 private enum class GameCategory(val label: String) {
     Trending("Trending"),
@@ -120,16 +212,26 @@ private enum class GameKind(
     val title: String,
     val subtitle: String,
     val category: GameCategory,
-    val accent: Color,
     val iconEmoji: String,
 ) {
-    Wheel("Berry Wheel", "Daily free spin & prizes", GameCategory.Helper, IosAmberGold, "🎡"),
-    HigherLower("Higher / Lower", "Compare ratings & build streaks", GameCategory.PlayFun, IosNeonLime, "⚔️"),
-    Guess("Anime Guess", "Timed blur & pixel poster rounds", GameCategory.PlayFun, IosIceBlue, "🎨"),
-    Mines("Mines Sweeper", "Reveal safe gems & cash out", GameCategory.Helper, IosElectricViolet, "💣"),
-    Coin("Coin Flip", "Pick a side & wager Berries", GameCategory.Helper, IosCoralRed, "🪙"),
-    Crash("Crash Rocket", "Cash out before rocket breaks", GameCategory.Helper, Color(0xFFFF8A65), "🚀"),
-    Trivia("Anime Trivia", "Test knowledge for rewards", GameCategory.PlayFun, IosEmerald, "🧠"),
+    Wheel("Berry Wheel", "Daily free spin & prizes", GameCategory.Helper, "🎡"),
+    HigherLower("Higher / Lower", "Compare ratings & build streaks", GameCategory.PlayFun, "⚔️"),
+    Guess("Anime Guess", "Timed blur & pixel poster rounds", GameCategory.PlayFun, "🎨"),
+    Mines("Mines Sweeper", "Reveal safe gems & cash out", GameCategory.Helper, "💣"),
+    Coin("Coin Flip", "Pick a side & wager Berries", GameCategory.Helper, "🪙"),
+    Crash("Crash Rocket", "Cash out before rocket breaks", GameCategory.Helper, "🚀"),
+    Trivia("Anime Trivia", "Test knowledge for rewards", GameCategory.PlayFun, "🧠");
+
+    val accent: Color
+        get() = when (this) {
+            Wheel -> GameColorGold
+            HigherLower -> AppColors.accent
+            Guess -> GameColorCyan
+            Mines -> GameColorViolet
+            Coin -> GameColorCoral
+            Crash -> GameColorOrange
+            Trivia -> GameColorEmerald
+        }
 }
 
 private val visibleGames = listOf(
@@ -144,16 +246,17 @@ private val visibleGames = listOf(
 
 private data class WheelSegmentUi(val label: String, val prize: Int, val color: Color)
 
-private val fallbackWheelSegments = listOf(
-    WheelSegmentUi("Try Again", 0, Color(0xFFFF3B5C)),
-    WheelSegmentUi("฿1", 1, Color(0xFF3B82F6)),
-    WheelSegmentUi("฿3", 3, Color(0xFF10B981)),
-    WheelSegmentUi("฿5", 5, Color(0xFFF59E0B)),
-    WheelSegmentUi("฿10", 10, Color(0xFF8B5CF6)),
-    WheelSegmentUi("฿25", 25, Color(0xFF06B6D4)),
-    WheelSegmentUi("฿50", 50, Color(0xFFEF4444)),
-    WheelSegmentUi("JACKPOT", 100, Color(0xFFEC4899)),
-)
+private val fallbackWheelSegments: List<WheelSegmentUi>
+    get() = listOf(
+        WheelSegmentUi("Try Again", 0, GameColorCoral),
+        WheelSegmentUi("฿1", 1, GameColorBlue),
+        WheelSegmentUi("฿3", 3, GameColorEmerald),
+        WheelSegmentUi("฿5", 5, GameColorGold),
+        WheelSegmentUi("฿10", 10, GameColorViolet),
+        WheelSegmentUi("฿25", 25, GameColorCyan),
+        WheelSegmentUi("฿50", 50, GameColorOrange),
+        WheelSegmentUi("JACKPOT", 100, AppColors.accent),
+    )
 
 /** Normalize angle into [0, 360). */
 private fun Float.norm360(): Float {
@@ -162,10 +265,6 @@ private fun Float.norm360(): Float {
     return v
 }
 
-/**
- * Absolute wheel rotation (mod 360) that puts [segmentIndex] under the fixed top pointer.
- * Segments are drawn from -90° (top) clockwise; pointer is fixed at top.
- */
 private fun wheelLandingMod(segmentIndex: Int, segmentCount: Int): Float {
     if (segmentCount <= 0) return 0f
     val sweep = 360f / segmentCount
@@ -173,10 +272,6 @@ private fun wheelLandingMod(segmentIndex: Int, segmentCount: Int): Float {
     return (360f - midFromTop).norm360()
 }
 
-/**
- * Resolve the segment the BFF actually awarded. Prefer prizeLabel (server always returns
- * the chosen segment label even when prize amount is daily-capped).
- */
 private fun resolveWheelSegmentIndex(
     segments: List<WheelSegmentUi>,
     result: BffWheelSpinResponse,
@@ -189,7 +284,6 @@ private fun resolveWheelSegmentIndex(
             it.label.contains(label, ignoreCase = true) || label.contains(it.label, ignoreCase = true)
         }
         if (byContains >= 0) return byContains
-        // "1 Berry" ↔ prize 1, "Jackpot" ↔ 100, etc.
         val byPrizeFromLabel = when {
             label.contains("jackpot", ignoreCase = true) -> segments.indexOfFirst { it.prize == 100 }
             else -> {
@@ -203,13 +297,14 @@ private fun resolveWheelSegmentIndex(
     return byPrize.takeIf { it >= 0 } ?: 0
 }
 
-/** Advance [current] forward by at least [extraSpins] full turns so final mod 360 == [targetMod]. */
 private fun advanceToLanding(current: Float, targetMod: Float, extraSpins: Int = 3): Float {
     val curMod = current.norm360()
     var delta = (targetMod - curMod).norm360()
-    if (delta < 40f) delta += 360f // avoid a tiny snap that looks wrong
+    if (delta < 40f) delta += 360f
     return current + delta + extraSpins * 360f
 }
+
+// ── Root Games Screen ────────────────────────────────────────────────────────
 
 @Composable
 fun GamesScreen(
@@ -220,7 +315,7 @@ fun GamesScreen(
 ) {
     val state = viewModel.state
     var selectedGame by remember { mutableStateOf<GameKind?>(null) }
-    // Re-load when opening Games — VM is long-lived and may have failed before session was ready.
+
     LaunchedEffect(Unit) {
         viewModel.ensureLoaded()
     }
@@ -234,7 +329,7 @@ fun GamesScreen(
             .background(AppColors.backgroundGradient),
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            // ─── Clean iOS Header ──────────────────────────────────────────
+            // ─── Header ─────────────────────────────────────────────────────
             IosGamesHeader(
                 state = state,
                 selectedGame = selectedGame,
@@ -243,10 +338,9 @@ fun GamesScreen(
                 },
                 onRefresh = { viewModel.loadStatus() },
                 onBuyBerries = onBuyBerries,
-                onExit = onExit,
             )
 
-            // ─── Banners ───────────────────────────────────────────────────
+            // ─── Toasts & Error Banners ─────────────────────────────────────
             state.error?.let { error ->
                 AppToastBand(
                     message = error,
@@ -261,24 +355,24 @@ fun GamesScreen(
                 )
             }
 
-            // ─── Loading state ─────────────────────────────────────────────
-            if (state.loading && state.status == null) {
+            // ─── Loading state (only while actively loading and without cached status) ──
+            if (state.loading && state.status == null && state.isSignedIn) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(color = AppColors.accent, strokeWidth = 2.5.dp)
                 }
                 return@Column
             }
 
-            // ─── Content with animated transition ──────────────────────────
+            // ─── Main Content with Fluid Navigation ────────────────────────
             AnimatedContent(
                 targetState = selectedGame,
                 label = "games-nav",
                 transitionSpec = {
                     if (targetState != null) {
-                        (fadeIn(tween(220)) + slideInHorizontally(tween(280)) { it / 4 })
+                        (fadeIn(tween(240, easing = FastOutSlowInEasing)) + slideInHorizontally(tween(300, easing = FastOutSlowInEasing)) { it / 4 })
                             .togetherWith(fadeOut(tween(180)))
                     } else {
-                        (fadeIn(tween(220)) + slideInHorizontally(tween(280)) { -it / 4 })
+                        (fadeIn(tween(240, easing = FastOutSlowInEasing)) + slideInHorizontally(tween(300, easing = FastOutSlowInEasing)) { -it / 4 })
                             .togetherWith(fadeOut(tween(180)))
                     }
                 },
@@ -301,6 +395,8 @@ fun GamesScreen(
     }
 }
 
+// ── Header Bar ───────────────────────────────────────────────────────────────
+
 @Composable
 private fun IosGamesHeader(
     state: GamesUiState,
@@ -308,7 +404,6 @@ private fun IosGamesHeader(
     onBack: () -> Unit,
     onRefresh: () -> Unit,
     onBuyBerries: () -> Unit,
-    onExit: () -> Unit = {},
 ) {
     Row(
         modifier = Modifier
@@ -318,14 +413,19 @@ private fun IosGamesHeader(
                 start = 16.dp,
                 top = 12.dp,
                 bottom = 12.dp,
-                end = if (com.r3ap3redit.anisurgex.platform.isDesktopPlatform) 110.dp else 16.dp,
+                end = if (isDesktopPlatform) 110.dp else 16.dp,
             ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Back button — clean circle
-        IconButton(
-            onClick = onBack,
-            modifier = Modifier.size(36.dp),
+        // Tactile circular back button
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(CircleShape)
+                .background(AppColors.surfaceVariant.copy(alpha = 0.85f))
+                .border(1.dp, AppColors.border, CircleShape)
+                .bouncyClick(onClick = onBack),
+            contentAlignment = Alignment.Center,
         ) {
             Icon(
                 Icons.AutoMirrored.Filled.ArrowBack, "Back",
@@ -334,11 +434,17 @@ private fun IosGamesHeader(
             )
         }
 
-        // Centered title
-        Column(
-            modifier = Modifier.weight(1f),
-            horizontalAlignment = Alignment.CenterHorizontally,
+        // Title with category icon
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
         ) {
+            if (selectedGame != null) {
+                Text(selectedGame.iconEmoji, fontSize = 18.sp, modifier = Modifier.padding(end = 6.dp))
+            }
             Text(
                 text = selectedGame?.title ?: "Arcade",
                 color = AppColors.text,
@@ -349,36 +455,58 @@ private fun IosGamesHeader(
             )
         }
 
-        // Right side: balance + refresh
+        // Balance Pill + Refresh
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            // Balance pill
+            // Tactile Berry Balance Pill
             Row(
                 modifier = Modifier
                     .clip(RoundedCornerShape(20.dp))
                     .background(AppColors.surfaceVariant)
-                    .clickable(onClick = onBuyBerries)
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                    .border(1.dp, AppColors.border, RoundedCornerShape(20.dp))
+                    .bouncyClick(onClick = onBuyBerries)
+                    .padding(horizontal = 12.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
             ) {
-                Text(BELI_SYMBOL, color = AppColors.accent, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                Text(formatBerries(state.status?.coins ?: 0), color = AppColors.text, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                Text(BELI_SYMBOL, color = AppColors.accent, fontWeight = FontWeight.Black, fontSize = 14.sp)
+                Text(
+                    formatBerries(state.status?.coins ?: 0),
+                    color = AppColors.text,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp,
+                )
             }
 
             if (selectedGame == null) {
-                IconButton(
-                    onClick = onRefresh,
-                    modifier = Modifier.size(36.dp),
+                val refreshRotation = remember { Animatable(0f) }
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .background(AppColors.surfaceVariant.copy(alpha = 0.85f))
+                        .border(1.dp, AppColors.border, CircleShape)
+                        .bouncyClick {
+                            onRefresh()
+                        },
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Icon(Icons.Default.Refresh, "Refresh", tint = AppColors.textMuted, modifier = Modifier.size(18.dp))
+                    Icon(
+                        Icons.Default.Refresh, "Refresh",
+                        tint = AppColors.textMuted,
+                        modifier = Modifier
+                            .size(18.dp)
+                            .rotate(refreshRotation.value),
+                    )
                 }
             }
         }
     }
 }
+
+// ── Arcade Lobby ─────────────────────────────────────────────────────────────
 
 @Composable
 private fun IosGamesLobby(
@@ -404,9 +532,14 @@ private fun IosGamesLobby(
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
-        // Bento Featured Hero Card
+        // Sign-in nudge if guest
+        if (!state.isSignedIn && !state.loading) {
+            SignedOutBanner()
+        }
+
+        // Bento Hero Spotlight
         if (searchQuery.isBlank() && selectedCategory == null) {
             BentoHeroSpotlight(
                 canFreeWheel = state.status?.canFreeWheel == true,
@@ -421,46 +554,47 @@ private fun IosGamesLobby(
             onSelectCategory = { selectedCategory = if (selectedCategory == it) null else it },
         )
 
-        // iOS Search Field
+        // Search Bar
         IosSearchBar(
             query = searchQuery,
             onQueryChange = { searchQuery = it },
         )
 
-        // Discover section header
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = selectedCategory?.label ?: "Discover",
-                color = AppColors.text,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold,
-            )
-            Text(
-                text = "See all",
-                color = AppColors.accent,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Medium,
-            )
+        // Bento Asymmetric Grid
+        if (searchQuery.isBlank() && selectedCategory == null) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Featured Games",
+                    color = AppColors.text,
+                    fontSize = 19.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    text = "Fast Play",
+                    color = AppColors.accent,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+
+            BentoAsymmetricGameGrid(onSelect = onSelect)
         }
 
-        // Asymmetric Bento Game Cards Grid
-        BentoAsymmetricGameGrid(onSelect = onSelect)
-
-        // Stats
+        // Stats strip
         IosStatsStrip(state)
 
-        // Active Sessions
-        ActiveSessionsStrip(state)
+        // Active rounds
+        ActiveSessionsStrip(state, onSelect = onSelect)
 
         // All Games List
         Text(
-            text = "All Games",
+            text = selectedCategory?.let { "${it.label} Games" } ?: "All Arcade Games",
             color = AppColors.text,
-            fontSize = 20.sp,
+            fontSize = 19.sp,
             fontWeight = FontWeight.Bold,
         )
 
@@ -472,6 +606,52 @@ private fun IosGamesLobby(
         Spacer(Modifier.height(30.dp))
     }
 }
+
+// ── Signed-Out Banner ────────────────────────────────────────────────────────
+
+@Composable
+private fun SignedOutBanner() {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = AppColors.surfaceVariant.copy(alpha = 0.85f),
+        shape = RoundedCornerShape(22.dp),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .border(1.dp, AppColors.accent.copy(alpha = 0.35f), RoundedCornerShape(22.dp))
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(46.dp)
+                    .clip(CircleShape)
+                    .background(AppColors.accent.copy(alpha = 0.15f))
+                    .border(1.dp, AppColors.accent.copy(alpha = 0.4f), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("🕹️", fontSize = 22.sp)
+            }
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(
+                    "Play & Earn Berries",
+                    color = AppColors.text,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    "Sign in to your Anisurge account to spin the daily wheel, claim prizes, and keep high scores.",
+                    color = AppColors.textMuted,
+                    fontSize = 12.sp,
+                )
+            }
+        }
+    }
+}
+
+// ── Search Bar ───────────────────────────────────────────────────────────────
 
 @Composable
 private fun IosSearchBar(
@@ -503,6 +683,8 @@ private fun IosSearchBar(
         modifier = Modifier.fillMaxWidth(),
     )
 }
+
+// ── Category Pills ───────────────────────────────────────────────────────────
 
 @Composable
 private fun IosCategoryPills(
@@ -537,17 +719,29 @@ private fun CategoryPillChip(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
-    val bg = if (selected) AppColors.accent else AppColors.surface
-    val fg = if (selected) AppColors.onAccent else AppColors.text
-    val border = if (selected) AppColors.accent else AppColors.border
+    val bg by animateColorAsState(
+        targetValue = if (selected) AppColors.accent else AppColors.surface,
+        animationSpec = tween(180),
+        label = "pillBg",
+    )
+    val fg by animateColorAsState(
+        targetValue = if (selected) AppColors.onAccent else AppColors.text,
+        animationSpec = tween(180),
+        label = "pillFg",
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (selected) AppColors.accent else AppColors.border,
+        animationSpec = tween(180),
+        label = "pillBorder",
+    )
 
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(999.dp))
             .background(bg)
-            .border(1.dp, border, RoundedCornerShape(999.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 18.dp, vertical = 10.dp),
+            .border(1.dp, borderColor, RoundedCornerShape(999.dp))
+            .bouncyClick(onClick = onClick)
+            .padding(horizontal = 18.dp, vertical = 9.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -559,17 +753,24 @@ private fun CategoryPillChip(
     }
 }
 
+// ── Bento Hero Spotlight ─────────────────────────────────────────────────────
+
 @Composable
 private fun BentoHeroSpotlight(
     canFreeWheel: Boolean,
     onWheelClick: () -> Unit,
     onHigherLowerClick: () -> Unit,
 ) {
+    val floatingOffset = rememberFloatingOffset(amplitude = 6f)
+
     Surface(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(28.dp))
-            .clickable(onClick = if (canFreeWheel) onWheelClick else onHigherLowerClick),
+            .bouncyClick(
+                pressedScale = 0.97f,
+                onClick = if (canFreeWheel) onWheelClick else onHigherLowerClick,
+            ),
         color = AppColors.surface,
         shape = RoundedCornerShape(28.dp),
     ) {
@@ -577,15 +778,17 @@ private fun BentoHeroSpotlight(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(
-                    Brush.verticalGradient(
+                    Brush.radialGradient(
                         colors = listOf(
-                            AppColors.surfaceVariant,
+                            AppColors.accent.copy(alpha = 0.12f),
+                            AppColors.surfaceVariant.copy(alpha = 0.75f),
                             AppColors.surface,
                         ),
+                        radius = 800f,
                     ),
                 )
-                .border(1.dp, AppColors.border, RoundedCornerShape(28.dp))
-                .padding(20.dp),
+                .border(1.dp, AppColors.accent.copy(alpha = 0.25f), RoundedCornerShape(28.dp))
+                .padding(22.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -594,17 +797,36 @@ private fun BentoHeroSpotlight(
             ) {
                 Column(
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(if (canFreeWheel) GameColorEmerald else AppColors.accent),
+                        )
                         Text(
-                            if (canFreeWheel) "Berry Daily Wheel" else "Anime Higher / Lower",
+                            if (canFreeWheel) "FREE DAILY SPIN READY" else "DAILY SPOTLIGHT",
+                            color = AppColors.accent,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Black,
+                            letterSpacing = 0.5.sp,
+                        )
+                    }
+
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(
+                            if (canFreeWheel) "Berry Wheel of Fortune" else "Anime Higher / Lower",
                             color = AppColors.text,
-                            fontSize = 20.sp,
+                            fontSize = 21.sp,
                             fontWeight = FontWeight.Black,
                         )
                         Text(
-                            if (canFreeWheel) "Spin daily for free Berries & prize rewards" else "Compare anime ratings & build global streaks",
+                            if (canFreeWheel) "Spin daily for free Berries & rare prize rewards" else "Compare anime ratings & build global streaks",
                             color = AppColors.textMuted,
                             fontSize = 12.sp,
                             maxLines = 2,
@@ -639,21 +861,24 @@ private fun BentoHeroSpotlight(
 
                 Box(
                     modifier = Modifier
-                        .size(86.dp)
+                        .size(92.dp)
+                        .offset(y = floatingOffset.dp)
                         .clip(CircleShape)
                         .background(AppColors.accent.copy(alpha = 0.15f))
-                        .border(2.dp, AppColors.accent.copy(alpha = 0.5f), CircleShape),
+                        .border(2.dp, AppColors.accent.copy(alpha = 0.45f), CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         if (canFreeWheel) "🎡" else "⚔️",
-                        fontSize = 42.sp,
+                        fontSize = 44.sp,
                     )
                 }
             }
         }
     }
 }
+
+// ── Bento Asymmetric Game Grid ───────────────────────────────────────────────
 
 @Composable
 private fun BentoAsymmetricGameGrid(
@@ -663,19 +888,28 @@ private fun BentoAsymmetricGameGrid(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        // Tall Left Card (Higher / Lower - Neon Lime Bento Card)
+        // Tall Left Card (Higher / Lower - Accent Glass Bento Card)
         Surface(
             modifier = Modifier
                 .weight(1f)
                 .height(230.dp)
-                .clip(RoundedCornerShape(28.dp))
-                .clickable { onSelect(GameKind.HigherLower) },
-            color = IosNeonLime,
-            shape = RoundedCornerShape(28.dp),
+                .clip(RoundedCornerShape(26.dp))
+                .bouncyClick(pressedScale = 0.95f) { onSelect(GameKind.HigherLower) },
+            color = AppColors.surface,
+            shape = RoundedCornerShape(26.dp),
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                AppColors.accent.copy(alpha = 0.18f),
+                                AppColors.surfaceVariant,
+                            ),
+                        ),
+                    )
+                    .border(1.dp, AppColors.accent.copy(alpha = 0.35f), RoundedCornerShape(26.dp))
                     .padding(16.dp),
             ) {
                 Column(
@@ -685,29 +919,38 @@ private fun BentoAsymmetricGameGrid(
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(36.dp)
+                                .size(40.dp)
                                 .clip(CircleShape)
-                                .background(Color.Black.copy(alpha = 0.12f)),
+                                .background(AppColors.accent.copy(alpha = 0.25f)),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text("⚔️", fontSize = 18.sp)
+                            Text("⚔️", fontSize = 20.sp)
                         }
-                        Text("↗", color = Color.Black, fontSize = 22.sp, fontWeight = FontWeight.Black)
+                        Box(
+                            modifier = Modifier
+                                .size(28.dp)
+                                .clip(CircleShape)
+                                .background(AppColors.surfaceVariant),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text("↗", color = AppColors.accent, fontSize = 16.sp, fontWeight = FontWeight.Black)
+                        }
                     }
 
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(
                             "Higher / Lower",
-                            color = Color.Black,
+                            color = AppColors.text,
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Black,
                         )
                         Text(
-                            "Rating score duel",
-                            color = Color.Black.copy(alpha = 0.7f),
+                            "Rating score duel & win streaks",
+                            color = AppColors.textMuted,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Medium,
                         )
@@ -721,17 +964,30 @@ private fun BentoAsymmetricGameGrid(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            // Top Right Card (Anime Guess - Ice Blue Bento Card)
+            // Top Right Card (Anime Guess - Cyan Glass Bento Card)
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(109.dp)
-                    .clip(RoundedCornerShape(24.dp))
-                    .clickable { onSelect(GameKind.Guess) },
-                color = IosIceBlue,
-                shape = RoundedCornerShape(24.dp),
+                    .clip(RoundedCornerShape(22.dp))
+                    .bouncyClick(pressedScale = 0.95f) { onSelect(GameKind.Guess) },
+                color = AppColors.surface,
+                shape = RoundedCornerShape(22.dp),
             ) {
-                Box(modifier = Modifier.fillMaxSize().padding(14.dp)) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.horizontalGradient(
+                                colors = listOf(
+                                    GameColorCyan.copy(alpha = 0.16f),
+                                    AppColors.surfaceVariant,
+                                ),
+                            ),
+                        )
+                        .border(1.dp, GameColorCyan.copy(alpha = 0.35f), RoundedCornerShape(22.dp))
+                        .padding(14.dp),
+                ) {
                     Column(
                         modifier = Modifier.fillMaxSize(),
                         verticalArrangement = Arrangement.SpaceBetween,
@@ -739,29 +995,43 @@ private fun BentoAsymmetricGameGrid(
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text("🎨", fontSize = 16.sp)
-                            Text("↗", color = Color(0xFF0F172A), fontSize = 18.sp, fontWeight = FontWeight.Black)
+                            Text("🎨", fontSize = 18.sp)
+                            Text("↗", color = GameColorCyan, fontSize = 16.sp, fontWeight = FontWeight.Black)
                         }
                         Column {
-                            Text("Anime Guess", color = Color(0xFF0F172A), fontSize = 15.sp, fontWeight = FontWeight.Black)
-                            Text("Blur & Pixel rounds", color = Color(0xFF334155), fontSize = 10.sp)
+                            Text("Anime Guess", color = AppColors.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                            Text("Blur & Pixel rounds", color = AppColors.textMuted, fontSize = 11.sp)
                         }
                     }
                 }
             }
 
-            // Bottom Right Card (Mines Sweeper - Electric Violet Bento Card)
+            // Bottom Right Card (Mines Sweeper - Violet Glass Bento Card)
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(109.dp)
-                    .clip(RoundedCornerShape(24.dp))
-                    .clickable { onSelect(GameKind.Mines) },
-                color = IosElectricViolet,
-                shape = RoundedCornerShape(24.dp),
+                    .clip(RoundedCornerShape(22.dp))
+                    .bouncyClick(pressedScale = 0.95f) { onSelect(GameKind.Mines) },
+                color = AppColors.surface,
+                shape = RoundedCornerShape(22.dp),
             ) {
-                Box(modifier = Modifier.fillMaxSize().padding(14.dp)) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.horizontalGradient(
+                                colors = listOf(
+                                    GameColorViolet.copy(alpha = 0.16f),
+                                    AppColors.surfaceVariant,
+                                ),
+                            ),
+                        )
+                        .border(1.dp, GameColorViolet.copy(alpha = 0.35f), RoundedCornerShape(22.dp))
+                        .padding(14.dp),
+                ) {
                     Column(
                         modifier = Modifier.fillMaxSize(),
                         verticalArrangement = Arrangement.SpaceBetween,
@@ -769,13 +1039,14 @@ private fun BentoAsymmetricGameGrid(
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text("💣", fontSize = 16.sp)
-                            Text("↗", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Black)
+                            Text("💣", fontSize = 18.sp)
+                            Text("↗", color = GameColorViolet, fontSize = 16.sp, fontWeight = FontWeight.Black)
                         }
                         Column {
-                            Text("Mines Sweeper", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Black)
-                            Text("Reveal gems & cash out", color = Color.White.copy(alpha = 0.8f), fontSize = 10.sp)
+                            Text("Mines Sweeper", color = AppColors.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                            Text("Reveal gems & cash out", color = AppColors.textMuted, fontSize = 11.sp)
                         }
                     }
                 }
@@ -784,6 +1055,8 @@ private fun BentoAsymmetricGameGrid(
     }
 }
 
+// ── Stats Strip ──────────────────────────────────────────────────────────────
+
 @Composable
 private fun IosStatsStrip(state: GamesUiState) {
     val status = state.status
@@ -791,9 +1064,9 @@ private fun IosStatsStrip(state: GamesUiState) {
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        IosStatWidget("Earned", "${BELI_SYMBOL}${formatBerries(status?.totalEarned ?: 0)}", "📈", Color(0xFF4ADE80), Modifier.weight(1f))
-        IosStatWidget("Lost", "${BELI_SYMBOL}${formatBerries(status?.totalLost ?: 0)}", "📉", Color(0xFFF87171), Modifier.weight(1f))
-        IosStatWidget("Best Streak", "${status?.bestStreak ?: 0}", "🔥", IosAmberGold, Modifier.weight(1f))
+        IosStatWidget("Earned", "${BELI_SYMBOL}${formatBerries(status?.totalEarned ?: 0)}", "📈", GameColorEmerald, Modifier.weight(1f))
+        IosStatWidget("Lost", "${BELI_SYMBOL}${formatBerries(status?.totalLost ?: 0)}", "📉", GameColorCoral, Modifier.weight(1f))
+        IosStatWidget("Best Streak", "${status?.bestStreak ?: 0}", "🔥", GameColorGold, Modifier.weight(1f))
     }
 }
 
@@ -826,47 +1099,67 @@ private fun IosStatWidget(label: String, value: String, emoji: String, accentCol
     }
 }
 
+// ── Active Sessions Strip ────────────────────────────────────────────────────
+
 @Composable
-private fun ActiveSessionsStrip(state: GamesUiState) {
+private fun ActiveSessionsStrip(state: GamesUiState, onSelect: (GameKind) -> Unit) {
     val active = state.status?.activeSessions.orEmpty()
     if (active.isEmpty()) return
 
+    val pulseAlpha = rememberPulsingScale(minScale = 0.7f, maxScale = 1.0f, durationMillis = 900)
+
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .bouncyClick {
+                val firstType = active.firstOrNull()?.gameType
+                when (firstType) {
+                    "mines" -> onSelect(GameKind.Mines)
+                    "crash" -> onSelect(GameKind.Crash)
+                    "higher-lower" -> onSelect(GameKind.HigherLower)
+                    "guess" -> onSelect(GameKind.Guess)
+                    "trivia" -> onSelect(GameKind.Trivia)
+                    else -> {}
+                }
+            },
         color = AppColors.surface.copy(alpha = 0.9f),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(20.dp),
     ) {
         Row(
             modifier = Modifier
-                .border(1.dp, AppColors.accent.copy(alpha = 0.4f), RoundedCornerShape(18.dp))
-                .padding(14.dp),
+                .border(1.5.dp, AppColors.accent.copy(alpha = 0.6f), RoundedCornerShape(20.dp))
+                .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Column {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(
                     "${active.size} active round${if (active.size == 1) "" else "s"} in progress",
                     color = AppColors.text,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp,
+                    fontSize = 15.sp,
                 )
                 Text(
-                    "Resume your round to cash out Berries",
+                    "Tap to resume your round and cash out Berries",
                     color = AppColors.textMuted,
                     fontSize = 12.sp,
                 )
             }
             Box(
                 modifier = Modifier
+                    .graphicsLayer { alpha = pulseAlpha }
                     .clip(RoundedCornerShape(999.dp))
                     .background(AppColors.accent)
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                    .padding(horizontal = 14.dp, vertical = 7.dp),
             ) {
-                Text("Active", color = AppColors.onAccent, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                Text("Resume", color = AppColors.onAccent, fontWeight = FontWeight.Black, fontSize = 12.sp)
             }
         }
     }
 }
+
+// ── All Games List ───────────────────────────────────────────────────────────
 
 @Composable
 private fun IosListGameRows(
@@ -879,7 +1172,7 @@ private fun IosListGameRows(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(20.dp))
-                    .clickable { onSelect(game) },
+                    .bouncyClick(pressedScale = 0.96f) { onSelect(game) },
                 color = AppColors.surface.copy(alpha = 0.85f),
                 shape = RoundedCornerShape(20.dp),
             ) {
@@ -889,38 +1182,47 @@ private fun IosListGameRows(
                         .border(1.dp, AppColors.border, RoundedCornerShape(20.dp))
                         .padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(42.dp)
+                            .size(46.dp)
                             .clip(CircleShape)
-                            .background(game.accent.copy(alpha = 0.2f)),
+                            .background(game.accent.copy(alpha = 0.18f))
+                            .border(1.dp, game.accent.copy(alpha = 0.4f), CircleShape),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(game.iconEmoji, fontSize = 20.sp)
+                        Text(game.iconEmoji, fontSize = 22.sp)
                     }
 
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(game.title, color = AppColors.text, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                        Text(game.subtitle, color = AppColors.textMuted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            game.subtitle,
+                            color = AppColors.textMuted,
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
 
-                    Button(
-                        onClick = { onSelect(game) },
-                        shape = RoundedCornerShape(999.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = AppColors.surfaceVariant,
-                            contentColor = AppColors.text,
-                        ),
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(AppColors.surfaceVariant)
+                            .border(1.dp, AppColors.border, RoundedCornerShape(999.dp))
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Text("Play", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Text("Play", color = AppColors.text, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     }
                 }
             }
         }
     }
 }
+
+// ── Game Detail Container ────────────────────────────────────────────────────
 
 @Composable
 private fun IosGameDetailWrapper(
@@ -947,7 +1249,7 @@ private fun IosGameDetailWrapper(
     }
 }
 
-// ── Clean iOS Glass Info Chip Helper for Subgame Round Headers ──────────────
+// ── Info Chip Helper ─────────────────────────────────────────────────────────
 
 @Composable
 private fun IosInfoChip(
@@ -957,7 +1259,7 @@ private fun IosInfoChip(
     modifier: Modifier = Modifier,
 ) {
     Surface(
-        modifier = modifier.height(56.dp),
+        modifier = modifier.height(60.dp),
         color = AppColors.surface.copy(alpha = 0.85f),
         shape = RoundedCornerShape(16.dp),
     ) {
@@ -965,10 +1267,10 @@ private fun IosInfoChip(
             modifier = Modifier
                 .fillMaxSize()
                 .border(1.dp, AppColors.border, RoundedCornerShape(16.dp))
-                .padding(horizontal = 12.dp, vertical = 6.dp),
+                .padding(horizontal = 12.dp, vertical = 8.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                 Text(label, color = AppColors.textMuted, fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1)
                 if (value.isNotEmpty()) {
                     Spacer(Modifier.height(2.dp))
@@ -979,7 +1281,32 @@ private fun IosInfoChip(
     }
 }
 
-// ── Sub-Game Implementations (Ultra-Refined Apple iOS Glass Design) ─────────
+// ── Result Panel ─────────────────────────────────────────────────────────────
+
+@Composable
+private fun ResultPanel(title: String, body: String, positive: Boolean) {
+    val color = if (positive) GameColorEmerald else GameColorCoral
+    AnimatedVisibility(
+        visible = true,
+        enter = fadeIn(tween(200)) + scaleIn(tween(250, easing = FastOutSlowInEasing), initialScale = 0.85f),
+    ) {
+        Surface(
+            color = color.copy(alpha = 0.14f),
+            shape = RoundedCornerShape(20.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .border(1.dp, color.copy(alpha = 0.45f), RoundedCornerShape(20.dp)),
+        ) {
+            Column(Modifier.padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(title, color = color, fontSize = 22.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
+                Spacer(Modifier.height(4.dp))
+                Text(body, color = AppColors.text, fontSize = 13.sp, textAlign = TextAlign.Center)
+            }
+        }
+    }
+}
+
+// ── SUBGAME 1: Berry Wheel ───────────────────────────────────────────────────
 
 @Composable
 private fun WheelGame(viewModel: GamesViewModel, state: GamesUiState) {
@@ -997,19 +1324,19 @@ private fun WheelGame(viewModel: GamesViewModel, state: GamesUiState) {
     var landingAnim by remember { mutableStateOf(false) }
     val resultKey = state.wheelResult?.let { "${it.prize}:${it.prizeLabel}:${it.coins}" }
 
-    // Keep spinning while the BFF request is in flight (server decides the prize).
+    // Spin during network in-flight
     LaunchedEffect(busy, resultKey) {
         if (busy && resultKey == null) {
             revealedSpinKey = null
             landingAnim = false
             while (isActive) {
                 spinRotation += 360f
-                delay(280)
+                delay(260)
             }
         }
     }
 
-    // When the server result arrives, land exactly on the awarded segment.
+    // Land smoothly when prize arrives
     LaunchedEffect(resultKey) {
         val result = state.wheelResult
         if (result == null || resultKey == null) {
@@ -1033,18 +1360,25 @@ private fun WheelGame(viewModel: GamesViewModel, state: GamesUiState) {
     val rotation by animateFloatAsState(
         targetValue = spinRotation,
         animationSpec = tween(
-            durationMillis = if (landingAnim) 2600 else if (busy) 280 else 400,
+            durationMillis = if (landingAnim) 2600 else if (busy) 260 else 380,
             easing = if (landingAnim) FastOutSlowInEasing else LinearEasing,
         ),
         label = "wheel",
     )
 
+    // Calculate pointer deflection flipper physics
+    val sweepAngle = 360f / segments.size
+    val pegPhase = (rotation % sweepAngle) / sweepAngle
+    val pointerDeflect = if (pegPhase > 0.82f && landingAnim) {
+        ((pegPhase - 0.82f) / 0.18f) * -16f
+    } else 0f
+
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        // ─── Premium Wheel Container ───────────────────────────────────
         val textMeasurer = rememberTextMeasurer()
+
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1052,13 +1386,13 @@ private fun WheelGame(viewModel: GamesViewModel, state: GamesUiState) {
                 .background(
                     Brush.radialGradient(
                         colors = listOf(
-                            AppColors.accent.copy(alpha = 0.06f),
+                            AppColors.accent.copy(alpha = 0.08f),
                             AppColors.surface,
                             AppColors.background,
                         ),
                     ),
                 )
-                .border(1.dp, AppColors.accent.copy(alpha = 0.15f), RoundedCornerShape(32.dp))
+                .border(1.dp, AppColors.accent.copy(alpha = 0.2f), RoundedCornerShape(32.dp))
                 .padding(24.dp),
             contentAlignment = Alignment.Center,
         ) {
@@ -1068,21 +1402,21 @@ private fun WheelGame(viewModel: GamesViewModel, state: GamesUiState) {
                     val c = Offset(size.width / 2f, size.height / 2f)
                     val sweep = 360f / segments.size
 
-                    // Outer glow
+                    // Outer ambient glow
                     drawCircle(
                         brush = Brush.radialGradient(
                             colors = listOf(
-                                Color.White.copy(alpha = 0.08f),
+                                GameColorGold.copy(alpha = 0.12f),
                                 Color.Transparent,
                             ),
                             center = c,
-                            radius = r + 20f,
+                            radius = r + 24f,
                         ),
-                        radius = r + 20f,
+                        radius = r + 24f,
                         center = c,
                     )
 
-                    // Gold outer rim
+                    // Outer metallic rim
                     drawCircle(
                         color = Color(0xFFD4A446),
                         radius = r + 6f,
@@ -1090,15 +1424,15 @@ private fun WheelGame(viewModel: GamesViewModel, state: GamesUiState) {
                         style = Stroke(10f),
                     )
                     drawCircle(
-                        color = Color(0xFFF5D472).copy(alpha = 0.5f),
+                        color = Color(0xFFF5D472).copy(alpha = 0.6f),
                         radius = r + 10f,
                         center = c,
                         style = Stroke(2f),
                     )
 
+                    // Segments
                     rotate(rotation, c) {
                         segments.forEachIndexed { index, segment ->
-                            // Draw segment
                             drawArc(
                                 color = segment.color,
                                 startAngle = -90f + index * sweep,
@@ -1108,9 +1442,8 @@ private fun WheelGame(viewModel: GamesViewModel, state: GamesUiState) {
                                 size = Size(r * 2, r * 2),
                                 style = Fill,
                             )
-                            // Inner shadow on each segment edge
                             drawArc(
-                                color = Color.Black.copy(alpha = 0.2f),
+                                color = Color.Black.copy(alpha = 0.22f),
                                 startAngle = -90f + index * sweep,
                                 sweepAngle = 1f,
                                 useCenter = true,
@@ -1120,18 +1453,18 @@ private fun WheelGame(viewModel: GamesViewModel, state: GamesUiState) {
                             )
                         }
 
-                        // Draw text labels on each segment
+                        // Segment text labels
                         segments.forEachIndexed { index, segment ->
                             val angle = -90f + index * sweep + sweep / 2f
                             val rad = Math.toRadians(angle.toDouble()).toFloat()
                             val textR = r * 0.62f
-                            val tx = c.x + textR * kotlin.math.cos(rad)
-                            val ty = c.y + textR * kotlin.math.sin(rad)
+                            val tx = c.x + textR * cos(rad)
+                            val ty = c.y + textR * sin(rad)
 
                             val labelStyle = TextStyle(
                                 color = Color.White,
                                 fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.Black,
                                 textAlign = TextAlign.Center,
                             )
                             val measured = textMeasurer.measure(segment.label, labelStyle, maxLines = 1)
@@ -1144,52 +1477,58 @@ private fun WheelGame(viewModel: GamesViewModel, state: GamesUiState) {
                         }
                     }
 
-                    // Inner dark ring (depth)
+                    // Depth ring
                     drawCircle(
-                        color = Color.Black.copy(alpha = 0.3f),
-                        radius = r * 0.22f,
+                        color = Color.Black.copy(alpha = 0.35f),
+                        radius = r * 0.24f,
                         center = c,
                     )
-                    // Center hub - gold
-                    drawCircle(Color(0xFFD4A446), r * 0.17f, c)
-                    drawCircle(Color(0xFFF5D472), r * 0.12f, c)
-                    drawCircle(Color.White.copy(alpha = 0.25f), r * 0.12f, c, style = Stroke(1.5f))
+                    // Gold center hub
+                    drawCircle(Color(0xFFD4A446), r * 0.18f, c)
+                    drawCircle(Color(0xFFF5D472), r * 0.13f, c)
+                    drawCircle(Color.White.copy(alpha = 0.4f), r * 0.13f, c, style = Stroke(1.5f))
 
-                    // Pointer triangle
-                    val pointer = Path().apply {
-                        moveTo(c.x - 14f, c.y - r - 4f)
-                        lineTo(c.x + 14f, c.y - r - 4f)
-                        lineTo(c.x, c.y - r + 22f)
-                        close()
+                    // Pointer with flipper physics
+                    rotate(pointerDeflect, Offset(c.x, c.y - r + 8f)) {
+                        val pointer = Path().apply {
+                            moveTo(c.x - 14f, c.y - r - 4f)
+                            lineTo(c.x + 14f, c.y - r - 4f)
+                            lineTo(c.x, c.y - r + 24f)
+                            close()
+                        }
+                        drawPath(pointer, Color(0xFFD4A446))
+                        drawPath(pointer, Color.White.copy(alpha = 0.7f), style = Stroke(2f))
                     }
-                    drawPath(pointer, Color(0xFFD4A446))
-                    drawPath(pointer, Color.White.copy(alpha = 0.6f), style = Stroke(2f))
                 }
+
                 if (busy) {
                     CircularProgressIndicator(
                         color = AppColors.accent,
-                        modifier = Modifier.size(44.dp),
+                        modifier = Modifier.size(46.dp),
                         strokeWidth = 3.dp,
                     )
                 }
             }
         }
 
-        // ─── Result Panel ──────────────────────────────────────────────
+        // Result Panel
         state.wheelResult?.takeIf { revealedSpinKey == resultKey }?.let {
             ResultPanel(
                 title = it.prizeLabel,
-                body = if (it.prize > 0) "+$BELI_SYMBOL${it.prize}" else "Spin again tomorrow or spend Berries.",
+                body = if (it.prize > 0) "+$BELI_SYMBOL${it.prize} Berries" else "Spin again tomorrow or spend Berries.",
                 positive = it.prize > 0,
             )
         }
 
-        // ─── Action Buttons ────────────────────────────────────────────
+        // Action Buttons
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Button(
                 onClick = { viewModel.spinWheel(true) },
                 enabled = !busy && status?.canFreeWheel == true,
-                modifier = Modifier.weight(1f).height(54.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .height(54.dp)
+                    .bouncyClick(enabled = !busy && status?.canFreeWheel == true) { viewModel.spinWheel(true) },
                 shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = AppColors.accent,
@@ -1207,20 +1546,29 @@ private fun WheelGame(viewModel: GamesViewModel, state: GamesUiState) {
             Button(
                 onClick = { viewModel.spinWheel(false) },
                 enabled = !busy && (status?.coins ?: 0) >= (status?.config?.wheel?.paidSpinCost ?: 8),
-                modifier = Modifier.weight(1f).height(54.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .height(54.dp)
+                    .bouncyClick(enabled = !busy && (status?.coins ?: 0) >= (status?.config?.wheel?.paidSpinCost ?: 8)) {
+                        viewModel.spinWheel(false)
+                    },
                 shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = IosElectricViolet,
+                    containerColor = GameColorViolet,
                     contentColor = Color.White,
                     disabledContainerColor = AppColors.surfaceVariant,
                     disabledContentColor = AppColors.textDim,
                 ),
             ) {
-                Text("✨  Spin ${BELI_SYMBOL}${status?.config?.wheel?.paidSpinCost ?: 8}", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text(
+                    "✨  Spin ${BELI_SYMBOL}${status?.config?.wheel?.paidSpinCost ?: 8}",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp,
+                )
             }
         }
 
-        // ─── Prize Breakdown Card ──────────────────────────────────────
+        // Prize Breakdown Card
         Surface(
             modifier = Modifier.fillMaxWidth(),
             color = AppColors.surface,
@@ -1230,10 +1578,11 @@ private fun WheelGame(viewModel: GamesViewModel, state: GamesUiState) {
                 modifier = Modifier
                     .border(1.dp, AppColors.border, RoundedCornerShape(24.dp))
                     .padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(0.dp),
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 12.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -1244,11 +1593,11 @@ private fun WheelGame(viewModel: GamesViewModel, state: GamesUiState) {
                     Row(
                         Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 8.dp),
+                            .padding(vertical = 7.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Box(
                                 Modifier
                                     .size(12.dp)
@@ -1270,6 +1619,8 @@ private fun WheelGame(viewModel: GamesViewModel, state: GamesUiState) {
     }
 }
 
+// ── SUBGAME 2: Coin Flip ─────────────────────────────────────────────────────
+
 @Composable
 private fun CoinFlipGame(viewModel: GamesViewModel, state: GamesUiState) {
     var bet by remember { mutableStateOf(10) }
@@ -1279,11 +1630,11 @@ private fun CoinFlipGame(viewModel: GamesViewModel, state: GamesUiState) {
     val busy = state.busyAction == "coin"
     var revealedCoinKey by remember { mutableStateOf<String?>(null) }
     val coinResultKey = state.coinFlipResult?.let { "${it.result}:${it.won}:${it.coins}" }
+
     LaunchedEffect(coinResultKey, busy) {
         if (busy || coinResultKey == null) {
             revealedCoinKey = null
         } else {
-            // Wait for land animation (spin until BFF, then ~1.6s settle).
             delay(1700)
             revealedCoinKey = coinResultKey
         }
@@ -1292,20 +1643,23 @@ private fun CoinFlipGame(viewModel: GamesViewModel, state: GamesUiState) {
     bet = bet.coerceIn(1, maxBet)
 
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        // Choice selector
+        // Heads / Tails Choice Pills
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             ChoiceButton("🪙  Heads", choice == "heads", Modifier.weight(1f)) { choice = "heads" }
             ChoiceButton("🪙  Tails", choice == "tails", Modifier.weight(1f)) { choice = "tails" }
         }
 
+        // 3D Parabolic Coin
         CoinFace(
             bffResult = state.coinFlipResult,
             revealedResult = visibleCoinResult,
             busy = busy,
         )
+
+        // Bet Stepper
         BetStepper(bet = bet, maxBet = maxBet, onChange = { bet = it })
 
-        // Payout info
+        // Potential Win Surface
         Surface(
             color = AppColors.surface,
             shape = RoundedCornerShape(16.dp),
@@ -1328,20 +1682,27 @@ private fun CoinFlipGame(viewModel: GamesViewModel, state: GamesUiState) {
             }
         }
 
+        // Flip Button
         Button(
             onClick = { viewModel.flipCoin(bet, choice) },
             enabled = !busy && coins >= bet,
-            modifier = Modifier.fillMaxWidth().height(54.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(54.dp)
+                .bouncyClick(enabled = !busy && coins >= bet) { viewModel.flipCoin(bet, choice) },
             shape = RoundedCornerShape(16.dp),
             colors = ButtonDefaults.buttonColors(
-                containerColor = IosCoralRed,
+                containerColor = GameColorCoral,
                 contentColor = Color.White,
                 disabledContainerColor = AppColors.surfaceVariant,
                 disabledContentColor = AppColors.textDim,
             ),
         ) {
-            if (busy) CircularProgressIndicator(color = Color.White, modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-            else Text("🎲  Flip Coin", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+            if (busy) {
+                CircularProgressIndicator(color = Color.White, modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+            } else {
+                Text("🎲  Flip Coin", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+            }
         }
 
         visibleCoinResult?.let {
@@ -1354,10 +1715,6 @@ private fun CoinFlipGame(viewModel: GamesViewModel, state: GamesUiState) {
     }
 }
 
-/**
- * Two-sided coin: H on the front (0°), T on the back (180°).
- * Spins continuously until the BFF returns, then lands on the server [result].
- */
 @Composable
 private fun CoinFace(
     bffResult: BffCoinFlipResponse?,
@@ -1370,18 +1727,18 @@ private fun CoinFace(
     val resultKey = bffResult?.let { "${it.result}:${it.won}:${it.coins}" }
     val density = LocalDensity.current.density
 
-    // Spin while waiting for BFF (server is the source of truth for heads/tails).
+    // Spin during network wait
     LaunchedEffect(busy, resultKey) {
         if (busy && resultKey == null) {
             landingAnim = false
             while (isActive) {
                 coinTurns += 360f
-                delay(220)
+                delay(200)
             }
         }
     }
 
-    // Land on BFF result: heads → 0° face, tails → 180° face.
+    // Land on server outcome
     LaunchedEffect(resultKey) {
         val result = bffResult
         if (result == null || resultKey == null || resultKey == lastResultKey) return@LaunchedEffect
@@ -1396,20 +1753,33 @@ private fun CoinFace(
     val rotation by animateFloatAsState(
         targetValue = coinTurns,
         animationSpec = tween(
-            durationMillis = if (landingAnim) 1600 else if (busy) 220 else 300,
+            durationMillis = if (landingAnim) 1600 else if (busy) 200 else 280,
             easing = if (landingAnim) FastOutSlowInEasing else LinearEasing,
         ),
         label = "coin",
     )
 
+    // Parabolic toss height & drop shadow
+    val isFlipping = busy || landingAnim
+    val tossHeight by animateFloatAsState(
+        targetValue = if (isFlipping) -42f else 0f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessLow),
+        label = "tossHeight",
+    )
+    val shadowScale by animateFloatAsState(
+        targetValue = if (isFlipping) 0.65f else 1.0f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy),
+        label = "shadowScale",
+    )
+
     val norm = rotation.norm360()
-    // True when the back face (tails) is toward the camera.
     val showingBack = norm > 90f && norm < 270f
     val settled = revealedResult != null
+
     val colors = when {
-        settled && revealedResult.won -> listOf(Color(0xFF4ADE80), Color(0xFF16A34A))
-        settled && !revealedResult.won -> listOf(IosCoralRed, Color(0xFFBE123C))
-        else -> listOf(Color(0xFFFCD34D), Color(0xFFD97706))
+        settled && revealedResult.won -> listOf(GameColorEmerald, Color(0xFF16A34A))
+        settled && !revealedResult.won -> listOf(GameColorCoral, Color(0xFFBE123C))
+        else -> listOf(GameColorGold, Color(0xFFD97706))
     }
     val faceLetter = if (showingBack) "T" else "H"
     val faceName = if (showingBack) "TAILS" else "HEADS"
@@ -1419,44 +1789,57 @@ private fun CoinFace(
         else -> faceName
     }
 
-    Box(
-        modifier = Modifier
-            .size(150.dp)
-            .graphicsLayer {
-                rotationY = rotation
-                cameraDistance = 14f * density
-            },
-        contentAlignment = Alignment.Center,
-    ) {
-        // When the back is visible, counter-rotate the content so T is not mirrored.
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
             modifier = Modifier
-                .fillMaxSize()
+                .size(150.dp)
                 .graphicsLayer {
-                    if (showingBack) rotationY = 180f
-                }
-                .clip(CircleShape)
-                .background(Brush.radialGradient(colors = colors))
-                .border(5.dp, Color.White.copy(alpha = 0.25f), CircleShape),
+                    translationY = tossHeight * density
+                    rotationY = rotation
+                    cameraDistance = 16f * density
+                },
             contentAlignment = Alignment.Center,
         ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    faceLetter,
-                    color = Color.White,
-                    fontWeight = FontWeight.Black,
-                    fontSize = 48.sp,
-                )
-                Text(
-                    statusLine,
-                    color = Color.White.copy(alpha = 0.85f),
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 13.sp,
-                )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        if (showingBack) rotationY = 180f
+                    }
+                    .clip(CircleShape)
+                    .background(Brush.radialGradient(colors = colors))
+                    .border(5.dp, Color.White.copy(alpha = 0.3f), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        faceLetter,
+                        color = Color.White,
+                        fontWeight = FontWeight.Black,
+                        fontSize = 48.sp,
+                    )
+                    Text(
+                        statusLine,
+                        color = Color.White.copy(alpha = 0.9f),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp,
+                    )
+                }
             }
         }
+
+        // Dynamic Drop Shadow
+        Spacer(Modifier.height(10.dp))
+        Box(
+            modifier = Modifier
+                .size(width = (90 * shadowScale).dp, height = (14 * shadowScale).dp)
+                .clip(CircleShape)
+                .background(Color.Black.copy(alpha = if (isFlipping) 0.18f else 0.45f)),
+        )
     }
 }
+
+// ── SUBGAME 3: Mines Sweeper ─────────────────────────────────────────────────
 
 @Composable
 private fun MinesGame(viewModel: GamesViewModel, state: GamesUiState) {
@@ -1474,85 +1857,103 @@ private fun MinesGame(viewModel: GamesViewModel, state: GamesUiState) {
         if (game != null && !isPlaying) {
             val cashout = state.minesCashoutResult
             val revealWin = state.minesRevealResult?.takeIf { it.state == "won" }
-            val totalReturned = cashout?.winAmount
-                ?: revealWin?.winAmount
-                ?: 0
+            val totalReturned = cashout?.winAmount ?: revealWin?.winAmount ?: 0
             val profit = minesProfit(game.bet, totalReturned)
+
             ResultPanel(
                 title = when (game.state) {
-                    "lost" -> "Mine hit"
-                    "won" -> "Board cleared"
-                    "cashed_out" -> "Cashed out"
-                    else -> "Round ended"
+                    "lost" -> "Mine Hit!"
+                    "won" -> "Board Cleared!"
+                    "cashed_out" -> "Cashed Out!"
+                    else -> "Round Ended"
                 },
                 body = when {
-                    game.state == "lost" -> "Bet lost. Mines flash for ~1s."
+                    game.state == "lost" -> "Bet lost. Mines briefly revealed."
                     cashout != null -> {
                         val mult = formatMultiplier(cashout.multiplier)
-                        if (profit > 0) {
-                            "+${BELI_SYMBOL}$profit profit · ${BELI_SYMBOL}$totalReturned returned (x$mult)"
-                        } else {
-                            "${BELI_SYMBOL}$totalReturned returned at x$mult"
-                        }
+                        if (profit > 0) "+${BELI_SYMBOL}$profit profit · ${BELI_SYMBOL}$totalReturned returned (x$mult)"
+                        else "${BELI_SYMBOL}$totalReturned returned at x$mult"
                     }
                     revealWin != null -> {
-                        if (profit > 0) {
-                            "+${BELI_SYMBOL}$profit profit · ${BELI_SYMBOL}$totalReturned returned"
-                        } else {
-                            "Payout ${BELI_SYMBOL}$totalReturned"
-                        }
+                        if (profit > 0) "+${BELI_SYMBOL}$profit profit · ${BELI_SYMBOL}$totalReturned returned"
+                        else "Payout ${BELI_SYMBOL}$totalReturned"
                     }
-                    else -> "Start a fresh board."
+                    else -> "Start a fresh board to play again."
                 },
                 positive = game.state != "lost",
             )
+
             if (showEndedBoard) {
                 MinesBoard(game = game, busy = true, onReveal = {})
             }
-            OutlinedButton(onClick = viewModel::resetMines, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(999.dp)) {
-                Text("New Mines Round", color = AppColors.text)
+
+            OutlinedButton(
+                onClick = viewModel::resetMines,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .bouncyClick(onClick = viewModel::resetMines),
+                shape = RoundedCornerShape(999.dp),
+            ) {
+                Text("New Mines Round", color = AppColors.text, fontWeight = FontWeight.Bold)
             }
         }
 
         if (game == null || !isPlaying) {
             BetStepper(bet = bet, maxBet = maxBet, onChange = { bet = it })
             RiskInfoRow("10 bombs", "40% of board", "Fixed house odds")
+
             Button(
                 onClick = { viewModel.createMines(bet) },
                 enabled = !busy && coins >= bet,
-                modifier = Modifier.fillMaxWidth().height(52.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp)
+                    .bouncyClick(enabled = !busy && coins >= bet) { viewModel.createMines(bet) },
                 shape = RoundedCornerShape(999.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = IosElectricViolet, contentColor = Color.White),
+                colors = ButtonDefaults.buttonColors(containerColor = GameColorViolet, contentColor = Color.White),
             ) {
-                Text("Start Mines", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Text("Start Mines Round", fontWeight = FontWeight.Bold, fontSize = 15.sp)
             }
         } else {
             val cashoutTotal = minesCashoutTotal(game.bet, game.currentMultiplier)
             val profit = minesProfit(game.bet, cashoutTotal)
+
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                IosInfoChip("Bet", "${BELI_SYMBOL}${game.bet}", Color.White, Modifier.weight(1f))
-                IosInfoChip("Multiplier", "x${formatMultiplier(game.currentMultiplier)}", IosNeonLime, Modifier.weight(1f))
+                IosInfoChip("Bet", "${BELI_SYMBOL}${game.bet}", AppColors.text, Modifier.weight(1f))
+                IosInfoChip("Multiplier", "x${formatMultiplier(game.currentMultiplier)}", AppColors.accent, Modifier.weight(1f))
                 IosInfoChip(
                     label = if (game.revealedTiles.isEmpty()) "Next" else "Profit",
                     value = if (game.revealedTiles.isEmpty()) "x${formatMultiplier(game.nextMultiplier)}" else "+${BELI_SYMBOL}$profit",
-                    accentColor = IosEmerald,
+                    accentColor = GameColorEmerald,
                     modifier = Modifier.weight(1f),
                 )
             }
+
             MinesBoard(game = game, busy = busy, onReveal = viewModel::revealMinesTile)
+
+            val pulseBorder = rememberPulsingScale(0.85f, 1.0f, 800)
+
             Button(
                 onClick = viewModel::cashoutMines,
                 enabled = !busy && game.revealedTiles.isNotEmpty(),
-                modifier = Modifier.fillMaxWidth().height(52.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(54.dp)
+                    .border(
+                        width = if (profit > 0) 2.dp else 0.dp,
+                        color = if (profit > 0) GameColorGold.copy(alpha = pulseBorder) else Color.Transparent,
+                        shape = RoundedCornerShape(999.dp),
+                    )
+                    .bouncyClick(enabled = !busy && game.revealedTiles.isNotEmpty()) { viewModel.cashoutMines() },
                 shape = RoundedCornerShape(999.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = IosAmberGold, contentColor = Color.Black),
+                colors = ButtonDefaults.buttonColors(containerColor = GameColorGold, contentColor = Color.Black),
             ) {
                 val label = if (profit > 0) {
                     "Cash Out +${BELI_SYMBOL}$profit  (${BELI_SYMBOL}$cashoutTotal total)"
                 } else {
                     "Cash Out ${BELI_SYMBOL}$cashoutTotal"
                 }
-                Text(label, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Text(label, fontWeight = FontWeight.Black, fontSize = 15.sp)
             }
         }
     }
@@ -1567,38 +1968,59 @@ private fun MinesBoard(game: MinesGameState, busy: Boolean, onReveal: (Int) -> U
                     val index = y * game.gridSize + x
                     val revealed = index in game.revealedTiles
                     val mine = game.flashMines && index in game.mineTiles
+
+                    val tileScale by animateFloatAsState(
+                        targetValue = if (revealed || mine) 1.0f else 0.98f,
+                        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+                        label = "tileScale",
+                    )
+
                     Box(
                         modifier = Modifier
                             .weight(1f)
                             .aspectRatio(1f)
+                            .graphicsLayer {
+                                scaleX = tileScale
+                                scaleY = tileScale
+                            }
                             .clip(RoundedCornerShape(16.dp))
                             .background(
                                 when {
-                                    mine -> IosCoralRed
-                                    revealed -> IosEmerald
-                                    else -> AppColors.surface.copy(alpha = 0.8f)
+                                    mine -> GameColorCoral
+                                    revealed -> GameColorEmerald
+                                    else -> AppColors.surfaceVariant
                                 },
                             )
                             .border(1.dp, AppColors.border, RoundedCornerShape(16.dp))
-                            .clickable(enabled = !busy && game.state == "playing" && !revealed) { onReveal(index) },
+                            .bouncyClick(
+                                enabled = !busy && game.state == "playing" && !revealed,
+                                pressedScale = 0.90f,
+                            ) { onReveal(index) },
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(
-                            when {
+                        AnimatedContent(
+                            targetState = when {
                                 mine -> "💣"
                                 revealed -> "💎"
                                 else -> ""
                             },
-                            color = Color.White,
-                            fontWeight = FontWeight.Black,
-                            fontSize = 20.sp,
-                        )
+                            label = "tileContent",
+                        ) { emoji ->
+                            Text(
+                                emoji,
+                                color = Color.White,
+                                fontWeight = FontWeight.Black,
+                                fontSize = 20.sp,
+                            )
+                        }
                     }
                 }
             }
         }
     }
 }
+
+// ── SUBGAME 4: Crash Rocket ──────────────────────────────────────────────────
 
 @Composable
 private fun CrashGame(viewModel: GamesViewModel, state: GamesUiState) {
@@ -1613,23 +2035,32 @@ private fun CrashGame(viewModel: GamesViewModel, state: GamesUiState) {
         Column(verticalArrangement = Arrangement.spacedBy(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             state.crashResult?.let {
                 ResultPanel(
-                    title = if (it.crashed) "Crashed" else "Cashed out",
-                    body = if (it.crashed) "Crash point x${formatMultiplier(it.crashPoint)}" else "Payout ${BELI_SYMBOL}${it.payout} at x${formatMultiplier(it.multiplier)}",
+                    title = if (it.crashed) "Crashed!" else "Cashed Out!",
+                    body = if (it.crashed) "Rocket crashed at x${formatMultiplier(it.crashPoint)}" else "Won ${BELI_SYMBOL}${it.payout} at x${formatMultiplier(it.multiplier)}",
                     positive = !it.crashed,
                 )
-                OutlinedButton(onClick = viewModel::resetCrash, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(999.dp)) {
-                    Text("New Crash Round", color = AppColors.text)
+                OutlinedButton(
+                    onClick = viewModel::resetCrash,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .bouncyClick(onClick = viewModel::resetCrash),
+                    shape = RoundedCornerShape(999.dp),
+                ) {
+                    Text("New Crash Round", color = AppColors.text, fontWeight = FontWeight.Bold)
                 }
             }
             BetStepper(bet = bet, maxBet = maxBet, onChange = { bet = it })
             Button(
                 onClick = { viewModel.startCrash(bet) },
                 enabled = !busy && coins >= bet,
-                modifier = Modifier.fillMaxWidth().height(52.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(54.dp)
+                    .bouncyClick(enabled = !busy && coins >= bet) { viewModel.startCrash(bet) },
                 shape = RoundedCornerShape(999.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF8A65), contentColor = Color.Black),
+                colors = ButtonDefaults.buttonColors(containerColor = GameColorOrange, contentColor = Color.White),
             ) {
-                Text("Start Crash", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Text("Launch Rocket", fontWeight = FontWeight.Black, fontSize = 15.sp)
             }
         }
     } else {
@@ -1637,84 +2068,159 @@ private fun CrashGame(viewModel: GamesViewModel, state: GamesUiState) {
         LaunchedEffect(game.gameId, game.state) {
             while (game.state == "playing") {
                 now = Clock.System.now().toEpochMilliseconds()
-                delay(80)
+                delay(60)
             }
         }
         val multiplier = crashMultiplier(game.startedAt, game.growthPerSecond, now)
         val progress = ((multiplier - 1.0) / 10.0).toFloat().coerceIn(0f, 1f)
+
         Column(verticalArrangement = Arrangement.spacedBy(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(220.dp)
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                AppColors.surface,
-                                Color(0xFFFF8A65).copy(alpha = 0.08f),
-                            ),
-                        ),
-                    )
-                    .border(1.dp, Color(0xFFFF8A65).copy(alpha = 0.3f), RoundedCornerShape(24.dp)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("🚀", fontSize = 36.sp)
-                    Spacer(Modifier.height(8.dp))
-                    Text("x${formatMultiplier(multiplier)}", color = Color(0xFFFF8A65), fontSize = 52.sp, fontWeight = FontWeight.Black)
-                    Text("Cash out before it crashes!", color = AppColors.textMuted, fontSize = 12.sp)
-                }
-            }
-            LinearProgressIndicator(
-                progress = { progress },
-                modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(999.dp)),
-                color = Color(0xFFFF8A65),
-                trackColor = AppColors.surface,
-            )
+            // Live Rocket Trajectory Canvas
+            CrashRocketCanvas(multiplier = multiplier, progress = progress)
+
+            // Dynamic Cashout Button with Live Value
+            val liveCashout = (game.bet * multiplier).toInt()
             Button(
                 onClick = viewModel::cashoutCrash,
                 enabled = !busy,
-                modifier = Modifier.fillMaxWidth().height(54.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(56.dp)
+                    .bouncyClick(enabled = !busy) { viewModel.cashoutCrash() },
                 shape = RoundedCornerShape(999.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = IosAmberGold, contentColor = Color.Black),
+                colors = ButtonDefaults.buttonColors(containerColor = GameColorGold, contentColor = Color.Black),
             ) {
-                Text("Cash Out ${BELI_SYMBOL}${(game.bet * multiplier).toInt()}", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text("Cash Out ${BELI_SYMBOL}$liveCashout  (x${formatMultiplier(multiplier)})", fontWeight = FontWeight.Black, fontSize = 16.sp)
             }
         }
     }
 }
 
 @Composable
+private fun CrashRocketCanvas(multiplier: Double, progress: Float) {
+    val textMeasurer = rememberTextMeasurer()
+    val thrusterFlicker = rememberPulsingScale(0.7f, 1.3f, 120)
+
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(230.dp)
+            .clip(RoundedCornerShape(26.dp))
+            .background(AppColors.surface)
+            .border(1.dp, GameColorOrange.copy(alpha = 0.35f), RoundedCornerShape(26.dp)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            val pad = 30.dp.toPx()
+            val w = size.width - pad * 2
+            val h = size.height - pad * 2
+
+            // Grid lines
+            val gridColor = Color.White.copy(alpha = 0.05f)
+            for (i in 1..4) {
+                val y = pad + (h / 4f) * i
+                drawLine(gridColor, Offset(pad, y), Offset(pad + w, y), 1f)
+            }
+
+            // Exponential Trajectory Curve
+            val path = Path()
+            val startX = pad
+            val startY = pad + h
+            path.moveTo(startX, startY)
+
+            val headX = pad + w * progress.coerceIn(0.08f, 0.95f)
+            val headY = pad + h * (1f - (progress * progress).coerceIn(0.08f, 0.92f))
+
+            path.quadraticTo(pad + w * 0.4f, pad + h * 0.9f, headX, headY)
+
+            // Neon stroke
+            drawPath(
+                path = path,
+                color = GameColorOrange,
+                style = Stroke(width = 4.dp.toPx(), cap = StrokeCap.Round),
+            )
+
+            // Rocket at tip
+            val rocketStyle = TextStyle(fontSize = 32.sp)
+            val measuredRocket = textMeasurer.measure("🚀", rocketStyle)
+            drawText(
+                measuredRocket,
+                topLeft = Offset(headX - measuredRocket.size.width / 2f, headY - measuredRocket.size.height / 2f),
+            )
+
+            // Thruster exhaust flame
+            drawCircle(
+                color = Color(0xFFFFD54F).copy(alpha = 0.7f),
+                radius = 8.dp.toPx() * thrusterFlicker,
+                center = Offset(headX - 18.dp.toPx(), headY + 12.dp.toPx()),
+            )
+        }
+
+        // Big Live Multiplier
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                "x${formatMultiplier(multiplier)}",
+                color = GameColorOrange,
+                fontSize = 52.sp,
+                fontWeight = FontWeight.Black,
+            )
+            Text("Cash out before crash!", color = AppColors.textMuted, fontSize = 12.sp)
+        }
+    }
+}
+
+// ── SUBGAME 5: Higher / Lower ────────────────────────────────────────────────
+
+@Composable
 private fun HigherLowerGame(viewModel: GamesViewModel, state: GamesUiState) {
     val game = state.higherLowerState
     val busy = state.busyAction?.startsWith("higher") == true
+
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         if (game == null || game.state != "playing") {
             state.higherLowerResult?.let {
                 ResultPanel(
-                    title = if (it.correct) "Correct!" else "Wrong",
-                    body = "Streak ${it.streak}. Reward ${BELI_SYMBOL}${it.reward}.",
+                    title = if (it.correct) "Correct!" else "Wrong!",
+                    body = "Streak: ${it.streak} · Reward: ${BELI_SYMBOL}${it.reward}",
                     positive = it.correct,
                 )
-                OutlinedButton(onClick = viewModel::resetHigherLower, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(999.dp)) {
-                    Text("New Higher/Lower Round", color = AppColors.text)
+                OutlinedButton(
+                    onClick = viewModel::resetHigherLower,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .bouncyClick(onClick = viewModel::resetHigherLower),
+                    shape = RoundedCornerShape(999.dp),
+                ) {
+                    Text("New Higher/Lower Round", color = AppColors.text, fontWeight = FontWeight.Bold)
                 }
             }
             Button(
                 onClick = viewModel::startHigherLower,
                 enabled = !busy,
-                modifier = Modifier.fillMaxWidth().height(52.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(54.dp)
+                    .bouncyClick(enabled = !busy) { viewModel.startHigherLower() },
                 shape = RoundedCornerShape(999.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = IosNeonLime, contentColor = Color.Black),
+                colors = ButtonDefaults.buttonColors(containerColor = AppColors.accent, contentColor = AppColors.onAccent),
             ) {
-                Text("Start Round (${BELI_SYMBOL}${state.status?.config?.skillGames?.higherLowerEntryCost ?: 10})", fontWeight = FontWeight.Black, fontSize = 15.sp)
+                Text(
+                    "Start Duel (${BELI_SYMBOL}${state.status?.config?.skillGames?.higherLowerEntryCost ?: 10})",
+                    fontWeight = FontWeight.Black,
+                    fontSize = 15.sp,
+                )
             }
         } else {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                AnimeScoreCard(game.current, showScore = true, modifier = Modifier.weight(1f))
-                AnimeScoreCard(game.next, showScore = state.higherLowerResult?.correct == false, modifier = Modifier.weight(1f))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                AnimeScoreCard(game.current, score = game.current.score, isRevealed = true, modifier = Modifier.weight(1f))
+                AnimeScoreCard(
+                    game.next,
+                    score = game.next.score,
+                    isRevealed = state.higherLowerResult?.correct == false,
+                    modifier = Modifier.weight(1f),
+                )
             }
+
             Text(
                 "Is the next anime rated higher or lower?",
                 color = AppColors.text,
@@ -1723,33 +2229,51 @@ private fun HigherLowerGame(viewModel: GamesViewModel, state: GamesUiState) {
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth(),
             )
+
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                IosInfoChip("Streak", "${game.streak}", IosNeonLime, Modifier.weight(1f))
-                IosInfoChip("Entry", "${BELI_SYMBOL}${state.status?.config?.skillGames?.higherLowerEntryCost ?: 10}", Color.White, Modifier.weight(1f))
-                IosInfoChip("Reward", "Scales", IosEmerald, Modifier.weight(1f))
+                IosInfoChip("Streak", "${game.streak} 🔥", AppColors.accent, Modifier.weight(1f))
+                IosInfoChip("Entry", "${BELI_SYMBOL}${state.status?.config?.skillGames?.higherLowerEntryCost ?: 10}", AppColors.text, Modifier.weight(1f))
+                IosInfoChip("Reward", "Scales", GameColorEmerald, Modifier.weight(1f))
             }
+
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Button(
                     onClick = { viewModel.answerHigherLower("higher") },
                     enabled = !busy,
-                    modifier = Modifier.weight(1f).height(52.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(52.dp)
+                        .bouncyClick(enabled = !busy) { viewModel.answerHigherLower("higher") },
                     shape = RoundedCornerShape(999.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = IosEmerald, contentColor = Color.Black),
-                ) { Text("Higher ▲", fontWeight = FontWeight.Bold, fontSize = 15.sp) }
+                    colors = ButtonDefaults.buttonColors(containerColor = GameColorEmerald, contentColor = Color.Black),
+                ) {
+                    Text("Higher ▲", fontWeight = FontWeight.Black, fontSize = 15.sp)
+                }
                 Button(
                     onClick = { viewModel.answerHigherLower("lower") },
                     enabled = !busy,
-                    modifier = Modifier.weight(1f).height(52.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(52.dp)
+                        .bouncyClick(enabled = !busy) { viewModel.answerHigherLower("lower") },
                     shape = RoundedCornerShape(999.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = IosCoralRed, contentColor = Color.White),
-                ) { Text("Lower ▼", fontWeight = FontWeight.Bold, fontSize = 15.sp) }
+                    colors = ButtonDefaults.buttonColors(containerColor = GameColorCoral, contentColor = Color.White),
+                ) {
+                    Text("Lower ▼", fontWeight = FontWeight.Black, fontSize = 15.sp)
+                }
             }
         }
     }
 }
 
 @Composable
-private fun AnimeScoreCard(anime: BffAnimeGameItem, showScore: Boolean, modifier: Modifier = Modifier) {
+private fun AnimeScoreCard(anime: BffAnimeGameItem, score: Int, isRevealed: Boolean, modifier: Modifier = Modifier) {
+    val animatedScore by animateIntAsState(
+        targetValue = if (isRevealed) score else 0,
+        animationSpec = tween(700, easing = FastOutSlowInEasing),
+        label = "scoreRoll",
+    )
+
     Surface(
         modifier = modifier.height(260.dp),
         color = AppColors.surface.copy(alpha = 0.85f),
@@ -1760,15 +2284,31 @@ private fun AnimeScoreCard(anime: BffAnimeGameItem, showScore: Boolean, modifier
                 model = anime.imageUrl,
                 contentDescription = anime.title,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxWidth().height(180.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(180.dp),
             )
             Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(anime.title, color = AppColors.text, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(if (showScore) "Score ${anime.score}%" else "Score ??", color = AppColors.accent, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Text(
+                    anime.title,
+                    color = AppColors.text,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    if (isRevealed) "Score: $animatedScore%" else "Score: ???",
+                    color = AppColors.accent,
+                    fontWeight = FontWeight.Black,
+                    fontSize = 14.sp,
+                )
             }
         }
     }
 }
+
+// ── SUBGAME 6: Anime Guess ───────────────────────────────────────────────────
 
 @Composable
 private fun AnimeGuessGame(viewModel: GamesViewModel, state: GamesUiState) {
@@ -1796,12 +2336,18 @@ private fun AnimeGuessGame(viewModel: GamesViewModel, state: GamesUiState) {
         if (game == null || game.state != "playing") {
             result?.let {
                 ResultPanel(
-                    title = if (it.correct) "Correct!" else "Revealed",
-                    body = "${it.answer.title}  Reward ${BELI_SYMBOL}${it.reward}",
+                    title = if (it.correct) "Correct!" else "Revealed!",
+                    body = "${it.answer.title} · Reward: ${BELI_SYMBOL}${it.reward}",
                     positive = it.correct,
                 )
-                OutlinedButton(onClick = viewModel::resetAnimeGuess, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(999.dp)) {
-                    Text("New Guess Round", color = AppColors.text)
+                OutlinedButton(
+                    onClick = viewModel::resetAnimeGuess,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .bouncyClick(onClick = viewModel::resetAnimeGuess),
+                    shape = RoundedCornerShape(999.dp),
+                ) {
+                    Text("New Guess Round", color = AppColors.text, fontWeight = FontWeight.Bold)
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1812,86 +2358,128 @@ private fun AnimeGuessGame(viewModel: GamesViewModel, state: GamesUiState) {
             Button(
                 onClick = { viewModel.startAnimeGuess(mode) },
                 enabled = !busy,
-                modifier = Modifier.fillMaxWidth().height(52.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp)
+                    .bouncyClick(enabled = !busy) { viewModel.startAnimeGuess(mode) },
                 shape = RoundedCornerShape(999.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = IosIceBlue, contentColor = Color(0xFF0F172A)),
+                colors = ButtonDefaults.buttonColors(containerColor = GameColorCyan, contentColor = Color.Black),
             ) {
-                Text("Start Guess (${BELI_SYMBOL}${state.status?.config?.skillGames?.animeGuessEntryCost ?: 12})", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Text(
+                    "Start Guess (${BELI_SYMBOL}${state.status?.config?.skillGames?.animeGuessEntryCost ?: 12})",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp,
+                )
             }
         } else {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                IosInfoChip("Timer", "${guessSecondsLeft}s", IosNeonLime, Modifier.weight(1f))
-                IosInfoChip("Entry", "${BELI_SYMBOL}${state.status?.config?.skillGames?.animeGuessEntryCost ?: 12}", Color.White, Modifier.weight(1f))
-                IosInfoChip("Rule", "No repeats", IosIceBlue, Modifier.weight(1f))
+            // Live Countdown Bar
+            val timerProgress = (guessSecondsLeft / 6f).coerceIn(0f, 1f)
+            val timerColor = when {
+                guessSecondsLeft > 3 -> AppColors.accent
+                guessSecondsLeft > 1 -> GameColorGold
+                else -> GameColorCoral
             }
+
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text("Timer", color = AppColors.textMuted, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                    Text("${guessSecondsLeft}s remaining", color = timerColor, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
+                LinearProgressIndicator(
+                    progress = { timerProgress },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(6.dp)
+                        .clip(RoundedCornerShape(999.dp)),
+                    color = timerColor,
+                    trackColor = AppColors.surfaceVariant,
+                )
+            }
+
             GuessPoster(imageUrl = game.imageUrl, mode = game.mode)
+
             if (game.hints.isNotEmpty()) {
-                Surface(color = AppColors.surface.copy(alpha = 0.85f), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+                Surface(
+                    color = AppColors.surfaceVariant.copy(alpha = 0.85f),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        game.hints.forEach { Text(it, color = AppColors.textMuted, fontSize = 13.sp) }
+                        game.hints.forEach { Text("💡  $it", color = AppColors.text, fontSize = 13.sp) }
                     }
                 }
             }
+
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = typedAnswer,
                     onValueChange = { typedAnswer = it },
-                    placeholder = { Text("Anime title...", color = Color(0xFF7A9E7B)) },
+                    placeholder = { Text("Anime title...", color = AppColors.textDim) },
                     modifier = Modifier.weight(1f),
                     singleLine = true,
                     shape = RoundedCornerShape(999.dp),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedContainerColor = AppColors.surface,
                         unfocusedContainerColor = AppColors.surface.copy(alpha = 0.7f),
-                        focusedBorderColor = IosNeonLime,
+                        focusedBorderColor = AppColors.accent,
                         unfocusedBorderColor = AppColors.border,
-                        focusedTextColor = Color.White,
-                        unfocusedTextColor = Color.White,
+                        focusedTextColor = AppColors.text,
+                        unfocusedTextColor = AppColors.text,
                     ),
                 )
                 Button(
                     onClick = { viewModel.revealGuessHint() },
                     enabled = !busy && guessSecondsLeft > 0 && game.hints.size < 2,
+                    modifier = Modifier.bouncyClick(enabled = !busy && guessSecondsLeft > 0 && game.hints.size < 2) {
+                        viewModel.revealGuessHint()
+                    },
                     shape = RoundedCornerShape(999.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = IosIceBlue, contentColor = Color(0xFF0F172A)),
+                    colors = ButtonDefaults.buttonColors(containerColor = GameColorCyan, contentColor = Color.Black),
                 ) { Text("Hint") }
             }
+
             Button(
                 onClick = { viewModel.answerAnimeGuess(typedAnswer) },
                 enabled = !busy && guessSecondsLeft > 0 && typedAnswer.isNotBlank(),
-                modifier = Modifier.fillMaxWidth().height(50.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp)
+                    .bouncyClick(enabled = !busy && guessSecondsLeft > 0 && typedAnswer.isNotBlank()) {
+                        viewModel.answerAnimeGuess(typedAnswer)
+                    },
                 shape = RoundedCornerShape(999.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = IosNeonLime, contentColor = Color.Black),
+                colors = ButtonDefaults.buttonColors(containerColor = AppColors.accent, contentColor = AppColors.onAccent),
             ) { Text("Submit Guess", fontWeight = FontWeight.Bold) }
-            Text("Or choose one:", color = AppColors.textMuted, fontSize = 12.sp)
+
+            Text("Or choose one below:", color = AppColors.textMuted, fontSize = 12.sp)
+
             game.choices.forEach { choice ->
                 OutlinedButton(
                     onClick = { viewModel.answerAnimeGuess(animeId = choice.animeId) },
                     enabled = !busy && guessSecondsLeft > 0,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .bouncyClick(enabled = !busy && guessSecondsLeft > 0) {
+                            viewModel.answerAnimeGuess(animeId = choice.animeId)
+                        },
                     shape = RoundedCornerShape(999.dp),
                 ) {
-                    Text(choice.title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(choice.title, color = AppColors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
     }
 }
 
-/**
- * Poster for Anime Guess. Avoids Modifier.blur (RenderEffect / API 31+ only — silent no-op
- * on many phones). Instead we decode at a tiny Coil size and scale up:
- * - blur  → soft low-res upscale
- * - pixel → chunky nearest-neighbor blocks
- */
 @Composable
 private fun GuessPoster(imageUrl: String, mode: String) {
     val context = LocalPlatformContext.current
     val request = remember(imageUrl, mode) {
         val decodeSize = when (mode.lowercase()) {
-            // Very small decode + nearest neighbor = real pixelation on every GPU.
             "pixel" -> CoilSize(10, 14)
-            // Soft mushy upscale that reads as blur without RenderEffect.
             "blur" -> CoilSize(18, 26)
             else -> CoilSize.ORIGINAL
         }
@@ -1921,7 +2509,6 @@ private fun GuessPoster(imageUrl: String, mode: String) {
             filterQuality = filter,
             modifier = Modifier.fillMaxSize(),
         )
-        // Extra haze so silhouettes stay hard to read even if the decode cache is warm.
         if (mode.equals("blur", ignoreCase = true)) {
             Box(
                 Modifier
@@ -1938,7 +2525,6 @@ private fun GuessPoster(imageUrl: String, mode: String) {
             )
         }
         if (mode.equals("pixel", ignoreCase = true)) {
-            // Light grid overlay reinforces the blocky look.
             Canvas(Modifier.fillMaxSize()) {
                 val step = 16.dp.toPx()
                 var x = 0f
@@ -1953,74 +2539,145 @@ private fun GuessPoster(imageUrl: String, mode: String) {
                 }
             }
         }
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.12f)))
     }
 }
+
+// ── SUBGAME 7: Anime Trivia ──────────────────────────────────────────────────
 
 @Composable
 private fun TriviaGame(viewModel: GamesViewModel, state: GamesUiState) {
     val game = state.triviaState
     val result = state.triviaResult
     val busy = state.busyAction?.startsWith("trivia") == true
+
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         if (game == null || game.state != "playing") {
             result?.let {
                 ResultPanel(
-                    title = if (it.correct) "Correct!" else "Wrong",
+                    title = if (it.correct) "Correct!" else "Wrong!",
                     body = it.explanation,
                     positive = it.correct,
                 )
-                OutlinedButton(onClick = viewModel::resetTrivia, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(999.dp)) {
-                    Text("New Trivia Round", color = AppColors.text)
+                OutlinedButton(
+                    onClick = viewModel::resetTrivia,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .bouncyClick(onClick = viewModel::resetTrivia),
+                    shape = RoundedCornerShape(999.dp),
+                ) {
+                    Text("New Trivia Round", color = AppColors.text, fontWeight = FontWeight.Bold)
                 }
             }
             Button(
                 onClick = viewModel::startTrivia,
                 enabled = !busy,
-                modifier = Modifier.fillMaxWidth().height(52.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp)
+                    .bouncyClick(enabled = !busy) { viewModel.startTrivia() },
                 shape = RoundedCornerShape(999.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = IosEmerald, contentColor = Color.Black),
+                colors = ButtonDefaults.buttonColors(containerColor = GameColorEmerald, contentColor = Color.Black),
             ) {
-                Text("Start Trivia (${BELI_SYMBOL}${state.status?.config?.skillGames?.triviaEntryCost ?: 8})", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Text(
+                    "Start Trivia (${BELI_SYMBOL}${state.status?.config?.skillGames?.triviaEntryCost ?: 8})",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp,
+                )
             }
         } else {
-            Surface(color = AppColors.surface.copy(alpha = 0.85f), shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
-                Text(game.question, color = AppColors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(18.dp))
+            Surface(
+                color = AppColors.surface.copy(alpha = 0.85f),
+                shape = RoundedCornerShape(22.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    game.question,
+                    color = AppColors.text,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(18.dp),
+                )
             }
+
             game.choices.forEachIndexed { index, choice ->
                 val selected = game.selectedIndex == index
                 val correct = result?.correctIndex == index
-                val color = when {
-                    correct -> IosEmerald
-                    selected && result != null -> IosCoralRed
-                    else -> AppColors.surface.copy(alpha = 0.7f)
+                val choiceColor by animateColorAsState(
+                    targetValue = when {
+                        correct -> GameColorEmerald
+                        selected && result != null -> GameColorCoral
+                        else -> AppColors.surfaceVariant
+                    },
+                    label = "choiceBg",
+                )
+                val choiceBorderColor = when {
+                    correct -> GameColorEmerald
+                    selected && result != null -> GameColorCoral
+                    else -> AppColors.border
                 }
+
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(16.dp))
-                        .clickable(enabled = !busy && result == null) { viewModel.answerTrivia(index) },
-                    color = color,
+                        .bouncyClick(enabled = !busy && result == null) { viewModel.answerTrivia(index) },
+                    color = choiceColor,
                     shape = RoundedCornerShape(16.dp),
                 ) {
-                    Text(
-                        text = choice,
-                        color = if (correct || selected) Color.Black else Color.White,
-                        fontWeight = FontWeight.SemiBold,
+                    Row(
                         modifier = Modifier
-                            .border(1.dp, Color(0xFF2B4D2C), RoundedCornerShape(16.dp))
+                            .border(1.dp, choiceBorderColor, RoundedCornerShape(16.dp))
                             .padding(16.dp),
-                    )
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        // A, B, C, D index circle
+                        Box(
+                            modifier = Modifier
+                                .size(28.dp)
+                                .clip(CircleShape)
+                                .background(if (correct || selected) Color.White.copy(alpha = 0.25f) else AppColors.surface),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            val letter = ('A' + index).toString()
+                            Text(
+                                letter,
+                                color = if (correct || selected) Color.White else AppColors.textMuted,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp,
+                            )
+                        }
+
+                        Text(
+                            text = choice,
+                            color = if (correct || selected) Color.White else AppColors.text,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 14.sp,
+                            modifier = Modifier.weight(1f),
+                        )
+
+                        if (correct) {
+                            Icon(Icons.Default.Check, "Correct", tint = Color.White, modifier = Modifier.size(18.dp))
+                        } else if (selected && result != null) {
+                            Icon(Icons.Default.Close, "Wrong", tint = Color.White, modifier = Modifier.size(18.dp))
+                        }
+                    }
                 }
             }
         }
     }
 }
 
+// ── Shared UI Widgets ────────────────────────────────────────────────────────
+
 @Composable
 private fun BetStepper(bet: Int, maxBet: Int, onChange: (Int) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
             Text("Wager", color = AppColors.textMuted, fontSize = 13.sp, modifier = Modifier.width(52.dp))
             StepButton("-", enabled = bet > 1) { onChange((bet - 5).coerceAtLeast(1)) }
             Box(
@@ -2032,19 +2689,79 @@ private fun BetStepper(bet: Int, maxBet: Int, onChange: (Int) -> Unit) {
                     .padding(vertical = 12.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("$BELI_SYMBOL${formatBerries(bet)}", color = AppColors.accent, fontWeight = FontWeight.Black, fontSize = 20.sp)
+                Text(
+                    "$BELI_SYMBOL${formatBerries(bet)}",
+                    color = AppColors.accent,
+                    fontWeight = FontWeight.Black,
+                    fontSize = 20.sp,
+                )
             }
             StepButton("+", enabled = bet < maxBet) { onChange((bet + 5).coerceAtMost(maxBet)) }
         }
+
+        // Quick Bet Chips
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             listOf(10, 25, 50, 100).forEach { value ->
                 OutlinedButton(
                     onClick = { onChange(value.coerceAtMost(maxBet).coerceAtLeast(1)) },
                     enabled = maxBet >= value,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .bouncyClick(enabled = maxBet >= value) {
+                            onChange(value.coerceAtMost(maxBet).coerceAtLeast(1))
+                        },
                     shape = RoundedCornerShape(999.dp),
-                ) { Text("$BELI_SYMBOL$value", color = Color.White, fontSize = 12.sp) }
+                ) {
+                    Text("$BELI_SYMBOL$value", color = AppColors.text, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
             }
+        }
+    }
+}
+
+@Composable
+private fun StepButton(text: String, enabled: Boolean, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .size(44.dp)
+            .clip(CircleShape)
+            .background(AppColors.surfaceVariant)
+            .border(1.dp, AppColors.border, CircleShape)
+            .bouncyClick(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, fontWeight = FontWeight.Black, color = if (enabled) AppColors.text else AppColors.textDim, fontSize = 18.sp)
+    }
+}
+
+@Composable
+private fun ChoiceButton(text: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val bg by animateColorAsState(
+        targetValue = if (selected) AppColors.accent else AppColors.surface,
+        animationSpec = tween(180),
+        label = "choiceBtnBg",
+    )
+    val fg by animateColorAsState(
+        targetValue = if (selected) AppColors.onAccent else AppColors.text,
+        animationSpec = tween(180),
+        label = "choiceBtnFg",
+    )
+
+    Surface(
+        modifier = modifier
+            .height(52.dp)
+            .clip(RoundedCornerShape(999.dp))
+            .bouncyClick(onClick = onClick),
+        color = bg,
+        shape = RoundedCornerShape(999.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .border(1.dp, if (selected) AppColors.accent else AppColors.border, RoundedCornerShape(999.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(text, color = fg, fontWeight = FontWeight.Bold, fontSize = 15.sp)
         }
     }
 }
@@ -2068,54 +2785,6 @@ private fun RiskInfoRow(left: String, center: String, right: String) {
     }
 }
 
-@Composable
-private fun StepButton(text: String, enabled: Boolean, onClick: () -> Unit) {
-    Button(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = Modifier.size(44.dp),
-        shape = CircleShape,
-        colors = ButtonDefaults.buttonColors(containerColor = AppColors.surfaceVariant),
-        contentPadding = ButtonDefaults.ContentPadding,
-    ) {
-        Text(text, fontWeight = FontWeight.Black, color = AppColors.text, fontSize = 18.sp)
-    }
-}
-
-@Composable
-private fun ChoiceButton(text: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Surface(
-        modifier = modifier
-            .height(52.dp)
-            .clip(RoundedCornerShape(999.dp))
-            .clickable(onClick = onClick),
-        color = if (selected) AppColors.accent else AppColors.surface,
-        shape = RoundedCornerShape(999.dp),
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Text(text, color = if (selected) AppColors.onAccent else AppColors.text, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-        }
-    }
-}
-
-@Composable
-private fun ResultPanel(title: String, body: String, positive: Boolean) {
-    val color = if (positive) IosEmerald else IosCoralRed
-    Surface(
-        color = color.copy(alpha = 0.16f),
-        shape = RoundedCornerShape(20.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .border(1.dp, color.copy(alpha = 0.4f), RoundedCornerShape(20.dp)),
-    ) {
-        Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(title, color = color, fontSize = 22.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
-            Spacer(Modifier.height(4.dp))
-            Text(body, color = AppColors.text, fontSize = 13.sp, textAlign = TextAlign.Center)
-        }
-    }
-}
-
 private fun crashMultiplier(startedAt: String, growthPerSecond: Double, nowMs: Long): Double {
     val startedMs = runCatching { Instant.parse(startedAt).toEpochMilliseconds() }
         .getOrDefault(nowMs)
@@ -2123,8 +2792,12 @@ private fun crashMultiplier(startedAt: String, growthPerSecond: Double, nowMs: L
     return (1.0 + elapsed * growthPerSecond).coerceAtMost(50.0)
 }
 
-private fun formatMultiplier(value: Double): String =
-    ((value * 100.0).toInt() / 100.0).toString()
+private fun formatMultiplier(value: Double): String {
+    val cents = (value * 100).toLong()
+    val whole = cents / 100
+    val frac = kotlin.math.abs(cents % 100)
+    return "$whole.${if (frac < 10) "0$frac" else "$frac"}"
+}
 
 private fun formatBerries(amount: Int): String =
     amount.toString().reversed().chunked(3).joinToString(",").reversed()
