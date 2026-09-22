@@ -1799,7 +1799,7 @@ private fun LiveChatBackground(
     preset: String = "default",
     customUrl: String? = null,
 ) {
-    BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(AppColors.backgroundGradient)) {
         when {
             preset == "custom" && !customUrl.isNullOrBlank() -> {
                 AsyncImage(

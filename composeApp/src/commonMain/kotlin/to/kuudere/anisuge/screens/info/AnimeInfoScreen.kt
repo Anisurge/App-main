@@ -392,7 +392,7 @@ fun AnimeInfoScreen(
         )
     }
 
-    Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
+    Box(modifier = Modifier.fillMaxSize().background(AppColors.backgroundGradient)) {
         if (state.isLoading) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = MizukiInfoTokens.Amber, strokeWidth = 3.dp)
@@ -1465,7 +1465,7 @@ private fun TvLayout(
     val genresLine = anime.genres.take(4).joinToString(" · ")
     val desc = stripHtmlTags(anime.description).trim()
 
-    Box(modifier = Modifier.fillMaxSize().background(Color(0xFF0A0A0F))) {
+    Box(modifier = Modifier.fillMaxSize().background(AppColors.backgroundGradient)) {
         // Ambient glass backdrop
         AsyncImage(
             model = bannerUrl,
@@ -2307,7 +2307,7 @@ private fun MizukiAnimeInfoLayout(
     }
 
     MaterialTheme(typography = MizukiPlayerTypography()) {
-        Box(Modifier.fillMaxSize().background(MizukiInfoTokens.Oled).hazeSource(hazeState)) {
+        Box(Modifier.fillMaxSize().background(AppColors.backgroundGradient).hazeSource(hazeState)) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 horizontalAlignment = Alignment.CenterHorizontally,

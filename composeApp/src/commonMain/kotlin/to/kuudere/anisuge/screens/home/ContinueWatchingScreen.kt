@@ -67,12 +67,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.r3ap3redit.anisurgex.AppComponent
+import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.data.models.ContinueWatchingItem
 import com.r3ap3redit.anisurgex.utils.formatDuration
 import com.r3ap3redit.anisurgex.utils.latestPerAnime
 
 // ─── Liquid OS Design Tokens ───────────────────────────────────────────────
-private val LiquidOledBg = Color(0xFF000000)
 private val LiquidGlassCardBg = Color(0xFF0F1118)
 private val LiquidGlassPillBg = Color(0xCC0D0F16)
 private val LiquidAmberPrimary = Color(0xFFF59E0B)
@@ -116,19 +116,26 @@ fun ContinueWatchingScreen(
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
-            .background(LiquidOledBg)
+            .background(AppColors.backgroundGradient)
     ) {
         val isSmall = maxWidth < 720.dp
         val isWideDesktop = maxWidth >= 960.dp
 
         Scaffold(
-            containerColor = LiquidOledBg,
+            containerColor = Color.Transparent,
             topBar = {
                 // Liquid OS Glass Header
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(LiquidOledBg.copy(alpha = 0.92f))
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    AppColors.surface.copy(alpha = 0.92f),
+                                    AppColors.surface.copy(alpha = 0.70f),
+                                )
+                            )
+                        )
                         .statusBarsPadding()
                         .padding(
                             start = if (isWideDesktop) 32.dp else 16.dp,

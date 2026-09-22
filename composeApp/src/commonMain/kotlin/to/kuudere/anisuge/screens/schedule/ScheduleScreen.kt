@@ -92,6 +92,7 @@ import com.r3ap3redit.anisurgex.i18n.LocalPreferRomajiAnimeTitles
 import com.r3ap3redit.anisurgex.i18n.resolveDisplayTitle
 import com.r3ap3redit.anisurgex.platform.isAndroidTvPlatform
 import com.r3ap3redit.anisurgex.ui.OfflineState
+import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.ui.WatchlistBottomSheet
 import com.r3ap3redit.anisurgex.ui.tvFocusableClick
 import kotlinx.coroutines.delay
@@ -104,7 +105,6 @@ import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
 
 // ─── Liquid OS Design System Colors ─────────────────────────────────────────
-private val LiquidOledBg = Color(0xFF000000)
 private val LiquidGlassCardBg = Color(0xFF0F1118)
 private val LiquidGlassPillBg = Color(0xCC0D0F16)
 private val LiquidAmberPrimary = Color(0xFFF59E0B)
@@ -241,7 +241,7 @@ fun ScheduleScreen(
     Box(
         Modifier
             .fillMaxSize()
-            .background(LiquidOledBg)
+            .background(AppColors.backgroundGradient)
             .then(if (isTv) Modifier else Modifier.statusBarsPadding())
             .then(if (isTv) Modifier.focusGroup() else Modifier),
     ) {
