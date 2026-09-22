@@ -1547,11 +1547,11 @@ private fun HeroCarousel(
                                         onClick = { onWatchlistClick(animItem) },
                                         interactionSource = wlInter,
                                         colors = ButtonDefaults.buttonColors(
-                                            containerColor = if (wlHovered) Color.White.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.14f),
+                                            containerColor = if (wlHovered) Color.White.copy(alpha = 0.22f) else MizukiPlayerTokens.Glass,
                                             contentColor = Color.White
                                         ),
                                         shape = RoundedCornerShape(12.dp),
-                                        border = BorderStroke(1.dp, if (wlHovered) Color.White.copy(alpha = 0.45f) else Color.White.copy(alpha = 0.20f)),
+                                        border = BorderStroke(1.dp, if (wlHovered) Color.White.copy(alpha = 0.45f) else MizukiPlayerTokens.BorderBright),
                                         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
                                         elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
                                         modifier = Modifier.graphicsLayer {
@@ -1579,11 +1579,11 @@ private fun HeroCarousel(
                                         onClick = { onAnimeClick(animItem) },
                                         interactionSource = infoInter,
                                         colors = ButtonDefaults.buttonColors(
-                                            containerColor = if (infoHovered) Color.White.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.14f),
+                                            containerColor = if (infoHovered) Color.White.copy(alpha = 0.22f) else MizukiPlayerTokens.Glass,
                                             contentColor = Color.White
                                         ),
                                         shape = RoundedCornerShape(12.dp),
-                                        border = BorderStroke(1.dp, if (infoHovered) Color.White.copy(alpha = 0.45f) else Color.White.copy(alpha = 0.20f)),
+                                        border = BorderStroke(1.dp, if (infoHovered) Color.White.copy(alpha = 0.45f) else MizukiPlayerTokens.BorderBright),
                                         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
                                         elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
                                         modifier = Modifier.graphicsLayer {
@@ -1619,7 +1619,7 @@ private fun HeroCarousel(
                     }
                 }
 
-                // Apple-style slim page indicator
+                // Apple TV-style slim amber page indicator
                 Row(
                     Modifier
                         .align(Alignment.BottomCenter)
@@ -1629,11 +1629,16 @@ private fun HeroCarousel(
                 ) {
                     items.forEachIndexed { index, _ ->
                         val isSelected = index == currentIndex
-                        val width = animateDpAsState(if (isSelected) 16.dp else 5.dp, tween(220)).value
-                        val color = animateColorAsState(
-                            if (isSelected) Color.White else Color.White.copy(alpha = 0.28f),
-                            tween(220),
-                        ).value
+                        val width by animateDpAsState(
+                            targetValue = if (isSelected) 18.dp else 5.dp,
+                            animationSpec = tween(220),
+                            label = "hero_dot_w",
+                        )
+                        val color by animateColorAsState(
+                            targetValue = if (isSelected) MizukiPlayerTokens.Amber else Color.White.copy(alpha = 0.28f),
+                            animationSpec = tween(220),
+                            label = "hero_dot_c",
+                        )
                         Box(
                             Modifier
                                 .height(4.dp)
@@ -1873,8 +1878,9 @@ private fun HeroCarouselExpanded(
                         Box(
                             Modifier
                                 .height(44.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(MizukiPlayerTokens.Glass)
+                                .border(BorderStroke(1.dp, MizukiPlayerTokens.BorderBright), RoundedCornerShape(12.dp))
                                 .clickable { onAnimeClick(item) }
                                 .padding(horizontal = 14.dp),
                             contentAlignment = Alignment.Center
@@ -1884,15 +1890,16 @@ private fun HeroCarouselExpanded(
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Icon(Icons.Outlined.Info, null, tint = Color.White, modifier = Modifier.size(17.dp))
-                                Text("Details", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                                Text("Details", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
 
                         Box(
                             Modifier
                                 .size(44.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(MizukiPlayerTokens.Glass)
+                                .border(BorderStroke(1.dp, MizukiPlayerTokens.BorderBright), RoundedCornerShape(12.dp))
                                 .clickable { onWatchlistClick(item) },
                             contentAlignment = Alignment.Center
                         ) {
@@ -1918,10 +1925,15 @@ private fun HeroCarouselExpanded(
         ) {
             for (i in items.indices) {
                 val isActive = activeReal == i
-                val dotWidth by animateDpAsState(if (isActive) 20.dp else 5.dp, tween(250))
+                val dotWidth by animateDpAsState(
+                    targetValue = if (isActive) 20.dp else 5.dp,
+                    animationSpec = tween(250),
+                    label = "hero_exp_dot_w",
+                )
                 val dotColor by animateColorAsState(
-                    if (isActive) Color.White else Color.White.copy(alpha = 0.28f),
-                    tween(250)
+                    targetValue = if (isActive) MizukiPlayerTokens.Amber else Color.White.copy(alpha = 0.28f),
+                    animationSpec = tween(250),
+                    label = "hero_exp_dot_c",
                 )
                 Box(
                     Modifier
@@ -2405,8 +2417,8 @@ private fun ContinueWatchingRow(
                                 1.dp,
                                 Brush.verticalGradient(
                                     listOf(
-                                        if (hovered) Color(0xFFF59E0B).copy(alpha = 0.45f) else Color.White.copy(alpha = 0.16f),
-                                        if (hovered) Color(0xFFF59E0B).copy(alpha = 0.20f) else Color.White.copy(alpha = 0.05f),
+                                        if (hovered) MizukiPlayerTokens.Amber.copy(alpha = 0.65f) else Color.White.copy(alpha = 0.18f),
+                                        if (hovered) MizukiPlayerTokens.Amber.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.05f),
                                     )
                                 )
                             ),
@@ -2474,12 +2486,12 @@ private fun ContinueWatchingRow(
                     Box(
                         Modifier
                             .align(Alignment.Center)
-                            .size(38.dp)
+                            .size(40.dp)
                             .clip(CircleShape)
-                            .background(Color(0xAA10121A))
+                            .background(Color(0xCC10121A))
                             .border(
                                 1.dp,
-                                if (hovered) Color(0xFFF59E0B).copy(alpha = 0.75f) else Color.White.copy(alpha = 0.35f),
+                                if (hovered) MizukiPlayerTokens.Amber.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.35f),
                                 CircleShape
                             ),
                         contentAlignment = Alignment.Center,
@@ -2487,7 +2499,7 @@ private fun ContinueWatchingRow(
                         Icon(
                             Icons.Default.PlayArrow,
                             contentDescription = "Play",
-                            tint = if (hovered) Color(0xFFF59E0B) else Color.White,
+                            tint = if (hovered) MizukiPlayerTokens.Amber else Color.White,
                             modifier = Modifier.size(20.dp).offset(x = 1.dp),
                         )
                     }
@@ -2528,15 +2540,15 @@ private fun ContinueWatchingRow(
                                 .background(
                                     Brush.horizontalGradient(
                                         listOf(
-                                            Color(0xFFF59E0B),
-                                            Color(0xFFFBBF24),
+                                            MizukiPlayerTokens.Amber,
+                                            MizukiPlayerTokens.AmberSoft,
                                         )
                                     )
                                 )
                         )
                     }
                 }
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(7.dp))
                 Text(
                     item.resolveDisplayTitle(),
                     color = Color.White,
@@ -2551,7 +2563,7 @@ private fun ContinueWatchingRow(
                 val remainingText = if (remainingSec > 60) "${(remainingSec / 60).toInt()}m left" else ""
                 Text(
                     if (remainingText.isNotBlank()) "$pct% completed · $remainingText" else "$pct% completed · Episode $episode",
-                    color = Color(0xFF94A3B8),
+                    color = MizukiPlayerTokens.TextSecondary,
                     fontSize = 11.5.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -2843,6 +2855,9 @@ private fun AnimeSection(
 @Composable
 private fun SectionHeader(title: String, onViewMore: (() -> Unit)?) {
     val hPad = if (isDesktopPlatform) 20.dp else 16.dp
+    val inter = remember { MutableInteractionSource() }
+    val hovered by inter.collectIsHoveredAsState()
+
     Row(
         Modifier
             .fillMaxWidth()
@@ -2860,7 +2875,14 @@ private fun SectionHeader(title: String, onViewMore: (() -> Unit)?) {
                     .width(3.5.dp)
                     .height(16.dp)
                     .clip(RoundedCornerShape(2.dp))
-                    .background(AppColors.accent)
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                MizukiPlayerTokens.AmberSoft,
+                                MizukiPlayerTokens.Amber,
+                            )
+                        )
+                    )
             )
             Text(
                 title,
@@ -2871,33 +2893,47 @@ private fun SectionHeader(title: String, onViewMore: (() -> Unit)?) {
             )
         }
         if (onViewMore != null) {
+            val scale by animateFloatAsState(
+                targetValue = if (hovered) 1.04f else 1f,
+                animationSpec = spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
+                label = "see_all_scale",
+            )
             Row(
                 Modifier
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                    }
+                    .hoverable(inter)
                     .clip(RoundedCornerShape(999.dp))
                     .background(
-                        if (isDesktopPlatform) Color.Transparent
-                        else AppColors.surfaceVariant.copy(alpha = 0.55f),
+                        if (hovered) Color.White.copy(alpha = 0.14f)
+                        else Color.White.copy(alpha = 0.07f)
                     )
                     .border(
                         width = 0.5.dp,
-                        color = Color.White.copy(alpha = 0.08f),
+                        color = if (hovered) MizukiPlayerTokens.Amber.copy(alpha = 0.55f) else MizukiPlayerTokens.BorderBright,
                         shape = RoundedCornerShape(999.dp)
                     )
-                    .clickable { onViewMore() }
-                    .padding(horizontal = if (isDesktopPlatform) 10.dp else 12.dp, vertical = 5.dp),
+                    .clickable(
+                        interactionSource = inter,
+                        indication = null,
+                        onClick = onViewMore,
+                    )
+                    .padding(horizontal = 12.dp, vertical = 5.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Text(
                     "See All",
-                    color = AppColors.textMuted,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
+                    color = if (hovered) Color.White else AppColors.textMuted,
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.SemiBold,
                 )
                 Icon(
                     Icons.AutoMirrored.Filled.ArrowForward,
                     contentDescription = null,
-                    tint = AppColors.textMuted,
+                    tint = if (hovered) MizukiPlayerTokens.Amber else AppColors.textMuted,
                     modifier = Modifier.size(13.dp),
                 )
             }
@@ -2911,13 +2947,14 @@ private fun SpotlightTag(index: Int) {
     Row(
         Modifier
             .background(Color.White.copy(alpha = 0.1f), RoundedCornerShape(30.dp))
+            .border(0.5.dp, MizukiPlayerTokens.BorderBright, RoundedCornerShape(30.dp))
             .padding(horizontal = 14.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             Modifier
                 .size(8.dp)
-                .background(Color(0xFFBF80FF), CircleShape)
+                .background(MizukiPlayerTokens.Amber, CircleShape)
         )
         Spacer(Modifier.width(8.dp))
         Text("#${index + 1} Featured", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
@@ -2929,6 +2966,7 @@ private fun MetaTag(text: String, icon: androidx.compose.ui.graphics.vector.Imag
     Row(
         Modifier
             .background(Color.White.copy(alpha = 0.1f), RoundedCornerShape(8.dp))
+            .border(0.5.dp, MizukiPlayerTokens.Border, RoundedCornerShape(8.dp))
             .padding(horizontal = 10.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -2961,9 +2999,9 @@ private fun HomeQuickActionsBar(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = if (mobile) 16.dp else 20.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(Color(0xFF10121A).copy(alpha = 0.55f))
-            .border(0.5.dp, Color.White.copy(alpha = 0.09f), RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(16.dp))
+            .background(MizukiPlayerTokens.Glass)
+            .border(BorderStroke(1.dp, MizukiPlayerTokens.BorderBright), RoundedCornerShape(16.dp))
             .padding(horizontal = 4.dp, vertical = 4.dp)
     ) {
         Row(
@@ -2974,28 +3012,28 @@ private fun HomeQuickActionsBar(
             QuickActionChip(
                 icon = Icons.Default.AutoAwesome,
                 label = "Random",
-                accentColor = Color(0xFFF59E0B),
+                accentColor = MizukiPlayerTokens.Amber,
                 modifier = Modifier.weight(1f),
                 onClick = onRandomClick,
             )
             QuickActionChip(
                 icon = Icons.Default.PlayArrow,
                 label = "Latest",
-                accentColor = Color(0xFFF59E0B),
+                accentColor = MizukiPlayerTokens.Amber,
                 modifier = Modifier.weight(1f),
                 onClick = onLatestClick,
             )
             QuickActionChip(
                 icon = Icons.Default.Star,
                 label = "New",
-                accentColor = Color(0xFFF59E0B),
+                accentColor = MizukiPlayerTokens.Amber,
                 modifier = Modifier.weight(1f),
                 onClick = onNewOnClick,
             )
             QuickActionChip(
                 icon = Icons.Default.Layers,
                 label = "Customize",
-                accentColor = Color(0xFFF59E0B),
+                accentColor = MizukiPlayerTokens.Amber,
                 modifier = Modifier.weight(1f),
                 onClick = onCustomizeClick,
             )
@@ -3014,8 +3052,8 @@ private fun QuickActionChip(
     val inter = remember { MutableInteractionSource() }
     val hovered by inter.collectIsHoveredAsState()
     val scale by animateFloatAsState(
-        if (hovered) 1.03f else 1f,
-        spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
+        targetValue = if (hovered) 1.035f else 1f,
+        animationSpec = spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
         label = "chip_scale",
     )
 
@@ -3028,10 +3066,10 @@ private fun QuickActionChip(
             .hoverable(inter)
             .clip(RoundedCornerShape(12.dp))
             .background(
-                if (hovered) Color.White.copy(alpha = 0.12f)
+                if (hovered) Color.White.copy(alpha = 0.14f)
                 else Color.Transparent
             )
-            .clickable(onClick = onClick)
+            .clickable(interactionSource = inter, indication = null, onClick = onClick)
             .padding(horizontal = 6.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
@@ -3039,13 +3077,13 @@ private fun QuickActionChip(
         Icon(
             icon,
             contentDescription = null,
-            tint = accentColor,
+            tint = if (hovered) MizukiPlayerTokens.AmberSoft else accentColor,
             modifier = Modifier.size(15.dp),
         )
         Spacer(Modifier.width(5.dp))
         Text(
             label,
-            color = AppColors.text,
+            color = if (hovered) Color.White else AppColors.text,
             fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
@@ -3058,17 +3096,35 @@ private fun QuickActionChip(
 private fun CarouselNavBtn(icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
     val inter = remember { MutableInteractionSource() }
     val hovered by inter.collectIsHoveredAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (hovered) 1.08f else 1f,
+        animationSpec = spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
+        label = "nav_btn_scale",
+    )
     Box(
         Modifier
             .size(36.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
             .hoverable(inter)
             .clip(CircleShape)
-            .background(Color.Black.copy(alpha = if (hovered) 0.45f else 0.32f))
-            .border(1.dp, Color.White.copy(alpha = 0.22f), CircleShape)
-            .clickable(onClick = onClick),
+            .background(MizukiPlayerTokens.Glass)
+            .border(
+                1.dp,
+                if (hovered) MizukiPlayerTokens.Amber.copy(alpha = 0.75f) else MizukiPlayerTokens.BorderBright,
+                CircleShape
+            )
+            .clickable(interactionSource = inter, indication = null, onClick = onClick),
         Alignment.Center,
     ) {
-        Icon(icon, null, tint = Color.White.copy(alpha = 0.95f), modifier = Modifier.size(16.dp))
+        Icon(
+            icon,
+            null,
+            tint = if (hovered) MizukiPlayerTokens.Amber else Color.White.copy(alpha = 0.95f),
+            modifier = Modifier.size(16.dp),
+        )
     }
 }
 
@@ -3619,7 +3675,7 @@ private fun LogoutButton(isLoggingOut: Boolean, onLogout: () -> Unit) {
 private fun DownloadCountBadge(
     count: Int,
     modifier: Modifier = Modifier,
-    badgeColor: Color = Color(0xFFBF80FF),
+    badgeColor: Color = MizukiPlayerTokens.Amber,
 ) {
     if (count <= 0) return
     val label = if (count > 9) "9+" else count.toString()
@@ -3652,7 +3708,7 @@ private fun HeaderIconButton(
     onClick: () -> Unit,
     isActive: Boolean = false,
     badgeCount: Int = 0,
-    badgeColor: Color = Color(0xFFA855F7),
+    badgeColor: Color = MizukiPlayerTokens.Amber,
     modifier: Modifier = Modifier,
 ) {
     val inter = remember { MutableInteractionSource() }
@@ -3983,7 +4039,7 @@ private fun MobileTopBar(
                                 QuickMenuRow(
                                     text = "Surge AI",
                                     icon = Icons.Default.AutoAwesome,
-                                    iconColor = Color(0xFFBF5AF2),
+                                    iconColor = Color(0xFF64D2FF),
                                     showDivider = true,
                                     onClick = {
                                         quickMenuExpanded = false
@@ -4015,7 +4071,7 @@ private fun MobileTopBar(
                                     icon = Icons.Outlined.Download,
                                     iconColor = Color(0xFF30D158),
                                     badgeCount = finishedDownloadCount,
-                                    badgeColor = Color(0xFFA855F7),
+                                    badgeColor = MizukiPlayerTokens.Amber,
                                     showDivider = true,
                                     onClick = {
                                         quickMenuExpanded = false
@@ -4060,7 +4116,7 @@ private fun MobileTopBar(
                                     .padding(top = 6.dp, end = 6.dp)
                                     .size(8.dp)
                                     .clip(CircleShape)
-                                    .background(Color(0xFFA855F7))
+                                    .background(MizukiPlayerTokens.Amber)
                                     .border(1.5.dp, Color.Black.copy(alpha = 0.3f), CircleShape),
                             )
                         }
@@ -4105,7 +4161,7 @@ private fun QuickMenuRow(
     iconColor: Color,
     showDivider: Boolean,
     badgeCount: Int = 0,
-    badgeColor: Color = Color(0xFFA855F7),
+    badgeColor: Color = MizukiPlayerTokens.Amber,
     onClick: () -> Unit,
 ) {
     val inter = remember { MutableInteractionSource() }
@@ -4178,7 +4234,7 @@ private fun QuickMenuItem(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     iconBg: Brush = Brush.linearGradient(listOf(Color.White.copy(alpha = 0.14f), Color.White.copy(alpha = 0.08f))),
     badgeCount: Int = 0,
-    badgeColor: Color = Color(0xFFA855F7),
+    badgeColor: Color = MizukiPlayerTokens.Amber,
     isGradientIcon: Boolean = false,
     onClick: () -> Unit,
 ) {
