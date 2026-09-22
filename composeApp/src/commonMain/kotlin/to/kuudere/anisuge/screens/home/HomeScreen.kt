@@ -45,8 +45,8 @@ import org.jetbrains.compose.resources.painterResource
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -879,7 +879,7 @@ private fun HomeContent(
             .collect { onScrollOffsetChange(it) }
     }
 
-    val innerContent: @Composable () -> Unit = {
+    val innerContent: @Composable (viewportHeight: Dp) -> Unit = { viewportHeight ->
         if (useMinimalistic) {
             MinimalisticHomeContent(
                 state = state,
@@ -917,10 +917,11 @@ private fun HomeContent(
                             onAnimeClick = { onAnimeClick(it.activeSlug) },
                             onWatchClick = { item, lang, ep -> onWatchClick(item.activeSlug, lang, ep, null, null) },
                             onWatchlistClick = onWatchlistClick,
-                            expandedCarousel = useExpandedCarousel
+                            expandedCarousel = useExpandedCarousel,
+                            height = viewportHeight,
                         )
                     } else if (state.isLoading) {
-                        HeroSkeleton()
+                        HeroSkeleton(height = viewportHeight)
                     }
                 }
 
@@ -1012,14 +1013,15 @@ private fun HomeContent(
     }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val isDesktop = maxWidth >= 1024.dp
+        val isDesktop = maxWidth >= 768.dp
+        val viewportHeight = maxHeight
         if (isDesktop) {
             Box(
                 Modifier
                     .fillMaxSize()
                     .background(AppColors.background),
             ) {
-                innerContent()
+                innerContent(viewportHeight)
             }
         } else {
             val pullState = androidx.compose.material3.pulltorefresh.rememberPullToRefreshState()
@@ -1036,7 +1038,7 @@ private fun HomeContent(
                     )
                 }
             ) {
-                innerContent()
+                innerContent(viewportHeight)
             }
         }
     }
@@ -1121,11 +1123,11 @@ private fun Modifier.bouncyClick(
 // ── Hero Skeleton Loading State ────────────────────────────────────────────
 
 @Composable
-private fun HeroSkeleton() {
+private fun HeroSkeleton(height: Dp? = null) {
     val density = LocalDensity.current
     val windowSize = LocalWindowInfo.current.containerSize
     val screenHeightDp = with(density) { windowSize.height.toDp() }
-    val heroHeight = if (isDesktopPlatform) screenHeightDp.coerceAtLeast(620.dp) else screenHeightDp.coerceAtLeast(520.dp)
+    val heroHeight = height ?: (if (isDesktopPlatform) screenHeightDp.coerceAtLeast(620.dp) else screenHeightDp.coerceAtLeast(540.dp))
 
     Box(
         modifier = Modifier
@@ -1214,6 +1216,7 @@ private fun HeroCarousel(
     onWatchClick: (AnimeItem, String, Int) -> Unit,
     onWatchlistClick: (AnimeItem) -> Unit,
     expandedCarousel: Boolean = false,
+    height: Dp? = null,
 ) {
     val displayItems = remember(items) {
         items.filter { it.activeSlug.isNotBlank() }.take(8)
@@ -1279,17 +1282,16 @@ private fun HeroCarousel(
             .fillMaxWidth()
             .hoverable(heroInteractionSource)
     ) {
-        val isDesktop = isDesktopPlatform || maxWidth >= 800.dp
-        val isLargeDevice = maxWidth >= 1280.dp
-        val heroHeight = if (isDesktop) {
-            screenHeightDp.coerceAtLeast(620.dp)
-        } else {
-            screenHeightDp.coerceAtLeast(520.dp)
-        }
+        val isDesktop = maxWidth >= 768.dp
+        val isLargeDevice = maxWidth >= 1200.dp
+        val heroHeight = height ?: (if (isDesktop) screenHeightDp.coerceAtLeast(620.dp) else screenHeightDp.coerceAtLeast(540.dp))
 
-        val paddingStart = if (isLargeDevice) 56.dp else if (isDesktop) 40.dp else 20.dp
-        val paddingEnd = if (isLargeDevice) 56.dp else if (isDesktop) 40.dp else 20.dp
-        val paddingBottom = if (isDesktop) 44.dp else 88.dp
+        val paddingStart = if (isLargeDevice) 48.dp else if (isDesktop) 36.dp else 20.dp
+        val paddingEnd = if (isLargeDevice) 48.dp else if (isDesktop) 36.dp else 20.dp
+        val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        val mobileIndicatorBottom = 82.dp + navBarBottom
+        val mobileContentBottom = if (displayItems.size > 1) 112.dp + navBarBottom else 88.dp + navBarBottom
+        val paddingBottom = if (isDesktop) 76.dp else mobileContentBottom
 
         val isLightTheme = !AppColors.isDark
         val bgColor = AppColors.background
@@ -1367,8 +1369,8 @@ private fun HeroCarousel(
                                 val bottomGradient = Brush.verticalGradient(
                                     0.0f to Color.Transparent,
                                     0.35f to Color.Transparent,
-                                    0.58f to (if (isLightTheme) Color.Black.copy(alpha = 0.35f) else bgColor.copy(alpha = 0.45f)),
-                                    0.78f to (if (isLightTheme) Color.Black.copy(alpha = 0.75f) else bgColor.copy(alpha = 0.85f)),
+                                    0.60f to (if (isLightTheme) Color.Black.copy(alpha = 0.40f) else bgColor.copy(alpha = 0.50f)),
+                                    0.80f to (if (isLightTheme) Color.Black.copy(alpha = 0.78f) else bgColor.copy(alpha = 0.88f)),
                                     0.92f to bgColor,
                                     1.0f to bgColor,
                                 )
@@ -1402,7 +1404,6 @@ private fun HeroCarousel(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .fillMaxWidth(if (isDesktop) (if (isLargeDevice) 0.54f else 0.50f) else 1f)
-                    .then(if (!isDesktop) Modifier.navigationBarsPadding() else Modifier)
                     .padding(
                         start = paddingStart,
                         end = paddingEnd,
@@ -1426,45 +1427,6 @@ private fun HeroCarousel(
                     val audioBadge = if (item.dubbed > 0 && item.subbed > 0) "SUB • DUB" else if (item.dubbed > 0) "DUB" else "SUB"
 
                     Column {
-                        // Mobile: Progressive Slide Capsules right above status pill
-                        if (!isDesktop && displayItems.size > 1) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                displayItems.forEachIndexed { idx, _ ->
-                                    val isCurrent = idx == currentIndex
-                                    val capsuleWidth by animateDpAsState(
-                                        targetValue = if (isCurrent) 28.dp else 7.dp,
-                                        animationSpec = spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow),
-                                        label = "hero_capsule_w_mob",
-                                    )
-
-                                    Box(
-                                        modifier = Modifier
-                                            .height(3.5.dp)
-                                            .width(capsuleWidth)
-                                            .clip(RoundedCornerShape(2.dp))
-                                            .background(Color.White.copy(alpha = 0.35f))
-                                            .clickable {
-                                                currentIndex = idx
-                                                progressFraction = 0f
-                                            }
-                                    ) {
-                                        if (isCurrent) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .fillMaxHeight()
-                                                    .fillMaxWidth(progressFraction)
-                                                    .background(AppColors.accent)
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                            Spacer(Modifier.height(10.dp))
-                        }
-
                         // Status Pill with Animated Glowing Pulse Dot
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -1484,9 +1446,11 @@ private fun HeroCarousel(
                             Text(
                                 text = "TOP #$rank IN ANIME TODAY • $formatBadge • $audioBadge",
                                 color = Color.White,
-                                fontSize = 11.sp,
+                                fontSize = if (isDesktop) 11.sp else 10.sp,
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = 0.7.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
 
@@ -1624,15 +1588,17 @@ private fun HeroCarousel(
                                 }
                             }
 
-                            // Watchlist Frosted Glass Pill (Desktop) / Circle (Mobile)
+                            // Watchlist Frosted Glass Pill
                             Box(
-                                modifier = (if (isDesktop) Modifier.height(46.dp).padding(horizontal = 20.dp) else Modifier.size(42.dp))
-                                    .clip(if (isDesktop) RoundedCornerShape(999.dp) else CircleShape)
+                                modifier = Modifier
+                                    .height(if (isDesktop) 46.dp else 42.dp)
+                                    .clip(RoundedCornerShape(999.dp))
                                     .background(MizukiPlayerTokens.Glass)
-                                    .border(1.dp, Color.White.copy(alpha = 0.22f), if (isDesktop) RoundedCornerShape(999.dp) else CircleShape)
+                                    .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(999.dp))
                                     .bouncyClick {
                                         onWatchlistClick(item)
-                                    },
+                                    }
+                                    .padding(horizontal = if (isDesktop) 20.dp else 16.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Row(
@@ -1643,7 +1609,7 @@ private fun HeroCarousel(
                                         Icons.Outlined.BookmarkBorder,
                                         contentDescription = "Watchlist",
                                         tint = Color.White,
-                                        modifier = Modifier.size(19.dp),
+                                        modifier = Modifier.size(18.dp),
                                     )
                                     if (isDesktop) {
                                         Text(
@@ -1656,15 +1622,17 @@ private fun HeroCarousel(
                                 }
                             }
 
-                            // Details Frosted Glass Pill (Desktop) / Circle (Mobile)
+                            // Details Frosted Glass Pill
                             Box(
-                                modifier = (if (isDesktop) Modifier.height(46.dp).padding(horizontal = 18.dp) else Modifier.size(42.dp))
-                                    .clip(if (isDesktop) RoundedCornerShape(999.dp) else CircleShape)
+                                modifier = Modifier
+                                    .height(if (isDesktop) 46.dp else 42.dp)
+                                    .clip(RoundedCornerShape(999.dp))
                                     .background(MizukiPlayerTokens.Glass)
-                                    .border(1.dp, Color.White.copy(alpha = 0.22f), if (isDesktop) RoundedCornerShape(999.dp) else CircleShape)
+                                    .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(999.dp))
                                     .bouncyClick {
                                         onAnimeClick(item)
-                                    },
+                                    }
+                                    .padding(horizontal = if (isDesktop) 18.dp else 14.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Row(
@@ -1675,7 +1643,7 @@ private fun HeroCarousel(
                                         Icons.Outlined.Info,
                                         contentDescription = "Details",
                                         tint = Color.White,
-                                        modifier = Modifier.size(19.dp),
+                                        modifier = Modifier.size(18.dp),
                                     )
                                     if (isDesktop) {
                                         Text(
@@ -1693,44 +1661,96 @@ private fun HeroCarousel(
             }
 
             // ── 3. Apple TV+ Desktop Preview Rail & Controls ────────────────
-            if (displayItems.size > 1 && isDesktop) {
-                Column(
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(end = paddingEnd, bottom = paddingBottom)
-                        .widthIn(max = if (isLargeDevice) 560.dp else 440.dp),
-                    horizontalAlignment = Alignment.End,
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    HeroThumbnailRail(
-                        items = displayItems,
-                        currentIndex = currentIndex,
-                        progressFraction = progressFraction,
-                        isLargeDevice = isLargeDevice,
-                        onSelectPage = { idx ->
-                            currentIndex = idx
-                            progressFraction = 0f
-                        }
-                    )
+            if (displayItems.size > 1) {
+                if (isDesktop) {
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(end = paddingEnd, bottom = paddingBottom)
+                            .widthIn(max = if (isLargeDevice) 560.dp else 440.dp),
+                        horizontalAlignment = Alignment.End,
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        HeroThumbnailRail(
+                            items = displayItems,
+                            currentIndex = currentIndex,
+                            progressFraction = progressFraction,
+                            isLargeDevice = isLargeDevice,
+                            onSelectPage = { idx ->
+                                currentIndex = idx
+                                progressFraction = 0f
+                            }
+                        )
 
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(7.dp),
+                        ) {
+                            displayItems.forEachIndexed { idx, _ ->
+                                val isCurrent = idx == currentIndex
+                                val capsuleWidth by animateDpAsState(
+                                    targetValue = if (isCurrent) 28.dp else 7.dp,
+                                    animationSpec = spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow),
+                                    label = "hero_capsule_w",
+                                )
+
+                                Box(
+                                    modifier = Modifier
+                                        .height(4.dp)
+                                        .width(capsuleWidth)
+                                        .clip(RoundedCornerShape(2.dp))
+                                        .background(Color.White.copy(alpha = 0.22f))
+                                        .clickable {
+                                            currentIndex = idx
+                                            progressFraction = 0f
+                                        }
+                                ) {
+                                    if (isCurrent) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxHeight()
+                                                .fillMaxWidth(progressFraction)
+                                                .background(AppColors.accent)
+                                        )
+                                    }
+                                }
+                            }
+
+                            Spacer(Modifier.width(10.dp))
+
+                            CarouselNavBtn(Icons.AutoMirrored.Filled.ArrowBack) {
+                                currentIndex = (currentIndex - 1 + displayItems.size) % displayItems.size
+                                progressFraction = 0f
+                            }
+                            CarouselNavBtn(Icons.AutoMirrored.Filled.ArrowForward) {
+                                currentIndex = (currentIndex + 1) % displayItems.size
+                                progressFraction = 0f
+                            }
+                        }
+                    }
+                } else {
+                    // Mobile: Clean bottom-centered progressive capsules
                     Row(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = mobileIndicatorBottom),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(7.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         displayItems.forEachIndexed { idx, _ ->
                             val isCurrent = idx == currentIndex
                             val capsuleWidth by animateDpAsState(
                                 targetValue = if (isCurrent) 28.dp else 7.dp,
                                 animationSpec = spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow),
-                                label = "hero_capsule_w",
+                                label = "hero_capsule_w_mob",
                             )
 
                             Box(
                                 modifier = Modifier
-                                    .height(4.dp)
+                                    .height(3.5.dp)
                                     .width(capsuleWidth)
                                     .clip(RoundedCornerShape(2.dp))
-                                    .background(Color.White.copy(alpha = 0.22f))
+                                    .background(Color.White.copy(alpha = 0.25f))
                                     .clickable {
                                         currentIndex = idx
                                         progressFraction = 0f
@@ -1745,17 +1765,6 @@ private fun HeroCarousel(
                                     )
                                 }
                             }
-                        }
-
-                        Spacer(Modifier.width(10.dp))
-
-                        CarouselNavBtn(Icons.AutoMirrored.Filled.ArrowBack) {
-                            currentIndex = (currentIndex - 1 + displayItems.size) % displayItems.size
-                            progressFraction = 0f
-                        }
-                        CarouselNavBtn(Icons.AutoMirrored.Filled.ArrowForward) {
-                            currentIndex = (currentIndex + 1) % displayItems.size
-                            progressFraction = 0f
                         }
                     }
                 }
@@ -2491,7 +2500,7 @@ private fun SectionHeader(title: String, onViewMore: (() -> Unit)?) {
         Modifier
             .fillMaxWidth()
             .padding(horizontal = hPad)
-            .padding(top = 18.dp, bottom = 12.dp),
+            .padding(top = 16.dp, bottom = 10.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
