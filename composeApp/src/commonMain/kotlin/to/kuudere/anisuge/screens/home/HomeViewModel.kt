@@ -439,7 +439,14 @@ class HomeViewModel(
             try {
                 authService.logout()
             } finally {
-                _uiState.update { it.copy(isLoggingOut = false) }
+                _uiState.update {
+                    it.copy(
+                        userProfile = null,
+                        continueWatching = emptyList(),
+                        continueWatchingAll = emptyList(),
+                        isLoggingOut = false,
+                    )
+                }
                 onComplete()
             }
         }

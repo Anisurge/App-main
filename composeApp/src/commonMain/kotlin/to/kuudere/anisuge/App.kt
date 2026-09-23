@@ -467,6 +467,21 @@ fun App(
             }
         }
 
+        fun navigateToAuthOnLogout() {
+            watchlistVm.clear()
+            val current = navController.currentDestination?.route
+            if (current == Screen.Auth.route) return
+            val rootGraphId = runCatching { navController.graph.id }.getOrNull()
+            navController.navigate(Screen.Auth.route) {
+                if (rootGraphId != null) {
+                    popUpTo(rootGraphId) { inclusive = true }
+                } else {
+                    popUpTo(Screen.Home.route) { inclusive = true }
+                }
+                launchSingleTop = true
+            }
+        }
+
         LaunchedEffect(authState) {
             if (authState is SessionCheckResult.NoSession || authState is SessionCheckResult.Expired) {
                 val current = navController.currentDestination?.route
@@ -475,9 +490,7 @@ fun App(
                     current != Screen.Auth.route &&
                     !current.startsWith("update")
                 ) {
-                    navController.navigate(Screen.Auth.route) {
-                        popUpTo(0) { inclusive = true }
-                    }
+                    navigateToAuthOnLogout()
                 }
             } else if (authState is SessionCheckResult.Valid) {
                 announcementsVm.refreshStatus()
@@ -785,9 +798,7 @@ fun App(
                                     )
                                 },
                                 onLogout = {
-                                    navController.navigate(Screen.Auth.route) {
-                                        popUpTo(Screen.Home().route) { inclusive = true }
-                                    }
+                                    navigateToAuthOnLogout()
                                 },
                                 onViewContinueWatchingMore = {
                                     navController.navigate(Screen.ContinueWatching.route)
@@ -832,9 +843,7 @@ fun App(
                                     )
                                 },
                                 onLogout = {
-                                    navController.navigate(Screen.Auth.route) {
-                                        popUpTo(Screen.Home().route) { inclusive = true }
-                                    }
+                                    navigateToAuthOnLogout()
                                 },
                                 onExit = onAppExit,
                                 onViewContinueWatchingMore = { navController.navigate(Screen.ContinueWatching.route) },
@@ -849,7 +858,7 @@ fun App(
                                 onAiChatClick = { navController.navigate(Screen.AiChat.route) },
                                 onLiveChatSignIn = {
                                     navController.navigate(Screen.Auth.route) {
-                                        popUpTo(Screen.Home().route) { inclusive = false }
+                                        popUpTo(Screen.Home.route) { inclusive = false }
                                     }
                                 },
                                 onChatAction = handleChatAction,
@@ -1099,7 +1108,7 @@ fun App(
                             onBack = { navController.popBackStack() },
                             onSignIn = {
                                 navController.navigate(Screen.Auth.route) {
-                                    popUpTo(Screen.Home().route) { inclusive = false }
+                                    popUpTo(Screen.Home.route) { inclusive = false }
                                 }
                             },
                             onAction = handleChatAction,

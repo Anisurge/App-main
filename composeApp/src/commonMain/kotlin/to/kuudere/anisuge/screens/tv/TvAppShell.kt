@@ -185,7 +185,7 @@ fun TvAppShell(
             TvRail(
                 currentTab = currentTab,
                 onTabSelected = { currentTab = it },
-                onLogout = onLogout,
+                onLogout = { homeViewModel.logout(onComplete = onLogout) },
                 homeFocus = homeRailFocus,
                 searchFocus = searchRailFocus,
                 scheduleFocus = scheduleRailFocus,

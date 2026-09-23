@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.datetime.Clock
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -332,11 +333,13 @@ class AuthService(
 
     suspend fun logout() {
         try {
-            val stored = sessionStore.get()
-            if (stored != null && !stored.anisurgeToken.isNullOrBlank()) {
-                notificationService.unregisterCurrentDevice()
-                httpClient.post("${AnisurgeApi.v1Base}/auth/logout") {
-                    applyAnisurgeAuth(stored)
+            withTimeoutOrNull(2500L) {
+                val stored = sessionStore.get()
+                if (stored != null && !stored.anisurgeToken.isNullOrBlank()) {
+                    runCatching { notificationService.unregisterCurrentDevice() }
+                    httpClient.post("${AnisurgeApi.v1Base}/auth/logout") {
+                        applyAnisurgeAuth(stored)
+                    }
                 }
             }
         } catch (e: Exception) {

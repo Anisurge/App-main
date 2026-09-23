@@ -2120,7 +2120,6 @@ private fun MobileSettingsList(
     onSearchClick: () -> Unit = {},
 ) {
     val uriHandler = LocalUriHandler.current
-    var showLogoutConfirm by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -2348,7 +2347,7 @@ private fun MobileSettingsList(
             icon = Icons.AutoMirrored.Filled.ExitToApp,
             label = "Logout",
             tint = Color(0xFFE50914),
-            onClick = { showLogoutConfirm = true },
+            onClick = onLogout,
             isLoading = isLoggingOut,
         )
 
@@ -2375,19 +2374,6 @@ private fun MobileSettingsList(
         )
 
         Spacer(modifier = Modifier.height(100.dp))
-    }
-
-    if (showLogoutConfirm) {
-        ConfirmDialog(
-            title = "Log Out",
-            message = "Are you sure you want to log out of Anisurge?",
-            confirmLabel = "Log Out",
-            onConfirm = {
-                showLogoutConfirm = false
-                onLogout()
-            },
-            onDismiss = { showLogoutConfirm = false },
-        )
     }
 }
 
