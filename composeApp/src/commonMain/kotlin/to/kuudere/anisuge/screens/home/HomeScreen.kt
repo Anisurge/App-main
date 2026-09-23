@@ -1596,14 +1596,46 @@ private fun HeroCarousel(
                             Box(
                                 modifier = Modifier
                                     .height(if (isDesktop) 46.dp else 42.dp)
+                                    .shadow(12.dp, RoundedCornerShape(999.dp), spotColor = Color.White.copy(alpha = 0.28f))
                                     .clip(RoundedCornerShape(999.dp))
-                                    .background(Color.White)
+                                    .background(
+                                        Brush.verticalGradient(
+                                            listOf(
+                                                Color.White,
+                                                Color(0xFFE2E8F0),
+                                            )
+                                        )
+                                    )
+                                    .border(
+                                        1.dp,
+                                        Brush.verticalGradient(
+                                            listOf(Color.White, Color.White.copy(alpha = 0.50f))
+                                        ),
+                                        RoundedCornerShape(999.dp)
+                                    )
                                     .bouncyClick {
                                         onWatchClick(item, preferredWatchLang, 1)
                                     }
                                     .padding(horizontal = if (isDesktop) 24.dp else 20.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
+                                // Top Specular Hairline
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(1.dp)
+                                        .align(Alignment.TopCenter)
+                                        .background(
+                                            Brush.horizontalGradient(
+                                                listOf(
+                                                    Color.Transparent,
+                                                    Color.White.copy(alpha = 0.80f),
+                                                    Color.Transparent,
+                                                )
+                                            )
+                                        )
+                                )
+
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(7.dp),
@@ -1627,15 +1659,39 @@ private fun HeroCarousel(
                             Box(
                                 modifier = Modifier
                                     .height(if (isDesktop) 46.dp else 42.dp)
+                                    .shadow(8.dp, RoundedCornerShape(999.dp), spotColor = Color.Black.copy(alpha = 0.4f))
                                     .clip(RoundedCornerShape(999.dp))
                                     .background(MizukiPlayerTokens.Glass)
-                                    .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(999.dp))
+                                    .border(
+                                        1.dp,
+                                        Brush.verticalGradient(
+                                            listOf(Color.White.copy(alpha = 0.35f), Color.White.copy(alpha = 0.08f))
+                                        ),
+                                        RoundedCornerShape(999.dp)
+                                    )
                                     .bouncyClick {
                                         onWatchlistClick(item)
                                     }
                                     .padding(horizontal = if (isDesktop) 20.dp else 16.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
+                                // Top Specular Hairline
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(1.dp)
+                                        .align(Alignment.TopCenter)
+                                        .background(
+                                            Brush.horizontalGradient(
+                                                listOf(
+                                                    Color.Transparent,
+                                                    Color.White.copy(alpha = 0.40f),
+                                                    Color.Transparent,
+                                                )
+                                            )
+                                        )
+                                )
+
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -1661,15 +1717,39 @@ private fun HeroCarousel(
                             Box(
                                 modifier = Modifier
                                     .height(if (isDesktop) 46.dp else 42.dp)
+                                    .shadow(8.dp, RoundedCornerShape(999.dp), spotColor = Color.Black.copy(alpha = 0.4f))
                                     .clip(RoundedCornerShape(999.dp))
                                     .background(MizukiPlayerTokens.Glass)
-                                    .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(999.dp))
+                                    .border(
+                                        1.dp,
+                                        Brush.verticalGradient(
+                                            listOf(Color.White.copy(alpha = 0.35f), Color.White.copy(alpha = 0.08f))
+                                        ),
+                                        RoundedCornerShape(999.dp)
+                                    )
                                     .bouncyClick {
                                         onAnimeClick(item)
                                     }
                                     .padding(horizontal = if (isDesktop) 18.dp else 14.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
+                                // Top Specular Hairline
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(1.dp)
+                                        .align(Alignment.TopCenter)
+                                        .background(
+                                            Brush.horizontalGradient(
+                                                listOf(
+                                                    Color.Transparent,
+                                                    Color.White.copy(alpha = 0.40f),
+                                                    Color.Transparent,
+                                                )
+                                            )
+                                        )
+                                )
+
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
