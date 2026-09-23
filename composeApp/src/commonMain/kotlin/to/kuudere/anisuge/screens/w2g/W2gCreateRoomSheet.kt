@@ -20,13 +20,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Tv
-import androidx.compose.material.icons.outlined.Group
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.Security
-import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -123,7 +116,7 @@ fun W2gCreateRoomSheet(
             MizukiSheetHeader(
                 title = "New Watch Room",
                 subtitle = "Playback, episodes and chat stay in sync for everyone who joins",
-                icon = Icons.Filled.Tv,
+                icon = W2gIcons.Tv,
                 onClose = {
                     focusManager.safeClearFocus(force = true)
                     onDismiss()
@@ -132,7 +125,7 @@ fun W2gCreateRoomSheet(
 
             // ── Room name ─────────────────────────────────────────────────────────
             W2gCard {
-                W2gSectionHeader(Icons.Filled.Tv, "Room name")
+                W2gSectionHeader(W2gIcons.Tv, "Room name")
                 Spacer(Modifier.height(12.dp))
                 W2gInlineField(
                     value = roomName,
@@ -151,10 +144,10 @@ fun W2gCreateRoomSheet(
 
             // ── Privacy ───────────────────────────────────────────────────────────
             W2gCard {
-                W2gSectionHeader(Icons.Outlined.Lock, "Privacy")
+                W2gSectionHeader(W2gIcons.Lock, "Privacy")
                 Spacer(Modifier.height(12.dp))
                 W2gToggleRow(
-                    icon = Icons.Outlined.Lock,
+                    icon = W2gIcons.Lock,
                     title = "Require a passcode",
                     subtitle = if (enablePasscode)
                         "Only people with the passcode and the room code can join."
@@ -188,8 +181,8 @@ fun W2gCreateRoomSheet(
                             trailing = {
                                 if (password.isNotEmpty()) {
                                     Icon(
-                                        if (showPassword) Icons.Outlined.VisibilityOff
-                                        else Icons.Outlined.Visibility,
+                                        if (showPassword) W2gIcons.Hidden
+                                        else W2gIcons.Visible,
                                         contentDescription = if (showPassword) "Hide passcode" else "Show passcode",
                                         tint = W2Muted,
                                         modifier = Modifier
@@ -209,12 +202,12 @@ fun W2gCreateRoomSheet(
             // play/pause/seek/change_episode on host unconditionally. Shown as a fact,
             // not a switch.
             W2gCard {
-                W2gSectionHeader(Icons.Outlined.Security, "Playback control")
+                W2gSectionHeader(W2gIcons.Shield, "Playback control")
                 Spacer(Modifier.height(12.dp))
                 W2gRow(
                     title = "You control playback",
                     subtitle = "Only the host can play, pause, seek and change episodes.",
-                    icon = Icons.Filled.PlayArrow,
+                    icon = W2gIcons.Play,
                     iconColor = W2Host,
                     trailing = { W2gStatusPill("Always on", W2Live, showDot = false) },
                 )
@@ -224,12 +217,12 @@ fun W2gCreateRoomSheet(
                 note = "Shared playback control needs server support.",
             ) {
                 W2gCard {
-                    W2gSectionHeader(Icons.Outlined.Group, "Let everyone control")
+                    W2gSectionHeader(W2gIcons.Group, "Let everyone control")
                     Spacer(Modifier.height(12.dp))
                     W2gRow(
                         title = "Anyone can pause or seek",
                         subtitle = "Hand playback to the whole room instead of just the host.",
-                        icon = Icons.Outlined.Group,
+                        icon = W2gIcons.Group,
                         trailing = {
                             Switch(
                                 checked = false,
@@ -254,7 +247,7 @@ fun W2gCreateRoomSheet(
                 onClick = { submit() },
                 enabled = roomName.isNotBlank() && (!enablePasscode || password.isNotBlank()),
                 loading = isLoading,
-                icon = Icons.Filled.PlayArrow,
+                icon = W2gIcons.Play,
             )
         }
     }

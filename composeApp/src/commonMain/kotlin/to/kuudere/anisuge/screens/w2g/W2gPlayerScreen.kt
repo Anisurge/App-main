@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -43,21 +44,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.Send
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.EmojiEmotions
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.MoreHoriz
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Tv
-import androidx.compose.material.icons.outlined.ChatBubbleOutline
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.Group
-import androidx.compose.material.icons.outlined.PersonAdd
-import androidx.compose.material.icons.outlined.Tv
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -259,10 +245,20 @@ fun W2gPlayerScreen(
                 DraggableWindowArea(modifier = Modifier.fillMaxWidth()) {
                     W2gRoomBar(
                         title = detail?.roomName?.takeIf { it.isNotBlank() } ?: "Surge2Gether",
+                        // Say something real instead of the filler "Watch together".
                         subtitle = detail?.animeTitle?.takeIf { it.isNotBlank() }?.let { anime ->
                             val ep = detail.episodeNumber?.let { " · Ep $it" }.orEmpty()
                             "$anime$ep"
-                        } ?: "Watch together",
+                        } ?: buildString {
+                            append(if (state.isConnected) "Connected" else "Connecting…")
+                            append(" · ")
+                            append(
+                                when (state.members.size) {
+                                    0, 1 -> "just you"
+                                    else -> "${state.members.size} watching"
+                                },
+                            )
+                        },
                         isConnected = state.isConnected,
                         chatOpen = state.chatSheetOpen,
                         onBack = { requestLeaveRoom() },
@@ -716,9 +712,11 @@ private fun W2gRoomBar(
             .fillMaxWidth()
             .background(W2Cinema)
             .statusBarsPadding()
+            // No window-control inset needed: the player route hides the global title
+            // bar and draws its own flat −□× inside the video overlay, not in this row.
             .padding(
-                start = if (wide) 24.dp else 10.dp,
-                end = if (wide) 110.dp else 12.dp,
+                start = if (wide) 20.dp else 10.dp,
+                end = if (wide) 20.dp else 12.dp,
                 top = 8.dp,
                 bottom = 8.dp,
             ),
@@ -732,7 +730,7 @@ private fun W2gRoomBar(
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                Icons.AutoMirrored.Filled.ArrowBack,
+                W2gIcons.Back,
                 "Leave room",
                 tint = Color.White,
                 modifier = Modifier.size(20.dp),
@@ -773,7 +771,7 @@ private fun W2gRoomBar(
             horizontalArrangement = Arrangement.spacedBy(7.dp),
         ) {
             W2gGlassIconButton(
-                icon = Icons.Outlined.ChatBubbleOutline,
+                icon = W2gIcons.Chat,
                 contentDescription = "Chat",
                 onClick = onToggleChat,
                 size = 36.dp,
@@ -781,7 +779,7 @@ private fun W2gRoomBar(
                 active = chatOpen,
             )
             W2gGlassIconButton(
-                icon = Icons.Filled.MoreHoriz,
+                icon = W2gIcons.More,
                 contentDescription = "Room details",
                 onClick = onOpenRoom,
                 size = 36.dp,
@@ -835,21 +833,32 @@ private fun W2gControlRail(
     var serverMenuOpen by remember { mutableStateOf(false) }
     var langMenuOpen by remember { mutableStateOf(false) }
 
-    Row(
-        modifier = Modifier
+    Column(
+        Modifier
             .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .padding(
-                start = if (isDesktopPlatform) 24.dp else 12.dp,
-                end = if (isDesktopPlatform) 24.dp else 12.dp,
-                top = 12.dp,
-                bottom = 10.dp,
-            ),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+            .background(W2Cinema)
+            .navigationBarsPadding(),
     ) {
+        // Hairline so the rail reads as a bar rather than chips floating on black.
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.07f)))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(
+                    start = if (isDesktopPlatform) 24.dp else 12.dp,
+                    end = if (isDesktopPlatform) 24.dp else 12.dp,
+                    top = 12.dp,
+                    bottom = 14.dp,
+                ),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
         if (isHost) {
-            W2gStatusPill("Host", W2Host, showDot = false)
+            // The idle stage already says "You're hosting" — don't repeat it there.
+            if (hasAnime) {
+                W2gStatusPill("Host", W2Host, showDot = false)
+            }
 
             if (hasAnime) {
                 // Episode stepper — the single most used control, so it stays first.
@@ -884,7 +893,7 @@ private fun W2gControlRail(
                                     )
                                 },
                                 trailingIcon = if (selected) {
-                                    { Icon(Icons.Filled.Check, null, tint = W2Accent, modifier = Modifier.size(16.dp)) }
+                                    { Icon(W2gIcons.Check, null, tint = W2Accent, modifier = Modifier.size(16.dp)) }
                                 } else null,
                                 onClick = {
                                     langMenuOpen = false
@@ -920,7 +929,7 @@ private fun W2gControlRail(
                                         )
                                     },
                                     trailingIcon = if (selected) {
-                                        { Icon(Icons.Filled.Check, null, tint = W2Accent, modifier = Modifier.size(16.dp)) }
+                                        { Icon(W2gIcons.Check, null, tint = W2Accent, modifier = Modifier.size(16.dp)) }
                                     } else null,
                                     onClick = {
                                         serverMenuOpen = false
@@ -933,12 +942,15 @@ private fun W2gControlRail(
                 }
             }
 
-            W2gChip(
-                label = if (hasAnime) "Change" else "Choose a show",
-                icon = Icons.Filled.Search,
-                active = !hasAnime,
-                onClick = onPickAnime,
-            )
+            // Only offered here once something is playing; while idle the stage owns
+            // the call to action so there aren't two competing "choose a show" buttons.
+            if (hasAnime) {
+                W2gChip(
+                    label = "Change",
+                    icon = W2gIcons.Search,
+                    onClick = onPickAnime,
+                )
+            }
         } else {
             W2gStatusPill(
                 text = detail?.hostUsername?.takeIf { it.isNotBlank() }?.let { "Synced with $it" } ?: "Synced",
@@ -952,15 +964,17 @@ private fun W2gControlRail(
 
         // Invite is on the rail because sharing the code is the core social action.
         W2gChip(
-            label = if (codeCopied) "Copied" else inviteCode.uppercase(),
-            icon = if (codeCopied) Icons.Filled.Check else Icons.Outlined.ContentCopy,
+            label = if (codeCopied) "Copied" else "Code",
+            value = if (codeCopied) null else inviteCode.uppercase(),
+            icon = if (codeCopied) W2gIcons.Check else W2gIcons.Copy,
             active = codeCopied,
             tint = if (codeCopied) W2Live else W2Accent,
             onClick = onCopyInvite,
         )
 
-        // Members double as the entry point to room management.
-        if (state.members.isNotEmpty()) {
+        // An avatar stack of one is just a blob, so solo hosts get a plain invite
+        // affordance instead. Both routes open the room sheet.
+        if (state.members.size >= 2) {
             val hostIndex = state.members.indexOfFirst { it.userId == detail?.hostUserId }
             Row(
                 modifier = Modifier
@@ -968,25 +982,30 @@ private fun W2gControlRail(
                     .background(W2Glass)
                     .border(1.dp, W2GlassBorder, W2FieldShape)
                     .clickable(onClick = onOpenRoom)
-                    .padding(horizontal = 8.dp, vertical = 5.dp),
+                    .padding(start = 9.dp, end = 11.dp, top = 5.dp, bottom = 5.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                horizontalArrangement = Arrangement.spacedBy(9.dp),
             ) {
                 W2gAvatarStack(
                     avatars = state.members.map { it.avatarUrl to it.username },
                     hostIndex = hostIndex,
-                    size = 24.dp,
+                    size = 26.dp,
                     max = 3,
                 )
                 Text(
-                    "${state.members.size}",
+                    "${state.members.size} watching",
                     color = W2Muted,
                     fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Medium,
                 )
             }
         } else {
-            W2gChip(label = "Invite", icon = Icons.Outlined.PersonAdd, onClick = onOpenRoom)
+            W2gChip(
+                label = "Invite friends",
+                icon = W2gIcons.PersonAdd,
+                onClick = onOpenRoom,
+            )
+        }
         }
     }
 }
@@ -1022,7 +1041,7 @@ private fun W2gStageIdle(
                 }
 
                 error != null && hasAnime -> {
-                    Icon(Icons.Outlined.Tv, null, tint = W2Error, modifier = Modifier.size(38.dp))
+                    Icon(W2gIcons.Tv, null, tint = W2Error, modifier = Modifier.size(38.dp))
                     Spacer(Modifier.height(12.dp))
                     Text(
                         "Playback failed",
@@ -1045,7 +1064,7 @@ private fun W2gStageIdle(
                         W2gPrimaryButton(
                             label = "Pick Another Show",
                             onClick = onPickAnime,
-                            icon = Icons.Filled.Search,
+                            icon = W2gIcons.Search,
                             modifier = Modifier.widthIn(max = 240.dp),
                             height = 44.dp,
                         )
@@ -1076,23 +1095,29 @@ private fun W2gStageIdle(
                 }
 
                 isHost -> {
+                    // Solid accent reads at a glance; the old 14%-alpha fill was nearly
+                    // invisible against the black stage.
                     Box(
                         Modifier
-                            .size(60.dp)
+                            .size(64.dp)
                             .clip(CircleShape)
-                            .background(W2Accent.copy(alpha = 0.14f))
-                            .border(1.dp, W2Accent.copy(alpha = 0.30f), CircleShape),
+                            .background(W2Accent),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(Icons.Filled.PlayArrow, null, tint = W2Accent, modifier = Modifier.size(28.dp))
+                        Icon(
+                            W2gIcons.Play,
+                            null,
+                            tint = W2OnAccent,
+                            modifier = Modifier.size(32.dp),
+                        )
                     }
-                    Spacer(Modifier.height(16.dp))
+                    Spacer(Modifier.height(18.dp))
                     Text(
                         "You're hosting",
-                        color = W2Text,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = (-0.4).sp,
+                        color = Color.White,
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = (-0.5).sp,
                     )
                     Spacer(Modifier.height(6.dp))
                     Text(
@@ -1107,14 +1132,14 @@ private fun W2gStageIdle(
                     W2gPrimaryButton(
                         label = "Choose a Show",
                         onClick = onPickAnime,
-                        icon = Icons.Filled.Search,
+                        icon = W2gIcons.Search,
                         modifier = Modifier.widthIn(max = 240.dp),
                         height = 46.dp,
                     )
                 }
 
                 else -> {
-                    Icon(Icons.Outlined.Tv, null, tint = W2Dim, modifier = Modifier.size(38.dp))
+                    Icon(W2gIcons.Tv, null, tint = W2Dim, modifier = Modifier.size(38.dp))
                     Spacer(Modifier.height(14.dp))
                     Text(
                         "Waiting for the host",
@@ -1178,13 +1203,13 @@ private fun W2gRoomSheet(
             MizukiSheetHeader(
                 title = detail?.roomName?.takeIf { it.isNotBlank() } ?: "Watch Room",
                 subtitle = "${state.members.size} watching · ${if (state.isConnected) "synced" else "connecting"}",
-                icon = Icons.Outlined.Group,
+                icon = W2gIcons.Group,
                 onClose = onDismiss,
             )
 
             // Invite
             W2gCard {
-                W2gSectionHeader(Icons.Outlined.PersonAdd, "Invite")
+                W2gSectionHeader(W2gIcons.PersonAdd, "Invite")
                 Spacer(Modifier.height(12.dp))
                 Row(
                     modifier = Modifier
@@ -1206,7 +1231,7 @@ private fun W2gRoomSheet(
                         modifier = Modifier.weight(1f),
                     )
                     Icon(
-                        if (codeCopied) Icons.Filled.Check else Icons.Outlined.ContentCopy,
+                        if (codeCopied) W2gIcons.Check else W2gIcons.Copy,
                         contentDescription = "Copy invite code",
                         tint = if (codeCopied) W2Live else W2Accent,
                         modifier = Modifier.size(18.dp),
@@ -1223,7 +1248,7 @@ private fun W2gRoomSheet(
             // Members
             W2gCard {
                 W2gSectionHeader(
-                    Icons.Outlined.Group,
+                    W2gIcons.Group,
                     "In the room",
                     trailing = { W2gMetaPill("${state.members.size}") },
                 )
@@ -1296,7 +1321,7 @@ private fun W2gHostLeaveDialog(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                W2gIconBadge(Icons.Filled.Close, W2Error)
+                W2gIconBadge(W2gIcons.Close, W2Error)
                 Text(
                     "Leave as host?",
                     color = W2Text,
@@ -1415,12 +1440,12 @@ private fun W2gMemberSheet(
                     note = "Host moderation needs server support before it can work.",
                 ) {
                     W2gCard {
-                        W2gSectionHeader(Icons.Outlined.Group, "Host actions")
+                        W2gSectionHeader(W2gIcons.Group, "Host actions")
                         Spacer(Modifier.height(12.dp))
                         W2gRow(
                             title = "Make host",
                             subtitle = "Hand playback control to this member",
-                            icon = Icons.Filled.PlayArrow,
+                            icon = W2gIcons.Play,
                             iconColor = W2Host,
                             showChevron = true,
                         )
@@ -1428,14 +1453,14 @@ private fun W2gMemberSheet(
                         W2gRow(
                             title = "Mute in chat",
                             subtitle = "Hide their messages for this session",
-                            icon = Icons.Outlined.ChatBubbleOutline,
+                            icon = W2gIcons.Chat,
                             showChevron = true,
                         )
                         W2gRowDivider()
                         W2gRow(
                             title = "Remove from room",
                             subtitle = "They'll need the code to rejoin",
-                            icon = Icons.Filled.Close,
+                            icon = W2gIcons.Close,
                             iconColor = W2Error,
                             titleColor = W2Error,
                             showChevron = true,
@@ -1469,7 +1494,7 @@ private fun W2gChatPanel(
                 .padding(start = 16.dp, end = 10.dp, top = 12.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(Icons.Outlined.ChatBubbleOutline, null, tint = W2Accent, modifier = Modifier.size(16.dp))
+            Icon(W2gIcons.Chat, null, tint = W2Accent, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(8.dp))
             Text(
                 "Room chat",
@@ -1480,7 +1505,7 @@ private fun W2gChatPanel(
                 modifier = Modifier.weight(1f),
             )
             W2gGlassIconButton(
-                icon = Icons.Filled.Close,
+                icon = W2gIcons.Close,
                 contentDescription = "Close chat",
                 onClick = onClose,
                 size = 30.dp,
@@ -1497,7 +1522,7 @@ private fun W2gChatPanel(
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(
-                        Icons.Outlined.ChatBubbleOutline,
+                        W2gIcons.Chat,
                         null,
                         tint = W2Dim,
                         modifier = Modifier.size(30.dp),
@@ -1566,7 +1591,7 @@ private fun W2gChatPanel(
                     .clickable(onClick = onOpenStickers),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Filled.EmojiEmotions, "Stickers", tint = W2Muted, modifier = Modifier.size(18.dp))
+                Icon(W2gIcons.Sticker, "Stickers", tint = W2Muted, modifier = Modifier.size(18.dp))
             }
             BasicTextField(
                 value = chatInput,
@@ -1593,7 +1618,7 @@ private fun W2gChatPanel(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    Icons.AutoMirrored.Outlined.Send,
+                    W2gIcons.Send,
                     "Send",
                     tint = if (chatInput.isNotBlank()) W2OnAccent else W2Dim,
                     modifier = Modifier.size(15.dp),
@@ -1820,7 +1845,7 @@ private fun W2gHostPickerSheet(
             MizukiSheetHeader(
                 title = if (selected == null) "Choose a Show" else "Start Playback",
                 subtitle = selected?.displayTitle ?: "Everyone in the room watches it in sync",
-                icon = Icons.Filled.Tv,
+                icon = W2gIcons.Tv,
                 onClose = {
                     focusManager.safeClearFocus(force = true)
                     onDismiss()
@@ -1849,7 +1874,7 @@ private fun W2gHostPickerSheet(
                     }
 
                     picker.results.isEmpty() -> W2gEmptyCard(
-                        icon = Icons.Filled.Search,
+                        icon = W2gIcons.Search,
                         title = if (picker.query.isBlank()) "Search for a show" else "No results",
                         message = if (picker.query.isBlank())
                             "Type a title to find something to watch together."
@@ -1916,7 +1941,7 @@ private fun W2gHostPickerSheet(
 
                 if (picker.language != null) {
                     W2gCard {
-                        W2gSectionHeader(Icons.Filled.Tv, "Server")
+                        W2gSectionHeader(W2gIcons.Tv, "Server")
                         Spacer(Modifier.height(10.dp))
                         if (picker.servers.isEmpty()) {
                             Text(
@@ -1943,7 +1968,7 @@ private fun W2gHostPickerSheet(
                     onClick = onStart,
                     enabled = picker.server != null && !picker.isApplying,
                     loading = picker.isApplying,
-                    icon = Icons.Filled.PlayArrow,
+                    icon = W2gIcons.Play,
                 )
             }
 
@@ -1984,10 +2009,10 @@ private fun W2gServerRow(server: ServerInfo, selected: Boolean, onClick: () -> U
     W2gRow(
         title = server.label,
         titleColor = if (selected) W2Accent else W2Text,
-        icon = Icons.Filled.Tv,
+        icon = W2gIcons.Tv,
         iconColor = if (selected) W2Accent else W2Muted,
         trailing = if (selected) {
-            { Icon(Icons.Filled.Check, "Selected", tint = W2Accent, modifier = Modifier.size(18.dp)) }
+            { Icon(W2gIcons.Check, "Selected", tint = W2Accent, modifier = Modifier.size(18.dp)) }
         } else null,
         onClick = onClick,
     )

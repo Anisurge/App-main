@@ -40,17 +40,28 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.Group
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.Tv
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ChatBubbleOutline
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Clear
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.EmojiEmotions
+import androidx.compose.material.icons.rounded.Group
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.PersonAdd
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.Tv
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -264,7 +275,7 @@ internal fun W2gRow(
         if (showChevron) {
             Spacer(Modifier.width(6.dp))
             Icon(
-                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                W2gIcons.ChevronRight,
                 contentDescription = null,
                 tint = W2Dim,
                 modifier = Modifier.size(18.dp),
@@ -467,7 +478,7 @@ internal fun W2gGlassTopBar(
     ) {
         if (onBack != null) {
             W2gGlassIconButton(
-                icon = Icons.AutoMirrored.Filled.ArrowBack,
+                icon = W2gIcons.Back,
                 contentDescription = "Back",
                 onClick = onBack,
                 size = 38.dp,
@@ -577,12 +588,12 @@ internal fun W2gSearchField(
         modifier = modifier.heightIn(min = 48.dp),
         placeholder = { Text(placeholder, color = W2Dim, fontSize = 13.sp) },
         leadingIcon = {
-            Icon(Icons.Default.Search, null, tint = W2Muted, modifier = Modifier.size(18.dp))
+            Icon(W2gIcons.Search, null, tint = W2Muted, modifier = Modifier.size(18.dp))
         },
         trailingIcon = {
             if (value.isNotEmpty()) {
                 IconButton(onClick = { onValueChange("") }) {
-                    Icon(Icons.Default.Clear, "Clear", tint = W2Muted, modifier = Modifier.size(18.dp))
+                    Icon(W2gIcons.Clear, "Clear", tint = W2Muted, modifier = Modifier.size(18.dp))
                 }
             }
         },
@@ -839,7 +850,7 @@ internal fun W2gChip(
         }
         if (showChevron) {
             Icon(
-                Icons.Filled.KeyboardArrowDown,
+                W2gIcons.ChevronDown,
                 contentDescription = null,
                 tint = W2Dim,
                 modifier = Modifier.size(15.dp),
@@ -1152,7 +1163,7 @@ internal fun W2gBillboard(
                 W2gStatusPill("LIVE NOW", W2Live, pulse = true)
                 if (isPrivate) {
                     Icon(
-                        Icons.Outlined.Lock,
+                        W2gIcons.Lock,
                         "Private",
                         tint = W2Muted,
                         modifier = Modifier.size(13.dp),
@@ -1208,7 +1219,7 @@ internal fun W2gBillboard(
                     horizontalArrangement = Arrangement.spacedBy(7.dp),
                 ) {
                     Icon(
-                        Icons.Filled.PlayArrow,
+                        W2gIcons.Play,
                         null,
                         tint = Color.Black,
                         modifier = Modifier.size(22.dp),
@@ -1231,7 +1242,7 @@ internal fun W2gBillboard(
                     horizontalArrangement = Arrangement.spacedBy(7.dp),
                 ) {
                     Icon(
-                        if (codeCopied) Icons.Filled.Check else Icons.Outlined.ContentCopy,
+                        if (codeCopied) W2gIcons.Check else W2gIcons.Copy,
                         null,
                         tint = Color.White,
                         modifier = Modifier.size(17.dp),
@@ -1297,7 +1308,7 @@ internal fun W2gRoomTile(
                 )
             } else {
                 Icon(
-                    Icons.Outlined.Tv,
+                    W2gIcons.Tv,
                     null,
                     tint = W2Dim,
                     modifier = Modifier.align(Alignment.Center).size(26.dp),
@@ -1332,7 +1343,7 @@ internal fun W2gRoomTile(
 
             if (isPrivate) {
                 Icon(
-                    Icons.Outlined.Lock,
+                    W2gIcons.Lock,
                     "Private",
                     tint = Color.White.copy(alpha = 0.8f),
                     modifier = Modifier.align(Alignment.TopEnd).padding(7.dp).size(11.dp),
@@ -1351,7 +1362,7 @@ internal fun W2gRoomTile(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        Icons.Filled.PlayArrow,
+                        W2gIcons.Play,
                         null,
                         tint = Color.Black,
                         modifier = Modifier.size(17.dp),
@@ -1365,7 +1376,7 @@ internal fun W2gRoomTile(
                 horizontalArrangement = Arrangement.spacedBy(3.dp),
             ) {
                 Icon(
-                    Icons.Outlined.Group,
+                    W2gIcons.Group,
                     null,
                     tint = Color.White.copy(alpha = 0.85f),
                     modifier = Modifier.size(11.dp),
@@ -1399,4 +1410,40 @@ internal fun W2gRoomTile(
             overflow = TextOverflow.Ellipsis,
         )
     }
+}
+
+/**
+ * iOS-flavoured icon set for every W2G surface.
+ *
+ * Material's **Rounded** theme is the closest match to SF Symbols — soft terminals,
+ * geometric bowls, even optical weight — so cards, chips and tiles pull from here
+ * instead of mixing Filled and Outlined glyphs (which is what made the rail look
+ * like three different icon languages). Swap the theme in one place to restyle all.
+ */
+internal object W2gIcons {
+    val Back = Icons.AutoMirrored.Rounded.ArrowBack
+    val ChevronRight = Icons.AutoMirrored.Rounded.KeyboardArrowRight
+    val ChevronDown = Icons.Rounded.KeyboardArrowDown
+    val Close = Icons.Rounded.Close
+    val Check = Icons.Rounded.Check
+    val Add = Icons.Rounded.Add
+    val Search = Icons.Rounded.Search
+    val Clear = Icons.Rounded.Clear
+
+    val Tv = Icons.Rounded.Tv
+    val Play = Icons.Rounded.PlayArrow
+    val Group = Icons.Rounded.Group
+    val PersonAdd = Icons.Rounded.PersonAdd
+    val Lock = Icons.Rounded.Lock
+    val Link = Icons.Rounded.Link
+    val Copy = Icons.Rounded.ContentCopy
+
+    val Chat = Icons.Rounded.ChatBubbleOutline
+    val Send = Icons.AutoMirrored.Rounded.Send
+    val Sticker = Icons.Rounded.EmojiEmotions
+    val More = Icons.Rounded.MoreHoriz
+
+    val Shield = Icons.Rounded.Shield
+    val Visible = Icons.Rounded.Visibility
+    val Hidden = Icons.Rounded.VisibilityOff
 }

@@ -28,14 +28,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.outlined.Link
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.Tv
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -260,7 +252,7 @@ fun W2gRoomListScreen(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        Icons.AutoMirrored.Filled.ArrowBack,
+                        W2gIcons.Back,
                         "Back",
                         tint = Color.White,
                         modifier = Modifier.size(20.dp),
@@ -289,7 +281,7 @@ fun W2gRoomListScreen(
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            if (searchOpen) Icons.Filled.Close else Icons.Filled.Search,
+                            if (searchOpen) W2gIcons.Close else W2gIcons.Search,
                             "Search",
                             tint = Color.White,
                             modifier = Modifier.size(19.dp),
@@ -305,7 +297,7 @@ fun W2gRoomListScreen(
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            Icons.Outlined.Link,
+                            W2gIcons.Link,
                             "Join with a code",
                             tint = if (codeOpen) W2Accent else Color.White,
                             modifier = Modifier.size(19.dp),
@@ -322,7 +314,7 @@ fun W2gRoomListScreen(
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
                         Icon(
-                            Icons.Default.Add,
+                            W2gIcons.Add,
                             null,
                             tint = W2OnAccent,
                             modifier = Modifier.size(15.dp),
@@ -377,7 +369,7 @@ fun W2gRoomListScreen(
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Icon(
-                                        Icons.Default.Check,
+                                        W2gIcons.Check,
                                         "Join",
                                         tint = W2OnAccent,
                                         modifier = Modifier.size(15.dp),
@@ -408,7 +400,7 @@ fun W2gRoomListScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Icon(Icons.Outlined.Lock, null, tint = W2Accent, modifier = Modifier.size(20.dp))
+                    Icon(W2gIcons.Lock, null, tint = W2Accent, modifier = Modifier.size(20.dp))
                     Text(
                         "Invite only",
                         color = Color.White,
@@ -494,7 +486,7 @@ private fun W2gLoungeEmptyState(
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                Icons.Outlined.Tv,
+                W2gIcons.Tv,
                 null,
                 tint = W2Accent,
                 modifier = Modifier.size(34.dp),
@@ -536,7 +528,7 @@ private fun W2gLoungeEmptyState(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(7.dp),
             ) {
-                Icon(Icons.Default.Add, null, tint = W2OnAccent, modifier = Modifier.size(19.dp))
+                Icon(W2gIcons.Add, null, tint = W2OnAccent, modifier = Modifier.size(19.dp))
                 Text(
                     "Start a Room",
                     color = W2OnAccent,
@@ -555,7 +547,7 @@ private fun W2gLoungeEmptyState(
                 horizontalArrangement = Arrangement.spacedBy(7.dp),
             ) {
                 Icon(
-                    Icons.Outlined.Link,
+                    W2gIcons.Link,
                     null,
                     tint = Color.White,
                     modifier = Modifier.size(17.dp),
