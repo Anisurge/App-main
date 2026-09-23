@@ -3633,7 +3633,7 @@ private fun MobileTopBar(
     notificationItems: List<NotificationPreview> = emptyList(),
     useQuickActionMenu: Boolean = true,
     hazeState: HazeState,
-    /** 0 = fully clear over hero (no black strip); 1 = black→transparent readability scrim. */
+    /** 0 = fully clear over hero (no black strip); 1 = fully opaque frosted chrome. */
     scrimProgress: Float = 1f,
     onExit: () -> Unit = {},
     modifier: Modifier = Modifier,
@@ -3648,257 +3648,277 @@ private fun MobileTopBar(
         DownloadManager.countFinishedDownloads(downloadTasks)
     }
     val p = scrimProgress.coerceIn(0f, 1f)
-    val scrimBrush = Brush.verticalGradient(
-        colors = listOf(
-            Color.Black.copy(alpha = 0.85f * p),
-            Color.Black.copy(alpha = 0.50f * p),
-            Color.Black.copy(alpha = 0.15f * p),
-            Color.Transparent,
-        )
-    )
 
+    // Apple-style: translucent frosted surface that fades in as you scroll
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(scrimBrush)
             .then(
-                if (p > 0.08f) {
-                    Modifier.hazeEffect(
-                        state = hazeState,
-                        style = HazeStyle(
-                            tints = listOf(HazeTint(Color.Black.copy(alpha = 0.35f * p))),
-                            blurRadius = 40.dp,
-                            noiseFactor = 0.02f,
-                        )
-                    )
-                } else {
+                if (p > 0.05f) {
                     Modifier
-                }
+                        .background(Color.Black.copy(alpha = 0.60f * p))
+                        .hazeEffect(
+                            state = hazeState,
+                            style = HazeStyle(
+                                tints = listOf(HazeTint(Color(0xFF0A0B0F).copy(alpha = 0.70f * p))),
+                                blurRadius = 52.dp,
+                                noiseFactor = 0.012f,
+                            )
+                        )
+                } else Modifier
             )
             .windowInsetsPadding(WindowInsets.statusBars)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 18.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
+                .padding(start = 20.dp, end = 14.dp, top = 10.dp, bottom = 10.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // Brand Logo
+            // ── Brand Logo (left) ──────────────────────────────────────────
+            androidx.compose.foundation.Image(
+                painter = painterResource(Res.drawable.logo_txt),
+                contentDescription = "Mizuki",
+                contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                modifier = Modifier
+                    .height(20.dp)
+                    .graphicsLayer { alpha = 0.90f + 0.10f * p },
+            )
+
+            // ── Action Icons (right) ───────────────────────────────────────
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                androidx.compose.foundation.Image(
-                    painter = painterResource(Res.drawable.logo_txt),
-                    contentDescription = "Mizuki",
-                    contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-                    modifier = Modifier.height(24.dp),
+                // Search
+                AppleNavIcon(
+                    icon = Icons.Default.Search,
+                    contentDescription = "Search",
+                    onClick = onSearchClick,
                 )
-            }
 
-            // Right side: interactive glass pills cluster
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                // Search — top bar had no entry point at all before; bottom-nav-only search is a
-                // real gap versus convention.
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .background(MizukiPlayerTokens.Glass)
-                        .border(BorderStroke(1.dp, MizukiPlayerTokens.Border), CircleShape)
-                        .clickable(onClick = onSearchClick),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        Icons.Default.Search,
-                        contentDescription = "Search",
-                        tint = Color.White.copy(alpha = 0.92f),
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-
-                // Notifications button — kept directly before chat so the inbox is easy to reach.
+                // Notifications
                 Box(contentAlignment = Alignment.TopEnd) {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(if (notificationsExpanded) MizukiPlayerTokens.Amber.copy(alpha = 0.22f) else MizukiPlayerTokens.Glass)
-                            .border(BorderStroke(1.dp, MizukiPlayerTokens.Border), CircleShape)
-                            .clickable { notificationsExpanded = !notificationsExpanded },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            Icons.Default.Notifications,
-                            contentDescription = "Notifications",
-                            tint = if (notificationsExpanded) MizukiPlayerTokens.Amber else Color.White.copy(alpha = 0.92f),
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
+                    AppleNavIcon(
+                        icon = Icons.Default.Notifications,
+                        contentDescription = "Notifications",
+                        isActive = notificationsExpanded,
+                        onClick = { notificationsExpanded = !notificationsExpanded },
+                    )
                     if (announcementUnreadCount > 0) {
                         Box(
                             modifier = Modifier
-                                .padding(top = 2.dp, end = 2.dp)
-                                .size(8.dp)
+                                .padding(top = 8.dp, end = 8.dp)
+                                .size(6.dp)
                                 .clip(CircleShape)
-                                .background(Color(0xFFFF3B30))
-                                .border(1.5.dp, Color.Black.copy(alpha = 0.4f), CircleShape),
+                                .background(Color(0xFFFF453A))
                         )
                     }
                 }
 
+                // Notifications dropdown
                 DropdownMenu(
                     expanded = notificationsExpanded,
                     onDismissRequest = { notificationsExpanded = false },
-                    offset = DpOffset(x = (-244).dp, y = 6.dp),
+                    offset = DpOffset(x = (-240).dp, y = 4.dp),
                     modifier = Modifier
                         .width(280.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(Color.White.copy(alpha = 0.045f), RoundedCornerShape(14.dp))
-                        .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(14.dp))
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Color(0xF01C1C28))
+                        .border(0.5.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(16.dp))
                         .hazeEffect(
                             state = hazeState,
-                            style = HazeStyle(tints = emptyList(), blurRadius = 28.dp, noiseFactor = 0.01f),
+                            style = HazeStyle(
+                                tints = listOf(HazeTint(Color(0xFF0E0E14).copy(alpha = 0.80f))),
+                                blurRadius = 40.dp,
+                                noiseFactor = 0.01f,
+                            )
                         ),
                 ) {
-                    Column(modifier = Modifier.padding(8.dp).heightIn(max = 360.dp)) {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text("Notifications", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                            TextButton(onClick = { notificationsExpanded = false; onAnnouncementsClick() }) { Text("View all", color = AppColors.accent) }
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                "Notifications",
+                                color = Color.White,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                letterSpacing = (-0.3).sp,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                "View all",
+                                color = AppColors.accent,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable {
+                                        notificationsExpanded = false
+                                        onAnnouncementsClick()
+                                    }
+                                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                            )
                         }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        // Category pills
+                        Row(
+                            Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
                             notificationCategories.forEach { category ->
                                 val selected = selectedNotificationCategory == category
-                                Text(category, color = if (selected) Color.Black else Color.White.copy(alpha = 0.62f), fontSize = 10.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(if (selected) AppColors.accent else Color.White.copy(alpha = 0.06f)).clickable { selectedNotificationCategory = category }.padding(horizontal = 8.dp, vertical = 5.dp))
+                                Text(
+                                    category,
+                                    color = if (selected) Color.White else Color.White.copy(alpha = 0.45f),
+                                    fontSize = 11.sp,
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(
+                                            if (selected) AppColors.accent.copy(alpha = 0.20f)
+                                            else Color.White.copy(alpha = 0.05f)
+                                        )
+                                        .border(
+                                            0.5.dp,
+                                            if (selected) AppColors.accent.copy(alpha = 0.45f)
+                                            else Color.White.copy(alpha = 0.06f),
+                                            RoundedCornerShape(999.dp),
+                                        )
+                                        .clickable { selectedNotificationCategory = category }
+                                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                                )
                             }
                         }
-                        val selectedItems = notificationPreview.filter { it.category == selectedNotificationCategory }.take(4)
-                        Column(Modifier.heightIn(max = 325.dp).verticalScroll(rememberScrollState()).padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        // Notification items
+                        val selectedItems = notificationPreview
+                            .filter { it.category == selectedNotificationCategory }.take(5)
+                        Column(
+                            Modifier
+                                .heightIn(max = 320.dp)
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
                             if (selectedItems.isEmpty()) {
-                                Text("Nothing new", color = Color.White.copy(alpha = 0.42f), fontSize = 10.sp)
+                                Text(
+                                    "Nothing new",
+                                    color = Color.White.copy(alpha = 0.35f),
+                                    fontSize = 12.sp,
+                                    modifier = Modifier.padding(vertical = 12.dp),
+                                )
                             } else selectedItems.forEach { item ->
-                                Row(Modifier.fillMaxWidth().alpha(if (item.isRead) 0.52f else 1f).clickable { notificationsExpanded = false; item.onClick() }, verticalAlignment = Alignment.Top) {
-                                    item.imageUrl?.takeIf { it.isNotBlank() }?.let { imageUrl -> AsyncImage(model = imageUrl, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.padding(end = 7.dp).size(width = 32.dp, height = 42.dp).clip(RoundedCornerShape(5.dp))) }
+                                Row(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .alpha(if (item.isRead) 0.45f else 1f)
+                                        .clickable { notificationsExpanded = false; item.onClick() }
+                                        .padding(vertical = 6.dp),
+                                    verticalAlignment = Alignment.Top,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    item.imageUrl?.takeIf { it.isNotBlank() }?.let { imageUrl ->
+                                        AsyncImage(
+                                            model = imageUrl,
+                                            contentDescription = null,
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier
+                                                .size(width = 30.dp, height = 40.dp)
+                                                .clip(RoundedCornerShape(6.dp)),
+                                        )
+                                    }
                                     Column(Modifier.weight(1f)) {
-                                        Text(item.title.ifBlank { "Notification" }, color = Color.White, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                        Text(item.body, color = Color.White.copy(alpha = 0.58f), fontSize = 9.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                        Text(
+                                            item.title.ifBlank { "Notification" },
+                                            color = Color.White,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        Text(
+                                            item.body,
+                                            color = Color.White.copy(alpha = 0.50f),
+                                            fontSize = 10.sp,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
                                     }
                                 }
                             }
-                            }
                         }
                     }
+                }
 
-                // Live Chat button
+                // Live Chat
                 Box(contentAlignment = Alignment.TopEnd) {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(MizukiPlayerTokens.Glass)
-                            .border(BorderStroke(1.dp, MizukiPlayerTokens.Border), CircleShape)
-                            .clickable(onClick = onLiveChatClick),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            Icons.Default.ChatBubbleOutline,
-                            contentDescription = "Community chat",
-                            tint = Color.White.copy(alpha = 0.92f),
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
+                    AppleNavIcon(
+                        icon = Icons.Default.ChatBubbleOutline,
+                        contentDescription = "Community chat",
+                        onClick = onLiveChatClick,
+                    )
                     if (chatUnreadCount > 0) {
                         Box(
                             modifier = Modifier
-                                .padding(top = 2.dp, end = 2.dp)
-                                .size(8.dp)
+                                .padding(top = 8.dp, end = 8.dp)
+                                .size(6.dp)
                                 .clip(CircleShape)
-                                .background(Color(0xFFFF3B30))
-                                .border(1.5.dp, Color.Black.copy(alpha = 0.4f), CircleShape),
+                                .background(Color(0xFFFF453A)),
                         )
                     }
                 }
 
-                // Quick Actions trigger
+                // Quick Actions / Downloads trigger
                 if (useQuickActionMenu) {
                     Box(modifier = Modifier.zIndex(2f)) {
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(CircleShape)
-                                .background(MizukiPlayerTokens.Glass)
-                                .border(BorderStroke(1.dp, MizukiPlayerTokens.Border), CircleShape)
-                                .clickable { quickMenuExpanded = !quickMenuExpanded },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                if (quickMenuExpanded) Icons.Default.Close else Icons.Default.Menu,
-                                contentDescription = if (quickMenuExpanded) "Close" else "Quick menu",
-                                tint = if (quickMenuExpanded) MizukiPlayerTokens.Amber else Color.White.copy(alpha = 0.90f),
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
+                        AppleNavIcon(
+                            icon = if (quickMenuExpanded) Icons.Default.Close else Icons.Default.Menu,
+                            contentDescription = if (quickMenuExpanded) "Close" else "Quick menu",
+                            isActive = quickMenuExpanded,
+                            onClick = { quickMenuExpanded = !quickMenuExpanded },
+                        )
 
                         DropdownMenu(
                             expanded = quickMenuExpanded,
                             onDismissRequest = { quickMenuExpanded = false },
-                            offset = DpOffset(x = (-170).dp, y = 10.dp),
+                            offset = DpOffset(x = (-160).dp, y = 4.dp),
                             modifier = Modifier
                                 .width(220.dp)
                                 .clip(RoundedCornerShape(16.dp))
-                                .background(Color(0xF21C1C28))
-                                .border(
-                                    BorderStroke(
-                                        0.5.dp,
-                                        Color.White.copy(alpha = 0.12f),
-                                    ),
-                                    RoundedCornerShape(16.dp),
-                                )
+                                .background(Color(0xF01C1C28))
+                                .border(0.5.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(16.dp))
                                 .hazeEffect(
                                     state = hazeState,
                                     style = HazeStyle(
-                                        tints = listOf(HazeTint(Color.White.copy(alpha = 0.06f))),
+                                        tints = listOf(HazeTint(Color(0xFF0E0E14).copy(alpha = 0.80f))),
                                         blurRadius = 48.dp,
-                                        noiseFactor = 0.02f,
+                                        noiseFactor = 0.015f,
                                     )
                                 ),
                         ) {
-                            Column(
-                                modifier = Modifier.padding(0.dp),
-                            ) {
+                            Column {
                                 QuickMenuRow(
                                     text = "Surge AI",
                                     icon = Icons.Default.AutoAwesome,
                                     iconColor = Color(0xFF64D2FF),
                                     showDivider = true,
-                                    onClick = {
-                                        quickMenuExpanded = false
-                                        onAiChatClick()
-                                    },
+                                    onClick = { quickMenuExpanded = false; onAiChatClick() },
                                 )
                                 QuickMenuRow(
                                     text = "Surge2Gether",
                                     icon = Icons.Outlined.Group,
                                     iconColor = Color(0xFF0A84FF),
                                     showDivider = true,
-                                    onClick = {
-                                        quickMenuExpanded = false
-                                        onW2gClick()
-                                    },
+                                    onClick = { quickMenuExpanded = false; onW2gClick() },
                                 )
                                 QuickMenuRow(
                                     text = "Games",
                                     icon = Icons.Filled.Star,
                                     iconColor = Color(0xFFFF9F0A),
                                     showDivider = true,
-                                    onClick = {
-                                        quickMenuExpanded = false
-                                        onGamesClick()
-                                    },
+                                    onClick = { quickMenuExpanded = false; onGamesClick() },
                                 )
                                 QuickMenuRow(
                                     text = "Downloads",
@@ -3907,10 +3927,7 @@ private fun MobileTopBar(
                                     badgeCount = finishedDownloadCount,
                                     badgeColor = MizukiPlayerTokens.Amber,
                                     showDivider = true,
-                                    onClick = {
-                                        quickMenuExpanded = false
-                                        onDownloadClick()
-                                    },
+                                    onClick = { quickMenuExpanded = false; onDownloadClick() },
                                 )
                                 QuickMenuRow(
                                     text = "Announcements",
@@ -3919,57 +3936,39 @@ private fun MobileTopBar(
                                     badgeCount = announcementUnreadCount,
                                     badgeColor = Color(0xFFFF3B30),
                                     showDivider = false,
-                                    onClick = {
-                                        quickMenuExpanded = false
-                                        onAnnouncementsClick()
-                                    },
+                                    onClick = { quickMenuExpanded = false; onAnnouncementsClick() },
                                 )
                             }
                         }
                     }
                 } else {
-                    // No quick menu: show bare chat icon + download
+                    // No quick menu: bare download icon
                     Box(contentAlignment = Alignment.TopEnd) {
-                        Box(
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clip(CircleShape)
-                                .clickable(onClick = onDownloadClick),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                Icons.Outlined.Download,
-                                contentDescription = "Downloads",
-                                tint = Color.White.copy(alpha = 0.90f),
-                                modifier = Modifier.size(22.dp),
-                            )
-                        }
+                        AppleNavIcon(
+                            icon = Icons.Outlined.Download,
+                            contentDescription = "Downloads",
+                            onClick = onDownloadClick,
+                        )
                         if (finishedDownloadCount > 0) {
                             Box(
                                 modifier = Modifier
-                                    .padding(top = 6.dp, end = 6.dp)
-                                    .size(8.dp)
+                                    .padding(top = 8.dp, end = 8.dp)
+                                    .size(6.dp)
                                     .clip(CircleShape)
-                                    .background(MizukiPlayerTokens.Amber)
-                                    .border(1.5.dp, Color.Black.copy(alpha = 0.3f), CircleShape),
+                                    .background(MizukiPlayerTokens.Amber),
                             )
                         }
                     }
                 }
 
-                Spacer(Modifier.width(4.dp))
+                Spacer(Modifier.width(2.dp))
 
-                // Profile avatar — clean circle, minimal border
+                // Profile Avatar
                 Box(
                     modifier = Modifier
-                        .size(36.dp)
+                        .size(32.dp)
                         .clip(CircleShape)
-                        .background(MizukiPlayerTokens.Glass)
-                        .border(
-                            1.dp,
-                            MizukiPlayerTokens.Amber.copy(alpha = 0.55f),
-                            CircleShape,
-                        )
+                        .border(0.8.dp, Color.White.copy(alpha = 0.18f + 0.12f * p), CircleShape)
                         .clickable(onClick = onProfileClick),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -3977,15 +3976,89 @@ private fun MobileTopBar(
                         url = avatarUrl,
                         frameUrl = avatarFrameUrl,
                         outerFrameUrl = avatarOuterFrameUrl,
-                        avatarSize = 34.dp,
+                        avatarSize = 32.dp,
                         showBundledTestFrame = false,
                         contentDescription = "Profile",
                     )
                 }
             }
         }
+
+        // Apple-style hairline bottom divider — only visible when opaque (scrolled)
+        if (p > 0.15f) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(0.5.dp)
+                    .background(
+                        Brush.horizontalGradient(
+                            0f to Color.Transparent,
+                            0.08f to Color.White.copy(alpha = 0.08f * p),
+                            0.92f to Color.White.copy(alpha = 0.08f * p),
+                            1f to Color.Transparent,
+                        )
+                    )
+            )
+        }
     }
 }
+
+/** Apple-style minimal icon button: 40dp hit target, subtle press overlay, clean tint. */
+@Composable
+private fun AppleNavIcon(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    contentDescription: String,
+    isActive: Boolean = false,
+    onClick: () -> Unit,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val isHovered by interactionSource.collectIsHoveredAsState()
+    val bgAlpha by animateFloatAsState(
+        targetValue = when {
+            isActive -> 0.12f
+            isPressed || isHovered -> 0.08f
+            else -> 0f
+        },
+        animationSpec = tween(160),
+        label = "nav_icon_bg",
+    )
+    val iconAlpha by animateFloatAsState(
+        targetValue = if (isActive) 1f else if (isPressed || isHovered) 0.95f else 0.75f,
+        animationSpec = tween(160),
+        label = "nav_icon_alpha",
+    )
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) 0.88f else 1f,
+        animationSpec = spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessHigh),
+        label = "nav_icon_scale",
+    )
+
+    Box(
+        modifier = Modifier
+            .size(40.dp)
+            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .clip(CircleShape)
+            .background(Color.White.copy(alpha = bgAlpha))
+            .hoverable(interactionSource)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = (if (isActive) AppColors.accent else Color.White).copy(alpha = iconAlpha),
+            modifier = Modifier.size(20.dp),
+        )
+    }
+}
+
+
+
 
 /** iOS UIMenu-style row: label left, icon right, hairline separator, 44dp height */
 @Composable
