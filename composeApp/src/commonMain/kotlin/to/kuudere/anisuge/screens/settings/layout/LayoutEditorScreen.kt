@@ -13,8 +13,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -80,7 +80,7 @@ fun LayoutEditorScreen(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, tint = AppColors.text)
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = null, tint = AppColors.text)
             }
             Text(strings.homeLayout, color = AppColors.text, fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             OutlinedButton(onClick = { showResetConfirm = true }) {
@@ -101,7 +101,7 @@ fun LayoutEditorScreen(
                     colors = ButtonDefaults.buttonColors(containerColor = AppColors.accent),
                 ) { Text(strings.retry) }
                 IconButton(onClick = settingsViewModel::dismissLayoutSaveError) {
-                    Icon(Icons.Default.Close, contentDescription = null, tint = AppColors.text)
+                    Icon(Icons.Rounded.Close, contentDescription = null, tint = AppColors.text)
                 }
             }
         }

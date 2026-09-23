@@ -34,25 +34,25 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Extension
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Build
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Extension
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.foundation.layout.heightIn
 import com.r3ap3redit.anisurgex.extensions.ExtensionMedia
 import com.r3ap3redit.anisurgex.extensions.ExtensionEpisode
 import com.r3ap3redit.anisurgex.extensions.selectableServerId
-import androidx.compose.material.icons.automirrored.filled.Sort
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Update
-import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.BugReport
+import androidx.compose.material.icons.automirrored.rounded.Sort
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Update
+import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -71,7 +71,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -100,7 +99,6 @@ import com.r3ap3redit.anisurgex.AppComponent
 import com.r3ap3redit.anisurgex.data.models.ChatExtensionShare
 import com.r3ap3redit.anisurgex.data.models.ChatMessageMetadata
 import com.r3ap3redit.anisurgex.extensions.CloudflareBypassDialog
-import androidx.compose.runtime.collectAsState
 import com.r3ap3redit.anisurgex.extensions.CloudflareBypassButton
 import com.r3ap3redit.anisurgex.extensions.ExtensionEngine
 import com.r3ap3redit.anisurgex.extensions.ExtensionManager
@@ -315,7 +313,7 @@ fun ExtensionsSettings(
             SettingsPageHeader(
                 title = "Extensions",
                 subtitle = "Anisurge .asx packs only (official + community)",
-                icon = Icons.Default.Extension,
+                icon = Icons.Rounded.Extension,
                 iconColor = Color(0xFF7C3AED),
                 modifier = Modifier.padding(horizontal = 4.dp),
                 trailing = {
@@ -331,7 +329,7 @@ fun ExtensionsSettings(
                                 .background(Color.White.copy(alpha = 0.08f)),
                         ) {
                             Icon(
-                                Icons.AutoMirrored.Filled.Sort,
+                                Icons.AutoMirrored.Rounded.Sort,
                                 "Sort & Filter",
                                 tint = Color.White,
                                 modifier = Modifier.size(18.dp),
@@ -345,7 +343,7 @@ fun ExtensionsSettings(
                                 .background(Color.White.copy(alpha = 0.08f)),
                         ) {
                             Icon(
-                                Icons.Default.Refresh,
+                                Icons.Rounded.Refresh,
                                 "Refresh",
                                 tint = Color.White,
                                 modifier = Modifier.size(18.dp),
@@ -359,7 +357,7 @@ fun ExtensionsSettings(
                                 .background(Color.White.copy(alpha = 0.08f)),
                         ) {
                             Icon(
-                                Icons.Default.Build,
+                                Icons.Rounded.Build,
                                 "Runtime",
                                 tint = Color.White,
                                 modifier = Modifier.size(18.dp),
@@ -373,7 +371,7 @@ fun ExtensionsSettings(
                                 .background(AppColors.accent.copy(alpha = 0.2f)),
                         ) {
                             Icon(
-                                Icons.Default.Settings,
+                                Icons.Rounded.Settings,
                                 "Repositories",
                                 tint = AppColors.accent,
                                 modifier = Modifier.size(18.dp),
@@ -391,11 +389,11 @@ fun ExtensionsSettings(
                 .padding(horizontal = 2.dp, vertical = 4.dp),
             placeholder = { Text("Search extensions", color = Color.White.copy(alpha = 0.45f), fontSize = 13.sp) },
             singleLine = true,
-            leadingIcon = { Icon(Icons.Default.Search, null, tint = Color.White.copy(alpha = 0.5f), modifier = Modifier.size(18.dp)) },
+            leadingIcon = { Icon(Icons.Rounded.Search, null, tint = Color.White.copy(alpha = 0.5f), modifier = Modifier.size(18.dp)) },
             trailingIcon = if (query.isNotEmpty()) {
                 {
                     IconButton(onClick = { query = "" }) {
-                        Icon(Icons.Default.Close, "Clear", tint = Color.White.copy(alpha = 0.5f), modifier = Modifier.size(18.dp))
+                        Icon(Icons.Rounded.Close, "Clear", tint = Color.White.copy(alpha = 0.5f), modifier = Modifier.size(18.dp))
                     }
                 }
             } else null,
@@ -434,7 +432,7 @@ fun ExtensionsSettings(
         } else if (installedItems.isEmpty() && availableItems.isEmpty()) {
             Box(Modifier.fillMaxWidth().padding(vertical = 48.dp), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(Icons.Default.Extension, null, tint = AppColors.textMuted, modifier = Modifier.size(48.dp))
+                    Icon(Icons.Rounded.Extension, null, tint = AppColors.textMuted, modifier = Modifier.size(48.dp))
                     Spacer(Modifier.height(12.dp))
                     Text(
                         if (config.repositories.isEmpty()) "Add a repository to discover extensions."
@@ -453,7 +451,7 @@ fun ExtensionsSettings(
                             colors = ButtonDefaults.buttonColors(containerColor = AppColors.accent),
                             shape = RoundedCornerShape(10.dp),
                         ) {
-                            Icon(Icons.Default.Download, null, modifier = Modifier.size(16.dp))
+                            Icon(Icons.Rounded.Download, null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
                             Text("Load Official Repo", fontSize = 13.sp)
                         }
@@ -461,7 +459,7 @@ fun ExtensionsSettings(
                             onClick = { changeRepoDialog(true) },
                             shape = RoundedCornerShape(10.dp),
                         ) {
-                            Icon(Icons.Default.Add, null, modifier = Modifier.size(16.dp))
+                            Icon(Icons.Rounded.Add, null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
                             Text("Manage Repos", fontSize = 13.sp)
                         }
@@ -610,7 +608,7 @@ fun ExtensionsSettings(
             val s = rememberCoroutineScope()
             Column(Modifier.padding(12.dp).heightIn(max = 480.dp)) {
                 Row {
-                    IconButton(onClick = { browseSourceId = null }) { Icon(Icons.Default.Close, null) }
+                    IconButton(onClick = { browseSourceId = null }) { Icon(Icons.Rounded.Close, null) }
                     Text("Browse extension standalone (internal only)", fontWeight = FontWeight.Bold)
                 }
                 OutlinedTextField(
@@ -739,7 +737,7 @@ private fun UpdatesAvailableBanner(
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Default.Update, null, tint = AppColors.accent, modifier = Modifier.size(22.dp))
+        Icon(Icons.Rounded.Update, null, tint = AppColors.accent, modifier = Modifier.size(22.dp))
         Spacer(Modifier.width(12.dp))
         Text(
             "$count update${if (count == 1) "" else "s"} available",
@@ -836,7 +834,7 @@ private fun ExtensionSourceCard(
             Spacer(Modifier.width(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 ActionIconButton(
-                    icon = Icons.Default.Share,
+                    icon = Icons.Rounded.Share,
                     containerColor = Color.White.copy(alpha = 0.08f),
                     iconColor = Color.White,
                     contentDesc = "Share to chat",
@@ -857,7 +855,7 @@ private fun ExtensionSourceCard(
                     }
 
                     ActionIconButton(
-                        icon = Icons.Default.BugReport,
+                        icon = Icons.Rounded.BugReport,
                         containerColor = Color(0xFF4ADE80).copy(alpha = 0.18f),
                         iconColor = Color(0xFF4ADE80),
                         contentDesc = "Test extension",
@@ -883,7 +881,7 @@ private fun ExtensionSourceCard(
                 if (source.installed) {
                     if (source.hasUpdate) {
                         ActionIconButton(
-                            icon = Icons.Default.Update,
+                            icon = Icons.Rounded.Update,
                             containerColor = Color(0xFFA3E635),
                             iconColor = Color.Black,
                             contentDesc = "Update",
@@ -892,7 +890,7 @@ private fun ExtensionSourceCard(
                         )
                     }
                     ActionIconButton(
-                        icon = Icons.Default.Refresh,
+                        icon = Icons.Rounded.Refresh,
                         containerColor = Color(0xFF38BDF8).copy(alpha = 0.18f),
                         iconColor = Color(0xFF38BDF8),
                         contentDesc = "Repair",
@@ -900,7 +898,7 @@ private fun ExtensionSourceCard(
                         enabled = !isBusy,
                     )
                     ActionIconButton(
-                        icon = Icons.Default.Delete,
+                        icon = Icons.Rounded.Delete,
                         containerColor = Color(0xFFF87171).copy(alpha = 0.18f),
                         iconColor = Color(0xFFF87171),
                         contentDesc = "Uninstall",
@@ -932,7 +930,7 @@ private fun ExtensionSourceCard(
                                 modifier = Modifier.size(38.dp),
                             ) {
                                 Icon(
-                                    Icons.Default.Download, null, tint =
+                                    Icons.Rounded.Download, null, tint =
                                         if (source.engine.nativeRuntime) Color.Black else AppColors.textMuted,
                                     modifier = Modifier.size(18.dp)
                                 )
@@ -968,7 +966,7 @@ private fun ExtensionIcon(source: ExtensionSource, accent: Color, modifier: Modi
                     contentScale = ContentScale.Crop,
                 )
             } else {
-                Icon(Icons.Default.Extension, null, tint = AppColors.textMuted, modifier = Modifier.size(22.dp))
+                Icon(Icons.Rounded.Extension, null, tint = AppColors.textMuted, modifier = Modifier.size(22.dp))
             }
             Box(
                 modifier = Modifier
@@ -1102,7 +1100,7 @@ private fun RepoManagementDialog(
                     )
                     Spacer(Modifier.weight(1f))
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, "Close", tint = AppColors.textMuted)
+                        Icon(Icons.Rounded.Close, "Close", tint = AppColors.textMuted)
                     }
                 }
 
@@ -1170,7 +1168,7 @@ private fun RepoManagementDialog(
                     colors = ButtonDefaults.buttonColors(containerColor = AppColors.accent),
                     contentPadding = PaddingValues(vertical = 12.dp),
                 ) {
-                    Icon(Icons.Default.Add, null, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Rounded.Add, null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text("Add Repository")
                 }
@@ -1207,7 +1205,7 @@ private fun RepoManagementDialog(
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
-                                    Icons.Default.Extension,
+                                    Icons.Rounded.Extension,
                                     null,
                                     tint = AppColors.textMuted,
                                     modifier = Modifier.size(18.dp)
@@ -1248,7 +1246,7 @@ private fun RepoManagementDialog(
                                 }
                             }) {
                                 Icon(
-                                    Icons.Default.Share,
+                                    Icons.Rounded.Share,
                                     "Share to chat",
                                     tint = AppColors.accent,
                                     modifier = Modifier.size(18.dp)
@@ -1258,7 +1256,7 @@ private fun RepoManagementDialog(
                                 scope.launch { onRemoveRepo(repo) }
                             }) {
                                 Icon(
-                                    Icons.Default.Delete,
+                                    Icons.Rounded.Delete,
                                     "Remove",
                                     tint = Color(0xFFE53935),
                                     modifier = Modifier.size(18.dp)
@@ -1301,7 +1299,7 @@ private fun RuntimeStatusInline(
                         )
                     } else {
                         Icon(
-                            if (state.installed) Icons.Default.Download else Icons.Default.Warning,
+                            if (state.installed) Icons.Rounded.Download else Icons.Rounded.Warning,
                             null,
                             tint = if (state.installed) AppColors.accent else Color(0xFFE53935),
                             modifier = Modifier.size(22.dp),
@@ -1374,7 +1372,7 @@ private fun RuntimeStatusDialog(
                     )
                     Spacer(Modifier.weight(1f))
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, "Close", tint = AppColors.textMuted)
+                        Icon(Icons.Rounded.Close, "Close", tint = AppColors.textMuted)
                     }
                 }
 
@@ -1402,7 +1400,7 @@ private fun RuntimeStatusDialog(
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = AppColors.accent),
                     ) {
-                        Icon(Icons.Default.Download, null, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Rounded.Download, null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(4.dp))
                         Text("Install Plugin")
                     }
@@ -1520,7 +1518,7 @@ private fun ExtensionInstallConfirmDialog(
                                 contentScale = ContentScale.Crop
                             )
                         } else {
-                            Icon(Icons.Default.Extension, null, tint = accent, modifier = Modifier.size(20.dp))
+                            Icon(Icons.Rounded.Extension, null, tint = accent, modifier = Modifier.size(20.dp))
                         }
                     }
                     Spacer(Modifier.width(12.dp))
@@ -1585,7 +1583,7 @@ private fun SortFilterDialog(
                     )
                     Spacer(Modifier.weight(1f))
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, "Close", tint = AppColors.textMuted)
+                        Icon(Icons.Rounded.Close, "Close", tint = AppColors.textMuted)
                     }
                 }
 

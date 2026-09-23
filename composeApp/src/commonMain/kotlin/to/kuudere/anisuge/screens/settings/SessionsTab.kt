@@ -27,8 +27,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Devices
-import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.rounded.Devices
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -120,7 +120,7 @@ fun SessionsTab(
             SettingsPageHeader(
                 title = "Sessions",
                 subtitle = "Devices signed in · location from IP only",
-                icon = Icons.Default.Devices,
+                icon = Icons.Rounded.Devices,
                 iconColor = AppColors.accent,
                 trailing = {
                     Box(
@@ -140,7 +140,7 @@ fun SessionsTab(
                             )
                         } else {
                             Icon(
-                                Icons.Default.Refresh,
+                                Icons.Rounded.Refresh,
                                 contentDescription = "Refresh",
                                 tint = AppColors.accent,
                                 modifier = Modifier.size(18.dp),
@@ -168,7 +168,7 @@ fun SessionsTab(
                         )
                     } else {
                         Icon(
-                            Icons.Default.Refresh,
+                            Icons.Rounded.Refresh,
                             contentDescription = "Refresh",
                             tint = AppColors.accent,
                             modifier = Modifier.size(18.dp),
@@ -209,7 +209,7 @@ fun SessionsTab(
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            Icons.Default.Devices,
+                            Icons.Rounded.Devices,
                             contentDescription = null,
                             tint = AppColors.accent,
                             modifier = Modifier.size(20.dp),
@@ -268,7 +268,7 @@ fun SessionsTab(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        Icons.Default.Devices,
+                        Icons.Rounded.Devices,
                         contentDescription = null,
                         tint = AppColors.textMuted,
                         modifier = Modifier.size(26.dp),

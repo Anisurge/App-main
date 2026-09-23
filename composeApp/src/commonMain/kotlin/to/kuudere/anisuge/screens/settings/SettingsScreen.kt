@@ -29,7 +29,7 @@ import com.r3ap3redit.anisurgex.ui.OfflineState
 import com.r3ap3redit.anisurgex.ui.AppToastHost
 import com.r3ap3redit.anisurgex.ui.AppToastKind
 import com.r3ap3redit.anisurgex.ui.showAppToast
-import androidx.compose.material.icons.outlined.WifiOff
+import androidx.compose.material.icons.rounded.WifiOff
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -78,46 +78,45 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ExitToApp
-import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Devices
-import androidx.compose.material.icons.filled.Security
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Storage
-import androidx.compose.material.icons.filled.Sync
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.Dns
-import androidx.compose.material.icons.filled.DragIndicator
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.ShoppingBag
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.RestartAlt
-import androidx.compose.material.icons.filled.WorkspacePremium
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.Sort
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.Link
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Extension
-import androidx.compose.material.icons.filled.EmojiEvents
-import androidx.compose.material.icons.filled.BugReport
+import androidx.compose.material.icons.automirrored.rounded.ExitToApp
+import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.Devices
+import androidx.compose.material.icons.rounded.Security
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Build
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Storage
+import androidx.compose.material.icons.rounded.Sync
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.Dns
+import androidx.compose.material.icons.rounded.DragIndicator
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.ShoppingBag
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.WorkspacePremium
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.Sort
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Extension
+import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.foundation.text.BasicTextField
@@ -125,21 +124,21 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.GridView
-import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.filled.SearchOff
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Headphones
-import androidx.compose.material.icons.filled.Translate
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.PlayCircle
-import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material.icons.filled.FastForward
-import androidx.compose.material.icons.filled.LastPage
-import androidx.compose.material.icons.filled.Explicit
-import androidx.compose.material.icons.filled.TextFields
-import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.SearchOff
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.Translate
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.PlayCircle
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.FastForward
+import androidx.compose.material.icons.automirrored.rounded.LastPage
+import androidx.compose.material.icons.rounded.Explicit
+import androidx.compose.material.icons.rounded.TextFields
+import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -189,10 +188,6 @@ import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -233,7 +228,6 @@ import com.r3ap3redit.anisurgex.data.repository.ServerRepository
 import com.r3ap3redit.anisurgex.platform.AppVersion
 import com.r3ap3redit.anisurgex.platform.AppBuildNumber
 import com.r3ap3redit.anisurgex.platform.PlatformName
-import com.r3ap3redit.anisurgex.platform.isDesktopPlatform
 import com.r3ap3redit.anisurgex.ui.ConfirmDialog
 import com.r3ap3redit.anisurgex.i18n.AppStrings
 import com.r3ap3redit.anisurgex.i18n.AppLocale
@@ -390,7 +384,7 @@ internal fun SettingsPageHeader(
                         .border(1.dp, Color.White.copy(alpha = 0.20f), CircleShape),
                 ) {
                     Icon(
-                        Icons.AutoMirrored.Filled.ArrowBack,
+                        Icons.AutoMirrored.Rounded.ArrowBack,
                         contentDescription = "Back",
                         tint = Color.White,
                         modifier = Modifier.size(18.dp),
@@ -429,12 +423,13 @@ internal fun SettingsPageHeader(
                 }
             }
             Column(Modifier.weight(1f)) {
+                // iOS large title.
                 Text(
                     title,
                     color = TEXT,
-                    fontSize = 26.sp,
+                    fontSize = 30.sp,
                     fontWeight = FontWeight.Bold,
-                    letterSpacing = (-0.6).sp,
+                    letterSpacing = (-0.8).sp,
                 )
                 if (!subtitle.isNullOrBlank()) {
                     Text(
@@ -549,42 +544,22 @@ internal fun SettingsIconBadge(
     iconSize: androidx.compose.ui.unit.Dp = 18.dp,
     useBeli: Boolean = false,
 ) {
+    // iOS Settings badge: solid colour fill, white glyph, no gradient or glass rim.
     val shape = RoundedCornerShape(SETTINGS_ICON_R)
     Box(
         modifier = modifier
             .size(size)
-            .shadow(4.dp, shape, ambientColor = Color.Black.copy(alpha = 0.35f), spotColor = Color.Black.copy(alpha = 0.5f))
             .clip(shape)
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        Color.White.copy(alpha = 0.14f),
-                        Color.White.copy(alpha = 0.07f),
-                    )
-                )
-            )
-            .border(
-                BorderStroke(
-                    1.dp,
-                    Brush.verticalGradient(
-                        listOf(
-                            color.copy(alpha = 0.75f),
-                            Color.White.copy(alpha = 0.25f),
-                            color.copy(alpha = 0.35f),
-                        )
-                    )
-                ),
-                shape,
-            ),
+            .background(color),
         contentAlignment = Alignment.Center,
     ) {
         if (useBeli) {
-            BerryIcon(size = iconSize, color = color)
+            BerryIcon(size = iconSize, color = Color.White)
         } else {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = color,
+                tint = Color.White,
                 modifier = Modifier.size(iconSize),
             )
         }
@@ -680,7 +655,7 @@ private fun SupportAndGiveawaysSection(modifier: Modifier = Modifier) {
                         )
                     }
                     Icon(
-                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                         contentDescription = null,
                         tint = Color(0xFF5865F2),
                         modifier = Modifier.size(16.dp),
@@ -718,7 +693,7 @@ private fun SupportAndGiveawaysSection(modifier: Modifier = Modifier) {
                         )
                     }
                     Icon(
-                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                         contentDescription = null,
                         tint = Color(0xFF24A1DE),
                         modifier = Modifier.size(16.dp),
@@ -760,7 +735,7 @@ private fun SupportBrandLinkRow(
             )
         }
         Icon(
-            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
             contentDescription = null,
             tint = MUTED,
             modifier = Modifier.size(20.dp),
@@ -840,24 +815,24 @@ fun SettingsScreen(
                 accent = settingsIconColor(tab),
                 subtitle = settingsNavSubtitle(tab),
             )
-        add(item(SettingsTab.Profile, strings.profile, Icons.Default.Person))
-        add(item(SettingsTab.Shop, "Store", Icons.Default.ShoppingBag))
-        add(item(SettingsTab.Berries, "Berries", Icons.Default.Star, useBeli = true))
-        add(item(SettingsTab.Level, "Level", Icons.Default.EmojiEvents))
-        add(item(SettingsTab.Servers, strings.servers, Icons.Default.Dns))
-        add(item(SettingsTab.Extensions, "Extensions", Icons.Default.Extension))
-        add(item(SettingsTab.Preferences, strings.preferences, Icons.Default.Settings))
-        add(item(SettingsTab.Appearance, strings.appearance, Icons.Default.Visibility))
-        add(item(SettingsTab.Sync, strings.sync, Icons.Default.Sync))
-        add(item(SettingsTab.Backup, "Backup & Restore", Icons.Default.Storage))
-        add(item(SettingsTab.Discord, "Discord", Icons.Default.Link))
+        add(item(SettingsTab.Profile, strings.profile, Icons.Rounded.Person))
+        add(item(SettingsTab.Shop, "Store", Icons.Rounded.ShoppingBag))
+        add(item(SettingsTab.Berries, "Berries", Icons.Rounded.Star, useBeli = true))
+        add(item(SettingsTab.Level, "Level", Icons.Rounded.EmojiEvents))
+        add(item(SettingsTab.Servers, strings.servers, Icons.Rounded.Dns))
+        add(item(SettingsTab.Extensions, "Extensions", Icons.Rounded.Extension))
+        add(item(SettingsTab.Preferences, strings.preferences, Icons.Rounded.Settings))
+        add(item(SettingsTab.Appearance, strings.appearance, Icons.Rounded.Visibility))
+        add(item(SettingsTab.Sync, strings.sync, Icons.Rounded.Sync))
+        add(item(SettingsTab.Backup, "Backup & Restore", Icons.Rounded.Storage))
+        add(item(SettingsTab.Discord, "Discord", Icons.Rounded.Link))
         // Community — not ready yet
-        // add(item(SettingsTab.Community, "Community", Icons.Default.Sync))
-        add(item(SettingsTab.Storage, strings.storage, Icons.Default.Storage))
-        add(item(SettingsTab.Status, "Status", Icons.Default.Info))
-        add(item(SettingsTab.Sessions, strings.sessions, Icons.Default.Devices))
-        add(item(SettingsTab.Notifications, strings.notifications, Icons.Default.Notifications))
-        add(item(SettingsTab.Developer, "Developer", Icons.Default.BugReport))
+        // add(item(SettingsTab.Community, "Community", Icons.Rounded.Sync))
+        add(item(SettingsTab.Storage, strings.storage, Icons.Rounded.Storage))
+        add(item(SettingsTab.Status, "Status", Icons.Rounded.Info))
+        add(item(SettingsTab.Sessions, strings.sessions, Icons.Rounded.Devices))
+        add(item(SettingsTab.Notifications, strings.notifications, Icons.Rounded.Notifications))
+        add(item(SettingsTab.Developer, "Developer", Icons.Rounded.BugReport))
     }
 
     Scaffold(
@@ -932,7 +907,7 @@ fun SettingsScreen(
                         SettingsNavItem(
                             tab = SettingsTab.Profile,
                             label = "Account & Profile",
-                            icon = Icons.Default.Person,
+                            icon = Icons.Rounded.Person,
                             accent = Color(0xFF8B5CF6),
                             subtitle = "Manage your username, bio, photo and security",
                         )
@@ -1116,7 +1091,7 @@ fun SettingsScreen(
                                     horizontalArrangement = Arrangement.spacedBy(7.dp),
                                 ) {
                                     Icon(
-                                        Icons.Default.Search,
+                                        Icons.Rounded.Search,
                                         contentDescription = "Search",
                                         tint = Color.White.copy(alpha = 0.75f),
                                         modifier = Modifier.size(15.dp),
@@ -1219,7 +1194,7 @@ fun SettingsScreen(
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Icon(
-                                        Icons.AutoMirrored.Filled.ArrowBack,
+                                        Icons.AutoMirrored.Rounded.ArrowBack,
                                         contentDescription = "Back to Overview",
                                         tint = if (backHovered) Color.White else AppColors.textMuted,
                                         modifier = Modifier.size(14.dp),
@@ -1244,7 +1219,7 @@ fun SettingsScreen(
                                 )
 
                                 Icon(
-                                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                    Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                                     contentDescription = null,
                                     tint = Color.White.copy(alpha = 0.30f),
                                     modifier = Modifier.size(13.dp),
@@ -1455,14 +1430,14 @@ private fun SettingsSearchHighlight(
             .padding(horizontal = 12.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Default.Search, contentDescription = null, tint = AppColors.accent)
+        Icon(Icons.Rounded.Search, contentDescription = null, tint = AppColors.accent)
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             Text(entry.title, color = TEXT, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             Text("Opened in ${entry.category}", color = MUTED, fontSize = 11.sp)
         }
         IconButton(onClick = onDismiss) {
-            Icon(Icons.Default.Close, contentDescription = "Dismiss", tint = MUTED)
+            Icon(Icons.Rounded.Close, contentDescription = "Dismiss", tint = MUTED)
         }
     }
 }
@@ -1535,7 +1510,7 @@ private fun SettingsSearchDialog(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Icon(
-                        Icons.Default.Search,
+                        Icons.Rounded.Search,
                         contentDescription = null,
                         tint = AppColors.accent,
                         modifier = Modifier.size(22.dp),
@@ -1574,7 +1549,7 @@ private fun SettingsSearchDialog(
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
-                                Icons.Default.Close,
+                                Icons.Rounded.Close,
                                 contentDescription = "Clear",
                                 tint = AppColors.textMuted,
                                 modifier = Modifier.size(14.dp),
@@ -1605,10 +1580,10 @@ private fun SettingsSearchDialog(
                             modifier = Modifier.padding(start = 4.dp, bottom = 2.dp),
                         )
                         listOf(
-                            "player" to Icons.Default.PlayArrow,
-                            "appearance" to Icons.Default.Palette,
-                            "downloads" to Icons.Default.Download,
-                            "servers" to Icons.Default.Dns,
+                            "player" to Icons.Rounded.PlayArrow,
+                            "appearance" to Icons.Rounded.Palette,
+                            "downloads" to Icons.Rounded.Download,
+                            "servers" to Icons.Rounded.Dns,
                         ).forEach { (kw, icon) ->
                             val col = categoryColor(kw)
                             Row(
@@ -1637,7 +1612,7 @@ private fun SettingsSearchDialog(
                                 )
                                 Spacer(Modifier.weight(1f))
                                 Icon(
-                                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                    Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                                     contentDescription = null,
                                     tint = AppColors.textMuted,
                                     modifier = Modifier.size(16.dp),
@@ -1652,7 +1627,7 @@ private fun SettingsSearchDialog(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(
-                            Icons.Default.SearchOff,
+                            Icons.Rounded.SearchOff,
                             contentDescription = null,
                             tint = AppColors.textMuted,
                             modifier = Modifier.size(18.dp),
@@ -1693,7 +1668,7 @@ private fun SettingsSearchDialog(
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Icon(
-                                        Icons.Default.Settings,
+                                        Icons.Rounded.Settings,
                                         contentDescription = null,
                                         tint = col,
                                         modifier = Modifier.size(17.dp),
@@ -1828,13 +1803,13 @@ private fun Sidebar(
             }
 
             SettingsSidebarAction(
-                icon = Icons.Default.Favorite,
+                icon = Icons.Rounded.Favorite,
                 label = "Donate",
                 color = Color(0xFFE91E63),
                 onClick = { uriHandler.openUri("https://anisurge.lol/donate") },
             )
             SettingsSidebarAction(
-                icon = Icons.AutoMirrored.Filled.ExitToApp,
+                icon = Icons.AutoMirrored.Rounded.ExitToApp,
                 label = strings.logout,
                 color = Color(0xFFE50914),
                 loading = isLoggingOut,
@@ -1902,7 +1877,7 @@ private fun SettingsSidebarProfile(
                         .background(accent.copy(alpha = 0.2f)),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(Icons.Default.Person, null, tint = accent, modifier = Modifier.size(22.dp))
+                    Icon(Icons.Rounded.Person, null, tint = accent, modifier = Modifier.size(22.dp))
                 }
             }
             Spacer(Modifier.width(12.dp))
@@ -1925,7 +1900,7 @@ private fun SettingsSidebarProfile(
                 )
             }
             Icon(
-                Icons.Default.Settings,
+                Icons.Rounded.Settings,
                 contentDescription = null,
                 tint = accent,
                 modifier = Modifier.size(18.dp),
@@ -2061,7 +2036,7 @@ private fun PremiumSidebarRow(
 ) {
     if (uiState.userProfile?.isPremium == true) return
     SettingsSidebarAction(
-        icon = Icons.Default.WorkspacePremium,
+        icon = Icons.Rounded.WorkspacePremium,
         label = "Buy Premium",
         color = Color(0xFFFFD54F),
         loading = uiState.isStartingPremiumCheckout,
@@ -2206,7 +2181,7 @@ private fun MobileSettingsList(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        Icons.Default.Search,
+                        Icons.Rounded.Search,
                         contentDescription = "Search settings",
                         tint = Color.White.copy(alpha = 0.85f),
                         modifier = Modifier.size(17.dp),
@@ -2227,7 +2202,7 @@ private fun MobileSettingsList(
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(
-                        imageVector = Icons.Outlined.WifiOff,
+                        imageVector = Icons.Rounded.WifiOff,
                         contentDescription = null,
                         tint = MUTED,
                         modifier = Modifier.size(32.dp)
@@ -2269,7 +2244,7 @@ private fun MobileSettingsList(
 
         if (uiState.userProfile?.isPremium != true) {
             MobileSettingsItem(
-                icon = Icons.Default.WorkspacePremium,
+                icon = Icons.Rounded.WorkspacePremium,
                 label = "Buy Premium",
                 tint = Color(0xFFFFD54F),
                 isLoading = uiState.isStartingPremiumCheckout,
@@ -2344,7 +2319,7 @@ private fun MobileSettingsList(
 
         // Logout
         MobileSettingsItem(
-            icon = Icons.AutoMirrored.Filled.ExitToApp,
+            icon = Icons.AutoMirrored.Rounded.ExitToApp,
             label = "Logout",
             tint = Color(0xFFE50914),
             onClick = onLogout,
@@ -2352,7 +2327,7 @@ private fun MobileSettingsList(
         )
 
         MobileSettingsItem(
-            icon = Icons.Default.Favorite,
+            icon = Icons.Rounded.Favorite,
             label = "Donate",
             tint = Color(0xFFE91E63),
             onClick = { uriHandler.openUri("https://anisurge.lol/donate") },
@@ -2474,7 +2449,7 @@ private fun MobileSettingsCardGroup(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                         contentDescription = null,
                         tint = Color.White.copy(alpha = 0.7f),
                         modifier = Modifier.size(15.dp),
@@ -2563,7 +2538,7 @@ private fun IosSettingsBentoGrid(
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            Icons.Default.ShoppingBag,
+                            Icons.Rounded.ShoppingBag,
                             contentDescription = null,
                             tint = shopAccent,
                             modifier = Modifier.size(20.dp),
@@ -2584,7 +2559,7 @@ private fun IosSettingsBentoGrid(
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                             contentDescription = null,
                             tint = Color.White.copy(alpha = 0.85f),
                             modifier = Modifier.size(16.dp),
@@ -2691,7 +2666,7 @@ private fun IosSettingsBentoGrid(
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
-                                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                                 contentDescription = null,
                                 tint = Color.White.copy(alpha = 0.85f),
                                 modifier = Modifier.size(15.dp),
@@ -2777,7 +2752,7 @@ private fun IosSettingsBentoGrid(
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
-                                Icons.Default.PlayArrow,
+                                Icons.Rounded.PlayArrow,
                                 contentDescription = null,
                                 tint = playbackAccent,
                                 modifier = Modifier.size(16.dp),
@@ -2793,7 +2768,7 @@ private fun IosSettingsBentoGrid(
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
-                                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                                 contentDescription = null,
                                 tint = Color.White.copy(alpha = 0.85f),
                                 modifier = Modifier.size(15.dp),
@@ -2834,11 +2809,11 @@ private fun IosQuickControlsRow(
 ) {
     val quickItems = remember {
         listOf(
-            Triple(SettingsTab.Appearance, "Theme", Pair(Icons.Default.Visibility, Color(0xFFA855F7))),
-            Triple(SettingsTab.Sync, "Sync", Pair(Icons.Default.Sync, Color(0xFF14B8A6))),
-            Triple(SettingsTab.Level, "Level", Pair(Icons.Default.EmojiEvents, Color(0xFFEAB308))),
-            Triple(SettingsTab.Storage, "Storage", Pair(Icons.Default.Storage, Color(0xFF0EA5E9))),
-            Triple(SettingsTab.Status, "Status", Pair(Icons.Default.Info, Color(0xFF22C55E))),
+            Triple(SettingsTab.Appearance, "Theme", Pair(Icons.Rounded.Visibility, Color(0xFFA855F7))),
+            Triple(SettingsTab.Sync, "Sync", Pair(Icons.Rounded.Sync, Color(0xFF14B8A6))),
+            Triple(SettingsTab.Level, "Level", Pair(Icons.Rounded.EmojiEvents, Color(0xFFEAB308))),
+            Triple(SettingsTab.Storage, "Storage", Pair(Icons.Rounded.Storage, Color(0xFF0EA5E9))),
+            Triple(SettingsTab.Status, "Status", Pair(Icons.Rounded.Info, Color(0xFF22C55E))),
         )
     }
 
@@ -3012,7 +2987,7 @@ private fun MobileSettingsItem(
             }
         }
         Icon(
-            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
             contentDescription = null,
             tint = MUTED,
             modifier = Modifier.size(20.dp),
@@ -3104,7 +3079,7 @@ private fun IosPageHeader(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        Icons.AutoMirrored.Filled.ArrowBack,
+                        Icons.AutoMirrored.Rounded.ArrowBack,
                         contentDescription = "Back",
                         tint = Color.White,
                         modifier = Modifier.size(17.dp),
@@ -3277,19 +3252,19 @@ private fun MobileSettingsDetail(
             IosPageHeader(
                 title = navItem?.label ?: "",
                 subtitle = navItem?.tab?.let { settingsNavSubtitle(it) } ?: "",
-                icon = navItem?.icon ?: Icons.Default.Settings,
+                icon = navItem?.icon ?: Icons.Rounded.Settings,
                 useBeliIcon = navItem?.useBeliIcon ?: false,
                 iconColor = navItem?.tab?.let { settingsIconColor(it) } ?: AppColors.accent,
                 onBack = onBack,
                 trailingContent = if (isExtensionsTab) {
                     {
                         ExtensionsSettingsButton(
-                            Icons.AutoMirrored.Filled.Sort,
+                            Icons.AutoMirrored.Rounded.Sort,
                             "Sort",
                             onClick = { exSortDialog = true },
                         )
-                        ExtensionsSettingsButton(Icons.Default.Build, "Runtime", onClick = { exRuntimeDialog = true })
-                        ExtensionsSettingsButton(Icons.Default.Settings, "Repos", onClick = { exRepoDialog = true })
+                        ExtensionsSettingsButton(Icons.Rounded.Build, "Runtime", onClick = { exRuntimeDialog = true })
+                        ExtensionsSettingsButton(Icons.Rounded.Settings, "Repos", onClick = { exRepoDialog = true })
                     }
                 } else null,
             )
@@ -3956,7 +3931,7 @@ private fun StatusTab(
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = TEXT),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Icon(Icons.Default.Info, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Rounded.Info, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text("Open status page")
                 }
@@ -4068,7 +4043,7 @@ private fun AppearanceTab(
                                     homeDesignExpanded = false
                                 },
                                 leadingIcon = if (design == value) {
-                                    { Icon(Icons.Default.Check, null, tint = AppColors.accent) }
+                                    { Icon(Icons.Rounded.Check, null, tint = AppColors.accent) }
                                 } else null,
                             )
                         }
@@ -4110,7 +4085,7 @@ private fun AppearanceTab(
                         fontWeight = FontWeight.SemiBold,
                     )
                     Icon(
-                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                         contentDescription = null,
                         tint = Color.White.copy(alpha = 0.40f),
                         modifier = Modifier.size(16.dp),
@@ -4312,7 +4287,7 @@ private fun ThemeDropdown(
                             }
                             if (theme == current) {
                                 Icon(
-                                    Icons.Default.Check,
+                                    Icons.Rounded.Check,
                                     contentDescription = null,
                                     tint = AppColors.accent,
                                     modifier = Modifier.size(18.dp)
@@ -4562,7 +4537,7 @@ private fun BackupTab(
                         ),
                         contentPadding = PaddingValues(horizontal = 12.dp),
                     ) {
-                        Icon(Icons.Default.Storage, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Rounded.Storage, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
                         Text("Create", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                     }
@@ -4575,7 +4550,7 @@ private fun BackupTab(
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = TEXT),
                         contentPadding = PaddingValues(horizontal = 12.dp),
                     ) {
-                        Icon(Icons.Default.Sync, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Rounded.Sync, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
                         Text("Restore", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                     }
@@ -4740,7 +4715,7 @@ private fun CommunityTab(
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     OutlinedButton(onClick = onRefresh) {
-                        Icon(Icons.Default.Sync, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Rounded.Sync, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
                         Text("Refresh", maxLines = 1, softWrap = false)
                     }
@@ -4991,7 +4966,7 @@ private fun CommunityFullscreenMediaDialog(
                 onClick = onDismiss,
                 modifier = Modifier.align(Alignment.TopEnd).padding(12.dp),
             ) {
-                Icon(Icons.Default.Close, contentDescription = "Close", tint = AppColors.text)
+                Icon(Icons.Rounded.Close, contentDescription = "Close", tint = AppColors.text)
             }
         }
     }
@@ -5027,7 +5002,7 @@ private fun CommunityPostDetailDialog(
                 ) {
                     IconButton(onClick = onDismiss) {
                         Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
+                            Icons.AutoMirrored.Rounded.ArrowBack,
                             contentDescription = "Back",
                             tint = TEXT,
                         )
@@ -5275,7 +5250,7 @@ private fun PreferencesTab(
             SettingsInlineRow(
                 title = "Preferred Audio Track",
                 caption = "Default audio language shown first when opening episodes",
-                icon = Icons.Default.Headphones,
+                icon = Icons.Rounded.Headphones,
                 iconColor = Color(0xFFA855F7),
             ) {
                 SubDubDefaultSelector(
@@ -5289,7 +5264,7 @@ private fun PreferencesTab(
                 caption = "Skip the audio format prompt and play your preferred track directly",
                 checked = uiState.rememberAudioLang,
                 onCheckedChange = onRememberAudioLangChange,
-                icon = Icons.Default.History,
+                icon = Icons.Rounded.History,
                 iconColor = Color(0xFF8B5CF6),
             )
         }
@@ -5302,7 +5277,7 @@ private fun PreferencesTab(
             SettingsInlineRow(
                 title = "Interface Language",
                 caption = strings.systemDefaultEnglishFallback,
-                icon = Icons.Default.Translate,
+                icon = Icons.Rounded.Translate,
                 iconColor = Color(0xFF10B981),
             ) {
                 AppLanguageSelector(
@@ -5325,7 +5300,7 @@ private fun PreferencesTab(
                     caption = strings.autoPlayDescription,
                     checked = uiState.settings.autoPlay,
                     onCheckedChange = onAutoPlayChange,
-                    icon = Icons.Default.PlayCircle,
+                    icon = Icons.Rounded.PlayCircle,
                     iconColor = Color(0xFF3B82F6),
                 )
                 SettingsRowDivider()
@@ -5334,7 +5309,7 @@ private fun PreferencesTab(
                     caption = strings.autoNextDescription,
                     checked = uiState.settings.autoNext,
                     onCheckedChange = onAutoNextChange,
-                    icon = Icons.Default.SkipNext,
+                    icon = Icons.Rounded.SkipNext,
                     iconColor = Color(0xFF6366F1),
                 )
                 SettingsRowDivider()
@@ -5343,7 +5318,7 @@ private fun PreferencesTab(
                     caption = strings.skipIntroDescription,
                     checked = uiState.settings.skipIntro,
                     onCheckedChange = onSkipIntroChange,
-                    icon = Icons.Default.FastForward,
+                    icon = Icons.Rounded.FastForward,
                     iconColor = Color(0xFFF59E0B),
                 )
                 SettingsRowDivider()
@@ -5352,7 +5327,7 @@ private fun PreferencesTab(
                     caption = strings.skipOutroDescription,
                     checked = uiState.settings.skipOutro,
                     onCheckedChange = onSkipOutroChange,
-                    icon = Icons.Default.LastPage,
+                    icon = Icons.AutoMirrored.Rounded.LastPage,
                     iconColor = Color(0xFFF97316),
                 )
                 SettingsRowDivider()
@@ -5361,7 +5336,7 @@ private fun PreferencesTab(
                     caption = strings.includeHentaiDescription,
                     checked = uiState.includeHentai,
                     onCheckedChange = onIncludeHentaiChange,
-                    icon = Icons.Default.Explicit,
+                    icon = Icons.Rounded.Explicit,
                     iconColor = Color(0xFFEC4899),
                 )
             }
@@ -5376,7 +5351,7 @@ private fun PreferencesTab(
                 SettingsInlineRow(
                     title = "Completion Threshold",
                     caption = "Episode is marked as watched when video reaches this threshold",
-                    icon = Icons.Default.CheckCircle,
+                    icon = Icons.Rounded.CheckCircle,
                     iconColor = Color(0xFF06B6D4),
                 ) {
                     Box(
@@ -5433,7 +5408,7 @@ private fun PreferencesTab(
                 SettingsInlineRow(
                     title = "Caption Text Scale",
                     caption = "Adjust caption font scale for embedded and external subtitles",
-                    icon = Icons.Default.TextFields,
+                    icon = Icons.Rounded.TextFields,
                     iconColor = Color(0xFFA855F7),
                 ) {
                     Box(
@@ -5533,7 +5508,7 @@ private fun PreferencesTab(
                 } else {
                     strings.locationUnavailable
                 },
-                icon = Icons.Default.Folder,
+                icon = Icons.Rounded.Folder,
                 iconColor = Color(0xFF10B981),
             ) {
                 if (!fixedAndroidDownloadPath) {
@@ -5547,7 +5522,7 @@ private fun PreferencesTab(
                         border = BorderStroke(0.5.dp, Color(0xFF10B981).copy(alpha = 0.4f)),
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                     ) {
-                        Icon(Icons.Default.Folder, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Rounded.Folder, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
                         Text("Change folder", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
                     }
@@ -5603,12 +5578,14 @@ internal fun SkeuoSwitch(
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    activeColor: Color = Color(0xFF3B82F6),
+    /** iOS system green — every switch in iOS Settings uses it, not the row's tint. */
+    activeColor: Color = Color(0xFF34C759),
 ) {
-    val trackWidth = 48.dp
-    val trackHeight = 28.dp
-    val thumbSize = 22.dp
-    val padding = 3.dp
+    // iOS UISwitch metrics: 51×31 track, 27 thumb, 2pt inset.
+    val trackWidth = 51.dp
+    val trackHeight = 31.dp
+    val thumbSize = 27.dp
+    val padding = 2.dp
     val maxOffset = trackWidth - thumbSize - (padding * 2)
 
     val thumbOffset by animateDpAsState(
@@ -5618,67 +5595,37 @@ internal fun SkeuoSwitch(
     )
 
     val shape = CircleShape
+    // iOS switches are green regardless of the row's icon tint.
+    val onTrack = activeColor
+    val offTrack = if (AppColors.isDark) Color(0xFF39393D) else Color(0xFFE9E9EA)
+    val trackColor by animateColorAsState(
+        targetValue = if (checked) onTrack else offTrack,
+        animationSpec = tween(180),
+        label = "switch_track",
+    )
 
     Box(
         modifier = modifier
             .width(trackWidth)
             .height(trackHeight)
-            .shadow(
-                elevation = if (checked) 6.dp else 0.dp,
-                shape = shape,
-                ambientColor = Color.Black.copy(alpha = 0.35f),
-                spotColor = if (checked) activeColor.copy(alpha = 0.40f) else Color.Transparent,
-            )
             .clip(shape)
-            .background(
-                if (checked) {
-                    Brush.verticalGradient(
-                        listOf(
-                            activeColor.copy(alpha = 0.95f),
-                            activeColor,
-                        )
-                    )
-                } else {
-                    Brush.verticalGradient(
-                        listOf(
-                            Color.White.copy(alpha = 0.14f),
-                            Color.White.copy(alpha = 0.08f),
-                        )
-                    )
-                }
-            )
-            .border(
-                BorderStroke(
-                    0.75.dp,
-                    if (checked) {
-                        Color.White.copy(alpha = 0.35f)
-                    } else {
-                        Color.White.copy(alpha = 0.18f)
-                    }
-                ),
-                shape,
-            )
+            .background(trackColor.copy(alpha = if (enabled) 1f else 0.45f))
             .clickable(enabled = enabled) { onCheckedChange(!checked) }
             .padding(padding),
         contentAlignment = Alignment.CenterStart,
     ) {
-        // High-contrast clean white thumb (Apple iOS style)
         Box(
             modifier = Modifier
                 .offset(x = thumbOffset)
                 .size(thumbSize)
                 .shadow(
-                    elevation = 3.dp,
+                    elevation = 2.dp,
                     shape = CircleShape,
-                    ambientColor = Color.Black.copy(alpha = 0.45f),
-                    spotColor = Color.Black.copy(alpha = 0.65f),
+                    ambientColor = Color.Black.copy(alpha = 0.25f),
+                    spotColor = Color.Black.copy(alpha = 0.35f),
                 )
                 .clip(CircleShape)
-                .background(Color.White)
-                .border(
-                    BorderStroke(0.5.dp, Color.White.copy(alpha = 0.85f)),
-                    CircleShape,
-                )
+                .background(Color.White),
         )
     }
 }
@@ -5782,24 +5729,26 @@ private fun SettingCard(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val cardShape = RoundedCornerShape(18.dp)
+    // iOS inset-grouped card: 10pt radius, flat secondary-system-grouped fill,
+    // hairline outline, and no drop shadow.
+    val cardShape = RoundedCornerShape(10.dp)
 
-    Column(modifier = modifier.padding(bottom = 20.dp)) {
-        // Clean, calm header with understated typography (No glowing dots or visual noise)
+    Column(modifier = modifier.padding(bottom = 22.dp)) {
+        // iOS grouped-list section header: uppercase footnote, positive tracking.
         Column(
-            modifier = Modifier.padding(start = 6.dp, bottom = 8.dp),
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 7.dp),
         ) {
             Text(
-                text = title,
-                color = Color.White.copy(alpha = 0.90f),
-                fontSize = 13.5.sp,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = (-0.1).sp,
+                text = title.uppercase(),
+                color = MUTED,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Normal,
+                letterSpacing = 0.5.sp,
             )
             if (description.isNotBlank()) {
                 Text(
                     text = description,
-                    color = Color.White.copy(alpha = 0.55f),
+                    color = MUTED.copy(alpha = 0.75f),
                     fontSize = 12.sp,
                     lineHeight = 16.sp,
                     maxLines = 2,
@@ -5809,27 +5758,17 @@ private fun SettingCard(
             }
         }
 
-        // Liquid Glass Inset-Grouped Card Panel matching ServersTab
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .shadow(
-                    elevation = 12.dp,
-                    shape = cardShape,
-                    ambientColor = Color.Black.copy(alpha = 0.45f),
-                    spotColor = Color.Black.copy(alpha = 0.65f),
-                )
                 .clip(cardShape)
-                .background(DockFrostCardBrush)
-                .border(
-                    BorderStroke(1.dp, DockFrostBorderBrush),
-                    cardShape,
-                )
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .background(SETTINGS_GROUP)
+                .border(BorderStroke(0.5.dp, SETTINGS_GROUP_BORDER), cardShape)
+                .padding(horizontal = 16.dp, vertical = 4.dp),
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(0.dp),
             ) {
                 content()
             }
@@ -5837,15 +5776,17 @@ private fun SettingCard(
     }
 }
 
-/** Subtle hairline glass divider between rows inside a [SettingCard] group. */
+/** iOS hairline separator between rows inside a [SettingCard] group. */
 @Composable
 internal fun SettingsRowDivider(modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp)
-            .height(0.6.dp)
-            .background(Color.White.copy(alpha = 0.07f)),
+            .height(0.5.dp)
+            .background(
+                if (AppColors.isDark) Color.White.copy(alpha = 0.11f)
+                else Color.Black.copy(alpha = 0.10f),
+            ),
     )
 }
 
@@ -5929,48 +5870,33 @@ internal fun SettingsToggleRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(if (isHovered) Color.White.copy(alpha = 0.04f) else Color.Transparent)
+            .background(if (isHovered) Color.White.copy(alpha = 0.03f) else Color.Transparent)
             .hoverable(inter)
             .clickable(enabled = enabled) { onCheckedChange(!checked) }
-            .padding(horizontal = 8.dp, vertical = 8.dp),
+            .heightIn(min = 44.dp)
+            .padding(vertical = 7.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (icon != null) {
-            Box(
-                modifier = Modifier
-                    .size(32.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(iconColor.copy(alpha = 0.14f))
-                    .border(0.75.dp, iconColor.copy(alpha = 0.28f), RoundedCornerShape(8.dp)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = iconColor,
-                    modifier = Modifier.size(17.dp),
-                )
-            }
-        }
+        if (icon != null) SettingsIosGlyph(icon, iconColor)
         Column(Modifier.weight(1f)) {
             Text(
                 title,
                 color = if (enabled) TEXT else MUTED.copy(alpha = 0.55f),
-                fontSize = 13.5.sp,
-                fontWeight = FontWeight.SemiBold,
-                lineHeight = 17.sp,
+                // iOS body metrics rather than a dense 13.5sp SemiBold.
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Normal,
+                lineHeight = 21.sp,
             )
             if (!caption.isNullOrBlank()) {
                 Text(
                     caption,
-                    color = MUTED.copy(alpha = 0.85f),
-                    fontSize = 11.5.sp,
-                    lineHeight = 15.sp,
+                    color = MUTED,
+                    fontSize = 12.5.sp,
+                    lineHeight = 16.sp,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 2.dp),
+                    modifier = Modifier.padding(top = 1.dp),
                 )
             }
         }
@@ -5978,7 +5904,28 @@ internal fun SettingsToggleRow(
             checked = checked,
             onCheckedChange = onCheckedChange,
             enabled = enabled,
-            activeColor = iconColor,
+        )
+    }
+}
+
+/**
+ * iOS Settings icon badge: solid rounded square, white glyph.
+ * The old tinted-plus-bordered treatment is a Material idiom, not an Apple one.
+ */
+@Composable
+private fun SettingsIosGlyph(icon: ImageVector, color: Color) {
+    Box(
+        modifier = Modifier
+            .size(29.dp)
+            .clip(RoundedCornerShape(7.dp))
+            .background(color),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = Color.White,
+            modifier = Modifier.size(17.dp),
         )
     }
 }
@@ -5999,27 +5946,12 @@ internal fun SettingsInlineRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 6.dp),
+            .heightIn(min = 44.dp)
+            .padding(vertical = 7.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (icon != null) {
-            Box(
-                modifier = Modifier
-                    .size(32.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(iconColor.copy(alpha = 0.14f))
-                    .border(0.75.dp, iconColor.copy(alpha = 0.28f), RoundedCornerShape(8.dp)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = iconColor,
-                    modifier = Modifier.size(17.dp),
-                )
-            }
-        }
+        if (icon != null) SettingsIosGlyph(icon, iconColor)
         Column(
             modifier = Modifier.weight(1f, fill = true),
             verticalArrangement = Arrangement.Center,
@@ -6027,19 +5959,19 @@ internal fun SettingsInlineRow(
             Text(
                 title,
                 color = TEXT,
-                fontSize = 13.5.sp,
-                fontWeight = FontWeight.SemiBold,
-                lineHeight = 17.sp,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Normal,
+                lineHeight = 21.sp,
             )
             if (!caption.isNullOrBlank()) {
                 Text(
                     caption,
-                    color = MUTED.copy(alpha = 0.85f),
-                    fontSize = 11.5.sp,
-                    lineHeight = 15.sp,
+                    color = MUTED,
+                    fontSize = 12.5.sp,
+                    lineHeight = 16.sp,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 2.dp),
+                    modifier = Modifier.padding(top = 1.dp),
                 )
             }
         }
@@ -6190,7 +6122,7 @@ private fun GlobalEnhancementSettings(
 
         TextButton(onClick = { showAdvanced = !showAdvanced }) {
             Icon(
-                if (showAdvanced) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                if (showAdvanced) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
                 contentDescription = null,
             )
             Spacer(Modifier.width(6.dp))
@@ -6232,7 +6164,7 @@ private fun GlobalEnhancementSettings(
         }
 
         OutlinedButton(onClick = onReset, modifier = Modifier.fillMaxWidth()) {
-            Icon(Icons.Default.RestartAlt, contentDescription = null)
+            Icon(Icons.Rounded.RestartAlt, contentDescription = null)
             Spacer(Modifier.width(8.dp))
             Text("Reset enhancements")
         }
@@ -6274,7 +6206,7 @@ private fun GlobalPlayerUtilitySettings(
 
         TextButton(onClick = { showSubtitleStyle = !showSubtitleStyle }) {
             Icon(
-                if (showSubtitleStyle) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                if (showSubtitleStyle) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
                 contentDescription = null,
             )
             Spacer(Modifier.width(6.dp))
@@ -6320,7 +6252,7 @@ private fun GlobalPlayerUtilitySettings(
         }
 
         OutlinedButton(onClick = onReset, modifier = Modifier.fillMaxWidth()) {
-            Icon(Icons.Default.RestartAlt, contentDescription = null)
+            Icon(Icons.Rounded.RestartAlt, contentDescription = null)
             Spacer(Modifier.width(8.dp))
             Text("Reset player utilities")
         }
@@ -6439,7 +6371,7 @@ private fun SettingsChoice(
                     modifier = Modifier.widthIn(max = 180.dp),
                 )
                 Icon(
-                    Icons.Default.KeyboardArrowDown,
+                    Icons.Rounded.KeyboardArrowDown,
                     contentDescription = null,
                     tint = Color.White.copy(alpha = 0.40f),
                     modifier = Modifier.size(16.dp),
@@ -6537,7 +6469,7 @@ private fun AppLanguageSelector(
                     label = "arrow_rot",
                 )
                 Icon(
-                    imageVector = Icons.Default.KeyboardArrowDown,
+                    imageVector = Icons.Rounded.KeyboardArrowDown,
                     contentDescription = null,
                     tint = if (isHovered) AppColors.text else AppColors.textMuted,
                     modifier = Modifier
@@ -6593,7 +6525,7 @@ private fun AppLanguageSelector(
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Default.Check,
+                                        imageVector = Icons.Rounded.Check,
                                         contentDescription = null,
                                         tint = Color(0xFF10B981),
                                         modifier = Modifier.size(14.dp),
@@ -7381,7 +7313,7 @@ private fun AnimeStorageCard(
 
             IconButton(onClick = onDelete) {
                 Icon(
-                    imageVector = Icons.Default.Delete,
+                    imageVector = Icons.Rounded.Delete,
                     contentDescription = "Delete",
                     tint = Color(0xFFE50914)
                 )
@@ -7647,7 +7579,7 @@ private fun ChangePfpButton(
                 )
             } else {
                 Icon(
-                    imageVector = Icons.Default.Edit,
+                    imageVector = Icons.Rounded.Edit,
                     contentDescription = null,
                     tint = MUTED,
                     modifier = Modifier.size(16.dp),
@@ -7670,7 +7602,7 @@ private fun ChangePfpButton(
                 )
             }
             Icon(
-                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                 contentDescription = null,
                 tint = MUTED,
                 modifier = Modifier.size(20.dp),
@@ -7756,7 +7688,7 @@ private fun ProfileSummaryCard(
                             )
                         } else {
                             Icon(
-                                Icons.Default.Add,
+                                Icons.Rounded.Add,
                                 contentDescription = "Change photo",
                                 tint = Color.White,
                                 modifier = Modifier.size(15.dp),
@@ -7813,7 +7745,7 @@ private fun ProfileSummaryCard(
                             fontWeight = FontWeight.Medium,
                         )
                         Icon(
-                            Icons.Default.ContentCopy,
+                            Icons.Rounded.ContentCopy,
                             contentDescription = "Copy UID",
                             tint = MUTED,
                             modifier = Modifier.size(12.dp),
@@ -7843,7 +7775,7 @@ private fun ProfileSummaryCard(
                         .border(0.5.dp, AppColors.border, CircleShape),
                 ) {
                     Icon(
-                        Icons.Default.Settings,
+                        Icons.Rounded.Settings,
                         contentDescription = "Account Settings",
                         tint = TEXT,
                         modifier = Modifier.size(18.dp),
@@ -7949,7 +7881,7 @@ private fun ProfileSummaryCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center,
                 ) {
-                    Icon(Icons.Default.Edit, contentDescription = null, tint = accent, modifier = Modifier.size(15.dp))
+                    Icon(Icons.Rounded.Edit, contentDescription = null, tint = accent, modifier = Modifier.size(15.dp))
                     Spacer(Modifier.width(6.dp))
                     Text("Edit", color = TEXT, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
                 }
@@ -7967,7 +7899,7 @@ private fun ProfileSummaryCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center,
                 ) {
-                    Icon(Icons.Default.ShoppingBag, contentDescription = null, tint = Color(0xFFEC4899), modifier = Modifier.size(15.dp))
+                    Icon(Icons.Rounded.ShoppingBag, contentDescription = null, tint = Color(0xFFEC4899), modifier = Modifier.size(15.dp))
                     Spacer(Modifier.width(6.dp))
                     Text("Frames", color = TEXT, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
                 }
@@ -7985,7 +7917,7 @@ private fun ProfileSummaryCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center,
                 ) {
-                    Icon(Icons.Default.Star, contentDescription = null, tint = Color(0xFFF59E0B), modifier = Modifier.size(15.dp))
+                    Icon(Icons.Rounded.Star, contentDescription = null, tint = Color(0xFFF59E0B), modifier = Modifier.size(15.dp))
                     Spacer(Modifier.width(6.dp))
                     Text("Perks", color = TEXT, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
                 }
@@ -8045,7 +7977,7 @@ private fun PremiumProfileCard(
                 )
             } else {
                 Icon(
-                    imageVector = Icons.Default.WorkspacePremium,
+                    imageVector = Icons.Rounded.WorkspacePremium,
                     contentDescription = null,
                     tint = Color(0xFFFFD54F),
                     modifier = Modifier.size(24.dp),
@@ -8072,7 +8004,7 @@ private fun PremiumProfileCard(
             }
             if (!isPremium) {
                 Icon(
-                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                     contentDescription = null,
                     tint = Color(0xFFFFD54F),
                     modifier = Modifier.size(20.dp),
@@ -8129,7 +8061,7 @@ private fun PremiumBenefitsDropdown() {
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = Icons.Default.WorkspacePremium,
+                    imageVector = Icons.Rounded.WorkspacePremium,
                     contentDescription = null,
                     tint = gold,
                     modifier = Modifier.size(20.dp),
@@ -8162,7 +8094,7 @@ private fun PremiumBenefitsDropdown() {
                 )
             }
             Icon(
-                imageVector = if (expanded.value) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                imageVector = if (expanded.value) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
                 contentDescription = null,
                 tint = gold,
                 modifier = Modifier.size(20.dp),
@@ -8350,7 +8282,7 @@ private fun ProfileAccountSection(
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
-                                Icons.Default.Add,
+                                Icons.Rounded.Add,
                                 contentDescription = "Change photo",
                                 tint = Color.White,
                                 modifier = Modifier.size(16.dp),
@@ -8583,7 +8515,7 @@ private fun ProfileAccountSection(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                         leadingIcon = {
-                            Icon(Icons.Default.Link, contentDescription = null, tint = MUTED, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Rounded.Link, contentDescription = null, tint = MUTED, modifier = Modifier.size(18.dp))
                         },
                         placeholder = { Text("https://your-site.com", color = MUTED) },
                         shape = RoundedCornerShape(12.dp),
@@ -8728,7 +8660,7 @@ private fun SettingsPasswordField(
         trailingIcon = {
             IconButton(onClick = { passwordVisible = !passwordVisible }) {
                 Icon(
-                    imageVector = if (passwordVisible) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff,
+                    imageVector = if (passwordVisible) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff,
                     contentDescription = if (passwordVisible) "Hide password" else "Show password",
                     tint = MUTED,
                     modifier = Modifier.size(19.dp),
@@ -8788,7 +8720,7 @@ private fun MobileProfileAccountDetail(
             IosPageHeader(
                 title = "Account",
                 subtitle = "Email, photo, and username stay on Anisurge only",
-                icon = Icons.Default.Person,
+                icon = Icons.Rounded.Person,
                 iconColor = settingsIconColor(SettingsTab.Profile),
                 onBack = onBack,
             )
@@ -8851,42 +8783,42 @@ private fun SettingsTopDock(
             SettingsTopDockItem(
                 key = "overview",
                 label = "Overview",
-                icon = Icons.Default.GridView,
+                icon = Icons.Rounded.GridView,
                 isSelected = isDashboard,
                 onClick = onOverview,
             ),
             SettingsTopDockItem(
                 key = "preferences",
                 label = "Preferences",
-                icon = Icons.Default.Tune,
+                icon = Icons.Rounded.Tune,
                 isSelected = !showProfileAccount && selectedTab is SettingsTab.Preferences,
                 onClick = { onTabSelect(SettingsTab.Preferences) },
             ),
             SettingsTopDockItem(
                 key = "appearance",
                 label = "Appearance",
-                icon = Icons.Default.Palette,
+                icon = Icons.Rounded.Palette,
                 isSelected = !showProfileAccount && selectedTab is SettingsTab.Appearance,
                 onClick = { onTabSelect(SettingsTab.Appearance) },
             ),
             SettingsTopDockItem(
                 key = "servers",
                 label = "Servers",
-                icon = Icons.Default.Dns,
+                icon = Icons.Rounded.Dns,
                 isSelected = !showProfileAccount && selectedTab is SettingsTab.Servers,
                 onClick = { onTabSelect(SettingsTab.Servers) },
             ),
             SettingsTopDockItem(
                 key = "extensions",
                 label = "Extensions",
-                icon = Icons.Default.Extension,
+                icon = Icons.Rounded.Extension,
                 isSelected = !showProfileAccount && selectedTab is SettingsTab.Extensions,
                 onClick = { onTabSelect(SettingsTab.Extensions) },
             ),
             SettingsTopDockItem(
                 key = "store",
                 label = "Store",
-                icon = Icons.Default.ShoppingBag,
+                icon = Icons.Rounded.ShoppingBag,
                 isSelected = !showProfileAccount && selectedTab is SettingsTab.Shop,
                 onClick = { onTabSelect(SettingsTab.Shop) },
             ),
@@ -8900,28 +8832,28 @@ private fun SettingsTopDock(
             SettingsTopDockItem(
                 key = "sync",
                 label = "Sync",
-                icon = Icons.Default.Sync,
+                icon = Icons.Rounded.Sync,
                 isSelected = !showProfileAccount && selectedTab is SettingsTab.Sync,
                 onClick = { onTabSelect(SettingsTab.Sync) },
             ),
             SettingsTopDockItem(
                 key = "storage",
                 label = "Storage",
-                icon = Icons.Default.Storage,
+                icon = Icons.Rounded.Storage,
                 isSelected = !showProfileAccount && selectedTab is SettingsTab.Storage,
                 onClick = { onTabSelect(SettingsTab.Storage) },
             ),
             SettingsTopDockItem(
                 key = "sessions",
                 label = "Sessions",
-                icon = Icons.Default.Devices,
+                icon = Icons.Rounded.Devices,
                 isSelected = !showProfileAccount && selectedTab is SettingsTab.Sessions,
                 onClick = { onTabSelect(SettingsTab.Sessions) },
             ),
             SettingsTopDockItem(
                 key = "account",
                 label = "Account",
-                icon = Icons.Default.Person,
+                icon = Icons.Rounded.Person,
                 isDividerBefore = true,
                 isSelected = showProfileAccount,
                 onClick = onOpenAccount,
@@ -9244,7 +9176,7 @@ private fun BentoNavCard(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                         contentDescription = null,
                         tint = if (hovered) Color.White else AppColors.textMuted.copy(alpha = 0.7f),
                         modifier = Modifier.size(15.dp),
@@ -9377,7 +9309,7 @@ private fun DesktopBentoDashboard(
                                 .background(Color.White.copy(alpha = 0.12f))
                                 .border(1.dp, Color.White.copy(alpha = 0.20f), CircleShape),
                         ) {
-                            Icon(Icons.Default.Settings, contentDescription = "Edit Profile", tint = Color.White, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Rounded.Settings, contentDescription = "Edit Profile", tint = Color.White, modifier = Modifier.size(18.dp))
                         }
                     }
 
@@ -9472,7 +9404,7 @@ private fun DesktopBentoDashboard(
                     BentoNavCard(
                         title = "Store",
                         subtitle = "Frames & Stickers",
-                        icon = Icons.Default.ShoppingBag,
+                        icon = Icons.Rounded.ShoppingBag,
                         iconColor = Color(0xFFEC4899),
                         onClick = { onTabSelect(SettingsTab.Shop) },
                         modifier = Modifier.weight(1f),
@@ -9480,7 +9412,7 @@ private fun DesktopBentoDashboard(
                     BentoNavCard(
                         title = "Berries",
                         subtitle = "Balance & Claim",
-                        icon = Icons.Default.Star,
+                        icon = Icons.Rounded.Star,
                         iconColor = Color(0xFFF59E0B),
                         onClick = { onTabSelect(SettingsTab.Berries) },
                         modifier = Modifier.weight(1f),
@@ -9490,7 +9422,7 @@ private fun DesktopBentoDashboard(
                     BentoNavCard(
                         title = "Level",
                         subtitle = "Rank & Leaderboard",
-                        icon = Icons.Default.EmojiEvents,
+                        icon = Icons.Rounded.EmojiEvents,
                         iconColor = Color(0xFFEAB308),
                         onClick = { onTabSelect(SettingsTab.Level) },
                         modifier = Modifier.weight(1f),
@@ -9498,7 +9430,7 @@ private fun DesktopBentoDashboard(
                     BentoNavCard(
                         title = "Sessions",
                         subtitle = "Active Devices",
-                        icon = Icons.Default.Devices,
+                        icon = Icons.Rounded.Devices,
                         iconColor = Color(0xFF8B5CF6),
                         onClick = { onTabSelect(SettingsTab.Sessions) },
                         modifier = Modifier.weight(1f),
@@ -9518,7 +9450,7 @@ private fun DesktopBentoDashboard(
             BentoNavCard(
                 title = "Servers",
                 subtitle = "Source Priority",
-                icon = Icons.Default.Dns,
+                icon = Icons.Rounded.Dns,
                 iconColor = Color(0xFF3B82F6),
                 onClick = { onTabSelect(SettingsTab.Servers) },
                 modifier = Modifier.weight(1f),
@@ -9526,7 +9458,7 @@ private fun DesktopBentoDashboard(
             BentoNavCard(
                 title = "Extensions",
                 subtitle = "ASX Engines & Repos",
-                icon = Icons.Default.Extension,
+                icon = Icons.Rounded.Extension,
                 iconColor = Color(0xFF06B6D4),
                 onClick = { onTabSelect(SettingsTab.Extensions) },
                 modifier = Modifier.weight(1f),
@@ -9534,7 +9466,7 @@ private fun DesktopBentoDashboard(
             BentoNavCard(
                 title = "Preferences",
                 subtitle = "Playback & Audio",
-                icon = Icons.Default.Settings,
+                icon = Icons.Rounded.Settings,
                 iconColor = Color(0xFFA855F7),
                 onClick = { onTabSelect(SettingsTab.Preferences) },
                 modifier = Modifier.weight(1f),
@@ -9542,7 +9474,7 @@ private fun DesktopBentoDashboard(
             BentoNavCard(
                 title = "Appearance",
                 subtitle = "Theme & Layout",
-                icon = Icons.Default.Visibility,
+                icon = Icons.Rounded.Visibility,
                 iconColor = Color(0xFF6366F1),
                 onClick = { onTabSelect(SettingsTab.Appearance) },
                 modifier = Modifier.weight(1f),
@@ -9560,7 +9492,7 @@ private fun DesktopBentoDashboard(
             BentoNavCard(
                 title = "Sync",
                 subtitle = "MAL & AniList",
-                icon = Icons.Default.Sync,
+                icon = Icons.Rounded.Sync,
                 iconColor = Color(0xFF14B8A6),
                 onClick = { onTabSelect(SettingsTab.Sync) },
                 modifier = Modifier.weight(1f),
@@ -9568,7 +9500,7 @@ private fun DesktopBentoDashboard(
             BentoNavCard(
                 title = "Backup",
                 subtitle = "Restore & Export",
-                icon = Icons.Default.Storage,
+                icon = Icons.Rounded.Storage,
                 iconColor = Color(0xFF0EA5E9),
                 onClick = { onTabSelect(SettingsTab.Backup) },
                 modifier = Modifier.weight(1f),
@@ -9576,7 +9508,7 @@ private fun DesktopBentoDashboard(
             BentoNavCard(
                 title = "Discord",
                 subtitle = "Rich Presence",
-                icon = Icons.Default.Link,
+                icon = Icons.Rounded.Link,
                 iconColor = Color(0xFF5865F2),
                 onClick = { onTabSelect(SettingsTab.Discord) },
                 modifier = Modifier.weight(1f),
@@ -9584,7 +9516,7 @@ private fun DesktopBentoDashboard(
             BentoNavCard(
                 title = "Storage",
                 subtitle = "Cache & Downloads",
-                icon = Icons.Default.Storage,
+                icon = Icons.Rounded.Storage,
                 iconColor = Color(0xFF64748B),
                 onClick = { onTabSelect(SettingsTab.Storage) },
                 modifier = Modifier.weight(1f),
@@ -9602,7 +9534,7 @@ private fun DesktopBentoDashboard(
             BentoNavCard(
                 title = "Security",
                 subtitle = "App Lock & Password",
-                icon = Icons.Default.Security,
+                icon = Icons.Rounded.Security,
                 iconColor = Color(0xFFEF4444),
                 onClick = { onTabSelect(SettingsTab.Security) },
                 modifier = Modifier.weight(1f),
@@ -9610,7 +9542,7 @@ private fun DesktopBentoDashboard(
             BentoNavCard(
                 title = "Notifications",
                 subtitle = "Episode Alerts",
-                icon = Icons.Default.Notifications,
+                icon = Icons.Rounded.Notifications,
                 iconColor = Color(0xFFF43F5E),
                 onClick = { onTabSelect(SettingsTab.Notifications) },
                 modifier = Modifier.weight(1f),
@@ -9618,7 +9550,7 @@ private fun DesktopBentoDashboard(
             BentoNavCard(
                 title = "Status",
                 subtitle = "Service Health",
-                icon = Icons.Default.Info,
+                icon = Icons.Rounded.Info,
                 iconColor = Color(0xFF10B981),
                 onClick = { onTabSelect(SettingsTab.Status) },
                 modifier = Modifier.weight(1f),
@@ -9626,7 +9558,7 @@ private fun DesktopBentoDashboard(
             BentoNavCard(
                 title = "Developer",
                 subtitle = "Debug Tools & Logs",
-                icon = Icons.Default.BugReport,
+                icon = Icons.Rounded.BugReport,
                 iconColor = Color(0xFFE11D48),
                 onClick = { onTabSelect(SettingsTab.Developer) },
                 modifier = Modifier.weight(1f),
@@ -9699,7 +9631,7 @@ private fun DesktopBentoDashboard(
                         )
                     } else {
                         Icon(
-                            Icons.Default.WorkspacePremium,
+                            Icons.Rounded.WorkspacePremium,
                             contentDescription = null,
                             tint = Color(0xFFFBBF24),
                             modifier = Modifier.size(26.dp),
@@ -9842,7 +9774,7 @@ private fun DesktopBentoDashboard(
                                     Text("Discord", color = Color.White, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
                                 }
                                 Icon(
-                                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                    Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                                     contentDescription = null,
                                     tint = Color(0xFF5865F2),
                                     modifier = Modifier.size(14.dp),
@@ -9874,7 +9806,7 @@ private fun DesktopBentoDashboard(
                                     Text("Telegram", color = Color.White, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
                                 }
                                 Icon(
-                                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                    Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                                     contentDescription = null,
                                     tint = Color(0xFF24A1DE),
                                     modifier = Modifier.size(14.dp),
@@ -9911,7 +9843,7 @@ private fun DesktopBentoDashboard(
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            Icons.Default.Info,
+                            Icons.Rounded.Info,
                             contentDescription = null,
                             tint = Color(0xFFF59E0B),
                             modifier = Modifier.size(17.dp),
@@ -9960,7 +9892,7 @@ private fun DesktopBentoDashboard(
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            Icons.Default.Favorite,
+                            Icons.Rounded.Favorite,
                             contentDescription = null,
                             tint = Color(0xFFFF4081),
                             modifier = Modifier.size(17.dp),
@@ -10029,7 +9961,7 @@ private fun DesktopBentoDashboard(
                         )
                     } else {
                         Icon(
-                            Icons.AutoMirrored.Filled.ExitToApp,
+                            Icons.AutoMirrored.Rounded.ExitToApp,
                             contentDescription = null,
                             tint = Color(0xFFFF3B30),
                             modifier = Modifier.size(18.dp),
@@ -10378,7 +10310,7 @@ private fun TrackingServiceRow(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Check,
+                        imageVector = Icons.Rounded.Check,
                         contentDescription = "Connected",
                         tint = Color(0xFF10B981),
                         modifier = Modifier.size(16.dp)
@@ -10490,7 +10422,7 @@ private fun MobileProfileContent(
                 Spacer(modifier = Modifier.height(10.dp))
                 OutlinedButton(onClick = onEditProfile) {
                     Icon(
-                        imageVector = Icons.Default.Edit,
+                        imageVector = Icons.Rounded.Edit,
                         contentDescription = null,
                         tint = TEXT,
                         modifier = Modifier.size(16.dp),
@@ -10670,7 +10602,7 @@ private fun VerifiedBadge(size: Dp) {
         contentAlignment = Alignment.Center
     ) {
         Icon(
-            imageVector = Icons.Default.Check,
+            imageVector = Icons.Rounded.Check,
             contentDescription = "Verified",
             tint = Color.Black,
             modifier = Modifier.size(size * 0.65f)

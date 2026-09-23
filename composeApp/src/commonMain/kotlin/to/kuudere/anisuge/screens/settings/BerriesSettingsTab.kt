@@ -32,9 +32,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.NorthEast
-import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.NorthEast
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -133,7 +133,7 @@ fun BerriesSettingsTab(
             SettingsPageHeader(
                 title = "Berries",
                 subtitle = "Cosmetic currency — earn, top up, or redeem",
-                icon = Icons.Default.Star,
+                icon = Icons.Rounded.Star,
                 iconColor = AppColors.accent,
             )
         }
@@ -244,7 +244,7 @@ fun BerriesSettingsTab(
                         )
                     } else {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(16.dp))
                             Text(
                                 "Daily Claimed Today",
                                 fontWeight = FontWeight.Bold,
@@ -303,7 +303,7 @@ fun BerriesSettingsTab(
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
-                                Icons.Default.Star,
+                                Icons.Rounded.Star,
                                 contentDescription = null,
                                 tint = AppColors.accent,
                                 modifier = Modifier.size(18.dp),
@@ -318,7 +318,7 @@ fun BerriesSettingsTab(
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
-                                Icons.Default.NorthEast,
+                                Icons.Rounded.NorthEast,
                                 contentDescription = null,
                                 tint = AppColors.textMuted,
                                 modifier = Modifier.size(13.dp),
@@ -399,7 +399,7 @@ fun BerriesSettingsTab(
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
-                                Icons.Default.NorthEast,
+                                Icons.Rounded.NorthEast,
                                 contentDescription = null,
                                 tint = AppColors.accent,
                                 modifier = Modifier.size(13.dp),

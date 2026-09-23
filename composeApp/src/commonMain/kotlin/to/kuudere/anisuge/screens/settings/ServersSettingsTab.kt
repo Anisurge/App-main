@@ -24,11 +24,11 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DragIndicator
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.RestartAlt
+import androidx.compose.material.icons.rounded.DragIndicator
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -142,7 +142,7 @@ fun ServersSettingsTab(
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
             ) {
                 Icon(
-                    imageVector = Icons.Default.RestartAlt,
+                    imageVector = Icons.Rounded.RestartAlt,
                     contentDescription = "Reset to Default",
                     tint = AppColors.textMuted,
                     modifier = Modifier.size(14.dp),
@@ -359,7 +359,7 @@ private fun ServerListRow(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        imageVector = Icons.Default.DragIndicator,
+                        imageVector = Icons.Rounded.DragIndicator,
                         contentDescription = "Drag to reorder",
                         tint = if (isHovered || isDragging) Color.White.copy(alpha = 0.75f) else Color.White.copy(alpha = 0.35f),
                         modifier = Modifier.size(17.dp),
@@ -441,7 +441,7 @@ private fun ServerListRow(
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Edit,
+                            imageVector = Icons.Rounded.Edit,
                             contentDescription = "Rename",
                             tint = Color.White.copy(alpha = 0.55f),
                             modifier = Modifier.size(13.dp),
@@ -458,7 +458,7 @@ private fun ServerListRow(
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            imageVector = Icons.Default.KeyboardArrowUp,
+                            imageVector = Icons.Rounded.KeyboardArrowUp,
                             contentDescription = "Move Up",
                             tint = Color.White.copy(alpha = 0.55f),
                             modifier = Modifier.size(15.dp),
@@ -475,7 +475,7 @@ private fun ServerListRow(
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            imageVector = Icons.Default.KeyboardArrowDown,
+                            imageVector = Icons.Rounded.KeyboardArrowDown,
                             contentDescription = "Move Down",
                             tint = Color.White.copy(alpha = 0.55f),
                             modifier = Modifier.size(15.dp),

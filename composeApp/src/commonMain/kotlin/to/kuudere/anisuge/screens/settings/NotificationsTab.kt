@@ -19,11 +19,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Campaign
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.NotificationsActive
-import androidx.compose.material.icons.filled.PushPin
-import androidx.compose.material.icons.filled.Tag
+import androidx.compose.material.icons.rounded.Campaign
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.PushPin
+import androidx.compose.material.icons.rounded.Tag
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -92,7 +92,7 @@ fun NotificationsTab(
             SettingsPageHeader(
                 title = strings.notifications,
                 subtitle = "Choose what reaches you and where every alert opens",
-                icon = Icons.Default.NotificationsActive,
+                icon = Icons.Rounded.NotificationsActive,
             )
         }
 
@@ -199,7 +199,7 @@ private fun NotificationOverviewPanel(
                 .padding(horizontal = 14.dp, vertical = 13.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            NotificationIconTile(Icons.Default.NotificationsActive, selected = enabled)
+            NotificationIconTile(Icons.Rounded.NotificationsActive, selected = enabled)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(masterTitle, color = Color.White, fontWeight = FontWeight.SemiBold)
@@ -214,17 +214,17 @@ private fun NotificationOverviewPanel(
 
         Box(Modifier.fillMaxWidth().height(0.6.dp).background(Color.White.copy(alpha = 0.07f)))
         NotificationFeatureRow(
-            Icons.Default.Tag,
+            Icons.Rounded.Tag,
             "Mentions and replies",
             "Alerts addressed to you open and highlight that exact message.",
         )
         NotificationFeatureRow(
-            Icons.Default.PushPin,
+            Icons.Rounded.PushPin,
             "Pinned messages",
             "Important pinned posts open directly in their chat context.",
         )
         NotificationFeatureRow(
-            Icons.Default.Campaign,
+            Icons.Rounded.Campaign,
             "Staff announcements",
             "Community announcements stay distinct from ordinary chat alerts.",
         )
@@ -330,7 +330,7 @@ private fun ReminderChip(
 private fun NotificationDestinationPanel() {
     NotificationGlassPanel {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            NotificationIconTile(Icons.Default.CheckCircle, selected = true)
+            NotificationIconTile(Icons.Rounded.CheckCircle, selected = true)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(

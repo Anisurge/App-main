@@ -23,8 +23,8 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.ShoppingBag
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.ShoppingBag
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -183,7 +183,7 @@ private fun ShopHeader(
             SettingsPageHeader(
                 title = if (isStickers) "Stickers" else "Store",
                 subtitle = if (isStickers) "For chat and comments" else "APNG frames for profile & chat",
-                icon = Icons.Default.ShoppingBag,
+                icon = Icons.Rounded.ShoppingBag,
                 iconColor = headerIconColor,
                 trailing = {
                     IconButton(
@@ -202,7 +202,7 @@ private fun ShopHeader(
                             )
                         } else {
                             Icon(
-                                Icons.Default.Refresh,
+                                Icons.Rounded.Refresh,
                                 contentDescription = "Refresh store",
                                 tint = AppColors.text,
                                 modifier = Modifier.size(18.dp),
@@ -255,7 +255,7 @@ private fun ShopHeader(
                                 )
                             } else {
                                 Icon(
-                                    Icons.Default.Refresh,
+                                    Icons.Rounded.Refresh,
                                     contentDescription = "Refresh store",
                                     tint = AppColors.text,
                                     modifier = Modifier.size(16.dp),

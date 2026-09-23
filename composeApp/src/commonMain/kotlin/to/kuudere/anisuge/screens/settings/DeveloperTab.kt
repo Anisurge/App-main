@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.BugReport
+import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -81,7 +81,7 @@ fun DeveloperTab(
             SettingsPageHeader(
                 title = "Developer",
                 subtitle = "Capture logs and submit debug sessions",
-                icon = Icons.Default.BugReport,
+                icon = Icons.Rounded.BugReport,
                 iconColor = Color(0xFF94A3B8),
             )
         }

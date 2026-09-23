@@ -19,13 +19,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bookmark
-import androidx.compose.material.icons.filled.CalendarToday
-import androidx.compose.material.icons.filled.ChatBubbleOutline
-import androidx.compose.material.icons.filled.EmojiEvents
-import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material.icons.rounded.CalendarToday
+import androidx.compose.material.icons.rounded.ChatBubbleOutline
+import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -74,11 +74,11 @@ private data class PerkItem(val level: Int, val title: String, val desc: String)
 private data class XpSource(val icon: ImageVector, val title: String, val subtitle: String)
 
 private val XP_SOURCES = listOf(
-    XpSource(Icons.Default.ChatBubbleOutline, "Chat Message", "+10 XP · per message"),
-    XpSource(Icons.Default.PlayArrow, "Watch Episode", "+75 XP · once per episode"),
-    XpSource(Icons.Default.CalendarToday, "Daily Login", "+15 XP · once per day"),
-    XpSource(Icons.Default.EmojiEvents, "Game Win", "+10 XP · per win"),
-    XpSource(Icons.Default.Bookmark, "Add Watchlist", "+5 XP · once per anime"),
+    XpSource(Icons.Rounded.ChatBubbleOutline, "Chat Message", "+10 XP · per message"),
+    XpSource(Icons.Rounded.PlayArrow, "Watch Episode", "+75 XP · once per episode"),
+    XpSource(Icons.Rounded.CalendarToday, "Daily Login", "+15 XP · once per day"),
+    XpSource(Icons.Rounded.EmojiEvents, "Game Win", "+10 XP · per win"),
+    XpSource(Icons.Rounded.Bookmark, "Add Watchlist", "+5 XP · once per anime"),
 )
 
 private val PERKS = listOf(
@@ -115,11 +115,11 @@ fun LevelSettingsTab(
             SettingsPageHeader(
                 title = "Level",
                 subtitle = "XP, ranks, perks, and leaderboard",
-                icon = Icons.Default.EmojiEvents,
+                icon = Icons.Rounded.EmojiEvents,
                 iconColor = Color(0xFFEAB308),
                 trailing = {
                     IconButton(onClick = onRefresh) {
-                        Icon(Icons.Default.Refresh, "Refresh", tint = MUTED)
+                        Icon(Icons.Rounded.Refresh, "Refresh", tint = MUTED)
                     }
                 },
             )
@@ -130,7 +130,7 @@ fun LevelSettingsTab(
                 horizontalArrangement = Arrangement.End,
             ) {
                 IconButton(onClick = onRefresh) {
-                    Icon(Icons.Default.Refresh, "Refresh", tint = MUTED)
+                    Icon(Icons.Rounded.Refresh, "Refresh", tint = MUTED)
                 }
             }
         }
@@ -493,7 +493,7 @@ private fun LeaderboardCard(
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            Icons.Default.EmojiEvents,
+                            Icons.Rounded.EmojiEvents,
                             contentDescription = null,
                             tint = GOLD_COLOR,
                             modifier = Modifier.size(22.dp),
@@ -773,7 +773,7 @@ private fun NameColorCard(
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
-                    Icons.Default.Palette,
+                    Icons.Rounded.Palette,
                     contentDescription = null,
                     tint = DAILY_COLOR,
                     modifier = Modifier.size(22.dp),
