@@ -12,12 +12,13 @@ import java.io.File
 import com.sun.jna.Native
 import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.Color as ComposeColor
+
 @Composable
 actual fun SplashVideoBackground(onVideoFinished: () -> Unit) {
-    val mpvAvailable = remember { 
+    val mpvAvailable = remember {
         try {
             Runtime.getRuntime().exec(arrayOf("mpv", "--version")).waitFor() == 0
-        } catch(e: Exception) { false }
+        } catch (e: Exception) { false }
     }
 
     if (!mpvAvailable) {
@@ -25,7 +26,7 @@ actual fun SplashVideoBackground(onVideoFinished: () -> Unit) {
         return
     }
 
-    val canvas = remember { 
+    val canvas = remember {
         object : Canvas() {
             override fun paint(g: java.awt.Graphics?) {}
             override fun update(g: java.awt.Graphics?) {}
@@ -36,25 +37,24 @@ actual fun SplashVideoBackground(onVideoFinished: () -> Unit) {
 
     DisposableEffect(Unit) {
         var process: Process? = null
-        
+
         val resourceStream = Thread.currentThread()
             .contextClassLoader
             ?.getResourceAsStream("composeResources/anisurge.composeapp.generated.resources/drawable/splash.mp4")
-            
+
         if (resourceStream != null) {
             val tmp = File.createTempFile("splash_", ".mp4").also { it.deleteOnExit() }
             tmp.outputStream().use { out -> resourceStream.copyTo(out) }
-            
+
             Thread {
                 var wid: Long = 0
-                // Wait until canvas has a native peer
-                while(wid == 0L) {
+                while (wid == 0L) {
                     try {
                         wid = Native.getComponentID(canvas)
-                    } catch(e: Exception) { }
+                    } catch (e: Exception) { }
                     Thread.sleep(50)
                 }
-                
+
                 process = ProcessBuilder(
                     "mpv",
                     "--wid=$wid",
@@ -69,7 +69,7 @@ actual fun SplashVideoBackground(onVideoFinished: () -> Unit) {
                     "--no-terminal",
                     tmp.absolutePath
                 ).inheritIO().start()
-                
+
                 process?.waitFor()
                 onVideoFinished()
             }.start()
@@ -84,6 +84,6 @@ actual fun SplashVideoBackground(onVideoFinished: () -> Unit) {
 
     SwingPanel(
         modifier = Modifier.fillMaxSize().background(ComposeColor.Black),
-        factory  = { canvas },
+        factory = { canvas },
     )
 }

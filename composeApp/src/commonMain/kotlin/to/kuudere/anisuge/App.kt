@@ -471,13 +471,10 @@ fun App(
             watchlistVm.clear()
             val current = navController.currentDestination?.route
             if (current == Screen.Auth.route) return
-            val rootGraphId = runCatching { navController.graph.id }.getOrNull()
+            // Pop the entire back stack (everything up to and including the start destination)
+            // then navigate to Auth fresh. Using popUpTo(0) is the most reliable cross-version way.
             navController.navigate(Screen.Auth.route) {
-                if (rootGraphId != null) {
-                    popUpTo(rootGraphId) { inclusive = true }
-                } else {
-                    popUpTo(Screen.Home.route) { inclusive = true }
-                }
+                popUpTo(navController.graph.startDestinationId) { inclusive = true }
                 launchSingleTop = true
             }
         }
