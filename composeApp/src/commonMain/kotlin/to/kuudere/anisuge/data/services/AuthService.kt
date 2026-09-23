@@ -218,6 +218,7 @@ class AuthService(
      */
     suspend fun startTvCloudPair(): com.r3ap3redit.anisurgex.data.models.TvCloudPairStartResponse {
         val response = httpClient.post("${AnisurgeApi.v1Base}/auth/tv/pair/start") {
+            contentType(ContentType.Application.Json)
             AnisurgeApi.run { applyDeviceSessionHeaders() }
         }
         if (response.status != HttpStatusCode.OK) {

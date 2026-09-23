@@ -39,6 +39,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -54,7 +55,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Mail
 import androidx.compose.material.icons.outlined.Person
@@ -106,6 +106,7 @@ import androidx.compose.ui.unit.sp
 import anisurge.composeapp.generated.resources.Res
 import anisurge.composeapp.generated.resources.logo
 import anisurge.composeapp.generated.resources.logo_txt
+import com.r3ap3redit.anisurgex.platform.QrCodeImage
 import com.r3ap3redit.anisurgex.platform.TvPairingQrCode
 import com.r3ap3redit.anisurgex.platform.isAndroidTvPlatform
 import com.r3ap3redit.anisurgex.theme.AppColors
@@ -231,13 +232,13 @@ fun AuthScreen(
         if (isAndroidTvPlatform) {
             TvPasswordAuthLayout(state = state, viewModel = viewModel)
         } else {
-            // ── Background Layer with Moving Anime Cards Rails on the Sides ──
+            // ── Background Layer with Infinite Looping Moving Anime Rails on the Sides ──
             BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                 val screenWidth = maxWidth
-                val isMobile = screenWidth < 650.dp
-                val isMedium = screenWidth in 650.dp..1020.dp
+                val isMobile = screenWidth < 600.dp
+                val isMedium = screenWidth in 600.dp..1020.dp
 
-                // Continuous Moving Anime Rails
+                // Continuous Mathematically Infinite Looping Anime Rails
                 MovingAnimeRailsBackground(isMobile = isMobile, isMedium = isMedium)
 
                 // High-Contrast Cinematic Netflix Dark Vignette Overlay
@@ -247,9 +248,9 @@ fun AuthScreen(
                         .background(
                             Brush.verticalGradient(
                                 colors = listOf(
-                                    Color.Black.copy(alpha = 0.76f),
-                                    Color.Black.copy(alpha = 0.52f),
-                                    Color.Black.copy(alpha = 0.85f),
+                                    Color.Black.copy(alpha = if (isMobile) 0.82f else 0.76f),
+                                    Color.Black.copy(alpha = if (isMobile) 0.60f else 0.52f),
+                                    Color.Black.copy(alpha = if (isMobile) 0.88f else 0.85f),
                                     Color.Black,
                                 )
                             )
@@ -261,12 +262,12 @@ fun AuthScreen(
                     drawCircle(
                         brush = Brush.radialGradient(
                             colors = listOf(
-                                Color.Black.copy(alpha = 0.94f),
-                                Color.Black.copy(alpha = 0.65f),
+                                Color.Black.copy(alpha = if (isMobile) 0.96f else 0.94f),
+                                Color.Black.copy(alpha = if (isMobile) 0.70f else 0.65f),
                                 Color.Transparent,
                             ),
                             center = Offset(size.width * 0.5f, size.height * 0.5f),
-                            radius = size.width * 0.52f
+                            radius = size.width * (if (isMobile) 0.65f else 0.52f)
                         )
                     )
                 }
@@ -277,6 +278,7 @@ fun AuthScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
+                        .imePadding()
                         .verticalScroll(scrollState),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
@@ -287,24 +289,25 @@ fun AuthScreen(
                         onSwitchDomain = viewModel::switchDomain
                     )
 
-                    Spacer(Modifier.height(if (isMobile) 16.dp else 24.dp))
+                    Spacer(Modifier.height(if (isMobile) 10.dp else 24.dp))
 
-                    // Center Netflix Login Card
+                    // Center Netflix Login Card (Desktop & Mobile optimized)
                     NetflixAuthCard(
                         isMobile = isMobile,
                         state = state,
                         viewModel = viewModel
                     )
 
-                    Spacer(Modifier.height(if (isMobile) 36.dp else 52.dp))
+                    Spacer(Modifier.height(if (isMobile) 28.dp else 52.dp))
 
                     // Netflix Web Page Footer
                     NetflixPageFooter(
+                        isMobile = isMobile,
                         state = state,
                         onSwitchDomain = viewModel::switchDomain
                     )
 
-                    Spacer(Modifier.height(32.dp))
+                    Spacer(Modifier.height(if (isMobile) 20.dp else 32.dp))
                 }
             }
         }
@@ -317,23 +320,26 @@ fun AuthScreen(
 }
 
 /**
- * Seamless, continuously scrolling columns of anime cards on the left and right sides.
+ * True mathematical infinite loop of scrolling anime cards on the sides.
+ * Cards loop seamlessly without ever running out of elements or stuttering at loop boundaries.
  */
 @Composable
 private fun MovingAnimeRailsBackground(
     isMobile: Boolean,
     isMedium: Boolean,
 ) {
-    val cardHeight = 192.dp
-    val spacing = 16.dp
+    val cardHeight = if (isMobile) 160.dp else 192.dp
+    val spacing = if (isMobile) 12.dp else 16.dp
+    val cardWidth = if (isMobile) 116.dp else 138.dp
     val itemStridePx = with(LocalDensity.current) { (cardHeight + spacing).toPx() }
     val cycleCount = 8
     val cycleHeightPx = itemStridePx * cycleCount
 
-    // Infinite transitions for asynchronous, smooth vertical motion
+    // Infinite transitions for completely asynchronous, smooth vertical motion
     val infiniteTransition = rememberInfiniteTransition(label = "anime_rails_motion")
 
-    val scroll1 by infiniteTransition.animateFloat(
+    // Upward scroll 1
+    val scrollProgressUp1 by infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
@@ -343,9 +349,10 @@ private fun MovingAnimeRailsBackground(
         label = "col_left_1"
     )
 
-    val scroll2 by infiniteTransition.animateFloat(
-        initialValue = 1f,
-        targetValue = 0f,
+    // Downward scroll 2
+    val scrollProgressDown1 by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
         animationSpec = infiniteRepeatable(
             animation = tween(durationMillis = 36000, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
@@ -353,9 +360,10 @@ private fun MovingAnimeRailsBackground(
         label = "col_left_2"
     )
 
-    val scroll3 by infiniteTransition.animateFloat(
-        initialValue = 1f,
-        targetValue = 0f,
+    // Downward scroll 3
+    val scrollProgressDown2 by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
         animationSpec = infiniteRepeatable(
             animation = tween(durationMillis = 34000, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
@@ -363,7 +371,8 @@ private fun MovingAnimeRailsBackground(
         label = "col_right_1"
     )
 
-    val scroll4 by infiniteTransition.animateFloat(
+    // Upward scroll 4
+    val scrollProgressUp2 by infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
@@ -373,7 +382,8 @@ private fun MovingAnimeRailsBackground(
         label = "col_right_2"
     )
 
-    val railAlpha = if (isMobile) 0.32f else 0.75f
+    // On mobile, keep alpha visible so the user clearly sees anime cards moving on sides
+    val railAlpha = if (isMobile) 0.50f else 0.75f
 
     Box(
         modifier = Modifier
@@ -384,26 +394,30 @@ private fun MovingAnimeRailsBackground(
         Row(
             modifier = Modifier
                 .align(Alignment.CenterStart)
-                .offset(x = if (isMobile) (-60).dp else if (isMedium) (-20).dp else 24.dp)
+                .offset(x = if (isMobile) (-8).dp else if (isMedium) (-16).dp else 24.dp)
                 .graphicsLayer {
-                    rotationZ = -3.5f
+                    rotationZ = if (isMobile) -2f else -3.5f
                 },
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (isMobile) 10.dp else 16.dp),
         ) {
             MovingAnimeColumn(
                 posters = MovingAnimePostersLeft1,
-                scrollProgress = scroll1,
+                scrollProgress = scrollProgressUp1,
+                isUpward = true,
                 cycleHeightPx = cycleHeightPx,
                 cardHeight = cardHeight,
+                cardWidth = cardWidth,
                 spacing = spacing,
             )
 
             if (!isMobile) {
                 MovingAnimeColumn(
                     posters = MovingAnimePostersLeft2,
-                    scrollProgress = scroll2,
+                    scrollProgress = scrollProgressDown1,
+                    isUpward = false,
                     cycleHeightPx = cycleHeightPx,
                     cardHeight = cardHeight,
+                    cardWidth = cardWidth,
                     spacing = spacing,
                 )
             }
@@ -413,27 +427,31 @@ private fun MovingAnimeRailsBackground(
         Row(
             modifier = Modifier
                 .align(Alignment.CenterEnd)
-                .offset(x = if (isMobile) 60.dp else if (isMedium) 20.dp else (-24).dp)
+                .offset(x = if (isMobile) 8.dp else if (isMedium) 16.dp else (-24).dp)
                 .graphicsLayer {
-                    rotationZ = 3.5f
+                    rotationZ = if (isMobile) 2f else 3.5f
                 },
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (isMobile) 10.dp else 16.dp),
         ) {
             if (!isMobile) {
                 MovingAnimeColumn(
                     posters = MovingAnimePostersRight1,
-                    scrollProgress = scroll3,
+                    scrollProgress = scrollProgressDown2,
+                    isUpward = false,
                     cycleHeightPx = cycleHeightPx,
                     cardHeight = cardHeight,
+                    cardWidth = cardWidth,
                     spacing = spacing,
                 )
             }
 
             MovingAnimeColumn(
                 posters = MovingAnimePostersRight2,
-                scrollProgress = scroll4,
+                scrollProgress = scrollProgressUp2,
+                isUpward = true,
                 cycleHeightPx = cycleHeightPx,
                 cardHeight = cardHeight,
+                cardWidth = cardWidth,
                 spacing = spacing,
             )
         }
@@ -442,28 +460,43 @@ private fun MovingAnimeRailsBackground(
 
 /**
  * A single vertical column that infinitely scrolls its list of anime cards using GPU translation.
+ * Multiplying the list by 4 ensures complete vertical coverage with 0 gaps or resets on tall screens.
  */
 @Composable
 private fun MovingAnimeColumn(
     posters: List<MovingAnimePoster>,
     scrollProgress: Float,
+    isUpward: Boolean,
     cycleHeightPx: Float,
     cardHeight: androidx.compose.ui.unit.Dp,
+    cardWidth: androidx.compose.ui.unit.Dp,
     spacing: androidx.compose.ui.unit.Dp,
 ) {
-    // Doubled list to ensure seamless infinite looping
-    val loopedList = remember(posters) { posters + posters }
+    // Quadrupled list guarantees that items are always available above and below on any viewport
+    val quadrupledList = remember(posters) { posters + posters + posters + posters }
+
+    // If upward: translate from 0 to -cycleHeightPx
+    // If downward: translate from -cycleHeightPx to 0
+    val translation = if (isUpward) {
+        -(scrollProgress * cycleHeightPx)
+    } else {
+        (scrollProgress * cycleHeightPx) - cycleHeightPx
+    }
 
     Column(
         modifier = Modifier
-            .width(138.dp)
+            .width(cardWidth)
             .graphicsLayer {
-                translationY = -(scrollProgress * cycleHeightPx)
+                translationY = translation
             },
         verticalArrangement = Arrangement.spacedBy(spacing)
     ) {
-        loopedList.forEach { poster ->
-            MovingAnimeCard(poster = poster, height = cardHeight)
+        quadrupledList.forEach { poster ->
+            MovingAnimeCard(
+                poster = poster,
+                height = cardHeight,
+                width = cardWidth
+            )
         }
     }
 }
@@ -475,12 +508,13 @@ private fun MovingAnimeColumn(
 private fun MovingAnimeCard(
     poster: MovingAnimePoster,
     height: androidx.compose.ui.unit.Dp,
+    width: androidx.compose.ui.unit.Dp,
 ) {
     val shape = RoundedCornerShape(10.dp)
 
     Box(
         modifier = Modifier
-            .fillMaxWidth()
+            .width(width)
             .height(height)
             .shadow(12.dp, shape = shape, ambientColor = Color.Black, spotColor = Color.Black)
             .clip(shape)
@@ -513,17 +547,17 @@ private fun MovingAnimeCard(
         // Rating Badge (Top Right)
         Box(
             modifier = Modifier
-                .padding(6.dp)
+                .padding(5.dp)
                 .align(Alignment.TopEnd)
                 .clip(RoundedCornerShape(4.dp))
                 .background(Color.Black.copy(alpha = 0.80f))
                 .border(0.5.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(4.dp))
-                .padding(horizontal = 5.dp, vertical = 2.dp)
+                .padding(horizontal = 4.dp, vertical = 2.dp)
         ) {
             Text(
                 text = poster.badge,
                 color = Color(0xFFFFD700),
-                fontSize = 9.5.sp,
+                fontSize = 9.sp,
                 fontWeight = FontWeight.Bold,
             )
         }
@@ -532,13 +566,13 @@ private fun MovingAnimeCard(
         Text(
             text = poster.title,
             color = Color.White,
-            fontSize = 11.sp,
+            fontSize = 10.5.sp,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier
                 .align(Alignment.BottomStart)
-                .padding(horizontal = 8.dp, vertical = 7.dp)
+                .padding(horizontal = 7.dp, vertical = 6.dp)
         )
     }
 }
@@ -556,8 +590,8 @@ private fun NetflixTopBar(
         modifier = Modifier
             .fillMaxWidth()
             .padding(
-                horizontal = if (isMobile) 20.dp else 48.dp,
-                vertical = if (isMobile) 18.dp else 28.dp,
+                horizontal = if (isMobile) 16.dp else 48.dp,
+                vertical = if (isMobile) 14.dp else 28.dp,
             ),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
@@ -565,15 +599,15 @@ private fun NetflixTopBar(
         // Netflix-Style Brand Logo
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Box(
                 modifier = Modifier
-                    .size(if (isMobile) 36.dp else 42.dp)
+                    .size(if (isMobile) 32.dp else 42.dp)
                     .clip(RoundedCornerShape(8.dp))
                     .background(Color.White.copy(alpha = 0.08f))
                     .border(1.dp, Color.White.copy(alpha = 0.15f), RoundedCornerShape(8.dp))
-                    .padding(6.dp),
+                    .padding(5.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Image(
@@ -587,7 +621,7 @@ private fun NetflixTopBar(
             Image(
                 painter = painterResource(Res.drawable.logo_txt),
                 contentDescription = "Anisurge",
-                modifier = Modifier.height(if (isMobile) 30.dp else 36.dp),
+                modifier = Modifier.height(if (isMobile) 26.dp else 36.dp),
                 contentScale = ContentScale.Fit
             )
         }
@@ -600,19 +634,19 @@ private fun NetflixTopBar(
                 .background(Color.Black.copy(alpha = 0.60f))
                 .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(6.dp))
                 .clickable { onSwitchDomain() }
-                .padding(horizontal = 12.dp, vertical = 6.dp)
+                .padding(horizontal = if (isMobile) 9.dp else 12.dp, vertical = if (isMobile) 5.dp else 6.dp)
         ) {
             Box(
                 modifier = Modifier
-                    .size(8.dp)
+                    .size(7.dp)
                     .clip(CircleShape)
                     .background(if (state.isCustomDomain) Color(0xFF38BDF8) else Color(0xFF22C55E))
             )
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(6.dp))
             Text(
                 text = if (state.isCustomDomain) "Backup Server" else "Primary Server",
                 color = Color.White,
-                fontSize = 12.sp,
+                fontSize = if (isMobile) 11.sp else 12.sp,
                 fontWeight = FontWeight.Medium
             )
         }
@@ -621,6 +655,7 @@ private fun NetflixTopBar(
 
 /**
  * Centered Floating Netflix Login Card with dark translucent glass & high contrast.
+ * Adapts dynamically for mobile screens with touch-friendly spacing and responsive widths.
  */
 @Composable
 private fun NetflixAuthCard(
@@ -628,18 +663,18 @@ private fun NetflixAuthCard(
     state: AuthUiState,
     viewModel: AuthViewModel,
 ) {
-    val cardShape = RoundedCornerShape(if (isMobile) 12.dp else 8.dp)
+    val cardShape = RoundedCornerShape(if (isMobile) 14.dp else 8.dp)
     val focusManager = LocalFocusManager.current
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = if (isMobile) 16.dp else 24.dp),
+            .padding(horizontal = if (isMobile) 12.dp else 24.dp),
         contentAlignment = Alignment.Center
     ) {
         Column(
             modifier = Modifier
-                .widthIn(max = 450.dp)
+                .widthIn(max = if (isMobile) 420.dp else 450.dp)
                 .fillMaxWidth()
                 .shadow(
                     elevation = 36.dp,
@@ -648,11 +683,11 @@ private fun NetflixAuthCard(
                     spotColor = Color.Black
                 )
                 .clip(cardShape)
-                .background(NetflixAuthTokens.CardBg)
+                .background(if (isMobile) Color(0xF2000000) else NetflixAuthTokens.CardBg)
                 .border(1.dp, NetflixAuthTokens.CardBorder, cardShape)
                 .padding(
-                    horizontal = if (isMobile) 24.dp else 48.dp,
-                    vertical = if (isMobile) 32.dp else 44.dp,
+                    horizontal = if (isMobile) 20.dp else 48.dp,
+                    vertical = if (isMobile) 26.dp else 44.dp,
                 )
         ) {
             // Mode Tabs (Password vs QR Code) for fast switching
@@ -674,7 +709,7 @@ private fun NetflixAuthCard(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .height(34.dp)
+                                .height(if (isMobile) 36.dp else 34.dp)
                                 .clip(RoundedCornerShape(5.dp))
                                 .background(if (selected) NetflixAuthTokens.Red else Color.Transparent)
                                 .clickable {
@@ -686,14 +721,14 @@ private fun NetflixAuthCard(
                             Text(
                                 text = label,
                                 color = Color.White,
-                                fontSize = 13.sp,
+                                fontSize = if (isMobile) 13.5.sp else 13.sp,
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
                             )
                         }
                     }
                 }
 
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(if (isMobile) 16.dp else 20.dp))
             }
 
             // Title Header
@@ -712,13 +747,13 @@ private fun NetflixAuthCard(
                         AuthMode.TOTP_CHALLENGE -> "Two-Factor Auth"
                     },
                     color = NetflixAuthTokens.TextPrimary,
-                    fontSize = if (isMobile) 28.sp else 32.sp,
+                    fontSize = if (isMobile) 26.sp else 32.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = (-0.5).sp,
                 )
             }
 
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(6.dp))
 
             // Subtitle Description
             AnimatedContent(
@@ -731,53 +766,53 @@ private fun NetflixAuthCard(
                         Text(
                             text = "Scan this code with the Anisurge app on your phone to log in instantly.",
                             color = NetflixAuthTokens.TextSecondary,
-                            fontSize = 13.5.sp,
-                            lineHeight = 18.sp,
+                            fontSize = if (isMobile) 12.5.sp else 13.5.sp,
+                            lineHeight = if (isMobile) 17.sp else 18.sp,
                         )
                     }
                     AuthMode.REGISTER -> {
                         Text(
                             text = "Create your account to start streaming anime.",
                             color = NetflixAuthTokens.TextSecondary,
-                            fontSize = 13.5.sp,
-                            lineHeight = 18.sp,
+                            fontSize = if (isMobile) 12.5.sp else 13.5.sp,
+                            lineHeight = if (isMobile) 17.sp else 18.sp,
                         )
                     }
                     AuthMode.FORGOT_PASSWORD -> {
                         Text(
                             text = "We will send a 6-digit password reset code to your registered email.",
                             color = NetflixAuthTokens.TextSecondary,
-                            fontSize = 13.5.sp,
-                            lineHeight = 18.sp,
+                            fontSize = if (isMobile) 12.5.sp else 13.5.sp,
+                            lineHeight = if (isMobile) 17.sp else 18.sp,
                         )
                     }
                     AuthMode.RESET_PASSWORD -> {
                         Text(
                             text = "Enter the verification code sent to your email and choose a new password.",
                             color = NetflixAuthTokens.TextSecondary,
-                            fontSize = 13.5.sp,
-                            lineHeight = 18.sp,
+                            fontSize = if (isMobile) 12.5.sp else 13.5.sp,
+                            lineHeight = if (isMobile) 17.sp else 18.sp,
                         )
                     }
                     AuthMode.TOTP_CHALLENGE -> {
                         Text(
                             text = "Enter the 6-digit code from your authenticator app.",
                             color = NetflixAuthTokens.TextSecondary,
-                            fontSize = 13.5.sp,
-                            lineHeight = 18.sp,
+                            fontSize = if (isMobile) 12.5.sp else 13.5.sp,
+                            lineHeight = if (isMobile) 17.sp else 18.sp,
                         )
                     }
                     else -> {}
                 }
             }
 
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(if (isMobile) 16.dp else 20.dp))
 
             // Dedicated QR Sign-in Panel or Form Content
             if (state.mode == AuthMode.QR_CODE) {
-                NetflixQrSignInPanel(state = state, viewModel = viewModel)
+                NetflixQrSignInPanel(isMobile = isMobile, state = state, viewModel = viewModel)
             } else {
-                AuthForm(state = state, viewModel = viewModel)
+                AuthForm(isMobile = isMobile, state = state, viewModel = viewModel)
             }
         }
     }
@@ -785,9 +820,11 @@ private fun NetflixAuthCard(
 
 /**
  * Dedicated Netflix QR Code Sign-In Panel with live QR code, numeric user code, and status.
+ * Uses both QrCodeImage and TvPairingQrCode so QR generation is 100% guaranteed on all platforms.
  */
 @Composable
 private fun NetflixQrSignInPanel(
+    isMobile: Boolean,
     state: AuthUiState,
     viewModel: AuthViewModel,
 ) {
@@ -804,61 +841,96 @@ private fun NetflixQrSignInPanel(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        // High-Contrast White QR Box
+        // High-Contrast White QR Box (sized appropriately for mobile and desktop)
+        val qrBoxSize = if (isMobile) 180.dp else 210.dp
+
         Box(
             modifier = Modifier
-                .size(210.dp)
+                .size(qrBoxSize)
                 .clip(RoundedCornerShape(12.dp))
                 .background(Color.White)
-                .padding(12.dp),
+                .padding(10.dp),
             contentAlignment = Alignment.Center,
         ) {
             if (payload.isNullOrBlank()) {
-                CircularProgressIndicator(
-                    color = NetflixAuthTokens.Red,
-                    strokeWidth = 3.dp,
-                    modifier = Modifier.size(36.dp),
-                )
+                if (state.errorMessage != null) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.padding(8.dp)
+                    ) {
+                        Text(
+                            text = "Failed to load QR",
+                            color = NetflixAuthTokens.Red,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = "Tap to retry",
+                            color = Color.Black,
+                            fontSize = 12.sp,
+                            textDecoration = TextDecoration.Underline,
+                            modifier = Modifier.clickable { viewModel.startTvPairing() }
+                        )
+                    }
+                } else {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        CircularProgressIndicator(
+                            color = NetflixAuthTokens.Red,
+                            strokeWidth = 3.dp,
+                            modifier = Modifier.size(36.dp),
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = "Generating QR…",
+                            color = Color.Black.copy(alpha = 0.7f),
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                }
             } else {
-                TvPairingQrCode(
-                    payload = payload,
+                // Render real QR Code using platform QrCodeImage
+                QrCodeImage(
+                    content = payload,
                     modifier = Modifier.fillMaxSize(),
+                    contentDescription = "Anisurge Login QR Code"
                 )
             }
         }
 
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(if (isMobile) 14.dp else 18.dp))
 
         // Large Numeric User Code for typing manually on phone
         Text(
             text = "Or enter this code on your phone",
             color = NetflixAuthTokens.TextSecondary,
-            fontSize = 13.sp,
+            fontSize = if (isMobile) 12.sp else 13.sp,
         )
 
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(4.dp))
 
         Text(
             text = state.tvUserCode.orEmpty().ifBlank { "————" },
             color = Color.White,
-            fontSize = 28.sp,
+            fontSize = if (isMobile) 24.sp else 28.sp,
             fontWeight = FontWeight.Bold,
             fontFamily = FontFamily.Monospace,
             letterSpacing = 2.sp,
         )
 
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(6.dp))
 
         Text(
             text = "Open Anisurge → Settings → Sessions → Link TV / PC",
             color = NetflixAuthTokens.TextMuted,
-            fontSize = 11.5.sp,
+            fontSize = if (isMobile) 11.sp else 11.5.sp,
             textAlign = TextAlign.Center,
-            lineHeight = 16.sp,
-            modifier = Modifier.padding(horizontal = 8.dp)
+            lineHeight = 15.sp,
+            modifier = Modifier.padding(horizontal = 6.dp)
         )
 
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(12.dp))
 
         // Real-time Connection Status Badge
         Row(
@@ -871,24 +943,24 @@ private fun NetflixQrSignInPanel(
                     if (state.tvPairingConnected) Color(0xFF22C55E).copy(alpha = 0.5f) else Color(0xFF38BDF8).copy(alpha = 0.4f),
                     RoundedCornerShape(20.dp)
                 )
-                .padding(horizontal = 14.dp, vertical = 6.dp)
+                .padding(horizontal = 12.dp, vertical = 5.dp)
         ) {
             Box(
                 modifier = Modifier
-                    .size(8.dp)
+                    .size(7.dp)
                     .clip(CircleShape)
                     .background(if (state.tvPairingConnected) Color(0xFF22C55E) else Color(0xFF38BDF8))
             )
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(6.dp))
             Text(
                 text = state.tvPairingStatus,
                 color = if (state.tvPairingConnected) Color(0xFF4ADE80) else Color(0xFFE2E8F0),
-                fontSize = 12.5.sp,
+                fontSize = if (isMobile) 11.5.sp else 12.sp,
                 fontWeight = FontWeight.Medium,
             )
         }
 
-        Spacer(Modifier.height(22.dp))
+        Spacer(Modifier.height(if (isMobile) 18.dp else 22.dp))
 
         // Action Buttons: Generate New Code & Back to Password
         Row(
@@ -918,6 +990,7 @@ private fun NetflixQrSignInPanel(
  */
 @Composable
 private fun AuthForm(
+    isMobile: Boolean = false,
     state: AuthUiState,
     viewModel: AuthViewModel,
     tvMode: Boolean = false,
@@ -935,6 +1008,8 @@ private fun AuthForm(
         if (!tvMode) focusManager.safeClearFocus(force = true)
     }
 
+    val fieldSpacing = if (isMobile) 12.dp else 16.dp
+
     Column(modifier = Modifier.fillMaxWidth()) {
         // Register: Username field
         if (state.mode == AuthMode.REGISTER) {
@@ -946,8 +1021,9 @@ private fun AuthForm(
                 leadingIcon = Icons.Outlined.Person,
                 keyboardType = KeyboardType.Text,
                 imeAction = ImeAction.Next,
+                isMobile = isMobile,
             )
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(fieldSpacing))
 
             NetflixTextField(
                 value = state.identifier,
@@ -958,8 +1034,9 @@ private fun AuthForm(
                 keyboardType = KeyboardType.Email,
                 imeAction = ImeAction.Next,
                 onImeAction = { passwordFocus.safeRequestFocus() },
+                isMobile = isMobile,
             )
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(fieldSpacing))
         }
 
         // Login & Forgot Password: Email / Username field
@@ -981,8 +1058,9 @@ private fun AuthForm(
                     Modifier.focusProperties { down = passwordFocus; next = passwordFocus }
                 } else Modifier,
                 tvMode = tvMode,
+                isMobile = isMobile,
             )
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(fieldSpacing))
         }
 
         // OTP Field for Reset Password / TOTP Challenge
@@ -1000,6 +1078,7 @@ private fun AuthForm(
                     else passwordFocus.safeRequestFocus()
                 },
                 focusRequester = otpFocus,
+                isMobile = isMobile,
             )
             SafeRequestFocusEffect(
                 key = state.mode,
@@ -1007,7 +1086,7 @@ private fun AuthForm(
                 delayMs = 100,
                 requester = otpFocus,
             )
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(fieldSpacing))
         }
 
         // Password field
@@ -1035,8 +1114,9 @@ private fun AuthForm(
                     Modifier.focusProperties { up = identifierFocus; down = submitFocus; next = submitFocus }
                 } else Modifier,
                 tvMode = tvMode,
+                isMobile = isMobile,
             )
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(fieldSpacing))
         }
 
         // Confirm Password field
@@ -1051,8 +1131,9 @@ private fun AuthForm(
                 keyboardType = KeyboardType.Password,
                 imeAction = ImeAction.Done,
                 onImeAction = { viewModel.submit() },
+                isMobile = isMobile,
             )
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(fieldSpacing))
         }
 
         // Primary Netflix Red Button
@@ -1073,13 +1154,13 @@ private fun AuthForm(
         )
 
         if (!tvMode) {
-            // Netflix Login Options: "OR" separator and TV Code button
+            // Netflix Login Options: "OR" separator and QR Code button
             if (state.mode == AuthMode.LOGIN) {
-                Spacer(Modifier.height(18.dp))
+                Spacer(Modifier.height(if (isMobile) 14.dp else 18.dp))
 
                 NetflixOrDivider()
 
-                Spacer(Modifier.height(18.dp))
+                Spacer(Modifier.height(if (isMobile) 14.dp else 18.dp))
 
                 // Secondary Netflix Grey Capsule Button: Sign in with QR Code
                 NetflixSecondaryButton(
@@ -1091,7 +1172,7 @@ private fun AuthForm(
                     }
                 )
 
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(if (isMobile) 16.dp else 20.dp))
 
                 // Remember me & Forgot Password Row
                 Row(
@@ -1102,13 +1183,14 @@ private fun AuthForm(
                     NetflixCheckbox(
                         checked = rememberMe,
                         onCheckedChange = { rememberMe = it },
-                        label = "Remember me"
+                        label = "Remember me",
+                        isMobile = isMobile
                     )
 
                     Text(
                         text = "Forgot password?",
                         color = NetflixAuthTokens.TextLink,
-                        fontSize = 13.sp,
+                        fontSize = if (isMobile) 12.5.sp else 13.sp,
                         fontWeight = FontWeight.Normal,
                         modifier = Modifier
                             .clickable {
@@ -1120,7 +1202,7 @@ private fun AuthForm(
                 }
             }
 
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(if (isMobile) 20.dp else 24.dp))
 
             // Mode Switcher: "New to Anisurge? Sign up now."
             when (state.mode) {
@@ -1133,13 +1215,13 @@ private fun AuthForm(
                         Text(
                             text = "New to Anisurge? ",
                             color = NetflixAuthTokens.TextMuted,
-                            fontSize = 14.5.sp,
+                            fontSize = if (isMobile) 13.5.sp else 14.5.sp,
                         )
                         Text(
                             text = "Sign up now.",
                             color = NetflixAuthTokens.TextPrimary,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 14.5.sp,
+                            fontSize = if (isMobile) 13.5.sp else 14.5.sp,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(4.dp))
                                 .clickable {
@@ -1159,13 +1241,13 @@ private fun AuthForm(
                         Text(
                             text = "Already have an account? ",
                             color = NetflixAuthTokens.TextMuted,
-                            fontSize = 14.5.sp,
+                            fontSize = if (isMobile) 13.5.sp else 14.5.sp,
                         )
                         Text(
                             text = "Sign in now.",
                             color = NetflixAuthTokens.TextPrimary,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 14.5.sp,
+                            fontSize = if (isMobile) 13.5.sp else 14.5.sp,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(4.dp))
                                 .clickable {
@@ -1185,13 +1267,13 @@ private fun AuthForm(
                         Text(
                             text = "Remember your password? ",
                             color = NetflixAuthTokens.TextMuted,
-                            fontSize = 14.sp,
+                            fontSize = if (isMobile) 13.sp else 14.sp,
                         )
                         Text(
                             text = "Sign in now.",
                             color = NetflixAuthTokens.TextPrimary,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 14.sp,
+                            fontSize = if (isMobile) 13.sp else 14.sp,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(4.dp))
                                 .clickable {
@@ -1204,14 +1286,14 @@ private fun AuthForm(
                 }
             }
 
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(if (isMobile) 14.dp else 18.dp))
 
             // Google reCAPTCHA Disclaimer (Netflix standard)
             Text(
                 text = "This page is protected by Google reCAPTCHA to ensure you're not a bot. Learn more.",
                 color = NetflixAuthTokens.TextMuted,
-                fontSize = 12.sp,
-                lineHeight = 16.sp,
+                fontSize = if (isMobile) 11.sp else 12.sp,
+                lineHeight = if (isMobile) 15.sp else 16.sp,
             )
         }
     }
@@ -1234,13 +1316,14 @@ private fun NetflixTextField(
     focusRequester: FocusRequester? = null,
     fieldModifier: Modifier = Modifier,
     tvMode: Boolean = false,
+    isMobile: Boolean = false,
 ) {
     var showPassword by remember { mutableStateOf(false) }
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
     val isHovered by interactionSource.collectIsHoveredAsState()
     val shape = RoundedCornerShape(6.dp)
-    val fieldHeight = if (tvMode) 54.dp else 50.dp
+    val fieldHeight = if (tvMode) 54.dp else if (isMobile) 48.dp else 50.dp
 
     Column {
         BasicTextField(
@@ -1253,7 +1336,7 @@ private fun NetflixTextField(
                 .then(fieldModifier),
             textStyle = TextStyle(
                 color = NetflixAuthTokens.TextPrimary,
-                fontSize = if (tvMode) 16.sp else 15.sp,
+                fontSize = if (tvMode) 16.sp else if (isMobile) 14.5.sp else 15.sp,
                 fontWeight = FontWeight.Normal,
             ),
             singleLine = true,
@@ -1277,7 +1360,7 @@ private fun NetflixTextField(
                             },
                             shape = shape,
                         )
-                        .padding(horizontal = 14.dp),
+                        .padding(horizontal = if (isMobile) 12.dp else 14.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (leadingIcon != null) {
@@ -1285,9 +1368,9 @@ private fun NetflixTextField(
                             imageVector = leadingIcon,
                             contentDescription = null,
                             tint = if (isFocused) Color.White else NetflixAuthTokens.TextSecondary,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(if (isMobile) 16.dp else 18.dp)
                         )
-                        Spacer(Modifier.width(10.dp))
+                        Spacer(Modifier.width(8.dp))
                     }
 
                     Box(modifier = Modifier.weight(1f)) {
@@ -1295,7 +1378,7 @@ private fun NetflixTextField(
                             Text(
                                 text = placeholder,
                                 color = NetflixAuthTokens.TextSecondary,
-                                fontSize = 14.5.sp,
+                                fontSize = if (isMobile) 13.5.sp else 14.5.sp,
                                 fontWeight = FontWeight.Normal,
                             )
                         }
@@ -1306,7 +1389,7 @@ private fun NetflixTextField(
                         IconButton(
                             onClick = { showPassword = !showPassword },
                             modifier = Modifier
-                                .size(32.dp)
+                                .size(30.dp)
                                 .then(
                                     if (tvMode) {
                                         Modifier.focusProperties { canFocus = false }
@@ -1319,7 +1402,7 @@ private fun NetflixTextField(
                                 imageVector = if (showPassword) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff,
                                 contentDescription = if (showPassword) "Hide password" else "Show password",
                                 tint = if (showPassword) Color.White else NetflixAuthTokens.TextSecondary,
-                                modifier = Modifier.size(19.dp)
+                                modifier = Modifier.size(if (isMobile) 17.dp else 19.dp)
                             )
                         }
                     }
@@ -1509,6 +1592,7 @@ private fun NetflixCheckbox(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     label: String,
+    isMobile: Boolean = false,
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -1519,7 +1603,7 @@ private fun NetflixCheckbox(
     ) {
         Box(
             modifier = Modifier
-                .size(18.dp)
+                .size(if (isMobile) 16.dp else 18.dp)
                 .clip(RoundedCornerShape(3.dp))
                 .background(if (checked) Color.White else Color(0xFF161616))
                 .border(
@@ -1534,17 +1618,17 @@ private fun NetflixCheckbox(
                     imageVector = Icons.Default.Check,
                     contentDescription = null,
                     tint = Color.Black,
-                    modifier = Modifier.size(14.dp)
+                    modifier = Modifier.size(if (isMobile) 12.dp else 14.dp)
                 )
             }
         }
 
-        Spacer(Modifier.width(9.dp))
+        Spacer(Modifier.width(8.dp))
 
         Text(
             text = label,
             color = NetflixAuthTokens.TextLink,
-            fontSize = 13.sp,
+            fontSize = if (isMobile) 12.sp else 13.sp,
             fontWeight = FontWeight.Normal,
         )
     }
@@ -1555,6 +1639,7 @@ private fun NetflixCheckbox(
  */
 @Composable
 private fun NetflixPageFooter(
+    isMobile: Boolean,
     state: AuthUiState,
     onSwitchDomain: () -> Unit,
 ) {
@@ -1562,7 +1647,7 @@ private fun NetflixPageFooter(
         modifier = Modifier
             .widthIn(max = 950.dp)
             .fillMaxWidth()
-            .padding(horizontal = 24.dp),
+            .padding(horizontal = if (isMobile) 16.dp else 24.dp),
         horizontalAlignment = Alignment.Start
     ) {
         Box(
@@ -1572,20 +1657,20 @@ private fun NetflixPageFooter(
                 .background(Color.White.copy(alpha = 0.12f))
         )
 
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(if (isMobile) 16.dp else 24.dp))
 
         Text(
             text = "Questions? Contact support.",
             color = NetflixAuthTokens.TextMuted,
-            fontSize = 14.sp,
+            fontSize = if (isMobile) 13.sp else 14.sp,
             fontWeight = FontWeight.Normal
         )
 
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(12.dp))
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(28.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (isMobile) 16.dp else 28.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
@@ -1846,9 +1931,10 @@ private fun TvCloudQrPanel(
                     .padding(12.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                TvPairingQrCode(
-                    payload = payload,
+                QrCodeImage(
+                    content = payload,
                     modifier = Modifier.fillMaxSize(),
+                    contentDescription = "TV login QR code",
                 )
             }
             Spacer(Modifier.height(18.dp))

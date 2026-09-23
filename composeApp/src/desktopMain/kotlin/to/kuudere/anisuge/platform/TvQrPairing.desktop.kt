@@ -31,7 +31,25 @@ import kotlinx.coroutines.launch
 actual fun TvPairingQrCode(
     payload: String,
     modifier: Modifier,
-) = Unit
+) {
+    val image = remember(payload) {
+        runCatching { createQrImageBitmap(payload, 512) }.getOrNull()
+    }
+    if (image != null) {
+        androidx.compose.foundation.Image(
+            bitmap = image,
+            contentDescription = "TV login QR code",
+            contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+            modifier = modifier,
+        )
+    } else {
+        androidx.compose.material3.Text(
+            text = "Generating QR code…",
+            color = Color.Black.copy(alpha = 0.6f),
+            fontSize = 12.sp,
+        )
+    }
+}
 
 @Composable
 actual fun TvQrPairingAction(

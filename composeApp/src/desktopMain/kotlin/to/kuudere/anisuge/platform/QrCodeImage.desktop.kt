@@ -60,7 +60,7 @@ actual fun QrCodeImage(
     }
 }
 
-private fun createQrImageBitmap(payload: String, size: Int): ImageBitmap {
+internal fun createQrImageBitmap(payload: String, size: Int): ImageBitmap {
     val hints = EnumMap<EncodeHintType, Any>(EncodeHintType::class.java).apply {
         put(EncodeHintType.MARGIN, 1)
         put(EncodeHintType.CHARACTER_SET, "UTF-8")
