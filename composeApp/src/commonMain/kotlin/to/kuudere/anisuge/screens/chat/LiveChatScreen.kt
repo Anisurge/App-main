@@ -188,24 +188,24 @@ private fun deepLinkChatLog(message: String) {
     println("[AnisurgeDeepLink] chat $message")
 }
 
-// ── Messaging palette — Talkior-inspired: art dominates, bubbles are ghost-thin ─
+// ── Redesigned Messaging Palette ────────────────────────────────────────────────
 private val ChatBg = Color(0xFF000000)
 private val ChatBgMid = Color(0xFF010408)
 private val ChatBgDeep = Color(0xFF000000)
-private val ChatSurface = Color(0x22000000)         // nearly transparent — art shows through everything
-private val ChatSurfaceElevated = Color(0x55000000)  // sheets only
-private val ChatComposerBar = Color(0xCC000000)      // composer bottom strip
-/** Outgoing — very dark translucent ghost bubble */
-private val ChatBubbleMine = Color(0xAA000000)       // near-black @ 67%
-private val ChatBubbleMineDeep = Color(0x88000000)
-private val ChatBubbleMineGlass = Brush.verticalGradient(
-    listOf(Color(0xBB0D1220), Color(0x99080E1A))
+private val ChatSurface = Color(0x22000000)
+private val ChatSurfaceElevated = Color(0x55000000)
+private val ChatComposerBar = Color(0xCC000000)
+/** Own messages — right-aligned, accent indigo-blue gradient */
+private val ChatBubbleMine = Color(0xFF3B4FD0)
+private val ChatBubbleMineDeep = Color(0xFF2A3AAA)
+private val ChatBubbleMineGlass = Brush.linearGradient(
+    listOf(Color(0xFF4F63E8), Color(0xFF2D42C2))
 )
-/** Incoming — ultra-light frosted translucent teal-indigo */
-private val ChatBubbleOther = Color(0xFF4F63D8)
-private val ChatBubbleOtherSoft = Color(0x88203058)  // very translucent
+/** Others — ghost translucent, art-forward */
+private val ChatBubbleOther = Color(0x1AFFFFFF)
+private val ChatBubbleOtherSoft = Color(0x12FFFFFF)
 private val ChatBubbleOtherGlass = Brush.verticalGradient(
-    listOf(Color(0x991B2B54), Color(0x77162244))
+    listOf(Color(0x1EFFFFFF), Color(0x12FFFFFF))
 )
 private val ChatBrand = Color(0xFF8B9CF8)
 private val ChatBrandDeep = Color(0xFF5B6FE0)
@@ -222,8 +222,10 @@ private val ChatIconCircle = Color(0x55000000)
 /** Side padding */
 private val ChatListSidePad = 6.dp
 private val ChatRowSidePad = 6.dp
-/** Bubble corner radius — full pill */
-private val ChatBubbleRadius = 22.dp
+/** Bubble corner radius */
+private val ChatBubbleRadius = 18.dp
+/** Bubble corner radius on the grouped side (tight) */
+private val ChatBubbleGroupRadius = 4.dp
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -726,75 +728,85 @@ fun LiveChatScreen(
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             modifier = Modifier
-                                .padding(horizontal = 36.dp)
+                                .padding(horizontal = 32.dp)
                                 .widthIn(max = 360.dp)
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(ChatSurfaceElevated)
-                                .border(1.dp, ChatHairline, RoundedCornerShape(16.dp))
-                                .padding(horizontal = 28.dp, vertical = 32.dp),
+                                .clip(RoundedCornerShape(24.dp))
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(
+                                            Color.White.copy(alpha = 0.08f),
+                                            Color.White.copy(alpha = 0.04f),
+                                        )
+                                    )
+                                )
+                                .border(0.5.dp, ChatHairline, RoundedCornerShape(24.dp))
+                                .padding(horizontal = 28.dp, vertical = 36.dp),
                         ) {
+                            // Icon with gradient ring
                             Box(
                                 Modifier
-                                    .size(48.dp)
+                                    .size(64.dp)
                                     .clip(CircleShape)
-                                    .background(AppColors.accent.copy(alpha = 0.14f)),
+                                    .background(
+                                        Brush.radialGradient(
+                                            listOf(
+                                                ChatBrand.copy(alpha = 0.30f),
+                                                ChatBrand.copy(alpha = 0.08f),
+                                            )
+                                        )
+                                    )
+                                    .border(1.dp, ChatBrand.copy(alpha = 0.40f), CircleShape),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Icon(
-                                    Icons.Default.EmojiEmotions,
-                                    contentDescription = null,
-                                    tint = AppColors.accent,
-                                    modifier = Modifier.size(24.dp),
-                                )
+                                Text("💬", fontSize = 28.sp)
                             }
-                            Spacer(Modifier.height(16.dp))
+                            Spacer(Modifier.height(20.dp))
                             Text(
                                 "Join the conversation",
                                 color = Color.White,
-                                fontSize = 17.sp,
-                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = (-0.3).sp,
                             )
                             Spacer(Modifier.height(8.dp))
                             Text(
-                                "Sign in with your Anisurge account to chat with the community.",
-                                color = Color.White.copy(alpha = 0.55f),
+                                "Sign in with your Anisurge account to chat live with the community.",
+                                color = Color.White.copy(alpha = 0.50f),
                                 fontSize = 13.sp,
                                 lineHeight = 18.sp,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                             )
-                            Spacer(Modifier.height(20.dp))
+                            Spacer(Modifier.height(24.dp))
                             Button(
                                 onClick = onSignIn,
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = AppColors.accent,
-                                    contentColor = AppColors.onAccent,
+                                    containerColor = ChatBrand,
+                                    contentColor = Color.White,
                                 ),
-                                shape = RoundedCornerShape(12.dp),
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.fillMaxWidth(),
                             ) {
-                                Text("Sign in", fontWeight = FontWeight.SemiBold)
+                                Text("Sign in", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, modifier = Modifier.padding(vertical = 2.dp))
                             }
                         }
                     }
                 }
 
                 state.isLoading -> {
+                    // Shimmer skeleton rows instead of a plain spinner
                     Box(
                         Modifier
                             .fillMaxSize()
                             .padding(padding),
-                        contentAlignment = Alignment.Center,
+                        contentAlignment = Alignment.TopStart,
                     ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            CircularProgressIndicator(
-                                color = AppColors.accent,
-                                strokeWidth = 2.dp,
-                                modifier = Modifier.size(28.dp),
-                            )
-                            Spacer(Modifier.height(12.dp))
-                            Text(
-                                "Loading chat…",
-                                color = Color.White.copy(alpha = 0.45f),
-                                fontSize = 13.sp,
-                            )
+                        Column(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 16.dp),
+                            verticalArrangement = Arrangement.spacedBy(16.dp),
+                        ) {
+                            repeat(5) { idx ->
+                                ChatShimmerRow(isRight = idx % 3 == 2)
+                            }
                         }
                     }
                 }
@@ -1158,13 +1170,17 @@ fun LiveChatScreen(
                                 }
                             }
 
-                            // ── Composer zone — barely-there gradient so art shows through ──
+                            // ── Composer zone — elevated frosted bar ──────────────────────
                             Column(
                                 Modifier
                                     .fillMaxWidth()
                                     .background(
                                         Brush.verticalGradient(
-                                            listOf(Color.Transparent, Color.Black.copy(alpha = 0.72f)),
+                                            listOf(
+                                                Color.Transparent,
+                                                Color.Black.copy(alpha = 0.55f),
+                                                Color.Black.copy(alpha = 0.88f),
+                                            ),
                                         ),
                                     )
                                     .padding(
@@ -1213,137 +1229,134 @@ fun LiveChatScreen(
                                     )
                                     Spacer(Modifier.height(6.dp))
                                 }
-                                // Liquid OLED composer dock matching mizuki-chat.html (.chat-composer-bar) 1:1
-                                Box(
+                                // Redesigned composer dock — frosted glass pill with glow send button
+                                Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .mizukiGlass(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp))
-                                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(Color.White.copy(alpha = 0.09f))
+                                        .border(0.5.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(999.dp))
+                                        .padding(horizontal = 6.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                                 ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    ) {
-                                        if (state.canSendChatImages) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(36.dp)
-                                                    .mizukiGlass(CircleShape)
-                                                    .clickable(
-                                                        enabled = !state.isSending && state.cooldownSecondsLeft == 0,
-                                                        onClick = pickChatImage,
-                                                    ),
-                                                contentAlignment = Alignment.Center,
-                                            ) {
-                                                Icon(
-                                                    Icons.Outlined.AttachFile,
-                                                    contentDescription = "Attach image",
-                                                    tint = Color.White,
-                                                    modifier = Modifier.size(19.dp),
-                                                )
-                                            }
-                                        }
+                                    // Attach image button
+                                    if (state.canSendChatImages) {
                                         Box(
                                             modifier = Modifier
                                                 .size(36.dp)
-                                                .mizukiGlass(CircleShape)
+                                                .clip(CircleShape)
                                                 .clickable(
                                                     enabled = !state.isSending && state.cooldownSecondsLeft == 0,
-                                                    onClick = {
-                                                        mediaPickerInitialTab = ChatMediaPickerTab.EMOJIS
-                                                        mediaPickerIsReaction = false
-                                                        reactionTargetMessageId = null
-                                                        mediaPickerOpen = true
-                                                        viewModel.loadStickers()
-                                                    },
+                                                    onClick = pickChatImage,
                                                 ),
                                             contentAlignment = Alignment.Center,
                                         ) {
                                             Icon(
-                                                Icons.Default.EmojiEmotions,
-                                                contentDescription = "Emojis & Stickers",
-                                                tint = Color.White.copy(alpha = 0.85f),
+                                                Icons.Outlined.AttachFile,
+                                                contentDescription = "Attach image",
+                                                tint = Color.White.copy(alpha = 0.60f),
                                                 modifier = Modifier.size(19.dp),
                                             )
                                         }
-                                        val draftEnabled = !state.isSending
-                                        Box(
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .height(38.dp)
-                                                .clip(RoundedCornerShape(999.dp))
-                                                .background(Color.White.copy(alpha = 0.07f))
-                                                .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(999.dp))
-                                                .padding(horizontal = 12.dp),
-                                            contentAlignment = Alignment.CenterStart,
-                                        ) {
-                                            if (state.draft.isEmpty()) {
-                                                Text(
-                                                    if (state.replyingTo != null) "Reply…"
-                                                    else "Message #${state.roomName.ifBlank { "global-lounge" }.removePrefix("#")}… (@staff, /roll)",
-                                                    color = Color.White.copy(alpha = 0.35f),
-                                                    fontSize = 13.sp,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis,
-                                                )
-                                            }
-                                            BasicTextField(
-                                                value = state.draft,
-                                                onValueChange = viewModel::onDraftChange,
-                                                modifier = Modifier.fillMaxWidth(),
-                                                enabled = draftEnabled,
-                                                singleLine = true,
+                                    }
+                                    // Emoji/sticker button — glows when picker open
+                                    Box(
+                                        modifier = Modifier
+                                            .size(36.dp)
+                                            .clip(CircleShape)
+                                            .clickable(
+                                                enabled = !state.isSending && state.cooldownSecondsLeft == 0,
+                                                onClick = {
+                                                    mediaPickerInitialTab = ChatMediaPickerTab.EMOJIS
+                                                    mediaPickerIsReaction = false
+                                                    reactionTargetMessageId = null
+                                                    mediaPickerOpen = true
+                                                    viewModel.loadStickers()
+                                                },
+                                            ),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(
+                                            Icons.Default.EmojiEmotions,
+                                            contentDescription = "Emojis & Stickers",
+                                            tint = if (mediaPickerOpen) ChatBrand else Color.White.copy(alpha = 0.60f),
+                                            modifier = Modifier.size(19.dp),
+                                        )
+                                    }
+                                    // Text input
+                                    val draftEnabled = !state.isSending
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .padding(vertical = 2.dp),
+                                        contentAlignment = Alignment.CenterStart,
+                                    ) {
+                                        if (state.draft.isEmpty()) {
+                                            Text(
+                                                if (state.replyingTo != null) "Reply…"
+                                                else "Message the community…",
+                                                color = Color.White.copy(alpha = 0.30f),
+                                                fontSize = 13.5.sp,
                                                 maxLines = 1,
-                                                textStyle = TextStyle(
-                                                    color = Color.White,
-                                                    fontSize = 13.5.sp,
-                                                ),
-                                                cursorBrush = SolidColor(Color(0xFF64D2FF)),
+                                                overflow = TextOverflow.Ellipsis,
                                             )
                                         }
-                                        val canSend = (state.draft.isNotBlank() || state.pendingImage != null) &&
-                                            !state.isSending &&
-                                            state.cooldownSecondsLeft == 0
-                                        Box(
-                                            modifier = Modifier
-                                                .size(38.dp)
-                                                .clip(CircleShape)
-                                                .graphicsLayer {
-                                                    scaleX = sendScale
-                                                    scaleY = sendScale
-                                                    rotationZ = sendRotation
-                                                }
-                                                .background(
-                                                    if (canSend) Brush.verticalGradient(
-                                                        listOf(Color.White, Color(0xFFE2E8F0))
-                                                    ) else Brush.verticalGradient(
-                                                        listOf(Color.White.copy(alpha = 0.12f), Color.White.copy(alpha = 0.06f))
-                                                    )
-                                                )
-                                                .border(
-                                                    1.dp,
-                                                    if (canSend) Color.White else Color.White.copy(alpha = 0.12f),
-                                                    CircleShape
-                                                )
-                                                .clickable(enabled = canSend) { viewModel.sendMessage() },
-                                            contentAlignment = Alignment.Center,
-                                        ) {
-                                            if (state.isSending) {
-                                                CircularProgressIndicator(
-                                                    modifier = Modifier.size(16.dp),
-                                                    color = if (canSend) Color.Black else Color.White,
-                                                    strokeWidth = 1.5.dp,
-                                                )
-                                            } else {
-                                                Icon(
-                                                    Icons.AutoMirrored.Filled.Send,
-                                                    contentDescription = "Send",
-                                                    tint = if (canSend) Color.Black
-                                                    else Color.White.copy(alpha = 0.35f),
-                                                    modifier = Modifier.size(17.dp),
-                                                )
+                                        BasicTextField(
+                                            value = state.draft,
+                                            onValueChange = viewModel::onDraftChange,
+                                            modifier = Modifier.fillMaxWidth(),
+                                            enabled = draftEnabled,
+                                            singleLine = true,
+                                            maxLines = 1,
+                                            textStyle = TextStyle(
+                                                color = Color.White,
+                                                fontSize = 13.5.sp,
+                                                fontWeight = FontWeight.Normal,
+                                            ),
+                                            cursorBrush = SolidColor(ChatBrand),
+                                        )
+                                    }
+                                    // Send button — glows white when active
+                                    val canSend = (state.draft.isNotBlank() || state.pendingImage != null) &&
+                                        !state.isSending &&
+                                        state.cooldownSecondsLeft == 0
+                                    Box(
+                                        modifier = Modifier
+                                            .size(36.dp)
+                                            .clip(CircleShape)
+                                            .graphicsLayer {
+                                                scaleX = sendScale
+                                                scaleY = sendScale
+                                                rotationZ = sendRotation
                                             }
+                                            .background(
+                                                if (canSend)
+                                                    Brush.linearGradient(listOf(ChatBrand, ChatBrandDeep))
+                                                else
+                                                    Brush.linearGradient(
+                                                        listOf(
+                                                            Color.White.copy(alpha = 0.10f),
+                                                            Color.White.copy(alpha = 0.05f),
+                                                        )
+                                                    )
+                                            )
+                                            .clickable(enabled = canSend) { viewModel.sendMessage() },
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        if (state.isSending) {
+                                            CircularProgressIndicator(
+                                                modifier = Modifier.size(15.dp),
+                                                color = Color.White,
+                                                strokeWidth = 1.5.dp,
+                                            )
+                                        } else {
+                                            Icon(
+                                                Icons.AutoMirrored.Filled.Send,
+                                                contentDescription = "Send",
+                                                tint = if (canSend) Color.White else Color.White.copy(alpha = 0.28f),
+                                                modifier = Modifier.size(16.dp),
+                                            )
                                         }
                                     }
                                 }
@@ -1408,12 +1421,20 @@ private fun LiveChatTopBar(
         LiveChatConnectionState.Error -> "Reconnecting"
     }
 
+    // Transparent bar that fades over the wallpaper with a hairline bottom divider
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
-            .background(Color(0xFF060709).copy(alpha = 0.90f))
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        Color.Black.copy(alpha = 0.70f),
+                        Color.Black.copy(alpha = 0.0f),
+                    ),
+                )
+            )
             .statusBarsPadding()
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
         val isCompact = maxWidth < 460.dp
         Row(
@@ -1421,46 +1442,57 @@ private fun LiveChatTopBar(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(if (isCompact) 6.dp else 8.dp),
         ) {
+            // Back button
             ChatCircleIconButton(onClick = onBack, contentDescription = "Back", compact = isCompact) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = Color.White, modifier = Modifier.size(18.dp))
             }
+            // Channel avatar — indigo-blue gradient circle with "A"
             Box(
                 Modifier
                     .size(if (isCompact) 32.dp else 36.dp)
                     .clip(CircleShape)
-                    .background(Brush.linearGradient(listOf(Color(0xFF6366F1), Color(0xFF3B82F6))))
-                    .border(1.2.dp, Color.White.copy(alpha = 0.35f), CircleShape),
+                    .background(Brush.linearGradient(listOf(Color(0xFF6366F1), Color(0xFF3B82F6)))),
                 contentAlignment = Alignment.Center,
             ) {
                 Text("A", color = Color.White, fontSize = if (isCompact) 13.sp else 14.sp, fontWeight = FontWeight.ExtraBold)
             }
+            // Channel name + connection status
             Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .widthIn(min = 0.dp),
+                modifier = Modifier.weight(1f).widthIn(min = 0.dp),
             ) {
                 Text(
                     if (roomName.startsWith("#")) roomName else "# $roomName",
-                    color = Color(0xFFF8FAFC),
+                    color = Color.White,
                     fontSize = if (isCompact) 13.5.sp else 15.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = (-0.2).sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = (-0.3).sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
+                    // Animated pulse dot for connected state
+                    val pulseTransition = rememberInfiniteTransition(label = "conn-dot")
+                    val dotAlpha by pulseTransition.animateFloat(
+                        initialValue = 1f,
+                        targetValue = if (connectionState == LiveChatConnectionState.Connected) 0.4f else 1f,
+                        animationSpec = infiniteRepeatable(
+                            animation = tween(900, easing = FastOutSlowInEasing),
+                            repeatMode = RepeatMode.Reverse,
+                        ),
+                        label = "dot-alpha",
+                    )
                     Box(
                         Modifier
                             .size(6.dp)
                             .clip(CircleShape)
-                            .background(statusColor)
+                            .background(statusColor.copy(alpha = dotAlpha))
                     )
                     Text(
                         if (onlineCount > 0) "$onlineCount online" else statusLabel,
-                        color = Color(0xFF94A3B8),
+                        color = Color.White.copy(alpha = 0.55f),
                         fontSize = if (isCompact) 10.sp else 11.sp,
                         fontWeight = FontWeight.Medium,
                         maxLines = 1,
@@ -1468,22 +1500,20 @@ private fun LiveChatTopBar(
                     )
                     if (slowmodeSeconds > 0) {
                         Text(
-                            "• ⏱️ ${slowmodeSeconds}s",
-                            color = Color(0xFF64748B),
+                            "· ⏱ ${slowmodeSeconds}s",
+                            color = Color.White.copy(alpha = 0.38f),
                             fontSize = if (isCompact) 9.5.sp else 10.5.sp,
-                            fontWeight = FontWeight.SemiBold,
+                            fontWeight = FontWeight.Medium,
                             softWrap = false,
                         )
                     }
                 }
             }
-            ChatCircleIconButton(
-                onClick = onMembersClick,
-                contentDescription = "Room members",
-                compact = isCompact,
-            ) {
+            // Members
+            ChatCircleIconButton(onClick = onMembersClick, contentDescription = "Room members", compact = isCompact) {
                 Icon(Icons.Default.People, null, tint = Color.White, modifier = Modifier.size(17.dp))
             }
+            // Wallpaper
             ChatCircleIconButton(
                 onClick = onWallpaperClick,
                 contentDescription = if (isPremium) "Chat wallpaper" else "Chat wallpaper (Premium)",
@@ -1491,15 +1521,13 @@ private fun LiveChatTopBar(
             ) {
                 Icon(Icons.Default.Image, null, tint = Color(0xFFFFD60A), modifier = Modifier.size(17.dp))
             }
+            // Staff admin
             if (isStaff) {
-                ChatCircleIconButton(
-                    onClick = onStaffAdminClick,
-                    contentDescription = "Staff controls",
-                    compact = isCompact,
-                ) {
+                ChatCircleIconButton(onClick = onStaffAdminClick, contentDescription = "Staff controls", compact = isCompact) {
                     Icon(Icons.Default.Security, null, tint = Color(0xFF64D2FF), modifier = Modifier.size(17.dp))
                 }
             }
+            // Announcements bell
             ChatCircleIconButton(onClick = onAnnouncementsClick, contentDescription = "Notifications", compact = isCompact) {
                 Box {
                     Icon(Icons.Default.Notifications, null, tint = Color.White, modifier = Modifier.size(17.dp))
@@ -1554,12 +1582,24 @@ private fun ChatCircleIconButton(
     compact: Boolean = false,
     content: @Composable () -> Unit,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsHoveredAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) 0.88f else 1f,
+        animationSpec = androidx.compose.animation.core.spring(
+            dampingRatio = androidx.compose.animation.core.Spring.DampingRatioMediumBouncy,
+            stiffness = androidx.compose.animation.core.Spring.StiffnessHigh,
+        ),
+        label = "chat-icon-scale",
+    )
     Box(
         modifier = Modifier
             .size(if (compact) 32.dp else 36.dp)
+            .graphicsLayer { scaleX = scale; scaleY = scale }
             .clip(CircleShape)
-            .mizukiGlass(CircleShape)
-            .clickable(onClick = onClick),
+            .background(Color.White.copy(alpha = if (isPressed) 0.18f else 0.10f))
+            .hoverable(interactionSource)
+            .clickable(interactionSource = interactionSource, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         content()
@@ -2484,265 +2524,295 @@ private fun ChatMessageRow(
 
     val isPendingSend = message.id.startsWith("local-")
 
-    // ── Unified Liquid OLED Stream Layout (Discord / Mizuki Prototype 1:1) ──
+    // ── Redesigned message bubble: own = right-aligned accent, others = left ghost ──
+    val bubbleShape = if (isMine) {
+        RoundedCornerShape(
+            topStart = ChatBubbleRadius, topEnd = if (showHeader) ChatBubbleRadius else ChatBubbleGroupRadius,
+            bottomEnd = ChatBubbleRadius, bottomStart = ChatBubbleRadius,
+        )
+    } else {
+        RoundedCornerShape(
+            topStart = if (showHeader) ChatBubbleRadius else ChatBubbleGroupRadius, topEnd = ChatBubbleRadius,
+            bottomEnd = ChatBubbleRadius, bottomStart = ChatBubbleRadius,
+        )
+    }
+
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(14.dp))
             .background(
                 when {
-                    isHighlighted -> Color(0xFFF59E0B).copy(alpha = 0.12f)
-                    isRowHovered -> Color.White.copy(alpha = 0.035f)
+                    isHighlighted -> Color(0xFFF59E0B).copy(alpha = 0.10f)
+                    isRowHovered -> Color.White.copy(alpha = 0.03f)
                     else -> Color.Transparent
                 }
             )
-            .border(
-                1.dp,
-                if (isHighlighted) Color(0xFFF59E0B).copy(alpha = 0.40f) else Color.Transparent,
-                RoundedCornerShape(12.dp)
-            )
             .hoverable(hoverInteraction)
             .then(rowModifier)
-            .padding(horizontal = 0.dp, vertical = if (showHeader) 4.dp else 1.dp)
-            .graphicsLayer { alpha = if (isPendingSend) 0.72f else 1f }
+            .padding(horizontal = 0.dp, vertical = if (showHeader) 6.dp else 1.dp)
+            .graphicsLayer { alpha = if (isPendingSend) 0.65f else 1f }
     ) {
+        // Own messages: full-width row but content is right-aligned
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.Top,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 6.dp),
+            horizontalArrangement = if (isMine) Arrangement.End else Arrangement.Start,
+            verticalAlignment = Alignment.Bottom,
         ) {
-            // Avatar with equipped APNG frame — collapsed to a fixed-width gutter for grouped
-            // consecutive messages from the same sender, matching the header row's collapse.
-            Box(
-                modifier = Modifier
-                    .padding(top = 2.dp)
-                    .width(38.dp)
-                    .then(if (showAvatar) Modifier.clickable(onClick = onProfileClick) else Modifier),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (showAvatar) {
-                    ChatDecoratedAvatar(
-                        avatarUrl = message.effectiveAvatarUrl,
-                        frameUrl = message.avatarFrameUrl,
-                        outerFrameUrl = message.avatarOuterUrl,
-                        avatarSize = 38.dp,
-                        contentDescription = message.username,
-                        userId = message.userId,
-                        playVideo = false,
-                        animateFrames = true,
-                    )
-                } else if (isRowHovered && showTimestamp) {
-                    // Grouped row: reveal the timestamp in the avatar gutter on hover (Discord-style).
-                    Text(
-                        text = timestamp,
-                        color = Color(0xFF64748B),
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                        softWrap = false,
-                    )
+            // Avatar column — shown only for others
+            if (!isMine) {
+                Box(
+                    modifier = Modifier
+                        .width(40.dp)
+                        .padding(top = 2.dp)
+                        .then(if (showAvatar) Modifier.clickable(onClick = onProfileClick) else Modifier)
+                        .align(Alignment.Top),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (showAvatar) {
+                        ChatDecoratedAvatar(
+                            avatarUrl = message.effectiveAvatarUrl,
+                            frameUrl = message.avatarFrameUrl,
+                            outerFrameUrl = message.avatarOuterUrl,
+                            avatarSize = 36.dp,
+                            contentDescription = message.username,
+                            userId = message.userId,
+                            playVideo = false,
+                            animateFrames = true,
+                        )
+                    } else if (isRowHovered && showTimestamp) {
+                        Text(
+                            text = timestamp,
+                            color = Color(0xFF64748B),
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    } else {
+                        // Grouped: show a thin left-border stripe instead of avatar
+                        Box(
+                            Modifier
+                                .width(2.dp)
+                                .height(18.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(accent.copy(alpha = 0.35f))
+                        )
+                    }
                 }
+                Spacer(Modifier.width(6.dp))
             }
 
-            // Message content column
+            // Bubble content column — constrained to ~80% width for a chat-like feel
             Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.widthIn(max = with(LocalDensity.current) {
+                    (LocalWindowInfo.current.containerSize.width * 0.78f).toDp()
+                }),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+                horizontalAlignment = if (isMine) Alignment.End else Alignment.Start,
             ) {
-                // Header row: Username + Badges + Timestamp — skipped for grouped consecutive messages.
-                if (showHeader) {
+                // Header row: Username + Badges — shown only for first msg in group
+                if (showHeader && !isMine) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        modifier = Modifier.padding(start = 4.dp, bottom = 2.dp),
                     ) {
                         ChatUsernameLabel(
                             message = message,
-                            isMine = isMine,
-                            fontSize = 13.5.sp,
-                            fontWeight = FontWeight.Bold,
+                            isMine = false,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
                         )
-
-                        // Liquid Badges
-                        if (message.effectiveIsBot) {
-                            com.r3ap3redit.anisurgex.ui.BotBadge(compact = true)
-                        }
-                        if (message.isDev && !message.effectiveIsBot) {
-                            com.r3ap3redit.anisurgex.ui.DevBadge(compact = true)
-                        } else if (message.isStaff && !message.effectiveIsBot) {
-                            com.r3ap3redit.anisurgex.ui.StaffBadge(compact = true)
-                        }
-                        if (message.effectivePremium && !message.effectiveIsBot) {
-                            com.r3ap3redit.anisurgex.ui.ProBadge(compact = true)
-                        }
+                        if (message.effectiveIsBot) com.r3ap3redit.anisurgex.ui.BotBadge(compact = true)
+                        if (message.isDev && !message.effectiveIsBot) com.r3ap3redit.anisurgex.ui.DevBadge(compact = true)
+                        else if (message.isStaff && !message.effectiveIsBot) com.r3ap3redit.anisurgex.ui.StaffBadge(compact = true)
+                        if (message.effectivePremium && !message.effectiveIsBot) com.r3ap3redit.anisurgex.ui.ProBadge(compact = true)
                         if (!message.effectiveIsBot && message.level >= 1) {
                             com.r3ap3redit.anisurgex.ui.LevelRankTag(
                                 level = message.level,
                                 rankTitle = message.rankTitle,
-                                rankTier = com.r3ap3redit.anisurgex.ui.RankTier.fromApi(
-                                    message.rankTier,
-                                    message.level,
-                                ),
+                                rankTier = com.r3ap3redit.anisurgex.ui.RankTier.fromApi(message.rankTier, message.level),
                                 showTitle = false,
                                 compact = true,
-                            )
-                        }
-
-                        Spacer(Modifier.weight(1f))
-
-                        if (showTimestamp) {
-                            Text(
-                                text = timestamp,
-                                color = Color(0xFF64748B),
-                                fontSize = 10.5.sp,
-                                fontWeight = FontWeight.Medium,
-                                softWrap = false,
-                                maxLines = 1,
                             )
                         }
                     }
                 }
 
-                // Blocked senders: collapse body/attachments to a one-line "tap to view" toggle
-                // instead of rendering their content — client-local only, list order/indices
-                // are untouched so scroll/pagination/highlight logic never sees the difference.
+                // Blocked senders
                 var revealBlocked by remember(message.id) { mutableStateOf(false) }
                 if (isBlocked && !revealBlocked) {
-                    Row(
+                    Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(Color.White.copy(alpha = 0.04f))
+                            .clip(RoundedCornerShape(ChatBubbleRadius))
+                            .background(Color.White.copy(alpha = 0.06f))
+                            .border(0.5.dp, ChatHairline, RoundedCornerShape(ChatBubbleRadius))
                             .clickable { revealBlocked = true }
-                            .padding(horizontal = 10.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
                     ) {
-                        Icon(
-                            Icons.Outlined.AttachFile,
-                            contentDescription = null,
-                            tint = Color.White.copy(alpha = 0.3f),
-                            modifier = Modifier.size(14.dp),
-                        )
                         Text(
                             "Blocked message — tap to view",
-                            color = Color.White.copy(alpha = 0.4f),
+                            color = Color.White.copy(alpha = 0.38f),
                             fontSize = 12.sp,
                             fontStyle = FontStyle.Italic,
                         )
                     }
                 } else {
-                    // Reply Quote Banner
-                    message.replyTo?.let { parent ->
-                        Row(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(Color.White.copy(alpha = 0.05f))
-                                .border(
-                                    1.dp,
-                                    Color.White.copy(alpha = 0.08f),
-                                    RoundedCornerShape(6.dp)
-                                )
-                                .clickable {
-                                    if (parent.id.isNotBlank()) onReplyQuoteClick?.invoke(parent.id)
-                                }
-                                .padding(horizontal = 8.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            Box(
-                                Modifier
-                                    .width(2.5.dp)
-                                    .height(14.dp)
-                                    .background(Color(0xFF8B9CF8), RoundedCornerShape(2.dp))
+                    // Bubble container — colored for own, ghost for others
+                    Column(
+                        modifier = Modifier
+                            .clip(bubbleShape)
+                            .background(
+                                if (isMine) ChatBubbleMineGlass else ChatBubbleOtherGlass
                             )
+                            .border(
+                                0.5.dp,
+                                if (isMine) ChatBrand.copy(alpha = 0.25f) else ChatHairline,
+                                bubbleShape,
+                            )
+                            .padding(
+                                horizontal = 12.dp,
+                                vertical = 8.dp,
+                            ),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        // Reply quote — colored left-border card
+                        message.replyTo?.let { parent ->
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(Color.White.copy(alpha = 0.08f))
+                                    .clickable {
+                                        if (parent.id.isNotBlank()) onReplyQuoteClick?.invoke(parent.id)
+                                    }
+                                    .padding(horizontal = 0.dp, vertical = 0.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Box(
+                                    Modifier
+                                        .width(3.dp)
+                                        .height(32.dp)
+                                        .background(accent, RoundedCornerShape(topStart = 8.dp, bottomStart = 8.dp))
+                                )
+                                Column(
+                                    modifier = Modifier
+                                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                                ) {
+                                    Text(
+                                        text = parent.username,
+                                        color = accent,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                    )
+                                    Text(
+                                        text = parent.body.take(80),
+                                        color = Color.White.copy(alpha = 0.55f),
+                                        fontSize = 11.5.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                        }
+
+                        // Message text body
+                        if (message.body.isNotBlank()) {
                             Text(
-                                text = "↩ @${parent.username}: ${parent.body.take(60)}",
-                                color = Color(0xFF94A3B8),
-                                fontSize = 11.5.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
+                                text = renderedBody,
+                                color = Color.White.copy(alpha = if (isMine) 0.97f else 0.90f),
+                                fontSize = 14.sp,
+                                lineHeight = 20.sp,
+                                style = TextStyle(textDirection = TextDirection.ContentOrLtr),
+                                modifier = Modifier.combinedClickable(
+                                    enabled = true,
+                                    onClick = { if (hasSpoilers) revealSpoilers = !revealSpoilers },
+                                    onLongClick = { if (canOpenOptions) showMessageMenu = true },
+                                ),
                             )
                         }
-                    }
 
-                    // Message Text Body
-                    if (message.body.isNotBlank()) {
-                        Text(
-                            text = renderedBody,
-                            color = Color(0xFFE2E8F0),
-                            fontSize = 13.5.sp,
-                            lineHeight = 19.5.sp,
-                            style = TextStyle(textDirection = TextDirection.ContentOrLtr),
-                            modifier = Modifier.combinedClickable(
-                                enabled = true,
-                                onClick = { if (hasSpoilers) revealSpoilers = !revealSpoilers },
-                                onLongClick = { if (canOpenOptions) showMessageMenu = true },
-                            ),
-                        )
-                    }
-
-                    // Attachments
-                    message.metadata.image?.let { image ->
-                        ChatImageAttachmentView(
-                            image = image,
-                            onClick = { onImageClick(image) },
-                        )
-                    }
-
-                    message.metadata.anime?.let { anime ->
-                        ChatAnimeCardView(
-                            anime = anime,
-                            onClick = { onActionClick("anisurgex://anime/${anime.animeId}") },
-                        )
-                    }
-
-                    message.metadata.extension?.let { ext ->
-                        ChatExtensionCardView(
-                            ext = ext,
-                            onInstallClick = {
-                                val deeplink = buildExtensionInstallDeeplink(ext)
-                                onActionClick(deeplink)
-                            },
-                        )
-                    }
-
-                    if (message.metadata.actions.isNotEmpty()) {
-                        ChatActionButtons(
-                            actions = message.metadata.actions,
-                            onActionClick = onActionClick,
-                        )
-                    }
-
-                    message.metadata.sticker?.let { sticker ->
-                        StickerInline(sticker = sticker, playAnimation = false)
+                        // Attachments
+                        message.metadata.image?.let { image ->
+                            ChatImageAttachmentView(image = image, onClick = { onImageClick(image) })
+                        }
+                        message.metadata.anime?.let { anime ->
+                            ChatAnimeCardView(anime = anime, onClick = { onActionClick("anisurgex://anime/${anime.animeId}") })
+                        }
+                        message.metadata.extension?.let { ext ->
+                            ChatExtensionCardView(ext = ext, onInstallClick = {
+                                onActionClick(buildExtensionInstallDeeplink(ext))
+                            })
+                        }
+                        if (message.metadata.actions.isNotEmpty()) {
+                            ChatActionButtons(actions = message.metadata.actions, onActionClick = onActionClick)
+                        }
+                        message.metadata.sticker?.let { sticker ->
+                            StickerInline(sticker = sticker, playAnimation = false)
+                        }
                     }
                 }
 
-                // Reactions Row
+                // Timestamp — shown on hover (right for own, left for others)
+                if (isRowHovered && showTimestamp) {
+                    Text(
+                        text = timestamp,
+                        color = Color.White.copy(alpha = 0.35f),
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.padding(
+                            start = if (isMine) 0.dp else 4.dp,
+                            end = if (isMine) 4.dp else 0.dp,
+                        ),
+                    )
+                }
+
+                // Reactions
                 if (message.reactions.isNotEmpty()) {
                     ChatReactionRow(
                         reactions = message.reactions,
                         canReact = onReact != null,
                         onToggle = { onReact?.invoke(it) },
-                        onAdd = if (onOpenReactionPicker != null) {
-                            onOpenReactionPicker
-                        } else if (onReact != null) {
-                            { showMessageMenu = true }
-                        } else null,
+                        onAdd = if (onOpenReactionPicker != null) onOpenReactionPicker
+                            else if (onReact != null) ({ showMessageMenu = true })
+                            else null,
                         messageId = message.id,
                     )
                 }
 
-                // Read receipt — "Seen by X" under your own latest message once someone else has read it.
+                // Read receipt
                 if (isMine && !readByUsername.isNullOrBlank()) {
                     Text(
-                        text = "Seen by $readByUsername",
-                        color = Color(0xFF64748B),
+                        text = "✓ Seen by $readByUsername",
+                        color = ChatBrand.copy(alpha = 0.60f),
                         fontSize = 10.5.sp,
                         fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(top = 1.dp),
+                    )
+                }
+            }
+
+            // Own message avatar (small, bottom-right)
+            if (isMine && showAvatar) {
+                Spacer(Modifier.width(6.dp))
+                Box(
+                    modifier = Modifier
+                        .width(28.dp)
+                        .align(Alignment.Bottom),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    ChatDecoratedAvatar(
+                        avatarUrl = message.effectiveAvatarUrl,
+                        frameUrl = message.avatarFrameUrl,
+                        outerFrameUrl = message.avatarOuterUrl,
+                        avatarSize = 26.dp,
+                        contentDescription = message.username,
+                        userId = message.userId,
+                        playVideo = false,
+                        animateFrames = true,
                     )
                 }
             }
@@ -3608,6 +3678,63 @@ private fun NewMessagesDivider(modifier: Modifier = Modifier) {
                     )
                 ),
         )
+    }
+}
+
+/** Shimmer skeleton row shown while chat messages are loading — avoids a plain spinner. */
+@Composable
+private fun ChatShimmerRow(isRight: Boolean = false) {
+    val transition = rememberInfiniteTransition(label = "shimmer")
+    val shimmerAlpha by transition.animateFloat(
+        initialValue = 0.10f,
+        targetValue = 0.25f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(900, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "shimmer-alpha",
+    )
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 10.dp),
+        horizontalArrangement = if (isRight) Arrangement.End else Arrangement.Start,
+        verticalAlignment = Alignment.Bottom,
+    ) {
+        if (!isRight) {
+            // Avatar placeholder
+            Box(
+                Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = shimmerAlpha))
+            )
+            Spacer(Modifier.width(8.dp))
+        }
+        Column(
+            modifier = Modifier.widthIn(max = 220.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalAlignment = if (isRight) Alignment.End else Alignment.Start,
+        ) {
+            if (!isRight) {
+                // Username placeholder
+                Box(
+                    Modifier
+                        .width(80.dp)
+                        .height(10.dp)
+                        .clip(RoundedCornerShape(5.dp))
+                        .background(Color.White.copy(alpha = shimmerAlpha))
+                )
+            }
+            // Bubble placeholder
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(40.dp)
+                    .clip(RoundedCornerShape(ChatBubbleRadius))
+                    .background(Color.White.copy(alpha = shimmerAlpha))
+            )
+        }
     }
 }
 
