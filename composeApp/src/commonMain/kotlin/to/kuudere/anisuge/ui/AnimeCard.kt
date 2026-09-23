@@ -1,5 +1,6 @@
 package com.r3ap3redit.anisurgex.ui
 
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -74,14 +75,19 @@ fun AnimeCard(
         label = "card_lift",
     )
     val targetScale = when {
-        pressed -> 0.96f
-        hovered -> 1.035f
+        pressed -> 0.95f
+        hovered -> 1.04f
         else -> 1f
     }
     val cardScale by animateFloatAsState(
         targetValue = targetScale,
         animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow),
         label = "card_scale",
+    )
+    val innerImgScale by animateFloatAsState(
+        targetValue = if (hovered && !pressed) 1.06f else 1.0f,
+        animationSpec = spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
+        label = "card_img_scale",
     )
 
     // Optional enter pop
@@ -90,9 +96,14 @@ fun AnimeCard(
         if (animateEnter) entered = true
     }
     val enterScale by animateFloatAsState(
-        targetValue = if (entered) 1f else 0.92f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessHigh),
+        targetValue = if (entered) 1f else 0.90f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
         label = "anime_card_enter",
+    )
+    val enterAlpha by animateFloatAsState(
+        targetValue = if (entered) 1f else 0f,
+        animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing),
+        label = "anime_card_alpha",
     )
 
     Column(
@@ -102,6 +113,7 @@ fun AnimeCard(
                     Modifier.graphicsLayer {
                         scaleX = enterScale
                         scaleY = enterScale
+                        alpha = enterAlpha
                     }
                 } else {
                     Modifier
@@ -143,7 +155,12 @@ fun AnimeCard(
                 model = url,
                 contentDescription = item.resolveDisplayTitle(),
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        scaleX = innerImgScale
+                        scaleY = innerImgScale
+                    },
             )
 
             // ── Minimal Floating Top-Start Pill (Rank, Score, or Badge) ──────
