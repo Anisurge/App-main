@@ -832,6 +832,38 @@ class W2gViewModel(
         return result
     }
 
+    /**
+     * Force a fresh membership + socket.
+     *
+     * The server deletes the `w2g_room_members` row when a socket closes, so the
+     * WS backoff loop can never recover on its own — it reconnects to a room it is
+     * no longer a member of and gets closed with 4403. [enterRoom] can't be reused
+     * because its `alreadyInRoom` shortcut trusts the cached member list and would
+     * skip the re-join. This re-issues the HTTP join, then reconnects, keeping the
+     * chat log and room detail already on screen.
+     */
+    suspend fun rejoinRoom(inviteCode: String): Boolean {
+        _state.value = _state.value.copy(error = null, loadingMessage = "Rejoining…")
+        val response = roomService.joinRoom(inviteCode, null)
+        if (response?.room == null) {
+            _state.value = _state.value.copy(
+                loadingMessage = null,
+                error = roomService.lastError ?: "Couldn't rejoin the room",
+            )
+            return false
+        }
+        val room = response.room
+        _state.value = _state.value.copy(
+            roomDetail = room,
+            members = room.members,
+            isHost = isCurrentUserHost(room.hostUserId),
+            loadingMessage = null,
+            error = null,
+        )
+        connect(inviteCode)
+        return true
+    }
+
     suspend fun leaveRoom(inviteCode: String, closeRoom: Boolean = false): Boolean {
         val left = roomService.leaveRoom(inviteCode, action = if (closeRoom) "close" else "transfer")
         if (!left) {

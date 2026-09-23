@@ -188,40 +188,36 @@ private fun deepLinkChatLog(message: String) {
     println("[AnisurgeDeepLink] chat $message")
 }
 
-// ── Redesigned Messaging Palette ────────────────────────────────────────────────
+// ── Apple iMessage Design Palette ────────────────────────────────────────────────
 private val ChatBg = Color(0xFF000000)
-private val ChatBgMid = Color(0xFF010408)
+private val ChatBgMid = Color(0xFF000000)
 private val ChatBgDeep = Color(0xFF000000)
-private val ChatSurface = Color(0x22000000)
-private val ChatSurfaceElevated = Color(0x55000000)
-private val ChatComposerBar = Color(0xCC000000)
-/** Own messages — right-aligned, accent indigo-blue gradient */
-private val ChatBubbleMine = Color(0xFF3B4FD0)
-private val ChatBubbleMineDeep = Color(0xFF2A3AAA)
-private val ChatBubbleMineGlass = Brush.linearGradient(
-    listOf(Color(0xFF4F63E8), Color(0xFF2D42C2))
-)
-/** Others — ghost translucent, art-forward */
-private val ChatBubbleOther = Color(0x1AFFFFFF)
-private val ChatBubbleOtherSoft = Color(0x12FFFFFF)
-private val ChatBubbleOtherGlass = Brush.verticalGradient(
-    listOf(Color(0x1EFFFFFF), Color(0x12FFFFFF))
-)
-private val ChatBrand = Color(0xFF8B9CF8)
-private val ChatBrandDeep = Color(0xFF5B6FE0)
-private val ChatHairline = Color.White.copy(alpha = 0.08f)
-private val ChatOnline = Color(0xFF34C759)
+private val ChatSurface = Color(0xFF1C1C1E)
+private val ChatSurfaceElevated = Color(0xFF2C2C2E)
+private val ChatComposerBar = Color(0xF21C1C1E)
+/** Own messages — Apple System Blue (#007AFF) */
+private val ChatBubbleMine = Color(0xFF007AFF)
+private val ChatBubbleMineDeep = Color(0xFF0071E3)
+private val ChatBubbleMineGlass = SolidColor(Color(0xFF007AFF))
+/** Others — Apple dark gray container (#2C2C2E) */
+private val ChatBubbleOther = Color(0xFF2C2C2E)
+private val ChatBubbleOtherSoft = Color(0xFF242426)
+private val ChatBubbleOtherGlass = SolidColor(Color(0xFF2C2C2E))
+private val ChatBrand = Color(0xFF0A84FF)
+private val ChatBrandDeep = Color(0xFF0071E3)
+private val ChatHairline = Color(0x26FFFFFF)
+private val ChatOnline = Color(0xFF30D158)
 private val ChatConnecting = Color(0xFFFFD60A)
 private val ChatOffline = Color(0xFF8E8E93)
 private val ChatError = Color(0xFFFF453A)
 private val ChatProGold = Color(0xFFFFD60A)
 private val ChatStaffBlue = Color(0xFF64D2FF)
-private val ChatLabel = Color.White.copy(alpha = 0.97f)
-private val ChatSecondary = Color.White.copy(alpha = 0.60f)
-private val ChatIconCircle = Color(0x55000000)
+private val ChatLabel = Color.White
+private val ChatSecondary = Color(0x99EBEBF5)
+private val ChatIconCircle = Color(0xFF2C2C2E)
 /** Side padding */
-private val ChatListSidePad = 6.dp
-private val ChatRowSidePad = 6.dp
+private val ChatListSidePad = 8.dp
+private val ChatRowSidePad = 8.dp
 /** Bubble corner radius */
 private val ChatBubbleRadius = 18.dp
 /** Bubble corner radius on the grouped side (tight) */
@@ -1229,13 +1225,13 @@ fun LiveChatScreen(
                                     )
                                     Spacer(Modifier.height(6.dp))
                                 }
-                                // Redesigned composer dock — frosted glass pill with glow send button
+                                // Apple iMessage style composer dock
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(999.dp))
-                                        .background(Color.White.copy(alpha = 0.09f))
-                                        .border(0.5.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(999.dp))
+                                        .background(ChatSurfaceElevated)
+                                        .border(0.5.dp, ChatHairline, RoundedCornerShape(999.dp))
                                         .padding(horizontal = 6.dp, vertical = 5.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -1332,14 +1328,9 @@ fun LiveChatScreen(
                                             }
                                             .background(
                                                 if (canSend)
-                                                    Brush.linearGradient(listOf(ChatBrand, ChatBrandDeep))
+                                                    SolidColor(ChatBrand)
                                                 else
-                                                    Brush.linearGradient(
-                                                        listOf(
-                                                            Color.White.copy(alpha = 0.10f),
-                                                            Color.White.copy(alpha = 0.05f),
-                                                        )
-                                                    )
+                                                    SolidColor(Color(0xFF3A3A3C))
                                             )
                                             .clickable(enabled = canSend) { viewModel.sendMessage() },
                                         contentAlignment = Alignment.Center,
@@ -1597,7 +1588,8 @@ private fun ChatCircleIconButton(
             .size(if (compact) 32.dp else 36.dp)
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .clip(CircleShape)
-            .background(Color.White.copy(alpha = if (isPressed) 0.18f else 0.10f))
+            .background(ChatIconCircle.copy(alpha = if (isPressed) 0.90f else 0.70f))
+            .border(0.5.dp, ChatHairline, CircleShape)
             .hoverable(interactionSource)
             .clickable(interactionSource = interactionSource, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
