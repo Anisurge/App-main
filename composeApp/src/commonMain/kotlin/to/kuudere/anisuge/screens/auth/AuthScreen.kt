@@ -4,9 +4,14 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -48,6 +53,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Mail
@@ -83,8 +89,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -119,7 +127,7 @@ private object NetflixAuthTokens {
     val Red = Color(0xFFE50914)
     val RedHover = Color(0xFFF40612)
     val RedPressed = Color(0xFFB81D24)
-    val CardBg = Color(0xEE000000)
+    val CardBg = Color(0xF4000000)
     val CardBorder = Color.White.copy(alpha = 0.12f)
     val FieldBg = Color(0xFF161616)
     val FieldBorder = Color.White.copy(alpha = 0.20f)
@@ -130,6 +138,59 @@ private object NetflixAuthTokens {
     val TextMuted = Color(0xFF737373)
     val TextLink = Color(0xFFB3B3B3)
 }
+
+/**
+ * Curated moving anime poster cards for the sides of the login screen.
+ */
+private data class MovingAnimePoster(
+    val title: String,
+    val imageUrl: String,
+    val badge: String = "★ 8.5",
+)
+
+private val MovingAnimePostersLeft1 = listOf(
+    MovingAnimePoster("Frieren: Beyond Journey’s End", "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx154587-qQTzQnEJJ3oB.jpg", "★ 9.1"),
+    MovingAnimePoster("Solo Leveling", "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx151807-it355ZgzquUd.png", "★ 8.1"),
+    MovingAnimePoster("JUJUTSU KAISEN", "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx113415-LHBAeoZDIsnF.jpg", "★ 8.4"),
+    MovingAnimePoster("Attack on Titan", "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx16498-buvcRTBx4NSm.jpg", "★ 8.5"),
+    MovingAnimePoster("Chainsaw Man", "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx127230-DdP4vAdssLoz.png", "★ 8.3"),
+    MovingAnimePoster("ONE PIECE", "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx21-ELSYx3yMPcKM.jpg", "★ 8.7"),
+    MovingAnimePoster("Bleach", "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx269-d2GmRkJbMopq.png", "★ 7.9"),
+    MovingAnimePoster("SPY x FAMILY", "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx140960-Kb6R5nYQfjmP.jpg", "★ 8.3"),
+)
+
+private val MovingAnimePostersLeft2 = listOf(
+    MovingAnimePoster("Vinland Saga", "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx101348-2fhDFPCuMNiz.jpg", "★ 8.7"),
+    MovingAnimePoster("Oshi No Ko", "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx150672-WqmmwZ4nMzAy.png", "★ 8.4"),
+    MovingAnimePoster("Cyberpunk: Edgerunners", "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx120377-ayZPoxiWt4Li.jpg", "★ 8.5"),
+    MovingAnimePoster("Grand Blue Dreaming", "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx199111-gBSuBG61ElcW.jpg", "★ 8.2"),
+    MovingAnimePoster("Sand Land: The Series", "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx175642-TAHPp5wztFUp.jpg", "★ 7.4"),
+    MovingAnimePoster("Cowboy Bebop", "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx5-NozHwXWdNLCz.jpg", "★ 8.6"),
+    MovingAnimePoster("Demon Slayer", "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx101922-PEn1CTDYwgvr.jpg", "★ 8.5"),
+    MovingAnimePoster("Death Note", "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx1535-lawCwhqnflPY.jpg", "★ 8.6"),
+)
+
+private val MovingAnimePostersRight1 = listOf(
+    MovingAnimePoster("Demon Slayer", "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx101922-PEn1CTDYwgvr.jpg", "★ 8.5"),
+    MovingAnimePoster("Death Note", "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx1535-lawCwhqnflPY.jpg", "★ 8.6"),
+    MovingAnimePoster("Frieren: Beyond Journey’s End", "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx154587-qQTzQnEJJ3oB.jpg", "★ 9.1"),
+    MovingAnimePoster("Solo Leveling", "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx151807-it355ZgzquUd.png", "★ 8.1"),
+    MovingAnimePoster("Vinland Saga", "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx101348-2fhDFPCuMNiz.jpg", "★ 8.7"),
+    MovingAnimePoster("Oshi No Ko", "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx150672-WqmmwZ4nMzAy.png", "★ 8.4"),
+    MovingAnimePoster("JUJUTSU KAISEN", "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx113415-LHBAeoZDIsnF.jpg", "★ 8.4"),
+    MovingAnimePoster("Attack on Titan", "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx16498-buvcRTBx4NSm.jpg", "★ 8.5"),
+)
+
+private val MovingAnimePostersRight2 = listOf(
+    MovingAnimePoster("Chainsaw Man", "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx127230-DdP4vAdssLoz.png", "★ 8.3"),
+    MovingAnimePoster("ONE PIECE", "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx21-ELSYx3yMPcKM.jpg", "★ 8.7"),
+    MovingAnimePoster("Bleach", "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx269-d2GmRkJbMopq.png", "★ 7.9"),
+    MovingAnimePoster("SPY x FAMILY", "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx140960-Kb6R5nYQfjmP.jpg", "★ 8.3"),
+    MovingAnimePoster("Cyberpunk: Edgerunners", "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx120377-ayZPoxiWt4Li.jpg", "★ 8.5"),
+    MovingAnimePoster("Grand Blue Dreaming", "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx199111-gBSuBG61ElcW.jpg", "★ 8.2"),
+    MovingAnimePoster("Sand Land: The Series", "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx175642-TAHPp5wztFUp.jpg", "★ 7.4"),
+    MovingAnimePoster("Cowboy Bebop", "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx5-NozHwXWdNLCz.jpg", "★ 8.6"),
+)
 
 @Composable
 fun AuthScreen(
@@ -170,25 +231,23 @@ fun AuthScreen(
         if (isAndroidTvPlatform) {
             TvPasswordAuthLayout(state = state, viewModel = viewModel)
         } else {
-            // ── Netflix Cinematic Poster Wallpaper & Dark Vignette Scrim ───────
-            Box(modifier = Modifier.fillMaxSize()) {
-                coil3.compose.AsyncImage(
-                    model = "https://artworks.thetvdb.com/banners/v4/series/424536/posters/64e6a8b95dfad.jpg",
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .blur(10.dp)
-                )
+            // ── Background Layer with Moving Anime Cards Rails on the Sides ──
+            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                val screenWidth = maxWidth
+                val isMobile = screenWidth < 650.dp
+                val isMedium = screenWidth in 650.dp..1020.dp
 
-                // High-contrast Netflix Vignette Gradient Overlay
+                // Continuous Moving Anime Rails
+                MovingAnimeRailsBackground(isMobile = isMobile, isMedium = isMedium)
+
+                // High-Contrast Cinematic Netflix Dark Vignette Overlay
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(
                             Brush.verticalGradient(
                                 colors = listOf(
-                                    Color.Black.copy(alpha = 0.72f),
+                                    Color.Black.copy(alpha = 0.76f),
                                     Color.Black.copy(alpha = 0.52f),
                                     Color.Black.copy(alpha = 0.85f),
                                     Color.Black,
@@ -197,25 +256,22 @@ fun AuthScreen(
                         )
                 )
 
-                // Ambient Radial Vignette behind central card
+                // Radial Vignette Behind Center Card
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     drawCircle(
                         brush = Brush.radialGradient(
                             colors = listOf(
-                                Color.Transparent,
+                                Color.Black.copy(alpha = 0.94f),
                                 Color.Black.copy(alpha = 0.65f),
-                                Color.Black.copy(alpha = 0.90f),
+                                Color.Transparent,
                             ),
                             center = Offset(size.width * 0.5f, size.height * 0.5f),
-                            radius = size.width * 0.70f
+                            radius = size.width * 0.52f
                         )
                     )
                 }
-            }
 
-            // ── Main Page Scroll Container ─────────────────────────────────────
-            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-                val isMobile = maxWidth < 600.dp
+                // ── Main Scroll View for Netflix Auth Content ───────────────────
                 val scrollState = rememberScrollState()
 
                 Column(
@@ -224,23 +280,23 @@ fun AuthScreen(
                         .verticalScroll(scrollState),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    // Netflix Top Navigation Bar
+                    // Top Netflix Navigation Bar
                     NetflixTopBar(
                         isMobile = isMobile,
                         state = state,
                         onSwitchDomain = viewModel::switchDomain
                     )
 
-                    Spacer(Modifier.height(if (isMobile) 16.dp else 28.dp))
+                    Spacer(Modifier.height(if (isMobile) 16.dp else 24.dp))
 
-                    // Floating Netflix Auth Card
+                    // Center Netflix Login Card
                     NetflixAuthCard(
                         isMobile = isMobile,
                         state = state,
                         viewModel = viewModel
                     )
 
-                    Spacer(Modifier.height(if (isMobile) 36.dp else 56.dp))
+                    Spacer(Modifier.height(if (isMobile) 36.dp else 52.dp))
 
                     // Netflix Web Page Footer
                     NetflixPageFooter(
@@ -256,6 +312,233 @@ fun AuthScreen(
         AppToastHost(
             hostState = snackbar,
             modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp),
+        )
+    }
+}
+
+/**
+ * Seamless, continuously scrolling columns of anime cards on the left and right sides.
+ */
+@Composable
+private fun MovingAnimeRailsBackground(
+    isMobile: Boolean,
+    isMedium: Boolean,
+) {
+    val cardHeight = 192.dp
+    val spacing = 16.dp
+    val itemStridePx = with(LocalDensity.current) { (cardHeight + spacing).toPx() }
+    val cycleCount = 8
+    val cycleHeightPx = itemStridePx * cycleCount
+
+    // Infinite transitions for asynchronous, smooth vertical motion
+    val infiniteTransition = rememberInfiniteTransition(label = "anime_rails_motion")
+
+    val scroll1 by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 32000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "col_left_1"
+    )
+
+    val scroll2 by infiniteTransition.animateFloat(
+        initialValue = 1f,
+        targetValue = 0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 36000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "col_left_2"
+    )
+
+    val scroll3 by infiniteTransition.animateFloat(
+        initialValue = 1f,
+        targetValue = 0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 34000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "col_right_1"
+    )
+
+    val scroll4 by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 30000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "col_right_2"
+    )
+
+    val railAlpha = if (isMobile) 0.32f else 0.75f
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .graphicsLayer { alpha = railAlpha }
+    ) {
+        // Left Side Moving Rails
+        Row(
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .offset(x = if (isMobile) (-60).dp else if (isMedium) (-20).dp else 24.dp)
+                .graphicsLayer {
+                    rotationZ = -3.5f
+                },
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            MovingAnimeColumn(
+                posters = MovingAnimePostersLeft1,
+                scrollProgress = scroll1,
+                cycleHeightPx = cycleHeightPx,
+                cardHeight = cardHeight,
+                spacing = spacing,
+            )
+
+            if (!isMobile) {
+                MovingAnimeColumn(
+                    posters = MovingAnimePostersLeft2,
+                    scrollProgress = scroll2,
+                    cycleHeightPx = cycleHeightPx,
+                    cardHeight = cardHeight,
+                    spacing = spacing,
+                )
+            }
+        }
+
+        // Right Side Moving Rails
+        Row(
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .offset(x = if (isMobile) 60.dp else if (isMedium) 20.dp else (-24).dp)
+                .graphicsLayer {
+                    rotationZ = 3.5f
+                },
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            if (!isMobile) {
+                MovingAnimeColumn(
+                    posters = MovingAnimePostersRight1,
+                    scrollProgress = scroll3,
+                    cycleHeightPx = cycleHeightPx,
+                    cardHeight = cardHeight,
+                    spacing = spacing,
+                )
+            }
+
+            MovingAnimeColumn(
+                posters = MovingAnimePostersRight2,
+                scrollProgress = scroll4,
+                cycleHeightPx = cycleHeightPx,
+                cardHeight = cardHeight,
+                spacing = spacing,
+            )
+        }
+    }
+}
+
+/**
+ * A single vertical column that infinitely scrolls its list of anime cards using GPU translation.
+ */
+@Composable
+private fun MovingAnimeColumn(
+    posters: List<MovingAnimePoster>,
+    scrollProgress: Float,
+    cycleHeightPx: Float,
+    cardHeight: androidx.compose.ui.unit.Dp,
+    spacing: androidx.compose.ui.unit.Dp,
+) {
+    // Doubled list to ensure seamless infinite looping
+    val loopedList = remember(posters) { posters + posters }
+
+    Column(
+        modifier = Modifier
+            .width(138.dp)
+            .graphicsLayer {
+                translationY = -(scrollProgress * cycleHeightPx)
+            },
+        verticalArrangement = Arrangement.spacedBy(spacing)
+    ) {
+        loopedList.forEach { poster ->
+            MovingAnimeCard(poster = poster, height = cardHeight)
+        }
+    }
+}
+
+/**
+ * Individual anime card rendered in the moving side rails.
+ */
+@Composable
+private fun MovingAnimeCard(
+    poster: MovingAnimePoster,
+    height: androidx.compose.ui.unit.Dp,
+) {
+    val shape = RoundedCornerShape(10.dp)
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(height)
+            .shadow(12.dp, shape = shape, ambientColor = Color.Black, spotColor = Color.Black)
+            .clip(shape)
+            .background(Color(0xFF141414))
+            .border(1.dp, Color.White.copy(alpha = 0.14f), shape)
+    ) {
+        coil3.compose.AsyncImage(
+            model = poster.imageUrl,
+            contentDescription = poster.title,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize(),
+        )
+
+        // Bottom gradient darkening
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            Color.Black.copy(alpha = 0.20f),
+                            Color.Black.copy(alpha = 0.85f),
+                        ),
+                        startY = 60f
+                    )
+                )
+        )
+
+        // Rating Badge (Top Right)
+        Box(
+            modifier = Modifier
+                .padding(6.dp)
+                .align(Alignment.TopEnd)
+                .clip(RoundedCornerShape(4.dp))
+                .background(Color.Black.copy(alpha = 0.80f))
+                .border(0.5.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(4.dp))
+                .padding(horizontal = 5.dp, vertical = 2.dp)
+        ) {
+            Text(
+                text = poster.badge,
+                color = Color(0xFFFFD700),
+                fontSize = 9.5.sp,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+
+        // Title (Bottom Left)
+        Text(
+            text = poster.title,
+            color = Color.White,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(horizontal = 8.dp, vertical = 7.dp)
         )
     }
 }
@@ -314,7 +597,7 @@ private fun NetflixTopBar(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .clip(RoundedCornerShape(6.dp))
-                .background(Color.Black.copy(alpha = 0.55f))
+                .background(Color.Black.copy(alpha = 0.60f))
                 .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(6.dp))
                 .clickable { onSwitchDomain() }
                 .padding(horizontal = 12.dp, vertical = 6.dp)
@@ -346,6 +629,7 @@ private fun NetflixAuthCard(
     viewModel: AuthViewModel,
 ) {
     val cardShape = RoundedCornerShape(if (isMobile) 12.dp else 8.dp)
+    val focusManager = LocalFocusManager.current
 
     Box(
         modifier = Modifier
@@ -371,6 +655,47 @@ private fun NetflixAuthCard(
                     vertical = if (isMobile) 32.dp else 44.dp,
                 )
         ) {
+            // Mode Tabs (Password vs QR Code) for fast switching
+            if (state.mode == AuthMode.LOGIN || state.mode == AuthMode.QR_CODE) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(Color(0xFF1C1C1C))
+                        .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(6.dp))
+                        .padding(3.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    listOf(
+                        AuthMode.LOGIN to "Password",
+                        AuthMode.QR_CODE to "QR Code"
+                    ).forEach { (m, label) ->
+                        val selected = state.mode == m
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(34.dp)
+                                .clip(RoundedCornerShape(5.dp))
+                                .background(if (selected) NetflixAuthTokens.Red else Color.Transparent)
+                                .clickable {
+                                    focusManager.safeClearFocus()
+                                    viewModel.setMode(m)
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = label,
+                                color = Color.White,
+                                fontSize = 13.sp,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                            )
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(20.dp))
+            }
+
             // Title Header
             AnimatedContent(
                 targetState = state.mode,
@@ -380,6 +705,7 @@ private fun NetflixAuthCard(
                 Text(
                     text = when (mode) {
                         AuthMode.LOGIN -> "Sign In"
+                        AuthMode.QR_CODE -> "Sign In with QR"
                         AuthMode.REGISTER -> "Sign Up"
                         AuthMode.FORGOT_PASSWORD -> "Forgot Password"
                         AuthMode.RESET_PASSWORD -> "Reset Password"
@@ -394,13 +720,21 @@ private fun NetflixAuthCard(
 
             Spacer(Modifier.height(8.dp))
 
-            // Subtitle Description (if applicable)
+            // Subtitle Description
             AnimatedContent(
                 targetState = state.mode,
                 transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(200)) },
                 label = "netflix_auth_subtitle",
             ) { mode ->
                 when (mode) {
+                    AuthMode.QR_CODE -> {
+                        Text(
+                            text = "Scan this code with the Anisurge app on your phone to log in instantly.",
+                            color = NetflixAuthTokens.TextSecondary,
+                            fontSize = 13.5.sp,
+                            lineHeight = 18.sp,
+                        )
+                    }
                     AuthMode.REGISTER -> {
                         Text(
                             text = "Create your account to start streaming anime.",
@@ -437,10 +771,144 @@ private fun NetflixAuthCard(
                 }
             }
 
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(20.dp))
 
-            // Interactive Form Content
-            AuthForm(state = state, viewModel = viewModel)
+            // Dedicated QR Sign-in Panel or Form Content
+            if (state.mode == AuthMode.QR_CODE) {
+                NetflixQrSignInPanel(state = state, viewModel = viewModel)
+            } else {
+                AuthForm(state = state, viewModel = viewModel)
+            }
+        }
+    }
+}
+
+/**
+ * Dedicated Netflix QR Code Sign-In Panel with live QR code, numeric user code, and status.
+ */
+@Composable
+private fun NetflixQrSignInPanel(
+    state: AuthUiState,
+    viewModel: AuthViewModel,
+) {
+    val payload = state.tvPairingPayload
+
+    // Automatically trigger cloud pair session when entering QR panel
+    LaunchedEffect(Unit) {
+        if (state.tvPairingPayload.isNullOrBlank()) {
+            viewModel.startTvPairing()
+        }
+    }
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        // High-Contrast White QR Box
+        Box(
+            modifier = Modifier
+                .size(210.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(Color.White)
+                .padding(12.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (payload.isNullOrBlank()) {
+                CircularProgressIndicator(
+                    color = NetflixAuthTokens.Red,
+                    strokeWidth = 3.dp,
+                    modifier = Modifier.size(36.dp),
+                )
+            } else {
+                TvPairingQrCode(
+                    payload = payload,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
+
+        Spacer(Modifier.height(18.dp))
+
+        // Large Numeric User Code for typing manually on phone
+        Text(
+            text = "Or enter this code on your phone",
+            color = NetflixAuthTokens.TextSecondary,
+            fontSize = 13.sp,
+        )
+
+        Spacer(Modifier.height(6.dp))
+
+        Text(
+            text = state.tvUserCode.orEmpty().ifBlank { "————" },
+            color = Color.White,
+            fontSize = 28.sp,
+            fontWeight = FontWeight.Bold,
+            fontFamily = FontFamily.Monospace,
+            letterSpacing = 2.sp,
+        )
+
+        Spacer(Modifier.height(8.dp))
+
+        Text(
+            text = "Open Anisurge → Settings → Sessions → Link TV / PC",
+            color = NetflixAuthTokens.TextMuted,
+            fontSize = 11.5.sp,
+            textAlign = TextAlign.Center,
+            lineHeight = 16.sp,
+            modifier = Modifier.padding(horizontal = 8.dp)
+        )
+
+        Spacer(Modifier.height(14.dp))
+
+        // Real-time Connection Status Badge
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .clip(RoundedCornerShape(20.dp))
+                .background(if (state.tvPairingConnected) Color(0x2222C55E) else Color(0x2238BDF8))
+                .border(
+                    1.dp,
+                    if (state.tvPairingConnected) Color(0xFF22C55E).copy(alpha = 0.5f) else Color(0xFF38BDF8).copy(alpha = 0.4f),
+                    RoundedCornerShape(20.dp)
+                )
+                .padding(horizontal = 14.dp, vertical = 6.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .clip(CircleShape)
+                    .background(if (state.tvPairingConnected) Color(0xFF22C55E) else Color(0xFF38BDF8))
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = state.tvPairingStatus,
+                color = if (state.tvPairingConnected) Color(0xFF4ADE80) else Color(0xFFE2E8F0),
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.Medium,
+            )
+        }
+
+        Spacer(Modifier.height(22.dp))
+
+        // Action Buttons: Generate New Code & Back to Password
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            NetflixSecondaryButton(
+                text = "New Code",
+                icon = Icons.Default.Refresh,
+                modifier = Modifier.weight(1f),
+                onClick = { viewModel.startTvPairing() }
+            )
+
+            NetflixSecondaryButton(
+                text = "Use Password",
+                icon = Icons.Outlined.Lock,
+                modifier = Modifier.weight(1f),
+                onClick = { viewModel.setMode(AuthMode.LOGIN) }
+            )
         }
     }
 }
@@ -591,6 +1059,7 @@ private fun AuthForm(
         NetflixButton(
             text = when (state.mode) {
                 AuthMode.LOGIN -> "Sign In"
+                AuthMode.QR_CODE -> "Generate Code"
                 AuthMode.REGISTER -> "Create Account"
                 AuthMode.FORGOT_PASSWORD -> "Send Reset Code"
                 AuthMode.RESET_PASSWORD -> "Reset Password"
@@ -612,13 +1081,13 @@ private fun AuthForm(
 
                 Spacer(Modifier.height(18.dp))
 
-                // Secondary Netflix Grey Capsule Button: Link TV / QR
+                // Secondary Netflix Grey Capsule Button: Sign in with QR Code
                 NetflixSecondaryButton(
-                    text = "Link TV / Phone QR",
+                    text = "Sign in with QR Code",
                     icon = Icons.Outlined.Tv,
                     onClick = {
                         focusManager.safeClearFocus()
-                        viewModel.startTvPairing()
+                        viewModel.setMode(AuthMode.QR_CODE)
                     }
                 )
 
@@ -655,7 +1124,7 @@ private fun AuthForm(
 
             // Mode Switcher: "New to Anisurge? Sign up now."
             when (state.mode) {
-                AuthMode.LOGIN -> {
+                AuthMode.LOGIN, AuthMode.QR_CODE -> {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -941,12 +1410,13 @@ private fun NetflixButton(
 }
 
 /**
- * Netflix Secondary Grey Capsule Button (e.g. "Use a Sign-in Code").
+ * Netflix Secondary Grey Capsule Button.
  */
 @Composable
 private fun NetflixSecondaryButton(
     text: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     val inter = remember { MutableInteractionSource() }
@@ -967,7 +1437,7 @@ private fun NetflixSecondaryButton(
     )
 
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .height(44.dp)
             .graphicsLayer {
@@ -993,7 +1463,7 @@ private fun NetflixSecondaryButton(
 
         Text(
             text = text,
-            fontSize = 14.5.sp,
+            fontSize = 14.sp,
             fontWeight = FontWeight.SemiBold,
             color = Color.White,
         )
