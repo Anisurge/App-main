@@ -45,21 +45,25 @@ class SplashViewModel(
     private fun performInitialChecks() = viewModelScope.launch {
         _status.value = "Starting…"
 
-        // Warm / returning users: valid local tokens → leave splash immediately.
-        // Network verify + update check continue in the background (do not block UI).
+        // Always hold on splash for at least 2 seconds so the user actually sees it.
+        val startMs = kotlinx.datetime.Clock.System.now().toEpochMilliseconds()
+        fun remainingMs(): Long = (2_000L - (kotlinx.datetime.Clock.System.now().toEpochMilliseconds() - startMs)).coerceAtLeast(0L)
+
+        // Warm / returning users: valid local tokens → do not need network, but still wait out minimum.
         val stored = runCatching { sessionStore.get() }.getOrNull()
         if (stored != null &&
             sessionStore.isValid(stored) &&
             !sessionStore.requiresBffRelogin(stored)
         ) {
             _status.value = "Welcome back"
-            _destination.value = SplashDestination.GoHome
             viewModelScope.launch {
                 runCatching { withTimeout(12_000) { authService.checkSession() } }
             }
             viewModelScope.launch {
                 runCatching { withTimeout(12_000) { updateService.checkUpdate() } }
             }
+            kotlinx.coroutines.delay(remainingMs())
+            _destination.value = SplashDestination.GoHome
             return@launch
         }
 
@@ -73,6 +77,9 @@ class SplashViewModel(
         viewModelScope.launch {
             runCatching { withTimeout(12_000) { updateService.checkUpdate() } }
         }
+
+        // Ensure minimum display time is always respected.
+        kotlinx.coroutines.delay(remainingMs())
 
         _status.value = "Ready"
         _destination.value = when (authResult) {
