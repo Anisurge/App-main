@@ -95,7 +95,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -174,6 +176,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Shadow
 import kotlinx.coroutines.delay
@@ -2011,6 +2015,42 @@ private fun FanCarousel(
     )
 }
 
+@Composable
+private fun Modifier.smoothRowDrag(
+    listState: LazyListState,
+    coroutineScope: CoroutineScope,
+): Modifier {
+    var flingJob by remember { mutableStateOf<Job?>(null) }
+
+    return this.draggable(
+        orientation = Orientation.Horizontal,
+        onDragStarted = {
+            flingJob?.cancel()
+        },
+        state = rememberDraggableState { delta ->
+            coroutineScope.launch {
+                listState.scrollBy(-delta)
+            }
+        },
+        onDragStopped = { velocity ->
+            flingJob?.cancel()
+            val targetVelocity = -velocity
+            if (kotlin.math.abs(targetVelocity) > 80f) {
+                flingJob = coroutineScope.launch {
+                    val distance = (targetVelocity * 0.40f).coerceIn(-1600f, 1600f)
+                    listState.animateScrollBy(
+                        value = distance,
+                        animationSpec = tween(
+                            durationMillis = 650,
+                            easing = FastOutSlowInEasing,
+                        )
+                    )
+                }
+            }
+        }
+    )
+}
+
 // ── Continue Watching Row ──────────────────────────────────────────────────
 
 @Composable
@@ -2028,16 +2068,12 @@ private fun ContinueWatchingRow(
         state = listState,
         contentPadding = PaddingValues(horizontal = if (mobile) 16.dp else 20.dp),
         horizontalArrangement = Arrangement.spacedBy(if (mobile) 12.dp else 14.dp),
-        modifier = Modifier.draggable(
-            orientation = Orientation.Horizontal,
-            state = rememberDraggableState { delta ->
-                coroutineScope.launch {
-                    listState.scrollBy(-delta)
-                }
-            },
-        ),
+        modifier = Modifier.smoothRowDrag(listState, coroutineScope),
     ) {
-        itemsIndexed(items) { _, item ->
+        itemsIndexed(
+            items = items,
+            key = { _, item -> item.effectiveAnimeId.ifBlank { item.animeId } + "_" + item.displayEpisode },
+        ) { _, item ->
             val inter = remember { MutableInteractionSource() }
             val hovered by inter.collectIsHoveredAsState()
             val pressed by inter.collectIsPressedAsState()
@@ -2048,15 +2084,25 @@ private fun ContinueWatchingRow(
             val episode = item.displayEpisode.coerceAtLeast(1)
             val cardScale by animateFloatAsState(
                 targetValue = when {
-                    pressed -> 0.96f
-                    hovered -> 1.035f
+                    pressed -> 0.95f
+                    hovered -> 1.04f
                     else -> 1f
                 },
                 animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow),
                 label = "cw_scale",
             )
+            val lift by animateDpAsState(
+                targetValue = if (hovered && !pressed) 4.dp else 0.dp,
+                animationSpec = spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
+                label = "cw_lift",
+            )
+            val innerImgScale by animateFloatAsState(
+                targetValue = if (hovered && !pressed) 1.07f else 1.0f,
+                animationSpec = spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
+                label = "cw_inner_img_scale"
+            )
             val playBubbleScale by animateFloatAsState(
-                targetValue = if (hovered) 1.12f else 1.0f,
+                targetValue = if (hovered) 1.14f else 1.0f,
                 animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
                 label = "cw_play_scale"
             )
@@ -2072,6 +2118,8 @@ private fun ContinueWatchingRow(
             Column(
                 Modifier
                     .width(cardW)
+                    .animateItem()
+                    .offset(y = -lift)
                     .graphicsLayer {
                         scaleX = cardScale
                         scaleY = cardScale
@@ -2091,11 +2139,11 @@ private fun ContinueWatchingRow(
                         .background(AppColors.surfaceVariant)
                         .border(
                             BorderStroke(
-                                1.dp,
+                                if (hovered) 1.5.dp else 1.dp,
                                 Brush.verticalGradient(
                                     listOf(
-                                        if (hovered) MizukiPlayerTokens.Amber.copy(alpha = 0.65f) else Color.White.copy(alpha = 0.18f),
-                                        if (hovered) MizukiPlayerTokens.Amber.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.05f),
+                                        if (hovered) MizukiPlayerTokens.Amber.copy(alpha = 0.75f) else Color.White.copy(alpha = 0.18f),
+                                        if (hovered) MizukiPlayerTokens.Amber.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.05f),
                                     )
                                 )
                             ),
@@ -2106,7 +2154,12 @@ private fun ContinueWatchingRow(
                         model = item.imageUrl.ifBlank { item.cover },
                         contentDescription = item.resolveDisplayTitle(),
                         contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                scaleX = innerImgScale
+                                scaleY = innerImgScale
+                            },
                     )
 
                     // Scrim
@@ -2262,25 +2315,41 @@ private fun NetflixTop10Card(
     item: AnimeItem,
     cardWidth: Dp,
     onItemClick: (AnimeItem) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val inter = remember { MutableInteractionSource() }
     val hovered by inter.collectIsHoveredAsState()
+    val pressed by inter.collectIsPressedAsState()
     val lift by animateDpAsState(
-        targetValue = if (hovered) 6.dp else 0.dp,
+        targetValue = if (hovered && !pressed) 6.dp else 0.dp,
         animationSpec = spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
         label = "netflix_top10_lift"
     )
     val cardScale by animateFloatAsState(
-        targetValue = if (hovered) 1.04f else 1f,
+        targetValue = when {
+            pressed -> 0.96f
+            hovered -> 1.04f
+            else -> 1f
+        },
         animationSpec = spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
         label = "netflix_top10_scale"
+    )
+    val innerImgScale by animateFloatAsState(
+        targetValue = if (hovered && !pressed) 1.06f else 1.0f,
+        animationSpec = spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
+        label = "netflix_top10_img_scale"
+    )
+    val numOffsetX by animateDpAsState(
+        targetValue = if (hovered) (-8).dp else (-4).dp,
+        animationSpec = spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
+        label = "netflix_top10_num_offset"
     )
     val numberOverlap = if (cardWidth > 150.dp) 52.dp else 40.dp
     val totalWidth = cardWidth + numberOverlap
     val posterHeight = cardWidth * (4.4f / 3f)
 
     Column(
-        modifier = Modifier
+        modifier = modifier
             .width(totalWidth)
             .offset(y = -lift)
             .graphicsLayer {
@@ -2316,7 +2385,7 @@ private fun NetflixTop10Card(
                 ),
                 modifier = Modifier
                     .align(Alignment.BottomStart)
-                    .offset(x = (-4).dp, y = 14.dp)
+                    .offset(x = numOffsetX, y = 14.dp)
             )
             // Giant Netflix Number: High-contrast white/amber outline
             Text(
@@ -2332,7 +2401,7 @@ private fun NetflixTop10Card(
                 ),
                 modifier = Modifier
                     .align(Alignment.BottomStart)
-                    .offset(x = (-4).dp, y = 14.dp)
+                    .offset(x = numOffsetX, y = 14.dp)
             )
 
             // The Poster Box
@@ -2358,7 +2427,12 @@ private fun NetflixTop10Card(
                     model = url,
                     contentDescription = item.resolveDisplayTitle(),
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            scaleX = innerImgScale
+                            scaleY = innerImgScale
+                        }
                 )
 
                 // Match score badge
@@ -2389,21 +2463,21 @@ private fun NetflixTop10Card(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(Color.Black.copy(alpha = 0.35f)),
+                            .background(Color.Black.copy(alpha = 0.40f)),
                         contentAlignment = Alignment.Center
                     ) {
                         Box(
                             modifier = Modifier
                                 .size(40.dp)
                                 .clip(CircleShape)
-                                .background(Color.White),
+                                .background(Color.White.copy(alpha = 0.92f)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 Icons.Default.PlayArrow,
-                                contentDescription = null,
+                                contentDescription = "Play",
                                 tint = Color.Black,
-                                modifier = Modifier.size(22.dp)
+                                modifier = Modifier.size(22.dp).offset(x = 1.dp)
                             )
                         }
                     }
@@ -2414,26 +2488,29 @@ private fun NetflixTop10Card(
         Spacer(Modifier.height(8.dp))
         Column(
             modifier = Modifier
-                .align(Alignment.End)
-                .width(cardWidth)
+                .fillMaxWidth()
+                .padding(start = numberOverlap)
         ) {
             Text(
                 text = item.resolveDisplayTitle(),
-                color = Color.White,
-                fontSize = 13.sp,
+                color = AppColors.text,
+                fontSize = 13.5.sp,
                 fontWeight = FontWeight.SemiBold,
-                lineHeight = 16.5.sp,
-                maxLines = 2,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.fillMaxWidth()
             )
-            val typeText = item.type ?: "TV"
-            val subCount = item.epCount ?: item.subbed
-            val subText = if (subCount > 0) "$typeText • $subCount eps" else typeText
-            Text(
-                text = subText,
-                color = Color.White.copy(alpha = 0.55f),
-                fontSize = 11.sp,
+            item.genres?.firstOrNull()?.let { genre ->
+                Text(
+                    text = genre,
+                    color = AppColors.textMuted,
+                    fontSize = 11.5.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            } ?: Text(
+                text = "Top Anime",
+                color = AppColors.accent,
+                fontSize = 11.5.sp,
                 fontWeight = FontWeight.Medium,
                 modifier = Modifier.padding(top = 2.dp)
             )
@@ -2460,21 +2537,18 @@ private fun TopRankedAnimeSection(
                 state = listState,
                 contentPadding = PaddingValues(horizontal = 20.dp),
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
-                modifier = Modifier.draggable(
-                    orientation = Orientation.Horizontal,
-                    state = rememberDraggableState { delta ->
-                        coroutineScope.launch {
-                            listState.scrollBy(-delta)
-                        }
-                    }
-                )
+                modifier = Modifier.smoothRowDrag(listState, coroutineScope),
             ) {
-                itemsIndexed(items.take(10)) { index, item ->
+                itemsIndexed(
+                    items = items.take(10),
+                    key = { _, item -> item.id.ifBlank { item.activeSlug } },
+                ) { index, item ->
                     NetflixTop10Card(
                         index = index,
                         item = item,
                         cardWidth = cardWidth,
-                        onItemClick = onItemClick
+                        onItemClick = onItemClick,
+                        modifier = Modifier.animateItem(),
                     )
                 }
             }
@@ -2505,23 +2579,22 @@ private fun AnimeSection(
                 state = listState,
                 contentPadding = PaddingValues(horizontal = 20.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.draggable(
-                    orientation = Orientation.Horizontal,
-                    state = rememberDraggableState { delta ->
-                        coroutineScope.launch {
-                            listState.scrollBy(-delta)
-                        }
-                    }
-                )
+                modifier = Modifier.smoothRowDrag(listState, coroutineScope),
             ) {
-                itemsIndexed(items) { _, item ->
+                itemsIndexed(
+                    items = items,
+                    key = { _, item -> item.id.ifBlank { item.activeSlug } },
+                ) { _, item ->
                     com.r3ap3redit.anisurgex.ui.AnimeCard(
                         item = item,
-                        modifier = Modifier.width(cardWidth),
+                        modifier = Modifier
+                            .width(cardWidth)
+                            .animateItem(),
                         showLatestLangBadge = showLatestLangBadge,
                         showScore = showScore,
                         compact = compact,
-                        onClick = { onItemClick(item) }
+                        animateEnter = true,
+                        onClick = { onItemClick(item) },
                     )
                 }
             }

@@ -4,19 +4,15 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -51,12 +47,15 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Mail
 import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.VpnKey
+import androidx.compose.material.icons.outlined.Tv
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material.icons.outlined.VpnKey
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -92,6 +91,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import anisurge.composeapp.generated.resources.Res
@@ -111,11 +112,24 @@ import com.r3ap3redit.anisurgex.ui.tvFocusableClick
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.painterResource
 
-// Liquid OS Tokens
-private val LiquidAmberPrimary = Color(0xFFF59E0B)
-private val LiquidAmberLight = Color(0xFFFBBF24)
-private val LiquidTextMuted = Color(0xFF94A3B8)
-private val LiquidTextDim = Color(0xFF64748B)
+/**
+ * Netflix Design System Tokens for Anisurge Authentication.
+ */
+private object NetflixAuthTokens {
+    val Red = Color(0xFFE50914)
+    val RedHover = Color(0xFFF40612)
+    val RedPressed = Color(0xFFB81D24)
+    val CardBg = Color(0xEE000000)
+    val CardBorder = Color.White.copy(alpha = 0.12f)
+    val FieldBg = Color(0xFF161616)
+    val FieldBorder = Color.White.copy(alpha = 0.20f)
+    val FieldBorderFocus = Color.White
+    val FieldError = Color(0xFFE50914)
+    val TextPrimary = Color.White
+    val TextSecondary = Color(0xFF8C8C8C)
+    val TextMuted = Color(0xFF737373)
+    val TextLink = Color(0xFFB3B3B3)
+}
 
 @Composable
 fun AuthScreen(
@@ -151,12 +165,12 @@ fun AuthScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(AppColors.backgroundGradient)
+            .background(Color.Black)
     ) {
         if (isAndroidTvPlatform) {
             TvPasswordAuthLayout(state = state, viewModel = viewModel)
         } else {
-            // Atmospheric Cinematic Backdrop with Deep Blur & Ambient Aura
+            // ── Netflix Cinematic Poster Wallpaper & Dark Vignette Scrim ───────
             Box(modifier = Modifier.fillMaxSize()) {
                 coil3.compose.AsyncImage(
                     model = "https://artworks.thetvdb.com/banners/v4/series/424536/posters/64e6a8b95dfad.jpg",
@@ -164,123 +178,77 @@ fun AuthScreen(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .fillMaxSize()
-                        .blur(36.dp)
+                        .blur(10.dp)
                 )
 
-                // Ambient Radial Light Halo
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                LiquidAmberPrimary.copy(alpha = 0.18f),
-                                Color.Transparent,
-                            ),
-                            center = Offset(size.width * 0.5f, size.height * 0.35f),
-                            radius = size.width * 0.55f
-                        )
-                    )
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                Color(0xFF6366F1).copy(alpha = 0.16f),
-                                Color.Transparent,
-                            ),
-                            center = Offset(size.width * 0.5f, size.height * 0.75f),
-                            radius = size.width * 0.60f
-                        )
-                    )
-                }
-
-                // Dark contrast vignette scrim
+                // High-contrast Netflix Vignette Gradient Overlay
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(
                             Brush.verticalGradient(
                                 colors = listOf(
-                                    Color.Black.copy(alpha = 0.50f),
                                     Color.Black.copy(alpha = 0.72f),
-                                    Color.Black.copy(alpha = 0.90f),
+                                    Color.Black.copy(alpha = 0.52f),
+                                    Color.Black.copy(alpha = 0.85f),
+                                    Color.Black,
                                 )
                             )
                         )
                 )
-            }
 
-            // Centered Liquid Glass Portal
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 24.dp, vertical = 32.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                val cardShape = RoundedCornerShape(28.dp)
-
-                // Background glow aura behind the card
-                Canvas(
-                    modifier = Modifier
-                        .size(width = 480.dp, height = 620.dp)
-                        .blur(56.dp)
-                ) {
+                // Ambient Radial Vignette behind central card
+                Canvas(modifier = Modifier.fillMaxSize()) {
                     drawCircle(
                         brush = Brush.radialGradient(
                             colors = listOf(
-                                LiquidAmberPrimary.copy(alpha = 0.22f),
-                                Color(0xFF4F46E5).copy(alpha = 0.18f),
-                                Color.Transparent
+                                Color.Transparent,
+                                Color.Black.copy(alpha = 0.65f),
+                                Color.Black.copy(alpha = 0.90f),
                             ),
                             center = Offset(size.width * 0.5f, size.height * 0.5f),
-                            radius = size.width * 0.6f
+                            radius = size.width * 0.70f
                         )
                     )
                 }
+            }
 
-                // Main Floating Liquid Glass Card
-                Box(
+            // ── Main Page Scroll Container ─────────────────────────────────────
+            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                val isMobile = maxWidth < 600.dp
+                val scrollState = rememberScrollState()
+
+                Column(
                     modifier = Modifier
-                        .widthIn(max = 450.dp)
-                        .fillMaxWidth()
-                        .shadow(
-                            elevation = 48.dp,
-                            shape = cardShape,
-                            ambientColor = Color.Black.copy(alpha = 0.95f),
-                            spotColor = Color.Black.copy(alpha = 0.85f),
-                            clip = false
-                        )
-                        .clip(cardShape)
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(
-                                    Color(0xF0131728),
-                                    Color(0xF80B0D18),
-                                )
-                            )
-                        )
-                        .border(
-                            1.dp,
-                            Brush.verticalGradient(
-                                listOf(
-                                    Color.White.copy(alpha = 0.40f),
-                                    Color.White.copy(alpha = 0.08f),
-                                )
-                            ),
-                            cardShape
-                        )
-                        .padding(horizontal = 36.dp, vertical = 34.dp)
-                        .verticalScroll(rememberScrollState())
+                        .fillMaxSize()
+                        .verticalScroll(scrollState),
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        // Brand Seal Header
-                        BrandSealHeader()
+                    // Netflix Top Navigation Bar
+                    NetflixTopBar(
+                        isMobile = isMobile,
+                        state = state,
+                        onSwitchDomain = viewModel::switchDomain
+                    )
 
-                        Spacer(Modifier.height(26.dp))
+                    Spacer(Modifier.height(if (isMobile) 16.dp else 28.dp))
 
-                        // Interactive Form Content
-                        AuthForm(state = state, viewModel = viewModel, centered = true)
-                    }
+                    // Floating Netflix Auth Card
+                    NetflixAuthCard(
+                        isMobile = isMobile,
+                        state = state,
+                        viewModel = viewModel
+                    )
+
+                    Spacer(Modifier.height(if (isMobile) 36.dp else 56.dp))
+
+                    // Netflix Web Page Footer
+                    NetflixPageFooter(
+                        state = state,
+                        onSwitchDomain = viewModel::switchDomain
+                    )
+
+                    Spacer(Modifier.height(32.dp))
                 }
             }
         }
@@ -293,22 +261,36 @@ fun AuthScreen(
 }
 
 /**
- * Centered Mizuki Brand Seal with Ambient Glow.
+ * Netflix Top Navigation Header with Logo and Server Switcher.
  */
 @Composable
-private fun BrandSealHeader() {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+private fun NetflixTopBar(
+    isMobile: Boolean,
+    state: AuthUiState,
+    onSwitchDomain: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(
+                horizontal = if (isMobile) 20.dp else 48.dp,
+                vertical = if (isMobile) 18.dp else 28.dp,
+            ),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        // Netflix-Style Brand Logo
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Box(
                 modifier = Modifier
-                    .size(44.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(Color.White.copy(alpha = 0.10f))
-                    .border(1.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(14.dp))
-                    .padding(8.dp),
+                    .size(if (isMobile) 36.dp else 42.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color.White.copy(alpha = 0.08f))
+                    .border(1.dp, Color.White.copy(alpha = 0.15f), RoundedCornerShape(8.dp))
+                    .padding(6.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Image(
@@ -321,30 +303,155 @@ private fun BrandSealHeader() {
 
             Image(
                 painter = painterResource(Res.drawable.logo_txt),
-                contentDescription = "Mizuki",
-                modifier = Modifier.height(38.dp),
+                contentDescription = "Anisurge",
+                modifier = Modifier.height(if (isMobile) 30.dp else 36.dp),
                 contentScale = ContentScale.Fit
             )
         }
 
-        Spacer(Modifier.height(10.dp))
-
-        Text(
-            text = "Stream · Discover · Watch Together",
-            color = LiquidTextMuted,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Medium,
-            letterSpacing = 0.8.sp
-        )
+        // Secondary Server / Domain Pill
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .clip(RoundedCornerShape(6.dp))
+                .background(Color.Black.copy(alpha = 0.55f))
+                .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(6.dp))
+                .clickable { onSwitchDomain() }
+                .padding(horizontal = 12.dp, vertical = 6.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .clip(CircleShape)
+                    .background(if (state.isCustomDomain) Color(0xFF38BDF8) else Color(0xFF22C55E))
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = if (state.isCustomDomain) "Backup Server" else "Primary Server",
+                color = Color.White,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium
+            )
+        }
     }
 }
 
-// ── Shared Form Content ───────────────────────────────────────────────────────
+/**
+ * Centered Floating Netflix Login Card with dark translucent glass & high contrast.
+ */
+@Composable
+private fun NetflixAuthCard(
+    isMobile: Boolean,
+    state: AuthUiState,
+    viewModel: AuthViewModel,
+) {
+    val cardShape = RoundedCornerShape(if (isMobile) 12.dp else 8.dp)
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = if (isMobile) 16.dp else 24.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            modifier = Modifier
+                .widthIn(max = 450.dp)
+                .fillMaxWidth()
+                .shadow(
+                    elevation = 36.dp,
+                    shape = cardShape,
+                    ambientColor = Color.Black,
+                    spotColor = Color.Black
+                )
+                .clip(cardShape)
+                .background(NetflixAuthTokens.CardBg)
+                .border(1.dp, NetflixAuthTokens.CardBorder, cardShape)
+                .padding(
+                    horizontal = if (isMobile) 24.dp else 48.dp,
+                    vertical = if (isMobile) 32.dp else 44.dp,
+                )
+        ) {
+            // Title Header
+            AnimatedContent(
+                targetState = state.mode,
+                transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(220)) },
+                label = "netflix_auth_title",
+            ) { mode ->
+                Text(
+                    text = when (mode) {
+                        AuthMode.LOGIN -> "Sign In"
+                        AuthMode.REGISTER -> "Sign Up"
+                        AuthMode.FORGOT_PASSWORD -> "Forgot Password"
+                        AuthMode.RESET_PASSWORD -> "Reset Password"
+                        AuthMode.TOTP_CHALLENGE -> "Two-Factor Auth"
+                    },
+                    color = NetflixAuthTokens.TextPrimary,
+                    fontSize = if (isMobile) 28.sp else 32.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-0.5).sp,
+                )
+            }
+
+            Spacer(Modifier.height(8.dp))
+
+            // Subtitle Description (if applicable)
+            AnimatedContent(
+                targetState = state.mode,
+                transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(200)) },
+                label = "netflix_auth_subtitle",
+            ) { mode ->
+                when (mode) {
+                    AuthMode.REGISTER -> {
+                        Text(
+                            text = "Create your account to start streaming anime.",
+                            color = NetflixAuthTokens.TextSecondary,
+                            fontSize = 13.5.sp,
+                            lineHeight = 18.sp,
+                        )
+                    }
+                    AuthMode.FORGOT_PASSWORD -> {
+                        Text(
+                            text = "We will send a 6-digit password reset code to your registered email.",
+                            color = NetflixAuthTokens.TextSecondary,
+                            fontSize = 13.5.sp,
+                            lineHeight = 18.sp,
+                        )
+                    }
+                    AuthMode.RESET_PASSWORD -> {
+                        Text(
+                            text = "Enter the verification code sent to your email and choose a new password.",
+                            color = NetflixAuthTokens.TextSecondary,
+                            fontSize = 13.5.sp,
+                            lineHeight = 18.sp,
+                        )
+                    }
+                    AuthMode.TOTP_CHALLENGE -> {
+                        Text(
+                            text = "Enter the 6-digit code from your authenticator app.",
+                            color = NetflixAuthTokens.TextSecondary,
+                            fontSize = 13.5.sp,
+                            lineHeight = 18.sp,
+                        )
+                    }
+                    else -> {}
+                }
+            }
+
+            Spacer(Modifier.height(24.dp))
+
+            // Interactive Form Content
+            AuthForm(state = state, viewModel = viewModel)
+        }
+    }
+}
+
+/**
+ * The Interactive Form Fields & Netflix Action Button.
+ */
 @Composable
 private fun AuthForm(
     state: AuthUiState,
     viewModel: AuthViewModel,
-    centered: Boolean,
     tvMode: Boolean = false,
     externalIdentifierFocus: FocusRequester? = null,
 ) {
@@ -354,80 +461,16 @@ private fun AuthForm(
     val otpFocus = remember { FocusRequester() }
     val submitFocus = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
+    var rememberMe by remember { mutableStateOf(true) }
 
     LaunchedEffect(state.mode) {
         if (!tvMode) focusManager.safeClearFocus(force = true)
     }
 
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start
-    ) {
-        if (!tvMode) {
-            // Mode Title & Subtitle
-            AnimatedContent(
-                targetState = state.mode,
-                transitionSpec = { fadeIn(tween(250)) togetherWith fadeOut(tween(250)) },
-                label = "auth_title",
-            ) { mode ->
-                Text(
-                    text = when (mode) {
-                        AuthMode.LOGIN -> "Welcome back"
-                        AuthMode.REGISTER -> "Create account"
-                        AuthMode.FORGOT_PASSWORD -> "Forgot password"
-                        AuthMode.RESET_PASSWORD -> "Reset password"
-                        AuthMode.TOTP_CHALLENGE -> "Two-factor authentication"
-                    },
-                    color = Color.White,
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = (-0.4).sp,
-                    textAlign = if (centered) TextAlign.Center else TextAlign.Start,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-
-            Spacer(Modifier.height(4.dp))
-
-            AnimatedContent(
-                targetState = state.mode,
-                transitionSpec = { fadeIn(tween(250)) togetherWith fadeOut(tween(250)) },
-                label = "auth_subtitle",
-            ) { mode ->
-                Text(
-                    text = when (mode) {
-                        AuthMode.LOGIN -> "Sign in to continue watching"
-                        AuthMode.REGISTER -> "Create your Anisurge account"
-                        AuthMode.FORGOT_PASSWORD -> "We'll email a secure reset code to your account"
-                        AuthMode.RESET_PASSWORD -> "Enter the code from your email and set a new password"
-                        AuthMode.TOTP_CHALLENGE -> "Enter the code from your authenticator app"
-                    },
-                    color = LiquidTextMuted,
-                    fontSize = 13.sp,
-                    lineHeight = 18.sp,
-                    textAlign = if (centered) TextAlign.Center else TextAlign.Start,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-
-            // Segmented Switcher for Login / Register
-            if (state.mode == AuthMode.LOGIN || state.mode == AuthMode.REGISTER) {
-                Spacer(Modifier.height(20.dp))
-                LiquidAuthSegmentedSwitch(
-                    currentMode = state.mode,
-                    onSelectMode = { mode ->
-                        focusManager.safeClearFocus()
-                        viewModel.setMode(mode)
-                    }
-                )
-            }
-
-            Spacer(Modifier.height(22.dp))
-        }
-
-        // Register: username
+    Column(modifier = Modifier.fillMaxWidth()) {
+        // Register: Username field
         if (state.mode == AuthMode.REGISTER) {
-            LiquidAuthTextField(
+            NetflixTextField(
                 value = state.displayName,
                 onValueChange = viewModel::onDisplayNameChange,
                 label = "Username",
@@ -436,9 +479,9 @@ private fun AuthForm(
                 keyboardType = KeyboardType.Text,
                 imeAction = ImeAction.Next,
             )
-            Spacer(Modifier.height(15.dp))
+            Spacer(Modifier.height(16.dp))
 
-            LiquidAuthTextField(
+            NetflixTextField(
                 value = state.identifier,
                 onValueChange = viewModel::onIdentifierChange,
                 label = "Email Address",
@@ -448,16 +491,16 @@ private fun AuthForm(
                 imeAction = ImeAction.Next,
                 onImeAction = { passwordFocus.safeRequestFocus() },
             )
-            Spacer(Modifier.height(15.dp))
+            Spacer(Modifier.height(16.dp))
         }
 
-        // Identifier field (email or username) — LOGIN & FORGOT_PASSWORD
+        // Login & Forgot Password: Email / Username field
         if (state.mode == AuthMode.LOGIN || state.mode == AuthMode.FORGOT_PASSWORD) {
-            LiquidAuthTextField(
+            NetflixTextField(
                 value = state.identifier,
                 onValueChange = viewModel::onIdentifierChange,
-                label = if (state.mode == AuthMode.LOGIN) "Email or Username" else "Email Address",
-                placeholder = if (state.mode == AuthMode.LOGIN) "Enter your email or username" else "Enter your email address",
+                label = if (state.mode == AuthMode.LOGIN) "Email or username" else "Email Address",
+                placeholder = if (state.mode == AuthMode.LOGIN) "Email or username" else "Enter your email address",
                 leadingIcon = if (state.mode == AuthMode.LOGIN) Icons.Outlined.Person else Icons.Outlined.Mail,
                 keyboardType = KeyboardType.Email,
                 imeAction = ImeAction.Next,
@@ -471,45 +514,15 @@ private fun AuthForm(
                 } else Modifier,
                 tvMode = tvMode,
             )
-            Spacer(Modifier.height(if (tvMode) 18.dp else 15.dp))
+            Spacer(Modifier.height(16.dp))
         }
 
-        // RESET_PASSWORD / TOTP_CHALLENGE — OTP field
+        // OTP Field for Reset Password / TOTP Challenge
         if (state.mode == AuthMode.RESET_PASSWORD || state.mode == AuthMode.TOTP_CHALLENGE) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(Color.White.copy(alpha = 0.06f))
-                    .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(14.dp))
-                    .padding(14.dp),
-            ) {
-                Column {
-                    Text(
-                        if (state.mode == AuthMode.TOTP_CHALLENGE) "Authenticator Code" else "Verification Code",
-                        color = Color.White,
-                        fontSize = 13.5.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Spacer(Modifier.height(3.dp))
-                    Text(
-                        if (state.mode == AuthMode.TOTP_CHALLENGE) {
-                            "Open your authenticator app for ${state.identifier.ifBlank { "your account" }}."
-                        } else {
-                            "Check ${state.identifier.ifBlank { "your email" }} for a 6-digit reset code."
-                        },
-                        color = LiquidTextMuted,
-                        fontSize = 12.sp,
-                        lineHeight = 17.sp,
-                    )
-                }
-            }
-            Spacer(Modifier.height(15.dp))
-
-            LiquidAuthTextField(
+            NetflixTextField(
                 value = state.otp,
                 onValueChange = viewModel::onOtpChange,
-                label = "Verification Code",
+                label = if (state.mode == AuthMode.TOTP_CHALLENGE) "Authenticator Code" else "Verification Code",
                 placeholder = if (state.mode == AuthMode.TOTP_CHALLENGE) "6-digit code or backup code" else "6-digit email code",
                 leadingIcon = Icons.Outlined.VpnKey,
                 keyboardType = if (state.mode == AuthMode.TOTP_CHALLENGE) KeyboardType.Text else KeyboardType.Number,
@@ -526,16 +539,16 @@ private fun AuthForm(
                 delayMs = 100,
                 requester = otpFocus,
             )
-            Spacer(Modifier.height(15.dp))
+            Spacer(Modifier.height(16.dp))
         }
 
         // Password field
         if (state.mode == AuthMode.LOGIN || state.mode == AuthMode.REGISTER || state.mode == AuthMode.RESET_PASSWORD) {
-            LiquidAuthTextField(
+            NetflixTextField(
                 value = state.password,
                 onValueChange = viewModel::onPasswordChange,
                 label = if (state.mode == AuthMode.RESET_PASSWORD) "New Password" else "Password",
-                placeholder = "Enter your password",
+                placeholder = "Password",
                 leadingIcon = Icons.Outlined.Lock,
                 isPassword = true,
                 keyboardType = KeyboardType.Password,
@@ -555,53 +568,27 @@ private fun AuthForm(
                 } else Modifier,
                 tvMode = tvMode,
             )
-            Spacer(Modifier.height(if (tvMode) 18.dp else 15.dp))
+            Spacer(Modifier.height(16.dp))
         }
 
         // Confirm Password field
         if (state.mode == AuthMode.REGISTER || state.mode == AuthMode.RESET_PASSWORD) {
-            LiquidAuthTextField(
+            NetflixTextField(
                 value = state.confirmPassword,
                 onValueChange = viewModel::onConfirmPasswordChange,
                 label = "Confirm Password",
-                placeholder = if (state.mode == AuthMode.REGISTER) "Confirm your password" else "Confirm your new password",
+                placeholder = "Confirm password",
                 leadingIcon = Icons.Outlined.Lock,
                 isPassword = true,
                 keyboardType = KeyboardType.Password,
                 imeAction = ImeAction.Done,
                 onImeAction = { viewModel.submit() },
             )
-            Spacer(Modifier.height(15.dp))
+            Spacer(Modifier.height(16.dp))
         }
 
-        // Forgot password link
-        if (state.mode == AuthMode.LOGIN) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = "Forgot password?",
-                    color = LiquidAmberLight,
-                    fontSize = 12.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .clickable {
-                            focusManager.safeClearFocus()
-                            viewModel.setMode(AuthMode.FORGOT_PASSWORD)
-                        }
-                        .padding(vertical = 4.dp, horizontal = 2.dp)
-                )
-            }
-            Spacer(Modifier.height(14.dp))
-        }
-
-        Spacer(Modifier.height(if (tvMode) 12.dp else 6.dp))
-
-        // Primary Action Button (Liquid Glow)
-        LiquidAuthButton(
+        // Primary Netflix Red Button
+        NetflixButton(
             text = when (state.mode) {
                 AuthMode.LOGIN -> "Sign In"
                 AuthMode.REGISTER -> "Create Account"
@@ -617,102 +604,155 @@ private fun AuthForm(
         )
 
         if (!tvMode) {
-            Spacer(Modifier.height(16.dp))
-            DomainSwitchRow(state = state, viewModel = viewModel)
-            Spacer(Modifier.height(12.dp))
+            // Netflix Login Options: "OR" separator and TV Code button
+            if (state.mode == AuthMode.LOGIN) {
+                Spacer(Modifier.height(18.dp))
 
-            // Toggle back to sign-in / sign-up
-            if (state.mode != AuthMode.LOGIN && state.mode != AuthMode.REGISTER) {
+                NetflixOrDivider()
+
+                Spacer(Modifier.height(18.dp))
+
+                // Secondary Netflix Grey Capsule Button: Link TV / QR
+                NetflixSecondaryButton(
+                    text = "Link TV / Phone QR",
+                    icon = Icons.Outlined.Tv,
+                    onClick = {
+                        focusManager.safeClearFocus()
+                        viewModel.startTvPairing()
+                    }
+                )
+
+                Spacer(Modifier.height(20.dp))
+
+                // Remember me & Forgot Password Row
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
+                    NetflixCheckbox(
+                        checked = rememberMe,
+                        onCheckedChange = { rememberMe = it },
+                        label = "Remember me"
+                    )
+
                     Text(
-                        text = "Back to sign in",
-                        fontWeight = FontWeight.SemiBold,
+                        text = "Forgot password?",
+                        color = NetflixAuthTokens.TextLink,
                         fontSize = 13.sp,
-                        color = Color.White,
+                        fontWeight = FontWeight.Normal,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
                             .clickable {
                                 focusManager.safeClearFocus()
-                                viewModel.setMode(AuthMode.LOGIN)
+                                viewModel.setMode(AuthMode.FORGOT_PASSWORD)
                             }
-                            .padding(horizontal = 8.dp, vertical = 6.dp)
+                            .padding(vertical = 4.dp)
                     )
                 }
             }
-        }
-    }
-}
 
-/**
- * Liquid OS Segmented Switcher for Login vs Register.
- */
-@Composable
-private fun LiquidAuthSegmentedSwitch(
-    currentMode: AuthMode,
-    onSelectMode: (AuthMode) -> Unit,
-) {
-    val shape = RoundedCornerShape(14.dp)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(Color.White.copy(alpha = 0.06f))
-            .border(0.75.dp, Color.White.copy(alpha = 0.12f), shape)
-            .padding(3.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        listOf(
-            AuthMode.LOGIN to "Sign In",
-            AuthMode.REGISTER to "Sign Up"
-        ).forEach { (mode, label) ->
-            val isSelected = currentMode == mode
-            val itemShape = RoundedCornerShape(11.dp)
+            Spacer(Modifier.height(24.dp))
 
-            val animatedBg by animateColorAsState(
-                targetValue = if (isSelected) Color.White else Color.Transparent,
-                animationSpec = tween(180),
-                label = "seg_bg"
-            )
-            val animatedFg by animateColorAsState(
-                targetValue = if (isSelected) Color.Black else LiquidTextMuted,
-                animationSpec = tween(180),
-                label = "seg_fg"
-            )
-
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(38.dp)
-                    .then(
-                        if (isSelected) {
-                            Modifier.shadow(4.dp, itemShape, ambientColor = Color.Black.copy(0.4f))
-                        } else Modifier
-                    )
-                    .clip(itemShape)
-                    .background(animatedBg)
-                    .clickable { onSelectMode(mode) },
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = label,
-                    color = animatedFg,
-                    fontSize = 13.5.sp,
-                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                )
+            // Mode Switcher: "New to Anisurge? Sign up now."
+            when (state.mode) {
+                AuthMode.LOGIN -> {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Start
+                    ) {
+                        Text(
+                            text = "New to Anisurge? ",
+                            color = NetflixAuthTokens.TextMuted,
+                            fontSize = 14.5.sp,
+                        )
+                        Text(
+                            text = "Sign up now.",
+                            color = NetflixAuthTokens.TextPrimary,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.5.sp,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(4.dp))
+                                .clickable {
+                                    focusManager.safeClearFocus()
+                                    viewModel.setMode(AuthMode.REGISTER)
+                                }
+                                .padding(vertical = 2.dp)
+                        )
+                    }
+                }
+                AuthMode.REGISTER -> {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Start
+                    ) {
+                        Text(
+                            text = "Already have an account? ",
+                            color = NetflixAuthTokens.TextMuted,
+                            fontSize = 14.5.sp,
+                        )
+                        Text(
+                            text = "Sign in now.",
+                            color = NetflixAuthTokens.TextPrimary,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.5.sp,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(4.dp))
+                                .clickable {
+                                    focusManager.safeClearFocus()
+                                    viewModel.setMode(AuthMode.LOGIN)
+                                }
+                                .padding(vertical = 2.dp)
+                        )
+                    }
+                }
+                else -> {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Start
+                    ) {
+                        Text(
+                            text = "Remember your password? ",
+                            color = NetflixAuthTokens.TextMuted,
+                            fontSize = 14.sp,
+                        )
+                        Text(
+                            text = "Sign in now.",
+                            color = NetflixAuthTokens.TextPrimary,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(4.dp))
+                                .clickable {
+                                    focusManager.safeClearFocus()
+                                    viewModel.setMode(AuthMode.LOGIN)
+                                }
+                                .padding(vertical = 2.dp)
+                        )
+                    }
+                }
             }
+
+            Spacer(Modifier.height(18.dp))
+
+            // Google reCAPTCHA Disclaimer (Netflix standard)
+            Text(
+                text = "This page is protected by Google reCAPTCHA to ensure you're not a bot. Learn more.",
+                color = NetflixAuthTokens.TextMuted,
+                fontSize = 12.sp,
+                lineHeight = 16.sp,
+            )
         }
     }
 }
 
 /**
- * High-End Frosted Glass Input Field.
+ * Netflix Characteristic Clean Input Field with dark slate fill & crisp focus highlight.
  */
 @Composable
-private fun LiquidAuthTextField(
+private fun NetflixTextField(
     value: String,
     onValueChange: (String) -> Unit,
     label: String,
@@ -730,19 +770,10 @@ private fun LiquidAuthTextField(
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
     val isHovered by interactionSource.collectIsHoveredAsState()
-    val fieldShape = RoundedCornerShape(if (tvMode) 14.dp else 14.dp)
-    val fieldHeight = if (tvMode) 56.dp else 50.dp
+    val shape = RoundedCornerShape(6.dp)
+    val fieldHeight = if (tvMode) 54.dp else 50.dp
 
     Column {
-        Text(
-            text = label.uppercase(),
-            fontSize = if (tvMode) 13.5.sp else 11.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 0.8.sp,
-            color = if (isFocused) LiquidAmberLight else Color.White.copy(alpha = 0.85f),
-            modifier = Modifier.padding(bottom = 6.dp),
-        )
-
         BasicTextField(
             value = value,
             onValueChange = onValueChange,
@@ -752,7 +783,7 @@ private fun LiquidAuthTextField(
                 .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
                 .then(fieldModifier),
             textStyle = TextStyle(
-                color = Color.White,
+                color = NetflixAuthTokens.TextPrimary,
                 fontSize = if (tvMode) 16.sp else 15.sp,
                 fontWeight = FontWeight.Normal,
             ),
@@ -761,61 +792,32 @@ private fun LiquidAuthTextField(
             keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = imeAction),
             keyboardActions = KeyboardActions(onAny = { onImeAction() }),
             interactionSource = interactionSource,
-            cursorBrush = SolidColor(LiquidAmberPrimary),
+            cursorBrush = SolidColor(Color.White),
             decorationBox = { innerTextField ->
                 Row(
                     modifier = Modifier
                         .fillMaxSize()
-                        .clip(fieldShape)
-                        .background(
-                            if (isFocused) Color(0x88181D2E)
-                            else if (isHovered) Color(0x66181D2E)
-                            else Color(0x44181D2E)
-                        )
+                        .clip(shape)
+                        .background(NetflixAuthTokens.FieldBg)
                         .border(
-                            width = if (isFocused) 1.5.dp else 0.8.dp,
-                            brush = if (isFocused) {
-                                Brush.horizontalGradient(
-                                    listOf(
-                                        LiquidAmberPrimary,
-                                        LiquidAmberLight
-                                    )
-                                )
-                            } else if (isHovered) {
-                                Brush.verticalGradient(
-                                    listOf(
-                                        Color.White.copy(alpha = 0.32f),
-                                        Color.White.copy(alpha = 0.14f),
-                                    )
-                                )
-                            } else {
-                                Brush.verticalGradient(
-                                    listOf(
-                                        Color.White.copy(alpha = 0.16f),
-                                        Color.White.copy(alpha = 0.06f),
-                                    )
-                                )
+                            width = if (isFocused) 1.5.dp else 1.dp,
+                            color = when {
+                                isFocused -> NetflixAuthTokens.FieldBorderFocus
+                                isHovered -> Color.White.copy(alpha = 0.40f)
+                                else -> NetflixAuthTokens.FieldBorder
                             },
-                            shape = fieldShape,
+                            shape = shape,
                         )
                         .padding(horizontal = 14.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (leadingIcon != null) {
-                        Box(
-                            modifier = Modifier
-                                .size(28.dp)
-                                .clip(CircleShape)
-                                .background(if (isFocused) LiquidAmberPrimary.copy(alpha = 0.15f) else Color.White.copy(alpha = 0.05f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = leadingIcon,
-                                contentDescription = null,
-                                tint = if (isFocused) LiquidAmberLight else LiquidTextDim,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
+                        Icon(
+                            imageVector = leadingIcon,
+                            contentDescription = null,
+                            tint = if (isFocused) Color.White else NetflixAuthTokens.TextSecondary,
+                            modifier = Modifier.size(18.dp)
+                        )
                         Spacer(Modifier.width(10.dp))
                     }
 
@@ -823,8 +825,8 @@ private fun LiquidAuthTextField(
                         if (value.isEmpty()) {
                             Text(
                                 text = placeholder,
-                                color = LiquidTextDim,
-                                fontSize = 14.sp,
+                                color = NetflixAuthTokens.TextSecondary,
+                                fontSize = 14.5.sp,
                                 fontWeight = FontWeight.Normal,
                             )
                         }
@@ -835,7 +837,7 @@ private fun LiquidAuthTextField(
                         IconButton(
                             onClick = { showPassword = !showPassword },
                             modifier = Modifier
-                                .size(28.dp)
+                                .size(32.dp)
                                 .then(
                                     if (tvMode) {
                                         Modifier.focusProperties { canFocus = false }
@@ -847,8 +849,8 @@ private fun LiquidAuthTextField(
                             Icon(
                                 imageVector = if (showPassword) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff,
                                 contentDescription = if (showPassword) "Hide password" else "Show password",
-                                tint = if (showPassword) LiquidAmberLight else LiquidTextDim,
-                                modifier = Modifier.size(18.dp)
+                                tint = if (showPassword) Color.White else NetflixAuthTokens.TextSecondary,
+                                modifier = Modifier.size(19.dp)
                             )
                         }
                     }
@@ -859,10 +861,10 @@ private fun LiquidAuthTextField(
 }
 
 /**
- * Liquid Spotlight Action Button.
+ * The Iconic Bold Netflix Red Button (#E50914).
  */
 @Composable
-private fun LiquidAuthButton(
+private fun NetflixButton(
     text: String,
     isLoading: Boolean,
     onClick: () -> Unit,
@@ -873,43 +875,39 @@ private fun LiquidAuthButton(
     val inter = remember { MutableInteractionSource() }
     val hovered by inter.collectIsHoveredAsState()
     val isPressed by inter.collectIsPressedAsState()
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(6.dp)
 
     val scale by animateFloatAsState(
         targetValue = when {
-            isPressed && !isLoading -> 0.94f
-            hovered && !isLoading -> 1.025f
+            isPressed && !isLoading -> 0.97f
+            hovered && !isLoading -> 1.01f
             else -> 1f
         },
-        animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMediumLow),
-        label = "btn_scale"
+        animationSpec = spring(dampingRatio = 0.70f, stiffness = Spring.StiffnessMediumLow),
+        label = "netflix_btn_scale"
+    )
+
+    val bgColor by animateColorAsState(
+        targetValue = when {
+            isLoading -> NetflixAuthTokens.Red.copy(alpha = 0.70f)
+            hovered -> NetflixAuthTokens.RedHover
+            isPressed -> NetflixAuthTokens.RedPressed
+            else -> NetflixAuthTokens.Red
+        },
+        animationSpec = tween(120),
+        label = "netflix_btn_bg"
     )
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(52.dp)
+            .height(48.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
             }
-            .then(
-                if (hovered && !isLoading) {
-                    Modifier.shadow(
-                        elevation = 12.dp,
-                        shape = shape,
-                        ambientColor = Color.White.copy(0.3f),
-                        spotColor = Color.White.copy(0.2f),
-                    )
-                } else Modifier
-            )
             .clip(shape)
-            .background(if (isLoading) Color.White.copy(alpha = 0.65f) else Color.White)
-            .border(
-                1.dp,
-                Color.White.copy(alpha = 0.85f),
-                shape
-            )
+            .background(bgColor)
             .hoverable(inter)
             .tvFocusableClick(
                 enabled = !isLoading,
@@ -926,23 +924,228 @@ private fun LiquidAuthButton(
     ) {
         if (isLoading) {
             CircularProgressIndicator(
-                modifier = Modifier.size(22.dp),
-                color = Color.Black,
-                strokeWidth = 2.dp,
+                modifier = Modifier.size(20.dp),
+                color = Color.White,
+                strokeWidth = 2.5.dp,
             )
         } else {
             Text(
                 text = text,
-                fontSize = 15.5.sp,
+                fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
-                color = Color.Black,
-                letterSpacing = 0.4.sp,
+                color = Color.White,
+                letterSpacing = 0.3.sp,
             )
         }
     }
 }
 
-// ── TV Cloud QR & Password Auth ───────────────────────────────────────────────
+/**
+ * Netflix Secondary Grey Capsule Button (e.g. "Use a Sign-in Code").
+ */
+@Composable
+private fun NetflixSecondaryButton(
+    text: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    onClick: () -> Unit,
+) {
+    val inter = remember { MutableInteractionSource() }
+    val hovered by inter.collectIsHoveredAsState()
+    val isPressed by inter.collectIsPressedAsState()
+    val shape = RoundedCornerShape(6.dp)
+
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) 0.97f else 1f,
+        animationSpec = spring(dampingRatio = 0.70f, stiffness = Spring.StiffnessMediumLow),
+        label = "sec_btn_scale"
+    )
+
+    val bgColor by animateColorAsState(
+        targetValue = if (hovered) Color.White.copy(alpha = 0.20f) else Color.White.copy(alpha = 0.12f),
+        animationSpec = tween(120),
+        label = "sec_btn_bg"
+    )
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(44.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clip(shape)
+            .background(bgColor)
+            .hoverable(inter)
+            .clickable(onClick = onClick),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (icon != null) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(17.dp)
+            )
+            Spacer(Modifier.width(8.dp))
+        }
+
+        Text(
+            text = text,
+            fontSize = 14.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = Color.White,
+        )
+    }
+}
+
+/**
+ * Netflix "OR" Centered Thin Line Divider.
+ */
+@Composable
+private fun NetflixOrDivider() {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .height(1.dp)
+                .background(Color.White.copy(alpha = 0.15f))
+        )
+        Text(
+            text = "OR",
+            color = NetflixAuthTokens.TextMuted,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier.padding(horizontal = 14.dp)
+        )
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .height(1.dp)
+                .background(Color.White.copy(alpha = 0.15f))
+        )
+    }
+}
+
+/**
+ * Custom Netflix Style Checkbox ("Remember me").
+ */
+@Composable
+private fun NetflixCheckbox(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    label: String,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .clip(RoundedCornerShape(4.dp))
+            .clickable { onCheckedChange(!checked) }
+            .padding(vertical = 4.dp, horizontal = 2.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(18.dp)
+                .clip(RoundedCornerShape(3.dp))
+                .background(if (checked) Color.White else Color(0xFF161616))
+                .border(
+                    width = 1.dp,
+                    color = if (checked) Color.White else NetflixAuthTokens.TextMuted,
+                    shape = RoundedCornerShape(3.dp)
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            if (checked) {
+                Icon(
+                    imageVector = Icons.Default.Check,
+                    contentDescription = null,
+                    tint = Color.Black,
+                    modifier = Modifier.size(14.dp)
+                )
+            }
+        }
+
+        Spacer(Modifier.width(9.dp))
+
+        Text(
+            text = label,
+            color = NetflixAuthTokens.TextLink,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Normal,
+        )
+    }
+}
+
+/**
+ * Netflix Web Page Footer with Help, Terms & Server domain status.
+ */
+@Composable
+private fun NetflixPageFooter(
+    state: AuthUiState,
+    onSwitchDomain: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .widthIn(max = 950.dp)
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp),
+        horizontalAlignment = Alignment.Start
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(Color.White.copy(alpha = 0.12f))
+        )
+
+        Spacer(Modifier.height(24.dp))
+
+        Text(
+            text = "Questions? Contact support.",
+            color = NetflixAuthTokens.TextMuted,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Normal
+        )
+
+        Spacer(Modifier.height(16.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(28.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "FAQ",
+                color = NetflixAuthTokens.TextMuted,
+                fontSize = 12.sp,
+            )
+            Text(
+                text = "Privacy",
+                color = NetflixAuthTokens.TextMuted,
+                fontSize = 12.sp,
+            )
+            Text(
+                text = "Terms of Use",
+                color = NetflixAuthTokens.TextMuted,
+                fontSize = 12.sp,
+            )
+            Text(
+                text = if (state.isCustomDomain) "Switch back to Primary" else "Switch to Backup Server",
+                color = NetflixAuthTokens.TextSecondary,
+                fontSize = 12.sp,
+                textDecoration = TextDecoration.Underline,
+                modifier = Modifier.clickable { onSwitchDomain() }
+            )
+        }
+    }
+}
+
+// ── TV Cloud QR & Password Auth Layout (Netflix TV Style) ─────────────────────
+
 @Composable
 private fun TvPasswordAuthLayout(state: AuthUiState, viewModel: AuthViewModel) {
     val focusManager = LocalFocusManager.current
@@ -980,16 +1183,16 @@ private fun TvPasswordAuthLayout(state: AuthUiState, viewModel: AuthViewModel) {
             model = "https://artworks.thetvdb.com/banners/v4/series/424536/posters/64e6a8b95dfad.jpg",
             contentDescription = null,
             contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().blur(8.dp),
         )
         Box(
             Modifier
                 .fillMaxSize()
                 .background(
                     Brush.horizontalGradient(
-                        0f to Color.Black.copy(alpha = 0.88f),
-                        0.5f to Color.Black.copy(alpha = 0.72f),
-                        1f to Color.Black.copy(alpha = 0.55f),
+                        0f to Color.Black.copy(alpha = 0.92f),
+                        0.5f to Color.Black.copy(alpha = 0.80f),
+                        1f to Color.Black.copy(alpha = 0.65f),
                     )
                 )
         )
@@ -998,9 +1201,9 @@ private fun TvPasswordAuthLayout(state: AuthUiState, viewModel: AuthViewModel) {
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
-                        0f to Color.Black.copy(alpha = 0.35f),
+                        0f to Color.Black.copy(alpha = 0.45f),
                         0.55f to Color.Transparent,
-                        1f to Color.Black.copy(alpha = 0.75f),
+                        1f to Color.Black.copy(alpha = 0.85f),
                     )
                 )
         )
@@ -1014,27 +1217,27 @@ private fun TvPasswordAuthLayout(state: AuthUiState, viewModel: AuthViewModel) {
                     top = TvTheme.overscanV,
                     bottom = TvTheme.overscanV,
                 ),
-            horizontalArrangement = Arrangement.spacedBy(40.dp),
+            horizontalArrangement = Arrangement.spacedBy(44.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // Left — branding
+            // Left — Netflix TV Branding & Headline
             Column(
                 modifier = Modifier
                     .weight(1.05f)
                     .fillMaxHeight(),
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(22.dp)) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(56.dp)
-                                .clip(RoundedCornerShape(16.dp))
+                                .size(54.dp)
+                                .clip(RoundedCornerShape(12.dp))
                                 .background(Color.White.copy(alpha = 0.10f))
-                                .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(16.dp))
+                                .border(1.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(12.dp))
                                 .padding(8.dp),
                             contentAlignment = Alignment.Center,
                         ) {
@@ -1047,22 +1250,24 @@ private fun TvPasswordAuthLayout(state: AuthUiState, viewModel: AuthViewModel) {
                         }
                         Image(
                             painter = painterResource(Res.drawable.logo_txt),
-                            contentDescription = "Mizuki",
+                            contentDescription = "Anisurge",
                             modifier = Modifier.height(44.dp).widthIn(max = 280.dp),
                             contentScale = ContentScale.Fit,
                         )
                     }
+
                     Text(
-                        text = "Stream, Discover &\nWatch Together",
+                        text = "Unlimited anime,\nmovies, and more.",
                         color = Color.White,
-                        fontSize = 38.sp,
+                        fontSize = 40.sp,
                         fontWeight = FontWeight.Bold,
-                        lineHeight = 44.sp,
+                        lineHeight = 46.sp,
                         letterSpacing = (-1).sp,
                     )
+
                     Text(
-                        text = "Sign in with your phone — scan the QR or enter the code. Works on any network.",
-                        color = Color.White.copy(alpha = 0.7f),
+                        text = "Sign in with your phone in seconds — scan the QR or enter the code. Works seamlessly across all your devices.",
+                        color = Color.White.copy(alpha = 0.72f),
                         fontSize = 16.sp,
                         lineHeight = 24.sp,
                         modifier = Modifier.widthIn(max = 440.dp),
@@ -1076,35 +1281,35 @@ private fun TvPasswordAuthLayout(state: AuthUiState, viewModel: AuthViewModel) {
                 )
             }
 
-            // Right — glass sign-in card
+            // Right — Netflix TV Sign-In Card
             Column(
                 modifier = Modifier
                     .weight(0.95f)
                     .widthIn(max = 480.dp)
                     .fillMaxHeight()
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(Color.White.copy(alpha = 0.08f))
-                    .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(24.dp))
-                    .padding(horizontal = 36.dp, vertical = 32.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(NetflixAuthTokens.CardBg)
+                    .border(1.dp, NetflixAuthTokens.CardBorder, RoundedCornerShape(12.dp))
+                    .padding(horizontal = 40.dp, vertical = 36.dp)
                     .verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.Start,
             ) {
                 Text(
-                    if (state.tvUsePasswordLogin) "Sign in" else "Link this TV",
+                    if (state.tvUsePasswordLogin) "Sign In" else "Link This TV",
                     color = Color.White,
-                    fontSize = 30.sp,
+                    fontSize = 32.sp,
                     fontWeight = FontWeight.Bold,
-                    letterSpacing = (-0.4).sp,
+                    letterSpacing = (-0.5).sp,
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
                     if (state.tvUsePasswordLogin) {
-                        "Welcome back to Anisurge"
+                        "Enter your credentials to continue"
                     } else {
                         "Open Anisurge on your phone → Settings → Sessions → Link TV"
                     },
-                    color = Color.White.copy(alpha = 0.55f),
-                    fontSize = 15.sp,
+                    color = NetflixAuthTokens.TextSecondary,
+                    fontSize = 14.5.sp,
                 )
                 Spacer(Modifier.height(24.dp))
 
@@ -1112,7 +1317,6 @@ private fun TvPasswordAuthLayout(state: AuthUiState, viewModel: AuthViewModel) {
                     AuthForm(
                         state = state,
                         viewModel = viewModel,
-                        centered = false,
                         tvMode = true,
                         externalIdentifierFocus = identifierFocus,
                     )
@@ -1153,7 +1357,7 @@ private fun TvCloudQrPanel(
     ) {
         if (payload.isNullOrBlank()) {
             CircularProgressIndicator(
-                color = Color.White,
+                color = NetflixAuthTokens.Red,
                 strokeWidth = 3.dp,
                 modifier = Modifier.size(40.dp),
             )
@@ -1167,7 +1371,7 @@ private fun TvCloudQrPanel(
             Box(
                 modifier = Modifier
                     .size(220.dp)
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(12.dp))
                     .background(Color.White)
                     .padding(12.dp),
                 contentAlignment = Alignment.Center,
@@ -1180,7 +1384,7 @@ private fun TvCloudQrPanel(
             Spacer(Modifier.height(18.dp))
             Text(
                 "Or enter this code on your phone",
-                color = Color.White.copy(alpha = 0.5f),
+                color = NetflixAuthTokens.TextSecondary,
                 fontSize = 13.sp,
             )
             Spacer(Modifier.height(8.dp))
@@ -1222,44 +1426,6 @@ private fun TvCloudQrPanel(
                 modifier = Modifier
                     .tvFocusableClick(onClick = onPassword)
                     .padding(vertical = 10.dp, horizontal = 4.dp),
-            )
-        }
-    }
-}
-
-@Composable
-private fun DomainSwitchRow(state: AuthUiState, viewModel: AuthViewModel) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (state.isCustomDomain) {
-            Text(
-                "Server: ${state.customDomainLabel.removePrefix("https://")}",
-                color = Color.White.copy(alpha = 0.6f),
-                fontSize = 11.5.sp,
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = "Switch back",
-                fontSize = 11.5.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = LiquidAmberLight,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(6.dp))
-                    .clickable { viewModel.switchDomain() }
-                    .padding(horizontal = 6.dp, vertical = 2.dp)
-            )
-        } else {
-            Text(
-                text = "Switch to backup domain",
-                fontSize = 12.sp,
-                color = Color.White.copy(alpha = 0.60f),
-                modifier = Modifier
-                    .clip(RoundedCornerShape(6.dp))
-                    .clickable { viewModel.switchDomain() }
-                    .padding(horizontal = 6.dp, vertical = 2.dp)
             )
         }
     }
