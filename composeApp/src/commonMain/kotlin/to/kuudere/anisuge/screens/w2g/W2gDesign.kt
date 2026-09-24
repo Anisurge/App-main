@@ -1,10 +1,12 @@
 package com.r3ap3redit.anisurgex.screens.w2g
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -23,6 +25,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -30,6 +33,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -94,12 +98,18 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import com.r3ap3redit.anisurgex.platform.isDesktopPlatform
 import com.r3ap3redit.anisurgex.screens.settings.DockFrostBorderBrush
 import com.r3ap3redit.anisurgex.screens.settings.DockFrostCardBrush
@@ -121,33 +131,113 @@ import com.r3ap3redit.anisurgex.ui.ProfileAvatar
  *    13sp body, 12sp captions, 11sp meta
  */
 
-// ── Theme-driven colour roles ─────────────────────────────────────────────────────
-internal val W2Text: Color get() = AppColors.text
-internal val W2Muted: Color get() = AppColors.textMuted
-internal val W2Dim: Color get() = AppColors.textDim
-internal val W2Accent: Color get() = AppColors.accent
-internal val W2OnAccent: Color get() = AppColors.onAccent
-internal val W2Border: Color get() = AppColors.border
-internal val W2Surface: Color get() = AppColors.surface
-internal val W2SurfaceHi: Color get() = AppColors.surfaceVariant
-internal val W2Error: Color get() = AppColors.error
+/*
+ * ── Liquid Frosted Obsidian tokens ────────────────────────────────────────────────
+ *
+ * Ported 1:1 from `mizuki-w2g-design/styles.css` `:root`. These are intentionally
+ * literal rather than AppColors-derived: the spec mandates a fixed OLED-black glass
+ * palette with amber/emerald/cyan accents and "zero generic purple", so the surface
+ * must not drift with the user's theme.
+ */
 
-/** Glass fills, matching the app's `Color.White.copy(alpha = …)` chrome idiom. */
-internal val W2Glass: Color get() = if (AppColors.isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.05f)
-internal val W2GlassStrong: Color get() = if (AppColors.isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.09f)
-internal val W2GlassBorder: Color get() = if (AppColors.isDark) Color.White.copy(alpha = 0.16f) else AppColors.border
-internal val W2OnGlass: Color get() = AppColors.text
+// Core surfaces
+internal val W2Oled = Color(0xFF000000)                 // --bg-oled
+internal val W2SurfaceDim = Color(0xD90B0C10)           // --bg-surface-dim    .85
+internal val W2SurfaceCard = Color(0xB812141A)          // --bg-surface-card   .72
 
-/** Semantic status colours stay literal — same convention as PlaybackStatusPill / Badges. */
-internal val W2Live = Color(0xFF22C55E)
-internal val W2Host = Color(0xFFF97316)
+// Glass fills
+internal val W2GlassBase = Color(0x0FFFFFFF)            // .06
+internal val W2GlassCard = Color(0x14FFFFFF)            // .08
+internal val W2GlassElevated = Color(0x1FFFFFFF)        // .12
+internal val W2GlassHover = Color(0x24FFFFFF)           // .14
+internal val W2GlassActive = Color(0x38F59E0B)          // amber .22
+
+// Specular optics
+internal val W2BorderSubtle = Color(0x14FFFFFF)         // .08
+internal val W2BorderRegular = Color(0x21FFFFFF)        // .13
+internal val W2BorderHighlight = Color(0x3DFFFFFF)      // .24
+internal val W2BorderAmber = Color(0x73F59E0B)          // .45
+internal val W2BorderEmerald = Color(0x7310B981)        // .45
+internal val W2InnerHighlight = Color(0x29FFFFFF)       // inset 0 1px 0 rgba(255,255,255,.16)
+
+// Accents — amber primary/host, emerald live, cyan sync, crimson danger
+internal val W2Amber = Color(0xFFF59E0B)
+internal val W2AmberLight = Color(0xFFFBBF24)
+internal val W2AmberGlass = Color(0x29F59E0B)
+internal val W2Emerald = Color(0xFF10B981)
+internal val W2EmeraldLight = Color(0xFF34D399)
+internal val W2EmeraldGlass = Color(0x2910B981)
+internal val W2Cyan = Color(0xFF06B6D4)
+internal val W2CyanLight = Color(0xFF22D3EE)
+internal val W2Crimson = Color(0xFFEF4444)
+
+// Typography
+internal val W2Text = Color(0xFFFFFFFF)                 // --text-primary
+internal val W2Muted = Color(0xFF94A3B8)                // --text-secondary
+internal val W2Dim = Color(0xFF64748B)                  // --text-muted
+internal val W2Disabled = Color(0xFF475569)             // --text-disabled
+internal val W2OnBright = Color(0xFF09090B)             // --text-on-bright
+
+// Semantic aliases used across the feature
+internal val W2Accent = W2Amber
+internal val W2OnAccent = W2OnBright
+internal val W2Border = W2BorderRegular
+internal val W2Surface = W2SurfaceCard
+internal val W2SurfaceHi = W2GlassElevated
+internal val W2Error = W2Crimson
+internal val W2Glass = W2GlassCard
+internal val W2GlassStrong = W2GlassHover
+internal val W2GlassBorder = W2BorderRegular
+internal val W2OnGlass = W2Text
+internal val W2Live = W2Emerald
+internal val W2Host = W2Amber
+internal val W2Sync = W2Cyan
+internal val W2Cinema = W2Oled
+internal val W2Tile = W2SurfaceCard
 
 // ── Shapes & metrics ──────────────────────────────────────────────────────────────
-internal val W2CardShape = RoundedCornerShape(18.dp)
-internal val W2FieldShape = RoundedCornerShape(10.dp)
+internal val W2RadiusSm = RoundedCornerShape(8.dp)
+internal val W2RadiusMd = RoundedCornerShape(12.dp)
+internal val W2RadiusLg = RoundedCornerShape(16.dp)
+internal val W2RadiusXl = RoundedCornerShape(20.dp)
+internal val W2Radius2Xl = RoundedCornerShape(26.dp)
+
+internal val W2CardShape = W2RadiusLg
+internal val W2FieldShape = W2RadiusMd
 internal val W2PillShape = RoundedCornerShape(999.dp)
-internal val W2BadgeShape = RoundedCornerShape(8.dp)
+internal val W2BadgeShape = W2RadiusSm
+internal val W2TouchTarget = 44.dp
 internal val W2ContentMax = 740.dp
+
+/**
+ * Liquid glass surface: frosted obsidian fill plus a specular rim.
+ *
+ * Compose has no inset box-shadow, so the spec's
+ * `1px solid rgba(255,255,255,.13)` + `inset 0 1px 0 rgba(255,255,255,.16)`
+ * is approximated with a vertical gradient border — bright at the top edge,
+ * falling away toward the bottom, which reads as the same refraction highlight.
+ */
+@Composable
+internal fun Modifier.w2gGlass(
+    shape: RoundedCornerShape = W2CardShape,
+    fill: Color = W2SurfaceCard,
+    tint: Color? = null,
+): Modifier = this
+    .clip(shape)
+    .background(fill)
+    .border(
+        BorderStroke(
+            1.dp,
+            Brush.verticalGradient(
+                listOf(
+                    tint?.copy(alpha = 0.45f) ?: W2InnerHighlight,
+                    tint?.copy(alpha = 0.18f) ?: W2BorderRegular,
+                    W2BorderSubtle,
+                ),
+            ),
+        ),
+        shape,
+    )
 
 /** Dock Frost glass card — the app's standard grouped container. */
 @Composable
@@ -161,14 +251,12 @@ internal fun W2gCard(
         modifier = modifier
             .fillMaxWidth()
             .shadow(
-                elevation = 12.dp,
+                elevation = 10.dp,
                 shape = shape,
-                ambientColor = Color.Black.copy(alpha = 0.50f),
-                spotColor = Color.Black.copy(alpha = 0.75f),
+                ambientColor = Color.Black.copy(alpha = 0.60f),
+                spotColor = Color.Black.copy(alpha = 0.60f),
             )
-            .clip(shape)
-            .background(DockFrostCardBrush)
-            .border(1.dp, DockFrostBorderBrush, shape)
+            .w2gGlass(shape)
             .padding(padding),
         content = content,
     )
@@ -1042,390 +1130,12 @@ internal fun W2gDisconnectedBanner(
     }
 }
 
-/*
- * ── Netflix-style browse vocabulary ───────────────────────────────────────────────
- *
- * Flat near-black surfaces instead of gradient glass, a cinematic billboard, and
- * horizontal shelves of 16:9 tiles. Colours still resolve through AppColors so the
- * Red palette reads as literal Netflix while Ocean/Purple/Light stay coherent.
- */
-
-/** Flat cinema backdrop — Netflix uses a single dark value, not a gradient. */
-internal val W2Cinema: Color
-    get() = if (AppColors.isDark) Color(0xFF0E0E10) else AppColors.background
-
-/** Slightly raised tile/rail fill. */
-internal val W2Tile: Color
-    get() = if (AppColors.isDark) Color(0xFF1B1B1F) else AppColors.surfaceVariant
-
-/** Shelf heading: 19sp bold, tight tracking, optional trailing affordance. */
-@Composable
-internal fun W2gShelfHeader(
-    title: String,
-    modifier: Modifier = Modifier,
-    count: Int? = null,
-) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(top = 18.dp, bottom = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        // Accent spine, same motif as the home shelves
-        Box(
-            Modifier
-                .width(3.5.dp)
-                .height(16.dp)
-                .clip(RoundedCornerShape(2.dp))
-                .background(W2Accent),
-        )
-        Spacer(Modifier.width(9.dp))
-        Text(
-            title,
-            color = W2Text,
-            fontSize = if (isDesktopPlatform) 18.sp else 17.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = (-0.3).sp,
-        )
-        if (count != null) {
-            Spacer(Modifier.width(8.dp))
-            Text(
-                "$count",
-                color = W2Dim,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
-            )
-        }
-    }
-}
-
-/**
- * Cinematic billboard for the headline room.
- * Poster art bled edge to edge, scrimmed left and bottom so type stays legible.
- */
-@Composable
-internal fun W2gBillboard(
-    roomName: String,
-    posterUrl: String?,
-    nowPlaying: String?,
-    hostName: String?,
-    watching: Int,
-    isPrivate: Boolean,
-    onJoin: () -> Unit,
-    onCopyCode: () -> Unit,
-    codeCopied: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    val tall = isDesktopPlatform
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(if (tall) 340.dp else 268.dp),
-    ) {
-        if (!posterUrl.isNullOrBlank()) {
-            AsyncImage(
-                model = posterUrl,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
-        } else {
-            Box(Modifier.fillMaxSize().background(W2Tile))
-        }
-
-        // Left scrim carries the copy, bottom scrim blends into the shelves.
-        Box(
-            Modifier
-                .matchParentSize()
-                .background(
-                    Brush.horizontalGradient(
-                        0f to W2Cinema.copy(alpha = 0.96f),
-                        0.45f to W2Cinema.copy(alpha = 0.72f),
-                        1f to Color.Transparent,
-                    ),
-                ),
-        )
-        Box(
-            Modifier
-                .matchParentSize()
-                .background(
-                    Brush.verticalGradient(
-                        0f to Color.Transparent,
-                        0.55f to W2Cinema.copy(alpha = 0.35f),
-                        1f to W2Cinema,
-                    ),
-                ),
-        )
-
-        Column(
-            Modifier
-                .align(Alignment.BottomStart)
-                .padding(start = if (tall) 40.dp else 18.dp, end = 18.dp, bottom = 22.dp)
-                .widthIn(max = 520.dp),
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                W2gStatusPill("LIVE NOW", W2Live, pulse = true)
-                if (isPrivate) {
-                    Icon(
-                        W2gIcons.Lock,
-                        "Private",
-                        tint = W2Muted,
-                        modifier = Modifier.size(13.dp),
-                    )
-                }
-            }
-            Spacer(Modifier.height(10.dp))
-            Text(
-                roomName,
-                color = Color.White,
-                fontSize = if (tall) 38.sp else 27.sp,
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = (-1).sp,
-                lineHeight = if (tall) 40.sp else 29.sp,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                buildString {
-                    append("$watching watching")
-                    hostName?.takeIf { it.isNotBlank() }?.let { append("  ·  hosted by $it") }
-                },
-                color = Color.White.copy(alpha = 0.72f),
-                fontSize = 12.5.sp,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (!nowPlaying.isNullOrBlank()) {
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    nowPlaying,
-                    color = Color.White.copy(alpha = 0.90f),
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-
-            Spacer(Modifier.height(18.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                // Netflix's solid play button
-                Row(
-                    modifier = Modifier
-                        .height(44.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(Color.White)
-                        .clickable(onClick = onJoin)
-                        .padding(horizontal = 22.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(7.dp),
-                ) {
-                    Icon(
-                        W2gIcons.Play,
-                        null,
-                        tint = Color.Black,
-                        modifier = Modifier.size(22.dp),
-                    )
-                    Text(
-                        "Join",
-                        color = Color.Black,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
-                Row(
-                    modifier = Modifier
-                        .height(44.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(Color.White.copy(alpha = if (codeCopied) 0.34f else 0.22f))
-                        .clickable(onClick = onCopyCode)
-                        .padding(horizontal = 18.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(7.dp),
-                ) {
-                    Icon(
-                        if (codeCopied) W2gIcons.Check else W2gIcons.Copy,
-                        null,
-                        tint = Color.White,
-                        modifier = Modifier.size(17.dp),
-                    )
-                    Text(
-                        if (codeCopied) "Copied" else "Code",
-                        color = Color.White,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
-            }
-        }
-    }
-}
-
-/**
- * 16:9 shelf tile. Landscape like a Netflix card rather than a vertical poster,
- * with the signature hover lift.
- */
-@Composable
-internal fun W2gRoomTile(
-    roomName: String,
-    posterUrl: String?,
-    nowPlaying: String?,
-    hostName: String?,
-    watching: Int,
-    isPrivate: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val interaction = remember { MutableInteractionSource() }
-    val hovered by interaction.collectIsHoveredAsState()
-    val pressed by interaction.collectIsPressedAsState()
-    val lifted = hovered || pressed
-    val scale by animateFloatAsState(
-        targetValue = if (lifted) 1.05f else 1f,
-        animationSpec = tween(180),
-        label = "tileScale",
-    )
-    val tileWidth = if (isDesktopPlatform) 236.dp else 196.dp
-
-    Column(
-        modifier = modifier
-            .width(tileWidth)
-            .graphicsLayer { scaleX = scale; scaleY = scale }
-            .hoverable(interaction)
-            .clickable(interaction, null, onClick = onClick),
-    ) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(tileWidth * 9f / 16f)
-                .clip(RoundedCornerShape(6.dp))
-                .background(W2Tile),
-        ) {
-            if (!posterUrl.isNullOrBlank()) {
-                AsyncImage(
-                    model = posterUrl,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            } else {
-                Icon(
-                    W2gIcons.Tv,
-                    null,
-                    tint = W2Dim,
-                    modifier = Modifier.align(Alignment.Center).size(26.dp),
-                )
-            }
-
-            Box(
-                Modifier
-                    .matchParentSize()
-                    .background(
-                        Brush.verticalGradient(
-                            0.45f to Color.Transparent,
-                            1f to Color.Black.copy(alpha = 0.78f),
-                        ),
-                    ),
-            )
-
-            Row(
-                modifier = Modifier.align(Alignment.TopStart).padding(7.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Box(Modifier.size(5.dp).clip(CircleShape).background(W2Live))
-                Text(
-                    "LIVE",
-                    color = Color.White,
-                    fontSize = 8.5.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = 0.5.sp,
-                )
-            }
-
-            if (isPrivate) {
-                Icon(
-                    W2gIcons.Lock,
-                    "Private",
-                    tint = Color.White.copy(alpha = 0.8f),
-                    modifier = Modifier.align(Alignment.TopEnd).padding(7.dp).size(11.dp),
-                )
-            }
-
-            // Play affordance appears on hover, Netflix-style
-            if (lifted) {
-                Box(
-                    Modifier
-                        .align(Alignment.BottomStart)
-                        .padding(8.dp)
-                        .size(28.dp)
-                        .clip(CircleShape)
-                        .background(Color.White),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        W2gIcons.Play,
-                        null,
-                        tint = Color.Black,
-                        modifier = Modifier.size(17.dp),
-                    )
-                }
-            }
-
-            Row(
-                modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(3.dp),
-            ) {
-                Icon(
-                    W2gIcons.Group,
-                    null,
-                    tint = Color.White.copy(alpha = 0.85f),
-                    modifier = Modifier.size(11.dp),
-                )
-                Text(
-                    "$watching",
-                    color = Color.White,
-                    fontSize = 10.5.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
-        }
-
-        Spacer(Modifier.height(7.dp))
-        Text(
-            roomName,
-            color = if (lifted) Color.White else W2Text.copy(alpha = 0.92f),
-            fontSize = 13.sp,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Spacer(Modifier.height(2.dp))
-        Text(
-            nowPlaying?.takeIf { it.isNotBlank() }
-                ?: hostName?.takeIf { it.isNotBlank() }?.let { "waiting · $it" }
-                ?: "waiting for the host",
-            color = W2Dim,
-            fontSize = 11.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
 /**
  * iOS-flavoured icon set for every W2G surface.
  *
- * Material's **Rounded** theme is the closest match to SF Symbols — soft terminals,
- * geometric bowls, even optical weight — so cards, chips and tiles pull from here
- * instead of mixing Filled and Outlined glyphs (which is what made the rail look
- * like three different icon languages). Swap the theme in one place to restyle all.
+ * Material's **Rounded** theme is the closest match to SF Symbols, so cards, chips
+ * and tiles pull from here rather than mixing Filled and Outlined glyphs. Swap the
+ * theme in one place to restyle the whole feature.
  */
 internal object W2gIcons {
     val Back = Icons.AutoMirrored.Rounded.ArrowBack
@@ -1543,6 +1253,510 @@ internal fun W2gEpisodeGrid(
                         color = if (isSelected) W2OnAccent else W2Text,
                         fontSize = 13.sp,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/*
+ * ── Lobby room card (SPECIFICATION.md §1) ─────────────────────────────────────────
+ *
+ * Anatomy required by the spec:
+ *   16:9 banner + bottom vignette · live badge with pulsing dot and episode ·
+ *   locked badge · host avatar ring + crown + username · member count pill ·
+ *   metadata pills (quality / audio / sync mode) · Play or Unlock CTA.
+ */
+
+/** Small frosted metadata pill used along the bottom of a room card. */
+@Composable
+internal fun W2gSpecPill(
+    text: String,
+    modifier: Modifier = Modifier,
+    tint: Color? = null,
+    icon: ImageVector? = null,
+) {
+    Row(
+        modifier = modifier
+            .clip(W2PillShape)
+            .background(if (tint != null) tint.copy(alpha = 0.16f) else W2GlassBase)
+            .border(1.dp, tint?.copy(alpha = 0.45f) ?: W2BorderSubtle, W2PillShape)
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        if (icon != null) {
+            Icon(icon, null, tint = tint ?: W2Dim, modifier = Modifier.size(11.dp))
+        }
+        Text(
+            text,
+            color = tint ?: W2Muted,
+            fontSize = 10.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 0.2.sp,
+            maxLines = 1,
+        )
+    }
+}
+
+/** Live badge: pulsing emerald dot plus the current episode. */
+@Composable
+internal fun W2gLiveBadge(
+    episodeLabel: String?,
+    modifier: Modifier = Modifier,
+) {
+    val transition = rememberInfiniteTransition(label = "liveDot")
+    val dot by transition.animateFloat(
+        initialValue = 0.35f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(1400, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "liveDotAlpha",
+    )
+    Row(
+        modifier = modifier
+            .clip(W2PillShape)
+            .background(Color.Black.copy(alpha = 0.55f))
+            .border(1.dp, W2BorderEmerald, W2PillShape)
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        Box(Modifier.size(6.dp).clip(CircleShape).background(W2Emerald.copy(alpha = dot)))
+        Text(
+            buildString {
+                append("LIVE")
+                if (!episodeLabel.isNullOrBlank()) append(" • $episodeLabel")
+            },
+            color = W2EmeraldLight,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.ExtraBold,
+            letterSpacing = 0.4.sp,
+            maxLines = 1,
+        )
+    }
+}
+
+/** Host identity: avatar with amber ring and a crown. */
+@Composable
+internal fun W2gHostChip(
+    hostName: String?,
+    avatarUrl: String?,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
+    ) {
+        Box(
+            Modifier
+                .size(26.dp)
+                .clip(CircleShape)
+                .border(1.5.dp, W2Amber, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            ProfileAvatar(
+                url = avatarUrl,
+                avatarSize = 22.dp,
+                contentDescription = hostName,
+                showBundledTestFrame = false,
+                playVideo = false,
+                animateFrames = false,
+            )
+        }
+        Text("♛", color = W2AmberLight, fontSize = 11.sp)
+        Text(
+            hostName?.takeIf { it.isNotBlank() } ?: "Host",
+            color = W2AmberLight,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.widthIn(max = 130.dp),
+        )
+    }
+}
+
+/**
+ * Full lobby room card. Banner on top, identity and metadata below, CTA on the
+ * right — "Play" for open rooms, "Unlock" when a passcode is set.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun W2gLobbyRoomCard(
+    roomName: String,
+    posterUrl: String?,
+    animeTitle: String?,
+    episodeLabel: String?,
+    hostName: String?,
+    hostAvatarUrl: String?,
+    watching: Int,
+    isPrivate: Boolean,
+    quality: String?,
+    audio: String?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    val pressed by interaction.collectIsPressedAsState()
+    val lifted = hovered || pressed
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .shadow(
+                elevation = if (lifted) 22.dp else 12.dp,
+                shape = W2RadiusXl,
+                ambientColor = Color.Black.copy(alpha = 0.60f),
+                spotColor = Color.Black.copy(alpha = 0.72f),
+            )
+            .w2gGlass(W2RadiusXl, tint = if (lifted) W2Amber else null)
+            .hoverable(interaction)
+            .clickable(interaction, null, onClick = onClick),
+    ) {
+        // ── 16:9 banner with bottom vignette ─────────────────────────────────────
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .aspectRatio(16f / 9f)
+                .background(W2SurfaceDim),
+        ) {
+            if (!posterUrl.isNullOrBlank()) {
+                AsyncImage(
+                    model = posterUrl,
+                    contentDescription = animeTitle,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                Icon(
+                    W2gIcons.Tv,
+                    null,
+                    tint = W2Dim,
+                    modifier = Modifier.align(Alignment.Center).size(34.dp),
+                )
+            }
+
+            // Vignette fade into the card body
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .background(
+                        Brush.verticalGradient(
+                            0.35f to Color.Transparent,
+                            1f to Color(0xF212141A),
+                        ),
+                    ),
+            )
+
+            W2gLiveBadge(
+                episodeLabel = episodeLabel,
+                modifier = Modifier.align(Alignment.TopStart).padding(10.dp),
+            )
+
+            if (isPrivate) {
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(10.dp)
+                        .clip(W2PillShape)
+                        .background(Color.Black.copy(alpha = 0.55f))
+                        .border(1.dp, W2BorderAmber, W2PillShape)
+                        .padding(horizontal = 7.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Icon(W2gIcons.Lock, "Passcode", tint = W2AmberLight, modifier = Modifier.size(10.dp))
+                    Text(
+                        "LOCKED",
+                        color = W2AmberLight,
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 0.4.sp,
+                    )
+                }
+            }
+
+            // Anime title sits over the vignette
+            if (!animeTitle.isNullOrBlank()) {
+                Text(
+                    animeTitle,
+                    color = Color.White,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-0.2).sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(start = 14.dp, end = 14.dp, bottom = 10.dp),
+                )
+            }
+        }
+
+        // ── Body ─────────────────────────────────────────────────────────────────
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        roomName,
+                        color = W2Text,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = (-0.2).sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    W2gHostChip(hostName = hostName, avatarUrl = hostAvatarUrl)
+                }
+
+                Spacer(Modifier.width(12.dp))
+
+                // Play / Unlock CTA
+                Row(
+                    modifier = Modifier
+                        .heightIn(min = 40.dp)
+                        .clip(W2PillShape)
+                        .background(if (lifted) W2Amber else W2AmberGlass)
+                        .border(1.dp, W2BorderAmber, W2PillShape)
+                        .padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(
+                        if (isPrivate) W2gIcons.Lock else W2gIcons.Play,
+                        null,
+                        tint = if (lifted) W2OnBright else W2AmberLight,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Text(
+                        if (isPrivate) "Unlock" else "Play",
+                        color = if (lifted) W2OnBright else W2AmberLight,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+
+            // Metadata pills: watchers, quality, audio, sync mode
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                W2gSpecPill(
+                    text = "$watching Watching",
+                    tint = W2Emerald,
+                    icon = W2gIcons.Group,
+                )
+                quality?.takeIf { it.isNotBlank() }?.let { W2gSpecPill(it.uppercase()) }
+                audio?.takeIf { it.isNotBlank() }?.let {
+                    W2gSpecPill(if (it.equals("dub", true)) "ENG Dub" else "JPN Sub")
+                }
+                W2gSpecPill(text = "Strict Host", tint = W2Cyan)
+            }
+        }
+    }
+}
+
+/** Monospace invite-code entry used by the lobby capsule and the passcode dialog. */
+@Composable
+internal fun W2gCodeInput(
+    value: String,
+    onValueChange: (String) -> Unit,
+    onGo: () -> Unit,
+    modifier: Modifier = Modifier,
+    placeholder: String = "ENTER 6-DIGIT ROOM CODE",
+) {
+    BasicTextField(
+        value = value,
+        onValueChange = onValueChange,
+        singleLine = true,
+        textStyle = TextStyle(
+            color = W2Text,
+            fontSize = 14.sp,
+            fontFamily = FontFamily.Monospace,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 2.sp,
+        ),
+        cursorBrush = SolidColor(W2Amber),
+        keyboardOptions = KeyboardOptions(
+            capitalization = KeyboardCapitalization.Characters,
+            imeAction = ImeAction.Go,
+        ),
+        keyboardActions = KeyboardActions(onGo = { onGo() }),
+        modifier = modifier.fillMaxWidth(),
+        decorationBox = { inner ->
+            if (value.isEmpty()) {
+                Text(
+                    placeholder,
+                    color = W2Dim,
+                    fontSize = 11.5.sp,
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 1.sp,
+                )
+            }
+            inner()
+        },
+    )
+}
+
+/**
+ * Passcode dialog — 24dp obsidian, with the spec's shake-error animation.
+ * The shake re-fires whenever a new error arrives, so repeated wrong attempts
+ * each get feedback rather than only the first.
+ */
+@Composable
+internal fun W2gPasscodeDialog(
+    roomName: String,
+    password: String,
+    onPasswordChange: (String) -> Unit,
+    error: String?,
+    isJoining: Boolean,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var shakeKey by remember { mutableStateOf(0) }
+    LaunchedEffect(error) { if (error != null) shakeKey++ }
+    val shake = remember { Animatable(0f) }
+    LaunchedEffect(shakeKey) {
+        if (shakeKey > 0) {
+            shake.snapTo(0f)
+            shake.animateTo(
+                targetValue = 0f,
+                animationSpec = keyframes {
+                    durationMillis = 420
+                    0f at 0
+                    -12f at 60
+                    10f at 120
+                    -8f at 190
+                    6f at 260
+                    -3f at 330
+                    0f at 420
+                },
+            )
+        }
+    }
+
+    Dialog(onDismissRequest = { if (!isJoining) onDismiss() }) {
+        Column(
+            modifier = Modifier
+                .offset(x = shake.value.dp)
+                .widthIn(max = 380.dp)
+                .fillMaxWidth()
+                .w2gGlass(RoundedCornerShape(24.dp), fill = W2SurfaceDim)
+                .padding(22.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(
+                Modifier
+                    .size(56.dp)
+                    .clip(CircleShape)
+                    .background(W2AmberGlass)
+                    .border(1.dp, W2BorderAmber, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(W2gIcons.Lock, null, tint = W2AmberLight, modifier = Modifier.size(24.dp))
+            }
+            Spacer(Modifier.height(16.dp))
+            Text(
+                "Enter Passcode",
+                color = W2Text,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = (-0.4).sp,
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "\"$roomName\" is locked.",
+                color = W2Muted,
+                fontSize = 13.sp,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(18.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp)
+                    .w2gGlass(
+                        W2PillShape,
+                        fill = W2GlassBase,
+                        tint = if (error != null) W2Crimson else null,
+                    )
+                    .padding(horizontal = 18.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                BasicTextField(
+                    value = password,
+                    onValueChange = onPasswordChange,
+                    singleLine = true,
+                    textStyle = TextStyle(
+                        color = W2Text,
+                        fontSize = 15.sp,
+                        textAlign = TextAlign.Center,
+                        letterSpacing = 4.sp,
+                    ),
+                    cursorBrush = SolidColor(W2Amber),
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Password,
+                        imeAction = ImeAction.Done,
+                    ),
+                    keyboardActions = KeyboardActions(onDone = { onConfirm() }),
+                    modifier = Modifier.fillMaxWidth(),
+                    decorationBox = { inner ->
+                        if (password.isEmpty()) {
+                            Text(
+                                "••••••",
+                                color = W2Dim,
+                                fontSize = 15.sp,
+                                letterSpacing = 4.sp,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                        inner()
+                    },
+                )
+            }
+            if (error != null) {
+                Spacer(Modifier.height(10.dp))
+                Text(error, color = W2Crimson, fontSize = 12.5.sp, textAlign = TextAlign.Center)
+            }
+            Spacer(Modifier.height(20.dp))
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .height(46.dp)
+                        .clip(W2PillShape)
+                        .background(W2GlassCard)
+                        .border(1.dp, W2BorderSubtle, W2PillShape)
+                        .clickable(enabled = !isJoining, onClick = onDismiss),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("Cancel", color = W2Muted, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                }
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .height(46.dp)
+                        .clip(W2PillShape)
+                        .background(Brush.horizontalGradient(listOf(W2AmberLight, W2Amber)))
+                        .clickable(enabled = !isJoining, onClick = onConfirm),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        if (isJoining) "Joining…" else "Unlock",
+                        color = W2OnBright,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
                     )
                 }
             }

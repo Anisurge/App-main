@@ -1,10 +1,15 @@
 package com.r3ap3redit.anisurgex.screens.w2g
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,13 +26,12 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -57,19 +61,19 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.r3ap3redit.anisurgex.data.models.W2gRoomSummary
-import com.r3ap3redit.anisurgex.platform.copyToClipboard
 import com.r3ap3redit.anisurgex.platform.isDesktopPlatform
 import com.r3ap3redit.anisurgex.ui.safeClearFocus
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /*
- * Watch Together — browse.
+ * Lobby & Room Discovery — SPECIFICATION.md §1.
  *
- * Netflix shape: a cinematic billboard for the headline room, then horizontal
- * shelves of 16:9 tiles. Categories replace filter chips, the way a streaming
- * home page does it. Flat near-black backdrop, no glass, chill copy.
+ * Top bar with pulsing emerald live counter · 48dp search · 50dp join-by-code
+ * capsule with auto-uppercase · horizontally scrolling category pills · rich room
+ * cards · frosted circular empty state. Liquid Frosted Obsidian throughout.
  */
+
+private val LobbyFilters = listOf("All Rooms", "Public Only", "Locked", "Most Active")
 
 @Composable
 fun W2gRoomListScreen(
@@ -89,13 +93,7 @@ fun W2gRoomListScreen(
     var codeError by remember { mutableStateOf<String?>(null) }
     var isJoiningRoom by remember { mutableStateOf(false) }
     var inviteCodeInput by remember { mutableStateOf("") }
-    var searchOpen by remember { mutableStateOf(false) }
-    var codeOpen by remember { mutableStateOf(false) }
-    var billboardCopied by remember { mutableStateOf(false) }
-
-    LaunchedEffect(billboardCopied) {
-        if (billboardCopied) { delay(2000); billboardCopied = false }
-    }
+    var selectedFilter by remember { mutableStateOf(LobbyFilters.first()) }
 
     fun openRoom(room: W2gRoomSummary, password: String? = null) {
         if (isJoiningRoom) return
@@ -150,451 +148,311 @@ fun W2gRoomListScreen(
         )
     }
 
-    val rooms = state.filteredRooms
-    val gutter = if (isDesktopPlatform) 40.dp else 16.dp
-
-    // Shelf categories, ordered the way a browse page reads.
-    val headline = remember(rooms) { rooms.maxByOrNull { it.memberCount } }
-    val watching = remember(rooms) { rooms.filter { !it.animeTitle.isNullOrBlank() } }
-    val chill = remember(rooms) { rooms.filter { it.memberCount <= 2 } }
-    val packed = remember(rooms) {
-        rooms.filter { it.memberCount > 2 }.sortedByDescending { it.memberCount }
-    }
-    val privateRooms = remember(rooms) { rooms.filter { it.hasPassword } }
-
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(W2Cinema),
-    ) {
-        when {
-            // Centered in the viewport rather than an item pinned under the nav bar,
-            // which left most of the window empty.
-            state.isLoadingRooms && rooms.isEmpty() -> Box(
-                Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center,
-            ) {
-                CircularProgressIndicator(
-                    color = W2Accent,
-                    strokeWidth = 2.dp,
-                    modifier = Modifier.size(28.dp),
-                )
-            }
-
-            rooms.isEmpty() -> Box(
-                Modifier.fillMaxSize().padding(horizontal = gutter),
-                contentAlignment = Alignment.Center,
-            ) {
-                W2gLoungeEmptyState(
-                    isSearching = state.searchQuery.isNotBlank(),
-                    onCreate = { showCreateSheet = true },
-                    onUseCode = { codeOpen = true; searchOpen = false },
-                )
-            }
-
-            else -> LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = 96.dp),
-            ) {
-                if (headline != null && state.searchQuery.isBlank()) {
-                    item("billboard") {
-                        W2gBillboard(
-                            roomName = headline.roomName.ifBlank { "Watch Room" },
-                            posterUrl = headline.animePoster,
-                            nowPlaying = headline.animeTitle,
-                            hostName = headline.hostUsername,
-                            watching = headline.memberCount,
-                            isPrivate = headline.hasPassword,
-                            codeCopied = billboardCopied,
-                            onJoin = { tapRoom(headline) },
-                            onCopyCode = {
-                                copyToClipboard(headline.inviteCode)
-                                billboardCopied = true
-                            },
-                        )
-                    }
-                } else {
-                    item("spacer") { Spacer(Modifier.height(if (isDesktopPlatform) 62.dp else 56.dp)) }
-                }
-
-                val onTap: (W2gRoomSummary) -> Unit = { room -> tapRoom(room) }
-                if (state.searchQuery.isNotBlank()) {
-                    shelf("results", "Results", rooms, gutter, onTap)
-                } else {
-                    shelf("watching", "Playing right now", watching, gutter, onTap)
-                    shelf("chill", "Chill & quiet", chill, gutter, onTap)
-                    shelf("packed", "Packed rooms", packed, gutter, onTap)
-                    shelf("private", "Invite only", privateRooms, gutter, onTap)
-                }
+    val rooms = remember(state.filteredRooms, selectedFilter) {
+        val filtered = state.filteredRooms.filter { room ->
+            when (selectedFilter) {
+                "Public Only" -> !room.hasPassword
+                "Locked" -> room.hasPassword
+                else -> true
             }
         }
+        if (selectedFilter == "Most Active") filtered.sortedByDescending { it.memberCount } else filtered
+    }
 
-        // ── Floating top bar, transparent over the billboard ─────────────────────
-        Column(
-            Modifier
+    val gutter = if (isDesktopPlatform) 24.dp else 16.dp
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(W2Oled),
+    ) {
+        // ── Top bar: live counter + Create ───────────────────────────────────────
+        Row(
+            modifier = Modifier
                 .fillMaxWidth()
                 .background(
                     Brush.verticalGradient(
-                        listOf(W2Cinema.copy(alpha = 0.95f), Color.Transparent),
+                        listOf(W2SurfaceDim, W2Oled.copy(alpha = 0.0f)),
                     ),
                 )
                 .statusBarsPadding()
-                // The global desktop title bar is visible on this route (only the
-                // player hides it), so no inset is needed for the window controls.
-                .padding(start = gutter, end = gutter, top = 8.dp, bottom = 10.dp),
+                .padding(start = 10.dp, end = gutter, top = 8.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier
-                        .size(34.dp)
-                        .clip(CircleShape)
-                        .clickable(onClick = onBack),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        W2gIcons.Back,
-                        "Back",
-                        tint = Color.White,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-                Spacer(Modifier.width(8.dp))
+            Box(
+                Modifier.size(38.dp).clip(CircleShape).clickable(onClick = onBack),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(W2gIcons.Back, "Back", tint = W2Text, modifier = Modifier.size(20.dp))
+            }
+            Spacer(Modifier.width(6.dp))
+            Column(Modifier.weight(1f)) {
                 Text(
                     "Watch Together",
-                    color = Color.White,
+                    color = W2Text,
                     fontSize = if (isDesktopPlatform) 20.sp else 18.sp,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = (-0.5).sp,
-                    modifier = Modifier.weight(1f),
                 )
-                Spacer(Modifier.width(8.dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Box(
-                        Modifier.size(34.dp).clip(CircleShape)
-                            .clickable {
-                                searchOpen = !searchOpen
-                                if (searchOpen) codeOpen = false else viewModel.updateSearchQuery("")
-                            },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            if (searchOpen) W2gIcons.Close else W2gIcons.Search,
-                            "Search",
-                            tint = Color.White,
-                            modifier = Modifier.size(19.dp),
-                        )
-                    }
-                    Box(
-                        Modifier.size(34.dp).clip(CircleShape)
-                            .clickable {
-                                codeOpen = !codeOpen
-                                if (codeOpen) searchOpen = false
-                                codeError = null
-                            },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            W2gIcons.Link,
-                            "Join with a code",
-                            tint = if (codeOpen) W2Accent else Color.White,
-                            modifier = Modifier.size(19.dp),
-                        )
-                    }
-                    Row(
-                        modifier = Modifier
-                            .height(32.dp)
-                            .clip(RoundedCornerShape(5.dp))
-                            .background(W2Accent)
-                            .clickable { showCreateSheet = true }
-                            .padding(horizontal = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    ) {
-                        Icon(
-                            W2gIcons.Add,
-                            null,
-                            tint = W2OnAccent,
-                            modifier = Modifier.size(15.dp),
-                        )
-                        Text(
-                            "Room",
-                            color = W2OnAccent,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
-                }
+                W2gLiveCounter(count = state.rooms.size)
             }
+            Spacer(Modifier.width(10.dp))
+            // Fluid gradient Create action
+            Row(
+                modifier = Modifier
+                    .heightIn(min = 38.dp)
+                    .clip(W2PillShape)
+                    .background(Brush.horizontalGradient(listOf(W2AmberLight, W2Amber)))
+                    .clickable { showCreateSheet = true }
+                    .padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(W2gIcons.Add, null, tint = W2OnBright, modifier = Modifier.size(17.dp))
+                Text("Create", color = W2OnBright, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+            }
+        }
 
-            AnimatedVisibility(visible = searchOpen, enter = fadeIn(), exit = fadeOut()) {
-                Box(Modifier.padding(top = 10.dp)) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                start = gutter,
+                end = gutter,
+                top = 4.dp,
+                bottom = 96.dp,
+            ),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            item("controls") {
+                Column(
+                    Modifier.widthIn(max = W2ContentMax),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
                     W2gSearchField(
                         value = state.searchQuery,
                         onValueChange = viewModel::updateSearchQuery,
-                        placeholder = "Rooms, hosts, shows",
-                        modifier = Modifier.fillMaxWidth().widthIn(max = 480.dp),
+                        placeholder = "Search rooms, hosts, shows",
+                        modifier = Modifier.fillMaxWidth(),
                     )
+
+                    // 50dp join-by-code capsule, auto-uppercase
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp)
+                            .w2gGlass(W2PillShape, fill = W2GlassBase)
+                            .padding(start = 16.dp, end = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(W2gIcons.Link, null, tint = W2Dim, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(10.dp))
+                        Box(Modifier.weight(1f)) {
+                            W2gCodeInput(
+                                value = inviteCodeInput,
+                                onValueChange = {
+                                    if (it.length <= 10) {
+                                        inviteCodeInput = it.uppercase()
+                                        codeError = null
+                                    }
+                                },
+                                onGo = { joinByCode() },
+                            )
+                        }
+                        val ready = inviteCodeInput.isNotBlank() && !isJoiningRoom
+                        Row(
+                            modifier = Modifier
+                                .heightIn(min = 38.dp)
+                                .clip(W2PillShape)
+                                .background(if (ready) W2Amber else W2GlassCard)
+                                .clickable(enabled = ready) { joinByCode() }
+                                .padding(horizontal = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                if (isJoiningRoom) "Joining" else "Join",
+                                color = if (ready) W2OnBright else W2Dim,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                    }
+                    codeError?.let {
+                        Text(it, color = W2Crimson, fontSize = 12.sp)
+                    }
+
+                    // Category filter pills
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        LobbyFilters.forEach { filter ->
+                            val active = filter == selectedFilter
+                            Box(
+                                Modifier
+                                    .clip(W2PillShape)
+                                    .background(if (active) W2GlassActive else W2GlassBase)
+                                    .border(
+                                        1.dp,
+                                        if (active) W2BorderAmber else W2BorderSubtle,
+                                        W2PillShape,
+                                    )
+                                    .clickable { selectedFilter = filter }
+                                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                            ) {
+                                Text(
+                                    filter,
+                                    color = if (active) W2AmberLight else W2Muted,
+                                    fontSize = 12.5.sp,
+                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                )
+                            }
+                        }
+                    }
                 }
             }
 
-            AnimatedVisibility(visible = codeOpen, enter = fadeIn(), exit = fadeOut()) {
-                Column(Modifier.padding(top = 10.dp)) {
-                    W2gInlineField(
-                        value = inviteCodeInput,
-                        onValueChange = {
-                            if (it.length <= 10) {
-                                inviteCodeInput = it.uppercase()
-                                codeError = null
-                            }
-                        },
-                        placeholder = "ENTER ROOM CODE",
-                        monospace = true,
-                        modifier = Modifier.widthIn(max = 480.dp),
-                        keyboardOptions = KeyboardOptions(
-                            capitalization = KeyboardCapitalization.Characters,
-                            imeAction = ImeAction.Go,
-                        ),
-                        keyboardActions = KeyboardActions(onGo = { joinByCode() }),
-                        trailing = {
-                            if (inviteCodeInput.isNotBlank()) {
-                                Box(
-                                    Modifier
-                                        .size(28.dp)
-                                        .clip(CircleShape)
-                                        .background(W2Accent)
-                                        .clickable(enabled = !isJoiningRoom) { joinByCode() },
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(
-                                        W2gIcons.Check,
-                                        "Join",
-                                        tint = W2OnAccent,
-                                        modifier = Modifier.size(15.dp),
-                                    )
-                                }
-                            }
-                        },
-                    )
-                    codeError?.let {
-                        Spacer(Modifier.height(6.dp))
-                        Text(it, color = W2Error, fontSize = 12.sp)
+            when {
+                state.isLoadingRooms && state.rooms.isEmpty() -> item("loading") {
+                    Box(
+                        Modifier.fillMaxWidth().heightIn(min = 220.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CircularProgressIndicator(
+                            color = W2Amber,
+                            strokeWidth = 2.dp,
+                            modifier = Modifier.size(28.dp),
+                        )
+                    }
+                }
+
+                rooms.isEmpty() -> item("empty") {
+                    Box(
+                        Modifier.fillMaxWidth().padding(top = 40.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        W2gLobbyEmptyState(
+                            isSearching = state.searchQuery.isNotBlank() ||
+                                selectedFilter != LobbyFilters.first(),
+                            onCreate = { showCreateSheet = true },
+                        )
+                    }
+                }
+
+                else -> items(rooms, key = { it.inviteCode }) { room ->
+                    Box(Modifier.widthIn(max = W2ContentMax).animateItem()) {
+                        W2gLobbyRoomCard(
+                            roomName = room.roomName.ifBlank { "Watch Room" },
+                            posterUrl = room.animePoster,
+                            animeTitle = room.animeTitle,
+                            episodeLabel = null,
+                            hostName = room.hostUsername,
+                            hostAvatarUrl = null,
+                            watching = room.memberCount,
+                            isPrivate = room.hasPassword,
+                            quality = null,
+                            audio = null,
+                            onClick = { tapRoom(room) },
+                        )
                     }
                 }
             }
         }
     }
 
-    // ── Passcode prompt ───────────────────────────────────────────────────────────
+    // ── Passcode dialog with shake-error ─────────────────────────────────────────
     protectedRoom?.let { room ->
-        AlertDialog(
-            onDismissRequest = {
-                if (!isJoiningRoom) { protectedRoom = null; joinPassword = ""; joinError = null }
+        W2gPasscodeDialog(
+            roomName = room.roomName,
+            password = joinPassword,
+            onPasswordChange = { joinPassword = it; joinError = null },
+            error = joinError,
+            isJoining = isJoiningRoom,
+            onConfirm = {
+                if (joinPassword.isBlank()) joinError = "Passcode required."
+                else openRoom(room, joinPassword)
             },
-            containerColor = W2Tile,
-            shape = RoundedCornerShape(8.dp),
-            title = {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Icon(W2gIcons.Lock, null, tint = W2Accent, modifier = Modifier.size(20.dp))
-                    Text(
-                        "Invite only",
-                        color = Color.White,
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = (-0.3).sp,
-                    )
-                }
-            },
-            text = {
-                Column {
-                    Text(
-                        "\"${room.roomName}\" needs a passcode.",
-                        color = W2Muted,
-                        fontSize = 13.sp,
-                        lineHeight = 18.sp,
-                    )
-                    Spacer(Modifier.height(14.dp))
-                    W2gInlineField(
-                        value = joinPassword,
-                        onValueChange = { joinPassword = it; joinError = null },
-                        placeholder = "Passcode",
-                        textAlign = TextAlign.Center,
-                        visualTransformation = PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.Password,
-                            imeAction = ImeAction.Done,
-                        ),
-                        keyboardActions = KeyboardActions(onDone = {
-                            if (joinPassword.isNotBlank()) openRoom(room, joinPassword)
-                        }),
-                    )
-                    joinError?.let {
-                        Spacer(Modifier.height(8.dp))
-                        Text(it, color = W2Error, fontSize = 12.sp, lineHeight = 16.sp)
-                    }
-                }
-            },
-            confirmButton = {
-                W2gPrimaryButton(
-                    label = "Join",
-                    onClick = {
-                        if (joinPassword.isBlank()) joinError = "Passcode required."
-                        else openRoom(room, joinPassword)
-                    },
-                    enabled = !isJoiningRoom,
-                    loading = isJoiningRoom,
-                    modifier = Modifier.width(120.dp),
-                    height = 44.dp,
-                )
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = { protectedRoom = null; joinPassword = ""; joinError = null },
-                    enabled = !isJoiningRoom,
-                ) {
-                    Text("Cancel", color = W2Muted, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                }
-            },
+            onDismiss = { protectedRoom = null; joinPassword = ""; joinError = null },
         )
     }
 }
 
-/**
- * Full-bleed empty state. Flat on the cinema backdrop rather than inside a bordered
- * card — a card at this size read as a settings panel dropped into a black void.
- */
+/** Pulsing emerald live-room counter under the lobby title. */
 @Composable
-private fun W2gLoungeEmptyState(
+private fun W2gLiveCounter(count: Int) {
+    val transition = rememberInfiniteTransition(label = "lobbyLive")
+    val dot by transition.animateFloat(
+        initialValue = 0.35f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(1400, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "lobbyLiveAlpha",
+    )
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Box(Modifier.size(6.dp).clip(CircleShape).background(W2Emerald.copy(alpha = dot)))
+        Text(
+            if (count == 0) "No rooms live" else "$count Live",
+            color = W2EmeraldLight,
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+    }
+}
+
+/** Frosted circular empty state (spec: "empty rooms state with circular frosted container"). */
+@Composable
+private fun W2gLobbyEmptyState(
     isSearching: Boolean,
     onCreate: () -> Unit,
-    onUseCode: () -> Unit,
 ) {
     Column(
-        modifier = Modifier.widthIn(max = 460.dp),
+        modifier = Modifier.widthIn(max = 420.dp).padding(horizontal = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
             Modifier
-                .size(72.dp)
-                .clip(RoundedCornerShape(20.dp))
-                .background(W2Accent.copy(alpha = 0.12f)),
+                .size(96.dp)
+                .clip(CircleShape)
+                .background(W2GlassBase)
+                .border(1.dp, W2BorderRegular, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(
-                W2gIcons.Tv,
-                null,
-                tint = W2Accent,
-                modifier = Modifier.size(34.dp),
-            )
+            Icon(W2gIcons.Tv, null, tint = W2Amber, modifier = Modifier.size(40.dp))
         }
         Spacer(Modifier.height(22.dp))
         Text(
-            if (isSearching) "Nothing matches that" else "The lounge is empty",
-            color = Color.White,
-            fontSize = if (isDesktopPlatform) 26.sp else 22.sp,
+            if (isSearching) "No rooms match" else "No watch parties yet",
+            color = W2Text,
+            fontSize = 20.sp,
             fontWeight = FontWeight.ExtraBold,
-            letterSpacing = (-0.6).sp,
+            letterSpacing = (-0.5).sp,
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(8.dp))
         Text(
             if (isSearching)
-                "Try a different name, host, or code."
+                "Try a different filter, or search by host or show."
             else
-                "Pull up a room, pick something to watch, and drop the code to your friends.",
+                "Create a room, pick an episode, and share the code — everyone stays in sync.",
             color = W2Muted,
-            fontSize = 14.sp,
-            lineHeight = 20.sp,
+            fontSize = 13.5.sp,
+            lineHeight = 19.sp,
             textAlign = TextAlign.Center,
-            modifier = Modifier.widthIn(max = 380.dp),
         )
-        Spacer(Modifier.height(26.dp))
+        Spacer(Modifier.height(24.dp))
         Row(
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier
+                .heightIn(min = 48.dp)
+                .clip(W2PillShape)
+                .background(Brush.horizontalGradient(listOf(W2AmberLight, W2Amber)))
+                .clickable(onClick = onCreate)
+                .padding(horizontal = 26.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
         ) {
-            Row(
-                modifier = Modifier
-                    .height(46.dp)
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(W2Accent)
-                    .clickable(onClick = onCreate)
-                    .padding(horizontal = 24.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(7.dp),
-            ) {
-                Icon(W2gIcons.Add, null, tint = W2OnAccent, modifier = Modifier.size(19.dp))
-                Text(
-                    "Start a Room",
-                    color = W2OnAccent,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
-            Row(
-                modifier = Modifier
-                    .height(46.dp)
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(Color.White.copy(alpha = 0.12f))
-                    .clickable(onClick = onUseCode)
-                    .padding(horizontal = 20.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(7.dp),
-            ) {
-                Icon(
-                    W2gIcons.Link,
-                    null,
-                    tint = Color.White,
-                    modifier = Modifier.size(17.dp),
-                )
-                Text(
-                    "Use a code",
-                    color = Color.White,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
-        }
-    }
-}
-
-/** One horizontal shelf. Skipped entirely when the category is empty. */
-private fun androidx.compose.foundation.lazy.LazyListScope.shelf(
-    key: String,
-    title: String,
-    rooms: List<W2gRoomSummary>,
-    gutter: androidx.compose.ui.unit.Dp,
-    onRoomClick: (W2gRoomSummary) -> Unit,
-) {
-    if (rooms.isEmpty()) return
-    item(key) {
-        Column {
-            W2gShelfHeader(
-                title = title,
-                count = rooms.size,
-                modifier = Modifier.padding(horizontal = gutter),
-            )
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = gutter),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                items(rooms, key = { it.inviteCode }) { room ->
-                    W2gRoomTile(
-                        roomName = room.roomName.ifBlank { "Watch Room" },
-                        posterUrl = room.animePoster,
-                        nowPlaying = room.animeTitle,
-                        hostName = room.hostUsername,
-                        watching = room.memberCount,
-                        isPrivate = room.hasPassword,
-                        onClick = { onRoomClick(room) },
-                    )
-                }
-            }
+            Icon(W2gIcons.Add, null, tint = W2OnBright, modifier = Modifier.size(19.dp))
+            Text("Create a Room", color = W2OnBright, fontSize = 15.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
