@@ -250,12 +250,18 @@ internal fun W2gCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .shadow(
-                elevation = 10.dp,
-                shape = shape,
-                ambientColor = Color.Black.copy(alpha = 0.60f),
-                spotColor = Color.Black.copy(alpha = 0.60f),
-            )
+            // PERF: desktop-only shadow. See W2gLobbyRoomCard — per-item elevation is
+            // the expensive part on Android, and the specular rim reads fine without it.
+            .let {
+                if (isDesktopPlatform) {
+                    it.shadow(
+                        elevation = 10.dp,
+                        shape = shape,
+                        ambientColor = Color.Black.copy(alpha = 0.60f),
+                        spotColor = Color.Black.copy(alpha = 0.60f),
+                    )
+                } else it
+            }
             .w2gGlass(shape)
             .padding(padding),
         content = content,
@@ -1300,19 +1306,21 @@ internal fun W2gSpecPill(
     }
 }
 
-/** Live badge: pulsing emerald dot plus the current episode. */
+/**
+ * Live badge: emerald dot plus the current episode.
+ *
+ * PERF: deliberately **not** animated. This renders once per room card, and an
+ * infinite transition per list item keeps Compose's frame clock running forever —
+ * the whole lobby redraws at display rate even when idle, which tanked scrolling on
+ * mid-range Android. The single pulsing indicator in the lobby header carries the
+ * "live" signal for the screen; per-row pulses were noise as well as cost.
+ */
 @Composable
 internal fun W2gLiveBadge(
     episodeLabel: String?,
     modifier: Modifier = Modifier,
 ) {
-    val transition = rememberInfiniteTransition(label = "liveDot")
-    val dot by transition.animateFloat(
-        initialValue = 0.35f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(1400, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "liveDotAlpha",
-    )
+    val dot = 1f
     Row(
         modifier = modifier
             .clip(W2PillShape)
@@ -1406,14 +1414,22 @@ internal fun W2gLobbyRoomCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .shadow(
-                elevation = if (lifted) 22.dp else 12.dp,
-                shape = W2RadiusXl,
-                ambientColor = Color.Black.copy(alpha = 0.60f),
-                spotColor = Color.Black.copy(alpha = 0.72f),
-            )
+            // PERF: elevation shadows force an extra render layer per item, which is
+            // costly for a scrolling list of image-backed cards. The glass rim already
+            // separates cards, so the shadow is desktop-only — and the hover-driven
+            // elevation change (which re-rendered the shadow on every hover) is gone.
+            .let {
+                if (isDesktopPlatform) {
+                    it.shadow(
+                        elevation = 12.dp,
+                        shape = W2RadiusXl,
+                        ambientColor = Color.Black.copy(alpha = 0.60f),
+                        spotColor = Color.Black.copy(alpha = 0.72f),
+                    )
+                } else it
+            }
             .w2gGlass(W2RadiusXl, tint = if (lifted) W2Amber else null)
-            .hoverable(interaction)
+            .then(if (isDesktopPlatform) Modifier.hoverable(interaction) else Modifier)
             .clickable(interaction, null, onClick = onClick),
     ) {
         // ── 16:9 banner with bottom vignette ─────────────────────────────────────
