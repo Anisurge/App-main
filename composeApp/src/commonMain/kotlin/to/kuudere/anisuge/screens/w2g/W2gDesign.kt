@@ -16,10 +16,13 @@ import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -71,9 +74,13 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
@@ -1446,4 +1453,99 @@ internal object W2gIcons {
     val Shield = Icons.Rounded.Shield
     val Visible = Icons.Rounded.Visibility
     val Hidden = Icons.Rounded.VisibilityOff
+}
+
+/**
+ * Episode selector grid, per the design spec's "1..24 episode selector grid".
+ *
+ * Replaces free-text episode entry, which had no validation and no idea how many
+ * episodes existed. Long-running series are paged into blocks so the grid stays
+ * usable at 1000+ episodes.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun W2gEpisodeGrid(
+    total: Int,
+    selected: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val page = 60
+    val pageCount = if (total > 0) ((total - 1) / page) + 1 else 1
+    var rangeStart by remember(total) {
+        mutableStateOf(((selected - 1).coerceAtLeast(0) / page) * page + 1)
+    }
+    // Follow the selection if it moves outside the visible block (e.g. ± stepper).
+    LaunchedEffect(selected) {
+        val blockStart = ((selected - 1).coerceAtLeast(0) / page) * page + 1
+        if (blockStart != rangeStart) rangeStart = blockStart
+    }
+
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (pageCount > 1) {
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
+            ) {
+                (0 until pageCount).forEach { index ->
+                    val start = index * page + 1
+                    val end = (start + page - 1).coerceAtMost(total)
+                    val active = start == rangeStart
+                    Box(
+                        Modifier
+                            .clip(W2FieldShape)
+                            .background(if (active) W2Accent.copy(alpha = 0.18f) else W2Glass)
+                            .border(
+                                1.dp,
+                                if (active) W2Accent.copy(alpha = 0.45f) else W2GlassBorder,
+                                W2FieldShape,
+                            )
+                            .clickable { rangeStart = start }
+                            .padding(horizontal = 11.dp, vertical = 6.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            "$start–$end",
+                            color = if (active) W2Accent else W2Muted,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
+                }
+            }
+        }
+
+        val last = (rangeStart + page - 1).coerceAtMost(if (total > 0) total else rangeStart + page - 1)
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp),
+        ) {
+            (rangeStart..last).forEach { episode ->
+                val isSelected = episode == selected
+                Box(
+                    Modifier
+                        .widthIn(min = 44.dp)
+                        .height(36.dp)
+                        .clip(W2FieldShape)
+                        .background(if (isSelected) W2Accent else W2Glass)
+                        .border(
+                            1.dp,
+                            if (isSelected) W2Accent else W2GlassBorder,
+                            W2FieldShape,
+                        )
+                        .clickable { onSelect(episode) }
+                        .padding(horizontal = 8.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        "$episode",
+                        color = if (isSelected) W2OnAccent else W2Text,
+                        fontSize = 13.sp,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                    )
+                }
+            }
+        }
+    }
 }

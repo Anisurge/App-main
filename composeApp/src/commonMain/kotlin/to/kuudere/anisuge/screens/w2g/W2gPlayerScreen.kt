@@ -1916,12 +1916,29 @@ private fun W2gHostPickerSheet(
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.weight(1f),
                         )
+                        Text(
+                            selected.epCount?.let { "$it total" } ?: "count unknown",
+                            color = W2Dim,
+                            fontSize = 11.sp,
+                        )
+                    }
+                    Spacer(Modifier.height(10.dp))
+
+                    val epTotal = selected.epCount ?: 0
+                    if (epTotal > 0) {
+                        // Grid beats free-text entry: it validates against the real episode
+                        // count and doesn't require a keyboard on mobile.
+                        W2gEpisodeGrid(
+                            total = epTotal,
+                            selected = picker.episode.toIntOrNull() ?: 1,
+                            onSelect = { onEpisodeChange(it.toString()) },
+                        )
+                    } else {
+                        // Catalog didn't report a count — keep manual entry as the fallback.
                         W2gInlineField(
                             value = picker.episode,
                             onValueChange = onEpisodeChange,
-                            placeholder = "1",
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.width(92.dp),
+                            placeholder = "Episode number",
                             keyboardOptions = KeyboardOptions(
                                 keyboardType = KeyboardType.Number,
                                 imeAction = ImeAction.Done,
@@ -1929,6 +1946,7 @@ private fun W2gHostPickerSheet(
                             keyboardActions = KeyboardActions(onDone = { focusManager.safeClearFocus() }),
                         )
                     }
+                    Spacer(Modifier.height(12.dp))
                     W2gRowDivider()
                     Text("Audio", color = W2Muted, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                     Spacer(Modifier.height(8.dp))
