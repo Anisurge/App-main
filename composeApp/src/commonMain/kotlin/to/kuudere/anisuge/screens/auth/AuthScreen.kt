@@ -122,37 +122,49 @@ import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.painterResource
 
 /**
- * Liquid OS Design System Tokens for Anisurge Authentication.
- * Features translucent obsidian glass, multi-layer specular reflections, and liquid red & amber accents.
+ * Apple Design System Tokens for Anisurge Authentication.
+ * Features Apple TV & iOS 18 dark glass, Apple Blue interactive controls, and crisp 0.5dp hairlines.
  */
-private object NetflixAuthTokens {
-    val Red = Color(0xFFE50914)
-    val RedHover = Color(0xFFF40612)
-    val RedPressed = Color(0xFFB81D24)
-    val RedGradient = listOf(Color(0xFFE50914), Color(0xFFFF2E40), Color(0xFFD80712))
-    val RedHoverGradient = listOf(Color(0xFFF40612), Color(0xFFFF4855), Color(0xFFE50914))
-    val RedPressedGradient = listOf(Color(0xFFB81D24), Color(0xFFCF1420), Color(0xFF9E0B12))
-    val GlassCardBg = Color(0xD80D1018)
-    val GlassCardBgMobile = Color(0xD60B0E16)
-    val GlassFieldBg = Color(0x99111520)
-    val GlassPillBg = Color(0xCC0F131E)
-    val CardBg = Color(0xD80D1018)
-    val CardBorder = Color.White.copy(alpha = 0.16f)
-    val FieldBg = Color(0x99111520)
-    val FieldBorder = Color.White.copy(alpha = 0.18f)
-    val FieldBorderFocus = Color.White
-    val FieldError = Color(0xFFE50914)
-    val TextPrimary = Color.White
-    val TextSecondary = Color(0xFFA1AAB8)
-    val TextMuted = Color(0xFF737F90)
-    val TextLink = Color(0xFFCBD5E1)
+private object AppleAuthTokens {
+    val Blue = Color(0xFF0A84FF)
+    val BlueHover = Color(0xFF2693FF)
+    val BluePressed = Color(0xFF0066D6)
+    val BlueGradient = listOf(Color(0xFF0A84FF), Color(0xFF007AFF))
+    val BlueHoverGradient = listOf(Color(0xFF2693FF), Color(0xFF0A84FF))
+    val BluePressedGradient = listOf(Color(0xFF0066D6), Color(0xFF0058B8))
+
+    // Aliased for full backwards compatibility across the file
+    val Red = Blue
+    val RedHover = BlueHover
+    val RedPressed = BluePressed
+    val RedGradient = BlueGradient
+    val RedHoverGradient = BlueHoverGradient
+    val RedPressedGradient = BluePressedGradient
+
+    val CardBg = Color(0xF51C1C1E)
+    val CardBgMobile = Color(0xF8161618)
+    val GlassCardBg = Color(0xEB1C1C1E)
+    val GlassCardBgMobile = Color(0xF5161618)
+    val GlassFieldBg = Color(0xFF2C2C2E)
+    val GlassPillBg = Color(0xFF2C2C2E)
+    val CardBorder = Color(0x26FFFFFF)
+    val FieldBg = Color(0xFF2C2C2E)
+    val FieldBorder = Color(0x24FFFFFF)
+    val FieldBorderFocus = Color(0xFF0A84FF)
+    val FieldError = Color(0xFFFF453A)
+    val TextPrimary = Color(0xFFFFFFFF)
+    val TextSecondary = Color(0x99EBEBF5)
+    val TextMuted = Color(0x5AEBEBF5)
+    val TextLink = Color(0xFF0A84FF)
 }
 
-/** Multi-layer specular hairline border reflecting light from top to bottom */
+private typealias NetflixAuthTokens = AppleAuthTokens
+
+/** Multi-layer specular hairline border reflecting light from top to bottom (Apple HIG 0.5dp) */
 private fun liquidGlassBorder(
-    alphaTop: Float = 0.28f,
+    alphaTop: Float = 0.22f,
     alphaBottom: Float = 0.06f,
-    width: androidx.compose.ui.unit.Dp = 1.dp,
+    width: androidx.compose.ui.unit.Dp = 0.5.dp,
 ) = BorderStroke(
     width,
     Brush.verticalGradient(
@@ -872,14 +884,14 @@ private fun NetflixAuthCard(
                 .background(
                     Brush.verticalGradient(
                         listOf(
-                            Color(0xEA0D1018),
-                            Color(0xDF090C14),
-                            Color(0xF406080E),
+                            Color(0xF51E1E22),
+                            Color(0xFA171719),
+                            Color(0xFF131315),
                         )
                     )
                 )
                 .border(
-                    liquidGlassBorder(alphaTop = if (isMobile) 0.35f else 0.30f, alphaBottom = 0.08f),
+                    liquidGlassBorder(alphaTop = if (isMobile) 0.30f else 0.25f, alphaBottom = 0.06f),
                     cardShape
                 )
         ) {
@@ -908,16 +920,16 @@ private fun NetflixAuthCard(
                         vertical = if (isMobile) 26.dp else 44.dp,
                     )
             ) {
-            // Mode Tabs (Password vs QR Code) with Liquid Glass Pill and Spring Indicator
+            // Mode Tabs (Password vs QR Code) with Apple Segmented Capsule
             if (state.mode == AuthMode.LOGIN || state.mode == AuthMode.QR_CODE) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(10.dp))
-                        .background(Color(0x80111522))
-                        .border(liquidGlassBorder(0.20f, 0.06f), RoundedCornerShape(10.dp))
-                        .padding(4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        .background(Color(0xFF2C2C2E))
+                        .border(liquidGlassBorder(0.18f, 0.06f), RoundedCornerShape(10.dp))
+                        .padding(3.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     listOf(
                         AuthMode.LOGIN to "Password",
@@ -932,7 +944,7 @@ private fun NetflixAuthCard(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .height(if (isMobile) 38.dp else 36.dp)
+                                .height(if (isMobile) 36.dp else 34.dp)
                                 .graphicsLayer {
                                     scaleX = tabScale
                                     scaleY = tabScale
@@ -940,18 +952,16 @@ private fun NetflixAuthCard(
                                 .clip(RoundedCornerShape(8.dp))
                                 .background(
                                     if (selected) {
-                                        Brush.horizontalGradient(NetflixAuthTokens.RedGradient)
+                                        Color(0xFF3A3A3C)
                                     } else {
-                                        SolidColor(Color.Transparent)
+                                        Color.Transparent
                                     }
                                 )
                                 .then(
                                     if (selected) {
                                         Modifier.border(
-                                            1.dp,
-                                            Brush.verticalGradient(
-                                                listOf(Color.White.copy(alpha = 0.40f), Color.Transparent)
-                                            ),
+                                            0.5.dp,
+                                            Color.White.copy(alpha = 0.16f),
                                             RoundedCornerShape(8.dp)
                                         )
                                     } else {
@@ -966,9 +976,9 @@ private fun NetflixAuthCard(
                         ) {
                             Text(
                                 text = label,
-                                color = Color.White,
-                                fontSize = if (isMobile) 13.5.sp else 13.sp,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                color = if (selected) Color.White else Color.White.copy(alpha = 0.65f),
+                                fontSize = if (isMobile) 13.sp else 12.5.sp,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
                             )
                         }
                     }
@@ -2233,19 +2243,19 @@ private fun TvPasswordAuthLayout(state: AuthUiState, viewModel: AuthViewModel) {
                     }
 
                     Text(
-                        text = "Unlimited anime,\nmovies, and more.",
+                        text = "All your anime.\nPerfectly synced.",
                         color = Color.White,
-                        fontSize = 40.sp,
+                        fontSize = 38.sp,
                         fontWeight = FontWeight.Bold,
-                        lineHeight = 46.sp,
-                        letterSpacing = (-1).sp,
+                        lineHeight = 44.sp,
+                        letterSpacing = (-0.8).sp,
                     )
 
                     Text(
-                        text = "Sign in with your phone in seconds — scan the QR or enter the code. Works seamlessly across all your devices.",
+                        text = "Sign in with your phone in seconds — scan the QR code or enter credentials. Seamlessly synced across all your devices.",
                         color = Color.White.copy(alpha = 0.72f),
-                        fontSize = 16.sp,
-                        lineHeight = 24.sp,
+                        fontSize = 15.sp,
+                        lineHeight = 22.sp,
                         modifier = Modifier.widthIn(max = 440.dp),
                     )
                 }
@@ -2268,13 +2278,13 @@ private fun TvPasswordAuthLayout(state: AuthUiState, viewModel: AuthViewModel) {
                     .background(
                         Brush.verticalGradient(
                             listOf(
-                                Color(0xEA0D1018),
-                                Color(0xDF090C14),
-                                Color(0xF406080E),
+                                Color(0xF51E1E22),
+                                Color(0xFA171719),
+                                Color(0xFF131315),
                             )
                         )
                     )
-                    .border(liquidGlassBorder(0.35f, 0.10f), RoundedCornerShape(16.dp))
+                    .border(liquidGlassBorder(0.28f, 0.08f), RoundedCornerShape(16.dp))
             ) {
                 // Liquid OS Top Specular Hairline
                 Box(

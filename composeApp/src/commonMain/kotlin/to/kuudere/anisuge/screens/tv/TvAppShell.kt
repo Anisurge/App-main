@@ -1014,7 +1014,7 @@ private fun TvContinueWatchingCard(
                     modifier = Modifier
                         .fillMaxWidth(progressFrac)
                         .height(4.dp)
-                        .background(Color.White),
+                        .background(Color(0xFF0A84FF)),
                 )
             }
             Text(
@@ -1025,7 +1025,9 @@ private fun TvContinueWatchingCard(
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .padding(10.dp)
-                    .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color.Black.copy(alpha = 0.65f))
+                    .border(0.5.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(8.dp))
                     .padding(horizontal = 10.dp, vertical = 5.dp),
             )
         }
