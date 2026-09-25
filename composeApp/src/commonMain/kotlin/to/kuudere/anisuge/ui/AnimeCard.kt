@@ -44,11 +44,12 @@ import coil3.compose.AsyncImage
 import com.r3ap3redit.anisurgex.data.models.AnimeItem
 import com.r3ap3redit.anisurgex.i18n.resolveDisplayTitle
 import com.r3ap3redit.anisurgex.theme.AppColors
+import com.r3ap3redit.anisurgex.theme.AppleTheme
 
 /**
- * Pure, pristine, ultra-minimalist Anime Card across Phone, Desktop, and TV.
- * Uncluttered cover artwork, hairline glass borders, subtle score rating,
- * and clean typography hierarchy.
+ * Pure, pristine, ultra-minimalist Apple-style Anime Card across Phone, Desktop, and TV.
+ * Uncluttered cover artwork, hairline 0.5dp borders, subtle score rating,
+ * and clean iOS 18 typography hierarchy.
  */
 @Composable
 fun AnimeCard(
@@ -72,22 +73,22 @@ fun AnimeCard(
 
     // Smooth hover elevation lift & tactile press physics
     val lift by animateDpAsState(
-        targetValue = if (hovered && !pressed) 5.dp else 0.dp,
+        targetValue = if (hovered && !pressed) 4.dp else 0.dp,
         animationSpec = spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
         label = "card_lift",
     )
     val targetScale = when {
-        pressed -> 0.95f
-        hovered -> 1.04f
+        pressed -> 0.96f
+        hovered -> 1.035f
         else -> 1f
     }
     val cardScale by animateFloatAsState(
         targetValue = targetScale,
-        animationSpec = spring(dampingRatio = 0.70f, stiffness = Spring.StiffnessMediumLow),
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow),
         label = "card_scale",
     )
     val innerImgScale by animateFloatAsState(
-        targetValue = if (hovered && !pressed) 1.065f else 1.0f,
+        targetValue = if (hovered && !pressed) 1.05f else 1.0f,
         animationSpec = spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
         label = "card_img_scale",
     )
@@ -104,31 +105,15 @@ fun AnimeCard(
     )
     val enterAlpha by animateFloatAsState(
         targetValue = if (entered) 1f else 0f,
-        animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing),
+        animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
         label = "anime_card_alpha",
     )
 
-    val posterShape = RoundedCornerShape(14.dp)
+    val posterShape = AppleTheme.CornerCard
     val posterBorder = if (hovered) {
-        BorderStroke(
-            width = 1.5.dp,
-            brush = Brush.verticalGradient(
-                listOf(
-                    AppColors.accent.copy(alpha = 0.95f),
-                    AppColors.accent.copy(alpha = 0.45f),
-                )
-            )
-        )
+        BorderStroke(1.dp, Color.White.copy(alpha = 0.45f))
     } else {
-        BorderStroke(
-            width = 1.dp,
-            brush = Brush.verticalGradient(
-                listOf(
-                    Color.White.copy(alpha = 0.22f),
-                    Color.White.copy(alpha = 0.05f),
-                )
-            )
-        )
+        BorderStroke(0.5.dp, AppleTheme.Separator)
     }
 
     Column(
@@ -158,19 +143,19 @@ fun AnimeCard(
                 scaleY = cardScale
             }
     ) {
-        // ── Pure Liquid OS Poster Box ────────────────────────────────────────
+        // ── Apple TV / iOS Poster Box ─────────────────────────────────────────
         Box(
             Modifier
                 .fillMaxWidth()
                 .aspectRatio(3f / 4.4f)
                 .shadow(
-                    elevation = if (hovered) 20.dp else 4.dp,
+                    elevation = if (hovered) 16.dp else 4.dp,
                     shape = posterShape,
-                    ambientColor = if (hovered) AppColors.accent.copy(alpha = 0.25f) else Color.Black,
-                    spotColor = if (hovered) AppColors.accent.copy(alpha = 0.40f) else Color.Black,
+                    ambientColor = Color.Black.copy(alpha = 0.5f),
+                    spotColor = Color.Black.copy(alpha = 0.7f),
                 )
                 .clip(posterShape)
-                .background(AppColors.surfaceVariant)
+                .background(AppleTheme.SurfaceGrouped)
                 .border(posterBorder, posterShape)
         ) {
             val url = when {
@@ -190,41 +175,7 @@ fun AnimeCard(
                     },
             )
 
-            // Liquid OS Diagonal Glass Specular Sheen
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.linearGradient(
-                            colors = listOf(
-                                Color.White.copy(alpha = if (hovered) 0.16f else 0.10f),
-                                Color.White.copy(alpha = if (hovered) 0.04f else 0.02f),
-                                Color.Transparent,
-                            ),
-                            start = androidx.compose.ui.geometry.Offset(0f, 0f),
-                            end = androidx.compose.ui.geometry.Offset(240f, 240f),
-                        )
-                    )
-            )
-
-            // Liquid OS Top Specular Hairline
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(1.dp)
-                    .align(Alignment.TopCenter)
-                    .background(
-                        Brush.horizontalGradient(
-                            listOf(
-                                Color.Transparent,
-                                Color.White.copy(alpha = if (hovered) 0.60f else 0.35f),
-                                Color.Transparent,
-                            )
-                        )
-                    )
-            )
-
-            // Bottom Shadow Vignette
+            // Subtle Apple Bottom Vignette
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -232,9 +183,9 @@ fun AnimeCard(
                         Brush.verticalGradient(
                             colors = listOf(
                                 Color.Transparent,
-                                Color.Black.copy(alpha = 0.40f),
+                                Color.Black.copy(alpha = 0.45f),
                             ),
-                            startY = 140f,
+                            startY = 120f,
                         )
                     )
             )
@@ -242,22 +193,18 @@ fun AnimeCard(
             // ── Minimal Floating Top-Start Pill (Rank, Score, or Badge) ──────
             if (rankIndex != null) {
                 val (rankBg, rankText) = when (rankIndex) {
-                    0 -> Brush.linearGradient(listOf(Color(0xFFFFD700), Color(0xFFFFA500))) to Color.Black
-                    1 -> Brush.linearGradient(listOf(Color(0xFFE2E8F0), Color(0xFF94A3B8))) to Color.Black
-                    2 -> Brush.linearGradient(listOf(Color(0xFFF59E0B), Color(0xFFB45309))) to Color.White
-                    else -> Brush.linearGradient(listOf(Color(0xCC090C14), Color(0xCC090C14))) to Color.White
+                    0 -> Brush.linearGradient(listOf(Color(0xFFFFD60A), Color(0xFFFF9F0A))) to Color.Black
+                    1 -> Brush.linearGradient(listOf(Color(0xFFE5E5EA), Color(0xFFAEB2B8))) to Color.Black
+                    2 -> Brush.linearGradient(listOf(Color(0xFFFF9F0A), Color(0xFFC97600))) to Color.White
+                    else -> Brush.linearGradient(listOf(Color(0xD91C1C1E), Color(0xD91C1C1E))) to Color.White
                 }
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .padding(6.dp)
-                        .clip(RoundedCornerShape(7.dp))
+                        .clip(RoundedCornerShape(6.dp))
                         .background(rankBg)
-                        .border(
-                            1.dp,
-                            Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.45f), Color.White.copy(alpha = 0.10f))),
-                            RoundedCornerShape(7.dp)
-                        )
+                        .border(0.5.dp, AppleTheme.Separator, RoundedCornerShape(6.dp))
                         .padding(horizontal = 6.dp, vertical = 2.5.dp),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -265,7 +212,7 @@ fun AnimeCard(
                         text = "#${rankIndex + 1}",
                         color = rankText,
                         fontSize = 10.5.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontWeight = FontWeight.Bold,
                     )
                 }
             } else if (!badgeText.isNullOrBlank()) {
@@ -273,19 +220,15 @@ fun AnimeCard(
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .padding(6.dp)
-                        .clip(RoundedCornerShape(7.dp))
-                        .background(Color(0xCC090C14))
-                        .border(
-                            1.dp,
-                            Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.35f), Color.White.copy(alpha = 0.08f))),
-                            RoundedCornerShape(7.dp)
-                        )
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(Color.Black.copy(alpha = 0.72f))
+                        .border(0.5.dp, AppleTheme.Separator, RoundedCornerShape(6.dp))
                         .padding(horizontal = 5.dp, vertical = 2.5.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         text = badgeText,
-                        color = Color.White,
+                        color = AppleTheme.LabelPrimary,
                         fontSize = 9.5.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
@@ -299,13 +242,9 @@ fun AnimeCard(
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .padding(6.dp)
-                        .clip(RoundedCornerShape(7.dp))
-                        .background(Color(0xD90A0D15))
-                        .border(
-                            1.dp,
-                            Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.35f), Color.White.copy(alpha = 0.08f))),
-                            RoundedCornerShape(7.dp)
-                        )
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(Color.Black.copy(alpha = 0.72f))
+                        .border(0.5.dp, AppleTheme.Separator, RoundedCornerShape(6.dp))
                         .padding(horizontal = 6.dp, vertical = 2.5.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(3.dp),
@@ -313,26 +252,26 @@ fun AnimeCard(
                     Icon(
                         Icons.Default.Star,
                         contentDescription = null,
-                        tint = Color(0xFFFFB800),
+                        tint = AppleTheme.Orange,
                         modifier = Modifier.size(10.dp),
                     )
                     Text(
                         text = formattedScore,
-                        color = Color.White,
+                        color = AppleTheme.LabelPrimary,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
                     )
                 }
             }
 
-            // ── Liquid OS Frosted Glass Play Overlay on Hover / TV Focus ─────
+            // ── Apple TV Frosted Glass Play Overlay on Hover / Focus ─────────
             val overlayAlpha by animateFloatAsState(
                 targetValue = if (hovered) 1f else 0f,
                 animationSpec = tween(160),
                 label = "overlay_alpha",
             )
             val playScale by animateFloatAsState(
-                targetValue = if (hovered) 1f else 0.70f,
+                targetValue = if (hovered) 1f else 0.72f,
                 animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
                 label = "play_scale",
             )
@@ -340,39 +279,22 @@ fun AnimeCard(
                 Box(
                     Modifier
                         .fillMaxSize()
-                        .background(Color.Black.copy(alpha = 0.38f * overlayAlpha)),
+                        .background(Color.Black.copy(alpha = 0.36f * overlayAlpha)),
                     contentAlignment = Alignment.Center,
                 ) {
                     Box(
                         modifier = Modifier
                             .size(42.dp)
                             .scale(playScale)
-                            .shadow(12.dp, CircleShape, spotColor = Color.Black.copy(alpha = 0.7f))
+                            .shadow(12.dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.5f), spotColor = Color.Black.copy(alpha = 0.8f))
                             .clip(CircleShape)
-                            .background(
-                                Brush.verticalGradient(
-                                    listOf(
-                                        Color.White.copy(alpha = 0.96f),
-                                        Color.White.copy(alpha = 0.82f),
-                                    )
-                                )
-                            )
-                            .border(
-                                1.dp,
-                                Brush.verticalGradient(
-                                    listOf(
-                                        Color.White,
-                                        Color.White.copy(alpha = 0.45f),
-                                    )
-                                ),
-                                CircleShape
-                            ),
+                            .background(Color.White.copy(alpha = 0.96f)),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
                             Icons.Default.PlayArrow,
                             contentDescription = "Play",
-                            tint = Color(0xFF0F1118),
+                            tint = Color.Black,
                             modifier = Modifier.size(22.dp).offset(x = 1.dp),
                         )
                     }
@@ -382,7 +304,7 @@ fun AnimeCard(
 
         Spacer(Modifier.height(7.dp))
 
-        // ── Clean Minimal Typography ─────────────────────────────────────────
+        // ── Clean Apple Typography ───────────────────────────────────────────
         Column(
             Modifier
                 .fillMaxWidth()
@@ -390,9 +312,10 @@ fun AnimeCard(
         ) {
             Text(
                 text = item.resolveDisplayTitle(),
-                color = AppColors.text,
+                color = AppleTheme.LabelPrimary,
                 fontSize = 13.sp,
-                fontWeight = FontWeight.Medium,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = (-0.2).sp,
                 maxLines = if (showFullTitle) Int.MAX_VALUE else 2,
                 overflow = if (showFullTitle) TextOverflow.Clip else TextOverflow.Ellipsis,
                 lineHeight = 16.5.sp,
@@ -419,8 +342,8 @@ fun AnimeCard(
             if (metaText.isNotBlank()) {
                 Text(
                     text = metaText,
-                    color = AppColors.textMuted,
-                    fontSize = 11.sp,
+                    color = AppleTheme.LabelSecondary,
+                    fontSize = 11.5.sp,
                     fontWeight = FontWeight.Normal,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

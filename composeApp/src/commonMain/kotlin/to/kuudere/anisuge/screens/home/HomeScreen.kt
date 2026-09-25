@@ -1,6 +1,7 @@
 package com.r3ap3redit.anisurgex.screens.home
 
 import com.r3ap3redit.anisurgex.ui.OfflineState
+import com.r3ap3redit.anisurgex.theme.AppleTheme
 import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.data.models.UserProfile
 import com.r3ap3redit.anisurgex.data.models.Announcement
@@ -404,7 +405,7 @@ fun HomeScreen(
         )
     }
 
-    BoxWithConstraints(Modifier.fillMaxSize().background(AppColors.backgroundGradient)) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(AppleTheme.Black)) {
         val isDesktop = maxWidth >= 800.dp
 
         Column(Modifier.fillMaxSize()) {

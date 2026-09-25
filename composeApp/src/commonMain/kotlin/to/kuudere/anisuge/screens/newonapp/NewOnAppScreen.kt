@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import com.r3ap3redit.anisurgex.theme.AppleTheme
 import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.ui.AnimeCard
 import com.r3ap3redit.anisurgex.ui.OfflineState
@@ -52,9 +53,10 @@ fun NewOnAppScreen(
                 title = {
                     Text(
                         "New on App",
-                        color = Color.White,
-                        fontSize = 20.sp,
+                        color = AppleTheme.LabelPrimary,
+                        fontSize = 19.sp,
                         fontWeight = FontWeight.Bold,
+                        letterSpacing = (-0.3).sp,
                     )
                 },
                 navigationIcon = {
@@ -62,7 +64,7 @@ fun NewOnAppScreen(
                         Icon(
                             Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Back",
-                            tint = Color.White,
+                            tint = AppleTheme.LabelPrimary,
                         )
                     }
                 },
@@ -74,7 +76,7 @@ fun NewOnAppScreen(
         BoxWithConstraints(
             Modifier
                 .fillMaxSize()
-                .background(AppColors.backgroundGradient)
+                .background(AppleTheme.Black)
                 .padding(paddingValues),
         ) {
             val isSmall = maxWidth < 800.dp
@@ -109,7 +111,7 @@ fun NewOnAppScreen(
                                 .height(200.dp),
                             contentAlignment = Alignment.Center,
                         ) {
-                            CircularProgressIndicator(color = Color.White)
+                            CircularProgressIndicator(color = AppleTheme.Blue)
                         }
                     }
                 } else if (state.results.isEmpty()) {
@@ -121,13 +123,14 @@ fun NewOnAppScreen(
                             contentAlignment = Alignment.Center,
                         ) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("Nothing to show yet.", color = Color.White.copy(alpha = 0.7f))
+                                Text("Nothing to show yet.", color = AppleTheme.LabelSecondary)
                                 Spacer(Modifier.height(12.dp))
                                 Button(
                                     onClick = { viewModel.refresh() },
-                                    colors = ButtonDefaults.buttonColors(containerColor = AppColors.accent),
+                                    shape = AppleTheme.CornerInput,
+                                    colors = ButtonDefaults.buttonColors(containerColor = AppleTheme.Blue, contentColor = Color.White),
                                 ) {
-                                    Text("Retry")
+                                    Text("Retry", fontWeight = FontWeight.SemiBold)
                                 }
                             }
                         }
@@ -151,7 +154,7 @@ fun NewOnAppScreen(
                             contentAlignment = Alignment.Center,
                         ) {
                             CircularProgressIndicator(
-                                color = Color.White,
+                                color = AppleTheme.Blue,
                                 modifier = Modifier.size(28.dp),
                                 strokeWidth = 2.dp,
                             )

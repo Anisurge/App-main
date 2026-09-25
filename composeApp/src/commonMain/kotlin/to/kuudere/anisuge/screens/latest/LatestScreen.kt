@@ -1,11 +1,14 @@
 package com.r3ap3redit.anisurgex.screens.latest
 
 import androidx.compose.animation.*
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
@@ -16,6 +19,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.r3ap3redit.anisurgex.theme.AppleTheme
 import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.ui.OfflineState
 import com.r3ap3redit.anisurgex.ui.AnimeCard
@@ -46,9 +50,10 @@ fun LatestEpisodesScreen(
                 title = {
                     Text(
                         "Latest Episodes",
-                        color = Color.White,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold
+                        color = AppleTheme.LabelPrimary,
+                        fontSize = 19.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = (-0.3).sp
                     )
                 },
                 navigationIcon = {
@@ -56,7 +61,7 @@ fun LatestEpisodesScreen(
                         Icon(
                             Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Back",
-                            tint = Color.White
+                            tint = AppleTheme.LabelPrimary
                         )
                     }
                 },
@@ -70,7 +75,7 @@ fun LatestEpisodesScreen(
         Column(
             Modifier
                 .fillMaxSize()
-                .background(AppColors.backgroundGradient)
+                .background(AppleTheme.Black)
                 .padding(paddingValues)
         ) {
             // Filter row
@@ -81,29 +86,25 @@ fun LatestEpisodesScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 LangFilter.values().forEach { filter ->
-                    FilterChip(
-                        selected = state.selectedFilter == filter,
-                        onClick = { viewModel.setFilter(filter) },
-                        label = {
-                            Text(
-                                filter.name,
-                                fontSize = 13.sp,
-                                fontWeight = if (state.selectedFilter == filter) FontWeight.Bold else FontWeight.Normal
+                    val isSelected = state.selectedFilter == filter
+                    Box(
+                        modifier = Modifier
+                            .clip(AppleTheme.CornerPill)
+                            .background(if (isSelected) AppleTheme.Blue else AppleTheme.SurfaceElevated)
+                            .border(
+                                BorderStroke(0.5.dp, if (isSelected) AppleTheme.Blue else AppleTheme.Separator),
+                                AppleTheme.CornerPill
                             )
-                        },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = AppColors.accent.copy(alpha = 0.3f),
-                            containerColor = Color.White.copy(alpha = 0.08f),
-                            labelColor = Color.White.copy(alpha = 0.9f),
-                            selectedLabelColor = Color.White,
-                        ),
-                        border = FilterChipDefaults.filterChipBorder(
-                            borderColor = Color.White.copy(alpha = 0.15f),
-                            selectedBorderColor = AppColors.accent,
-                            enabled = true,
-                            selected = state.selectedFilter == filter,
-                        ),
-                    )
+                            .clickable { viewModel.setFilter(filter) }
+                            .padding(horizontal = 16.dp, vertical = 7.dp)
+                    ) {
+                        Text(
+                            filter.name,
+                            color = if (isSelected) Color.White else AppleTheme.LabelPrimary,
+                            fontSize = 13.sp,
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
+                        )
+                    }
                 }
             }
 
@@ -122,13 +123,14 @@ fun LatestEpisodesScreen(
                 } else if (state.error != null && state.results.isEmpty()) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(state.error!!, color = Color.White.copy(alpha = 0.7f))
+                            Text(state.error!!, color = AppleTheme.LabelSecondary)
                             Spacer(Modifier.height(12.dp))
                             Button(
                                 onClick = { viewModel.refresh() },
-                                colors = ButtonDefaults.buttonColors(containerColor = AppColors.accent)
+                                shape = AppleTheme.CornerInput,
+                                colors = ButtonDefaults.buttonColors(containerColor = AppleTheme.Blue, contentColor = Color.White)
                             ) {
-                                Text("Retry")
+                                Text("Retry", fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }
@@ -154,7 +156,7 @@ fun LatestEpisodesScreen(
                                     .height(200.dp),
                                 contentAlignment = Alignment.Center
                             ) {
-                                CircularProgressIndicator(color = Color.White)
+                                CircularProgressIndicator(color = AppleTheme.Blue)
                             }
                         }
                     } else if (state.results.isEmpty()) {
@@ -168,15 +170,16 @@ fun LatestEpisodesScreen(
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     Text(
                                         "No episodes to show.",
-                                        color = Color.White.copy(alpha = 0.7f),
+                                        color = AppleTheme.LabelSecondary,
                                         fontSize = 14.sp
                                     )
                                     Spacer(Modifier.height(12.dp))
                                     Button(
                                         onClick = { viewModel.refresh() },
-                                        colors = ButtonDefaults.buttonColors(containerColor = AppColors.accent)
+                                        shape = AppleTheme.CornerInput,
+                                        colors = ButtonDefaults.buttonColors(containerColor = AppleTheme.Blue, contentColor = Color.White)
                                     ) {
-                                        Text("Retry")
+                                        Text("Retry", fontWeight = FontWeight.SemiBold)
                                     }
                                 }
                             }
@@ -201,7 +204,7 @@ fun LatestEpisodesScreen(
                                 contentAlignment = Alignment.Center
                             ) {
                                 CircularProgressIndicator(
-                                    color = Color.White,
+                                    color = AppleTheme.Blue,
                                     modifier = Modifier.size(28.dp),
                                     strokeWidth = 2.dp
                                 )

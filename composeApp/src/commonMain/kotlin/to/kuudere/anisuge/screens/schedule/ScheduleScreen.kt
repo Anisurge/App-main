@@ -92,6 +92,7 @@ import com.r3ap3redit.anisurgex.i18n.LocalPreferRomajiAnimeTitles
 import com.r3ap3redit.anisurgex.i18n.resolveDisplayTitle
 import com.r3ap3redit.anisurgex.platform.isAndroidTvPlatform
 import com.r3ap3redit.anisurgex.ui.OfflineState
+import com.r3ap3redit.anisurgex.theme.AppleTheme
 import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.ui.WatchlistBottomSheet
 import com.r3ap3redit.anisurgex.ui.tvFocusableClick
@@ -104,24 +105,16 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
 
-// ─── Liquid OS Design System Colors ─────────────────────────────────────────
-private val LiquidGlassCardBg = Color(0xFF0F1118)
-private val LiquidGlassPillBg = Color(0xCC0D0F16)
-private val LiquidAmberPrimary = Color(0xFFF59E0B)
-private val LiquidAmberLight = Color(0xFFFBBF24)
-private val LiquidTextMuted = Color(0xFF94A3B8)
-private val LiquidTextDim = Color(0xFF64748B)
+// ─── Apple iOS 18 Design System Colors & Tokens for Schedule ─────────────────
+private val LiquidGlassCardBg = AppleTheme.SurfaceGrouped
+private val LiquidGlassPillBg = AppleTheme.SurfaceElevated
+private val LiquidAmberPrimary = AppleTheme.Blue
+private val LiquidAmberLight = AppleTheme.Blue
+private val LiquidTextMuted = AppleTheme.LabelSecondary
+private val LiquidTextDim = AppleTheme.LabelTertiary
 
 private fun liquidGlassBorder(alphaTop: Float = 0.16f, alphaBottom: Float = 0.05f) =
-    BorderStroke(
-        1.dp,
-        Brush.verticalGradient(
-            listOf(
-                Color.White.copy(alpha = alphaTop),
-                Color.White.copy(alpha = alphaBottom),
-            )
-        )
-    )
+    BorderStroke(0.5.dp, AppleTheme.Separator)
 
 private val DOW_NAMES = arrayOf("Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")
 private val DOW_SHORT = arrayOf("SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT")
@@ -241,7 +234,7 @@ fun ScheduleScreen(
     Box(
         Modifier
             .fillMaxSize()
-            .background(AppColors.backgroundGradient)
+            .background(AppleTheme.Black)
             .then(if (isTv) Modifier else Modifier.statusBarsPadding())
             .then(if (isTv) Modifier.focusGroup() else Modifier),
     ) {
@@ -503,9 +496,9 @@ fun ScheduleScreen(
                                 if (selectedDate == today) {
                                     Box(
                                         Modifier
-                                            .clip(RoundedCornerShape(20.dp))
-                                            .background(LiquidAmberPrimary.copy(alpha = 0.16f))
-                                            .border(1.dp, LiquidAmberPrimary.copy(alpha = 0.40f), RoundedCornerShape(20.dp))
+                                            .clip(AppleTheme.CornerPill)
+                                            .background(AppleTheme.Orange.copy(alpha = 0.15f))
+                                            .border(BorderStroke(0.5.dp, AppleTheme.Orange.copy(alpha = 0.40f)), AppleTheme.CornerPill)
                                             .padding(horizontal = 10.dp, vertical = 4.dp)
                                     ) {
                                         Row(
@@ -516,11 +509,11 @@ fun ScheduleScreen(
                                                 Modifier
                                                     .size(6.dp)
                                                     .clip(CircleShape)
-                                                    .background(LiquidAmberPrimary)
+                                                    .background(AppleTheme.Orange)
                                             )
                                             Text(
                                                 "LIVE AIRING",
-                                                color = LiquidAmberLight,
+                                                color = AppleTheme.Orange,
                                                 fontSize = 10.5.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 letterSpacing = 0.8.sp
@@ -990,30 +983,26 @@ private fun LiquidDayDockChip(
 
     Row(
         modifier = Modifier
-            .clip(shape)
+            .clip(AppleTheme.CornerCard)
             .background(
                 if (selected) {
-                    LiquidAmberPrimary.copy(alpha = 0.22f)
+                    AppleTheme.Blue
                 } else if (hovered) {
-                    Color.White.copy(alpha = 0.12f)
+                    AppleTheme.SurfaceInteractive
                 } else {
-                    Color(0xCC121522)
+                    AppleTheme.SurfaceElevated
                 }
             )
             .border(
-                1.dp,
-                if (selected) {
-                    LiquidAmberPrimary
-                } else if (hovered) {
-                    Color.White.copy(alpha = 0.25f)
-                } else {
-                    Color.White.copy(alpha = 0.08f)
-                },
-                shape
+                BorderStroke(
+                    0.5.dp,
+                    if (selected) AppleTheme.Blue else AppleTheme.Separator
+                ),
+                AppleTheme.CornerCard
             )
             .hoverable(inter)
             .tvFocusableClick(
-                shape = shape,
+                shape = AppleTheme.CornerCard,
                 focusRequester = focusRequester,
                 focusProps = focusProps,
                 scaleOnFocus = 1.05f,
@@ -1028,24 +1017,24 @@ private fun LiquidDayDockChip(
                 Modifier
                     .size(5.dp)
                     .clip(CircleShape)
-                    .background(if (selected) LiquidAmberLight else LiquidAmberPrimary)
+                    .background(if (selected) Color.White else AppleTheme.Blue)
             )
         }
         Text(
             label,
-            color = if (selected) LiquidAmberLight else if (isToday) LiquidAmberLight else LiquidTextMuted,
+            color = if (selected) Color.White else if (isToday) AppleTheme.Blue else AppleTheme.LabelSecondary,
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
         )
         Text(
             day,
-            color = if (selected) Color.White else Color.White.copy(alpha = 0.88f),
+            color = if (selected) Color.White else AppleTheme.LabelPrimary,
             fontSize = 13.sp,
             fontWeight = FontWeight.Bold
         )
         Text(
             "($count)",
-            color = if (selected) LiquidAmberLight.copy(alpha = 0.85f) else LiquidTextDim,
+            color = if (selected) Color.White.copy(alpha = 0.80f) else AppleTheme.LabelTertiary,
             fontSize = 11.sp,
         )
     }
@@ -1137,10 +1126,10 @@ private fun LiquidScheduleFilter(
 private fun LiquidAirTypePill(tag: String) {
     val upper = tag.uppercase()
     val (bg, border, fg) = when (upper) {
-        "RAW" -> Triple(Color(0xFF26262F).copy(alpha = 0.85f), Color(0xFF4A4A5A), Color(0xFFE2E8F0))
-        "SUB" -> Triple(Color(0xFF0F2B48).copy(alpha = 0.85f), Color(0xFF38BDF8).copy(alpha = 0.40f), Color(0xFF7DD3FC))
-        "DUB" -> Triple(Color(0xFF3A240A).copy(alpha = 0.85f), Color(0xFFF59E0B).copy(alpha = 0.40f), Color(0xFFFDE047))
-        else -> Triple(LiquidGlassPillBg, Color.White.copy(alpha = 0.15f), Color.White)
+        "RAW" -> Triple(AppleTheme.SurfaceInteractive, AppleTheme.Separator, AppleTheme.LabelSecondary)
+        "SUB" -> Triple(AppleTheme.Blue.copy(alpha = 0.15f), AppleTheme.Blue.copy(alpha = 0.40f), AppleTheme.Blue)
+        "DUB" -> Triple(AppleTheme.Purple.copy(alpha = 0.15f), AppleTheme.Purple.copy(alpha = 0.40f), AppleTheme.Purple)
+        else -> Triple(AppleTheme.SurfaceElevated, AppleTheme.Separator, AppleTheme.LabelPrimary)
     }
 
     Box(
@@ -1232,10 +1221,10 @@ private fun EmptyScheduleError(onRetry: () -> Unit) {
         Spacer(Modifier.height(16.dp))
         Button(
             onClick = onRetry,
-            shape = RoundedCornerShape(14.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = LiquidAmberPrimary, contentColor = Color.Black)
+            shape = AppleTheme.CornerInput,
+            colors = ButtonDefaults.buttonColors(containerColor = AppleTheme.Blue, contentColor = Color.White)
         ) {
-            Text(strings.retry, fontWeight = FontWeight.Bold)
+            Text(strings.retry, fontWeight = FontWeight.SemiBold)
         }
     }
 }

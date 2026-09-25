@@ -67,29 +67,22 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.r3ap3redit.anisurgex.AppComponent
+import com.r3ap3redit.anisurgex.theme.AppleTheme
 import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.data.models.ContinueWatchingItem
 import com.r3ap3redit.anisurgex.utils.formatDuration
 import com.r3ap3redit.anisurgex.utils.latestPerAnime
 
-// ─── Liquid OS Design Tokens ───────────────────────────────────────────────
-private val LiquidGlassCardBg = Color(0xFF0F1118)
-private val LiquidGlassPillBg = Color(0xCC0D0F16)
-private val LiquidAmberPrimary = Color(0xFFF59E0B)
-private val LiquidAmberLight = Color(0xFFFBBF24)
-private val LiquidTextMuted = Color(0xFF94A3B8)
-private val LiquidTextDim = Color(0xFF64748B)
+// ─── Apple iOS 18 Design Tokens ───────────────────────────────────────────────
+private val LiquidGlassCardBg = AppleTheme.SurfaceGrouped
+private val LiquidGlassPillBg = AppleTheme.SurfaceElevated
+private val LiquidAmberPrimary = AppleTheme.Blue
+private val LiquidAmberLight = AppleTheme.Blue
+private val LiquidTextMuted = AppleTheme.LabelSecondary
+private val LiquidTextDim = AppleTheme.LabelTertiary
 
 private fun liquidGlassBorder(alphaTop: Float = 0.14f, alphaBottom: Float = 0.04f) =
-    BorderStroke(
-        1.dp,
-        Brush.verticalGradient(
-            listOf(
-                Color.White.copy(alpha = alphaTop),
-                Color.White.copy(alpha = alphaBottom),
-            )
-        )
-    )
+    BorderStroke(0.5.dp, AppleTheme.Separator)
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
@@ -116,7 +109,7 @@ fun ContinueWatchingScreen(
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
-            .background(AppColors.backgroundGradient)
+            .background(AppleTheme.Black)
     ) {
         val isSmall = maxWidth < 720.dp
         val isWideDesktop = maxWidth >= 960.dp
