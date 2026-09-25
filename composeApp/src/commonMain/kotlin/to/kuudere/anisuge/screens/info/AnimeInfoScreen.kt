@@ -1,6 +1,7 @@
 package com.r3ap3redit.anisurgex.screens.info
 
 import com.r3ap3redit.anisurgex.utils.formatFloat
+import com.r3ap3redit.anisurgex.theme.AppleTheme
 import androidx.compose.animation.*
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -392,7 +393,7 @@ fun AnimeInfoScreen(
         )
     }
 
-    Box(modifier = Modifier.fillMaxSize().background(AppColors.backgroundGradient)) {
+    Box(modifier = Modifier.fillMaxSize().background(AppleTheme.Black)) {
         if (state.isLoading) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = MizukiInfoTokens.Amber, strokeWidth = 3.dp)
@@ -1465,7 +1466,7 @@ private fun TvLayout(
     val genresLine = anime.genres.take(4).joinToString(" · ")
     val desc = stripHtmlTags(anime.description).trim()
 
-    Box(modifier = Modifier.fillMaxSize().background(AppColors.backgroundGradient)) {
+    Box(modifier = Modifier.fillMaxSize().background(AppleTheme.Black)) {
         // Ambient glass backdrop
         AsyncImage(
             model = bannerUrl,
@@ -2307,7 +2308,7 @@ private fun MizukiAnimeInfoLayout(
     }
 
     MaterialTheme(typography = MizukiPlayerTypography()) {
-        Box(Modifier.fillMaxSize().background(AppColors.backgroundGradient).hazeSource(hazeState)) {
+        Box(Modifier.fillMaxSize().background(AppleTheme.Black).hazeSource(hazeState)) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -3518,7 +3519,7 @@ private fun MobileLayout(
 ) {
     val scrollState = rememberScrollState()
 
-    Box(Modifier.fillMaxSize().background(AppColors.backgroundGradient)) {
+    Box(Modifier.fillMaxSize().background(AppleTheme.Black)) {
         Box(Modifier.fillMaxSize().verticalScroll(scrollState)) {
             // Header Background (Image + Gradient) — stays under but is not in the flow
             Box(Modifier.fillMaxWidth().height(250.dp)) {
@@ -3876,7 +3877,7 @@ private fun DesktopLayout(
         androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides scaledDensity) {
             val scrollState = rememberScrollState()
 
-            Column(Modifier.fillMaxSize().background(AppColors.backgroundGradient).verticalScroll(scrollState)) {
+            Column(Modifier.fillMaxSize().background(AppleTheme.Black).verticalScroll(scrollState)) {
                 // Hero — Apple TV style (shorter, softer materials)
                 Box(Modifier.fillMaxWidth().height(420.dp)) {
                     val bannerUrl = anime.banner?.takeIf {
