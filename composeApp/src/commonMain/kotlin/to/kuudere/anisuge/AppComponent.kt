@@ -37,6 +37,20 @@ object AppComponent {
         }
     }
 
+    /** 401 seen on an authenticated BFF request — confirm against /v1/me before logging out. */
+    fun handlePossibleSessionExpired() {
+        appScope.launch {
+            runCatching { authService.handlePossibleSessionExpired() }
+        }
+    }
+
+    /** BFF handed back a renewed JWT (X-Anisurge-Token) — persist it, keep the user signed in. */
+    fun handleRenewedAnisurgeToken(token: String) {
+        appScope.launch {
+            runCatching { authService.applyRenewedToken(token) }
+        }
+    }
+
     /**
      * TEMP / pre-release only: only Premium accounts may stay signed in.
      *
@@ -79,6 +93,12 @@ object AppComponent {
 
             HttpResponseValidator {
                 validateResponse { response ->
+                    // Sliding-session renewal: BFF stamps a fresh JWT once ours
+                    // ages past half its lifetime — persist it so token expiry
+                    // never logs an active user out.
+                    response.headers["X-Anisurge-Token"]?.takeIf { it.isNotBlank() }?.let { fresh ->
+                        handleRenewedAnisurgeToken(fresh)
+                    }
                     if (response.status == HttpStatusCode.Unauthorized) {
                         val url = response.call.request.url.toString()
                         val hasAuth = response.call.request.headers.contains(HttpHeaders.Authorization)
@@ -90,8 +110,11 @@ object AppComponent {
                             url.contains("/v1/auth/forgot-password") ||
                             url.contains("/v1/auth/tv/pair/poll")
                         if (hasAuth && isBffRoute && !isAuthAttempt) {
-                            println("[AppComponent] 401 Unauthorized on authenticated Anisurge BFF request $url — session expired, logging out")
-                            handleSessionExpired()
+                            println("[AppComponent] 401 on authenticated BFF request $url — confirming expiry before logout")
+                            // Do NOT clear immediately: a transient 503/network
+                            // issue can masquerade as auth failure. Confirm via
+                            // /v1/me first (see AuthService.handlePossibleSessionExpired).
+                            handlePossibleSessionExpired()
                         }
                     }
                 }

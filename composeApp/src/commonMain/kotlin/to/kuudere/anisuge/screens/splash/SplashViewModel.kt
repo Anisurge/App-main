@@ -65,10 +65,13 @@ class SplashViewModel(
             return@launch
         }
 
-        // We have a stored session: verify validity with server
+        // We have a stored session: verify validity with server.
+        // Generous timeout — a cold BFF deploy can take several seconds to
+        // respond; timing out must never send a signed-in user to the login
+        // screen (that was the "app forgot my login" bug).
         _status.value = "Checking session…"
         val authResult = runCatching {
-            withTimeout(4_000L) { authService.checkSession() }
+            withTimeout(12_000L) { authService.checkSession() }
         }.getOrElse { authService.authState.value }
 
         // Update check is non-blocking — run on appScope so it's not cancelled when splash closes
@@ -83,11 +86,14 @@ class SplashViewModel(
         _destination.value = when (authResult) {
             is SessionCheckResult.Valid -> SplashDestination.GoHome
             is SessionCheckResult.NetworkError -> SplashDestination.GoHomeOffline
+            // Server confirmed the session is dead (or gone) — clean up and log in.
             is SessionCheckResult.Expired, is SessionCheckResult.NoSession -> {
                 sessionStore.clear()
                 SplashDestination.GoAuth
             }
-            else -> SplashDestination.GoAuth
+            // Checking / anything inconclusive: the stored session stands — go
+            // home (offline mode) and let later requests revalidate.
+            else -> SplashDestination.GoHomeOffline
         }
     }
 }
