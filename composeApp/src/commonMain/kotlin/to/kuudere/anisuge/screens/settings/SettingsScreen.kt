@@ -78,6 +78,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import com.r3ap3redit.anisurgex.screens.watch.MizukiPlayerTokens
+import com.r3ap3redit.anisurgex.screens.watch.mizukiGlass
 import androidx.compose.material.icons.automirrored.rounded.ExitToApp
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Devices
@@ -8200,6 +8202,219 @@ private fun ProfilePfpAndFramesSection(
 }
 
 @Composable
+private fun profileFieldColors() = OutlinedTextFieldDefaults.colors(
+    focusedTextColor = TEXT,
+    unfocusedTextColor = TEXT,
+    focusedBorderColor = MizukiPlayerTokens.Amber,
+    unfocusedBorderColor = MizukiPlayerTokens.Border,
+    cursorColor = MizukiPlayerTokens.Amber,
+    focusedContainerColor = Color.White.copy(alpha = 0.05f),
+    unfocusedContainerColor = Color.White.copy(alpha = 0.03f),
+)
+
+/** Mizuki glass section: icon chip + title/description header, then content. */
+@Composable
+private fun ProfileSectionCard(
+    icon: ImageVector,
+    title: String,
+    description: String,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .mizukiGlass(shape = RoundedCornerShape(22.dp))
+            .padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(
+                Modifier
+                    .size(38.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(MizukiPlayerTokens.Amber.copy(alpha = 0.16f))
+                    .border(0.5.dp, MizukiPlayerTokens.Amber.copy(alpha = 0.4f), RoundedCornerShape(12.dp)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(icon, null, tint = MizukiPlayerTokens.AmberSoft, modifier = Modifier.size(20.dp))
+            }
+            Column(Modifier.weight(1f)) {
+                Text(title, color = TEXT, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                if (description.isNotBlank()) {
+                    Text(description, color = MUTED, fontSize = 12.sp, lineHeight = 16.sp)
+                }
+            }
+        }
+        content()
+    }
+}
+
+@Composable
+private fun ProfileStatTile(label: String, value: String, valueColor: Color, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color.White.copy(alpha = 0.05f))
+            .border(0.5.dp, MizukiPlayerTokens.Border, RoundedCornerShape(16.dp))
+            .padding(vertical = 12.dp, horizontal = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(value, color = valueColor, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+        Text(label, color = MUTED, fontSize = 11.sp, modifier = Modifier.padding(top = 2.dp))
+    }
+}
+
+@Composable
+private fun ProfileHeroCard(
+    uiState: SettingsUiState,
+    user: com.r3ap3redit.anisurgex.data.models.UserProfile,
+    onPickCustomPfp: () -> Unit,
+) {
+    val shape = RoundedCornerShape(28.dp)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        MizukiPlayerTokens.Amber.copy(alpha = 0.28f),
+                        MizukiPlayerTokens.Amber.copy(alpha = 0.06f),
+                        Color.Transparent,
+                    ),
+                    endY = 520f,
+                )
+            )
+            .border(BorderStroke(1.dp, MizukiPlayerTokens.BorderBright), shape)
+            .padding(horizontal = 20.dp, vertical = 26.dp),
+    ) {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(contentAlignment = Alignment.Center) {
+                Box(
+                    Modifier
+                        .size(132.dp)
+                        .background(
+                            Brush.radialGradient(listOf(MizukiPlayerTokens.Amber.copy(alpha = 0.30f), Color.Transparent)),
+                            CircleShape,
+                        )
+                )
+                com.r3ap3redit.anisurgex.ui.ProfileAvatar(
+                    url = user.effectiveAvatar,
+                    avatarSize = 104.dp,
+                    frameUrl = user.equippedFrameUrl,
+                    frameCacheKey = user.equippedFrameItemId,
+                    showBundledTestFrame = false,
+                    contentDescription = user.displayName,
+                )
+                if (uiState.isUploadingPfp) {
+                    Box(
+                        Modifier.size(104.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.65f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CircularProgressIndicator(color = Color.White, modifier = Modifier.size(26.dp), strokeWidth = 2.5.dp)
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(14.dp))
+
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    user.displayName ?: user.username ?: "Anonymous",
+                    color = TEXT,
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = (-0.4).sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (user.isPremium) {
+                    Box(
+                        Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(MizukiPlayerTokens.Amber)
+                            .padding(horizontal = 7.dp, vertical = 2.dp),
+                    ) { Text("PRO", color = Color.Black, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold) }
+                }
+            }
+            user.username?.takeIf { it.isNotBlank() }?.let {
+                Text("@$it", color = MUTED, fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp))
+            }
+
+            Spacer(Modifier.height(14.dp))
+
+            Row(
+                Modifier
+                    .mizukiGlass(shape = RoundedCornerShape(999.dp))
+                    .clickable(enabled = !uiState.isUploadingPfp, onClick = onPickCustomPfp)
+                    .padding(horizontal = 16.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(
+                    androidx.compose.material.icons.Icons.Rounded.Edit,
+                    null,
+                    tint = MizukiPlayerTokens.Amber,
+                    modifier = Modifier.size(15.dp),
+                )
+                Text(
+                    if (uiState.isUploadingPfp) "Uploading…" else "Change photo",
+                    color = TEXT,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+            Text(
+                "PNG, JPG, GIF · max 2.5 MB",
+                color = MUTED.copy(alpha = 0.8f),
+                fontSize = 11.sp,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+
+            Spacer(Modifier.height(20.dp))
+
+            // Level progress
+            val total = if (user.xpToNext > 0) user.xp + user.xpToNext else user.xp.coerceAtLeast(1)
+            val progress = (user.xp.toFloat() / total.toFloat()).coerceIn(0f, 1f)
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Level ${user.level}", color = TEXT, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        if (user.xpToNext > 0) "${user.xpToNext} XP to Lvl ${user.level + 1}" else "${user.xp} XP",
+                        color = MUTED,
+                        fontSize = 12.sp,
+                    )
+                }
+                Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.10f))) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth(progress)
+                            .fillMaxHeight()
+                            .clip(CircleShape)
+                            .background(Brush.horizontalGradient(listOf(MizukiPlayerTokens.Amber, MizukiPlayerTokens.AmberSoft)))
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(16.dp))
+
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                ProfileStatTile("Berries", "฿ ${user.coins}", MizukiPlayerTokens.AmberSoft, Modifier.weight(1f))
+                ProfileStatTile("Level", "${user.level}", Color(0xFF38BDF8), Modifier.weight(1f))
+                ProfileStatTile("Total XP", "${user.xp}", TEXT, Modifier.weight(1f))
+            }
+            Text(
+                "Account ID · ${user.email?.substringBefore("@") ?: "guest"}",
+                color = MUTED.copy(alpha = 0.8f),
+                fontSize = 11.sp,
+                modifier = Modifier.padding(top = 12.dp),
+            )
+        }
+    }
+}
+
+@Composable
 private fun ProfileAccountSection(
     uiState: SettingsUiState,
     onPickCustomPfp: () -> Unit,
@@ -8220,244 +8435,15 @@ private fun ProfileAccountSection(
         uiState.bioDraft.trim() != user.bio.orEmpty() ||
                 uiState.websiteDraft.trim() != user.website.orEmpty()
     val usernameChanged = uiState.usernameDraft.trim() != (user.username ?: "") && uiState.usernameDraft.isNotBlank()
+    val fieldColors = profileFieldColors()
 
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        // ── 1. Hero Identity & Photo Studio Banner Card ──────────────────────
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(26.dp))
-                .background(
-                    Brush.verticalGradient(
-                        listOf(
-                            AppColors.accent.copy(alpha = if (AppColors.isDark) 0.26f else 0.14f),
-                            AppColors.surfaceVariant.copy(alpha = if (AppColors.isDark) 0.16f else 0.08f),
-                            SETTINGS_GROUP,
-                        ),
-                    ),
-                )
-                .border(0.75.dp, AppColors.accent.copy(alpha = 0.35f), RoundedCornerShape(26.dp))
-                .padding(22.dp),
-        ) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                // Large Avatar with Equipped Frame & Change Photo Badge
-                Box(contentAlignment = Alignment.Center) {
-                    com.r3ap3redit.anisurgex.ui.ProfileAvatar(
-                        url = user.effectiveAvatar,
-                        avatarSize = 96.dp,
-                        frameUrl = user.equippedFrameUrl,
-                        frameCacheKey = user.equippedFrameItemId,
-                        showBundledTestFrame = false,
-                        contentDescription = user.displayName,
-                    )
-                    if (uiState.isUploadingPfp) {
-                        Box(
-                            Modifier
-                                .size(96.dp)
-                                .clip(CircleShape)
-                                .background(Color.Black.copy(alpha = 0.65f)),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            CircularProgressIndicator(
-                                color = Color.White,
-                                modifier = Modifier.size(26.dp),
-                                strokeWidth = 2.5.dp,
-                            )
-                        }
-                    } else {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.BottomEnd)
-                                .size(30.dp)
-                                .clip(CircleShape)
-                                .background(AppColors.accent)
-                                .border(2.dp, SETTINGS_GROUP, CircleShape)
-                                .clickable(onClick = onPickCustomPfp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                Icons.Rounded.Add,
-                                contentDescription = "Change photo",
-                                tint = Color.White,
-                                modifier = Modifier.size(16.dp),
-                            )
-                        }
-                    }
-                }
+    val hero: @Composable () -> Unit = { ProfileHeroCard(uiState, user, onPickCustomPfp) }
 
-                Spacer(Modifier.height(14.dp))
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text(
-                        user.displayName ?: user.username ?: "Anonymous",
-                        color = TEXT,
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                    )
-                    if (user.isPremium) {
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(Color(0xFFEAB308))
-                                .padding(horizontal = 7.dp, vertical = 2.dp),
-                        ) {
-                            Text("PRO", color = Color.Black, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
-                        }
-                    }
-                }
-
-                Text(
-                    if (uiState.isUploadingPfp) "Uploading custom photo…" else "Tap + to upload avatar (PNG, JPG, GIF max 2.5 MB)",
-                    color = MUTED,
-                    fontSize = 11.5.sp,
-                    fontWeight = FontWeight.Medium,
-                    modifier = Modifier.padding(top = 2.dp),
-                )
-
-                Spacer(Modifier.height(18.dp))
-
-                // 3-Column Glass Stats Strip
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(if (AppColors.isDark) Color.Black.copy(alpha = 0.35f) else AppColors.surfaceVariant.copy(alpha = 0.5f))
-                        .border(0.5.dp, AppColors.border, RoundedCornerShape(16.dp))
-                        .padding(vertical = 12.dp, horizontal = 12.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            user.email?.substringBefore("@") ?: "Guest",
-                            color = TEXT,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                        )
-                        Text(
-                            "Account ID",
-                            color = MUTED,
-                            fontSize = 11.sp,
-                            modifier = Modifier.padding(top = 2.dp),
-                        )
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .width(1.dp)
-                            .height(24.dp)
-                            .background(Color.White.copy(alpha = 0.12f)),
-                    )
-
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            "฿ ${user.coins}",
-                            color = Color(0xFFFFD54F),
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                        )
-                        Text(
-                            "Berries",
-                            color = MUTED,
-                            fontSize = 11.sp,
-                            modifier = Modifier.padding(top = 2.dp),
-                        )
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .width(1.dp)
-                            .height(24.dp)
-                            .background(Color.White.copy(alpha = 0.12f)),
-                    )
-
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            "Lvl ${user.level}",
-                            color = Color(0xFF38BDF8),
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Text(
-                            "${user.xp} XP",
-                            color = MUTED,
-                            fontSize = 11.sp,
-                            modifier = Modifier.padding(top = 2.dp),
-                        )
-                    }
-                }
-            }
-        }
-
-        // ── 2. Username & Identity Credentials Card ───────────────────────────
-        SettingCard(
-            title = "Username & Identity",
-            description = "Change your unique username. Stays on Anisurge only and is shown across chat and profile.",
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Username", color = MUTED, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    OutlinedTextField(
-                        value = uiState.usernameDraft,
-                        onValueChange = onUsernameChange,
-                        singleLine = true,
-                        modifier = Modifier.weight(1f),
-                        placeholder = { Text(user.username ?: "Enter username", color = MUTED) },
-                        shape = RoundedCornerShape(12.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = TEXT,
-                            unfocusedTextColor = TEXT,
-                            focusedBorderColor = AppColors.accent,
-                            unfocusedBorderColor = BORDER,
-                            cursorColor = TEXT,
-                            focusedContainerColor = BG_HOVER.copy(alpha = 0.35f),
-                            unfocusedContainerColor = BG_HOVER.copy(alpha = 0.20f),
-                        ),
-                    )
-                    Button(
-                        onClick = onSaveUsername,
-                        enabled = usernameChanged && !uiState.isSavingUsername,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = AppColors.accent,
-                            contentColor = AppColors.onAccent,
-                        ),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.height(52.dp),
-                    ) {
-                        if (uiState.isSavingUsername) {
-                            CircularProgressIndicator(
-                                color = AppColors.onAccent,
-                                modifier = Modifier.size(16.dp),
-                                strokeWidth = 2.dp,
-                            )
-                        } else {
-                            Text("Save", fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
-            }
-        }
-
-        // ── 3. Animated Frames & Cosmetics Studio ────────────────────────────
-        SettingCard(
-            title = "Animated Avatar Frames",
-            description = "Equip an APNG frame from your collection. Equipped frames sync instantly to your profile and live chat avatar.",
-            modifier = Modifier.fillMaxWidth(),
+    val frames: @Composable () -> Unit = {
+        ProfileSectionCard(
+            icon = Icons.Rounded.Palette,
+            title = "Avatar frames",
+            description = "Equipped frames sync instantly to your profile, chat and comments.",
         ) {
             ProfileFramePickerSection(
                 user = user,
@@ -8469,98 +8455,114 @@ private fun ProfileAccountSection(
                 onSelectFrame = onEquipFrame,
             )
         }
+    }
 
-        // ── 4. Chat Profile & About Section ──────────────────────────────────
-        SettingCard(
-            title = "Chat Profile & Bio",
-            description = "Custom bio and links displayed when people tap your avatar in Live Chat.",
-            modifier = Modifier.fillMaxWidth(),
+    val identity: @Composable () -> Unit = {
+        ProfileSectionCard(
+            icon = Icons.Rounded.Person,
+            title = "Username",
+            description = "Unique to Anisurge — shown across chat, comments and your profile.",
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Column {
-                    Text("Bio Description", color = MUTED, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.height(6.dp))
-                    OutlinedTextField(
-                        value = uiState.bioDraft,
-                        onValueChange = onBioChange,
-                        minLines = 3,
-                        maxLines = 5,
-                        modifier = Modifier.fillMaxWidth(),
-                        placeholder = { Text("Tell people what you watch, favorite genres, or build…", color = MUTED) },
-                        shape = RoundedCornerShape(12.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = TEXT,
-                            unfocusedTextColor = TEXT,
-                            focusedBorderColor = AppColors.accent,
-                            unfocusedBorderColor = BORDER,
-                            cursorColor = TEXT,
-                            focusedContainerColor = BG_HOVER.copy(alpha = 0.35f),
-                            unfocusedContainerColor = BG_HOVER.copy(alpha = 0.20f),
-                        ),
-                    )
-                    Text(
-                        "${uiState.bioDraft.length}/280 · Optional",
-                        color = MUTED,
-                        fontSize = 11.sp,
-                        modifier = Modifier.padding(top = 4.dp),
-                    )
-                }
-
-                Column {
-                    Text("Website / Social Link", color = MUTED, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.height(6.dp))
-                    OutlinedTextField(
-                        value = uiState.websiteDraft,
-                        onValueChange = onWebsiteChange,
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                        leadingIcon = {
-                            Icon(Icons.Rounded.Link, contentDescription = null, tint = MUTED, modifier = Modifier.size(18.dp))
-                        },
-                        placeholder = { Text("https://your-site.com", color = MUTED) },
-                        shape = RoundedCornerShape(12.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = TEXT,
-                            unfocusedTextColor = TEXT,
-                            focusedBorderColor = AppColors.accent,
-                            unfocusedBorderColor = BORDER,
-                            cursorColor = TEXT,
-                            focusedContainerColor = BG_HOVER.copy(alpha = 0.35f),
-                            unfocusedContainerColor = BG_HOVER.copy(alpha = 0.20f),
-                        ),
-                    )
-                }
-
-                if (profileDetailsChanged) {
-                    Button(
-                        onClick = onSaveProfileDetails,
-                        enabled = !uiState.isSavingProfileDetails,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = AppColors.accent,
-                            contentColor = AppColors.onAccent,
-                        ),
-                        modifier = Modifier.fillMaxWidth().height(44.dp),
-                        shape = RoundedCornerShape(12.dp),
-                    ) {
-                        if (uiState.isSavingProfileDetails) {
-                            CircularProgressIndicator(
-                                color = AppColors.onAccent,
-                                modifier = Modifier.size(18.dp),
-                                strokeWidth = 2.dp,
-                            )
-                        } else {
-                            Text("Save Profile Details", fontWeight = FontWeight.Bold)
-                        }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                OutlinedTextField(
+                    value = uiState.usernameDraft,
+                    onValueChange = onUsernameChange,
+                    singleLine = true,
+                    modifier = Modifier.weight(1f),
+                    leadingIcon = { Text("@", color = MUTED, fontSize = 16.sp, fontWeight = FontWeight.Bold) },
+                    placeholder = { Text(user.username ?: "Enter username", color = MUTED) },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = fieldColors,
+                )
+                Button(
+                    onClick = onSaveUsername,
+                    enabled = usernameChanged && !uiState.isSavingUsername,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MizukiPlayerTokens.Amber,
+                        contentColor = Color.Black,
+                        disabledContainerColor = Color.White.copy(alpha = 0.08f),
+                        disabledContentColor = MUTED,
+                    ),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.height(56.dp),
+                ) {
+                    if (uiState.isSavingUsername) {
+                        CircularProgressIndicator(color = Color.Black, modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                    } else {
+                        Text("Save", fontWeight = FontWeight.Bold)
                     }
                 }
             }
         }
+    }
 
-        // ── 5. Chat Profile Privacy ──────────────────────────────────────────
-        SettingCard(
-            title = "Chat Profile Privacy",
-            description = if (user.isPremium) "Control what others see when inspecting your profile in chat." else "Premium required to toggle chat profile privacy.",
-            modifier = Modifier.fillMaxWidth(),
+    val about: @Composable () -> Unit = {
+        ProfileSectionCard(
+            icon = Icons.Rounded.Edit,
+            title = "About you",
+            description = "Bio and link shown when people tap your avatar in Community Chat.",
+        ) {
+            Column {
+                Text("Bio", color = MUTED, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(6.dp))
+                OutlinedTextField(
+                    value = uiState.bioDraft,
+                    onValueChange = onBioChange,
+                    minLines = 3,
+                    maxLines = 5,
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = { Text("What you watch, favorite genres…", color = MUTED) },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = fieldColors,
+                )
+                Text(
+                    "${uiState.bioDraft.length}/280",
+                    color = if (uiState.bioDraft.length > 280) Color(0xFFEF4444) else MUTED,
+                    fontSize = 11.sp,
+                    modifier = Modifier.align(Alignment.End).padding(top = 4.dp),
+                )
+            }
+            Column {
+                Text("Website / social link", color = MUTED, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(6.dp))
+                OutlinedTextField(
+                    value = uiState.websiteDraft,
+                    onValueChange = onWebsiteChange,
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    leadingIcon = { Icon(Icons.Rounded.Link, null, tint = MUTED, modifier = Modifier.size(18.dp)) },
+                    placeholder = { Text("https://your-site.com", color = MUTED) },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = fieldColors,
+                )
+            }
+            if (profileDetailsChanged) {
+                Button(
+                    onClick = onSaveProfileDetails,
+                    enabled = !uiState.isSavingProfileDetails,
+                    colors = ButtonDefaults.buttonColors(containerColor = MizukiPlayerTokens.Amber, contentColor = Color.Black),
+                    modifier = Modifier.fillMaxWidth().height(46.dp),
+                    shape = RoundedCornerShape(14.dp),
+                ) {
+                    if (uiState.isSavingProfileDetails) {
+                        CircularProgressIndicator(color = Color.Black, modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                    } else {
+                        Text("Save changes", fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+    }
+
+    val privacy: @Composable () -> Unit = {
+        ProfileSectionCard(
+            icon = Icons.Rounded.Security,
+            title = "Privacy",
+            description = if (user.isPremium) "Control what others see when inspecting your chat profile." else "Premium required to change chat profile privacy.",
         ) {
             SettingToggle(
                 checked = user.chatProfilePrivate,
@@ -8569,12 +8571,13 @@ private fun ProfileAccountSection(
                 enabled = user.isPremium && !uiState.isSavingChatProfilePrivacy,
             )
         }
+    }
 
-        // ── 6. Change Password Section ───────────────────────────────────────
-        SettingCard(
-            title = "Change Password",
+    val password: @Composable () -> Unit = {
+        ProfileSectionCard(
+            icon = Icons.Rounded.Security,
+            title = "Password",
             description = "Update the password for this Anisurge account.",
-            modifier = Modifier.fillMaxWidth(),
         ) {
             ChangePasswordSection(
                 uiState = uiState,
@@ -8584,8 +8587,34 @@ private fun ProfileAccountSection(
                 onChangePassword = onChangePassword,
             )
         }
+    }
 
-        Spacer(Modifier.height(80.dp))
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        if (maxWidth >= 900.dp) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.Top) {
+                Column(Modifier.weight(0.85f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    hero()
+                    frames()
+                }
+                Column(Modifier.weight(1.15f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    identity()
+                    about()
+                    privacy()
+                    password()
+                    Spacer(Modifier.height(80.dp))
+                }
+            }
+        } else {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                hero()
+                identity()
+                frames()
+                about()
+                privacy()
+                password()
+                Spacer(Modifier.height(80.dp))
+            }
+        }
     }
 }
 
@@ -8622,10 +8651,12 @@ private fun ChangePasswordSection(
             onClick = onChangePassword,
             enabled = canSubmit,
             colors = ButtonDefaults.buttonColors(
-                containerColor = AppColors.accent,
-                contentColor = AppColors.onAccent,
+                containerColor = MizukiPlayerTokens.Amber,
+                contentColor = Color.Black,
+                disabledContainerColor = Color.White.copy(alpha = 0.08f),
+                disabledContentColor = MUTED,
             ),
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(14.dp),
             modifier = Modifier.fillMaxWidth().height(44.dp),
         ) {
             if (uiState.isChangingPassword) {
@@ -8667,16 +8698,8 @@ private fun SettingsPasswordField(
                 )
             }
         },
-        shape = RoundedCornerShape(12.dp),
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedTextColor = TEXT,
-            unfocusedTextColor = TEXT,
-            focusedBorderColor = AppColors.accent,
-            unfocusedBorderColor = BORDER,
-            cursorColor = Color.White,
-            focusedContainerColor = BG_HOVER.copy(alpha = 0.35f),
-            unfocusedContainerColor = BG_HOVER.copy(alpha = 0.20f),
-        ),
+        shape = RoundedCornerShape(14.dp),
+        colors = profileFieldColors(),
     )
 }
 
