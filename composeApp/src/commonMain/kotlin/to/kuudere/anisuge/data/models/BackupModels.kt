@@ -35,7 +35,8 @@ data class BackupSettings(
     val trackerAutoSync: Boolean = false,
     val floatingBottomNav: Boolean,
     val liquidGlassBottomNav: Boolean,
-    val expandedHeroCarousel: Boolean,
+    /** Legacy: no longer used (superseded by [homeDesign]); kept so old backups still parse. */
+    val expandedHeroCarousel: Boolean = false,
     val homeDesign: String = "classic",
     val quickActionMenu: Boolean,
     val appLocale: String,

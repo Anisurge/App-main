@@ -57,7 +57,6 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         val NOTIFICATION_REMINDER_MINUTES_KEY = intPreferencesKey("notification_reminder_minutes")
         val FLOATING_BOTTOM_NAV_KEY = booleanPreferencesKey("floating_bottom_nav")
         val LIQUID_GLASS_BOTTOM_NAV_KEY = booleanPreferencesKey("liquid_glass_bottom_nav")
-        val EXPANDED_HERO_CAROUSEL_KEY = booleanPreferencesKey("expanded_hero_carousel")
         val QUICK_ACTION_MENU_KEY = booleanPreferencesKey("quick_action_menu")
         val HOME_DESIGN_KEY = stringPreferencesKey("home_design")
         val APP_LOCALE_KEY = stringPreferencesKey("app_locale")
@@ -75,7 +74,6 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         // Extra Dantotsu-inspired UI design toggles
         val COMPACT_CARDS_KEY = booleanPreferencesKey("compact_cards")
         val SHOW_SCORE_BADGES_KEY = booleanPreferencesKey("show_score_badges")
-        val SLEEK_HOME_KEY = booleanPreferencesKey("sleek_home")
         val AI_CHAT_HISTORY_KEY = stringPreferencesKey("ai_chat_history")
         val PLAYER_ENHANCEMENTS_KEY = stringPreferencesKey("player_enhancements_v1")
         val PLAYER_UTILITIES_KEY = stringPreferencesKey("player_utilities_v1")
@@ -190,12 +188,10 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
     }
     val floatingBottomNavFlow: Flow<Boolean> = prefsData.map { it[FLOATING_BOTTOM_NAV_KEY] ?: true }
     val liquidGlassBottomNavFlow: Flow<Boolean> = prefsData.map { it[LIQUID_GLASS_BOTTOM_NAV_KEY] ?: false }
-    val expandedHeroCarouselFlow: Flow<Boolean> = prefsData.map { it[EXPANDED_HERO_CAROUSEL_KEY] ?: false }
     val quickActionMenuFlow: Flow<Boolean> = prefsData.map { it[QUICK_ACTION_MENU_KEY] ?: true }
     val homeDesignFlow: Flow<String> = prefsData.map { it[HOME_DESIGN_KEY] ?: "classic" }
     val compactCardsFlow: Flow<Boolean> = prefsData.map { it[COMPACT_CARDS_KEY] ?: false }
     val showScoreBadgesFlow: Flow<Boolean> = prefsData.map { it[SHOW_SCORE_BADGES_KEY] ?: true }
-    val sleekHomeFlow: Flow<Boolean> = prefsData.map { it[SLEEK_HOME_KEY] ?: false }
     val appLocaleFlow: Flow<String> = prefsData.map { it[APP_LOCALE_KEY] ?: "en" }
     val preferRomajiAnimeTitlesFlow: Flow<Boolean> = prefsData.map { it[PREFER_ROMAJI_ANIME_TITLES_KEY] ?: false }
     val showFullAnimeTitlesFlow: Flow<Boolean> = prefsData.map { it[SHOW_FULL_ANIME_TITLES_KEY] ?: false }
@@ -578,10 +574,6 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         dataStore.edit { it[LIQUID_GLASS_BOTTOM_NAV_KEY] = enabled }
     }
 
-    suspend fun setExpandedHeroCarousel(enabled: Boolean) {
-        dataStore.edit { it[EXPANDED_HERO_CAROUSEL_KEY] = enabled }
-    }
-
     suspend fun setHomeDesign(design: String) {
         dataStore.edit { it[HOME_DESIGN_KEY] = design }
     }
@@ -596,10 +588,6 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
 
     suspend fun setShowScoreBadges(enabled: Boolean) {
         dataStore.edit { it[SHOW_SCORE_BADGES_KEY] = enabled }
-    }
-
-    suspend fun setSleekHome(enabled: Boolean) {
-        dataStore.edit { it[SLEEK_HOME_KEY] = enabled }
     }
 
     suspend fun setAppLocale(localeCode: String) {
