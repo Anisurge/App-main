@@ -1,11 +1,19 @@
 package com.r3ap3redit.anisurgex
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import com.r3ap3redit.anisurgex.data.services.AnimatedFrameBytesCache
+import com.r3ap3redit.anisurgex.platform.DesktopInputBridge
 import com.r3ap3redit.anisurgex.platform.DesktopMemoryGuard
 import com.r3ap3redit.anisurgex.platform.DesktopResidentMemory
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -118,6 +126,11 @@ fun main() = application {
             window.background = java.awt.Color(0x0A, 0x0A, 0x0A)
         } catch (_: Exception) {
         }
+        // 8-button mice: back/forward thumb buttons live at the AWT level —
+        // Compose never sees BUTTON4/5, so the bridge publishes nav intents.
+        LaunchedEffect(Unit) {
+            runCatching { DesktopInputBridge.attach(window) }
+        }
         CompositionLocalProvider(
             LocalWindowScope provides this,
             LocalWindowState provides windowState
@@ -130,7 +143,25 @@ fun main() = application {
             CompositionLocalProvider(
                 LocalDensity provides Density(baseDensity.density * uiScale, baseDensity.fontScale),
             ) {
-                App(onAppExit = ::exitWithCleanup)
+                // F11 toggles borderless fullscreen ↔ maximized (native titlebar returns
+                // on maximize, so − □ × stay reachable).
+                Box(
+                    Modifier.onPreviewKeyEvent { e ->
+                        if (e.type == KeyEventType.KeyDown && e.key == Key.F11) {
+                            windowState.placement =
+                                if (windowState.placement == WindowPlacement.Fullscreen) {
+                                    WindowPlacement.Maximized
+                                } else {
+                                    WindowPlacement.Fullscreen
+                                }
+                            true
+                        } else {
+                            false
+                        }
+                    },
+                ) {
+                    App(onAppExit = ::exitWithCleanup)
+                }
             }
         }
     }

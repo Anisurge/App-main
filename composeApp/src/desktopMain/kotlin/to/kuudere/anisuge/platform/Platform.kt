@@ -34,6 +34,7 @@ actual val isAndroidTvPlatform: Boolean = false
 
 /** OS titlebar draws − □ × — all in-app window chrome must no-op. */
 actual val usesNativeWindowDecorations: Boolean = true
+actual val desktopMouseNavEvents: kotlinx.coroutines.flow.Flow<DesktopMouseNav> = DesktopInputBridge.events
 private val desktopOsName: String = System.getProperty("os.name").lowercase()
 private val desktopArchName: String = System.getProperty("os.arch").lowercase()
 

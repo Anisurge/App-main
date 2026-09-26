@@ -39,6 +39,7 @@ import android.os.Looper
 actual val isDesktopPlatform: Boolean = false
 actual val isAndroidPlatform: Boolean = true
 actual val usesNativeWindowDecorations: Boolean = false
+actual val desktopMouseNavEvents: kotlinx.coroutines.flow.Flow<DesktopMouseNav> = kotlinx.coroutines.flow.emptyFlow()
 actual val isAndroidTvPlatform: Boolean
     get() {
         val uiModeManager = androidAppContext.getSystemService(Context.UI_MODE_SERVICE) as? UiModeManager

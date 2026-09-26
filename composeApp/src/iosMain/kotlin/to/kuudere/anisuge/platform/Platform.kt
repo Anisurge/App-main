@@ -19,6 +19,7 @@ actual val isDesktopPlatform: Boolean = false
 actual val isAndroidPlatform: Boolean = false
 actual val isAndroidTvPlatform: Boolean = false
 actual val usesNativeWindowDecorations: Boolean = false
+actual val desktopMouseNavEvents: kotlinx.coroutines.flow.Flow<DesktopMouseNav> = kotlinx.coroutines.flow.emptyFlow()
 
 actual val PlatformName: String = "iOS"
 actual val UpdatePlatform: String = "ios"

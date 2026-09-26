@@ -13,6 +13,12 @@ expect val isAndroidTvPlatform: Boolean
  * so the native − □ × are not duplicated inside the app.
  */
 expect val usesNativeWindowDecorations: Boolean
+
+/** Navigation intents from desktop-only input: 8-button mice (back/forward thumbs). */
+enum class DesktopMouseNav { Back, Forward }
+
+/** Collected by the app root; empty on non-desktop platforms. */
+expect val desktopMouseNavEvents: kotlinx.coroutines.flow.Flow<DesktopMouseNav>
 expect val PlatformName: String
 expect val AppVersion: String
 expect val AppBuildNumber: Int

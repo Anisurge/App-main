@@ -14,6 +14,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
@@ -121,6 +122,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.savedstate.SavedState
 import androidx.savedstate.read
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalUriHandler
 import com.r3ap3redit.anisurgex.i18n.AppLocale
 import com.r3ap3redit.anisurgex.i18n.LocalAppStrings
@@ -418,6 +425,54 @@ fun App(
         val navBackStackEntry by navController.currentBackStackEntryAsState()
         val currentNavRoute = navBackStackEntry?.destination?.route.orEmpty()
         val isWatchScreen = currentNavRoute.startsWith("watch/")
+
+        // Desktop mouse back/forward (8-button mice) + forward stack.
+        // NavController has no forward — we remember the route snapshot (pattern +
+        // args) each time Back runs and rebuild the filled route on Forward.
+        val desktopForwardStack = remember { mutableStateListOf<Pair<String, Map<String, String>>>() }
+        fun snapshotNavArgs(entry: androidx.navigation.NavBackStackEntry?): Pair<String, Map<String, String>>? {
+            val route = entry?.destination?.route?.takeIf { it.isNotBlank() } ?: return null
+            // Destination declares the known param names; values via the SavedState helper.
+            val args = entry.destination.arguments.keys.associateWith { name ->
+                entry.arguments.str(name).orEmpty()
+            }
+            return route to args
+        }
+        fun encodeNavSegment(value: String): String = buildString {
+            for (b in value.encodeToByteArray()) {
+                val c = (b.toInt() and 0xFF).toChar()
+                if (c.isLetterOrDigit() || c == '-' || c == '.' || c == '_' || c == '~') append(c)
+                else append('%').append(((b.toInt() and 0xFF) or 0x100).toString(16).takeLast(2).uppercase())
+            }
+        }
+        fun rebuildRoute(route: String, args: Map<String, String>): String? {
+            var out = route
+            Regex("\\{([^}/]+)\\}").findAll(route).forEach { m ->
+                val name = m.groupValues[1]
+                val value = args[name]?.takeIf { it.isNotBlank() } ?: return null
+                out = out.replace("{$name}", encodeNavSegment(value))
+            }
+            return out
+        }
+
+        LaunchedEffect(Unit) {
+            com.r3ap3redit.anisurgex.platform.desktopMouseNavEvents.collect { action ->
+                when (action) {
+                    com.r3ap3redit.anisurgex.platform.DesktopMouseNav.Back -> {
+                        val snapshot = snapshotNavArgs(navController.currentBackStackEntry)
+                        if (snapshot != null) desktopForwardStack.add(snapshot)
+                        navController.navigateUp()
+                    }
+                    com.r3ap3redit.anisurgex.platform.DesktopMouseNav.Forward -> {
+                        val (route, args) = desktopForwardStack.removeLastOrNull()
+                            ?: return@collect
+                        val target = rebuildRoute(route, args) ?: return@collect
+                        navController.navigate(target) { launchSingleTop = true }
+                    }
+                }
+            }
+        }
+
         // Player surfaces draw their own flat −□×; hide the global fixed chrome there.
         val showDesktopWindowChrome = !isWatchScreen && !currentNavRoute.startsWith("w2g-room/")
         val updateState by updateVm.state.collectAsState()
@@ -638,7 +693,41 @@ fun App(
             LocalPreferRomajiAnimeTitles provides preferRomajiAnimeTitles,
             LocalDesktopFixedChromeActive provides showDesktopWindowChrome,
         ) {
-            Column(modifier = Modifier.fillMaxSize().background(AppColors.backgroundGradient)) {
+            // Global desktop keyboard navigation: Escape / Alt+Left = back,
+            // Alt+Right = forward. Preview phase = runs before children, and the
+            // watch screen is gated out — the player owns those keys there.
+            val rootKeyModifier = if (isDesktopPlatform) {
+                Modifier.onPreviewKeyEvent { e ->
+                    if (e.type != KeyEventType.KeyDown || isWatchScreen) return@onPreviewKeyEvent false
+                    val key = e.key
+                    val alt = e.isAltPressed
+                    val handled = when {
+                        key == Key.Escape || (alt && key == Key.DirectionLeft) -> {
+                            val snapshot = snapshotNavArgs(navController.currentBackStackEntry)
+                            if (snapshot != null) desktopForwardStack.add(snapshot)
+                            navController.navigateUp()
+                            true
+                        }
+                        alt && key == Key.DirectionRight -> {
+                            val (route, args) = desktopForwardStack.removeLastOrNull()
+                                ?: return@onPreviewKeyEvent false
+                            val target = rebuildRoute(route, args) ?: return@onPreviewKeyEvent false
+                            navController.navigate(target) { launchSingleTop = true }
+                            true
+                        }
+                        else -> false
+                    }
+                    handled
+                }
+            } else {
+                Modifier
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(AppColors.backgroundGradient)
+                    .then(rootKeyModifier)
+            ) {
                 if (isDesktopPlatform && showDesktopWindowChrome) {
                     DesktopTitleBar(
                         onClose = onAppExit,
