@@ -93,6 +93,7 @@ import com.r3ap3redit.anisurgex.i18n.resolveDisplayTitle
 import com.r3ap3redit.anisurgex.platform.isAndroidTvPlatform
 import com.r3ap3redit.anisurgex.ui.OfflineState
 import com.r3ap3redit.anisurgex.theme.MizukiUi
+import com.r3ap3redit.anisurgex.screens.watch.mizukiGlass
 import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.ui.WatchlistBottomSheet
 import com.r3ap3redit.anisurgex.ui.tvFocusableClick
@@ -353,7 +354,7 @@ fun ScheduleScreen(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         "Schedule",
-                                        color = Color.White,
+                                        color = MizukiUi.LabelPrimary,
                                         fontSize = if (isSmall) 22.sp else 28.sp,
                                         fontWeight = FontWeight.Bold,
                                         letterSpacing = (-0.5).sp,
@@ -372,23 +373,21 @@ fun ScheduleScreen(
                                     // View Mode Switch (Grid vs Timeline)
                                     Row(
                                         modifier = Modifier
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(LiquidGlassCardBg)
-                                            .border(liquidGlassBorder(0.12f, 0.04f), RoundedCornerShape(12.dp))
-                                            .padding(2.dp),
+                                            .mizukiGlass(shape = RoundedCornerShape(999.dp))
+                                            .padding(3.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         IconButton(
                                             onClick = { isGridView = true },
                                             modifier = Modifier
                                                 .size(28.dp)
-                                                .clip(RoundedCornerShape(10.dp))
-                                                .background(if (isGridView) Color.White.copy(alpha = 0.15f) else Color.Transparent)
+                                                .clip(CircleShape)
+                                                .background(if (isGridView) LiquidAmberPrimary else Color.Transparent)
                                         ) {
                                             Icon(
                                                 Icons.Default.GridView,
                                                 contentDescription = "Grid View",
-                                                tint = if (isGridView) Color.White else LiquidTextMuted,
+                                                tint = if (isGridView) AppColors.onAccent else LiquidTextMuted,
                                                 modifier = Modifier.size(16.dp)
                                             )
                                         }
@@ -396,13 +395,13 @@ fun ScheduleScreen(
                                             onClick = { isGridView = false },
                                             modifier = Modifier
                                                 .size(28.dp)
-                                                .clip(RoundedCornerShape(10.dp))
-                                                .background(if (!isGridView) Color.White.copy(alpha = 0.15f) else Color.Transparent)
+                                                .clip(CircleShape)
+                                                .background(if (!isGridView) LiquidAmberPrimary else Color.Transparent)
                                         ) {
                                             Icon(
                                                 Icons.Default.ViewAgenda,
                                                 contentDescription = "Timeline View",
-                                                tint = if (!isGridView) Color.White else LiquidTextMuted,
+                                                tint = if (!isGridView) AppColors.onAccent else LiquidTextMuted,
                                                 modifier = Modifier.size(16.dp)
                                             )
                                         }
@@ -472,17 +471,23 @@ fun ScheduleScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
+                                    Box(
+                                        Modifier
+                                            .width(3.5.dp)
+                                            .height(20.dp)
+                                            .clip(RoundedCornerShape(2.dp))
+                                            .background(LiquidAmberPrimary)
+                                    )
                                     Text(
                                         formatDateHeader(selectedDate, today),
-                                        color = Color.White,
+                                        color = MizukiUi.LabelPrimary,
                                         fontSize = if (isSmall) 17.sp else 21.sp,
                                         fontWeight = FontWeight.Bold,
                                     )
                                     Box(
                                         modifier = Modifier
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .background(Color.White.copy(alpha = 0.08f))
-                                            .padding(horizontal = 8.dp, vertical = 2.5.dp)
+                                            .mizukiGlass(shape = MizukiUi.CornerPill)
+                                            .padding(horizontal = 10.dp, vertical = 3.dp)
                                     ) {
                                         Text(
                                             "${selectedReleases.size} ${if (selectedReleases.size == 1) "show" else "shows"}",
@@ -977,65 +982,44 @@ private fun LiquidDayDockChip(
 ) {
     val inter = remember { MutableInteractionSource() }
     val hovered by inter.collectIsHoveredAsState()
-    val shape = RoundedCornerShape(12.dp)
+    val shape = RoundedCornerShape(18.dp)
     val (label, day) = formatDayChip(date, today)
     val isToday = date == today
+    val fg = if (selected) AppColors.onAccent else MizukiUi.LabelPrimary
+    val sub = if (selected) AppColors.onAccent.copy(alpha = 0.75f) else if (isToday) MizukiUi.Blue else MizukiUi.LabelSecondary
 
-    Row(
+    Column(
         modifier = Modifier
-            .clip(MizukiUi.CornerCard)
-            .background(
-                if (selected) {
-                    MizukiUi.Blue
-                } else if (hovered) {
-                    MizukiUi.SurfaceInteractive
-                } else {
-                    MizukiUi.SurfaceElevated
-                }
-            )
-            .border(
-                BorderStroke(
-                    0.5.dp,
-                    if (selected) MizukiUi.Blue else MizukiUi.Separator
-                ),
-                MizukiUi.CornerCard
+            .width(62.dp)
+            .clip(shape)
+            .then(
+                if (selected) Modifier.background(MizukiUi.Blue)
+                else Modifier
+                    .background(if (hovered) MizukiUi.SurfaceInteractive else MizukiUi.SurfaceElevated)
+                    .border(
+                        if (isToday) 1.dp else 0.5.dp,
+                        if (isToday) MizukiUi.Blue.copy(alpha = 0.7f) else MizukiUi.Separator,
+                        shape,
+                    )
             )
             .hoverable(inter)
             .tvFocusableClick(
-                shape = MizukiUi.CornerCard,
+                shape = shape,
                 focusRequester = focusRequester,
                 focusProps = focusProps,
                 scaleOnFocus = 1.05f,
                 onClick = onClick,
             )
-            .padding(horizontal = 13.dp, vertical = 7.5.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(7.dp)
+            .padding(vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        if (isToday) {
-            Box(
-                Modifier
-                    .size(5.dp)
-                    .clip(CircleShape)
-                    .background(if (selected) Color.White else MizukiUi.Blue)
-            )
-        }
+        Text(label, color = sub, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp)
+        Text(day, color = fg, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.5).sp)
         Text(
-            label,
-            color = if (selected) Color.White else if (isToday) MizukiUi.Blue else MizukiUi.LabelSecondary,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
-        )
-        Text(
-            day,
-            color = if (selected) Color.White else MizukiUi.LabelPrimary,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Bold
-        )
-        Text(
-            "($count)",
-            color = if (selected) Color.White.copy(alpha = 0.80f) else MizukiUi.LabelTertiary,
-            fontSize = 11.sp,
+            if (count == 1) "1 show" else "$count shows",
+            color = if (selected) AppColors.onAccent.copy(alpha = 0.75f) else MizukiUi.LabelTertiary,
+            fontSize = 10.sp,
         )
     }
 }
@@ -1054,10 +1038,8 @@ private fun LiquidScheduleFilter(
 ) {
     Row(
         modifier = Modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(LiquidGlassCardBg)
-            .border(liquidGlassBorder(0.12f, 0.04f), RoundedCornerShape(14.dp))
-            .padding(2.dp),
+            .mizukiGlass(shape = RoundedCornerShape(999.dp))
+            .padding(3.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         listOf(
@@ -1065,7 +1047,7 @@ private fun LiquidScheduleFilter(
             Triple(true, "My List", listFocus),
         ).forEach { (value, label, fr) ->
             val selected = myListOnly == value
-            val pillShape = RoundedCornerShape(12.dp)
+            val pillShape = RoundedCornerShape(999.dp)
             val tvProps: (FocusProperties.() -> Unit)? =
                 if (allFocus != null && listFocus != null) {
                     {
@@ -1078,16 +1060,7 @@ private fun LiquidScheduleFilter(
                 modifier = Modifier
                     .clip(pillShape)
                     .background(
-                        if (selected) {
-                            Color.White.copy(alpha = 0.14f)
-                        } else {
-                            Color.Transparent
-                        }
-                    )
-                    .border(
-                        0.5.dp,
-                        if (selected) Color.White.copy(alpha = 0.18f) else Color.Transparent,
-                        pillShape
+                        if (selected) LiquidAmberPrimary else Color.Transparent
                     )
                     .tvFocusableClick(
                         enabled = !loading || !value,
@@ -1097,12 +1070,12 @@ private fun LiquidScheduleFilter(
                         scaleOnFocus = 1.05f,
                         onClick = { onChange(value) },
                     )
-                    .padding(horizontal = 11.dp, vertical = 4.5.dp),
+                    .padding(horizontal = 13.dp, vertical = 6.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     label,
-                    color = if (selected) Color.White else LiquidTextMuted,
+                    color = if (selected) AppColors.onAccent else LiquidTextMuted,
                     fontSize = 11.sp,
                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                 )
