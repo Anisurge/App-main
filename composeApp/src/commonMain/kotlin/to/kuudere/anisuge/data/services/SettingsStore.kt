@@ -132,7 +132,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
     val defaultLangFlow: Flow<Boolean> = prefsData.map { it[DEFAULT_LANG_KEY] ?: false }
     val rememberAudioLangFlow: Flow<Boolean> = prefsData.map { it[REMEMBER_AUDIO_LANG_KEY] ?: false }
     val syncPercentageFlow: Flow<Int> = prefsData.map { it[SYNC_PERCENTAGE_KEY] ?: 85 }
-    val subtitleSizeFlow: Flow<Int> = prefsData.map { it[SUBTITLE_SIZE_KEY] ?: 20 }
+    val subtitleSizeFlow: Flow<Int> = prefsData.map { it[SUBTITLE_SIZE_KEY] ?: 100 }
     val downloadPathFlow: Flow<String> = prefsData.map { it[DOWNLOAD_PATH_KEY] ?: "" }
     val skipExternalPlayerHintFlow: Flow<Boolean> =
         prefsData.map { it[SKIP_EXTERNAL_PLAYER_HINT_KEY] ?: false }

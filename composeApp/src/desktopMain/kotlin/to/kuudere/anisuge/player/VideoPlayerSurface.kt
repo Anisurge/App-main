@@ -210,6 +210,25 @@ actual fun VideoPlayerSurface(
 }
 
 /** Resolves stream URLs and local paths for libmpv (Windows `C:/…` and `file://` included). */
+internal fun percentDecodePath(s: String): String {
+    val out = java.io.ByteArrayOutputStream()
+    var i = 0
+    while (i < s.length) {
+        val c = s[i]
+        if (c == '%' && i + 3 <= s.length) {
+            val b = s.substring(i + 1, i + 3).toIntOrNull(16)
+            if (b != null) {
+                out.write(b)
+                i += 3
+                continue
+            }
+        }
+        out.write(c.toString().toByteArray(Charsets.UTF_8))
+        i++
+    }
+    return out.toString("UTF-8")
+}
+
 internal fun resolveDesktopPlaybackPath(url: String): String {
     when {
         url.startsWith("http://") || url.startsWith("https://") -> return url
@@ -217,8 +236,15 @@ internal fun resolveDesktopPlaybackPath(url: String): String {
             return try {
                 java.io.File(java.net.URI(url)).absolutePath
             } catch (e: Exception) {
-                println("[VideoPlayerSurface] Invalid file URI: $url (${e.message})")
-                ""
+                // Tolerate unencoded file:// URIs (spaces / non-ASCII in the path).
+                val decoded = percentDecodePath(url.removePrefix("file://"))
+                if (java.io.File(decoded).isFile) {
+                    println("[VideoPlayerSurface] Recovered unencoded file URI: $url")
+                    decoded
+                } else {
+                    println("[VideoPlayerSurface] Invalid file URI: $url (${e.message})")
+                    ""
+                }
             }
         }
         url.startsWith("/") -> return url

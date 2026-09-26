@@ -535,24 +535,32 @@ internal class MpvPlayer(
         }
     }
 
+    private inline fun <T> withActiveHandle(block: (LibMpv, Pointer) -> T): T? = synchronized(commandLock) {
+        if (destroyRequested.get()) return@synchronized null
+        val handle = ctx ?: return@synchronized null
+        val mpv = lib ?: return@synchronized null
+        block(mpv, handle)
+    }
+
     fun pause() {
-        ctx?.let { lib?.mpv_set_property_string(it, "pause", "yes") }
+        withActiveHandle { mpv, handle -> mpv.mpv_set_property_string(handle, "pause", "yes") }
     }
 
     fun resume() {
-        ctx?.let { lib?.mpv_set_property_string(it, "pause", "no") }
+        withActiveHandle { mpv, handle -> mpv.mpv_set_property_string(handle, "pause", "no") }
     }
 
     fun seekTo(seconds: Double) {
-        val handle = ctx ?: return
-        val mpv = lib ?: return
-        isSeeking = true
-        val safeTarget = seconds.coerceAtLeast(0.1)
-        println("[MpvPlayer] seekTo($seconds → $safeTarget) — isSeeking=true, current position=${state.position}")
-        // Snap UI to target immediately so slider doesn't jump
-        scope.launch(Dispatchers.Main) { state.position = safeTarget }
-        val r = mpv.mpv_command(handle, arrayOf("seek", safeTarget.toString(), "absolute", null))
-        println("[MpvPlayer] seek command result=$r")
+        val active = withActiveHandle { mpv, handle ->
+            isSeeking = true
+            val safeTarget = seconds.coerceAtLeast(0.1)
+            println("[MpvPlayer] seekTo($seconds → $safeTarget) — isSeeking=true, current position=${state.position}")
+            scope.launch(Dispatchers.Main) { state.position = safeTarget }
+            val result = mpv.mpv_command(handle, arrayOf("seek", safeTarget.toString(), "absolute", null))
+            Triple(mpv, handle, result)
+        } ?: return
+        val (mpv, handle, result) = active
+        println("[MpvPlayer] seek command result=$result")
         // Wait for mpv's position to stabilize (two consecutive reads within 1s of each other)
         scope.launch {
             var lastPos = -1.0
@@ -591,8 +599,7 @@ internal class MpvPlayer(
                 return@launch
             } ?: return@launch
 
-            // Double-check handle is still valid before issuing command
-            if (ctx == null) {
+            if (destroyRequested.get() || ctx != handle) {
                 newFile.delete()
                 return@launch
             }
@@ -601,18 +608,48 @@ internal class MpvPlayer(
                 ?: state.subFileName?.trim()?.takeIf { it.isNotBlank() }
                 ?: "Subtitle"
             val lang = com.r3ap3redit.anisurgex.utils.SubtitleTrackLabels.guessLangCode(safeTitle)
+            // Drop an existing track with the same label first — the full re-add
+            // pass (applyExternalSubtitles) may have just attached it, and
+            // re-adding would stack a duplicate external track.
+            runCatching {
+                withActiveHandle { activeMpv, activeHandle ->
+                    if (activeHandle != handle) return@withActiveHandle
+                    fun prop(name: String): String? {
+                        val p = activeMpv.mpv_get_property_string(handle, name) ?: return null
+                        val v = p.getString(0)
+                        activeMpv.mpv_free(p)
+                        return v
+                    }
+                    val count = prop("track-list/count")?.trim()?.toIntOrNull() ?: 0
+                    for (i in count - 1 downTo 0) {
+                        if (prop("track-list/$i/type") != "sub") continue
+                        val t = prop("track-list/$i/title")?.trim()
+                        if (t == null || t != safeTitle) continue
+                        val id = prop("track-list/$i/id")?.toIntOrNull() ?: continue
+                        activeMpv.mpv_command(handle, arrayOf("sub-remove", id.toString(), null))
+                    }
+                }
+            }
             // sub-add <url> [<flags> [<title> [<lang>]]] — title must be set or mpv shows anisuge_sub_*.ass
             println("[MpvPlayer] sub-add -> title=$safeTitle ${newFile.absolutePath}")
-            val r = lib?.mpv_command(
-                handle,
-                arrayOf("sub-add", newFile.absolutePath, "select", safeTitle, lang),
-            )
-            println("[MpvPlayer] sub-add result: $r")
-            // Ensure the new track is visible (sid can stay "no" after sub-remove).
-            lib?.mpv_set_property_string(handle, "sub-visibility", "yes")
-            lib?.mpv_set_property_string(handle, "sid", "auto")
-
-            // Clean up previous temp file now that the new one is loaded
+            val applied = withActiveHandle { mpv, activeHandle ->
+                if (activeHandle != handle) return@withActiveHandle false
+                val result = mpv.mpv_command(
+                    handle,
+                    arrayOf("sub-add", newFile.absolutePath, "select", safeTitle, lang),
+                )
+                println("[MpvPlayer] sub-add result: $result")
+                if (result >= 0) {
+                    mpv.mpv_set_property_string(handle, "sub-visibility", "yes")
+                    // "select" already made the track current — sid=auto would
+                    // re-pick by slang and deselect the user's choice.
+                }
+                result >= 0
+            } == true
+            if (!applied) {
+                newFile.delete()
+                return@launch
+            }
             val old = activeTempFile
             activeTempFile = newFile
             old?.delete()
@@ -1106,7 +1143,25 @@ internal class MpvPlayer(
         activeTempFile?.delete()
         activeTempFile = null
         // Drop previously attached external subs so next-episode tracks don't stack/fail.
-        runCatching { mpv.mpv_command(handle, arrayOf("sub-remove", null)) }
+        // NOTE: bare `sub-remove` removes only the CURRENT track — remove by id instead,
+        // otherwise every re-apply stacks another copy of every track.
+        runCatching {
+            withActiveHandle { activeMpv, activeHandle ->
+                if (activeHandle != handle) return@withActiveHandle
+                fun prop(name: String): String? {
+                    val p = activeMpv.mpv_get_property_string(handle, name) ?: return null
+                    val v = p.getString(0)
+                    activeMpv.mpv_free(p)
+                    return v
+                }
+                val count = prop("track-list/count")?.trim()?.toIntOrNull() ?: 0
+                for (i in count - 1 downTo 0) {
+                    if (prop("track-list/$i/type") != "sub") continue
+                    val id = prop("track-list/$i/id")?.toIntOrNull() ?: continue
+                    activeMpv.mpv_command(handle, arrayOf("sub-remove", id.toString(), null))
+                }
+            }
+        }
         subAddJob = scope.launch(Dispatchers.IO) {
             var selectedAny = false
             val appliedLabels = mutableListOf<String>()
@@ -1147,8 +1202,15 @@ internal class MpvPlayer(
             }
             if (selectedAny && ctx == handle) {
                 mpv.mpv_set_property_string(handle, "sub-visibility", "yes")
-                // Prefer explicit default; fall back to first external track.
-                mpv.mpv_set_property_string(handle, "sid", "auto")
+                // Keep the explicit selection: sid=auto re-picks by language and can
+                // deselect the track we just chose (external sub overridden by a
+                // server track). Re-assert the sid the "select" flag set.
+                val sidPtr = mpv.mpv_get_property_string(handle, "sid")
+                val currentSid = sidPtr?.getString(0)
+                if (sidPtr != null) mpv.mpv_free(sidPtr)
+                if (!currentSid.isNullOrBlank() && currentSid != "auto" && currentSid != "no") {
+                    mpv.mpv_set_property_string(handle, "sid", currentSid)
+                }
                 // Re-read track list with human labels (title from sub-add).
                 try {
                     ensureDesktopTracksAndAid(mpv, handle)

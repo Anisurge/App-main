@@ -1366,11 +1366,15 @@ actual fun VideoPlayerSurface(
                 withContext(Dispatchers.IO) {
                     val subHeaders = state.config.headers ?: emptyMap()
                     val title = state.subFileName?.takeIf { it.isNotBlank() } ?: "Subtitle"
+                    // Drop an existing track with the same label first — the full
+                    // re-add pass (allSubUrls) may have just attached it, and
+                    // re-adding would stack a duplicate external track.
+                    removeSubTracksByTitle(title)
                     // Prefer select after a full re-add so toggle-off/on always works.
                     if (subAddExternal(sub, "select", subHeaders, title = title)) {
                         MPVLib.setPropertyString("sub-visibility", "yes")
-                        // sid=auto after select flag is more reliable than assuming track id 1.
-                        runCatching { MPVLib.setPropertyString("sid", "auto") }
+                        // "select" already made the track current — sid=auto would
+                        // re-pick by slang and deselect the user's choice.
                         refreshMpvSubtitleTracks(state, preferredLabels = listOf(title))
                     } else {
                         Log.e(SUB_TAG, "runtime sub select failed: ${sub.take(80)}")
@@ -1656,16 +1660,24 @@ private fun addExternalSubtitles(
             "labels=${subs.joinToString { it.second }}",
     )
     // Drop stale external tracks so re-select / episode change does not stack blanks.
-    runCatching { MPVLib.command(arrayOf("sub-remove")) }
+    // NOTE: bare `sub-remove` removes only the CURRENT track — without the explicit
+    // id loop, every re-apply stacked another copy of every track (~16 tracks/pass).
+    removeAllExternalSubTracks()
     var anyAdded = false
     var selected = false
+    var selectedSid = -1
     val appliedLabels = mutableListOf<String>()
     subs.forEach { (url, label, isDefault) ->
         val flag = if (isDefault || !selected) "select" else "auto"
         if (subAddExternal(url, flag, headers, title = label)) {
             anyAdded = true
             appliedLabels.add(label)
-            if (flag == "select") selected = true
+            if (flag == "select") {
+                selected = true
+                // "select" makes the new track current — remember its id so the
+                // final sid set below cannot undo the user's explicit choice.
+                runCatching { selectedSid = MPVLib.getPropertyInt("sid") ?: -1 }
+            }
         } else {
             Log.e(SUB_TAG, "failed: $label $url")
         }
@@ -1673,11 +1685,44 @@ private fun addExternalSubtitles(
     if (anyAdded) {
         try {
             MPVLib.setPropertyString("sub-visibility", "yes")
-            MPVLib.setPropertyString("sid", "auto")
+            // sid=auto re-picks by language and can deselect the track we just
+            // selected (e.g. external sub overridden by the server English one).
+            if (selectedSid > 0) MPVLib.setPropertyString("sid", selectedSid.toString())
+            else MPVLib.setPropertyString("sid", "auto")
         } catch (_: Exception) {
         }
     }
     refreshMpvSubtitleTracks(state, preferredLabels = appliedLabels)
+}
+
+/** Removes every subtitle track by id (bare `sub-remove` only drops the current one). */
+private fun removeAllExternalSubTracks() {
+    try {
+        val count = MPVLib.getPropertyInt("track-list/count") ?: 0
+        for (i in count - 1 downTo 0) {
+            if (MPVLib.getPropertyString("track-list/$i/type") != "sub") continue
+            val id = MPVLib.getPropertyInt("track-list/$i/id") ?: continue
+            runCatching { MPVLib.command(arrayOf("sub-remove", id.toString())) }
+        }
+    } catch (_: Exception) {
+    }
+}
+
+/** Removes subtitle tracks whose mpv title matches [title] (idempotent re-select). */
+private fun removeSubTracksByTitle(title: String) {
+    val wanted = title.trim()
+    if (wanted.isEmpty()) return
+    try {
+        val count = MPVLib.getPropertyInt("track-list/count") ?: 0
+        for (i in count - 1 downTo 0) {
+            if (MPVLib.getPropertyString("track-list/$i/type") != "sub") continue
+            val t = MPVLib.getPropertyString("track-list/$i/title") ?: continue
+            if (t.trim() != wanted) continue
+            val id = MPVLib.getPropertyInt("track-list/$i/id") ?: continue
+            runCatching { MPVLib.command(arrayOf("sub-remove", id.toString())) }
+        }
+    } catch (_: Exception) {
+    }
 }
 
 private fun refreshMpvSubtitleTracks(

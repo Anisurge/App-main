@@ -253,7 +253,6 @@ class WatchViewModel(
     /** Wall-clock when the current real server load began (for 10s min dwell). */
     private var currentServerAttemptStartedAtMs: Long = 0L
     private var hasSessionEnhancementOverride = false
-    private var hasSessionUtilityOverride = false
 
     init {
         viewModelScope.launch { settingsStore.autoPlayFlow.collect { v -> _uiState.update { it.copy(autoPlay = v) } } }
@@ -279,9 +278,7 @@ class WatchViewModel(
         }
         viewModelScope.launch {
             settingsStore.playerUtilitiesFlow.collect { value ->
-                if (!hasSessionUtilityOverride) {
-                    _uiState.update { it.copy(playerUtilities = value) }
-                }
+                _uiState.update { it.copy(playerUtilities = value) }
             }
         }
         viewModelScope.launch {
@@ -2505,8 +2502,11 @@ class WatchViewModel(
     }
 
     fun setSessionPlayerUtilities(settings: PlayerUtilitySettings) {
-        hasSessionUtilityOverride = true
-        _uiState.update { it.copy(playerUtilities = settings.sanitized()) }
+        val safe = settings.sanitized()
+        _uiState.update { it.copy(playerUtilities = safe) }
+        viewModelScope.launch {
+            runCatching { settingsStore.setPlayerUtilities(safe) }
+        }
     }
 
     fun setSleepTimer(minutes: Int?) {

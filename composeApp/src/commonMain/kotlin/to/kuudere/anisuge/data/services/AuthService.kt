@@ -55,6 +55,8 @@ class AuthService(
     val authState: StateFlow<SessionCheckResult> = _authState.asStateFlow()
     private val bffErrorJson = Json { ignoreUnknownKeys = true }
     private val authScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val expiryConfirmMutex = kotlinx.coroutines.sync.Mutex()
+    private var lastRenewalAppliedMs = 0L
 
     companion object {
         /**
@@ -337,6 +339,55 @@ class AuthService(
         println("[AuthService] handleSessionExpired: clearing stored session and notifying auth state")
         sessionStore.clear()
         _authState.value = SessionCheckResult.Expired
+    }
+
+    /**
+     * A 401 arrived on an authenticated BFF request. Confirm once against
+     * `/v1/me` before clearing anything — a transient server error (503 on a
+     * DB hiccup, timeout, network blip) must never log the user out.
+     */
+    suspend fun handlePossibleSessionExpired() {
+        if (!expiryConfirmMutex.tryLock()) return // a confirmation is already in flight
+        try {
+            val stored = sessionStore.get() ?: return
+            val confirmed401 = try {
+                withTimeoutOrNull(8_000L) {
+                    val response = httpClient.get("${AnisurgeApi.v1Base}/me") {
+                        applyAnisurgeAuth(stored)
+                    }
+                    response.status == HttpStatusCode.Unauthorized
+                } ?: false
+            } catch (_: Exception) {
+                false
+            }
+            if (confirmed401) {
+                println("[AuthService] 401 confirmed by /me — clearing expired session")
+                sessionStore.clear()
+                _authState.value = SessionCheckResult.Expired
+            } else {
+                println("[AuthService] 401 not confirmed by /me — keeping session (transient error)")
+            }
+        } finally {
+            expiryConfirmMutex.unlock()
+        }
+    }
+
+    /**
+     * Sliding-session renewal: the BFF returned a fresh JWT (`X-Anisurge-Token`)
+     * because the current one aged past half its lifetime. Persist it so the
+     * user is never logged out for token expiry while actively using the app.
+     */
+    suspend fun applyRenewedToken(newToken: String) {
+        val now = kotlinx.datetime.Clock.System.now().toEpochMilliseconds()
+        // The BFF may stamp the header on many responses in a burst; throttle
+        // persistence so a renewal wave costs one DataStore write.
+        if (now - lastRenewalAppliedMs < 10 * 60_000L) return
+        val updated = sessionStore.updateAnisurgeToken(newToken) ?: return
+        lastRenewalAppliedMs = now
+        val current = _authState.value
+        if (current is SessionCheckResult.Valid && current.session.anisurgeToken != newToken) {
+            _authState.value = current.copy(session = updated)
+        }
     }
 
     suspend fun logout() {

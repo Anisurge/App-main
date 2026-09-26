@@ -53,6 +53,30 @@ class SessionStore(private val dataStore: DataStore<Preferences>) {
         }
     }
 
+    /**
+     * Sliding-session renewal: swap in a fresh Anisurge JWT while keeping the
+     * Project-R token. No-op (returns current) when the token already matches.
+     */
+    suspend fun updateAnisurgeToken(newToken: String): SessionInfo? {
+        if (newToken.isBlank()) return null
+        var updated: SessionInfo? = null
+        runCatching {
+            dataStore.edit { prefs ->
+                val current = prefs[SESSION_KEY]?.let {
+                    try { json.decodeFromString<SessionInfo>(it) } catch (_: Exception) { null }
+                } ?: return@edit
+                if (current.anisurgeToken == newToken) {
+                    updated = current
+                    return@edit
+                }
+                val next = current.copy(anisurgeToken = newToken)
+                prefs[SESSION_KEY] = json.encodeToString(next)
+                updated = next
+            }
+        }
+        return updated
+    }
+
     fun isValid(session: SessionInfo): Boolean {
         return session.token.isNotBlank() &&
             session.token.startsWith(PROJECT_R_PREFIX) &&
