@@ -30,10 +30,31 @@ object MediaPaths {
     fun toFileUri(path: String): String {
         val n = normalizeSeparators(path.trim())
         return when {
-            n.matches(Regex("^[A-Za-z]:/.*")) -> "file:///$n"
-            n.startsWith("/") -> "file://$n"
-            else -> "file://$n"
+            n.matches(Regex("^[A-Za-z]:/.*")) -> "file:///" + encodeUriPath(n)
+            n.startsWith("/") -> "file://" + encodeUriPath(n)
+            else -> "file://" + encodeUriPath(n)
         }
+    }
+
+    /**
+     * Percent-encode a filesystem path for use in a `file://` URI (RFC 3986 pchar + '/').
+     * Without this, spaces / non-ASCII characters (e.g. "My Subs", "アニメ.srt") produce
+     * URIs that `java.net.URI` rejects — external subtitle picks then fail silently.
+     */
+    private fun encodeUriPath(path: String): String {
+        val safe = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~:/"
+        val sb = StringBuilder(path.length + 16)
+        for (ch in path) {
+            if (safe.indexOf(ch) >= 0) {
+                sb.append(ch)
+            } else {
+                ch.toString().toByteArray(Charsets.UTF_8).forEach { b ->
+                    sb.append('%')
+                        .append(((b.toInt() and 0xFF) or 0x100).toString(16).substring(1).uppercase())
+                }
+            }
+        }
+        return sb.toString()
     }
 
     fun isAbsoluteLocalPath(path: String): Boolean {

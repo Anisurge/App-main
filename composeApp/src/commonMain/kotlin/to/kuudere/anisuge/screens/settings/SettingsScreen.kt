@@ -6305,7 +6305,7 @@ private fun GlobalPlayerUtilitySettings(
                 },
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Icon(Icons.Default.RestartAlt, contentDescription = null)
+                Icon(Icons.Rounded.RestartAlt, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
                 Text("Reset subtitle style")
             }

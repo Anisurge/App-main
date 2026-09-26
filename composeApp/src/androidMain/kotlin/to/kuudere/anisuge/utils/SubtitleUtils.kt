@@ -18,7 +18,7 @@ object SubtitleUtils {
                 val tmp = java.io.File.createTempFile("anisuge_sub_", ".sup")
                 tmp.deleteOnExit()
                 if (url.startsWith("file://")) {
-                    java.io.File(java.net.URI(url)).copyTo(tmp, overwrite = true)
+                    fileFromFileUri(url).copyTo(tmp, overwrite = true)
                 } else if (url.startsWith("content://")) {
                     KmpFileSystem.source(url).buffer().use { source ->
                         tmp.outputStream().use { output -> output.write(source.readByteArray()) }
@@ -133,7 +133,7 @@ object SubtitleUtils {
     private fun readSubtitleText(url: String, headers: Map<String, String>?): String? {
         return try {
             when {
-                url.startsWith("file://") -> java.io.File(java.net.URI(url)).readText()
+                url.startsWith("file://") -> fileFromFileUri(url).readText()
                 url.startsWith("content://") -> KmpFileSystem.source(url).buffer().use { it.readUtf8() }
                 url.startsWith("/") && java.io.File(url).isFile -> java.io.File(url).readText()
                 else -> openUrlConnection(url, headers).getInputStream().bufferedReader().readText()
@@ -142,6 +142,39 @@ object SubtitleUtils {
             println("[SubtitleUtils] read failed: ${e.message}")
             null
         }
+    }
+
+    /**
+     * `file://` URI → File. Tolerates unencoded URIs (legacy persisted paths with
+     * spaces / non-ASCII) that `java.net.URI` would reject with URISyntaxException.
+     */
+    private fun fileFromFileUri(url: String): java.io.File {
+        val rest = url.removePrefix("file://")
+        return try {
+            java.io.File(java.net.URI(url))
+        } catch (_: Exception) {
+            java.io.File(percentDecode(rest))
+        }
+    }
+
+    /** Strict percent-decoding (unlike URLDecoder, '+' is preserved literally). */
+    private fun percentDecode(s: String): String {
+        val out = java.io.ByteArrayOutputStream()
+        var i = 0
+        while (i < s.length) {
+            val c = s[i]
+            if (c == '%' && i + 3 <= s.length) {
+                val b = s.substring(i + 1, i + 3).toIntOrNull(16)
+                if (b != null) {
+                    out.write(b)
+                    i += 3
+                    continue
+                }
+            }
+            out.write(c.toString().toByteArray(Charsets.UTF_8))
+            i++
+        }
+        return out.toString("UTF-8")
     }
 
     private fun ensureWebVttHeader(content: String): String {
