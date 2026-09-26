@@ -228,7 +228,7 @@ fun AnimeCard(
                 ) {
                     Text(
                         text = badgeText,
-                        color = MizukiUi.LabelPrimary,
+                        color = Color.White,
                         fontSize = 9.5.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
@@ -257,7 +257,7 @@ fun AnimeCard(
                     )
                     Text(
                         text = formattedScore,
-                        color = MizukiUi.LabelPrimary,
+                        color = Color.White,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
                     )

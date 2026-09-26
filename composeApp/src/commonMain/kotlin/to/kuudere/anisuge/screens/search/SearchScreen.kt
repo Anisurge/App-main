@@ -1041,14 +1041,14 @@ private fun PresetCard(
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = title,
-                    color = MizukiUi.LabelPrimary,
+                    color = Color.White,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.SemiBold,
                     letterSpacing = (-0.2).sp
                 )
                 Text(
                     text = subtitle,
-                    color = MizukiUi.LabelSecondary,
+                    color = Color.White.copy(alpha = 0.75f),
                     fontSize = 12.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -1100,7 +1100,7 @@ private fun IosDiscoverHeroBanner(
     ) {
         Text(
             text = "Spotlight",
-            color = MizukiUi.LabelPrimary,
+            color = Color.White,
             fontSize = 19.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = (-0.4).sp
@@ -1179,7 +1179,7 @@ private fun IosDiscoverHeroBanner(
                     ) {
                         Text(
                             text = item.resolveDisplayTitle(),
-                            color = MizukiUi.LabelPrimary,
+                            color = Color.White,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
@@ -1205,7 +1205,7 @@ private fun IosDiscoverHeroBanner(
                                 ) {
                                     Text(
                                         chip,
-                                        color = MizukiUi.LabelSecondary,
+                                        color = Color.White.copy(alpha = 0.75f),
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Medium
                                     )
@@ -1251,7 +1251,7 @@ private fun IosDiscoverHeroBanner(
                                         val i = d.toInt()
                                         if (d == i.toDouble()) "$i.0" else "${(d * 10).toInt() / 10.0}"
                                     },
-                                    color = MizukiUi.LabelPrimary,
+                                    color = Color.White,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold
                                 )
