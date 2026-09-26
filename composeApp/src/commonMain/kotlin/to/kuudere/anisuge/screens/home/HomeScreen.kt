@@ -41,6 +41,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.Crossfade
 import anisurge.composeapp.generated.resources.Res
+import anisurge.composeapp.generated.resources.logo
 import anisurge.composeapp.generated.resources.logo_txt
 import org.jetbrains.compose.resources.painterResource
 import androidx.compose.foundation.layout.WindowInsets
@@ -55,6 +56,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.pager.HorizontalPager
@@ -433,17 +435,25 @@ fun HomeScreen(
                     label = "desktop_top_scrim",
                 )
 
-                Box(Modifier.fillMaxSize()) {
+                Row(Modifier.fillMaxSize()) {
+                    DesktopNavRail(
+                        selectedTab = currentTab,
+                        onTabSelect = { newTab ->
+                            showDesktopLiveChat = false
+                            switchTab(newTab, null)
+                        },
+                    )
                     Box(
                         Modifier
-                            .fillMaxSize()
+                            .weight(1f)
+                            .fillMaxHeight()
                             .hazeSource(state = hazeState)
                             .padding(
                                 top = if (isHomeTab || currentTab == AnisugTab.Settings) 0.dp else topBarHeight,
                                 bottom = 0.dp,
                             )
                     ) {
-                        if (showDesktopLiveChat) {
+if (showDesktopLiveChat) {
                             LiveChatScreen(
                                 viewModel = liveChatViewModel,
                                 onBack = { showDesktopLiveChat = false },
@@ -493,8 +503,10 @@ fun HomeScreen(
                         }
                     }
 
-                    // Desktop Top Bar: Brand, Notifications, Live Chat, Quick Menu, Profile Avatar
+                    
+// Desktop Top Bar: Brand, Notifications, Live Chat, Quick Menu, Profile Avatar
                     if (!showDesktopLiveChat && currentTab != AnisugTab.Settings) {
+                        Box(Modifier.fillMaxWidth()) {
                         MobileTopBar(
                             avatarUrl = homeState.userProfile?.effectiveAvatar,
                             avatarFrameUrl = homeState.userProfile?.equippedFrameUrl,
@@ -528,31 +540,6 @@ fun HomeScreen(
                                 .align(Alignment.TopCenter)
                                 .onGloballyPositioned { topBarHeightPx = it.size.height }
                         )
-                    }
-
-                    if (!showDesktopLiveChat) {
-                        val useFloatingBottomBar = settingsState.floatingBottomNav
-                        if (useFloatingBottomBar) {
-                            AnisugBottomBar(
-                                selectedTab = currentTab,
-                                onTabSelect = { newTab ->
-                                    showDesktopLiveChat = false
-                                    switchTab(newTab, null)
-                                },
-                                hazeState = hazeState,
-                                liquidGlass = settingsState.liquidGlassBottomNav,
-                                modifier = Modifier.align(Alignment.BottomCenter),
-                            )
-                        } else {
-                            NormalAnisugBottomBar(
-                                selectedTab = currentTab,
-                                onTabSelect = { newTab ->
-                                    showDesktopLiveChat = false
-                                    switchTab(newTab, null)
-                                },
-                                hazeState = hazeState,
-                                modifier = Modifier.align(Alignment.BottomCenter),
-                            )
                         }
                     }
                 }
@@ -4415,6 +4402,113 @@ private fun QuickMenuItem(
                 badgeColor = badgeColor,
             )
         }
+    }
+}
+
+/** One tab entry in the desktop nav rail. */
+private data class DesktopRailItem(
+    val key: String,
+    val label: String,
+    val icon: androidx.compose.ui.graphics.vector.ImageVector,
+    val tab: AnisugTab,
+)
+
+/**
+ * Compact left navigation rail for desktop (~84dp, icons + tiny labels) —
+ * replaces the floating bottom dock, which is a phone pattern. Selected tab
+ * gets the Mizuki amber accent; Downloads carries a live badge count.
+ */
+@Composable
+private fun DesktopNavRail(
+    selectedTab: AnisugTab,
+    onTabSelect: (AnisugTab) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val downloadTasks by DownloadManager.tasks.collectAsState()
+    val activeDownloadCount = remember(downloadTasks) {
+        downloadTasks.count { it.status != "Finished" && it.status != "Failed" }
+    }
+    val items = remember {
+        listOf(
+            DesktopRailItem("home", "Home", Icons.Outlined.Home, AnisugTab.Home),
+            DesktopRailItem("search", "Search", Icons.Default.Search, AnisugTab.Search),
+            DesktopRailItem("watchlist", "Watchlist", Icons.Outlined.Bookmarks, AnisugTab.Bookmarks),
+            DesktopRailItem("schedule", "Schedule", Icons.Outlined.CalendarToday, AnisugTab.Calendar),
+            DesktopRailItem("downloads", "Downloads", Icons.Outlined.Download, AnisugTab.Downloads),
+            DesktopRailItem("settings", "Settings", Icons.Outlined.Settings, AnisugTab.Settings),
+        )
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxHeight()
+            .width(84.dp)
+            .background(Color(0xFF0F0F16))
+            .border(width = 0.5.dp, color = Color.White.copy(alpha = 0.08f))
+            .pointerInput(Unit) { /* Consume clicks — nothing underneath */ }
+            .padding(top = 12.dp, bottom = 14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Image(
+            painter = painterResource(Res.drawable.logo),
+            contentDescription = "Mizuki",
+            modifier = Modifier
+                .padding(bottom = 16.dp)
+                .size(34.dp),
+        )
+
+        items.forEach { item ->
+            val selected = selectedTab == item.tab
+            Column(
+                modifier = Modifier
+                    .padding(vertical = 3.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) { onTabSelect(item.tab) }
+                    .background(
+                        when {
+                            selected -> MizukiPlayerTokens.Amber.copy(alpha = 0.16f)
+                            else -> Color.Transparent
+                        },
+                    )
+                    .padding(horizontal = 6.dp, vertical = 8.dp)
+                    .width(68.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = item.icon,
+                        contentDescription = item.label,
+                        tint = if (selected) MizukiPlayerTokens.Amber else Color.White.copy(alpha = 0.62f),
+                        modifier = Modifier.size(22.dp),
+                    )
+                    if (item.tab == AnisugTab.Downloads && activeDownloadCount > 0) {
+                        Text(
+                            text = activeDownloadCount.toString(),
+                            color = Color.Black,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .offset(x = 8.dp, y = (-4).dp)
+                                .background(MizukiPlayerTokens.Amber, RoundedCornerShape(8.dp))
+                                .padding(horizontal = 4.dp, vertical = 1.dp),
+                        )
+                    }
+                }
+                Text(
+                    text = item.label,
+                    color = if (selected) MizukiPlayerTokens.Amber else Color.White.copy(alpha = 0.55f),
+                    fontSize = 10.sp,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                    maxLines = 1,
+                )
+            }
+        }
+
+        Spacer(Modifier.weight(1f))
     }
 }
 
