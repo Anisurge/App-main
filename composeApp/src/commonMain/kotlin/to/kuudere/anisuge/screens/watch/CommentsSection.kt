@@ -822,7 +822,6 @@ private fun CommentsComposerBar(
                 frameUrl = userFrameUrl,
                 outerFrameUrl = userOuterFrameUrl,
                 avatarSize = 34.dp,
-                showBundledTestFrame = false,
                 playVideo = false,
                 animateFrames = false,
             )
@@ -1076,7 +1075,6 @@ private fun CommentItem(
                     outerFrameCacheKey = null,
                     avatarSize = avatarSize,
                     modifier = Modifier.size(avatarSize),
-                    showBundledTestFrame = false,
                     // Comment lists: poster only — N video players crash desktop mpv / kill scroll.
                     playVideo = false,
                 )

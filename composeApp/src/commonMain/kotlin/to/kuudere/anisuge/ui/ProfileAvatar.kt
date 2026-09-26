@@ -35,8 +35,6 @@ fun ProfileAvatar(
     contentDescription: String? = null,
     placeholderTint: Color = Color.White.copy(alpha = 0.45f),
     backgroundColor: Color = Color(0xFF222222),
-    /** When false, skips the bundled test APNG (shop previews & owned frames). */
-    showBundledTestFrame: Boolean = true,
     /**
      * When false, never mounts a video player — uses a static poster for video PFPs.
      * Message lists / LazyColumns must pass false (ExoPlayer × N kills scroll).
@@ -49,14 +47,9 @@ fun ProfileAvatar(
     animateFrames: Boolean = true,
 ) {
     val hasEquippedFrame = !frameUrl.isNullOrBlank() || !outerFrameUrl.isNullOrBlank()
-    val showTestFrame = USE_TEST_CHAT_FRAME && showBundledTestFrame && !hasEquippedFrame
-    val needsDecor = showTestFrame || hasEquippedFrame
+    val needsDecor = hasEquippedFrame
 
-    val layoutSize = when {
-        hasEquippedFrame -> avatarSize * 1.55f
-        showTestFrame -> testChatFrameSize(avatarSize)
-        else -> avatarSize
-    }
+    val layoutSize = if (hasEquippedFrame) avatarSize * 1.55f else avatarSize
 
     Box(
         modifier = modifier.then(
@@ -94,18 +87,6 @@ fun ProfileAvatar(
                         isPlaying = animateFrames,
                     )
                 }
-            }
-            showTestFrame -> {
-                val frameSize = testChatFrameSize(avatarSize)
-                ProfileAvatarContent(
-                    url = url,
-                    modifier = Modifier.size(avatarSize),
-                    contentDescription = contentDescription,
-                    placeholderTint = placeholderTint,
-                    backgroundColor = backgroundColor,
-                    playVideo = playVideo,
-                )
-                BundledChatTestFrame(Modifier.size(frameSize))
             }
             else -> {
                 ProfileAvatarContent(

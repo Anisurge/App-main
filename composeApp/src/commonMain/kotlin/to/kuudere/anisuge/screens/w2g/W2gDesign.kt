@@ -993,7 +993,6 @@ internal fun W2gAvatarStack(
                     url = url,
                     avatarSize = size - 3.dp,
                     contentDescription = name,
-                    showBundledTestFrame = false,
                     playVideo = false,
                     animateFrames = false,
                 )
@@ -1368,7 +1367,6 @@ internal fun W2gHostChip(
                 url = avatarUrl,
                 avatarSize = 22.dp,
                 contentDescription = hostName,
-                showBundledTestFrame = false,
                 playVideo = false,
                 animateFrames = false,
             )

@@ -31,12 +31,6 @@ import com.r3ap3redit.anisurgex.data.services.SearchService
 object AppComponent {
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    fun handleSessionExpired() {
-        appScope.launch {
-            authService.handleSessionExpired()
-        }
-    }
-
     /** 401 seen on an authenticated BFF request — confirm against /v1/me before logging out. */
     fun handlePossibleSessionExpired() {
         appScope.launch {
@@ -51,20 +45,8 @@ object AppComponent {
         }
     }
 
-    /**
-     * TEMP / pre-release only: only Premium accounts may stay signed in.
-     *
-     * **REMOVE / set false for the real public release.**
-     * When true:
-     * - Login / signup / 2FA that yields a non-premium profile is rejected and session cleared
-     * - Existing sessions on upgrade/install are logged out after `/me` if not premium
-     */
-    const val REQUIRE_PREMIUM_LOGIN: Boolean = false
-
     /** Project-R catalog, social, notifications, settings writes. */
     const val PROJECT_R_BASE_URL = "https://api.reanime.to/api/v1"
-    @Deprecated("Use PROJECT_R_BASE_URL", ReplaceWith("PROJECT_R_BASE_URL"))
-    const val BASE_URL = PROJECT_R_BASE_URL
     /** Anisurge BFF — auth, signup, profile mirror, watchlist, continue, progress. */
     const val ANISURGE_API_URL = "https://db.anisurge.qzz.io"
     /** Public catalog for batch_scrape source ids (Next site); not the Project-R API host. */

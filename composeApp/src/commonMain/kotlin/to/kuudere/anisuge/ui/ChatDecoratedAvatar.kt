@@ -41,7 +41,6 @@ fun ChatDecoratedAvatar(
         outerFrameCacheKey = null,
         modifier = modifier,
         contentDescription = contentDescription,
-        showBundledTestFrame = false,
         playVideo = playVideo,
         animateFrames = animateFrames,
     )

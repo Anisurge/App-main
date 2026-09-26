@@ -1277,7 +1277,6 @@ private fun W2gRoomSheet(
                                         url = member.avatarUrl,
                                         avatarSize = 34.dp,
                                         contentDescription = member.username,
-                                        showBundledTestFrame = false,
                                         playVideo = false,
                                         animateFrames = false,
                                     )
@@ -1411,7 +1410,6 @@ private fun W2gMemberSheet(
                             url = member.avatarUrl,
                             avatarSize = 56.dp,
                             contentDescription = member.username,
-                            showBundledTestFrame = false,
                         )
                     }
                     Spacer(Modifier.width(14.dp))

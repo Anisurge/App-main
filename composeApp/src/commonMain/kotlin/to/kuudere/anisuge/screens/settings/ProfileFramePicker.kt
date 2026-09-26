@@ -123,7 +123,6 @@ fun ProfileFramePickerSection(
                         avatarSize = 40.dp,
                         frameUrl = item.assetUrl,
                         frameCacheKey = item.id,
-                        showBundledTestFrame = false,
                         playVideo = false,
                     )
                 }

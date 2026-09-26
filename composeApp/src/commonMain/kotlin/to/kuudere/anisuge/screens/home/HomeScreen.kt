@@ -4122,7 +4122,6 @@ private fun MobileTopBar(
                         frameUrl = avatarFrameUrl,
                         outerFrameUrl = avatarOuterFrameUrl,
                         avatarSize = 32.dp,
-                        showBundledTestFrame = false,
                         contentDescription = "Profile",
                     )
                 }

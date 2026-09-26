@@ -1873,7 +1873,6 @@ private fun SettingsSidebarProfile(
                     avatarSize = 44.dp,
                     frameUrl = user.equippedFrameUrl,
                     frameCacheKey = user.equippedFrameItemId,
-                    showBundledTestFrame = false,
                     contentDescription = name,
                 )
             } else {
@@ -7846,7 +7845,6 @@ private fun ProfileSummaryCard(
                     avatarSize = 80.dp,
                     frameUrl = user.equippedFrameUrl,
                     frameCacheKey = user.equippedFrameItemId,
-                    showBundledTestFrame = false,
                     contentDescription = user.displayName,
                 )
                 if (onChangePfp != null) {
@@ -8330,7 +8328,6 @@ private fun ProfilePfpAndFramesSection(
                         avatarSize = 96.dp,
                         frameUrl = user.equippedFrameUrl,
                         frameCacheKey = user.equippedFrameItemId,
-                        showBundledTestFrame = false,
                         contentDescription = user.displayName,
                     )
                     if (uiState.isUploadingPfp) {
@@ -8482,7 +8479,6 @@ private fun ProfileHeroCard(
                     avatarSize = 104.dp,
                     frameUrl = user.equippedFrameUrl,
                     frameCacheKey = user.equippedFrameItemId,
-                    showBundledTestFrame = false,
                     contentDescription = user.displayName,
                 )
                 if (uiState.isUploadingPfp) {
@@ -9458,7 +9454,6 @@ private fun DesktopBentoDashboard(
                             avatarSize = 64.dp,
                             frameUrl = user?.equippedFrameUrl,
                             frameCacheKey = user?.equippedFrameItemId,
-                            showBundledTestFrame = false,
                             contentDescription = user?.displayName ?: "User",
                         )
                         Spacer(Modifier.width(16.dp))
@@ -10583,7 +10578,6 @@ private fun MobileProfileContent(
                         avatarSize = 120.dp,
                         frameUrl = user.equippedFrameUrl,
                         frameCacheKey = user.equippedFrameItemId,
-                        showBundledTestFrame = false,
                         contentDescription = user.displayName,
                     )
                     if (uiState.isUploadingPfp) {

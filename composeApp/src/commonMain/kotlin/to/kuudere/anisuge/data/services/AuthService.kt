@@ -60,16 +60,6 @@ class AuthService(
     private val expiryConfirmMutex = kotlinx.coroutines.sync.Mutex()
     private var lastRenewalAppliedMs = 0L
 
-    companion object {
-        /**
-         * Shown on login/signup when [AppComponent.REQUIRE_PREMIUM_LOGIN] blocks a free account.
-         * Remove with that flag for public release.
-         */
-        const val PREMIUM_LOGIN_ONLY_MESSAGE =
-            "Anisurge is exclusive to Premium users for now. " +
-                "We'll open the app to everyone soon — public release planned before October."
-    }
-
     /** Full session after password (and optional 2FA) login. */
     sealed class LoginResult {
         data class Success(val session: SessionInfo) : LoginResult()
@@ -364,12 +354,6 @@ class AuthService(
         }
     }
 
-    suspend fun handleSessionExpired() {
-        println("[AuthService] handleSessionExpired: clearing stored session and notifying auth state")
-        sessionStore.clear()
-        _authState.value = SessionCheckResult.Expired
-    }
-
     /**
      * A 401 arrived on an authenticated BFF request. Confirm once against
      * `/v1/me` before clearing anything — a transient server error (503 on a
@@ -471,12 +455,6 @@ class AuthService(
             if (response.status == HttpStatusCode.OK) {
                 val body: BffMeResponse = response.body()
                 val user = body.user.toUserProfile()
-                // Pre-release: auto-logout non-premium install/upgrade sessions.
-                if (!passesPremiumLoginGate(user)) {
-                    println("[AuthService] premium-only gate: clearing non-premium session")
-                    sessionStore.clear()
-                    return SessionCheckResult.NoSession.also { _authState.value = it }
-                }
                 val result = SessionCheckResult.Valid(stored, user)
                 _authState.value = result
                 authScope.launch { integrationsSyncService.restoreFromServer() }
@@ -494,11 +472,6 @@ class AuthService(
         }
     }
 
-    private fun passesPremiumLoginGate(user: UserProfile?): Boolean {
-        if (!AppComponent.REQUIRE_PREMIUM_LOGIN) return true
-        return user?.hasActivePremium() == true
-    }
-
     private suspend fun handleAuthResponse(
         status: HttpStatusCode,
         body: BffAuthResponse,
@@ -508,12 +481,6 @@ class AuthService(
         }
         val session = sessionFromBff(body)
         val user = body.user?.toUserProfile()
-        // Login/signup/2FA: reject free accounts while premium-only flag is on.
-        if (!passesPremiumLoginGate(user)) {
-            sessionStore.clear()
-            _authState.value = SessionCheckResult.NoSession
-            throw Exception(PREMIUM_LOGIN_ONLY_MESSAGE)
-        }
         sessionStore.save(session)
         _authState.value = SessionCheckResult.Valid(session, user)
         authScope.launch {
