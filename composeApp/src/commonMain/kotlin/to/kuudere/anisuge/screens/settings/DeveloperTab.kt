@@ -179,7 +179,7 @@ private fun DebugFeedbackDialog(
     AlertDialog(
         onDismissRequest = { if (!isSubmitting) onDismiss() },
         shape = RoundedCornerShape(18.dp),
-        containerColor = Color(0xFF101116),
+        containerColor = AppColors.surface,
         titleContentColor = AppColors.text,
         textContentColor = AppColors.text,
         title = { Text("Submit Debug Session", fontWeight = FontWeight.Bold) },

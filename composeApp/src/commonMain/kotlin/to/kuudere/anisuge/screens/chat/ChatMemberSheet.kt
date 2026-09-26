@@ -100,7 +100,7 @@ fun ChatMemberSheet(
             onDismiss()
         },
         sheetState = sheetState,
-        containerColor = Color(0xF20A0B0E),
+        containerColor = AppColors.surface.copy(alpha = 0.97f),
         scrimColor = Color.Black.copy(alpha = 0.68f),
         modifier = Modifier
             .fillMaxWidth()
@@ -115,7 +115,7 @@ fun ChatMemberSheet(
                     .width(40.dp)
                     .height(4.dp)
                     .clip(RoundedCornerShape(99.dp))
-                    .background(Color.White.copy(alpha = 0.22f)),
+                    .background(AppColors.text.copy(alpha = 0.22f)),
             )
         },
     ) {
@@ -139,10 +139,10 @@ fun ChatMemberSheet(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(999.dp))
-                            .background(if (isBlocked) Color(0x1AFF453A) else Color.White.copy(alpha = 0.05f))
+                            .background(if (isBlocked) Color(0x1AFF453A) else AppColors.text.copy(alpha = 0.05f))
                             .border(
                                 0.5.dp,
-                                if (isBlocked) Color(0xFFFF453A).copy(alpha = 0.4f) else Color.White.copy(alpha = 0.10f),
+                                if (isBlocked) Color(0xFFFF453A).copy(alpha = 0.4f) else AppColors.text.copy(alpha = 0.10f),
                                 RoundedCornerShape(999.dp),
                             )
                             .clickable(onClick = onToggleBlock)
@@ -151,7 +151,7 @@ fun ChatMemberSheet(
                     ) {
                         Text(
                             if (isBlocked) "Unblock this user" else "Block this user",
-                            color = if (isBlocked) Color(0xFFFF453A) else Color.White.copy(alpha = 0.75f),
+                            color = if (isBlocked) Color(0xFFFF453A) else AppColors.text.copy(alpha = 0.75f),
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,
                         )
@@ -170,7 +170,7 @@ fun ChatMemberSheet(
                         contentAlignment = Alignment.Center,
                     ) {
                         CircularProgressIndicator(
-                            color = Color.White,
+                            color = AppColors.text,
                             modifier = Modifier.size(24.dp),
                             strokeWidth = 2.dp,
                         )
@@ -281,7 +281,7 @@ private fun ProfileHeader(
                     ),
                 ),
             )
-            .border(0.75.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(24.dp))
+            .border(0.75.dp, AppColors.text.copy(alpha = 0.10f), RoundedCornerShape(24.dp))
             .padding(horizontal = 14.dp, vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(7.dp),
@@ -335,7 +335,7 @@ private fun ProfileHeader(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 ProfileStatPill("Berries", formatBerries(member.coins), Color(0xFFFBBF24), Modifier.weight(1f))
-                ProfileStatPill("XP Level", "LVL ${member.level}", Color.White, Modifier.weight(1f))
+                ProfileStatPill("XP Level", "LVL ${member.level}", AppColors.text, Modifier.weight(1f))
             }
         }
     }
@@ -353,7 +353,7 @@ private fun ProfileMiniStat(label: String, value: String, color: Color) {
         )
         Text(
             label,
-            color = Color.White.copy(alpha = 0.4f),
+            color = AppColors.text.copy(alpha = 0.4f),
             fontSize = 11.sp,
             fontWeight = FontWeight.Medium,
         )
@@ -390,7 +390,7 @@ private fun ProfileStatPill(
         modifier = modifier
             .clip(RoundedCornerShape(12.dp))
             .background(Color(0xA6161926))
-            .border(0.5.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(12.dp))
+            .border(0.5.dp, AppColors.text.copy(alpha = 0.10f), RoundedCornerShape(12.dp))
             .padding(horizontal = 12.dp, vertical = 9.dp),
         horizontalAlignment = Alignment.Start,
     ) {
@@ -441,7 +441,7 @@ private fun ProfileStatsRow(member: ChatMemberProfile) {
                 modifier = Modifier
                     .width(1.dp)
                     .height(24.dp)
-                    .background(Color.White.copy(alpha = 0.12f)),
+                    .background(AppColors.text.copy(alpha = 0.12f)),
             )
 
             ProfileMiniStat("Recent", member.watchHistory.size.toString(), Color(0xFF4ADE80), Modifier.weight(1f))
@@ -450,7 +450,7 @@ private fun ProfileStatsRow(member: ChatMemberProfile) {
                 modifier = Modifier
                     .width(1.dp)
                     .height(24.dp)
-                    .background(Color.White.copy(alpha = 0.12f)),
+                    .background(AppColors.text.copy(alpha = 0.12f)),
             )
 
             ProfileMiniStat("XP", formatXpCompact(member.xp), Color(0xFF38BDF8), Modifier.weight(1f))
@@ -459,7 +459,7 @@ private fun ProfileStatsRow(member: ChatMemberProfile) {
                 modifier = Modifier
                     .width(1.dp)
                     .height(24.dp)
-                    .background(Color.White.copy(alpha = 0.12f)),
+                    .background(AppColors.text.copy(alpha = 0.12f)),
             )
 
             ProfileMiniStat("Karma", member.karmaPoints.toString(), Color(0xFF8B9CF8), Modifier.weight(1f))
@@ -490,7 +490,7 @@ private fun ProfileMiniStat(
         )
         Text(
             label.uppercase(),
-            color = Color.White.copy(alpha = 0.5f),
+            color = AppColors.text.copy(alpha = 0.5f),
             fontSize = 9.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 0.5.sp,
@@ -511,7 +511,7 @@ private fun ProfileAboutBlock(member: ChatMemberProfile) {
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
             .background(Color(0xFF14141F))
-            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(20.dp))
+            .border(1.dp, AppColors.text.copy(alpha = 0.12f), RoundedCornerShape(20.dp))
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -525,7 +525,7 @@ private fun ProfileAboutBlock(member: ChatMemberProfile) {
             )
             Text(
                 "ABOUT YOU",
-                color = Color.White.copy(alpha = 0.55f),
+                color = AppColors.text.copy(alpha = 0.55f),
                 fontSize = 11.sp,
                 fontWeight = FontWeight.ExtraBold,
                 letterSpacing = 0.8.sp,
@@ -534,7 +534,7 @@ private fun ProfileAboutBlock(member: ChatMemberProfile) {
         bio?.let {
             Text(
                 it,
-                color = Color.White.copy(alpha = 0.9f),
+                color = AppColors.text.copy(alpha = 0.9f),
                 fontSize = 13.sp,
                 lineHeight = 19.sp,
                 fontWeight = FontWeight.Medium,
@@ -583,7 +583,7 @@ private fun ProfileSectionTitle(text: String, meta: String? = null) {
     ) {
         Text(
             text = text,
-            color = Color.White,
+            color = AppColors.text,
             fontSize = 15.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = (-0.2).sp,
@@ -591,7 +591,7 @@ private fun ProfileSectionTitle(text: String, meta: String? = null) {
         meta?.let {
             Text(
                 it,
-                color = Color.White.copy(alpha = 0.4f),
+                color = AppColors.text.copy(alpha = 0.4f),
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Medium,
             )
@@ -603,7 +603,7 @@ private fun ProfileSectionTitle(text: String, meta: String? = null) {
 private fun EmptyProfileText(text: String) {
     Text(
         text = text,
-        color = Color.White.copy(alpha = 0.5f),
+        color = AppColors.text.copy(alpha = 0.5f),
         fontSize = 13.sp,
         modifier = Modifier
             .fillMaxWidth()
@@ -745,21 +745,21 @@ private fun BotSupportSection() {
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .background(Color.White.copy(alpha = 0.035f))
-            .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(14.dp))
+            .background(AppColors.text.copy(alpha = 0.035f))
+            .border(1.dp, AppColors.text.copy(alpha = 0.07f), RoundedCornerShape(14.dp))
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Text(
             text = "Anisurge Support & Community",
-            color = Color.White,
+            color = AppColors.text,
             fontSize = 15.sp,
             fontWeight = FontWeight.Bold,
         )
 
         Text(
             text = "Need help, want to suggest features, or support the project? Use the official links below to get in touch with our community and developer team.",
-            color = Color.White.copy(alpha = 0.7f),
+            color = AppColors.text.copy(alpha = 0.7f),
             fontSize = 12.sp,
             lineHeight = 16.sp,
         )
@@ -778,7 +778,7 @@ private fun BotSupportSection() {
                     .padding(vertical = 10.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Text("Donate", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text("Donate", color = AppColors.text, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             }
 
             // Premium button
@@ -809,7 +809,7 @@ private fun BotSupportSection() {
                     .padding(vertical = 10.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Text("Discord", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text("Discord", color = AppColors.text, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             }
 
             // Telegram button
@@ -822,7 +822,7 @@ private fun BotSupportSection() {
                     .padding(vertical = 10.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Text("Telegram", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text("Telegram", color = AppColors.text, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             }
         }
     }

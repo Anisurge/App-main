@@ -1461,7 +1461,7 @@ private fun IosFilterModalSheet(
                                 Brush.horizontalGradient(
                                     listOf(
                                         Color.Transparent,
-                                        Color.White.copy(alpha = 0.06f),
+                                        AppColors.text.copy(alpha = 0.06f),
                                         Color.Transparent
                                     )
                                 )
@@ -1492,7 +1492,7 @@ private fun IosFilterModalSheet(
                                 Brush.horizontalGradient(
                                     listOf(
                                         Color.Transparent,
-                                        Color.White.copy(alpha = 0.06f),
+                                        AppColors.text.copy(alpha = 0.06f),
                                         Color.Transparent
                                     )
                                 )
@@ -1523,7 +1523,7 @@ private fun IosFilterModalSheet(
                                 Brush.horizontalGradient(
                                     listOf(
                                         Color.Transparent,
-                                        Color.White.copy(alpha = 0.06f),
+                                        AppColors.text.copy(alpha = 0.06f),
                                         Color.Transparent
                                     )
                                 )
@@ -1558,7 +1558,7 @@ private fun IosFilterModalSheet(
                 ) {
                     Text(
                         text = "Apply Filters",
-                        color = Color.White,
+                        color = AppColors.text,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.SemiBold
                     )

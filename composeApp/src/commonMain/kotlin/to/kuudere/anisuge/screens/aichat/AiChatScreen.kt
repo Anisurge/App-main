@@ -247,7 +247,7 @@ private fun AiChatTopBar(
                 Icon(
                     Icons.Default.AutoAwesome,
                     contentDescription = null,
-                    tint = Color.White,
+                    tint = AppColors.text,
                     modifier = Modifier.size(18.dp),
                 )
             }
@@ -318,7 +318,7 @@ private fun MessageBubble(
                     Icon(
                         Icons.Default.AutoAwesome,
                         contentDescription = null,
-                        tint = Color.White,
+                        tint = AppColors.text,
                         modifier = Modifier.size(14.dp),
                     )
                 }
@@ -477,7 +477,7 @@ private fun StreamingBubble(text: String) {
             Icon(
                 Icons.Default.AutoAwesome,
                 contentDescription = null,
-                tint = Color.White,
+                tint = AppColors.text,
                 modifier = Modifier.size(14.dp),
             )
         }
@@ -582,7 +582,7 @@ private fun WelcomeCard(onSuggestionClick: (String) -> Unit) {
                     Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(999.dp))
-                        .background(Color.White.copy(alpha = 0.04f))
+                        .background(AppColors.text.copy(alpha = 0.04f))
                         .clickable { onSuggestionClick(prompt) }
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                 ) {
@@ -654,12 +654,12 @@ private fun AiChatInput(
                     focusedTextColor = TextPrimary,
                     unfocusedTextColor = TextPrimary,
                     focusedBorderColor = AiAccent,
-                    unfocusedBorderColor = Color.White.copy(alpha = 0.12f),
+                    unfocusedBorderColor = AppColors.text.copy(alpha = 0.12f),
                     cursorColor = AiAccentLight,
-                    disabledBorderColor = Color.White.copy(alpha = 0.06f),
+                    disabledBorderColor = AppColors.text.copy(alpha = 0.06f),
                     disabledTextColor = TextSecondary,
-                    focusedContainerColor = Color.White.copy(alpha = 0.05f),
-                    unfocusedContainerColor = Color.White.copy(alpha = 0.04f),
+                    focusedContainerColor = AppColors.text.copy(alpha = 0.05f),
+                    unfocusedContainerColor = AppColors.text.copy(alpha = 0.04f),
                 ),
                 textStyle = MaterialTheme.typography.bodyMedium.copy(
                     color = TextPrimary,
@@ -677,8 +677,8 @@ private fun AiChatInput(
                         else
                             Brush.linearGradient(
                                 listOf(
-                                    Color.White.copy(alpha = 0.07f),
-                                    Color.White.copy(alpha = 0.07f),
+                                    AppColors.text.copy(alpha = 0.07f),
+                                    AppColors.text.copy(alpha = 0.07f),
                                 ),
                             ),
                     ),
@@ -692,14 +692,14 @@ private fun AiChatInput(
                     if (!enabled) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(20.dp),
-                            color = Color.White,
+                            color = AppColors.text,
                             strokeWidth = 2.dp,
                         )
                     } else {
                         Icon(
                             Icons.AutoMirrored.Filled.Send,
                             contentDescription = "Send",
-                            tint = if (value.isNotBlank()) Color.White else TextSecondary,
+                            tint = if (value.isNotBlank()) AppColors.text else TextSecondary,
                             modifier = Modifier.size(20.dp),
                         )
                     }

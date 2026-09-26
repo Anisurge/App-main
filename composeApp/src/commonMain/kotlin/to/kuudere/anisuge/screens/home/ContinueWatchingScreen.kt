@@ -186,7 +186,7 @@ fun ContinueWatchingScreen(
                                 }
                                 Text(
                                     "No anime in progress",
-                                    color = Color.White,
+                                    color = AppColors.text,
                                     fontSize = 18.sp,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -577,10 +577,10 @@ private fun LiquidMobileListCard(
                         .padding(4.dp)
                         .clip(RoundedCornerShape(4.dp))
                         .background(LiquidGlassPillBg)
-                        .border(0.5.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(4.dp))
+                        .border(0.5.dp, AppColors.text.copy(alpha = 0.18f), RoundedCornerShape(4.dp))
                         .padding(horizontal = 4.5.dp, vertical = 1.dp)
                 ) {
-                    Text("EP $ep", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Text("EP $ep", color = AppColors.text, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                 }
 
                 // Bottom amber progress track
@@ -589,7 +589,7 @@ private fun LiquidMobileListCard(
                         .align(Alignment.BottomStart)
                         .fillMaxWidth()
                         .height(3.dp)
-                        .background(Color.White.copy(alpha = 0.18f))
+                        .background(AppColors.text.copy(alpha = 0.18f))
                 ) {
                     Box(
                         Modifier
@@ -616,7 +616,7 @@ private fun LiquidMobileListCard(
                 ) {
                     Text(
                         item.displayTitle,
-                        color = Color.White,
+                        color = AppColors.text,
                         fontSize = 13.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,

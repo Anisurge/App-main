@@ -149,8 +149,8 @@ fun BerriesSettingsTab(
                     Brush.verticalGradient(
                         listOf(
                             AppColors.accent.copy(alpha = 0.55f),
-                            Color.White.copy(alpha = 0.16f),
-                            Color.White.copy(alpha = 0.04f),
+                            AppColors.text.copy(alpha = 0.16f),
+                            AppColors.text.copy(alpha = 0.04f),
                             AppColors.accent.copy(alpha = 0.20f),
                         ),
                     ),
@@ -266,8 +266,8 @@ fun BerriesSettingsTab(
                         Brush.verticalGradient(
                             listOf(
                                 AppColors.accent.copy(alpha = 0.40f),
-                                Color.White.copy(alpha = 0.16f),
-                                Color.White.copy(alpha = 0.04f),
+                                AppColors.text.copy(alpha = 0.16f),
+                                AppColors.text.copy(alpha = 0.04f),
                                 AppColors.accent.copy(alpha = 0.15f),
                             ),
                         ),
@@ -325,8 +325,8 @@ fun BerriesSettingsTab(
                         Brush.verticalGradient(
                             listOf(
                                 AppColors.accent.copy(alpha = 0.55f),
-                                Color.White.copy(alpha = 0.18f),
-                                Color.White.copy(alpha = 0.05f),
+                                AppColors.text.copy(alpha = 0.18f),
+                                AppColors.text.copy(alpha = 0.05f),
                                 AppColors.accent.copy(alpha = 0.20f),
                             ),
                         ),

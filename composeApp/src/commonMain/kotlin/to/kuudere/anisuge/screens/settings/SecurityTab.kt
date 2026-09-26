@@ -316,7 +316,7 @@ private fun TotpSetupPanel(
             modifier = Modifier
                 .clip(RoundedCornerShape(16.dp))
                 .border(1.dp, AppColors.border, RoundedCornerShape(16.dp))
-                .background(Color.White)
+                .background(AppColors.text)
                 .padding(12.dp),
         ) {
             QrCodeImage(

@@ -73,8 +73,8 @@ fun LayoutEditorRow(
             .background(
                 Brush.verticalGradient(
                     listOf(
-                        Color(0xFF1B1C28),
-                        Color(0xFF13141D),
+                        AppColors.surfaceVariant,
+                        AppColors.surfaceVariant,
                     ),
                 ),
             )

@@ -326,12 +326,12 @@ fun ExtensionsSettings(
                             modifier = Modifier
                                 .size(36.dp)
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(Color.White.copy(alpha = 0.08f)),
+                                .background(AppColors.text.copy(alpha = 0.08f)),
                         ) {
                             Icon(
                                 Icons.AutoMirrored.Rounded.Sort,
                                 "Sort & Filter",
-                                tint = Color.White,
+                                tint = AppColors.text,
                                 modifier = Modifier.size(18.dp),
                             )
                         }
@@ -340,12 +340,12 @@ fun ExtensionsSettings(
                             modifier = Modifier
                                 .size(36.dp)
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(Color.White.copy(alpha = 0.08f)),
+                                .background(AppColors.text.copy(alpha = 0.08f)),
                         ) {
                             Icon(
                                 Icons.Rounded.Refresh,
                                 "Refresh",
-                                tint = Color.White,
+                                tint = AppColors.text,
                                 modifier = Modifier.size(18.dp),
                             )
                         }
@@ -354,12 +354,12 @@ fun ExtensionsSettings(
                             modifier = Modifier
                                 .size(36.dp)
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(Color.White.copy(alpha = 0.08f)),
+                                .background(AppColors.text.copy(alpha = 0.08f)),
                         ) {
                             Icon(
                                 Icons.Rounded.Build,
                                 "Runtime",
-                                tint = Color.White,
+                                tint = AppColors.text,
                                 modifier = Modifier.size(18.dp),
                             )
                         }
@@ -387,27 +387,27 @@ fun ExtensionsSettings(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 2.dp, vertical = 4.dp),
-            placeholder = { Text("Search extensions", color = Color.White.copy(alpha = 0.45f), fontSize = 13.sp) },
+            placeholder = { Text("Search extensions", color = AppColors.text.copy(alpha = 0.45f), fontSize = 13.sp) },
             singleLine = true,
-            leadingIcon = { Icon(Icons.Rounded.Search, null, tint = Color.White.copy(alpha = 0.5f), modifier = Modifier.size(18.dp)) },
+            leadingIcon = { Icon(Icons.Rounded.Search, null, tint = AppColors.text.copy(alpha = 0.5f), modifier = Modifier.size(18.dp)) },
             trailingIcon = if (query.isNotEmpty()) {
                 {
                     IconButton(onClick = { query = "" }) {
-                        Icon(Icons.Rounded.Close, "Clear", tint = Color.White.copy(alpha = 0.5f), modifier = Modifier.size(18.dp))
+                        Icon(Icons.Rounded.Close, "Clear", tint = AppColors.text.copy(alpha = 0.5f), modifier = Modifier.size(18.dp))
                     }
                 }
             } else null,
             shape = RoundedCornerShape(99.dp),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = AppColors.accent.copy(alpha = 0.6f),
-                unfocusedBorderColor = Color.White.copy(alpha = 0.12f),
+                unfocusedBorderColor = AppColors.text.copy(alpha = 0.12f),
                 cursorColor = AppColors.accent,
-                focusedTextColor = Color.White,
-                unfocusedTextColor = Color.White,
-                focusedPlaceholderColor = Color.White.copy(alpha = 0.45f),
-                unfocusedPlaceholderColor = Color.White.copy(alpha = 0.45f),
-                focusedContainerColor = Color.White.copy(alpha = 0.08f),
-                unfocusedContainerColor = Color.White.copy(alpha = 0.05f),
+                focusedTextColor = AppColors.text,
+                unfocusedTextColor = AppColors.text,
+                focusedPlaceholderColor = AppColors.text.copy(alpha = 0.45f),
+                unfocusedPlaceholderColor = AppColors.text.copy(alpha = 0.45f),
+                focusedContainerColor = AppColors.text.copy(alpha = 0.08f),
+                unfocusedContainerColor = AppColors.text.copy(alpha = 0.05f),
             ),
         )
         Spacer(Modifier.height(10.dp))
@@ -699,7 +699,7 @@ private fun ExtensionSectionHeader(title: String, count: Int) {
     ) {
         Text(
             title.uppercase(),
-            color = Color.White.copy(alpha = 0.6f),
+            color = AppColors.text.copy(alpha = 0.6f),
             fontSize = 11.sp,
             fontWeight = FontWeight.ExtraBold,
             letterSpacing = 0.8.sp,
@@ -708,13 +708,13 @@ private fun ExtensionSectionHeader(title: String, count: Int) {
         Box(
             modifier = Modifier
                 .clip(CircleShape)
-                .background(Color.White.copy(alpha = 0.12f))
+                .background(AppColors.text.copy(alpha = 0.12f))
                 .padding(horizontal = 8.dp, vertical = 2.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 count.toString(),
-                color = Color.White,
+                color = AppColors.text,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.ExtraBold,
             )
@@ -789,8 +789,8 @@ private fun ExtensionSourceCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(26.dp))
-            .background(Color(0xFF14141F))
-            .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(26.dp))
+            .background(AppColors.surfaceVariant)
+            .border(1.dp, AppColors.text.copy(alpha = 0.08f), RoundedCornerShape(26.dp))
             .padding(horizontal = 16.dp, vertical = 14.dp),
     ) {
         Row(
@@ -802,7 +802,7 @@ private fun ExtensionSourceCard(
             Column(Modifier.weight(1f)) {
                 Text(
                     source.name,
-                    color = Color.White,
+                    color = AppColors.text,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.ExtraBold,
                     maxLines = 1,
@@ -816,11 +816,11 @@ private fun ExtensionSourceCard(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     InfoChip(text = engineName, color = accent)
-                    InfoChip(text = source.language.uppercase(), color = Color.White.copy(alpha = 0.5f))
+                    InfoChip(text = source.language.uppercase(), color = AppColors.text.copy(alpha = 0.5f))
                     if (source.version.isNotBlank()) {
                         InfoChip(
                             text = if (source.version.startsWith("v")) source.version else "v${source.version}",
-                            color = Color.White.copy(alpha = 0.5f),
+                            color = AppColors.text.copy(alpha = 0.5f),
                         )
                     }
                     if (source.hasUpdate) {
@@ -835,8 +835,8 @@ private fun ExtensionSourceCard(
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 ActionIconButton(
                     icon = Icons.Rounded.Share,
-                    containerColor = Color.White.copy(alpha = 0.08f),
-                    iconColor = Color.White,
+                    containerColor = AppColors.text.copy(alpha = 0.08f),
+                    iconColor = AppColors.text,
                     contentDesc = "Share to chat",
                     onClick = onShare,
                     enabled = !isBusy,
@@ -911,7 +911,7 @@ private fun ExtensionSourceCard(
                             .clip(CircleShape)
                             .background(
                                 if (source.engine.nativeRuntime) Color(0xFFA3E635)
-                                else Color.White.copy(alpha = 0.08f)
+                                else AppColors.text.copy(alpha = 0.08f)
                             ),
                     ) {
                         if (showSpinner) {
@@ -989,7 +989,7 @@ private fun ExtensionIcon(source: ExtensionSource, accent: Color, modifier: Modi
 private fun InfoChip(text: String, color: Color) {
     val isAccentLime = text.equals("Anisurge", ignoreCase = true) || text.equals("ASX", ignoreCase = true)
     val bg = if (isAccentLime) Color(0xFFA3E635) else color.copy(alpha = 0.16f)
-    val textColor = if (isAccentLime) Color(0xFF0F172A) else color
+    val textColor = if (isAccentLime) AppColors.surfaceVariant else color
 
     Box(
         modifier = Modifier

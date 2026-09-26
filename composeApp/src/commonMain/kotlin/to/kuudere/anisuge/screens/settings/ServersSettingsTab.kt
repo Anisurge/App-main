@@ -130,8 +130,8 @@ fun ServersSettingsTab(
             Row(
                 modifier = Modifier
                     .clip(CircleShape)
-                    .background(if (resetHovered) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.08f))
-                    .border(0.75.dp, if (resetHovered) Color.White.copy(alpha = 0.30f) else Color.White.copy(alpha = 0.14f), CircleShape)
+                    .background(if (resetHovered) AppColors.text.copy(alpha = 0.16f) else AppColors.text.copy(alpha = 0.08f))
+                    .border(0.75.dp, if (resetHovered) AppColors.text.copy(alpha = 0.30f) else AppColors.text.copy(alpha = 0.14f), CircleShape)
                     .clickable(
                         interactionSource = resetInter,
                         indication = null,
@@ -149,7 +149,7 @@ fun ServersSettingsTab(
                 )
                 Text(
                     text = "Reset",
-                    color = Color.White,
+                    color = AppColors.text,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -169,7 +169,7 @@ fun ServersSettingsTab(
                     contentAlignment = Alignment.Center,
                 ) {
                     CircularProgressIndicator(
-                        color = Color.White.copy(alpha = 0.85f),
+                        color = AppColors.text.copy(alpha = 0.85f),
                         strokeWidth = 2.dp,
                         modifier = Modifier.size(26.dp),
                     )
@@ -297,8 +297,8 @@ private fun ServerListRow(
     )
 
     val rowBg = when {
-        isDragging -> Color.White.copy(alpha = 0.12f)
-        isHovered -> Color.White.copy(alpha = 0.05f)
+        isDragging -> AppColors.text.copy(alpha = 0.12f)
+        isHovered -> AppColors.text.copy(alpha = 0.05f)
         else -> Color.Transparent
     }
 
@@ -341,7 +341,7 @@ private fun ServerListRow(
                     modifier = Modifier
                         .size(28.dp)
                         .clip(CircleShape)
-                        .background(if (isHovered) Color.White.copy(alpha = 0.08f) else Color.Transparent)
+                        .background(if (isHovered) AppColors.text.copy(alpha = 0.08f) else Color.Transparent)
                         .pointerInput(Unit) {
                             detectDragGestures(
                                 onDragStart = { onDragStart() },
@@ -355,7 +355,7 @@ private fun ServerListRow(
                     Icon(
                         imageVector = Icons.Rounded.DragIndicator,
                         contentDescription = "Drag to reorder",
-                        tint = if (isHovered || isDragging) Color.White.copy(alpha = 0.75f) else Color.White.copy(alpha = 0.35f),
+                        tint = if (isHovered || isDragging) AppColors.text.copy(alpha = 0.75f) else AppColors.text.copy(alpha = 0.35f),
                         modifier = Modifier.size(17.dp),
                     )
                 }
@@ -363,7 +363,7 @@ private fun ServerListRow(
                 // Priority Rank number
                 Text(
                     text = "$priority",
-                    color = if (priority == 1) Color(0xFFFBBF24) else Color.White.copy(alpha = 0.40f),
+                    color = if (priority == 1) Color(0xFFFBBF24) else AppColors.text.copy(alpha = 0.40f),
                     fontSize = 12.sp,
                     fontWeight = if (priority == 1) FontWeight.Bold else FontWeight.Medium,
                     modifier = Modifier.widthIn(min = 18.dp),
@@ -377,7 +377,7 @@ private fun ServerListRow(
                 ) {
                     Text(
                         text = server.displayName,
-                        color = if (visible) Color.White else Color.White.copy(alpha = 0.40f),
+                        color = if (visible) AppColors.text else AppColors.text.copy(alpha = 0.40f),
                         fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
@@ -430,14 +430,14 @@ private fun ServerListRow(
                         modifier = Modifier
                             .size(28.dp)
                             .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.05f))
+                            .background(AppColors.text.copy(alpha = 0.05f))
                             .clickable { showRenameDialog = true },
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Edit,
                             contentDescription = "Rename",
-                            tint = Color.White.copy(alpha = 0.55f),
+                            tint = AppColors.text.copy(alpha = 0.55f),
                             modifier = Modifier.size(13.dp),
                         )
                     }
@@ -447,14 +447,14 @@ private fun ServerListRow(
                         modifier = Modifier
                             .size(28.dp)
                             .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.05f))
+                            .background(AppColors.text.copy(alpha = 0.05f))
                             .clickable(onClick = onMoveUp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.KeyboardArrowUp,
                             contentDescription = "Move Up",
-                            tint = Color.White.copy(alpha = 0.55f),
+                            tint = AppColors.text.copy(alpha = 0.55f),
                             modifier = Modifier.size(15.dp),
                         )
                     }
@@ -464,14 +464,14 @@ private fun ServerListRow(
                         modifier = Modifier
                             .size(28.dp)
                             .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.05f))
+                            .background(AppColors.text.copy(alpha = 0.05f))
                             .clickable(onClick = onMoveDown),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.KeyboardArrowDown,
                             contentDescription = "Move Down",
-                            tint = Color.White.copy(alpha = 0.55f),
+                            tint = AppColors.text.copy(alpha = 0.55f),
                             modifier = Modifier.size(15.dp),
                         )
                     }
@@ -483,11 +483,11 @@ private fun ServerListRow(
                         checked = visible,
                         onCheckedChange = onVisibilityChange,
                         colors = SwitchDefaults.colors(
-                            checkedThumbColor = Color.White,
+                            checkedThumbColor = AppColors.text,
                             checkedTrackColor = Color(0xFF10B981),
-                            uncheckedThumbColor = Color.White.copy(alpha = 0.50f),
-                            uncheckedTrackColor = Color.White.copy(alpha = 0.12f),
-                            uncheckedBorderColor = Color.White.copy(alpha = 0.20f),
+                            uncheckedThumbColor = AppColors.text.copy(alpha = 0.50f),
+                            uncheckedTrackColor = AppColors.text.copy(alpha = 0.12f),
+                            uncheckedBorderColor = AppColors.text.copy(alpha = 0.20f),
                         ),
                         modifier = Modifier.scale(0.80f),
                     )
@@ -501,7 +501,7 @@ private fun ServerListRow(
                         .fillMaxWidth()
                         .padding(start = 54.dp, end = 16.dp)
                         .height(0.75.dp)
-                        .background(Color.White.copy(alpha = 0.07f)),
+                        .background(AppColors.text.copy(alpha = 0.07f)),
                 )
             }
         }
@@ -529,13 +529,13 @@ private fun ServerRenameDialog(
             focusManager.safeClearFocus(force = true)
             onDismiss()
         },
-        containerColor = Color(0xFF101116),
+        containerColor = AppColors.surface,
         modifier = Modifier
             .widthIn(max = 400.dp)
             .shadow(20.dp, RoundedCornerShape(18.dp))
             .border(1.dp, DockFrostBorderBrush, RoundedCornerShape(18.dp)),
         title = {
-            Text("Rename Source", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text("Rename Source", color = AppColors.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
         },
         text = {
             Column(
@@ -551,11 +551,11 @@ private fun ServerRenameDialog(
                     label = { Text("Display Name", color = AppColors.textMuted, fontSize = 12.sp) },
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = Color.White,
-                        unfocusedTextColor = Color.White,
-                        focusedBorderColor = Color.White.copy(alpha = 0.60f),
-                        unfocusedBorderColor = Color.White.copy(alpha = 0.20f),
-                        cursorColor = Color.White,
+                        focusedTextColor = AppColors.text,
+                        unfocusedTextColor = AppColors.text,
+                        focusedBorderColor = AppColors.text.copy(alpha = 0.60f),
+                        unfocusedBorderColor = AppColors.text.copy(alpha = 0.20f),
+                        cursorColor = AppColors.text,
                     ),
                     isError = isError,
                     supportingText = if (isError) {
@@ -586,7 +586,7 @@ private fun ServerRenameDialog(
                     }
                 },
             ) {
-                Text("Save", color = Color.White, fontWeight = FontWeight.Bold)
+                Text("Save", color = AppColors.text, fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {

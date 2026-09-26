@@ -661,7 +661,7 @@ private fun LiquidSchedulePosterCard(
                 .fillMaxWidth()
                 .aspectRatio(3f / 4.4f)
                 .clip(shape)
-                .background(Color(0xFF141722))
+                .background(AppColors.surfaceVariant)
                 .border(
                     width = if (hovered) 1.5.dp else 0.5.dp,
                     color = if (hovered) LiquidAmberPrimary.copy(alpha = 0.75f) else Color.White.copy(alpha = 0.10f),
@@ -684,7 +684,7 @@ private fun LiquidSchedulePosterCard(
                     .align(Alignment.TopStart)
                     .padding(6.dp)
                     .clip(RoundedCornerShape(6.dp))
-                    .background(LiquidGlassPillBg)
+                    .background(Color.Black.copy(alpha = 0.60f))
                     .border(0.5.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(6.dp))
                     .padding(horizontal = 6.dp, vertical = 2.dp)
             ) {
@@ -861,7 +861,7 @@ private fun LiquidScheduleTimelineCard(
                     .width(112.dp)
                     .height(66.dp)
                     .clip(RoundedCornerShape(10.dp))
-                    .background(Color(0xFF161924))
+                    .background(AppColors.surfaceVariant)
             ) {
                 val hero = anime.bannerUrl?.ifBlank { null } ?: anime.imageUrl
                 if (hero.isNotBlank()) {
@@ -879,7 +879,7 @@ private fun LiquidScheduleTimelineCard(
                         .align(Alignment.TopStart)
                         .padding(4.dp)
                         .clip(RoundedCornerShape(4.dp))
-                        .background(LiquidGlassPillBg)
+                        .background(Color.Black.copy(alpha = 0.60f))
                         .border(0.5.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(4.dp))
                         .padding(horizontal = 5.dp, vertical = 1.5.dp)
                 ) {
@@ -899,7 +899,7 @@ private fun LiquidScheduleTimelineCard(
             ) {
                 Text(
                     anime.resolveDisplayTitle(),
-                    color = Color.White,
+                    color = AppColors.text,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
@@ -953,13 +953,13 @@ private fun LiquidScheduleTimelineCard(
                 modifier = Modifier
                     .size(34.dp)
                     .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.05f))
-                    .border(0.5.dp, Color.White.copy(alpha = 0.10f), CircleShape)
+                    .background(AppColors.text.copy(alpha = 0.05f))
+                    .border(0.5.dp, AppColors.text.copy(alpha = 0.10f), CircleShape)
             ) {
                 Icon(
                     Icons.Outlined.BookmarkBorder,
                     contentDescription = "Watchlist",
-                    tint = Color.White.copy(alpha = 0.85f),
+                    tint = AppColors.text.copy(alpha = 0.85f),
                     modifier = Modifier.size(17.dp)
                 )
             }
@@ -1156,7 +1156,7 @@ private fun LiquidEmptyDayCard(myListOnly: Boolean = false) {
             Spacer(Modifier.height(2.dp))
             Text(
                 if (myListOnly) "Nothing from My List airs on this day" else "No releases scheduled for this date",
-                color = Color.White,
+                color = AppColors.text,
                 fontSize = 14.5.sp,
                 fontWeight = FontWeight.Bold,
             )
@@ -1188,7 +1188,7 @@ private fun EmptyScheduleError(onRetry: () -> Unit) {
             Icon(Icons.Outlined.CalendarToday, null, tint = LiquidAmberPrimary, modifier = Modifier.size(26.dp))
         }
         Spacer(Modifier.height(12.dp))
-        Text(strings.failedToLoadSchedule, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        Text(strings.failedToLoadSchedule, color = AppColors.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(3.dp))
         Text("Could not fetch the latest release schedule", color = LiquidTextMuted, fontSize = 12.5.sp)
         Spacer(Modifier.height(16.dp))
@@ -1211,12 +1211,12 @@ private fun LiquidScrollToTopButton(onClick: () -> Unit) {
         Modifier
             .size(42.dp)
             .clip(CircleShape)
-            .background(if (hovered) Color.White.copy(alpha = 0.20f) else Color.Black.copy(alpha = 0.70f))
-            .border(1.dp, Color.White.copy(alpha = if (hovered) 0.35f else 0.16f), CircleShape)
+            .background(if (hovered) AppColors.surfaceVariant else AppColors.surface.copy(alpha = 0.92f))
+            .border(1.dp, AppColors.text.copy(alpha = if (hovered) 0.35f else 0.16f), CircleShape)
             .hoverable(inter)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(Icons.Outlined.KeyboardArrowUp, null, tint = Color.White, modifier = Modifier.size(20.dp))
+        Icon(Icons.Outlined.KeyboardArrowUp, null, tint = AppColors.text, modifier = Modifier.size(20.dp))
     }
 }
