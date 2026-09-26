@@ -299,12 +299,6 @@ private fun SettingsCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .shadow(
-                elevation = 12.dp,
-                shape = cardShape,
-                ambientColor = Color.Black.copy(alpha = 0.50f),
-                spotColor = Color.Black.copy(alpha = 0.75f),
-            )
             .clip(cardShape)
             .background(DockFrostCardBrush)
             .border(1.dp, DockFrostBorderBrush, cardShape)

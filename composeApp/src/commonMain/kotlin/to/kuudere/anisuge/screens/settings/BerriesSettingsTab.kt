@@ -142,12 +142,6 @@ fun BerriesSettingsTab(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .shadow(
-                    elevation = 12.dp,
-                    shape = cardShape,
-                    ambientColor = Color.Black.copy(alpha = 0.50f),
-                    spotColor = Color.Black.copy(alpha = 0.75f),
-                )
                 .clip(cardShape)
                 .background(DockFrostCardBrush)
                 .border(
@@ -265,12 +259,6 @@ fun BerriesSettingsTab(
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .shadow(
-                        elevation = 10.dp,
-                        shape = cardShape,
-                        ambientColor = Color.Black.copy(alpha = 0.45f),
-                        spotColor = Color.Black.copy(alpha = 0.70f),
-                    )
                     .clip(cardShape)
                     .background(DockFrostCardBrush)
                     .border(
@@ -285,7 +273,6 @@ fun BerriesSettingsTab(
                         ),
                         cardShape,
                     )
-                    .bouncyClick(onClick = {})
                     .padding(18.dp),
             ) {
                 Column {
@@ -307,21 +294,6 @@ fun BerriesSettingsTab(
                                 contentDescription = null,
                                 tint = AppColors.accent,
                                 modifier = Modifier.size(18.dp),
-                            )
-                        }
-                        Box(
-                            modifier = Modifier
-                                .size(24.dp)
-                                .clip(CircleShape)
-                                .background(AppColors.surfaceVariant)
-                                .border(0.8.dp, AppColors.border, CircleShape),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                Icons.Rounded.NorthEast,
-                                contentDescription = null,
-                                tint = AppColors.textMuted,
-                                modifier = Modifier.size(13.dp),
                             )
                         }
                     }
@@ -346,12 +318,6 @@ fun BerriesSettingsTab(
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .shadow(
-                        elevation = 10.dp,
-                        shape = cardShape,
-                        ambientColor = Color.Black.copy(alpha = 0.45f),
-                        spotColor = Color.Black.copy(alpha = 0.70f),
-                    )
                     .clip(cardShape)
                     .background(DockFrostCardBrush)
                     .border(
@@ -428,12 +394,6 @@ fun BerriesSettingsTab(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .shadow(
-                    elevation = 12.dp,
-                    shape = cardShape,
-                    ambientColor = Color.Black.copy(alpha = 0.50f),
-                    spotColor = Color.Black.copy(alpha = 0.75f),
-                )
                 .clip(cardShape)
                 .background(DockFrostCardBrush)
                 .border(1.dp, DockFrostBorderBrush, cardShape)
