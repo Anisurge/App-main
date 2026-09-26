@@ -49,26 +49,10 @@ fun NewOnAppScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        "New on App",
-                        color = MizukiUi.LabelPrimary,
-                        fontSize = 19.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = (-0.3).sp,
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
-                            tint = MizukiUi.LabelPrimary,
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
+            com.r3ap3redit.anisurgex.ui.MizukiPageHeader(
+                title = "New on App",
+                subtitle = "Recently added to Anisurge",
+                onBack = onBack,
             )
         },
         containerColor = Color.Transparent,

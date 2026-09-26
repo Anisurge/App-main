@@ -68,6 +68,7 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.r3ap3redit.anisurgex.AppComponent
 import com.r3ap3redit.anisurgex.theme.MizukiUi
+import com.r3ap3redit.anisurgex.screens.watch.mizukiGlass
 import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.data.models.ContinueWatchingItem
 import com.r3ap3redit.anisurgex.utils.formatDuration
@@ -117,81 +118,24 @@ fun ContinueWatchingScreen(
         Scaffold(
             containerColor = Color.Transparent,
             topBar = {
-                // Liquid OS Glass Header
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(
-                                    AppColors.surface.copy(alpha = 0.92f),
-                                    AppColors.surface.copy(alpha = 0.70f),
-                                )
-                            )
-                        )
-                        .statusBarsPadding()
-                        .padding(
-                            start = if (isWideDesktop) 32.dp else 16.dp,
-                            end = if (isWideDesktop) 96.dp else 16.dp,
-                            top = 10.dp,
-                            bottom = 10.dp,
-                        ),
-                    verticalAlignment = Alignment.CenterVertically,
+                com.r3ap3redit.anisurgex.ui.MizukiPageHeader(
+                    title = "Continue Watching",
+                    subtitle = if (rawItems.isNotEmpty()) "${rawItems.size} series in progress" else null,
+                    onBack = onBack,
+                    endPadding = if (isWideDesktop) 96.dp else 16.dp,
                 ) {
-                    // Frosted Glass Back Button
-                    IconButton(
-                        onClick = onBack,
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.08f))
-                            .border(1.dp, Color.White.copy(alpha = 0.16f), CircleShape),
-                    ) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
-                            tint = Color.White,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-
-                    Spacer(Modifier.width(14.dp))
-
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            "Continue Watching",
-                            color = Color.White,
-                            fontSize = if (isWideDesktop) 21.sp else 18.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        if (rawItems.isNotEmpty()) {
-                            Text(
-                                "${rawItems.size} series in progress",
-                                color = LiquidTextMuted,
-                                fontSize = 12.sp,
-                                maxLines = 1,
-                            )
-                        }
-                    }
-
-                    Spacer(Modifier.width(8.dp))
-
-                    // Frosted Glass Refresh Button
-                    IconButton(
-                        onClick = { viewModel.refreshAllContinueWatching() },
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.06f))
-                            .border(1.dp, Color.White.copy(alpha = 0.12f), CircleShape),
+                    Box(
+                        Modifier
+                            .size(42.dp)
+                            .mizukiGlass(shape = CircleShape)
+                            .clickable { viewModel.refreshAllContinueWatching() },
+                        contentAlignment = Alignment.Center,
                     ) {
                         Icon(
                             Icons.Default.Refresh,
                             contentDescription = "Refresh",
-                            tint = LiquidTextMuted,
-                            modifier = Modifier.size(16.dp),
+                            tint = MizukiUi.LabelPrimary,
+                            modifier = Modifier.size(18.dp),
                         )
                     }
                 }

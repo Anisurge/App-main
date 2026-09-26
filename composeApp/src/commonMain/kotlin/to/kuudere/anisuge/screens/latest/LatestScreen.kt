@@ -46,28 +46,10 @@ fun LatestEpisodesScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        "Latest Episodes",
-                        color = MizukiUi.LabelPrimary,
-                        fontSize = 19.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = (-0.3).sp
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
-                            tint = MizukiUi.LabelPrimary
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.Transparent
-                )
+            com.r3ap3redit.anisurgex.ui.MizukiPageHeader(
+                title = "Latest Episodes",
+                subtitle = "Freshly aired, newest first",
+                onBack = onBack,
             )
         },
         containerColor = Color.Transparent
@@ -90,9 +72,9 @@ fun LatestEpisodesScreen(
                     Box(
                         modifier = Modifier
                             .clip(MizukiUi.CornerPill)
-                            .background(if (isSelected) MizukiUi.Blue else MizukiUi.SurfaceElevated)
+                            .background(if (isSelected) MizukiUi.Blue.copy(alpha = 0.22f) else MizukiUi.SurfaceElevated)
                             .border(
-                                BorderStroke(0.5.dp, if (isSelected) MizukiUi.Blue else MizukiUi.Separator),
+                                BorderStroke(if (isSelected) 1.dp else 0.5.dp, if (isSelected) MizukiUi.Blue.copy(alpha = 0.75f) else MizukiUi.Separator),
                                 MizukiUi.CornerPill
                             )
                             .clickable { viewModel.setFilter(filter) }
@@ -100,7 +82,7 @@ fun LatestEpisodesScreen(
                     ) {
                         Text(
                             filter.name,
-                            color = if (isSelected) AppColors.onAccent else MizukiUi.LabelPrimary,
+                            color = if (isSelected) MizukiUi.LabelPrimary else MizukiUi.LabelSecondary,
                             fontSize = 13.sp,
                             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
                         )
