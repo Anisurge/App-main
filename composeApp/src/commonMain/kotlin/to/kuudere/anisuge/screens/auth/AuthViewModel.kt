@@ -92,6 +92,9 @@ class AuthViewModel(
                 _uiState.value = _uiState.value.copy(isCustomDomain = true, customDomainLabel = saved)
             }
         }
+        if (authService.authState.value is com.r3ap3redit.anisurgex.data.models.SessionCheckResult.Expired) {
+            _uiState.value = _uiState.value.copy(infoMessage = "Session expired — please sign in again")
+        }
     }
 
     fun switchDomain() {

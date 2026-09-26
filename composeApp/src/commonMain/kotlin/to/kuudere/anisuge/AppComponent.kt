@@ -2,10 +2,13 @@ package com.r3ap3redit.anisurgex
 
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.client.plugins.HttpResponseValidator
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.logging.LogLevel
 import io.ktor.client.plugins.logging.Logging
 import io.ktor.client.plugins.websocket.WebSockets
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -13,6 +16,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import com.r3ap3redit.anisurgex.data.models.ChatExtensionShare
 import com.r3ap3redit.anisurgex.data.repository.ServerRepository
@@ -26,6 +30,12 @@ import com.r3ap3redit.anisurgex.data.services.SearchService
 
 object AppComponent {
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    fun handleSessionExpired() {
+        appScope.launch {
+            authService.handleSessionExpired()
+        }
+    }
 
     /**
      * TEMP / pre-release only: only Premium accounts may stay signed in.
@@ -66,6 +76,24 @@ object AppComponent {
                 socketTimeoutMillis  = 90_000
             }
             install(WebSockets)
+
+            HttpResponseValidator {
+                validateResponse { response ->
+                    if (response.status == HttpStatusCode.Unauthorized) {
+                        val url = response.call.request.url.toString()
+                        val hasAuth = response.call.request.headers.contains(HttpHeaders.Authorization)
+                        val isBffRoute = url.startsWith(ANISURGE_API_URL) || url.contains("db.anisurge") || url.contains("/v1/")
+                        val isAuthAttempt = url.contains("/v1/auth/login") ||
+                            url.contains("/v1/auth/signup") ||
+                            url.contains("/v1/auth/forgot-password") ||
+                            url.contains("/v1/auth/tv/pair/poll")
+                        if (hasAuth && isBffRoute && !isAuthAttempt) {
+                            println("[AppComponent] 401 Unauthorized on authenticated BFF request $url — session expired, logging out")
+                            handleSessionExpired()
+                        }
+                    }
+                }
+            }
         }
     }
 

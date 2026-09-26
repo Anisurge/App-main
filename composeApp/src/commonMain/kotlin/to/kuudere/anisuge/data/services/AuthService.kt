@@ -324,11 +324,19 @@ class AuthService(
         }
 
         if (!sessionStore.isValid(stored)) {
+            println("[AuthService] invalid session format — clearing local store; user must log in again")
+            sessionStore.clear()
             _authState.value = SessionCheckResult.Expired
             return SessionCheckResult.Expired
         }
 
         return fetchMe(stored)
+    }
+
+    suspend fun handleSessionExpired() {
+        println("[AuthService] handleSessionExpired: clearing stored session and notifying auth state")
+        sessionStore.clear()
+        _authState.value = SessionCheckResult.Expired
     }
 
     suspend fun logout() {
@@ -394,6 +402,8 @@ class AuthService(
                 authScope.launch { integrationsSyncService.restoreFromServer() }
                 result
             } else if (response.status == HttpStatusCode.Unauthorized) {
+                println("[AuthService] fetchMe HTTP 401 Unauthorized — clearing expired session")
+                sessionStore.clear()
                 SessionCheckResult.Expired.also { _authState.value = it }
             } else {
                 SessionCheckResult.NetworkError.also { _authState.value = it }
