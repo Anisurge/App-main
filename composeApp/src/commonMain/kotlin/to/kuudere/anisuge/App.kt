@@ -14,6 +14,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.flow.filter
@@ -303,7 +304,9 @@ fun App(
 ) {
     val themeId by AppComponent.settingsStore.themeIdFlow.collectAsState(initial = "default")
     val uiStyleId by AppComponent.settingsStore.uiStyleFlow.collectAsState(initial = "anisurge")
-    applyUiStyleMetrics(AppUiStyle.fromId(uiStyleId))
+    // Side effect, not composition work — writing global metrics during composition
+    // recomputes them on every pass.
+    SideEffect { applyUiStyleMetrics(AppUiStyle.fromId(uiStyleId)) }
     AnisugTheme(themeId = AppThemeId.fromId(themeId)) {
         val navController = rememberNavController()
         val splashVm = remember {
@@ -494,7 +497,9 @@ fun App(
             }
         }
         val appLocaleCode by AppComponent.settingsStore.appLocaleFlow.collectAsState(initial = AppLocale.default.code)
-        val appStrings = appStringsFor(AppLocale.fromCode(appLocaleCode))
+        // remember: appStringsFor copies a ~230-property strings object — rebuilding it
+        // on every App recomposition was pure waste.
+        val appStrings = remember(appLocaleCode) { appStringsFor(AppLocale.fromCode(appLocaleCode)) }
         val preferRomajiAnimeTitles by AppComponent.settingsStore.preferRomajiAnimeTitlesFlow.collectAsState(initial = false)
         val uriHandler = LocalUriHandler.current
         val pendingStandalonePlay by AppComponent.pendingStandaloneExtensionPlay.collectAsState()
@@ -860,7 +865,13 @@ fun App(
                                 },
                                 onChatAction = handleChatAction,
                                 announcementUnreadCount = notificationUnreadCount,
-                                notificationItems = buildList {
+                                // remember: rebuilt list + lambdas on every recomposition otherwise.
+                                notificationItems = remember(
+                                    announcementsState.communityMentions,
+                                    announcementsState.animeReleases,
+                                    announcementsState.announcements,
+                                ) {
+                                    buildList {
                                     announcementsState.communityMentions.forEach { item ->
                                         add(NotificationPreview("Community", item.authorUsername, item.snippet, null, item.isRead, item.id) {
                                             announcementsVm.markCommunityRead(item.id)
@@ -878,6 +889,7 @@ fun App(
                                             announcementsVm.markTeamRead(item.id)
                                             navController.navigate(Screen.Announcements.route) { launchSingleTop = true }
                                         })
+                                    }
                                     }
                                 },
                                 startOnDownloads = downloadsArg || (splashVm.destination.value == SplashDestination.GoHomeOffline),

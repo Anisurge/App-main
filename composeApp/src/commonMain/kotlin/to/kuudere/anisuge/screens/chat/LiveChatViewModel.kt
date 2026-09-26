@@ -1564,8 +1564,21 @@ class LiveChatViewModel(
                 unreadCount = if (clearUnread) 0 else it.unreadCount,
             )
         }
-        viewModelScope.launch { runCatching { AppComponent.settingsStore.setChatLastSeenMessageId(id) } }
+        // Debounce: every scrolled-past message used to trigger a full DataStore
+        // write (plus the SettingsStore collector storm). Latest-wins, 1.5 s.
+        pendingLastSeenId = id
+        pendingLastSeenJob?.cancel()
+        pendingLastSeenJob = viewModelScope.launch {
+            kotlinx.coroutines.delay(1_500)
+            val toSave = pendingLastSeenId ?: return@launch
+            pendingLastSeenId = null
+            runCatching { AppComponent.settingsStore.setChatLastSeenMessageId(toSave) }
+        }
     }
+
+    /** Pending last-seen persistence — debounced so scrolling past N messages is ONE DataStore write. */
+    private var pendingLastSeenJob: kotlinx.coroutines.Job? = null
+    private var pendingLastSeenId: String? = null
 
     fun markAllChatSeen() {
         _uiState.value.messages.lastOrNull()?.id?.takeIf { it.isNotBlank() }?.let { markMessagesSeenThrough(it) }
