@@ -923,7 +923,13 @@ private fun HomeContent(
                     }
                     if (heroItems.isNotEmpty()) {
                         // ── Hero Carousel ──────────────────────────────────────────────
-                        HeroCarousel(
+                        if (useExpandedCarousel) {
+                            ExpandedHero(
+                                items = heroItems.take(8),
+                                onAnimeClick = { onAnimeClick(it.activeSlug) },
+                                onWatchClick = { item, lang, ep -> onWatchClick(item.activeSlug, lang, ep, null, null) },
+                            )
+                        } else HeroCarousel(
                             items = heroItems,
                             onAnimeClick = { onAnimeClick(it.activeSlug) },
                             onWatchClick = { item, lang, ep -> onWatchClick(item.activeSlug, lang, ep, null, null) },
@@ -2064,6 +2070,138 @@ private fun HeroThumbnailCard(
     }
 }
 
+// ── Expanded hero: wide peeking card carousel (homeDesign = "expanded") ──────────────────────────
+
+@Composable
+private fun ExpandedHero(
+    items: List<AnimeItem>,
+    onAnimeClick: (AnimeItem) -> Unit,
+    onWatchClick: (AnimeItem, String, Int) -> Unit,
+) {
+    if (items.isEmpty()) return
+    val pagerState = rememberPagerState(pageCount = { items.size })
+    val preferredWatchLang = rememberPreferredWatchLang()
+
+    LaunchedEffect(pagerState, items.size) {
+        if (items.size <= 1) return@LaunchedEffect
+        while (true) {
+            delay(6000)
+            if (!pagerState.isScrollInProgress) {
+                pagerState.animateScrollToPage((pagerState.currentPage + 1) % items.size)
+            }
+        }
+    }
+
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(top = if (isDesktopPlatform) 76.dp else 84.dp)) {
+        val wide = maxWidth >= 768.dp
+        val heroHeight = if (wide) 440.dp else 380.dp
+        Column {
+            HorizontalPager(
+                state = pagerState,
+                contentPadding = PaddingValues(horizontal = if (wide) 40.dp else 20.dp),
+                pageSpacing = 14.dp,
+                modifier = Modifier.fillMaxWidth().height(heroHeight),
+            ) { page ->
+                val item = items[page]
+                val img = item.bannerUrl?.takeIf { it.isNotBlank() } ?: item.imageUrl
+                val focused = page == pagerState.currentPage
+                val alpha by animateFloatAsState(if (focused) 1f else 0.55f, label = "expanded_hero_alpha")
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .graphicsLayer { this.alpha = alpha }
+                        .clip(RoundedCornerShape(28.dp))
+                        .border(BorderStroke(1.dp, MizukiPlayerTokens.Border), RoundedCornerShape(28.dp))
+                        .clickable { onAnimeClick(item) }
+                ) {
+                    AsyncImage(
+                        model = if (img.startsWith("http")) img else "https://api.reanime.to/img/poster/$img",
+                        contentDescription = item.resolveDisplayTitle(),
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    Box(
+                        Modifier.fillMaxSize().background(
+                            Brush.verticalGradient(0.3f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.82f))
+                        )
+                    )
+                    Column(
+                        Modifier
+                            .align(Alignment.BottomStart)
+                            .padding(if (wide) 28.dp else 18.dp)
+                            .widthIn(max = 560.dp)
+                    ) {
+                        Text(
+                            "#${page + 1} SPOTLIGHT",
+                            color = MizukiPlayerTokens.AmberSoft,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Black,
+                            letterSpacing = 1.4.sp,
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            item.resolveDisplayTitle(),
+                            color = Color.White,
+                            fontSize = if (wide) 34.sp else 26.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            lineHeight = if (wide) 38.sp else 30.sp,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            item.malScore?.takeIf { it > 0 }?.let { MalScoreBadge(it.toDouble()) }
+                            val meta = listOfNotNull(item.year?.toString(), item.status?.takeIf { it.isNotBlank() }).joinToString("  •  ")
+                            if (meta.isNotBlank()) Text(meta, color = Color.White.copy(alpha = 0.75f), fontSize = 13.sp)
+                        }
+                        Spacer(Modifier.height(14.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Button(
+                                onClick = { onWatchClick(item, preferredWatchLang, 1) },
+                                colors = ButtonDefaults.buttonColors(containerColor = MizukiPlayerTokens.Amber, contentColor = Color.Black),
+                                shape = RoundedCornerShape(999.dp),
+                                contentPadding = PaddingValues(horizontal = 22.dp, vertical = 10.dp),
+                            ) {
+                                Icon(Icons.Filled.PlayArrow, null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Watch", fontWeight = FontWeight.Black, fontSize = 14.sp)
+                            }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .mizukiGlass(shape = RoundedCornerShape(999.dp))
+                                    .clickable { onAnimeClick(item) }
+                                    .padding(horizontal = 18.dp, vertical = 10.dp),
+                            ) {
+                                Icon(Icons.Filled.Info, null, tint = Color.White, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Details", color = Color.White, fontWeight = FontWeight.Medium, fontSize = 14.sp)
+                            }
+                        }
+                    }
+                }
+            }
+            if (items.size > 1) {
+                Row(
+                    Modifier.align(Alignment.CenterHorizontally).padding(top = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    repeat(items.size) { i ->
+                        val active = i == pagerState.currentPage
+                        Box(
+                            Modifier
+                                .size(width = if (active) 22.dp else 6.dp, height = 6.dp)
+                                .clip(CircleShape)
+                                .background(if (active) MizukiPlayerTokens.Amber else Color.White.copy(alpha = 0.25f))
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+        }
+    }
+}
+
 // Stubs for backward compatibility if any legacy call sites exist
 @Composable
 private fun HeroCarouselExpanded(
@@ -3043,13 +3181,17 @@ private fun MinimalisticHomeContent(
             ?: state.userProfile?.name?.takeIf { it.isNotBlank() }
         if (rawName != null) {
             val first = rawName.split(" ", limit = 2).firstOrNull()?.takeIf { it.isNotBlank() } ?: rawName
-            Text(
-                "Welcome back, $first",
-                color = AppColors.text.copy(alpha = 0.85f),
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Medium,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp)
-            )
+            Box(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
+                Text(
+                    "Welcome back, $first",
+                    color = Color.White.copy(alpha = 0.9f),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier
+                        .mizukiGlass(shape = RoundedCornerShape(999.dp))
+                        .padding(horizontal = 14.dp, vertical = 7.dp),
+                )
+            }
         } else {
             Spacer(Modifier.height(12.dp))
         }
@@ -3253,9 +3395,7 @@ private fun MinimalisticHero(
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(MizukiPlayerTokens.Glass)
-                                .border(BorderStroke(1.dp, MizukiPlayerTokens.BorderBright), RoundedCornerShape(999.dp))
+                                .mizukiGlass(shape = RoundedCornerShape(999.dp))
                                 .clickable { onAnimeClick(item) }
                                 .padding(horizontal = 18.dp, vertical = 10.dp),
                         ) {
@@ -3273,20 +3413,43 @@ private fun MinimalisticHero(
             Row(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(end = 20.dp, bottom = 92.dp),
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    .padding(end = 20.dp, bottom = 92.dp)
+                    .mizukiGlass(shape = RoundedCornerShape(999.dp))
+                    .padding(horizontal = 9.dp, vertical = 7.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 repeat(items.size) { i ->
                     val active = i == pagerState.currentPage
                     Box(
                         Modifier
-                            .size(if (active) 7.dp else 5.dp)
+                            .size(width = if (active) 16.dp else 5.dp, height = 5.dp)
                             .clip(CircleShape)
                             .background(if (active) MizukiPlayerTokens.Amber else Color.White.copy(alpha = 0.4f))
                     )
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun MizukiSeeAllPill(onClick: () -> Unit) {
+    Row(
+        Modifier
+            .mizukiGlass(shape = RoundedCornerShape(999.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text("See All", color = Color.White.copy(alpha = 0.92f), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        Icon(
+            Icons.AutoMirrored.Filled.ArrowForward,
+            contentDescription = null,
+            tint = MizukiPlayerTokens.Amber,
+            modifier = Modifier.size(12.dp),
+        )
     }
 }
 
@@ -3309,7 +3472,7 @@ private fun MinimalisticSectionHeader(title: String, onMore: (() -> Unit)? = nul
                     .width(3.dp)
                     .height(16.dp)
                     .clip(RoundedCornerShape(2.dp))
-                    .background(AppColors.accent)
+                    .background(Brush.verticalGradient(listOf(MizukiPlayerTokens.AmberSoft, MizukiPlayerTokens.Amber)))
             )
             Text(
                 title,
@@ -3319,34 +3482,7 @@ private fun MinimalisticSectionHeader(title: String, onMore: (() -> Unit)? = nul
                 letterSpacing = (-0.2).sp,
             )
         }
-        if (onMore != null) {
-            Box(
-                Modifier
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color.White.copy(alpha = 0.08f))
-                    .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(12.dp))
-                    .clickable { onMore() }
-                    .padding(horizontal = 10.dp, vertical = 4.dp)
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Text(
-                        "See All",
-                        color = Color.White.copy(alpha = 0.9f),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Icon(
-                        Icons.AutoMirrored.Filled.ArrowForward,
-                        contentDescription = null,
-                        tint = Color.White.copy(alpha = 0.8f),
-                        modifier = Modifier.size(12.dp)
-                    )
-                }
-            }
-        }
+        if (onMore != null) MizukiSeeAllPill(onMore)
     }
 }
 
@@ -6004,23 +6140,13 @@ private fun NeoHomeContent(
 
         // Trending - use AnimeCard (the app's best designed card from ref-inspired UI) for premium feel
         if (state.trendingWeek.isNotEmpty()) {
-            item(key = "neo-trending-header") { NeoSectionHeader("Trending This Week") }
             item(key = "neo-trending-row") {
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    items(
-                        items = state.trendingWeek.take(10)
-                    ) { item ->
-                        AnimeCard(
-                            item = item,
-                            modifier = Modifier.width(140.dp),
-                            showScore = showScore,
-                            onClick = { onAnimeClick(item.activeSlug) }
-                        )
-                    }
-                }
+                TopRankedAnimeSection(
+                    title = "Trending This Week",
+                    items = state.trendingWeek,
+                    onItemClick = { onAnimeClick(it.activeSlug) },
+                    showScore = showScore,
+                )
             }
             item(key = "neo-trending-spacer") { Spacer(Modifier.height(28.dp)) }
         }
@@ -6087,89 +6213,83 @@ private fun NeoHero(
     onInfo: () -> Unit
 ) {
     val img = item.bannerUrl?.takeIf { it.isNotBlank() } ?: item.imageUrl.takeIf { it.isNotBlank() } ?: ""
-    val scale = 1f  // animation removed to prevent potential recomposition jank / ANR in some scenarios; can be restored with stable layer update later
+    val model = if (img.isBlank()) null else if (img.startsWith("http")) img else "https://api.reanime.to/img/poster/$img"
 
+    // Inset artwork card with a floating glass info panel (distinct from the full-bleed hero layouts).
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(340.dp)
-            .clip(RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp))
+            .padding(top = 84.dp, start = 16.dp, end = 16.dp)
+            .height(400.dp)
+            .clip(RoundedCornerShape(28.dp))
+            .border(BorderStroke(1.dp, MizukiPlayerTokens.Border), RoundedCornerShape(28.dp))
     ) {
-        val model = if (img.isBlank()) null else if (img.startsWith("http")) img else "https://api.reanime.to/img/poster/$img"
         if (model != null) {
             AsyncImage(
                 model = model,
                 contentDescription = item.resolveDisplayTitle(),
                 contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        scaleX = scale
-                        scaleY = scale
-                    }
+                modifier = Modifier.fillMaxSize()
             )
         } else {
             Box(Modifier.fillMaxSize().background(AppColors.surfaceVariant))
         }
-
-        // Premium dark gradient + glass accent
         Box(
             Modifier
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
-                        0f to Color.Black.copy(0.25f),
-                        0.4f to Color.Black.copy(0.55f),
-                        0.75f to Color.Black.copy(0.88f),
-                        1f to Color.Black.copy(0.95f)
+                        0.35f to Color.Transparent,
+                        1f to Color.Black.copy(0.7f),
                     )
                 )
         )
 
         Column(
             modifier = Modifier
-                .align(Alignment.BottomStart)
-                .padding(20.dp)
+                .align(Alignment.BottomCenter)
+                .padding(12.dp)
+                .fillMaxWidth()
+                .mizukiGlass(shape = RoundedCornerShape(20.dp))
+                .padding(16.dp)
         ) {
             Text(
                 item.resolveDisplayTitle(),
                 color = Color.White,
-                fontSize = 28.sp,
+                fontSize = 24.sp,
                 fontWeight = FontWeight.ExtraBold,
                 maxLines = 2,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
+                lineHeight = 28.sp,
             )
-
             Spacer(Modifier.height(8.dp))
-
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                item.malScore?.let {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                item.malScore?.takeIf { it > 0 }?.let {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .background(MizukiPlayerTokens.Amber.copy(alpha = 0.20f), RoundedCornerShape(8.dp))
                             .border(0.5.dp, MizukiPlayerTokens.Amber.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
-                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                            .padding(horizontal = 9.dp, vertical = 3.dp)
                     ) {
-                        Icon(Icons.Filled.Star, null, tint = MizukiPlayerTokens.AmberSoft, modifier = Modifier.size(14.dp))
+                        Icon(Icons.Filled.Star, null, tint = MizukiPlayerTokens.AmberSoft, modifier = Modifier.size(13.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text(formatFloat(it.toDouble(), 1), color = MizukiPlayerTokens.AmberSoft, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        Text(formatFloat(it.toDouble(), 1), color = MizukiPlayerTokens.AmberSoft, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
                 Text(
                     listOfNotNull(item.year?.toString(), item.status).joinToString(" • "),
-                    color = Color.White.copy(0.7f),
-                    fontSize = 13.sp
+                    color = Color.White.copy(0.75f),
+                    fontSize = 12.5.sp
                 )
             }
-
-            Spacer(Modifier.height(16.dp))
-
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Spacer(Modifier.height(14.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                 Button(
                     onClick = onWatch,
-                    colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
-                    shape = RoundedCornerShape(12.dp)
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(containerColor = MizukiPlayerTokens.Amber, contentColor = Color.Black),
+                    shape = RoundedCornerShape(14.dp)
                 ) {
                     Icon(Icons.Filled.PlayArrow, null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
@@ -6177,14 +6297,18 @@ private fun NeoHero(
                 }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(MizukiPlayerTokens.Glass)
-                        .border(BorderStroke(1.dp, MizukiPlayerTokens.BorderBright), RoundedCornerShape(12.dp))
-                        .clickable(onClick = onInfo)
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                        .weight(1f)
+                        .height(40.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Color.White.copy(alpha = 0.10f))
+                        .border(BorderStroke(1.dp, MizukiPlayerTokens.BorderBright), RoundedCornerShape(14.dp))
+                        .clickable(onClick = onInfo),
                 ) {
-                    Text("More Info", color = Color.White)
+                    Icon(Icons.Filled.Info, null, tint = Color.White, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("More Info", color = Color.White, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -6200,9 +6324,17 @@ private fun NeoSectionHeader(title: String, onMore: (() -> Unit)? = null) {
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(title, color = AppColors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        if (onMore != null) {
-            Text("See all", color = AppColors.accent, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.clickable(onClick = onMore))
+        Column {
+            Box(
+                Modifier
+                    .width(28.dp)
+                    .height(3.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(Brush.horizontalGradient(listOf(MizukiPlayerTokens.Amber, MizukiPlayerTokens.AmberSoft)))
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(title, color = AppColors.text, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.4).sp)
         }
+        if (onMore != null) MizukiSeeAllPill(onMore)
     }
 }
