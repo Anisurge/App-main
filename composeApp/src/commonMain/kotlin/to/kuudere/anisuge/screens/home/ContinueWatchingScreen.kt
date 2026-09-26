@@ -67,22 +67,22 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.r3ap3redit.anisurgex.AppComponent
-import com.r3ap3redit.anisurgex.theme.AppleTheme
+import com.r3ap3redit.anisurgex.theme.MizukiUi
 import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.data.models.ContinueWatchingItem
 import com.r3ap3redit.anisurgex.utils.formatDuration
 import com.r3ap3redit.anisurgex.utils.latestPerAnime
 
 // ─── Apple iOS 18 Design Tokens ───────────────────────────────────────────────
-private val LiquidGlassCardBg = AppleTheme.SurfaceGrouped
-private val LiquidGlassPillBg = AppleTheme.SurfaceElevated
-private val LiquidAmberPrimary = AppleTheme.Blue
-private val LiquidAmberLight = AppleTheme.Blue
-private val LiquidTextMuted = AppleTheme.LabelSecondary
-private val LiquidTextDim = AppleTheme.LabelTertiary
+private val LiquidGlassCardBg = MizukiUi.SurfaceGrouped
+private val LiquidGlassPillBg = MizukiUi.SurfaceElevated
+private val LiquidAmberPrimary = MizukiUi.Blue
+private val LiquidAmberLight = MizukiUi.Blue
+private val LiquidTextMuted = MizukiUi.LabelSecondary
+private val LiquidTextDim = MizukiUi.LabelTertiary
 
 private fun liquidGlassBorder(alphaTop: Float = 0.14f, alphaBottom: Float = 0.04f) =
-    BorderStroke(0.5.dp, AppleTheme.Separator)
+    BorderStroke(0.5.dp, MizukiUi.Separator)
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
@@ -109,7 +109,7 @@ fun ContinueWatchingScreen(
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
-            .background(AppleTheme.Black)
+            .background(MizukiUi.Black)
     ) {
         val isSmall = maxWidth < 720.dp
         val isWideDesktop = maxWidth >= 960.dp

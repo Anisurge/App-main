@@ -19,7 +19,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.r3ap3redit.anisurgex.theme.AppleTheme
+import com.r3ap3redit.anisurgex.theme.MizukiUi
 import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.ui.OfflineState
 import com.r3ap3redit.anisurgex.ui.AnimeCard
@@ -50,7 +50,7 @@ fun LatestEpisodesScreen(
                 title = {
                     Text(
                         "Latest Episodes",
-                        color = AppleTheme.LabelPrimary,
+                        color = MizukiUi.LabelPrimary,
                         fontSize = 19.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = (-0.3).sp
@@ -61,7 +61,7 @@ fun LatestEpisodesScreen(
                         Icon(
                             Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Back",
-                            tint = AppleTheme.LabelPrimary
+                            tint = MizukiUi.LabelPrimary
                         )
                     }
                 },
@@ -75,7 +75,7 @@ fun LatestEpisodesScreen(
         Column(
             Modifier
                 .fillMaxSize()
-                .background(AppleTheme.Black)
+                .background(MizukiUi.Black)
                 .padding(paddingValues)
         ) {
             // Filter row
@@ -89,18 +89,18 @@ fun LatestEpisodesScreen(
                     val isSelected = state.selectedFilter == filter
                     Box(
                         modifier = Modifier
-                            .clip(AppleTheme.CornerPill)
-                            .background(if (isSelected) AppleTheme.Blue else AppleTheme.SurfaceElevated)
+                            .clip(MizukiUi.CornerPill)
+                            .background(if (isSelected) MizukiUi.Blue else MizukiUi.SurfaceElevated)
                             .border(
-                                BorderStroke(0.5.dp, if (isSelected) AppleTheme.Blue else AppleTheme.Separator),
-                                AppleTheme.CornerPill
+                                BorderStroke(0.5.dp, if (isSelected) MizukiUi.Blue else MizukiUi.Separator),
+                                MizukiUi.CornerPill
                             )
                             .clickable { viewModel.setFilter(filter) }
                             .padding(horizontal = 16.dp, vertical = 7.dp)
                     ) {
                         Text(
                             filter.name,
-                            color = if (isSelected) Color.White else AppleTheme.LabelPrimary,
+                            color = if (isSelected) AppColors.onAccent else MizukiUi.LabelPrimary,
                             fontSize = 13.sp,
                             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
                         )
@@ -123,12 +123,12 @@ fun LatestEpisodesScreen(
                 } else if (state.error != null && state.results.isEmpty()) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(state.error!!, color = AppleTheme.LabelSecondary)
+                            Text(state.error!!, color = MizukiUi.LabelSecondary)
                             Spacer(Modifier.height(12.dp))
                             Button(
                                 onClick = { viewModel.refresh() },
-                                shape = AppleTheme.CornerInput,
-                                colors = ButtonDefaults.buttonColors(containerColor = AppleTheme.Blue, contentColor = Color.White)
+                                shape = MizukiUi.CornerInput,
+                                colors = ButtonDefaults.buttonColors(containerColor = MizukiUi.Blue, contentColor = AppColors.onAccent)
                             ) {
                                 Text("Retry", fontWeight = FontWeight.SemiBold)
                             }
@@ -156,7 +156,7 @@ fun LatestEpisodesScreen(
                                     .height(200.dp),
                                 contentAlignment = Alignment.Center
                             ) {
-                                CircularProgressIndicator(color = AppleTheme.Blue)
+                                CircularProgressIndicator(color = MizukiUi.Blue)
                             }
                         }
                     } else if (state.results.isEmpty()) {
@@ -170,14 +170,14 @@ fun LatestEpisodesScreen(
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     Text(
                                         "No episodes to show.",
-                                        color = AppleTheme.LabelSecondary,
+                                        color = MizukiUi.LabelSecondary,
                                         fontSize = 14.sp
                                     )
                                     Spacer(Modifier.height(12.dp))
                                     Button(
                                         onClick = { viewModel.refresh() },
-                                        shape = AppleTheme.CornerInput,
-                                        colors = ButtonDefaults.buttonColors(containerColor = AppleTheme.Blue, contentColor = Color.White)
+                                        shape = MizukiUi.CornerInput,
+                                        colors = ButtonDefaults.buttonColors(containerColor = MizukiUi.Blue, contentColor = AppColors.onAccent)
                                     ) {
                                         Text("Retry", fontWeight = FontWeight.SemiBold)
                                     }
@@ -204,7 +204,7 @@ fun LatestEpisodesScreen(
                                 contentAlignment = Alignment.Center
                             ) {
                                 CircularProgressIndicator(
-                                    color = AppleTheme.Blue,
+                                    color = MizukiUi.Blue,
                                     modifier = Modifier.size(28.dp),
                                     strokeWidth = 2.dp
                                 )

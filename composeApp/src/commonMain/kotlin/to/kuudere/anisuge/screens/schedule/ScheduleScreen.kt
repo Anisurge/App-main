@@ -92,7 +92,7 @@ import com.r3ap3redit.anisurgex.i18n.LocalPreferRomajiAnimeTitles
 import com.r3ap3redit.anisurgex.i18n.resolveDisplayTitle
 import com.r3ap3redit.anisurgex.platform.isAndroidTvPlatform
 import com.r3ap3redit.anisurgex.ui.OfflineState
-import com.r3ap3redit.anisurgex.theme.AppleTheme
+import com.r3ap3redit.anisurgex.theme.MizukiUi
 import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.ui.WatchlistBottomSheet
 import com.r3ap3redit.anisurgex.ui.tvFocusableClick
@@ -106,15 +106,15 @@ import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
 
 // ─── Apple iOS 18 Design System Colors & Tokens for Schedule ─────────────────
-private val LiquidGlassCardBg = AppleTheme.SurfaceGrouped
-private val LiquidGlassPillBg = AppleTheme.SurfaceElevated
-private val LiquidAmberPrimary = AppleTheme.Blue
-private val LiquidAmberLight = AppleTheme.Blue
-private val LiquidTextMuted = AppleTheme.LabelSecondary
-private val LiquidTextDim = AppleTheme.LabelTertiary
+private val LiquidGlassCardBg = MizukiUi.SurfaceGrouped
+private val LiquidGlassPillBg = MizukiUi.SurfaceElevated
+private val LiquidAmberPrimary = MizukiUi.Blue
+private val LiquidAmberLight = MizukiUi.Blue
+private val LiquidTextMuted = MizukiUi.LabelSecondary
+private val LiquidTextDim = MizukiUi.LabelTertiary
 
 private fun liquidGlassBorder(alphaTop: Float = 0.16f, alphaBottom: Float = 0.05f) =
-    BorderStroke(0.5.dp, AppleTheme.Separator)
+    BorderStroke(0.5.dp, MizukiUi.Separator)
 
 private val DOW_NAMES = arrayOf("Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")
 private val DOW_SHORT = arrayOf("SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT")
@@ -234,7 +234,7 @@ fun ScheduleScreen(
     Box(
         Modifier
             .fillMaxSize()
-            .background(AppleTheme.Black)
+            .background(MizukiUi.Black)
             .then(if (isTv) Modifier else Modifier.statusBarsPadding())
             .then(if (isTv) Modifier.focusGroup() else Modifier),
     ) {
@@ -496,9 +496,9 @@ fun ScheduleScreen(
                                 if (selectedDate == today) {
                                     Box(
                                         Modifier
-                                            .clip(AppleTheme.CornerPill)
-                                            .background(AppleTheme.Orange.copy(alpha = 0.15f))
-                                            .border(BorderStroke(0.5.dp, AppleTheme.Orange.copy(alpha = 0.40f)), AppleTheme.CornerPill)
+                                            .clip(MizukiUi.CornerPill)
+                                            .background(MizukiUi.Orange.copy(alpha = 0.15f))
+                                            .border(BorderStroke(0.5.dp, MizukiUi.Orange.copy(alpha = 0.40f)), MizukiUi.CornerPill)
                                             .padding(horizontal = 10.dp, vertical = 4.dp)
                                     ) {
                                         Row(
@@ -509,11 +509,11 @@ fun ScheduleScreen(
                                                 Modifier
                                                     .size(6.dp)
                                                     .clip(CircleShape)
-                                                    .background(AppleTheme.Orange)
+                                                    .background(MizukiUi.Orange)
                                             )
                                             Text(
                                                 "LIVE AIRING",
-                                                color = AppleTheme.Orange,
+                                                color = MizukiUi.Orange,
                                                 fontSize = 10.5.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 letterSpacing = 0.8.sp
@@ -983,26 +983,26 @@ private fun LiquidDayDockChip(
 
     Row(
         modifier = Modifier
-            .clip(AppleTheme.CornerCard)
+            .clip(MizukiUi.CornerCard)
             .background(
                 if (selected) {
-                    AppleTheme.Blue
+                    MizukiUi.Blue
                 } else if (hovered) {
-                    AppleTheme.SurfaceInteractive
+                    MizukiUi.SurfaceInteractive
                 } else {
-                    AppleTheme.SurfaceElevated
+                    MizukiUi.SurfaceElevated
                 }
             )
             .border(
                 BorderStroke(
                     0.5.dp,
-                    if (selected) AppleTheme.Blue else AppleTheme.Separator
+                    if (selected) MizukiUi.Blue else MizukiUi.Separator
                 ),
-                AppleTheme.CornerCard
+                MizukiUi.CornerCard
             )
             .hoverable(inter)
             .tvFocusableClick(
-                shape = AppleTheme.CornerCard,
+                shape = MizukiUi.CornerCard,
                 focusRequester = focusRequester,
                 focusProps = focusProps,
                 scaleOnFocus = 1.05f,
@@ -1017,24 +1017,24 @@ private fun LiquidDayDockChip(
                 Modifier
                     .size(5.dp)
                     .clip(CircleShape)
-                    .background(if (selected) Color.White else AppleTheme.Blue)
+                    .background(if (selected) Color.White else MizukiUi.Blue)
             )
         }
         Text(
             label,
-            color = if (selected) Color.White else if (isToday) AppleTheme.Blue else AppleTheme.LabelSecondary,
+            color = if (selected) Color.White else if (isToday) MizukiUi.Blue else MizukiUi.LabelSecondary,
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
         )
         Text(
             day,
-            color = if (selected) Color.White else AppleTheme.LabelPrimary,
+            color = if (selected) Color.White else MizukiUi.LabelPrimary,
             fontSize = 13.sp,
             fontWeight = FontWeight.Bold
         )
         Text(
             "($count)",
-            color = if (selected) Color.White.copy(alpha = 0.80f) else AppleTheme.LabelTertiary,
+            color = if (selected) Color.White.copy(alpha = 0.80f) else MizukiUi.LabelTertiary,
             fontSize = 11.sp,
         )
     }
@@ -1126,10 +1126,10 @@ private fun LiquidScheduleFilter(
 private fun LiquidAirTypePill(tag: String) {
     val upper = tag.uppercase()
     val (bg, border, fg) = when (upper) {
-        "RAW" -> Triple(AppleTheme.SurfaceInteractive, AppleTheme.Separator, AppleTheme.LabelSecondary)
-        "SUB" -> Triple(AppleTheme.Blue.copy(alpha = 0.15f), AppleTheme.Blue.copy(alpha = 0.40f), AppleTheme.Blue)
-        "DUB" -> Triple(AppleTheme.Purple.copy(alpha = 0.15f), AppleTheme.Purple.copy(alpha = 0.40f), AppleTheme.Purple)
-        else -> Triple(AppleTheme.SurfaceElevated, AppleTheme.Separator, AppleTheme.LabelPrimary)
+        "RAW" -> Triple(MizukiUi.SurfaceInteractive, MizukiUi.Separator, MizukiUi.LabelSecondary)
+        "SUB" -> Triple(MizukiUi.Blue.copy(alpha = 0.15f), MizukiUi.Blue.copy(alpha = 0.40f), MizukiUi.Blue)
+        "DUB" -> Triple(MizukiUi.Purple.copy(alpha = 0.15f), MizukiUi.Purple.copy(alpha = 0.40f), MizukiUi.Purple)
+        else -> Triple(MizukiUi.SurfaceElevated, MizukiUi.Separator, MizukiUi.LabelPrimary)
     }
 
     Box(
@@ -1221,8 +1221,8 @@ private fun EmptyScheduleError(onRetry: () -> Unit) {
         Spacer(Modifier.height(16.dp))
         Button(
             onClick = onRetry,
-            shape = AppleTheme.CornerInput,
-            colors = ButtonDefaults.buttonColors(containerColor = AppleTheme.Blue, contentColor = Color.White)
+            shape = MizukiUi.CornerInput,
+            colors = ButtonDefaults.buttonColors(containerColor = MizukiUi.Blue, contentColor = AppColors.onAccent)
         ) {
             Text(strings.retry, fontWeight = FontWeight.SemiBold)
         }

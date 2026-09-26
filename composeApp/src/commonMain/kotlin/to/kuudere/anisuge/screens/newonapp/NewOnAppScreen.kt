@@ -20,7 +20,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-import com.r3ap3redit.anisurgex.theme.AppleTheme
+import com.r3ap3redit.anisurgex.theme.MizukiUi
 import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.ui.AnimeCard
 import com.r3ap3redit.anisurgex.ui.OfflineState
@@ -53,7 +53,7 @@ fun NewOnAppScreen(
                 title = {
                     Text(
                         "New on App",
-                        color = AppleTheme.LabelPrimary,
+                        color = MizukiUi.LabelPrimary,
                         fontSize = 19.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = (-0.3).sp,
@@ -64,7 +64,7 @@ fun NewOnAppScreen(
                         Icon(
                             Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Back",
-                            tint = AppleTheme.LabelPrimary,
+                            tint = MizukiUi.LabelPrimary,
                         )
                     }
                 },
@@ -76,7 +76,7 @@ fun NewOnAppScreen(
         BoxWithConstraints(
             Modifier
                 .fillMaxSize()
-                .background(AppleTheme.Black)
+                .background(MizukiUi.Black)
                 .padding(paddingValues),
         ) {
             val isSmall = maxWidth < 800.dp
@@ -111,7 +111,7 @@ fun NewOnAppScreen(
                                 .height(200.dp),
                             contentAlignment = Alignment.Center,
                         ) {
-                            CircularProgressIndicator(color = AppleTheme.Blue)
+                            CircularProgressIndicator(color = MizukiUi.Blue)
                         }
                     }
                 } else if (state.results.isEmpty()) {
@@ -123,12 +123,12 @@ fun NewOnAppScreen(
                             contentAlignment = Alignment.Center,
                         ) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("Nothing to show yet.", color = AppleTheme.LabelSecondary)
+                                Text("Nothing to show yet.", color = MizukiUi.LabelSecondary)
                                 Spacer(Modifier.height(12.dp))
                                 Button(
                                     onClick = { viewModel.refresh() },
-                                    shape = AppleTheme.CornerInput,
-                                    colors = ButtonDefaults.buttonColors(containerColor = AppleTheme.Blue, contentColor = Color.White),
+                                    shape = MizukiUi.CornerInput,
+                                    colors = ButtonDefaults.buttonColors(containerColor = MizukiUi.Blue, contentColor = AppColors.onAccent),
                                 ) {
                                     Text("Retry", fontWeight = FontWeight.SemiBold)
                                 }
@@ -154,7 +154,7 @@ fun NewOnAppScreen(
                             contentAlignment = Alignment.Center,
                         ) {
                             CircularProgressIndicator(
-                                color = AppleTheme.Blue,
+                                color = MizukiUi.Blue,
                                 modifier = Modifier.size(28.dp),
                                 strokeWidth = 2.dp,
                             )

@@ -34,7 +34,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import com.r3ap3redit.anisurgex.theme.AppleTheme
+import com.r3ap3redit.anisurgex.theme.MizukiUi
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -94,7 +94,7 @@ fun WatchlistScreen(
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
-            .background(AppleTheme.Black)
+            .background(MizukiUi.Black)
             .statusBarsPadding()
     ) {
         val isSmall = maxWidth < 800.dp
@@ -283,20 +283,20 @@ fun WatchlistScreen(
                                         modifier = Modifier
                                             .size(64.dp)
                                             .clip(CircleShape)
-                                            .background(AppleTheme.SurfaceElevated)
-                                            .border(BorderStroke(0.5.dp, AppleTheme.Separator), CircleShape),
+                                            .background(MizukiUi.SurfaceElevated)
+                                            .border(BorderStroke(0.5.dp, MizukiUi.Separator), CircleShape),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.BookmarkBorder,
                                             contentDescription = null,
-                                            tint = AppleTheme.LabelSecondary,
+                                            tint = MizukiUi.LabelSecondary,
                                             modifier = Modifier.size(28.dp),
                                         )
                                     }
                                     Text(
                                         text = "Nothing in this list",
-                                        color = AppleTheme.LabelPrimary,
+                                        color = MizukiUi.LabelPrimary,
                                         fontSize = 17.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         letterSpacing = (-0.3).sp
@@ -307,7 +307,7 @@ fun WatchlistScreen(
                                         } else {
                                             "Add anime to your watchlist to track them here."
                                         },
-                                        color = AppleTheme.LabelSecondary,
+                                        color = MizukiUi.LabelSecondary,
                                         fontSize = 13.sp,
                                         textAlign = TextAlign.Center,
                                         modifier = Modifier.padding(horizontal = 32.dp),
@@ -315,8 +315,8 @@ fun WatchlistScreen(
                                     if (searchQuery.isNotEmpty() || hasActiveFilters(state)) {
                                         Box(
                                             modifier = Modifier
-                                                .clip(AppleTheme.CornerInput)
-                                                .background(AppleTheme.Blue)
+                                                .clip(MizukiUi.CornerInput)
+                                                .background(MizukiUi.Blue)
                                                 .clickable {
                                                     searchQuery = ""
                                                     viewModel.onSearchQueryChange("")
@@ -368,7 +368,7 @@ private fun IosSearchBar(
 
     val searchBarBorder = BorderStroke(
         0.5.dp,
-        if (isFocused) AppleTheme.Blue else AppleTheme.Separator
+        if (isFocused) MizukiUi.Blue else MizukiUi.Separator
     )
 
     Row(
@@ -382,9 +382,9 @@ private fun IosSearchBar(
             modifier = Modifier
                 .weight(1f)
                 .height(44.dp)
-                .clip(AppleTheme.CornerInput)
-                .background(AppleTheme.SurfaceElevated)
-                .border(searchBarBorder, AppleTheme.CornerInput)
+                .clip(MizukiUi.CornerInput)
+                .background(MizukiUi.SurfaceElevated)
+                .border(searchBarBorder, MizukiUi.CornerInput)
                 .padding(horizontal = 14.dp),
             contentAlignment = Alignment.CenterStart
         ) {
@@ -395,7 +395,7 @@ private fun IosSearchBar(
                 Icon(
                     Icons.Default.Search,
                     contentDescription = null,
-                    tint = if (isFocused) AppleTheme.Blue else AppleTheme.LabelSecondary,
+                    tint = if (isFocused) MizukiUi.Blue else MizukiUi.LabelSecondary,
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(Modifier.width(10.dp))
@@ -403,7 +403,7 @@ private fun IosSearchBar(
                     if (value.isEmpty()) {
                         Text(
                             text = "Search watchlist...",
-                            color = AppleTheme.LabelTertiary,
+                            color = MizukiUi.LabelTertiary,
                             fontSize = 14.sp
                         )
                     }
@@ -414,14 +414,14 @@ private fun IosSearchBar(
                             .fillMaxWidth()
                             .onFocusChanged { isFocused = it.isFocused },
                         textStyle = TextStyle(
-                            color = AppleTheme.LabelPrimary,
+                            color = MizukiUi.LabelPrimary,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Medium
                         ),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                         keyboardActions = KeyboardActions(onSearch = { onSearch() }),
                         singleLine = true,
-                        cursorBrush = SolidColor(AppleTheme.Blue)
+                        cursorBrush = SolidColor(MizukiUi.Blue)
                     )
                 }
 
@@ -431,8 +431,8 @@ private fun IosSearchBar(
                         modifier = Modifier
                             .size(20.dp)
                             .clip(CircleShape)
-                            .background(if (clearHovered) AppleTheme.SurfaceInteractive else AppleTheme.SurfaceElevated)
-                            .border(BorderStroke(0.5.dp, AppleTheme.Separator), CircleShape)
+                            .background(if (clearHovered) MizukiUi.SurfaceInteractive else MizukiUi.SurfaceElevated)
+                            .border(BorderStroke(0.5.dp, MizukiUi.Separator), CircleShape)
                             .hoverable(interClear)
                             .clickable { onValueChange("") },
                         contentAlignment = Alignment.Center
@@ -440,7 +440,7 @@ private fun IosSearchBar(
                         Icon(
                             Icons.Default.Close,
                             contentDescription = "Clear",
-                            tint = AppleTheme.LabelSecondary,
+                            tint = MizukiUi.LabelSecondary,
                             modifier = Modifier.size(11.dp)
                         )
                     }
@@ -452,22 +452,22 @@ private fun IosSearchBar(
         val hasFilters = activeFilterCount > 0
         val filterBorder = BorderStroke(
             0.5.dp,
-            if (hasFilters) AppleTheme.Blue else AppleTheme.Separator
+            if (hasFilters) MizukiUi.Blue else MizukiUi.Separator
         )
         val filterBg = if (hasFilters) {
-            AppleTheme.Blue
+            MizukiUi.Blue
         } else if (filterHovered) {
-            AppleTheme.SurfaceInteractive
+            MizukiUi.SurfaceInteractive
         } else {
-            AppleTheme.SurfaceElevated
+            MizukiUi.SurfaceElevated
         }
 
         Box(
             modifier = Modifier
                 .height(44.dp)
-                .clip(AppleTheme.CornerInput)
+                .clip(MizukiUi.CornerInput)
                 .background(filterBg)
-                .border(filterBorder, AppleTheme.CornerInput)
+                .border(filterBorder, MizukiUi.CornerInput)
                 .hoverable(interFilter)
                 .clickable(onClick = onOpenFilters)
                 .padding(horizontal = 14.dp),
@@ -480,12 +480,12 @@ private fun IosSearchBar(
                 Icon(
                     Icons.Default.Tune,
                     contentDescription = "Filters",
-                    tint = if (hasFilters) Color.White else AppleTheme.LabelSecondary,
+                    tint = if (hasFilters) AppColors.onAccent else MizukiUi.LabelSecondary,
                     modifier = Modifier.size(16.dp)
                 )
                 Text(
                     text = if (hasFilters) "$activeFilterCount" else "Filters",
-                    color = if (hasFilters) Color.White else AppleTheme.LabelPrimary,
+                    color = if (hasFilters) AppColors.onAccent else MizukiUi.LabelPrimary,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -514,26 +514,26 @@ private fun IosFolderPills(
             val hovered by inter.collectIsHoveredAsState()
 
             val bg = if (isSelected) {
-                AppleTheme.Blue
+                MizukiUi.Blue
             } else if (hovered) {
-                AppleTheme.SurfaceInteractive
+                MizukiUi.SurfaceInteractive
             } else {
-                AppleTheme.SurfaceElevated
+                MizukiUi.SurfaceElevated
             }
 
             val border = BorderStroke(
                 0.5.dp,
-                if (isSelected) AppleTheme.Blue else AppleTheme.Separator
+                if (isSelected) MizukiUi.Blue else MizukiUi.Separator
             )
 
-            val textColor = if (isSelected) Color.White else AppleTheme.LabelSecondary
-            val iconTint = if (isSelected) Color.White else AppleTheme.LabelTertiary
+            val textColor = if (isSelected) AppColors.onAccent else MizukiUi.LabelSecondary
+            val iconTint = if (isSelected) AppColors.onAccent else MizukiUi.LabelTertiary
 
             Box(
                 modifier = Modifier
-                    .clip(AppleTheme.CornerPill)
+                    .clip(MizukiUi.CornerPill)
                     .background(bg)
-                    .border(border, AppleTheme.CornerPill)
+                    .border(border, MizukiUi.CornerPill)
                     .hoverable(inter)
                     .clickable { onFolderSelected(tab.key) }
                     .padding(horizontal = 14.dp, vertical = 8.dp),
@@ -579,7 +579,7 @@ private fun ActiveWatchlistFilterChipsRow(
     ) {
         Text(
             text = "Active:",
-            color = AppleTheme.LabelTertiary,
+            color = MizukiUi.LabelTertiary,
             fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold
         )
@@ -599,16 +599,16 @@ private fun ActiveWatchlistFilterChipsRow(
 
         Box(
             modifier = Modifier
-                .clip(AppleTheme.CornerSmall)
-                .background(if (clearHovered) AppleTheme.SurfaceInteractive else AppleTheme.SurfaceElevated)
-                .border(BorderStroke(0.5.dp, AppleTheme.Separator), AppleTheme.CornerSmall)
+                .clip(MizukiUi.CornerSmall)
+                .background(if (clearHovered) MizukiUi.SurfaceInteractive else MizukiUi.SurfaceElevated)
+                .border(BorderStroke(0.5.dp, MizukiUi.Separator), MizukiUi.CornerSmall)
                 .hoverable(interClear)
                 .clickable { viewModel.resetAllFilters() }
                 .padding(horizontal = 11.dp, vertical = 6.dp)
         ) {
             Text(
                 text = "Clear all",
-                color = AppleTheme.LabelSecondary,
+                color = MizukiUi.LabelSecondary,
                 fontSize = 11.5.sp,
                 fontWeight = FontWeight.Medium
             )
@@ -620,23 +620,23 @@ private fun ActiveWatchlistFilterChipsRow(
 private fun ActiveWatchlistChip(label: String, onRemove: () -> Unit) {
     Row(
         modifier = Modifier
-            .clip(AppleTheme.CornerSmall)
-            .background(AppleTheme.SurfaceElevated)
-            .border(BorderStroke(0.5.dp, AppleTheme.Separator), AppleTheme.CornerSmall)
+            .clip(MizukiUi.CornerSmall)
+            .background(MizukiUi.SurfaceElevated)
+            .border(BorderStroke(0.5.dp, MizukiUi.Separator), MizukiUi.CornerSmall)
             .padding(horizontal = 10.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Text(
             text = label,
-            color = AppleTheme.Blue,
+            color = MizukiUi.Blue,
             fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold
         )
         Icon(
             imageVector = Icons.Default.Close,
             contentDescription = "Remove",
-            tint = AppleTheme.LabelSecondary,
+            tint = MizukiUi.LabelSecondary,
             modifier = Modifier
                 .size(12.dp)
                 .clickable(onClick = onRemove)
@@ -674,9 +674,9 @@ private fun WatchlistFilterModalSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = 520.dp)
-                    .clip(AppleTheme.CornerSheet)
-                    .background(AppleTheme.SurfaceGrouped)
-                    .border(BorderStroke(0.5.dp, AppleTheme.Separator), AppleTheme.CornerSheet)
+                    .clip(MizukiUi.CornerSheet)
+                    .background(MizukiUi.SurfaceGrouped)
+                    .border(BorderStroke(0.5.dp, MizukiUi.Separator), MizukiUi.CornerSheet)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -692,7 +692,7 @@ private fun WatchlistFilterModalSheet(
                         .width(36.dp)
                         .height(4.dp)
                         .clip(RoundedCornerShape(2.dp))
-                        .background(AppleTheme.SurfaceInteractive)
+                        .background(MizukiUi.SurfaceInteractive)
                 )
 
                 // Header
@@ -703,14 +703,14 @@ private fun WatchlistFilterModalSheet(
                 ) {
                     Text(
                         text = "Filters",
-                        color = AppleTheme.LabelPrimary,
+                        color = MizukiUi.LabelPrimary,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.SemiBold,
                         letterSpacing = (-0.3).sp
                     )
                     Text(
                         text = "Reset Filters",
-                        color = AppleTheme.Blue,
+                        color = MizukiUi.Blue,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.clickable { viewModel.resetAllFilters() }
@@ -722,7 +722,7 @@ private fun WatchlistFilterModalSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(0.5.dp)
-                        .background(AppleTheme.Separator)
+                        .background(MizukiUi.Separator)
                 )
 
                 // Vertical scroll container for filter options
@@ -853,8 +853,8 @@ private fun WatchlistFilterModalSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(46.dp)
-                        .clip(AppleTheme.CornerInput)
-                        .background(AppleTheme.Blue)
+                        .clip(MizukiUi.CornerInput)
+                        .background(MizukiUi.Blue)
                         .clickable(onClick = onDismiss),
                     contentAlignment = Alignment.Center
                 ) {
@@ -874,7 +874,7 @@ private fun WatchlistFilterModalSheet(
 private fun FilterGroupTitle(title: String) {
     Text(
         text = title.uppercase(),
-        color = AppleTheme.LabelTertiary,
+        color = MizukiUi.LabelTertiary,
         fontSize = 11.5.sp,
         fontWeight = FontWeight.SemiBold,
         letterSpacing = 0.5.sp,
@@ -892,30 +892,30 @@ private fun FilterSelectChip(
     val hovered by inter.collectIsHoveredAsState()
 
     val bg = if (isSelected) {
-        AppleTheme.Blue
+        MizukiUi.Blue
     } else if (hovered) {
-        AppleTheme.SurfaceInteractive
+        MizukiUi.SurfaceInteractive
     } else {
-        AppleTheme.SurfaceElevated
+        MizukiUi.SurfaceElevated
     }
 
     val border = BorderStroke(
         0.5.dp,
-        if (isSelected) AppleTheme.Blue else AppleTheme.Separator
+        if (isSelected) MizukiUi.Blue else MizukiUi.Separator
     )
 
     Box(
         modifier = Modifier
-            .clip(AppleTheme.CornerSmall)
+            .clip(MizukiUi.CornerSmall)
             .background(bg)
-            .border(border, AppleTheme.CornerSmall)
+            .border(border, MizukiUi.CornerSmall)
             .hoverable(inter)
             .clickable(onClick = onClick)
             .padding(horizontal = 13.dp, vertical = 7.dp)
     ) {
         Text(
             text = label,
-            color = if (isSelected) Color.White else AppleTheme.LabelSecondary,
+            color = if (isSelected) AppColors.onAccent else MizukiUi.LabelSecondary,
             fontSize = 13.sp,
             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
         )
@@ -930,7 +930,7 @@ fun WatchlistSectionHeader(title: String, count: Int) {
     ) {
         Text(
             text = title,
-            color = AppleTheme.LabelPrimary,
+            color = MizukiUi.LabelPrimary,
             fontSize = 18.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = (-0.3).sp
@@ -938,9 +938,9 @@ fun WatchlistSectionHeader(title: String, count: Int) {
         Spacer(Modifier.width(10.dp))
         Box(
             modifier = Modifier
-                .clip(AppleTheme.CornerSmall)
-                .background(AppleTheme.SurfaceElevated)
-                .border(BorderStroke(0.5.dp, AppleTheme.Separator), AppleTheme.CornerSmall)
+                .clip(MizukiUi.CornerSmall)
+                .background(MizukiUi.SurfaceElevated)
+                .border(BorderStroke(0.5.dp, MizukiUi.Separator), MizukiUi.CornerSmall)
                 .padding(horizontal = 9.dp, vertical = 3.5.dp)
         ) {
             Row(
@@ -951,11 +951,11 @@ fun WatchlistSectionHeader(title: String, count: Int) {
                     modifier = Modifier
                         .size(5.dp)
                         .clip(CircleShape)
-                        .background(AppleTheme.Blue)
+                        .background(MizukiUi.Blue)
                 )
                 Text(
                     text = count.toString(),
-                    color = AppleTheme.LabelSecondary,
+                    color = MizukiUi.LabelSecondary,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold
                 )

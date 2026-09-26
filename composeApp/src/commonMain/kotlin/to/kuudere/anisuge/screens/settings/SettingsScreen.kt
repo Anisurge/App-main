@@ -3894,54 +3894,69 @@ private fun StatusTab(
         else -> Color(0xFFFBBF24)
     }
 
-    Column(modifier = Modifier.fillMaxWidth()) {
-        SettingCard(
-            title = "API health",
-            description = "Live status from Better Stack",
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(12.dp)
-                            .clip(CircleShape)
-                            .background(statusColor),
+    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        val heroShape = RoundedCornerShape(24.dp)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(heroShape)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(statusColor.copy(alpha = 0.22f), statusColor.copy(alpha = 0.05f), Color.Transparent),
+                        endY = 420f,
                     )
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(statusTitle, color = TEXT, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                        lastUpdated?.let { stamp ->
-                            val clean = stamp
-                                .removePrefix("Last updated on ")
-                                .removePrefix("Last updated ")
-                                .trim()
-                            Text(clean, color = MUTED, fontSize = 11.sp)
-                        }
-                        statusError?.let { Text(it, color = Color(0xFFF87171), fontSize = 12.sp) }
-                    }
-                    if (isLoading) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp),
-                            strokeWidth = 2.dp,
-                            color = AppColors.accent,
+                )
+                .border(BorderStroke(1.dp, statusColor.copy(alpha = 0.35f)), heroShape)
+                .padding(22.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Box(contentAlignment = Alignment.Center, modifier = Modifier.size(72.dp)) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.radialGradient(listOf(statusColor.copy(alpha = 0.35f), Color.Transparent)),
+                            CircleShape,
                         )
-                    }
-                }
-                OutlinedButton(
-                    onClick = onOpenStatus,
-                    border = BorderStroke(0.5.dp, BORDER),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = TEXT),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Icon(Icons.Rounded.Info, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("Open status page")
+                )
+                if (isLoading) {
+                    CircularProgressIndicator(modifier = Modifier.size(28.dp), strokeWidth = 2.5.dp, color = statusColor)
+                } else {
+                    Box(Modifier.size(22.dp).clip(CircleShape).background(statusColor))
                 }
             }
+            Text(
+                statusTitle,
+                color = TEXT,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = (-0.3).sp,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            )
+            lastUpdated?.let { stamp ->
+                val clean = stamp.removePrefix("Last updated on ").removePrefix("Last updated ").trim()
+                Text("Updated $clean", color = MUTED, fontSize = 12.sp)
+            }
+            statusError?.let {
+                Text(it, color = Color(0xFFF87171), fontSize = 12.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            }
+        }
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .mizukiGlass(shape = RoundedCornerShape(16.dp))
+                .clickable(onClick = onOpenStatus)
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Icon(Icons.Rounded.Info, contentDescription = null, tint = MizukiPlayerTokens.Amber, modifier = Modifier.size(20.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Open status page", color = TEXT, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text("Live status from Better Stack", color = MUTED, fontSize = 12.sp)
+            }
+            Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = null, tint = MUTED, modifier = Modifier.size(18.dp).graphicsLayer { rotationZ = 90f })
         }
     }
 }
@@ -4518,57 +4533,53 @@ private fun BackupTab(
             Text("Backup files are not supported on this platform yet.", color = MUTED)
             return@Column
         }
-        SettingCard(
-            title = "Your Anisurge data",
-            description = "Sessions and integration tokens are never included",
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+        Text(
+            "Sessions and integration tokens are never included.",
+            color = MUTED,
+            fontSize = 12.sp,
+            modifier = Modifier.padding(start = 4.dp, bottom = 10.dp),
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            @Composable
+            fun ActionTile(title: String, sub: String, icon: ImageVector, primary: Boolean, onClick: () -> Unit, modifier: Modifier) {
+                Column(
+                    modifier = modifier
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(DockFrostCardBrush)
+                        .border(1.dp, if (primary) MizukiPlayerTokens.Amber.copy(alpha = 0.55f) else AppColors.text.copy(alpha = 0.10f), RoundedCornerShape(20.dp))
+                        .clickable(enabled = !uiState.isBackupBusy, onClick = onClick)
+                        .padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Button(
-                        onClick = {
-                            onCreateBackup { fileName, content ->
-                                backupFiles.export(fileName, content)
-                            }
-                        },
-                        enabled = !uiState.isBackupBusy,
-                        modifier = Modifier.weight(1f).height(42.dp),
-                        shape = RoundedCornerShape(11.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = AppColors.accent,
-                            contentColor = AppColors.onAccent,
-                        ),
-                        contentPadding = PaddingValues(horizontal = 12.dp),
-                    ) {
-                        Icon(Icons.Rounded.Storage, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Create", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                    }
-                    OutlinedButton(
-                        onClick = backupFiles.import,
-                        enabled = !uiState.isBackupBusy,
-                        modifier = Modifier.weight(1f).height(42.dp),
-                        shape = RoundedCornerShape(11.dp),
-                        border = BorderStroke(0.5.dp, BORDER),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = TEXT),
-                        contentPadding = PaddingValues(horizontal = 12.dp),
-                    ) {
-                        Icon(Icons.Rounded.Sync, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Restore", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                    }
-                }
-                if (uiState.isBackupBusy) {
-                    LinearProgressIndicator(
-                        modifier = Modifier.fillMaxWidth(),
-                        color = AppColors.accent,
-                        trackColor = BORDER,
-                    )
+                    Box(
+                        Modifier
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(MizukiPlayerTokens.Amber.copy(alpha = if (primary) 0.22f else 0.12f)),
+                        contentAlignment = Alignment.Center,
+                    ) { Icon(icon, null, tint = MizukiPlayerTokens.Amber, modifier = Modifier.size(20.dp)) }
+                    Text(title, color = TEXT, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text(sub, color = MUTED, fontSize = 12.sp, lineHeight = 16.sp)
                 }
             }
+            ActionTile(
+                "Create backup", "Export settings and library to a file", Icons.Rounded.Storage, true,
+                onClick = { onCreateBackup { fileName, content -> backupFiles.export(fileName, content) } },
+                modifier = Modifier.weight(1f),
+            )
+            ActionTile(
+                "Restore", "Import a backup file from this or another device", Icons.Rounded.Sync, false,
+                onClick = backupFiles.import,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        if (uiState.isBackupBusy) {
+            Spacer(Modifier.height(12.dp))
+            LinearProgressIndicator(
+                modifier = Modifier.fillMaxWidth().clip(CircleShape),
+                color = AppColors.accent,
+                trackColor = BORDER,
+            )
         }
     }
 }
@@ -7361,13 +7372,25 @@ private fun MobileStorageContent(
 
                 // Downloads Section
                 if (downloadInfo != null && downloadInfo.animeFolders.isNotEmpty()) {
-                    Text(
-                        "Downloads (${downloadInfo.animeFolders.size} anime)",
-                        color = TEXT,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(bottom = 12.dp)
-                    )
+                    Row(
+                        Modifier.padding(bottom = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Box(
+                            Modifier
+                                .width(3.5.dp)
+                                .height(16.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(MizukiPlayerTokens.Amber)
+                        )
+                        Text(
+                            "Downloads · ${downloadInfo.animeFolders.size} anime",
+                            color = TEXT,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
 
                     downloadInfo.animeFolders.forEach { anime ->
                         AnimeStorageCard(
@@ -7381,9 +7404,8 @@ private fun MobileStorageContent(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(BG_CARD)
-                            .padding(24.dp),
+                            .mizukiGlass(shape = RoundedCornerShape(20.dp))
+                            .padding(28.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
@@ -7406,7 +7428,7 @@ private fun MobileStorageContent(
                             Color(0xFFE50914).copy(alpha = 0.5f)
                         )
                     ),
-                    shape = RoundedCornerShape(8.dp)
+                    shape = RoundedCornerShape(14.dp)
                 ) {
                     Text("Clear Font Cache (${formatBytesCompact(storageInfo.fontCache.size)})")
                 }

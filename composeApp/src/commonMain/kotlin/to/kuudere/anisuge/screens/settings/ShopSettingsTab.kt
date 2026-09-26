@@ -2,6 +2,7 @@ package com.r3ap3redit.anisurgex.screens.settings
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -352,6 +353,19 @@ private fun ShopItemCard(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier.fillMaxWidth(),
         ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(
+                        Brush.radialGradient(
+                            listOf(AppColors.accent.copy(alpha = 0.20f), DockFrostWellBg),
+                        ),
+                    )
+                    .border(DockFrostWellBorder, RoundedCornerShape(18.dp))
+                    .padding(vertical = 14.dp),
+                contentAlignment = Alignment.Center,
+            ) {
             if (kind == "sticker" || item.kind == "sticker") {
                 StickerMedia(
                     sticker = StickerMessage(
@@ -375,6 +389,22 @@ private fun ShopItemCard(
                     contentDescription = item.name,
                     modifier = Modifier.padding(4.dp),
                 )
+            }
+                if (originalPrice != null) {
+                    val pct = (100 - (item.priceCoins * 100 / originalPrice)).coerceIn(1, 99)
+                    Text(
+                        "-$pct%",
+                        color = Color.White,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(6.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(Color(0xFFEF4444))
+                            .padding(horizontal = 7.dp, vertical = 2.dp),
+                    )
+                }
             }
             Spacer(Modifier.height(10.dp))
             Text(
@@ -400,6 +430,11 @@ private fun ShopItemCard(
                     color = Color(0xFFFACC15),
                     fontSize = 13.sp,
                     fontWeight = FontWeight.ExtraBold,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(Color(0xFFFACC15).copy(alpha = 0.12f))
+                        .border(0.6.dp, Color(0xFFFACC15).copy(alpha = 0.35f), RoundedCornerShape(999.dp))
+                        .padding(horizontal = 10.dp, vertical = 3.dp),
                 )
                 if (originalPrice != null) {
                     Spacer(Modifier.width(6.dp))
@@ -420,8 +455,9 @@ private fun ShopItemCard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(CircleShape)
-                            .background(Color(0xFF22C55E).copy(alpha = 0.18f))
-                            .padding(vertical = 8.dp),
+                            .background(Color(0xFF22C55E).copy(alpha = 0.14f))
+                            .border(0.8.dp, Color(0xFF22C55E).copy(alpha = 0.40f), CircleShape)
+                            .padding(vertical = 9.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
@@ -437,12 +473,13 @@ private fun ShopItemCard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(CircleShape)
-                            .background(AppColors.surfaceVariant)
-                            .padding(vertical = 8.dp),
+                            .background(AppColors.text.copy(alpha = 0.05f))
+                            .border(0.8.dp, AppColors.border, CircleShape)
+                            .padding(vertical = 9.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
-                            "Need ฿",
+                            "Need ${formatBerries(item.priceCoins - balance)} ฿ more",
                             color = AppColors.textMuted,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,

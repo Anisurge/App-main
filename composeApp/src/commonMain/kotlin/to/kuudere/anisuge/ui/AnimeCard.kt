@@ -44,7 +44,7 @@ import coil3.compose.AsyncImage
 import com.r3ap3redit.anisurgex.data.models.AnimeItem
 import com.r3ap3redit.anisurgex.i18n.resolveDisplayTitle
 import com.r3ap3redit.anisurgex.theme.AppColors
-import com.r3ap3redit.anisurgex.theme.AppleTheme
+import com.r3ap3redit.anisurgex.theme.MizukiUi
 
 /**
  * Pure, pristine, ultra-minimalist Apple-style Anime Card across Phone, Desktop, and TV.
@@ -109,11 +109,11 @@ fun AnimeCard(
         label = "anime_card_alpha",
     )
 
-    val posterShape = AppleTheme.CornerCard
+    val posterShape = MizukiUi.CornerCard
     val posterBorder = if (hovered) {
         BorderStroke(1.dp, Color.White.copy(alpha = 0.45f))
     } else {
-        BorderStroke(0.5.dp, AppleTheme.Separator)
+        BorderStroke(0.5.dp, MizukiUi.Separator)
     }
 
     Column(
@@ -155,7 +155,7 @@ fun AnimeCard(
                     spotColor = Color.Black.copy(alpha = 0.7f),
                 )
                 .clip(posterShape)
-                .background(AppleTheme.SurfaceGrouped)
+                .background(MizukiUi.SurfaceGrouped)
                 .border(posterBorder, posterShape)
         ) {
             val url = when {
@@ -204,7 +204,7 @@ fun AnimeCard(
                         .padding(6.dp)
                         .clip(RoundedCornerShape(6.dp))
                         .background(rankBg)
-                        .border(0.5.dp, AppleTheme.Separator, RoundedCornerShape(6.dp))
+                        .border(0.5.dp, MizukiUi.Separator, RoundedCornerShape(6.dp))
                         .padding(horizontal = 6.dp, vertical = 2.5.dp),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -222,13 +222,13 @@ fun AnimeCard(
                         .padding(6.dp)
                         .clip(RoundedCornerShape(6.dp))
                         .background(Color.Black.copy(alpha = 0.72f))
-                        .border(0.5.dp, AppleTheme.Separator, RoundedCornerShape(6.dp))
+                        .border(0.5.dp, MizukiUi.Separator, RoundedCornerShape(6.dp))
                         .padding(horizontal = 5.dp, vertical = 2.5.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         text = badgeText,
-                        color = AppleTheme.LabelPrimary,
+                        color = MizukiUi.LabelPrimary,
                         fontSize = 9.5.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
@@ -244,7 +244,7 @@ fun AnimeCard(
                         .padding(6.dp)
                         .clip(RoundedCornerShape(6.dp))
                         .background(Color.Black.copy(alpha = 0.72f))
-                        .border(0.5.dp, AppleTheme.Separator, RoundedCornerShape(6.dp))
+                        .border(0.5.dp, MizukiUi.Separator, RoundedCornerShape(6.dp))
                         .padding(horizontal = 6.dp, vertical = 2.5.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(3.dp),
@@ -252,12 +252,12 @@ fun AnimeCard(
                     Icon(
                         Icons.Default.Star,
                         contentDescription = null,
-                        tint = AppleTheme.Orange,
+                        tint = MizukiUi.Orange,
                         modifier = Modifier.size(10.dp),
                     )
                     Text(
                         text = formattedScore,
-                        color = AppleTheme.LabelPrimary,
+                        color = MizukiUi.LabelPrimary,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
                     )
@@ -312,7 +312,7 @@ fun AnimeCard(
         ) {
             Text(
                 text = item.resolveDisplayTitle(),
-                color = AppleTheme.LabelPrimary,
+                color = MizukiUi.LabelPrimary,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
                 letterSpacing = (-0.2).sp,
@@ -342,7 +342,7 @@ fun AnimeCard(
             if (metaText.isNotBlank()) {
                 Text(
                     text = metaText,
-                    color = AppleTheme.LabelSecondary,
+                    color = MizukiUi.LabelSecondary,
                     fontSize = 11.5.sp,
                     fontWeight = FontWeight.Normal,
                     maxLines = 1,

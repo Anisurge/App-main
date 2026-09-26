@@ -1,7 +1,7 @@
 package com.r3ap3redit.anisurgex.screens.home
 
 import com.r3ap3redit.anisurgex.ui.OfflineState
-import com.r3ap3redit.anisurgex.theme.AppleTheme
+import com.r3ap3redit.anisurgex.theme.MizukiUi
 import com.r3ap3redit.anisurgex.theme.AppColors
 import com.r3ap3redit.anisurgex.data.models.UserProfile
 import com.r3ap3redit.anisurgex.data.models.Announcement
@@ -409,7 +409,7 @@ fun HomeScreen(
     // Share Home's blur source with Mizuki glass surfaces (tabs, sheets, cards) so mizukiGlass
     // gets real background blur instead of the flat-gradient fallback.
     CompositionLocalProvider(LocalMizukiHazeState provides hazeState) {
-    BoxWithConstraints(Modifier.fillMaxSize().background(AppleTheme.Black)) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(MizukiUi.Black)) {
         val isDesktop = maxWidth >= 800.dp
 
         Column(Modifier.fillMaxSize()) {

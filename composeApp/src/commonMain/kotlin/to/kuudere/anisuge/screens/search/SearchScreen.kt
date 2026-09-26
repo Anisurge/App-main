@@ -33,7 +33,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
-import com.r3ap3redit.anisurgex.theme.AppleTheme
+import com.r3ap3redit.anisurgex.theme.MizukiUi
+import com.r3ap3redit.anisurgex.screens.watch.mizukiGlass
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.geometry.Offset as GeomOffset
@@ -107,7 +108,7 @@ fun SearchScreen(
         BoxWithConstraints(
             Modifier
                 .fillMaxSize()
-                .background(AppleTheme.Black)
+                .background(MizukiUi.Black)
                 // Respect status bar / scaffold insets (Search previously ignored paddingValues).
                 .padding(paddingValues)
         ) {
@@ -133,7 +134,25 @@ fun SearchScreen(
                     horizontalArrangement = Arrangement.spacedBy(itemSpacing),
                     verticalArrangement = Arrangement.spacedBy(itemSpacing)
                 ) {
-                    // 1. iOS Search Bar
+                    // 0. Page title
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        Column(Modifier.padding(top = 6.dp, bottom = 2.dp)) {
+                            Text(
+                                "Discover",
+                                color = MizukiUi.LabelPrimary,
+                                fontSize = 30.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = (-0.8).sp,
+                            )
+                            Text(
+                                "Search anime, browse genres and trending picks",
+                                color = MizukiUi.LabelSecondary,
+                                fontSize = 13.sp,
+                            )
+                        }
+                    }
+
+                    // 1. Search Bar
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         IosSearchBar(
                             value = state.keyword,
@@ -191,19 +210,26 @@ fun SearchScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text(
-                                text = if (state.keyword.isNotBlank() || hasActiveFilters(state)) strings.search else "Spotlight",
-                                color = AppleTheme.LabelPrimary,
-                                fontSize = 19.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = (-0.3).sp
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Box(
+                                    Modifier
+                                        .width(3.5.dp)
+                                        .height(18.dp)
+                                        .clip(RoundedCornerShape(2.dp))
+                                        .background(MizukiUi.Blue)
+                                )
+                                Text(
+                                    text = if (state.keyword.isNotBlank() || hasActiveFilters(state)) strings.search else "Spotlight",
+                                    color = MizukiUi.LabelPrimary,
+                                    fontSize = 19.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = (-0.3).sp
+                                )
+                            }
 
                             Box(
                                 modifier = Modifier
-                                    .clip(AppleTheme.CornerPill)
-                                    .background(AppleTheme.SurfaceElevated)
-                                    .border(BorderStroke(0.5.dp, AppleTheme.Separator), AppleTheme.CornerPill)
+                                    .mizukiGlass(shape = MizukiUi.CornerPill)
                                     .padding(horizontal = 12.dp, vertical = 5.dp)
                             ) {
                                 Row(
@@ -214,13 +240,13 @@ fun SearchScreen(
                                         modifier = Modifier
                                             .size(6.dp)
                                             .clip(CircleShape)
-                                            .background(AppleTheme.Blue)
+                                            .background(MizukiUi.Blue)
                                     )
                                     Text(
                                         text = strings.resultsCount(
                                             if (state.total > 0) state.total else state.results.size
                                         ),
-                                        color = AppleTheme.LabelPrimary,
+                                        color = MizukiUi.LabelPrimary,
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.SemiBold
                                     )
@@ -250,6 +276,10 @@ fun SearchScreen(
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .mizukiGlass(shape = RoundedCornerShape(24.dp))
+                                        .padding(vertical = 30.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.spacedBy(14.dp),
                                 ) {
@@ -257,41 +287,41 @@ fun SearchScreen(
                                         modifier = Modifier
                                             .size(64.dp)
                                             .clip(CircleShape)
-                                            .background(AppleTheme.SurfaceElevated)
-                                            .border(BorderStroke(0.5.dp, AppleTheme.Separator), CircleShape),
+                                            .background(MizukiUi.SurfaceElevated)
+                                            .border(BorderStroke(0.5.dp, MizukiUi.Separator), CircleShape),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.Search,
                                             contentDescription = null,
-                                            tint = AppleTheme.LabelSecondary,
+                                            tint = MizukiUi.LabelSecondary,
                                             modifier = Modifier.size(28.dp),
                                         )
                                     }
                                     Text(
                                         text = strings.noResultsFound,
-                                        color = AppleTheme.LabelPrimary,
+                                        color = MizukiUi.LabelPrimary,
                                         fontSize = 17.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         letterSpacing = (-0.2).sp
                                     )
                                     Text(
                                         text = strings.tryAdjustingFilters,
-                                        color = AppleTheme.LabelSecondary,
+                                        color = MizukiUi.LabelSecondary,
                                         fontSize = 13.sp,
                                         textAlign = TextAlign.Center,
                                         modifier = Modifier.padding(horizontal = 32.dp),
                                     )
                                     Box(
                                         modifier = Modifier
-                                            .clip(AppleTheme.CornerInput)
-                                            .background(AppleTheme.Blue)
+                                            .clip(MizukiUi.CornerInput)
+                                            .background(MizukiUi.Blue)
                                             .clickable { viewModel.clearFilters(); viewModel.onKeywordChange("") }
                                             .padding(horizontal = 18.dp, vertical = 10.dp)
                                     ) {
                                         Text(
                                             text = "Reset Search",
-                                            color = Color.White,
+                                            color = AppColors.onAccent,
                                             fontSize = 13.sp,
                                             fontWeight = FontWeight.SemiBold
                                         )
@@ -379,7 +409,7 @@ private fun IosSearchBar(
 
     val searchBarBorder = BorderStroke(
         0.5.dp,
-        if (isFocused) AppleTheme.Blue else AppleTheme.Separator
+        if (isFocused) MizukiUi.Blue else MizukiUi.Separator
     )
 
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -391,11 +421,13 @@ private fun IosSearchBar(
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .height(44.dp)
-                    .clip(AppleTheme.CornerInput)
-                    .background(AppleTheme.SurfaceElevated)
-                    .border(searchBarBorder, AppleTheme.CornerInput)
-                    .padding(horizontal = 14.dp),
+                    .height(52.dp)
+                    .mizukiGlass(shape = RoundedCornerShape(999.dp))
+                    .then(
+                        if (isFocused) Modifier.border(1.dp, MizukiUi.Blue.copy(alpha = 0.75f), RoundedCornerShape(999.dp))
+                        else Modifier
+                    )
+                    .padding(horizontal = 18.dp),
                 contentAlignment = Alignment.CenterStart
             ) {
                 Row(
@@ -405,16 +437,16 @@ private fun IosSearchBar(
                     Icon(
                         Icons.Default.Search,
                         contentDescription = null,
-                        tint = if (isFocused) AppleTheme.Blue else AppleTheme.LabelSecondary,
+                        tint = if (isFocused) MizukiUi.Blue else MizukiUi.LabelSecondary,
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(Modifier.width(10.dp))
                     Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                         if (value.isEmpty()) {
                             Text(
-                                text = "Search anime...",
-                                color = AppleTheme.LabelTertiary,
-                                fontSize = 14.sp
+                                text = "Search anime, studios, genres…",
+                                color = MizukiUi.LabelTertiary,
+                                fontSize = 15.sp
                             )
                         }
                         BasicTextField(
@@ -424,14 +456,14 @@ private fun IosSearchBar(
                                 .fillMaxWidth()
                                 .onFocusChanged { isFocused = it.isFocused },
                             textStyle = TextStyle(
-                                color = AppleTheme.LabelPrimary,
-                                fontSize = 14.sp,
+                                color = MizukiUi.LabelPrimary,
+                                fontSize = 15.sp,
                                 fontWeight = FontWeight.Medium
                             ),
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                             keyboardActions = KeyboardActions(onSearch = { onSearch() }),
                             singleLine = true,
-                            cursorBrush = SolidColor(AppleTheme.Blue)
+                            cursorBrush = SolidColor(MizukiUi.Blue)
                         )
                     }
 
@@ -442,10 +474,10 @@ private fun IosSearchBar(
                                 .size(20.dp)
                                 .clip(CircleShape)
                                 .background(
-                                    if (clearHovered) AppleTheme.SurfaceInteractive
-                                    else AppleTheme.SurfaceElevated
+                                    if (clearHovered) MizukiUi.SurfaceInteractive
+                                    else MizukiUi.SurfaceElevated
                                 )
-                                .border(BorderStroke(0.5.dp, AppleTheme.Separator), CircleShape)
+                                .border(BorderStroke(0.5.dp, MizukiUi.Separator), CircleShape)
                                 .hoverable(interClear)
                                 .clickable { onValueChange("") },
                             contentAlignment = Alignment.Center
@@ -453,7 +485,7 @@ private fun IosSearchBar(
                             Icon(
                                 Icons.Default.Close,
                                 contentDescription = "Clear",
-                                tint = AppleTheme.LabelSecondary,
+                                tint = MizukiUi.LabelSecondary,
                                 modifier = Modifier.size(11.dp)
                             )
                         }
@@ -465,14 +497,14 @@ private fun IosSearchBar(
             val hasFilters = activeFilterCount > 0
             val filterBorder = BorderStroke(
                 0.5.dp,
-                if (hasFilters) AppleTheme.Blue else AppleTheme.Separator
+                if (hasFilters) MizukiUi.Blue else MizukiUi.Separator
             )
             val filterBg = if (hasFilters) {
-                AppleTheme.Blue
+                MizukiUi.Blue
             } else if (filterHovered) {
-                AppleTheme.SurfaceInteractive
+                MizukiUi.SurfaceInteractive
             } else {
-                AppleTheme.SurfaceElevated
+                MizukiUi.SurfaceElevated
             }
 
             Box(
@@ -481,17 +513,18 @@ private fun IosSearchBar(
                         scaleX = filterScale
                         scaleY = filterScale
                     }
-                    .height(44.dp)
-                    .clip(AppleTheme.CornerInput)
-                    .background(filterBg)
-                    .border(filterBorder, AppleTheme.CornerInput)
+                    .height(52.dp)
+                    .then(
+                        if (hasFilters) Modifier.clip(RoundedCornerShape(999.dp)).background(filterBg)
+                        else Modifier.mizukiGlass(shape = RoundedCornerShape(999.dp))
+                    )
                     .hoverable(interFilter)
                     .clickable(
                         interactionSource = interFilter,
                         indication = null,
                         onClick = onOpenFilters,
                     )
-                    .padding(horizontal = 14.dp),
+                    .padding(horizontal = 18.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Row(
@@ -501,12 +534,12 @@ private fun IosSearchBar(
                     Icon(
                         Icons.Default.Tune,
                         contentDescription = strings.filters,
-                        tint = if (hasFilters) Color.White else AppleTheme.LabelSecondary,
+                        tint = if (hasFilters) AppColors.onAccent else MizukiUi.LabelSecondary,
                         modifier = Modifier.size(16.dp)
                     )
                     Text(
                         text = if (hasFilters) "$activeFilterCount" else "Filters",
-                        color = if (hasFilters) Color.White else AppleTheme.LabelPrimary,
+                        color = if (hasFilters) AppColors.onAccent else MizukiUi.LabelPrimary,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
@@ -569,21 +602,17 @@ private fun IosCategoryPills(
                 label = "searchCategoryPillScale",
             )
 
-            val bg = if (isSelected) {
-                AppleTheme.Blue
-            } else if (hovered) {
-                AppleTheme.SurfaceInteractive
-            } else {
-                AppleTheme.SurfaceElevated
-            }
+            val bg = if (isSelected) resolvedColor.copy(alpha = 0.22f)
+            else if (hovered) MizukiUi.SurfaceInteractive
+            else MizukiUi.SurfaceElevated
 
             val border = BorderStroke(
-                0.5.dp,
-                if (isSelected) AppleTheme.Blue else AppleTheme.Separator
+                if (isSelected) 1.dp else 0.5.dp,
+                if (isSelected) resolvedColor.copy(alpha = 0.75f) else MizukiUi.Separator
             )
 
-            val textColor = if (isSelected) Color.White else AppleTheme.LabelPrimary
-            val iconTint = if (isSelected) Color.White else AppleTheme.LabelSecondary
+            val textColor = if (isSelected) MizukiUi.LabelPrimary else MizukiUi.LabelSecondary
+            val iconTint = if (isSelected) resolvedColor else MizukiUi.LabelSecondary
 
             Box(
                 modifier = Modifier
@@ -591,9 +620,9 @@ private fun IosCategoryPills(
                         scaleX = pillScale
                         scaleY = pillScale
                     }
-                    .clip(AppleTheme.CornerPill)
+                    .clip(MizukiUi.CornerPill)
                     .background(bg)
-                    .border(border, AppleTheme.CornerPill)
+                    .border(border, MizukiUi.CornerPill)
                     .hoverable(inter)
                     .clickable(
                         interactionSource = inter,
@@ -951,14 +980,14 @@ private fun PresetCard(
                 scaleX = cardScale
                 scaleY = cardScale
             }
-            .clip(AppleTheme.CornerCard)
-            .background(if (hovered) AppleTheme.SurfaceElevated else AppleTheme.SurfaceGrouped)
+            .clip(MizukiUi.CornerCard)
+            .background(if (hovered) MizukiUi.SurfaceElevated else MizukiUi.SurfaceGrouped)
             .border(
                 BorderStroke(
                     0.5.dp,
-                    if (hovered) AppleTheme.Separator.copy(alpha = 0.35f) else AppleTheme.Separator
+                    if (hovered) MizukiUi.Separator.copy(alpha = 0.35f) else MizukiUi.Separator
                 ),
-                AppleTheme.CornerCard
+                MizukiUi.CornerCard
             )
             .hoverable(inter)
             .clickable(
@@ -980,8 +1009,8 @@ private fun PresetCard(
                     modifier = Modifier
                         .size(36.dp)
                         .clip(CircleShape)
-                        .background(AppleTheme.SurfaceElevated)
-                        .border(BorderStroke(0.5.dp, AppleTheme.Separator), CircleShape),
+                        .background(MizukiUi.SurfaceElevated)
+                        .border(BorderStroke(0.5.dp, MizukiUi.Separator), CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -995,8 +1024,8 @@ private fun PresetCard(
                 if (badgeText != null) {
                     Box(
                         modifier = Modifier
-                            .clip(AppleTheme.CornerSmall)
-                            .background(AppleTheme.Blue)
+                            .clip(MizukiUi.CornerSmall)
+                            .background(MizukiUi.Blue)
                             .padding(horizontal = 7.dp, vertical = 2.dp)
                     ) {
                         Text(
@@ -1012,14 +1041,14 @@ private fun PresetCard(
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = title,
-                    color = AppleTheme.LabelPrimary,
+                    color = MizukiUi.LabelPrimary,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.SemiBold,
                     letterSpacing = (-0.2).sp
                 )
                 Text(
                     text = subtitle,
-                    color = AppleTheme.LabelSecondary,
+                    color = MizukiUi.LabelSecondary,
                     fontSize = 12.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -1071,7 +1100,7 @@ private fun IosDiscoverHeroBanner(
     ) {
         Text(
             text = "Spotlight",
-            color = AppleTheme.LabelPrimary,
+            color = MizukiUi.LabelPrimary,
             fontSize = 19.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = (-0.4).sp
@@ -1085,14 +1114,14 @@ private fun IosDiscoverHeroBanner(
                     scaleX = bannerScale
                     scaleY = bannerScale
                 }
-                .clip(AppleTheme.CornerCard)
-                .background(AppleTheme.SurfaceGrouped)
+                .clip(MizukiUi.CornerCard)
+                .background(MizukiUi.SurfaceGrouped)
                 .border(
                     BorderStroke(
                         0.5.dp,
-                        if (hovered) AppleTheme.Separator.copy(alpha = 0.35f) else AppleTheme.Separator
+                        if (hovered) MizukiUi.Separator.copy(alpha = 0.35f) else MizukiUi.Separator
                     ),
-                    AppleTheme.CornerCard
+                    MizukiUi.CornerCard
                 )
                 .hoverable(inter)
                 .clickable(
@@ -1135,9 +1164,9 @@ private fun IosDiscoverHeroBanner(
                     .fillMaxWidth()
                     .align(Alignment.BottomCenter)
                     .padding(12.dp)
-                    .clip(AppleTheme.CornerInput)
-                    .background(AppleTheme.SurfaceGrouped.copy(alpha = 0.88f))
-                    .border(BorderStroke(0.5.dp, AppleTheme.Separator), AppleTheme.CornerInput)
+                    .clip(MizukiUi.CornerInput)
+                    .background(MizukiUi.SurfaceGrouped.copy(alpha = 0.88f))
+                    .border(BorderStroke(0.5.dp, MizukiUi.Separator), MizukiUi.CornerInput)
                     .padding(horizontal = 14.dp, vertical = 10.dp)
             ) {
                 Row(
@@ -1150,7 +1179,7 @@ private fun IosDiscoverHeroBanner(
                     ) {
                         Text(
                             text = item.resolveDisplayTitle(),
-                            color = AppleTheme.LabelPrimary,
+                            color = MizukiUi.LabelPrimary,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
@@ -1169,14 +1198,14 @@ private fun IosDiscoverHeroBanner(
                             chips.forEach { chip ->
                                 Box(
                                     modifier = Modifier
-                                        .clip(AppleTheme.CornerSmall)
-                                        .background(AppleTheme.SurfaceElevated)
-                                        .border(BorderStroke(0.5.dp, AppleTheme.Separator), AppleTheme.CornerSmall)
+                                        .clip(MizukiUi.CornerSmall)
+                                        .background(MizukiUi.SurfaceElevated)
+                                        .border(BorderStroke(0.5.dp, MizukiUi.Separator), MizukiUi.CornerSmall)
                                         .padding(horizontal = 7.dp, vertical = 2.5.dp),
                                 ) {
                                     Text(
                                         chip,
-                                        color = AppleTheme.LabelSecondary,
+                                        color = MizukiUi.LabelSecondary,
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Medium
                                     )
@@ -1184,14 +1213,14 @@ private fun IosDiscoverHeroBanner(
                             }
                             Box(
                                 modifier = Modifier
-                                    .clip(AppleTheme.CornerSmall)
-                                    .background(AppleTheme.Blue.copy(alpha = 0.15f))
-                                    .border(BorderStroke(0.5.dp, AppleTheme.Blue.copy(alpha = 0.40f)), AppleTheme.CornerSmall)
+                                    .clip(MizukiUi.CornerSmall)
+                                    .background(MizukiUi.Blue.copy(alpha = 0.15f))
+                                    .border(BorderStroke(0.5.dp, MizukiUi.Blue.copy(alpha = 0.40f)), MizukiUi.CornerSmall)
                                     .padding(horizontal = 7.dp, vertical = 2.5.dp),
                             ) {
                                 Text(
                                     "Sub & Dub",
-                                    color = AppleTheme.Blue,
+                                    color = MizukiUi.Blue,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold
                                 )
@@ -1202,9 +1231,9 @@ private fun IosDiscoverHeroBanner(
                     if ((item.score ?: 0) > 0) {
                         Box(
                             modifier = Modifier
-                                .clip(AppleTheme.CornerSmall)
-                                .background(AppleTheme.Orange.copy(alpha = 0.15f))
-                                .border(BorderStroke(0.5.dp, AppleTheme.Orange.copy(alpha = 0.40f)), AppleTheme.CornerSmall)
+                                .clip(MizukiUi.CornerSmall)
+                                .background(MizukiUi.Orange.copy(alpha = 0.15f))
+                                .border(BorderStroke(0.5.dp, MizukiUi.Orange.copy(alpha = 0.40f)), MizukiUi.CornerSmall)
                                 .padding(horizontal = 8.dp, vertical = 5.dp)
                         ) {
                             Row(
@@ -1214,7 +1243,7 @@ private fun IosDiscoverHeroBanner(
                                 Icon(
                                     Icons.Default.Star,
                                     contentDescription = null,
-                                    tint = AppleTheme.Orange,
+                                    tint = MizukiUi.Orange,
                                     modifier = Modifier.size(13.dp)
                                 )
                                 Text(
@@ -1222,7 +1251,7 @@ private fun IosDiscoverHeroBanner(
                                         val i = d.toInt()
                                         if (d == i.toDouble()) "$i.0" else "${(d * 10).toInt() / 10.0}"
                                     },
-                                    color = AppleTheme.LabelPrimary,
+                                    color = MizukiUi.LabelPrimary,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold
                                 )
@@ -1279,16 +1308,16 @@ private fun ActiveFilterChipsRow(
 
         Box(
             modifier = Modifier
-                .clip(AppleTheme.CornerPill)
-                .background(if (clearHovered) AppleTheme.SurfaceInteractive else AppleTheme.SurfaceElevated)
-                .border(BorderStroke(0.5.dp, AppleTheme.Separator), AppleTheme.CornerPill)
+                .clip(MizukiUi.CornerPill)
+                .background(if (clearHovered) MizukiUi.SurfaceInteractive else MizukiUi.SurfaceElevated)
+                .border(BorderStroke(0.5.dp, MizukiUi.Separator), MizukiUi.CornerPill)
                 .hoverable(interClear)
                 .clickable { viewModel.clearFilters() }
                 .padding(horizontal = 12.dp, vertical = 6.dp)
         ) {
             Text(
                 text = "Clear all",
-                color = AppleTheme.LabelSecondary,
+                color = MizukiUi.LabelSecondary,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Medium
             )
@@ -1300,23 +1329,23 @@ private fun ActiveFilterChipsRow(
 private fun ActiveChip(label: String, onRemove: () -> Unit) {
     Row(
         modifier = Modifier
-            .clip(AppleTheme.CornerPill)
-            .background(AppleTheme.Blue.copy(alpha = 0.15f))
-            .border(BorderStroke(0.5.dp, AppleTheme.Blue.copy(alpha = 0.5f)), AppleTheme.CornerPill)
+            .clip(MizukiUi.CornerPill)
+            .background(MizukiUi.Blue.copy(alpha = 0.15f))
+            .border(BorderStroke(0.5.dp, MizukiUi.Blue.copy(alpha = 0.5f)), MizukiUi.CornerPill)
             .padding(horizontal = 10.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Text(
             text = label,
-            color = AppleTheme.Blue,
+            color = MizukiUi.Blue,
             fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold
         )
         Icon(
             imageVector = Icons.Default.Close,
             contentDescription = "Remove",
-            tint = AppleTheme.Blue,
+            tint = MizukiUi.Blue,
             modifier = Modifier
                 .size(13.dp)
                 .clickable(onClick = onRemove)
@@ -1355,9 +1384,9 @@ private fun IosFilterModalSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = 520.dp)
-                    .clip(AppleTheme.CornerSheet)
-                    .background(AppleTheme.SurfaceGrouped)
-                    .border(BorderStroke(0.5.dp, AppleTheme.Separator), AppleTheme.CornerSheet)
+                    .clip(MizukiUi.CornerSheet)
+                    .background(MizukiUi.SurfaceGrouped)
+                    .border(BorderStroke(0.5.dp, MizukiUi.Separator), MizukiUi.CornerSheet)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -1372,8 +1401,8 @@ private fun IosFilterModalSheet(
                         .align(Alignment.CenterHorizontally)
                         .width(36.dp)
                         .height(4.dp)
-                        .clip(AppleTheme.CornerPill)
-                        .background(AppleTheme.SurfaceInteractive)
+                        .clip(MizukiUi.CornerPill)
+                        .background(MizukiUi.SurfaceInteractive)
                 )
 
                 // Header
@@ -1384,21 +1413,21 @@ private fun IosFilterModalSheet(
                 ) {
                     Text(
                         text = strings.filters,
-                        color = AppleTheme.LabelPrimary,
+                        color = MizukiUi.LabelPrimary,
                         fontSize = 19.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = (-0.3).sp
                     )
                     Text(
                         text = strings.resetFilters,
-                        color = AppleTheme.Blue,
+                        color = MizukiUi.Blue,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.clickable { viewModel.clearFilters() }
                     )
                 }
 
-                HorizontalDivider(color = AppleTheme.Separator, thickness = 0.5.dp)
+                HorizontalDivider(color = MizukiUi.Separator, thickness = 0.5.dp)
 
                 // Vertical scroll container for filter options
                 Column(
@@ -1522,8 +1551,8 @@ private fun IosFilterModalSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(46.dp)
-                        .clip(AppleTheme.CornerInput)
-                        .background(AppleTheme.Blue)
+                        .clip(MizukiUi.CornerInput)
+                        .background(MizukiUi.Blue)
                         .clickable(onClick = onDismiss),
                     contentAlignment = Alignment.Center
                 ) {
@@ -1543,7 +1572,7 @@ private fun IosFilterModalSheet(
 private fun FilterGroupTitle(title: String) {
     Text(
         text = title.uppercase(),
-        color = AppleTheme.LabelTertiary,
+        color = MizukiUi.LabelTertiary,
         fontSize = 11.sp,
         fontWeight = FontWeight.SemiBold,
         letterSpacing = 0.8.sp,
@@ -1561,30 +1590,30 @@ private fun FilterSelectChip(
     val hovered by inter.collectIsHoveredAsState()
 
     val bg = if (isSelected) {
-        AppleTheme.Blue
+        MizukiUi.Blue
     } else if (hovered) {
-        AppleTheme.SurfaceInteractive
+        MizukiUi.SurfaceInteractive
     } else {
-        AppleTheme.SurfaceElevated
+        MizukiUi.SurfaceElevated
     }
 
     val border = BorderStroke(
         0.5.dp,
-        if (isSelected) AppleTheme.Blue else AppleTheme.Separator
+        if (isSelected) MizukiUi.Blue else MizukiUi.Separator
     )
 
     Box(
         modifier = Modifier
-            .clip(AppleTheme.CornerPill)
+            .clip(MizukiUi.CornerPill)
             .background(bg)
-            .border(border, AppleTheme.CornerPill)
+            .border(border, MizukiUi.CornerPill)
             .hoverable(inter)
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 7.dp)
     ) {
         Text(
             text = label,
-            color = if (isSelected) Color.White else AppleTheme.LabelPrimary,
+            color = if (isSelected) AppColors.onAccent else MizukiUi.LabelPrimary,
             fontSize = 13.sp,
             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
         )
