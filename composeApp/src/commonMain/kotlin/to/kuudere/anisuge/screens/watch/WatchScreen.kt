@@ -3395,6 +3395,8 @@ fun WatchVideoPlayer(
 ) {
     var showWatchlistSheet by remember { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }
+    // Compose logs a FocusRelatedWarning if we request focus before the surface modifier is attached.
+    val focusAttached = remember { BooleanArray(1) }
     LaunchedEffect(uiState.activeSidePanel, uiState.showSettingsOverlay, uiState.isLoadingVideo) {
         if (
             isDesktopPlatform &&
@@ -3403,7 +3405,7 @@ fun WatchVideoPlayer(
             !uiState.isLoadingVideo
         ) {
             delay(100)
-            runCatching { focusRequester.requestFocus() }
+            if (focusAttached[0]) runCatching { focusRequester.requestFocus() }
         }
     }
     val launchSubtitlePicker = com.r3ap3redit.anisurgex.platform.rememberSubtitleFilePicker { path, name ->
@@ -4287,7 +4289,7 @@ fun WatchVideoPlayer(
                 // without needing a prior direction press. Chrome may take focus later when visible.
                 if (isDesktopPlatform || isAndroidTvPlatform) {
                     kotlinx.coroutines.delay(80)
-                    runCatching { focusRequester.requestFocus() }
+                    if (focusAttached[0]) runCatching { focusRequester.requestFocus() }
                 }
             }
 
@@ -4776,6 +4778,7 @@ fun WatchVideoPlayer(
             val playerInteractionModifier = if (wantsPlayerFocus) {
                 Modifier
                     .focusRequester(focusRequester)
+                    .onGloballyPositioned { focusAttached[0] = true }
                     .focusable(enabled = surfaceTakesDpad || isDesktopPlatform)
             } else {
                 Modifier
