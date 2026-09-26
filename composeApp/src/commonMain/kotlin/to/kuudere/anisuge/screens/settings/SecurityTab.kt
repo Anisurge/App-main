@@ -60,9 +60,9 @@ import androidx.compose.ui.unit.sp
 import com.r3ap3redit.anisurgex.platform.QrCodeImage
 import com.r3ap3redit.anisurgex.theme.AppColors
 
-private val CardShape = RoundedCornerShape(18.dp)
-private val ButtonShape = RoundedCornerShape(10.dp)
-private val FieldShape = RoundedCornerShape(10.dp)
+private val CardShape = RoundedCornerShape(20.dp)
+private val ButtonShape = RoundedCornerShape(14.dp)
+private val FieldShape = RoundedCornerShape(14.dp)
 private val IconBadgeShape = RoundedCornerShape(8.dp)
 
 @Composable
@@ -494,13 +494,22 @@ private fun SectionHeader(icon: ImageVector, title: String) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Icon(icon, contentDescription = null, tint = AppColors.accent, modifier = Modifier.size(16.dp))
+        Box(
+            Modifier
+                .size(28.dp)
+                .clip(RoundedCornerShape(9.dp))
+                .background(AppColors.accent.copy(alpha = 0.16f))
+                .border(0.5.dp, AppColors.accent.copy(alpha = 0.4f), RoundedCornerShape(9.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, contentDescription = null, tint = AppColors.accent, modifier = Modifier.size(15.dp))
+        }
         Text(
             title,
             color = AppColors.text,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = (-0.1).sp,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = (-0.2).sp,
         )
     }
 }
@@ -510,12 +519,6 @@ private fun SurfaceCard(content: @Composable () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(
-                elevation = 12.dp,
-                shape = CardShape,
-                ambientColor = Color.Black.copy(alpha = 0.50f),
-                spotColor = Color.Black.copy(alpha = 0.75f),
-            )
             .clip(CardShape)
             .background(DockFrostCardBrush)
             .border(1.dp, DockFrostBorderBrush, CardShape)

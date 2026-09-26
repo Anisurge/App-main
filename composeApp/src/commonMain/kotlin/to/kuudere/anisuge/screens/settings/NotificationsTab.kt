@@ -357,12 +357,6 @@ private fun NotificationGlassPanel(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .shadow(
-                elevation = 12.dp,
-                shape = NotificationPanelShape,
-                ambientColor = Color.Black.copy(alpha = 0.50f),
-                spotColor = Color.Black.copy(alpha = 0.75f),
-            )
             .clip(NotificationPanelShape)
             .background(DockFrostCardBrush)
             .border(1.dp, DockFrostBorderBrush, NotificationPanelShape)

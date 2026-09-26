@@ -191,12 +191,6 @@ private fun LevelProgressCard(user: com.r3ap3redit.anisurgex.data.models.UserPro
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .shadow(
-                    elevation = 12.dp,
-                    shape = cardShape,
-                    ambientColor = Color.Black.copy(alpha = 0.5f),
-                    spotColor = Color.Black.copy(alpha = 0.7f),
-                )
                 .clip(cardShape)
                 .background(DockFrostCardBrush)
                 .border(BorderStroke(1.dp, DockFrostBorderBrush), cardShape)
@@ -287,12 +281,6 @@ private fun LevelSkeuoCard(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .shadow(
-                elevation = 12.dp,
-                shape = shape,
-                ambientColor = Color.Black.copy(alpha = 0.5f),
-                spotColor = Color.Black.copy(alpha = 0.7f),
-            )
             .clip(shape)
             .background(DockFrostCardBrush)
             .border(
